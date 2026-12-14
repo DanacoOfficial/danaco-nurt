@@ -4,9 +4,9 @@
 //
 // Module:           crates/nurt-code/tests/code_read.rs
 // Responsibility:   Tests of the `code.read` stage on a project in the virtual file system.
-// Dependencies:     nurt_contracts, nurt_testkit, u11_support
+// Dependencies:     nurt_contracts, nurt_testkit, index_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `code.read` stage on a project in the virtual file system:
@@ -17,14 +17,14 @@
 // Tests report failures by panicking.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-mod u11_support;
+mod index_support;
 
 use nurt_code::commands::read::CodeRead;
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::record::{Content, Symbol};
 use nurt_contracts::value::Value;
 
-use u11_support::{Workspace, args, path_value, run, text, word};
+use index_support::{Workspace, args, path_value, run, text, word};
 
 const STACK_PY: &str = "class Stack:
     def __init__(self):

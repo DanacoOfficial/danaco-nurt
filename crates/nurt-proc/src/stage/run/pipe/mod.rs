@@ -6,7 +6,7 @@
 // Responsibility:   `run` with several programs: a byte pipe between external programs and input records written to standard input.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `run` with several programs: a byte pipe between external programs and
@@ -32,7 +32,7 @@ mod stages;
 mod tests;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::kinds::Implementation;
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, ExecCtx, ExternalProgram, RecordStream, StageInput,
@@ -82,6 +82,7 @@ pub(super) fn input_text(input: StageInput<'_>, ctx: &ExecCtx) -> Result<Vec<u8>
     Ok(bytes)
 }
 
+/// Returns the text of the record as a line.
 fn record_line(record: &Record) -> Result<String> {
     let value = ["text", "path"]
         .into_iter()

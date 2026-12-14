@@ -6,7 +6,7 @@
 // Responsibility:   Evaluation of expressions and assignment targets.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Evaluation of expressions.
@@ -151,6 +151,7 @@ impl Interp {
         Ok(value_of_output(sink.0))
     }
 
+    /// Evaluates the pipeline as a value.
     fn pipeline_value(&mut self, pipeline: &PipelineBaseAst) -> R<Value> {
         if let PipelineBaseAst::Assignment(assignment) = pipeline {
             return self.exec_assignment(assignment);
@@ -335,6 +336,7 @@ impl Interp {
         }
     }
 
+    /// Evaluates the variable expression.
     fn eval_variable(&mut self, node: &VariableExpressionAst) -> R<Value> {
         let path = &node.variable_path;
         let found = if path.scope == Some(ScopeQualifier::Using) {
@@ -361,6 +363,7 @@ impl Interp {
         }
     }
 
+    /// Evaluates the hashtable literal.
     fn eval_hashtable(&mut self, node: &HashtableAst, ordered: bool) -> R<Value> {
         let table = PsHashtable::new(ordered);
         for (key_expression, value_statement) in &node.key_value_pairs {
@@ -388,6 +391,7 @@ impl Interp {
         Ok(Value::Hashtable(table))
     }
 
+    /// Evaluates the binary operation.
     fn eval_binary(
         &mut self,
         operator: BinaryOperator,
@@ -431,6 +435,7 @@ impl Interp {
         }
     }
 
+    /// Evaluates the unary operation.
     fn eval_unary(&mut self, operator: UnaryOperator, child: &ExpressionAst) -> R<Value> {
         match operator {
             UnaryOperator::PlusPlus
@@ -473,6 +478,7 @@ impl Interp {
         }
     }
 
+    /// Converts the value for the postfix operator.
     fn convert_for_postfix(&mut self, value: &Value) -> Option<Value> {
         match value {
             Value::String(_) => self.convert_prim(value, crate::convert::Prim::Int32).ok(),
@@ -526,6 +532,7 @@ impl Interp {
         }
     }
 
+    /// Returns the name of the member expression.
     fn member_name(&mut self, member: &ExpressionAst) -> R<String> {
         match member {
             ExpressionAst::StringConstant(node) => Ok(node.value.clone()),
@@ -536,6 +543,7 @@ impl Interp {
         }
     }
 
+    /// Evaluates the member access.
     fn eval_member(&mut self, node: &nurt_ps_syntax::ast::MemberExpressionAst) -> R<Value> {
         let name = self.member_name(&node.member)?;
         let target = self.eval_expr(&node.expression)?;
@@ -549,6 +557,7 @@ impl Interp {
         self.get_member(&target, &name)
     }
 
+    /// Evaluates the method invocation.
     fn eval_invoke(&mut self, node: &nurt_ps_syntax::ast::InvokeMemberExpressionAst) -> R<Value> {
         let name = self.member_name(&node.member)?;
         let target = self.eval_expr(&node.expression)?;
@@ -570,6 +579,7 @@ impl Interp {
         self.invoke_member(&target, &name, args)
     }
 
+    /// Returns the type of the static target.
     fn static_target(&mut self, target: &Value) -> R<TypeRef> {
         match target {
             Value::Type(ty) => Ok(ty.clone()),
@@ -652,6 +662,7 @@ impl Interp {
         self.at_span(node.span, result)
     }
 
+    /// Executes the assignment statement.
     fn exec_assignment_inner(
         &mut self,
         node: &nurt_ps_syntax::ast::AssignmentStatementAst,
@@ -725,6 +736,7 @@ impl Interp {
         clippy::type_complexity,
         reason = "the constraint and its validators are returned together only here"
     )]
+    /// Returns the constraint of the assignment target.
     fn constraint_of_target(
         &mut self,
         target: &ExpressionAst,
@@ -776,6 +788,7 @@ impl Interp {
 pub(crate) struct ValueSink<'a>(pub(crate) &'a mut Vec<Value>);
 
 impl Sink for ValueSink<'_> {
+    /// Collects the value emitted by the stage.
     fn emit(&mut self, _ip: &mut Interp, value: Value) -> R<()> {
         self.0.push(value);
         Ok(())

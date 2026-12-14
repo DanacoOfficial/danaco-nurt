@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('http2') binding: the constants, settings buffers and helpers of node:http2, and the Http2Session and Http2Stream handles on the h2 engine.
 // Dependencies:     nurt_js, crate::environment, crate::h2engine, crate::bindings::stream_wrap
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `http2` binding.

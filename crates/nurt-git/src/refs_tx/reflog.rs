@@ -6,7 +6,7 @@
 // Responsibility:   Reflog entry format.
 // Dependencies:     bstr, gix_hash
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reflog entry format.
@@ -28,6 +28,7 @@ const SECONDS_PER_MINUTE: i64 = 60;
 ///
 /// assert_eq!(normalize_reflog_message("  merge  topic:\n Fast-forward \n".into()), "merge topic: Fast-forward");
 /// ```
+/// The example shows the use of `normalize_reflog_message`.
 #[must_use]
 pub fn normalize_reflog_message(message: &BStr) -> BString {
     let mut out = BString::default();
@@ -71,6 +72,7 @@ pub fn normalize_reflog_message(message: &BStr) -> BString {
 ///      A U Thor <author@example.com> 1700000000 -0130\tcommit (initial): first\n"
 /// );
 /// ```
+/// The example shows the use of `format_reflog_entry`.
 #[must_use]
 pub fn format_reflog_entry(
     old: &oid,
@@ -107,6 +109,7 @@ fn format_time(time: &gix_date::Time) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: empty message has no tab.
     #[test]
     fn empty_message_has_no_tab() {
         let id = gix_hash::Kind::Sha1.null();
@@ -123,6 +126,7 @@ mod tests {
         assert!(!line.contains(&b'\t'));
     }
 
+    /// Covers the case: whitespace runs collapse to one space.
     #[test]
     fn whitespace_runs_collapse_to_one_space() {
         assert_eq!(normalize_reflog_message("a\t\tb\r\nc".into()), "a b c");

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Values and records. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Values and records
@@ -864,7 +864,7 @@ operation (`expires`) and the reason why an expired operation expired
 | `manifest_sha256` | text | yes | Hash of the manifest of the entry. |
 | `chain` | text | no | Hash of the manifest of the previous entry of the account; absent for the first entry. |
 | `pinned` | bool | yes | Protected from expiry by steps, age and size, but not from the need for space. |
-| `expires` | instant | no | Earliest time at which the age limit (`journal.max_age`) expires the operation, so that `undo` stops working; absent for an operation that is not available, for a pinned one and when the age is unlimited. The step limit, the size budget and the need for space can expire it earlier, and the entries of a session that has not ended expire later. |
+| `expires` | instant | no | Earliest time at which the age limit (`nurt-trash.max_age`) expires the operation, so that `undo` stops working; absent for an operation that is not available, for a pinned one and when the age is unlimited. The step limit, the size budget and the need for space can expire it earlier, and the entries of a session that has not ended expire later. |
 | `expired_by` | text | no | Why an expired operation expired: `ops` (step limit), `time` (age limit), `size` (size budget), `space` (free space for other programs) or `purge` (`trash.purge`); absent for other operations. |
 | `items` | list<object [`OperationItem`](#operationitem)> | no | Items of the entry; present only when details are requested, and empty for an expired entry. |
 
@@ -1035,6 +1035,12 @@ Test run.
 | `regressions` | list<text> | no | Tests that passed in the baseline and fail now. |
 | `fixed` | list<text> | no | Tests that failed in the baseline and pass now. |
 | `slowest` | list<text> | no | The slowest tests, each as `id: <time>ms`. |
+| `causes` | list<object [`TestCause`](#testcause)> | no | Causes of the failed tests and errors, with their counts, at most 20; only when more tests failed than the command shows in detail. |
+| `causes_more` | int | no | Number of causes left out of `causes`. |
+| `selection` | object [`TestSelection`](#testselection) | no | Packages whose tests the run executed, when `affected` chose them or asked to. |
+| `reused_from` | text | no | Earlier run whose result answers this call, when `cache` reused it and started no tests. |
+| `repetitions` | int | no | Number of times the command ran, when `repetitions` asked for more than one. |
+| `unstable` | list<object [`TestUnstable`](#testunstable)> | no | Tests with different results in the repetitions. |
 
 ### test_result
 
@@ -1096,6 +1102,7 @@ The complete effect is described by the effect report; this record carries the p
 | `kind` | text | yes | Command, for example `replace`. |
 | `op` | int | no | Number of the log operation. |
 | `targets` | int | no | Number of targets. |
+| `path` | path | no | Path of the target; present when the effect changed exactly one file, so that a later stage can select it (`select path`). |
 | `summary` | map<int> | no | Counters of the summary, for example `files_modified`. |
 | `changes` | list<record [`change`](#change)> | no | Changed files. |
 | `notable` | list<text> | no | Codes of unusual effects, for example `mass_delete`. |
@@ -1118,7 +1125,7 @@ Effect of an operation on a repository.
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `repo` | path | yes | Root of the repository. |
-| `state` | enum(completed\|conflicts\|stopped\|fast_forward\|up_to_date\|nothing_to_do) | yes | Outcome. |
+| `state` | enum(completed\|conflicts\|stopped\|fast_forward\|up_to_date\|nothing_to_do\|aborted) | yes | Outcome. |
 | `head_before` | text | no | Commit of `HEAD` before. |
 | `head_after` | text | no | Commit of `HEAD` after. |
 | `branch` | text | no | Current branch after the operation. |
@@ -1189,7 +1196,7 @@ State and limits of the operation log.
 | `bytes_reclaimable` | size | no | Bytes that reclaim for space may release now. |
 | `entries_in_active_sessions` | int | no | Entries that the step and age limits do not expire yet, because their session has not ended. |
 | `session_idle` | duration | no | Time without an operation after which a session has ended. |
-| `limits` | list<object [`JournalLimit`](#journallimit)> | yes | Active limits with their sources. |
+| `limits` | list<object [`LogLimit`](#loglimit)> | yes | Active limits with their sources. |
 | `volume` | path | no | Volume, when one was selected. |
 | `oldest` | instant | no | Time of the oldest entry. |
 | `oldest_id` | int | no | Number of the oldest entry. |
@@ -1697,11 +1704,45 @@ Errors and warnings found in the output of a known tool.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `tool` | text | yes | Tool whose format was recognised: `cargo`, `pytest`, `tsc`, `gcc` (gcc or clang) or `go`. |
+| `tool` | text | yes | Tool whose format was recognised: `cargo` (build, test, `clippy`, `nextest`), `pytest`, `go`, `npm` (and the test runners it starts), `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc` (gcc or clang) or `git`. |
 | `errors` | int | yes | Number of errors in the output. |
-| `failed` | int | no | Of the errors, the number of tests that failed; only for `pytest`. The rest are errors outside a test, such as an error of collection. |
+| `failed` | int | no | Of the errors, the number of tests that failed; for the tools that run tests. The rest are errors outside a test, such as an error of collection or of compilation. |
+| `passed` | int | no | Number of tests that passed, when the output reports tests. |
+| `skipped` | int | no | Number of tests that were skipped or ignored, when the output reports tests. |
 | `warnings` | int | yes | Number of warnings in the output. |
+| `distinct_errors` | int | no | Number of distinct causes of the errors, after the numbers, paths and addresses of the messages are ignored; only when it is more than the number of errors listed in `first`. A lower bound when the output has more than 100000 causes. |
 | `first` | list<object [`ExecDiagnostic`](#execdiagnostic)> | yes | The first distinct errors, at most 10. |
+
+### TestSelection
+
+Choice of the packages whose tests a run executed.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `mode` | text | yes | `affected` when only the tests of the affected packages ran, `all` when the tests of every package ran. |
+| `packages` | list<text> | yes | Packages whose tests ran; empty for the mode `all`. |
+| `skipped_packages` | int | yes | Number of packages of the workspace whose tests did not run. |
+| `reason` | text | no | Why all the tests ran, for the mode `all`: `framework_unsupported`, `not_a_repository`, `outside_package:<path>`, `metadata_failed` or `no_changes`. |
+
+### TestUnstable
+
+Test whose results differed between the repetitions of a run.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text | yes | Stable identifier of the test. |
+| `passed` | int | yes | Number of repetitions in which the test passed. |
+| `failed` | int | yes | Number of repetitions in which the test failed or ended with an error. |
+
+### TestCause
+
+Failure cause shared by the tests of a run.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `cause` | text | yes | First line of the message of the first test with the cause. |
+| `count` | int | yes | Number of tests with the cause; numbers, paths and addresses of the messages are ignored. |
+| `example` | text | yes | Identifier of the first test with the cause. |
 
 ### Progress
 
@@ -1859,7 +1900,7 @@ Status of a submodule.
 | `modified` | bool | yes | Tracked content modified. |
 | `untracked` | bool | yes | Untracked content present. |
 
-### JournalLimit
+### LogLimit
 
 Active limit of the trash.
 

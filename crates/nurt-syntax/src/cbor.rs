@@ -6,7 +6,7 @@
 // Responsibility:   Deterministic CBOR encoding of syntax trees (RFC 8949, section 4.2).
 // Dependencies:     ciborium, nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic CBOR encoding of syntax trees (RFC 8949, section 4.2).
@@ -65,6 +65,7 @@ use crate::validate::{MAX_SAFE_INTEGER, violation};
 ///     Some(vec![0xa2, 0x61, b't', 0x63, b'n', b'u', b'm', 0x61, b'v', 0xf9, 0x42, 0x00]),
 /// );
 /// ```
+/// The example shows the use of `encode`.
 pub fn encode<T: Serialize + ?Sized>(value: &T) -> Result<Vec<u8>, SyntaxError> {
     let value = CborValue::serialized(value)
         .map_err(|error| violation("", format!("the value cannot be encoded: {error}")))?;
@@ -97,6 +98,7 @@ pub fn encode<T: Serialize + ?Sized>(value: &T) -> Result<Vec<u8>, SyntaxError> 
 /// assert_eq!(bytes.and_then(|bytes| decode_surface(&bytes)).ok(), Some(document));
 /// # Ok::<(), serde_json::Error>(())
 /// ```
+/// The example shows the use of `decode_surface`.
 pub fn decode_surface(bytes: &[u8]) -> Result<AstDocument, SyntaxError> {
     json::decode_surface_value(read(bytes)?)
 }
@@ -156,10 +158,12 @@ pub fn decode_bound_strict(bytes: &[u8]) -> Result<BoundDocument, SyntaxError> {
 /// assert_eq!(read(&[0x82, 0x01, 0xf5]).ok(), Some(serde_json::json!([1, true])));
 /// assert!(read(&[0xc0, 0x01]).is_err());
 /// ```
+/// The example shows the use of `read`.
 pub fn read(bytes: &[u8]) -> Result<Value, SyntaxError> {
     Reader::new(bytes).document()
 }
 
+/// Checks that the received bytes equal the deterministic encoding.
 fn ensure_deterministic(received: &[u8], deterministic: &[u8]) -> Result<(), SyntaxError> {
     match received
         .iter()
@@ -188,6 +192,7 @@ fn at_byte(offset: usize, message: impl Into<String>) -> SyntaxError {
     SyntaxError::ast_schema(message).with_found(format!("byte {offset}"))
 }
 
+/// Normalizes the value into its canonical form.
 fn normalize(value: CborValue, pointer: &str, level: usize) -> Result<CborValue, SyntaxError> {
     if level > MAX_DEPTH {
         return Err(violation(pointer, DEPTH_MESSAGE));
@@ -222,6 +227,7 @@ fn normalize(value: CborValue, pointer: &str, level: usize) -> Result<CborValue,
     }
 }
 
+/// Normalizes the entries of a map and sorts them by key.
 fn normalize_map(
     entries: Vec<(CborValue, CborValue)>,
     pointer: &str,
@@ -316,6 +322,7 @@ mod half {
     pub(super) const SUBNORMAL_EXPONENT: i32 = -24;
 }
 
+/// Converts a half-precision float to a double.
 fn half_to_f64(bits: u16) -> f64 {
     let exponent = (bits >> half::EXPONENT_SHIFT) & half::EXPONENT_MASK;
     let fraction = f64::from(bits & half::FRACTION_MASK);
@@ -359,16 +366,19 @@ enum Frame {
 }
 
 impl Frame {
+    /// Reports whether the open item has received all its elements.
     fn is_complete(&self) -> bool {
         match self {
             Self::Array { remaining, .. } | Self::Map { remaining, .. } => *remaining == Some(0),
         }
     }
 
+    /// Reports whether the open map expects a key next.
     fn expects_key(&self) -> bool {
         matches!(self, Self::Map { key: None, .. })
     }
 
+    /// Converts the finished item into a value.
     fn into_value(self) -> Value {
         match self {
             Self::Array { items, .. } => Value::Array(items),
@@ -384,6 +394,7 @@ struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
+    /// Creates the decoder of the input.
     fn new(input: &'a [u8]) -> Self {
         Self {
             input,
@@ -392,6 +403,7 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Decodes the whole document and checks that no bytes remain.
     fn document(mut self) -> Result<Value, SyntaxError> {
         let root = self.value()?;
         if self.offset < self.input.len() {
@@ -403,10 +415,12 @@ impl<'a> Reader<'a> {
         Ok(root)
     }
 
+    /// Returns the number of bytes that remain.
     fn remaining(&self) -> u64 {
         u64::try_from(self.input.len() - self.offset).unwrap_or(u64::MAX)
     }
 
+    /// Takes the next count of bytes from the input.
     fn take(&mut self, count: usize) -> Result<&'a [u8], SyntaxError> {
         let end = self
             .offset
@@ -421,6 +435,7 @@ impl<'a> Reader<'a> {
         Ok(bytes)
     }
 
+    /// Reads the head of the next data item.
     fn head(&mut self) -> Result<Head, SyntaxError> {
         let offset = self.offset;
         let initial = *self
@@ -552,6 +567,7 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Reads a simple value or a float.
     fn simple(&mut self, head: Head) -> Result<Value, SyntaxError> {
         match head.info {
             info::FALSE => Ok(Value::Bool(false)),
@@ -581,6 +597,7 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Reads a text string of definite length.
     fn text(&mut self, head: Head) -> Result<String, SyntaxError> {
         let Some(length) = head.argument else {
             return self.indefinite_text();
@@ -594,6 +611,7 @@ impl<'a> Reader<'a> {
             .map_err(|_| at_byte(head.offset, "text must be valid UTF-8"))
     }
 
+    /// Reads a text string of indefinite length.
     fn indefinite_text(&mut self) -> Result<String, SyntaxError> {
         let mut text = String::new();
         loop {
@@ -611,6 +629,7 @@ impl<'a> Reader<'a> {
         }
     }
 
+    /// Checks that the head is a text key of a map.
     fn key(&mut self, head: Head) -> Result<(), SyntaxError> {
         if head.major != major::TEXT {
             return Err(at_byte(head.offset, KEY_MESSAGE));
@@ -628,6 +647,7 @@ impl<'a> Reader<'a> {
         Ok(())
     }
 
+    /// Closes the indefinite item at the offset.
     fn end_indefinite(&mut self, offset: usize) -> Result<(), SyntaxError> {
         match self.stack.last_mut() {
             Some(
@@ -685,6 +705,7 @@ const TRUNCATED: &str = "unexpected end of input; the document is truncated";
 
 const MALFORMED_INDEFINITE: &str = "an indefinite length is admissible only for text, arrays and maps; the input is not well-formed CBOR";
 
+/// Returns the message for a length that exceeds the remaining input.
 fn length_message(length: u64) -> String {
     format!("length {length} exceeds the remaining input; the document is truncated or corrupt")
 }
@@ -711,6 +732,7 @@ fn integer(head: Head) -> Result<Value, SyntaxError> {
 mod tests {
     use super::*;
 
+    /// Covers the case: reserves room only up to the limit.
     #[test]
     fn reserves_room_only_up_to_the_limit() {
         let plenty = u64::MAX;
@@ -726,6 +748,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reservation is bounded by the unread input.
     #[test]
     fn reservation_is_bounded_by_the_unread_input() {
         let depth = MAX_DEPTH as u64;
@@ -735,6 +758,7 @@ mod tests {
         assert_eq!(Reader::capacity(Some(3), depth * 7), 3);
     }
 
+    /// Covers the case: nested headers reserve memory proportional to the input.
     #[test]
     fn nested_headers_reserve_memory_proportional_to_the_input() {
         // Every level claims all remaining bytes as elements; the sum of the

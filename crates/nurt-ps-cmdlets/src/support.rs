@@ -6,7 +6,7 @@
 // Responsibility:   Declaration helpers, parameter access, errors and gateway calls shared by the cmdlets.
 // Dependencies:     nurt_ps_runtime, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Declaration helpers, parameter access, errors and gateway calls shared by
@@ -113,10 +113,12 @@ struct Def {
 }
 
 impl Cmdlet for Def {
+    /// Returns the description of the cmdlet.
     fn info(&self) -> &CmdletInfo {
         &self.info
     }
 
+    /// Creates the instance of the cmdlet.
     fn create(&self) -> Box<dyn CmdletInstance> {
         (self.make)()
     }
@@ -231,18 +233,21 @@ impl<S: Send + 'static> Flow<S> {
 }
 
 impl<S: Send> CmdletInstance for Flow<S> {
+    /// Runs the begin step of the cmdlet.
     fn begin(&mut self, cx: &mut dyn CmdletContext) -> Run {
         let now = Args::of(cx.bound());
         self.sticky.merge_missing(&now);
         Ok(())
     }
 
+    /// Runs the process step of the cmdlet.
     fn process(&mut self, cx: &mut dyn CmdletContext) -> Run {
         let now = Args::of(cx.bound());
         self.sticky.merge_missing(&now);
         (self.step)(&mut self.state, cx, &now)
     }
 
+    /// Runs the end step of the cmdlet.
     fn end(&mut self, cx: &mut dyn CmdletContext) -> Run {
         let now = Args::of(cx.bound());
         self.sticky.merge_missing(&now);

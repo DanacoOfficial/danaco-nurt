@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Configuration `nurt-config/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Configuration `nurt-config/1`
@@ -94,7 +94,7 @@ The rule is available to implementations as the pure function
 
 ## 4. Protection floors
 
-`journal.floor.max_ops` and `journal.floor.max_age` are the lowest step and
+`nurt-log.floor.max_ops` and `nurt-trash.floor.max_age` are the lowest step and
 age limits of the trash. A lower effective value, from any level, is raised
 to the floor and the change is noted in `log.status`; `unlimited` is
 above every floor. Values that come from a project file are raised to at
@@ -133,15 +133,15 @@ unit that represents the value exactly: `"120s"` is written as `"2m"`,
 | `NURT_BASE` | `scope.base` | text |
 | `NURT_PROJECT_ROOTS` | `scope.project_roots` | list |
 | `NURT_TRUSTED_PROJECTS` | `scope.trusted_projects` | list |
-| `NURT_JOURNAL` | `journal.enabled` | boolean |
-| `NURT_JOURNAL_MAX_OPS` | `journal.max_ops` | text |
-| `NURT_JOURNAL_MAX_AGE` | `journal.max_age` | text |
-| `NURT_JOURNAL_MAX_SIZE` | `journal.max_size` | text |
-| `NURT_JOURNAL_MAX_OP_SIZE` | `journal.max_op_size` | text |
-| `NURT_JOURNAL_OVERSIZE` | `journal.oversize` | text |
-| `NURT_JOURNAL_OVERWRITE` | `journal.overwrite` | text |
-| `NURT_JOURNAL_NETWORK` | `journal.volumes.network` | boolean |
-| `NURT_JOURNAL_REMOVABLE` | `journal.volumes.removable` | boolean |
+| `NURT_TRASH` | `nurt-trash.enabled` | boolean |
+| `NURT_LOG_MAX_OPS` | `nurt-log.max_ops` | text |
+| `NURT_TRASH_MAX_AGE` | `nurt-trash.max_age` | text |
+| `NURT_TRASH_MAX_SIZE` | `nurt-trash.max_size` | text |
+| `NURT_TRASH_MAX_OP_SIZE` | `nurt-trash.max_op_size` | text |
+| `NURT_TRASH_OVERSIZE` | `nurt-trash.oversize` | text |
+| `NURT_TRASH_OVERWRITE` | `nurt-trash.overwrite` | text |
+| `NURT_TRASH_NETWORK` | `nurt-trash.volumes.network` | boolean |
+| `NURT_TRASH_REMOVABLE` | `nurt-trash.volumes.removable` | boolean |
 | `NURT_SPACE_RESERVE` | `space.reserve` | text |
 | `NURT_SPACE_SOFT` | `space.soft` | text |
 | `NURT_SPACE_POLL_MS` | `space.poll_ms` | integer |
@@ -161,8 +161,8 @@ unit that represents the value exactly: `"120s"` is written as `"2m"`,
 
 Booleans are `1`, `true`, `yes`, `on`, `0`, `false`, `no` or `off` (in any
 case). Lists are separated by `:` (`;` on Windows); empty items are skipped.
-Text is converted by the type of the key, so `NURT_JOURNAL_MAX_OPS=unlimited`
-and `NURT_JOURNAL_MAX_OPS=30` are both valid. The HTTP client also honours
+Text is converted by the type of the key, so `NURT_LOG_MAX_OPS=unlimited`
+and `NURT_LOG_MAX_OPS=30` are both valid. The HTTP client also honours
 the standard variables `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`. Other
 variables are ignored.
 
@@ -196,52 +196,50 @@ behaviour in the meaning column applies.
 | `scope.base` | path | none | absolute directory for relative paths |
 | `scope.project_roots` | list of paths | `[]` | project directories; changes outside them are reported as `outside_project` |
 | `scope.trusted_projects` | list of paths | `[]` | projects whose `.nurt.toml` may change `trash.*` (section 3) |
-| `scope.approve_targets` | integer | `5000` | number of targets from which a change is not applied without an approval; `0` turns the check off; not a key of a project file |
-| `scope.approve_bytes` | size | `10gib` | size of a change (the larger of the sizes before and after, summed over the targets) from which it is not applied without an approval; `0` turns the check off; not a key of a project file |
-| `scope.zones` | boolean | `true` | the rule of the zones of risk: a change outside the free zone, a command with an external or irreversible effect and an operation with elevated rights need an approval whatever their size; `false` leaves only the thresholds; not a key of a project file |
-| `scope.free_dirs` | list of paths | `[]` | directories added to the free zone: the project directory and the temporary directory are free without being listed; not a key of a project file |
+| `scope.approve_targets` | integer | `5000` | number of targets, summed over the program, from which the report gets the entry `target_count_high`; the change is applied; `0` turns the check off; not a key of a project file |
+| `scope.approve_bytes` | size | `10gib` | size of a change (the larger of the sizes before and after, summed over the targets) from which the report gets the entry `target_count_high`; the change is applied; `0` turns the check off; not a key of a project file |
+| `scope.zones` | boolean | `true` | the rule of the zones of risk: a critical command and an operation with elevated rights need an approval whatever their size; `false` turns the approval off; not a key of a project file |
 
-A program whose effects reach `scope.approve_targets` targets or `scope.approve_bytes` bytes together are not applied: the executor adds the targets and the bytes of every effect of the program or script, and the effect that brings the sum to a threshold is not applied. The status is `planned`, the report lists the planned changes of that effect and `error` is `E_APPROVAL_REQUIRED` with the problem `approval_required`; `error.details` holds `command`, `targets` and `bytes` (the sum of the program including the stopped effect), `effect_targets`, `effect_bytes`, `approve_targets`, `approve_bytes` and `approve`, the ways to repeat the program with an approval: the call option `approve: true` (command line `--approve`) or the variable `NURT_APPROVE` set to `1` for the call; `error.fix` holds the same program. A host can also set the extension `ApprovalPolicy::Granted` of the executor; the extension wins over the option, and the option, also an explicit `approve: false`, over the variable. Effects of the program that were applied before the stopped one stay applied, except in a control construct, which is rolled back as a whole. A target counts once, and so do the files and directories below a removed directory that the change reports. A program with `preview: true` is never gated, and the command `erase` is not counted: it asks for its own confirmation with `E_CONFIRM`. The variable is not a configuration key: it is read from the environment of the call only, and a configuration file cannot set it.
+The thresholds `scope.approve_targets` and `scope.approve_bytes` do not stop a change: the executor adds the targets and the bytes of every effect of the program or script, and the effect that brings the sum to a threshold is applied and gets the entry `target_count_high` in `notable`, with `count` (the targets of the program) and `detail` (the sum and the threshold). An effect that the rule of the zones holds back is not applied: the status is `planned`, the report lists the planned changes of that effect and `error` is `E_APPROVAL_REQUIRED` with the problem `approval_required`; `error.details` holds `command`, `zone`, `reason`, `targets` and `bytes` (the sum of the program including the stopped effect), `effect_targets`, `effect_bytes`, `approve_targets`, `approve_bytes` and `approve`, the ways to repeat the program with an approval: the call option `approve: true` (command line `--approve`) or the variable `NURT_APPROVE` set to `1` for the call; `error.fix` holds the same program. A host can also set the extension `ApprovalPolicy::Granted` of the executor; the extension wins over the option, and the option, also an explicit `approve: false`, over the variable. Effects of the program that were applied before the stopped one stay applied, except in a control construct, which is rolled back as a whole. A target counts once, and so do the files and directories below a removed directory that the change reports. A program with `preview: true` is never stopped, and the command `erase` is not counted: it reports what it removed permanently. The variable is not a configuration key: it is read from the environment of the call only, and a configuration file cannot set it.
 
 #### Zones of risk
 
-With `scope.zones = true` (the default) the approval does not depend on the size alone. The rule is deterministic and reads its facts from data, never from the name of a command.
+With `scope.zones = true` (the default) the approval does not depend on the size alone. The rule is deterministic and reads its facts from the list of the critical commands and from the call options. Whatever its size, a program needs an approval when it
 
-The free zone holds what a program changes without an approval below the thresholds: the project directory (the `base` of the call, the directory of the `.nurt.toml` that applies to it, and `scope.base` and the entries of `scope.project_roots` that the user, the system file, the `NURT_CONFIG` file or the environment set), the entries of `scope.free_dirs` and the temporary directory of the host. A `scope.base` or `scope.project_roots` that the project file itself set does not count: a repository cannot widen the free zone. Everything else needs an approval, whatever the size, when a program
-
-- writes, removes or moves a path outside the free zone: a system directory (`/etc`, `/usr`, `C:/Windows` and the other directories that `system_path` names) and the home directory outside the project always; any other path, such as another volume, when the call declares a project or `scope.free_dirs`;
-- runs a command whose `effect` in the catalog is `external` or whose `reversibility` is `irreversible`, for the selected action of the command: for example `git.push`, `package.install`, `mount`, `trash.purge`, and `http.request` with `method: post`. A command that states what its effect reaches (`EffectPlan.reach`) is judged by those paths and by its changes instead of by the class: `git.fetch` and `git.pull` reach the repository only, so they need no approval inside the free zone, and a pull that changes the tree outside it does; `jobs` with `action: stop` of a job of the own session reaches nothing and needs none;
+- runs a critical command: a change outside the host that cannot be undone or a destruction of data that `undo` does not restore. The list is `git.push` with `force` set to `true`, `yes` or `lease`, with `force_with_lease` or with `delete: true`, and `disks.format`, `disks.partition`, `directory.remove` and `power.shutdown` in every call. Any other command, also one whose `effect` in the catalog is `external` or whose `reversibility` is `irreversible` (a plain `git.push`, `package.install`, `mount`, `trash.purge`), needs no approval for its class; its report marks what cannot be undone;
 - runs with elevated rights: `privilege: elevated` or `as_user` in the call or on the stage, and the elevated run of `privilege: auto`.
 
-A call that declares no project, no `scope.free_dirs` and no `base` has no boundary to compare other paths with: the system directories, the home directory, external and irreversible commands and elevated rights need an approval, and a path elsewhere is free. The commands that run a user program (`run`, `test.run`) are not judged by their files, because their effects are known only afterwards. Paths are compared lexically in canonical form; a link that leads out of the free zone is not followed. The command `erase` is outside the rule: it asks for its own confirmation (`E_CONFIRM`).
+Where a change writes does not matter: a write, a removal or a move outside the project, in the home directory or in a system directory runs without an approval below the thresholds, is recorded in the log and is reversed by `undo`; the report marks a target in a system directory (`system_path`) or outside the project (`outside_project`). The command `erase` is outside the rule: it removes its targets in one call and reports what it removed permanently.
 
-Without the approval the answer is the same as for a threshold: the status `planned`, the plan of the effect and the error `E_APPROVAL_REQUIRED` with a `fix` that holds the same program. `error.message` states the zone and the reason in one line, for example ``git.push needs approval (zone: approval): external effect; irreversible effect``, and `error.details` holds `zone` (`free` for a threshold in the free zone, `approval` for the rule of the zones), `reason` (the same line without the command), `outside` (the number of changes outside the free zone) and the fields of the thresholds. A project file cannot set `scope.zones` or `scope.free_dirs`: a repository cannot widen the free zone or switch the rule off.
+Without the approval the answer is the same as for a threshold: the status `planned`, the plan of the effect and the error `E_APPROVAL_REQUIRED` with a `fix` that holds the same program. `error.message` states the zone and the reason in one line, for example `` git.push needs approval (zone: approval): critical command `git.push`; the change cannot be undone ``, and `error.details` holds `zone` (`free` for a threshold, `approval` for the rule of the zones), `reason` (the same line without the command) and the fields of the thresholds. A project file cannot set `scope.zones`: a repository cannot switch the rule off.
 
-### 7.4 `[journal]`
+### 7.4 `[nurt-trash]` and `[nurt-log]`
+
+`[nurt-trash]` holds the keeping of previous content in the trash (`nurt.trash`): retention by age and size, the age floor and the volumes. `[nurt-log]` holds the steps of the operation log (`nurt.log`) that `undo` can reverse: the step limit, its floor and the sessions. Release 0.1.10 and earlier used one section `[journal]` for both; a key of that section is a configuration error whose message names the new key (for example `journal.max_ops` → `nurt-log.max_ops`, `journal.max_age` → `nurt-trash.max_age`). The variables `NURT_JOURNAL_*` became `NURT_TRASH_*` and `NURT_LOG_MAX_OPS`.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `journal.enabled` | boolean | `true` | record changes in the trash |
-| `journal.max_ops` | step limit | `30` | number of recent changing operations that can be undone |
-| `journal.max_age` | age limit | `30m` | how long previous content is kept |
-| `journal.max_size` | size budget | `unlimited` | size budget per volume; the space reserve always applies |
-| `journal.max_size_min` | size | `2gib` | lower clamp of percentage budgets |
-| `journal.max_size_max` | size | `50gib` | upper clamp of percentage budgets |
-| `journal.max_size_total` | byte limit | `unlimited` | budget summed over all volumes |
-| `journal.max_op_size` | byte limit | `unlimited` | limit of a single operation |
-| `journal.oversize` | `skip`, `keep` | `skip` | operation larger than the budget: done without keeping previous content (reported as irreversible), or kept above the budget |
-| `journal.age_clock` | `wall`, `active` | `wall` | entries age in wall-clock time, or only while the computer runs |
-| `journal.floor.max_ops` | step limit | none | lowest step limit (section 4) |
-| `journal.floor.max_age` | age limit | none | lowest age limit (section 4) |
-| `journal.pin_max_age` | duration | `24h` | default duration of `trash.pin` |
-| `journal.session_idle` | duration | `4h` | time without an operation after which a session counts as ended; the entries of a session that has not ended are exempt from `journal.max_ops` and `journal.max_age` |
-| `journal.overwrite` | `exchange`, `clone_or_copy` | `exchange` | keeping overwritten files |
-| `journal.count_undo_as_op` | boolean | `true` | an undo counts as a step |
-| `journal.history_keep` | integer | `1000` | expired entries whose metrics are kept for `history` |
-| `journal.dir_name` | text | `.nurt` | directory that holds `nurt.log` and `nurt.trash` on a volume without the system directories of `nurt setup` |
-| `journal.volumes.network` | boolean | `false` | keep a trash on network volumes |
-| `journal.volumes.removable` | boolean | `false` | keep a trash on removable volumes |
-| `journal.volume` | table by mount point | empty | settings of one volume: `enabled`, `reserve`, `soft`, `max_ops`, `max_age`, `max_size`; absent keys are inherited |
+| `nurt-trash.enabled` | boolean | `true` | record changes in the trash |
+| `nurt-log.max_ops` | step limit | `30` | number of recent changing operations that can be undone |
+| `nurt-trash.max_age` | age limit | `30m` | how long previous content is kept |
+| `nurt-trash.max_size` | size budget | `unlimited` | size budget per volume; the space reserve always applies |
+| `nurt-trash.max_size_min` | size | `2gib` | lower clamp of percentage budgets |
+| `nurt-trash.max_size_max` | size | `50gib` | upper clamp of percentage budgets |
+| `nurt-trash.max_size_total` | byte limit | `unlimited` | budget summed over all volumes |
+| `nurt-trash.max_op_size` | byte limit | `unlimited` | limit of a single operation |
+| `nurt-trash.oversize` | `skip`, `keep` | `skip` | operation larger than the budget: done without keeping previous content (reported as irreversible), or kept above the budget |
+| `nurt-trash.age_clock` | `wall`, `active` | `wall` | entries age in wall-clock time, or only while the computer runs |
+| `nurt-log.floor.max_ops` | step limit | none | lowest step limit (section 4) |
+| `nurt-trash.floor.max_age` | age limit | none | lowest age limit (section 4) |
+| `nurt-trash.pin_max_age` | duration | `24h` | default duration of `trash.pin` |
+| `nurt-log.session_idle` | duration | `4h` | time without an operation after which a session counts as ended; the entries of a session that has not ended are exempt from `nurt-log.max_ops` and `nurt-trash.max_age` |
+| `nurt-trash.overwrite` | `exchange`, `clone_or_copy` | `exchange` | keeping overwritten files |
+| `nurt-log.count_undo_as_op` | boolean | `true` | an undo counts as a step |
+| `nurt-log.history_keep` | integer | `1000` | expired entries whose metrics are kept for `history` |
+| `nurt-trash.dir_name` | text | `.nurt` | directory that holds `nurt.log` and `nurt.trash` on a volume without the system directories of `nurt setup` |
+| `nurt-trash.volumes.network` | boolean | `false` | keep a trash on network volumes |
+| `nurt-trash.volumes.removable` | boolean | `false` | keep a trash on removable volumes |
+| `nurt-trash.volume` | table by mount point | empty | settings of one volume: `enabled`, `reserve`, `soft`, `max_ops`, `max_age`, `max_size`; absent keys are inherited |
 
 ### 7.5 `[space]`
 
@@ -425,7 +423,7 @@ A project file cannot set `privilege.*`.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `mcp.notify_jobs` | boolean | `false` | when `true`, the MCP server sends the events `job.started` and `job.finished` of the jobs of a session to that session as `notifications/message` (logger `nurt.job`, level `notice`), also after the call that started the job has ended; the text is one line without the output of the program; the client decides whether the notification reaches the model |
+| `mcp.notify_jobs` | boolean | `true` | when `true` (the default), the MCP server sends the events `job.started` and `job.finished` of the jobs of a session to that session as `notifications/message` (logger `nurt.job`, level `notice`), also after the call that started the job has ended, so that the agent learns the result of a background job without polling; the `data` of `job.started` and of `job.finished` is an object of one shape with the fields `text`, `job`, `state`, `program`, `label` and `started`, and the end adds `elapsed_ms`, `exit_code`, `signal`, `stdout_tail` and `stderr_tail` (the last 20 lines of each stream), `changes`, `op` (the number of the operation that `undo` takes) and `output_file`; `false` turns the notifications off; the client decides whether the notification reaches the model |
 
 A project file cannot set `mcp.*`.
 

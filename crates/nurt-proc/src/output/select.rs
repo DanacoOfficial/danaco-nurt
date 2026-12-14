@@ -6,7 +6,7 @@
 // Responsibility:   Response views of captured output.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Response views of captured output.
@@ -53,6 +53,10 @@ const RUN_ERROR_CONTEXT: usize = 2;
 /// Last lines returned by `show: summary`.
 const SUMMARY_TAIL_LINES: usize = 5;
 
+/// Error lines, with their context, that `show: summary` adds to the last
+/// lines of a failed run whose program is not a known tool.
+const SUMMARY_ERROR_LINES: usize = 10;
+
 /// Bytes of one stream read by one incremental read.
 const READ_BUDGET_BYTES: u64 = 1024 * 1024;
 
@@ -90,6 +94,10 @@ enum Lines {
     AutoFailure,
     /// The last lines.
     Summary,
+    /// The first error lines with context and the last lines of a failed
+    /// run; only the last lines when there are no error lines or a known
+    /// tool explains the failure.
+    SummaryFailure,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -99,6 +107,7 @@ enum Matcher<'a> {
 }
 
 impl Matcher<'_> {
+    /// Returns whether the text matches.
     fn matches(self, text: &str) -> bool {
         match self {
             Self::Pattern(pattern) => pattern.is_match(text),
@@ -120,6 +129,7 @@ struct ContextSelect<'a> {
 }
 
 impl<'a> ContextSelect<'a> {
+    /// Creates the context collector with the matcher and the context size.
     fn new(matcher: Matcher<'a>, context: usize, out: HeadTail) -> Self {
         Self {
             matcher,
@@ -131,6 +141,7 @@ impl<'a> ContextSelect<'a> {
         }
     }
 
+    /// Adds the line to the collector.
     fn push(&mut self, line: ShownLine) {
         if self.matcher.matches(&line.text) {
             self.hits += 1;
@@ -165,6 +176,7 @@ struct Pipeline<'a> {
 }
 
 impl<'a> Pipeline<'a> {
+    /// Creates the line selector for the view.
     fn new(
         lines: Lines,
         limits: (usize, usize),
@@ -191,6 +203,10 @@ impl<'a> Pipeline<'a> {
             (Lines::Errors, _) => (Some(held(0, tail)), Some(errors(held(head, tail)))),
             (Lines::AutoFailure, _) => (Some(held(head, tail)), Some(errors(held(head, tail)))),
             (Lines::Summary, _) => (Some(HeadTail::new(0, SUMMARY_TAIL_LINES)), None),
+            (Lines::SummaryFailure, _) => (
+                Some(HeadTail::new(0, SUMMARY_TAIL_LINES)),
+                Some(errors(held(SUMMARY_ERROR_LINES, 0))),
+            ),
             (Lines::Plain | Lines::Filter, _) => (Some(held(head, tail)), None),
         };
         Self {
@@ -207,6 +223,7 @@ impl<'a> Pipeline<'a> {
         }
     }
 
+    /// Adds the text of a line to the selector.
     fn push(&mut self, text: String) {
         self.scanned += 1;
         if let Some((line, raw)) = self.dedupe.push(text) {
@@ -214,6 +231,7 @@ impl<'a> Pipeline<'a> {
         }
     }
 
+    /// Emits the line with the count of repeated lines.
     fn emit(&mut self, text: String, raw: u64) {
         let line = ShownLine {
             index: self.emitted,
@@ -247,9 +265,12 @@ impl<'a> Pipeline<'a> {
             Lines::AutoFailure => {
                 hits > 0 && self.emitted > SHORT_OUTPUT_LINES && !prefer_plain && !self.unlimited
             }
+            Lines::SummaryFailure => hits > 0 && !prefer_plain,
             Lines::Plain | Lines::Summary => false,
         };
-        let mut window = if selected {
+        let mut window = if selected && self.lines == Lines::SummaryFailure {
+            Some(errors_and_last_lines(self.select, self.plain))
+        } else if selected {
             self.select.map(|select| select.out.finish(true))
         } else {
             self.plain.map(|plain| plain.finish(false))
@@ -263,6 +284,23 @@ impl<'a> Pipeline<'a> {
             window,
         }
     }
+}
+
+/// The first error lines of a failed run followed by its last lines; a last
+/// line that is also an error line shown above is not repeated.
+fn errors_and_last_lines(select: Option<ContextSelect<'_>>, plain: Option<HeadTail>) -> Window {
+    let mut window = select
+        .map(|select| select.out.finish(true))
+        .unwrap_or_default();
+    let last = plain.map(|plain| plain.finish(false)).unwrap_or_default();
+    let after = window.head.last().map(|line| line.index);
+    window.tail = last
+        .tail
+        .into_iter()
+        .filter(|line| after.is_none_or(|index| line.index > index))
+        .collect();
+    window.total = last.total;
+    window
 }
 
 /// What is shown of one stream.
@@ -294,6 +332,7 @@ struct Compiled {
 }
 
 impl Compiled {
+    /// Compiles the filters of the view.
     fn new(view: &OutputView) -> Result<Self> {
         let compile = |parameter, source: &String| Pattern::compile(parameter, source);
         let summary = view
@@ -318,6 +357,7 @@ impl Compiled {
         })
     }
 
+    /// Returns the matchers of the filters.
     fn matchers(&self) -> Matchers<'_> {
         Matchers {
             filter: self.filter.as_ref(),
@@ -360,8 +400,8 @@ pub(super) fn respond(
         Mode::Since { from: None } | Mode::Whole { .. } => Cursor::default(),
     };
     let failed = matches!(mode, Mode::Whole { exit_code } if exit_code != Some(0));
-    let mut collector = (matches!(mode, Mode::Whole { .. }) && view.show == ShowMode::Auto)
-        .then(Collector::default);
+    let collects = matches!(view.show, ShowMode::Auto | ShowMode::Summary);
+    let mut collector = (matches!(mode, Mode::Whole { .. }) && collects).then(Collector::default);
     let mut output = base_output(snapshot);
     let mut cursor = start;
     let mut observers: Vec<Observer<'_>> = Vec::new();
@@ -406,19 +446,7 @@ pub(super) fn respond(
             cursor.set_position(source.stream, scan.end);
         }
         shortened += scan.shortened;
-        let covered = scan.end.offset.saturating_sub(from.offset);
-        match source.stream {
-            OutputStream::Stdout => output.stdout_read = covered,
-            OutputStream::Stderr => output.stderr_read = covered,
-        }
-        if encoding.unit() != LineUnit::Byte
-            && from == Position::default()
-            && source.ended
-            && !snapshot.merged
-            && scan.end.offset >= scan.length
-        {
-            set_lines(&mut output, source.stream, scan.end.line);
-        }
+        record_read(&mut output, snapshot, source, encoding, from, &scan);
         if let Some(pipeline) = pipeline {
             held.push(Held {
                 stream: source.stream,
@@ -450,6 +478,32 @@ pub(super) fn respond(
     Ok(output)
 }
 
+/// Records in `output` how much of the stream of `source` was read from
+/// `from`, and its number of lines when the whole ended stream was read as
+/// text.
+fn record_read(
+    output: &mut RenderedOutput,
+    snapshot: &Snapshot,
+    source: &Source,
+    encoding: TextEncoding,
+    from: Position,
+    scan: &Scan,
+) {
+    let covered = scan.end.offset.saturating_sub(from.offset);
+    match source.stream {
+        OutputStream::Stdout => output.stdout_read = covered,
+        OutputStream::Stderr => output.stderr_read = covered,
+    }
+    if encoding.unit() != LineUnit::Byte
+        && from == Position::default()
+        && source.ended
+        && !snapshot.merged
+        && scan.end.offset >= scan.length
+    {
+        set_lines(output, source.stream, scan.end.line);
+    }
+}
+
 /// Text shown of each stream with its output file.
 type Shown = Vec<(OutputStream, PathBuf, OutputShownText)>;
 
@@ -464,6 +518,11 @@ fn shape(
     held: Vec<Held<'_>>,
 ) -> (Shown, Option<ExecDiagnostics>) {
     let mut diagnostics = collector.and_then(Collector::finish);
+    // `show: summary` of a failure that a known tool explains has the last
+    // lines only; the errors are in the diagnostics.
+    let explained = failed
+        && view.show == ShowMode::Summary
+        && diagnostics.as_ref().is_some_and(|found| found.errors > 0);
     let long = held
         .iter()
         .any(|held| held.pipeline.scanned > SHORT_OUTPUT_LINES);
@@ -472,7 +531,9 @@ fn shape(
         && view.show == ShowMode::Auto
         && view.filter.is_none()
         && diagnostics.as_ref().is_some_and(|found| found.errors > 0);
-    if failed && !diagnosed {
+    // `show: summary` shows only the last lines, so the errors of a short failed
+    // output are not in the text and stay in the diagnostics.
+    if failed && !diagnosed && view.show != ShowMode::Summary {
         diagnostics = None;
     }
     let mut shown: Shown = held
@@ -480,7 +541,7 @@ fn shape(
         .map(|held| {
             let text = match held.binary {
                 Some((bytes, lines)) => OutputShownText::Binary { bytes, lines },
-                None => held.pipeline.finish(diagnosed),
+                None => held.pipeline.finish(diagnosed || explained),
             };
             (held.stream, held.path, text)
         })
@@ -566,6 +627,7 @@ struct Cut {
     cut_at: Vec<u64>,
 }
 
+/// Returns the cuts of the shown texts.
 fn cuts_of(shown: &[(OutputStream, PathBuf, OutputShownText)]) -> Vec<Cut> {
     shown
         .iter()
@@ -627,6 +689,7 @@ fn continuation_of(cuts: &[Cut]) -> Option<LinesContinuation> {
     Some(first)
 }
 
+/// Builds the rendered output from the snapshot.
 fn base_output(snapshot: &Snapshot) -> RenderedOutput {
     let [stdout, stderr] = snapshot.counters;
     let path = |stream| {
@@ -653,6 +716,7 @@ fn base_output(snapshot: &Snapshot) -> RenderedOutput {
     output
 }
 
+/// Sets the number of lines of the stream.
 fn set_lines(output: &mut RenderedOutput, stream: OutputStream, lines: u64) {
     match stream {
         OutputStream::Stdout => output.stdout_lines = lines,
@@ -660,6 +724,7 @@ fn set_lines(output: &mut RenderedOutput, stream: OutputStream, lines: u64) {
     }
 }
 
+/// Places the shown text of the stream in the output.
 fn place(output: &mut RenderedOutput, stream: OutputStream, shown: OutputShownText) {
     let (text, description) = match shown {
         OutputShownText::Lines {
@@ -723,6 +788,7 @@ fn plan(snapshot: &Snapshot, view: &OutputView, mode: Mode, stream: OutputStream
     }
     let lines = match (mode, view.show, stream) {
         (Mode::Since { .. }, _, _) => Lines::Plain,
+        (_, ShowMode::Summary, _) if failed => return Some(Lines::SummaryFailure),
         (_, ShowMode::Summary, _) => return Some(Lines::Summary),
         (_, ShowMode::Errors, OutputStream::Stdout) => Lines::Errors,
         (_, ShowMode::Auto, _) if failed => Lines::AutoFailure,
@@ -766,6 +832,7 @@ fn limits(snapshot: &Snapshot, view: &OutputView, mode: Mode) -> (usize, usize) 
     }
 }
 
+/// Detects the encoding of the file from a sample.
 fn detect_file(source: &Source) -> Result<TextEncoding> {
     let mut sample = Vec::new();
     File::open(&source.path)
@@ -861,6 +928,7 @@ fn decoded_as(
         .name()
 }
 
+/// Builds the notes about the detected encodings and the shortened lines.
 fn notes(
     snapshot: &Snapshot,
     detected: &[(&Source, TextEncoding, u64)],

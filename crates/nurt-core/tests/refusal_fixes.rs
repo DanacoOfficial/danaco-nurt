@@ -6,7 +6,7 @@
 // Responsibility:   Refusals of the engine that carry a program to send again.
 // Dependencies:     nurt_contracts, nurt_core, nurt_fs, tempfile
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
@@ -29,7 +29,7 @@ use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
 /// The engine over `dir`, which is declared as the project, with a reserve of
 /// 1 MiB, so that a write there is neither a write in the home directory
-/// outside the project nor left without a journal, wherever the temporary
+/// outside the project nor left without a log, wherever the temporary
 /// directory of the host is and whatever the free space of its volume.
 fn engine(dir: &Path, overrides: &str) -> Engine {
     let root = real(dir);
@@ -44,7 +44,7 @@ fn engine(dir: &Path, overrides: &str) -> Engine {
             ConfigSources::isolated().with_overrides(toml_table(overrides, "test").unwrap()),
         )
         .with_state_dir(dir.join("state"))
-        .with_system_journal()
+        .with_system_log()
         .with_system_services()
         .with_frontend(Arc::new(LanguageFrontend::new().unwrap()));
     Engine::open(config).unwrap()
@@ -388,11 +388,11 @@ fn an_unknown_job_offers_the_list_of_jobs() {
 }
 
 #[test]
-fn an_operation_that_is_not_in_the_journal_offers_history() {
+fn an_operation_that_is_not_in_the_log_offers_history() {
     let temp = tempfile::tempdir().unwrap();
     let engine = engine(temp.path(), "");
     let error = refusal(&engine, "undo 999999999");
-    assert_eq!(error.code(), ErrorCode::JournalNoop, "{error:?}");
+    assert_eq!(error.code(), ErrorCode::LogNoop, "{error:?}");
     assert_eq!(error.fix, ["history"], "{error:?}");
 }
 
@@ -421,6 +421,24 @@ fn a_program_that_is_not_in_the_path_offers_the_nearest_one() {
     assert_eq!(error.code(), ErrorCode::ProgramNotFound, "{error:?}");
     assert_eq!(error.fix.len(), 1, "{error:?}");
     assert!(error.fix[0].contains("\"sleep\""), "{}", error.fix[0]);
+}
+
+#[test]
+fn the_path_of_a_program_with_a_space_is_not_split_into_words() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = real(temp.path());
+    std::fs::create_dir(root.join("My App")).unwrap();
+    let program = root.join("My App").join("app");
+    std::fs::write(&program, "").unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(
+        &engine,
+        &format!("run {} cwd: {}", quoted(&program), quoted(temp.path())),
+    );
+    assert!(
+        error.fix.iter().all(|fix| !fix.contains("My\", \"App")),
+        "{error:?}"
+    );
 }
 
 #[test]

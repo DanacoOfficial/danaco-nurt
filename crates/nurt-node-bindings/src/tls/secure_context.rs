@@ -6,7 +6,7 @@
 // Responsibility:   The SecureContext class of internalBinding('crypto'): the script-facing side of the TLS context state.
 // Dependencies:     nurt_js, crate::tls::context, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `SecureContext` class.
@@ -17,8 +17,9 @@
 //! starts. The methods that Node implements with OpenSSL features that rustls
 //! has no counterpart for (Diffie-Hellman parameters, signature algorithm
 //! lists, session tickets, certificate revocation lists) accept their
-//! arguments and keep the defaults; the engines, PKCS#12 bundles and
-//! certificate compression throw `ERR_METHOD_NOT_IMPLEMENTED`.
+//! arguments and keep the defaults; the engines and
+//! certificate compression throw `ERR_METHOD_NOT_IMPLEMENTED`; `loadPKCS12`
+//! reads the bundle with `p12-keystore`.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -32,6 +33,7 @@ use crate::bindings::fs::codec;
 use crate::errors;
 use crate::tls::context::ContextData;
 use crate::tls::pem::OsslError;
+use crate::tls::pkcs12;
 use crate::tls::session::SharedContext;
 
 /// The object behind a native `SecureContext`.
@@ -51,6 +53,7 @@ pub(crate) fn context_of(scope: &mut dyn Scope, value: Value) -> JsResult<Option
         .map(|handle| handle.data.clone()))
 }
 
+/// Returns the context wrapped in the receiver of the call.
 fn this_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<SharedContext> {
     context_of(scope, call.this)?.ok_or_else(|| errors::invalid_this("SecureContext"))
 }
@@ -77,18 +80,21 @@ pub(crate) fn bytes_arg(scope: &mut dyn Scope, value: Value, name: &str) -> JsRe
     ))
 }
 
+/// Constructs the secure context from the arguments of the call.
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let data: SharedContext = Rc::new(RefCell::new(ContextData::new()));
     scope.wrap(call.this, Rc::new(ContextHandle { data }))?;
     Ok(call.this)
 }
 
+/// Converts the given value into a protocol version when it is a number.
 fn version_of(scope: &mut dyn Scope, value: Value) -> Option<u32> {
     scope
         .as_number(value)
         .map(num_traits::AsPrimitive::<u32>::as_)
 }
 
+/// Initializes the context with the protocol method given in the arguments.
 fn init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let protocol = call.arg(scope, 0);
@@ -111,6 +117,7 @@ fn init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Sets the option flags of the context.
 fn set_options(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
@@ -121,6 +128,7 @@ fn set_options(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Sets the list of the allowed ciphers of the context.
 fn set_ciphers(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
@@ -129,6 +137,7 @@ fn set_ciphers(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Sets the list of the allowed TLS 1.3 cipher suites of the context.
 fn set_cipher_suites(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
@@ -137,6 +146,7 @@ fn set_cipher_suites(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     Ok(scope.undefined())
 }
 
+/// Returns the minimum or the maximum protocol version of the context.
 fn get_proto(scope: &mut dyn Scope, call: &CallInfo<'_>, max: bool) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let version = if max {
@@ -147,6 +157,7 @@ fn get_proto(scope: &mut dyn Scope, call: &CallInfo<'_>, max: bool) -> JsResult<
     Ok(scope.number(f64::from(version)))
 }
 
+/// Sets the minimum or the maximum protocol version of the context.
 fn set_proto(scope: &mut dyn Scope, call: &CallInfo<'_>, max: bool) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
@@ -159,6 +170,7 @@ fn set_proto(scope: &mut dyn Scope, call: &CallInfo<'_>, max: bool) -> JsResult<
     Ok(scope.undefined())
 }
 
+/// Adds the trusted certificate authority certificate to the context.
 fn add_ca_cert(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
@@ -167,12 +179,14 @@ fn add_ca_cert(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Adds the root certificates to the context.
 fn add_root_certs(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     context.borrow_mut().add_default_roots();
     Ok(scope.undefined())
 }
 
+/// Sets the certificate chain of the context.
 fn set_cert(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
@@ -181,6 +195,7 @@ fn set_cert(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Sets the private key of the context.
 fn set_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
@@ -194,25 +209,44 @@ fn set_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// `loadPKCS12(bundle, passphrase)`: takes the key, the chain and the trusted
+/// certificates of a PKCS#12 bundle.
+fn load_pkcs12(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let context = this_context(scope, call)?;
+    let value = call.arg(scope, 0);
+    let bytes = bytes_arg(scope, value, "pfx")?;
+    let pass = call.arg(scope, 1);
+    let passphrase = scope.as_string(pass).unwrap_or_default();
+    let bundle = pkcs12::parse(&bytes, &passphrase).map_err(ossl_thrown)?;
+    context
+        .borrow_mut()
+        .set_bundle(bundle)
+        .map_err(ossl_thrown)?;
+    Ok(scope.undefined())
+}
+
+/// Returns the session ticket keys of the context.
 fn ticket_keys(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let mut keys = vec![0_u8; 48];
     getrandom::fill(&mut keys).ok();
     codec::make_buffer(scope, keys)
 }
 
+/// Returns the function that reports the named operation as unavailable.
 fn unavailable(name: &'static str) -> nurt_js::NativeFn {
     native_fn(move |_scope: &mut dyn Scope, _call: &CallInfo<'_>| {
         Err(errors::method_not_implemented(name))
     })
 }
 
+/// Accepts the call and returns without any effect.
 fn accepted(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
 /// Defines `SecureContext` on `exports`.
 pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
-    let mut spec = ClassSpec::new("SecureContext", 0, native_fn(construct))
+    let spec = ClassSpec::new("SecureContext", 0, native_fn(construct))
         .with_member(MemberSpec::method("init", native_fn(init)))
         .with_member(MemberSpec::method("setOptions", native_fn(set_options)))
         .with_member(MemberSpec::method("setCiphers", native_fn(set_ciphers)))
@@ -244,10 +278,7 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
         .with_member(MemberSpec::method("setCert", native_fn(set_cert)))
         .with_member(MemberSpec::method("setKey", native_fn(set_key)))
         .with_member(MemberSpec::method("getTicketKeys", native_fn(ticket_keys)))
-        .with_member(MemberSpec::method(
-            "loadPKCS12",
-            unavailable("SecureContext.loadPKCS12"),
-        ))
+        .with_member(MemberSpec::method("loadPKCS12", native_fn(load_pkcs12)))
         .with_member(MemberSpec::method(
             "setClientCertEngine",
             unavailable("SecureContext.setClientCertEngine"),
@@ -256,6 +287,13 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
             "setEngineKey",
             unavailable("SecureContext.setEngineKey"),
         ));
+    let spec = accepted_members(spec);
+    let class = scope.new_class(spec)?;
+    scope.set_named(exports, "SecureContext", class)
+}
+
+/// Adds the methods that accept their arguments and keep the defaults.
+fn accepted_members(mut spec: ClassSpec) -> ClassSpec {
     for name in [
         "setAllowPartialTrustChain",
         "setSigalgs",
@@ -274,8 +312,7 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
     ] {
         spec = spec.with_member(MemberSpec::method(name, native_fn(accepted)));
     }
-    let class = scope.new_class(spec)?;
-    scope.set_named(exports, "SecureContext", class)
+    spec
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

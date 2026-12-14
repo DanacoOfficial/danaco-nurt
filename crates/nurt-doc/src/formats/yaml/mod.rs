@@ -6,7 +6,7 @@
 // Responsibility:   Reading and editing of YAML documents through a lossless model of the byte ranges of the unchanged text.
 // Dependencies:     comment, indexmap, model, nurt_contracts, style
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! YAML documents.
@@ -98,10 +98,12 @@ pub fn formats() -> Vec<Box<dyn DocFormat>> {
 }
 
 impl DocFormat for YamlFormat {
+    /// Returns the identifier of the format.
     fn id(&self) -> DocFormatId {
         DocFormatId::YAML
     }
 
+    /// Returns the file extensions of the format.
     fn extensions(&self) -> &[&'static str] {
         EXTENSIONS
     }
@@ -137,6 +139,7 @@ impl DocFormat for YamlFormat {
         }
     }
 
+    /// Opens the content as a document of the format.
     fn open(&self, content: Vec<u8>, options: &DocOptions) -> Result<Box<dyn DocHandle>> {
         let text = String::from_utf8(content).map_err(|error| {
             let offset = error.utf8_error().valid_up_to();
@@ -160,6 +163,7 @@ fn looks_like_a_diff(text: &str) -> bool {
     })
 }
 
+/// Reports whether the key can be written without quotes.
 fn is_simple_key(key: &str) -> bool {
     !key.is_empty()
         && key
@@ -175,6 +179,7 @@ struct YamlReference {
 }
 
 impl ReferenceParser for YamlReference {
+    /// Parses the text with a reference parser into values.
     fn parse(&self, text: &[u8]) -> Result<Vec<Value>> {
         let text = std::str::from_utf8(text).map_err(|error| {
             doc_parse(
@@ -290,6 +295,7 @@ impl YamlDoc {
         Ok(keys)
     }
 
+    /// Returns the root node of the document that the key selects.
     fn document_root(&self, key: &KeyPath) -> Result<NodeId> {
         let index = match key.document() {
             None => 0,
@@ -309,6 +315,7 @@ impl YamlDoc {
             .ok_or_else(|| multidoc::document_not_found(&self.model, key))
     }
 
+    /// Builds the error of a key that does not exist.
     fn not_found(&self, key: &KeyPath) -> Error {
         key_not_found(key, &self.tree.similar_keys(key, &SEMANTICS))
     }
@@ -354,6 +361,7 @@ impl YamlDoc {
         }
     }
 
+    /// Resolves a member of the map by the name.
     fn member_step(&self, map: NodeId, name: &str) -> Step {
         if let Some(value) = self.model.map_get(map, name) {
             return Step::Node(value);
@@ -364,6 +372,7 @@ impl YamlDoc {
         }
     }
 
+    /// Resolves an element of the sequence by the index.
     fn index_step(&self, sequence: NodeId, index: i64, key: &KeyPath) -> Result<Step> {
         Ok(
             match seq::index_target(&self.model, sequence, index, key)? {
@@ -373,6 +382,7 @@ impl YamlDoc {
         )
     }
 
+    /// Plans the setting of the value at the key.
     fn plan_set(
         &self,
         change: &mut Change<'_>,
@@ -441,6 +451,7 @@ impl YamlDoc {
         }
     }
 
+    /// Plans the removal of the target from the container.
     fn removal_of(
         &self,
         container: NodeId,
@@ -509,22 +520,27 @@ impl YamlDoc {
 }
 
 impl DocHandle for YamlDoc {
+    /// Returns the format of the document.
     fn format(&self) -> DocFormatId {
         DocFormatId::YAML
     }
 
+    /// Returns the text of the document as bytes.
     fn text(&self) -> &[u8] {
         self.model.source().as_bytes()
     }
 
+    /// Returns the tree of the document.
     fn tree(&self) -> &DocTree {
         &self.tree
     }
 
+    /// Returns the semantics of the format.
     fn semantics(&self) -> &dyn FormatSemantics {
         &SEMANTICS
     }
 
+    /// Sets the value at the key and returns the report of the edit.
     fn set(&mut self, key: &KeyPath, value: &Value, options: &SetOptions) -> Result<EditReport> {
         let value = to_document_value(value.clone());
         let keys = self.concrete_keys(key)?;
@@ -536,6 +552,7 @@ impl DocHandle for YamlDoc {
         self.commit(planned)
     }
 
+    /// Removes the value at the key and returns the report of the edit.
     fn remove(&mut self, key: &KeyPath) -> Result<EditReport> {
         let keys = self.concrete_keys(key)?;
         let mut removals = Vec::with_capacity(keys.len());
@@ -548,6 +565,7 @@ impl DocHandle for YamlDoc {
         self.commit(planned)
     }
 
+    /// Returns the value of the first document.
     fn to_value(&self) -> Result<Value> {
         self.model.document_value(0)
     }
@@ -594,6 +612,7 @@ struct Change<'m> {
 }
 
 impl<'m> Change<'m> {
+    /// Converts the planner into the planned edits.
     fn into_planned(self) -> Planned {
         Planned {
             edits: self.edits,
@@ -603,6 +622,7 @@ impl<'m> Change<'m> {
         }
     }
 
+    /// Creates the planner of the model.
     fn new(model: &'m YamlModel) -> Self {
         Self {
             model,
@@ -614,6 +634,7 @@ impl<'m> Change<'m> {
         }
     }
 
+    /// Records the edits and their targets.
     fn push(&mut self, edits: Vec<ByteEdit>) {
         for edit in edits {
             self.targets.push(edit.span);
@@ -622,10 +643,12 @@ impl<'m> Change<'m> {
         self.report.replacements += 1;
     }
 
+    /// Records that the node is shared through an anchor.
     fn shared(&mut self, node: NodeId) {
         anchor::note_shared(&mut self.report, &anchor::shared_by(self.model, node));
     }
 
+    /// Records that the key was created.
     fn created(&mut self, key: &KeyPath) {
         self.report
             .note(Notable::KeysCreated, Some(key.to_string()));
@@ -661,6 +684,7 @@ impl<'m> Change<'m> {
         Ok(())
     }
 
+    /// Plans the addition of an entry to the map.
     fn add_entry(
         &mut self,
         map: NodeId,
@@ -684,6 +708,7 @@ impl<'m> Change<'m> {
         Ok(())
     }
 
+    /// Plans the override of a key that the map inherits by merge.
     fn override_key(
         &mut self,
         map: NodeId,
@@ -718,6 +743,7 @@ impl<'m> Change<'m> {
         Ok(())
     }
 
+    /// Plans the appending of a value to the sequence.
     fn append(
         &mut self,
         sequence: NodeId,
@@ -746,6 +772,7 @@ impl<'m> Change<'m> {
         Ok(())
     }
 
+    /// Plans the creation of the missing nodes of the segments.
     fn fill(
         &mut self,
         node: NodeId,
@@ -786,6 +813,7 @@ impl<'m> Change<'m> {
         Ok(())
     }
 
+    /// Reports whether the node lies inside any of the removed nodes.
     fn inside_any(&self, node: NodeId, removed: &HashSet<NodeId>) -> bool {
         let mut current = Some(node);
         while let Some(id) = current {
@@ -797,6 +825,7 @@ impl<'m> Change<'m> {
         false
     }
 
+    /// Plans the removal of a group of targets from the container.
     fn remove_group(&mut self, container: NodeId, group: &[Removal]) -> Result<()> {
         let yaml = self.model.node(container);
         let members = match &yaml.kind {
@@ -885,6 +914,7 @@ fn nest(segments: &[KeySegment], value: &Value) -> Result<Value> {
     Ok(nested)
 }
 
+/// Returns the name of the segment.
 fn segment_name(segment: &KeySegment) -> String {
     match segment {
         KeySegment::Key(name) => name.clone(),
@@ -893,10 +923,12 @@ fn segment_name(segment: &KeySegment) -> String {
     }
 }
 
+/// Reports whether the name is an index.
 fn is_index(name: &str) -> bool {
     !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_digit())
 }
 
+/// Returns the name of the kind of the node.
 fn kind_name(node: &YamlNode) -> &'static str {
     match &node.kind {
         NodeKind::Mapping(_) => "map",
@@ -1022,6 +1054,7 @@ fn inherited(model: &YamlModel, map: NodeId, tree_id: crate::model::NodeId) -> V
         .collect()
 }
 
+/// Builds the specification of a merged entry.
 fn merged_spec(item: &Pending) -> NodeSpec {
     let (name, span) = item
         .entry
@@ -1034,6 +1067,7 @@ fn merged_spec(item: &Pending) -> NodeSpec {
         .with_key_span(span_of(&span))
 }
 
+/// Builds the specification of a node.
 fn node_spec(model: &YamlModel, comments: &Comments<'_>, item: &Pending) -> NodeSpec {
     let yaml = model.node(item.node);
     let value_span = span_of(&yaml.span);
@@ -1113,10 +1147,12 @@ fn node_spec(model: &YamlModel, comments: &Comments<'_>, item: &Pending) -> Node
     spec
 }
 
+/// Converts the range to a span.
 const fn span_of(range: &std::ops::Range<usize>) -> Span {
     Span::new(range.start, range.end)
 }
 
+/// Converts the scalar style to the style of the tree.
 const fn tree_style(style: ScalarStyle) -> TreeScalarStyle {
     match style {
         ScalarStyle::Plain => TreeScalarStyle::Plain,
@@ -1127,6 +1163,7 @@ const fn tree_style(style: ScalarStyle) -> TreeScalarStyle {
     }
 }
 
+/// Converts the collection style to the layout of the tree.
 const fn collection_layout(style: CollectionStyle) -> TreeLayout {
     match style {
         CollectionStyle::Block => TreeLayout::Block,
@@ -1140,20 +1177,24 @@ mod tests {
 
     use super::*;
 
+    /// Parses the text as a document for the tests.
     fn doc(text: &str) -> YamlDoc {
         YamlDoc::parse(text, YamlVersion::V1_2).unwrap()
     }
 
+    /// Parses the key path for the tests.
     fn key(text: &str) -> KeyPath {
         KeyPath::parse(text).unwrap()
     }
 
     const CREATE: SetOptions = SetOptions { create: true };
 
+    /// Builds a text value for the tests.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Covers the case: builds a tree with keys comments and styles.
     #[test]
     fn builds_a_tree_with_keys_comments_and_styles() {
         let doc = doc("# the name\nname: 'x'\nlist: [1, 2]\n");
@@ -1167,6 +1208,7 @@ mod tests {
         assert_eq!(doc.to_value().unwrap(), doc.values().unwrap()[0]);
     }
 
+    /// Covers the case: resolves merged keys and aliases through the tree.
     #[test]
     fn resolves_merged_keys_and_aliases_through_the_tree() {
         let doc = doc("base: &b {x: 1, y: 2}\nitem:\n  <<: *b\n  y: 3\nref: *b\n");
@@ -1182,6 +1224,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sets scalars keeping comments and style.
     #[test]
     fn sets_scalars_keeping_comments_and_style() {
         let mut doc = doc("a: 'old' # keep\nb: 1\n");
@@ -1194,6 +1237,7 @@ mod tests {
         assert!(report.is_unchanged());
     }
 
+    /// Covers the case: creates missing keys only with create.
     #[test]
     fn creates_missing_keys_only_with_create() {
         let mut doc = doc("a: 1\n");
@@ -1206,6 +1250,7 @@ mod tests {
         assert_eq!(doc.text(), b"a: 1\nb:\n  c: 2\n");
     }
 
+    /// Covers the case: fills empty values.
     #[test]
     fn fills_empty_values() {
         let mut doc = doc("a:\nb: 2\n");
@@ -1213,6 +1258,7 @@ mod tests {
         assert_eq!(doc.text(), b"a:\n  x: 1\nb: 2\n");
     }
 
+    /// Covers the case: overrides merged keys with local keys.
     #[test]
     fn overrides_merged_keys_with_local_keys() {
         let mut doc = doc("base: &b\n  x: 1\nitem:\n  <<: *b\n  y: 2\n");
@@ -1236,6 +1282,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: removes keys and list items.
     #[test]
     fn removes_keys_and_list_items() {
         let mut doc = doc("a: 1 # one\nb:\n  - x\n  - y\nc: 3\n");
@@ -1248,6 +1295,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::KeyConflict);
     }
 
+    /// Covers the case: removes every entry matched by a pattern.
     #[test]
     fn removes_every_entry_matched_by_a_pattern() {
         let mut doc = doc("m:\n  a: 1\n  b: 2\nz: 0\n");
@@ -1256,6 +1304,7 @@ mod tests {
         assert_eq!(doc.text(), b"m: {}\nz: 0\n");
     }
 
+    /// Covers the case: removes every item of a long list and selected items by position.
     #[test]
     fn removes_every_item_of_a_long_list_and_selected_items_by_position() {
         let items: String = (0..5000).map(|index| format!("  - {index}\n")).collect();
@@ -1269,6 +1318,7 @@ mod tests {
         assert_eq!(doc.text(), b"l: [b, c]\n");
     }
 
+    /// Covers the case: reads a flow document nested to the parser limit.
     #[test]
     fn reads_a_flow_document_nested_to_the_parser_limit() {
         // The scanner of saphyr-parser counts flow levels in a `u8`, so a flow
@@ -1286,6 +1336,7 @@ mod tests {
         assert_eq!(value, Value::Int(1));
     }
 
+    /// Covers the case: reads a block document nested to the parser limit.
     #[test]
     fn reads_a_block_document_nested_to_the_parser_limit() {
         let depth = backend_saphyr::MAX_DEPTH;
@@ -1304,6 +1355,7 @@ mod tests {
         assert_eq!(value, Value::Int(1));
     }
 
+    /// Covers the case: expansion deeper than the parser limit through aliases is refused.
     #[test]
     fn expansion_deeper_than_the_parser_limit_through_aliases_is_refused() {
         let mut text = String::from("l0: &l0 [x]\n");
@@ -1319,6 +1371,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: many merge keys resolve against their anchors.
     #[test]
     fn many_merge_keys_resolve_against_their_anchors() {
         let mut text = String::from("base: &b {x: 1}\n");
@@ -1340,6 +1393,7 @@ mod tests {
         assert_eq!(anchors.aliases_of(target).len(), 2000);
     }
 
+    /// Covers the case: appends to lists.
     #[test]
     fn appends_to_lists() {
         let mut doc = doc("l: [a]\n");
@@ -1348,6 +1402,7 @@ mod tests {
         assert_eq!(doc.text(), b"l: [a, b]\n");
     }
 
+    /// Covers the case: changes shared anchors for every alias.
     #[test]
     fn changes_shared_anchors_for_every_alias() {
         let mut doc = doc("a: &x 1\nb: *x\n");
@@ -1358,6 +1413,7 @@ mod tests {
         assert!(report.flags.contains(&anchor::ALIAS_SHARED_FLAG.to_owned()));
     }
 
+    /// Covers the case: addresses documents of a stream.
     #[test]
     fn addresses_documents_of_a_stream() {
         let mut doc = doc("a: 1\n---\na: 2\n");
@@ -1369,6 +1425,7 @@ mod tests {
         assert!(doc.set(&key("#5:a"), &Value::Int(1), &CREATE).is_err());
     }
 
+    /// Covers the case: rejects paths through scalars.
     #[test]
     fn rejects_paths_through_scalars() {
         let mut doc = doc("a: 1\n");
@@ -1378,6 +1435,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::KeyConflict);
     }
 
+    /// Covers the case: sniffs yaml content.
     #[test]
     fn sniffs_yaml_content() {
         assert_eq!(
@@ -1395,6 +1453,7 @@ mod tests {
         assert_eq!(formats().len(), 1);
     }
 
+    /// Covers the case: opens documents and rejects invalid text.
     #[test]
     fn opens_documents_and_rejects_invalid_text() {
         let options = DocOptions::default();
@@ -1417,6 +1476,7 @@ mod tests {
         assert_eq!(handle.to_value().unwrap(), expected);
     }
 
+    /// Covers the case: rejects exponential alias expansion as an unsupported construct.
     #[test]
     fn rejects_exponential_alias_expansion_as_an_unsupported_construct() {
         let mut text = String::from("l0: &l0 [x, x, x, x, x, x, x, x, x, x]\n");
@@ -1435,6 +1495,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reference parser reads every document.
     #[test]
     fn reference_parser_reads_every_document() {
         let values = YamlReference {

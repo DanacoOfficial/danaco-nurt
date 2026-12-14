@@ -6,13 +6,14 @@
 // Responsibility:   Stages of the `documents` command group.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stages of the `documents` command group.
 
 pub mod query;
 pub mod set;
+mod set_diff;
 pub mod sql;
 
 use std::sync::Arc;
@@ -45,6 +46,7 @@ use crate::registry::Registry;
 /// assert_eq!(commands, ["query", "remove", "set", "sql"]);
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     let registry = Arc::new(Registry::builtin());
     registrar.register(Arc::new(query::QueryStage::new(Arc::clone(&registry))))?;

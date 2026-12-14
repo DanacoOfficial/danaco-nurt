@@ -6,7 +6,7 @@
 // Responsibility:   Writing text to the Windows clipboard.
 // Dependencies:     windows-sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Writing text to the Windows clipboard.
@@ -88,6 +88,7 @@ mod imp {
     }
 
     impl Drop for OpenGuard {
+        /// Closes the clipboard when the guard is dropped.
         fn drop(&mut self) {
             // SAFETY: the guard exists only while this task has the clipboard
             // open, so closing it is valid; a failure leaves nothing to undo.
@@ -146,6 +147,7 @@ mod imp {
     }
 
     impl Drop for Block {
+        /// Frees the global memory when the handle is dropped.
         fn drop(&mut self) {
             // SAFETY: the handle is a live allocation that the clipboard did
             // not take over, because ownership passes only after success.

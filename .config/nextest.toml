@@ -6,8 +6,14 @@
 # Responsibility:   Configuration or catalog data of .config/nextest.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.2, 2026-11-28
+# Version:          0.1.2, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
+
+# No test of the workspace runs longer than ten minutes: the runner warns after
+# a minute and stops the test after ten, so one test that hangs does not hold the
+# whole run.
+[profile.default]
+slow-timeout = { period = "60s", terminate-after = 10 }
 
 # The tests that read inputs which once made correction run without end have
 # no time limit of their own, because a limit measured in the test depends on

@@ -6,7 +6,7 @@
 // Responsibility:   Literal path limits of the history commands and comparison of two trees within them.
 // Dependencies:     bstr, gix
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Literal path limits of the history commands and comparison of two trees
@@ -85,6 +85,7 @@ pub(crate) fn excluded(patterns: &[BString], path: &BStr) -> bool {
     })
 }
 
+/// Returns whether the outer path covers the path.
 fn covers(outer: &BStr, path: &BStr) -> bool {
     outer.is_empty()
         || path == outer
@@ -130,10 +131,12 @@ mod tests {
     use super::*;
     use crate::revwalk::fixture::Fixture;
 
+    /// Builds the path filter from the paths.
     fn filter(paths: &[&str]) -> PathFilter {
         PathFilter::new(paths.iter().map(|path| BString::from(*path)).collect())
     }
 
+    /// Covers the case: directory paths cover their contents only.
     #[test]
     fn directory_paths_cover_their_contents_only() {
         let limit = filter(&["src", "src/lib.rs", "doc/a.md"]);
@@ -148,6 +151,7 @@ mod tests {
         assert!(filter(&[""]).matches("anything".into()));
     }
 
+    /// Covers the case: compares trees within the paths.
     #[test]
     fn compares_trees_within_the_paths() {
         let mut fixture = Fixture::new();

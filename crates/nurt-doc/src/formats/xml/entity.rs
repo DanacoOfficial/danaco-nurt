@@ -6,7 +6,7 @@
 // Responsibility:   Entity and character references.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entity and character references.
@@ -111,6 +111,7 @@ pub(super) fn is_predefined(name: &str) -> bool {
     predefined(name).is_some()
 }
 
+/// Returns the character of a predefined entity.
 fn predefined(name: &str) -> Option<char> {
     PREDEFINED
         .iter()
@@ -211,6 +212,7 @@ impl DtdEntities {
         self.state().produced
     }
 
+    /// Returns the locked state of the resolver.
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -237,6 +239,7 @@ impl DtdEntities {
         self.content_replacement(name, Some(offset))
     }
 
+    /// Returns the replacement of an entity in content.
     fn content_replacement(&self, name: &str, at: Option<usize>) -> Result<Replacement> {
         if let Some(c) = predefined(name) {
             return Ok(Replacement::Text(c.to_string()));
@@ -312,6 +315,7 @@ impl DtdEntities {
         Ok(decoded)
     }
 
+    /// Expands a reference inside an attribute value.
     fn attribute_reference(&self, text: &str, at: usize, decoded: &mut Decoded) -> Result<usize> {
         let Some((reference, len)) = reference_at(text) else {
             return Err(dtd::parse_error(
@@ -336,12 +340,14 @@ impl DtdEntities {
         Ok(len)
     }
 
+    /// Returns the replacement of an entity in an attribute value.
     fn attribute_replacement(&self, name: &str, at: Option<usize>) -> Result<String> {
         let expansion = self.expand(name, Context::Attribute, 1, at)?;
         self.charge(expansion.source.len(), at)?;
         Ok(decode_source(&expansion.source, true))
     }
 
+    /// Expands an entity in the context.
     fn expand(
         &self,
         name: &str,
@@ -381,6 +387,7 @@ impl DtdEntities {
         Ok(expansion)
     }
 
+    /// Returns the replacement of an internal entity.
     fn internal_replacement(
         &self,
         name: &str,
@@ -422,6 +429,7 @@ impl DtdEntities {
             .is_some_and(|dtd| dtd.has_unread_declarations() && !dtd.is_standalone())
     }
 
+    /// Builds the error of an undeclared entity.
     fn undeclared(&self, name: &str, at: Option<usize>) -> Error {
         if self.may_be_unread() {
             return located(
@@ -444,6 +452,7 @@ impl DtdEntities {
         )
     }
 
+    /// Expands the references inside a replacement.
     fn expand_replacement(
         &self,
         name: &str,
@@ -465,6 +474,7 @@ impl DtdEntities {
         result
     }
 
+    /// Substitutes the references of a replacement.
     fn substitute(
         &self,
         name: &str,
@@ -520,6 +530,7 @@ impl DtdEntities {
         Ok(expansion)
     }
 
+    /// Charges the bytes against the expansion limit.
     fn charge(&self, bytes: usize, at: Option<usize>) -> Result<()> {
         let mut state = self.state();
         if state.sealed {
@@ -539,6 +550,7 @@ impl DtdEntities {
 }
 
 impl EntitySource for DtdEntities {
+    /// Resolves the name to the declared replacement text.
     fn resolve(&self, name: &str) -> Result<Option<String>> {
         let declared = self
             .dtd
@@ -597,6 +609,7 @@ impl EntitySource for DtdEntities {
 /// assert_eq!(tree.chunk_value(text)?.as_deref(), Some("Nurt"));
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `install`.
 pub fn install(tree: &mut XmlTree) -> Result<()> {
     let Some(doctype) = tree.doctype() else {
         return Ok(());
@@ -610,6 +623,7 @@ pub fn install(tree: &mut XmlTree) -> Result<()> {
     Ok(())
 }
 
+/// Reports whether the document is standalone.
 fn is_standalone(tree: &XmlTree) -> bool {
     tree.declaration().is_some_and(|declaration| {
         declaration.attributes.iter().any(|attribute| {
@@ -674,6 +688,7 @@ fn decode_source(source: &str, attribute: bool) -> String {
     value
 }
 
+/// Normalizes the value as a name token list.
 fn tokenize(value: &str) -> String {
     value
         .split(' ')
@@ -682,6 +697,7 @@ fn tokenize(value: &str) -> String {
         .join(" ")
 }
 
+/// Builds the error of an invalid character.
 fn invalid_char(c: char, at: usize) -> Error {
     dtd::parse_error(
         format!("character U+{:04X} is not allowed in XML", u32::from(c)),
@@ -689,6 +705,7 @@ fn invalid_char(c: char, at: usize) -> Error {
     )
 }
 
+/// Builds the error of an exceeded nesting depth.
 fn depth_error(at: Option<usize>) -> Error {
     located(
         ErrorCode::Limit,
@@ -697,6 +714,7 @@ fn depth_error(at: Option<usize>) -> Error {
     )
 }
 
+/// Builds an error with the optional location.
 fn located(code: ErrorCode, message: String, at: Option<usize>) -> Error {
     let error = Error::new(code, message);
     match at {

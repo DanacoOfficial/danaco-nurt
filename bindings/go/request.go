@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/request.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -160,6 +160,10 @@ type Options struct {
 	// AsUser is the account that runs the operation (Linux and macOS); it
 	// implies elevation for the switch.
 	AsUser string `json:"as_user,omitempty"`
+	// Answer opens the text of the result with a short answer in sentences;
+	// nil keeps the default, true for a command written as a sentence in
+	// natural language and false for any other program.
+	Answer *bool `json:"answer,omitempty"`
 }
 
 // MarshalJSON encodes the options, writing Timeout in the duration syntax
@@ -190,6 +194,7 @@ type envelope struct {
 	Request
 }
 
+// envelope builds the envelope of the request with the options of the client.
 func (c *Client) envelope(req Request) envelope {
 	if req.Options.Session == "" {
 		req.Options.Session = c.opts.Session

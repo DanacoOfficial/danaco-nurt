@@ -6,13 +6,16 @@
 // Responsibility:   Data model and validation of the parity scenario files.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Data model and validation of the parity scenario files.
 
 // Each test target links a different subset of the model.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

@@ -6,7 +6,7 @@
 // Responsibility:   Execution of statements, loops, errors handling and streaming pipelines.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of statements.
@@ -76,6 +76,7 @@ struct Chain<'a> {
 }
 
 impl Sink for Chain<'_> {
+    /// Passes the value on unless the upstream stage was stopped.
     fn emit(&mut self, ip: &mut Interp, value: Value) -> R<()> {
         if let Some(&mark) = ip.stop_marks.get(&self.id)
             && mark >= self.offset
@@ -132,6 +133,7 @@ enum LoopAction {
     Pass(Flow),
 }
 
+/// Returns the action of the loop for the flow and the label.
 fn loop_action(flow: Flow, label: Option<&str>) -> LoopAction {
     match flow {
         Flow::Break(None) => LoopAction::Leave,
@@ -319,17 +321,15 @@ impl Interp {
                 }
                 Ok(())
             }
-            StatementAst::Block(_) | StatementAst::Configuration(_) => Err(Flow::from(
-                RuntimeError::new(
-                    "System.Management.Automation.RuntimeException",
-                    "Workflows and desired state configurations are not supported by Danaco Nurt.",
-                )
-                .with_id("WorkflowUnsupported")
-                .with_nurt_code(crate::error::E_NOT_IMPLEMENTED),
-            )),
+            StatementAst::Block(node) => self.exec_block_statement(node, sink),
+            StatementAst::Configuration(node) if node.invocation => {
+                self.run_configuration(node, sink)
+            }
+            StatementAst::Configuration(node) => self.define_configuration(node),
         }
     }
 
+    /// Returns the text of the label.
     fn label_text(&mut self, label: Option<&ExpressionAst>) -> R<Option<String>> {
         match label {
             None => Ok(None),
@@ -340,6 +340,7 @@ impl Interp {
         }
     }
 
+    /// Defines the function of the statement.
     pub(crate) fn define_function_statement(&mut self, node: &FunctionDefinitionAst) {
         let mut ast = (*node.body).clone();
         if ast.param_block.is_none() && !node.parameters.is_empty() {
@@ -403,6 +404,7 @@ impl Interp {
         Ok(self.truth(&value))
     }
 
+    /// Executes the if statement.
     fn exec_if(&mut self, node: &IfStatementAst, sink: &mut dyn Sink) -> R<()> {
         for (condition, body) in &node.clauses {
             if self.condition(condition)? {
@@ -415,6 +417,7 @@ impl Interp {
         Ok(())
     }
 
+    /// Runs the body of the loop and returns its action.
     fn run_loop_body(
         &mut self,
         body: &StatementBlockAst,
@@ -431,6 +434,7 @@ impl Interp {
         }
     }
 
+    /// Executes the while statement.
     fn exec_while(&mut self, node: &WhileStatementAst, sink: &mut dyn Sink) -> R<()> {
         while self.condition(&node.condition)? {
             if !self.run_loop_body(&node.body, node.label.as_deref(), sink)? {
@@ -440,6 +444,7 @@ impl Interp {
         Ok(())
     }
 
+    /// Executes the do-while statement.
     fn exec_do_while(&mut self, node: &DoWhileStatementAst, sink: &mut dyn Sink) -> R<()> {
         loop {
             if !self.run_loop_body(&node.body, node.label.as_deref(), sink)? {
@@ -452,6 +457,7 @@ impl Interp {
         Ok(())
     }
 
+    /// Executes the do-until statement.
     fn exec_do_until(&mut self, node: &DoUntilStatementAst, sink: &mut dyn Sink) -> R<()> {
         loop {
             if !self.run_loop_body(&node.body, node.label.as_deref(), sink)? {
@@ -464,6 +470,7 @@ impl Interp {
         Ok(())
     }
 
+    /// Executes the for statement.
     fn exec_for(&mut self, node: &ForStatementAst, sink: &mut dyn Sink) -> R<()> {
         if let Some(init) = &node.initializer {
             self.exec_pipeline_base(init, &mut Discard)?;
@@ -484,9 +491,10 @@ impl Interp {
         Ok(())
     }
 
+    /// Executes the foreach statement.
     fn exec_foreach(&mut self, node: &ForEachStatementAst, sink: &mut dyn Sink) -> R<()> {
         if node.parallel {
-            return Err(rt_err("foreach -Parallel is available only in workflows."));
+            return self.exec_foreach_parallel(node, sink);
         }
         let items = self.collect_pipeline(&node.condition)?;
         let path = node.variable.variable_path.clone();
@@ -499,6 +507,7 @@ impl Interp {
         Ok(())
     }
 
+    /// Executes the switch statement.
     fn exec_switch(&mut self, node: &SwitchStatementAst, sink: &mut dyn Sink) -> R<()> {
         let items: Vec<Value> = if node.flags.file {
             let value = {
@@ -558,6 +567,7 @@ impl Interp {
         Ok(())
     }
 
+    /// Returns whether the item passes the test of the switch.
     fn switch_test(
         &mut self,
         node: &SwitchStatementAst,
@@ -624,6 +634,7 @@ impl Interp {
         Ok(self.values_equal(item, &expected, case_sensitive))
     }
 
+    /// Returns whether the catch clause matches the error.
     fn catch_matches(&mut self, clause: &CatchClauseAst, error: &RuntimeError) -> bool {
         if clause.catch_types.is_empty() {
             return true;
@@ -653,6 +664,7 @@ impl Interp {
         false
     }
 
+    /// Executes the try statement.
     fn exec_try(&mut self, node: &TryStatementAst, sink: &mut dyn Sink) -> R<()> {
         let mut outcome = self.exec_block(&node.body, sink);
         if let Err(Flow::Error(error)) = outcome {
@@ -683,6 +695,7 @@ impl Interp {
         outcome
     }
 
+    /// Executes the throw statement.
     fn exec_throw(&mut self, node: &ThrowStatementAst) -> R<()> {
         let value = match &node.pipeline {
             Some(pipeline) => {
@@ -733,6 +746,9 @@ impl Interp {
     pub(crate) fn exec_pipeline(&mut self, pipeline: &PipelineAst, sink: &mut dyn Sink) -> R<()> {
         if pipeline.background {
             return self.start_background_pipeline(pipeline, sink);
+        }
+        if self.dsc.is_some() && self.try_dsc_keyword(pipeline)? {
+            return Ok(());
         }
         let elements = &pipeline.pipeline_elements;
         if let [CommandBaseAst::Expression(element)] = elements.as_slice()
@@ -791,6 +807,7 @@ impl Interp {
         }
     }
 
+    /// Runs the stages of the pipeline.
     fn run_stages(
         &mut self,
         id: u64,
@@ -887,6 +904,7 @@ impl Interp {
         Ok(())
     }
 
+    /// Aborts the stages of the pipeline.
     fn abort_stages(&mut self, stages: &mut [Box<dyn StageRun>]) {
         for stage in stages.iter_mut() {
             stage.abort(self);

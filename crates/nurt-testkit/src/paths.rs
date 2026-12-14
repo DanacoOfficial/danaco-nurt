@@ -6,7 +6,7 @@
 // Responsibility:   Absolute paths of the tests on the current system.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Absolute paths of the tests on the current system.
@@ -37,6 +37,7 @@ pub fn abs_path(path: &str) -> PathBuf {
 mod tests {
     use super::*;
 
+    /// Covers the case: absolute paths are absolute on the current system.
     #[test]
     fn absolute_paths_are_absolute_on_the_current_system() {
         assert!(abs_path("/data/a.txt").is_absolute());

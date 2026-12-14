@@ -6,7 +6,7 @@
 // Responsibility:   Guid, Version, SemanticVersion, Uri and UriBuilder.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Guid`, `System.Version`, `System.Management.Automation.SemanticVersion`,
@@ -29,6 +29,7 @@ use crate::util::{
 /// State of a `Guid`: the 16 bytes in text order.
 pub(crate) struct GuidData(pub(crate) [u8; 16]);
 
+/// Formats the identifier bytes as text in the given format.
 fn guid_text(bytes: &[u8; 16], format: char) -> Option<String> {
     let hex = hex_lower(bytes);
     let grouped = format!(
@@ -101,6 +102,7 @@ pub(crate) fn new_guid() -> ValueResult {
     make("System.Guid", GuidData(bytes))
 }
 
+/// Builds the identifier value from the bytes.
 fn guid_value(bytes: [u8; 16]) -> ValueResult {
     make("System.Guid", GuidData(bytes))
 }
@@ -117,6 +119,7 @@ fn dotnet_order(bytes: &[u8; 16]) -> [u8; 16] {
 pub(crate) struct GuidModule;
 
 impl Module for GuidModule {
+    /// Constructs the identifier from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [] => guid_value([0u8; 16]),
@@ -139,6 +142,7 @@ impl Module for GuidModule {
         }
     }
 
+    /// Converts the value to an identifier.
     fn convert_from(
         &self,
         _ty: &BclType,
@@ -158,6 +162,7 @@ impl Module for GuidModule {
         }
     }
 
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         match name {
             "empty" => Ok(Some(guid_value([0u8; 16])?)),
@@ -165,6 +170,7 @@ impl Module for GuidModule {
         }
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -206,6 +212,7 @@ impl Module for GuidModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -240,6 +247,7 @@ impl Module for GuidModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         match obj.data::<GuidData>() {
             Some(g) => guid_text(&g.0, 'D').unwrap_or_default(),
@@ -247,6 +255,7 @@ impl Module for GuidModule {
         }
     }
 
+    /// Returns whether the object equals the other value.
     fn obj_equals(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> bool {
         match (obj.data::<GuidData>(), state_of::<GuidData>(other)) {
             (Some(a), Some(b)) => a.0 == b.0,
@@ -254,6 +263,7 @@ impl Module for GuidModule {
         }
     }
 
+    /// Compares the object with the other value.
     fn obj_compare(
         &self,
         obj: &BclObject,
@@ -266,11 +276,13 @@ impl Module for GuidModule {
         }
     }
 
+    /// Returns the key under which the object is hashed.
     fn obj_hash_key(&self, obj: &BclObject) -> Option<String> {
         obj.data::<GuidData>()
             .map(|g| format!("guid:{}", hex_lower(&g.0)))
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -288,6 +300,7 @@ impl Module for GuidModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -316,11 +329,13 @@ pub(crate) struct VersionData {
     parts: [i32; 4],
 }
 
+/// Formats the version parts as text with the given number of components.
 fn version_text(parts: &[i32; 4], count: usize) -> String {
     let used: Vec<String> = parts.iter().take(count).map(|p| p.to_string()).collect();
     used.join(".")
 }
 
+/// Returns the number of components that the version has.
 fn component_count(parts: &[i32; 4]) -> usize {
     parts.iter().take_while(|p| **p >= 0).count()
 }
@@ -344,6 +359,7 @@ fn parse_version(text: &str) -> Result<[i32; 4], RuntimeError> {
     Ok(parts)
 }
 
+/// Builds the version value from the parts.
 fn version_value(parts: [i32; 4]) -> ValueResult {
     make("System.Version", VersionData { parts })
 }
@@ -366,6 +382,7 @@ pub(crate) fn version_value_parts(parts: &[i32]) -> ValueResult {
 pub(crate) struct VersionModule;
 
 impl Module for VersionModule {
+    /// Constructs the version from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [] => version_value([0, 0, -1, -1]),
@@ -388,6 +405,7 @@ impl Module for VersionModule {
         }
     }
 
+    /// Converts the value to a version.
     fn convert_from(
         &self,
         _ty: &BclType,
@@ -407,6 +425,7 @@ impl Module for VersionModule {
         }
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -436,6 +455,7 @@ impl Module for VersionModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(v) = obj.data::<VersionData>() else {
             return Ok(None);
@@ -451,6 +471,7 @@ impl Module for VersionModule {
         }))
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -480,6 +501,7 @@ impl Module for VersionModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         match obj.data::<VersionData>() {
             Some(v) => version_text(&v.parts, component_count(&v.parts)),
@@ -487,6 +509,7 @@ impl Module for VersionModule {
         }
     }
 
+    /// Returns whether the object equals the other value.
     fn obj_equals(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> bool {
         match (obj.data::<VersionData>(), state_of::<VersionData>(other)) {
             (Some(a), Some(b)) => a.parts == b.parts,
@@ -494,6 +517,7 @@ impl Module for VersionModule {
         }
     }
 
+    /// Compares the object with the other value.
     fn obj_compare(
         &self,
         obj: &BclObject,
@@ -506,11 +530,13 @@ impl Module for VersionModule {
         }
     }
 
+    /// Returns the key under which the object is hashed.
     fn obj_hash_key(&self, obj: &BclObject) -> Option<String> {
         obj.data::<VersionData>()
             .map(|v| format!("version:{}", version_text(&v.parts, 4)))
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -524,6 +550,7 @@ impl Module for VersionModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -561,6 +588,7 @@ pub(crate) struct SemVer {
     build: String,
 }
 
+/// Parses the text into a semantic version.
 fn parse_semver(text: &str) -> Option<SemVer> {
     let t = text.trim();
     let (core_and_pre, build) = match t.split_once('+') {
@@ -597,6 +625,7 @@ fn parse_semver(text: &str) -> Option<SemVer> {
     })
 }
 
+/// Formats the semantic version as text.
 fn semver_text(v: &SemVer) -> String {
     let mut out = format!("{}.{}.{}", v.major, v.minor, v.patch);
     if !v.pre.is_empty() {
@@ -610,6 +639,7 @@ fn semver_text(v: &SemVer) -> String {
     out
 }
 
+/// Compares the two semantic versions by precedence.
 fn semver_cmp(a: &SemVer, b: &SemVer) -> Ordering {
     let core = (a.major, a.minor, a.patch).cmp(&(b.major, b.minor, b.patch));
     if core != Ordering::Equal {
@@ -636,6 +666,7 @@ fn semver_cmp(a: &SemVer, b: &SemVer) -> Ordering {
     ia.len().cmp(&ib.len())
 }
 
+/// Builds the semantic version value.
 fn semver_value(v: SemVer) -> ValueResult {
     make("System.Management.Automation.SemanticVersion", v)
 }
@@ -644,6 +675,7 @@ fn semver_value(v: SemVer) -> ValueResult {
 pub(crate) struct SemVerModule;
 
 impl Module for SemVerModule {
+    /// Constructs the semantic version from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [one] => {
@@ -686,6 +718,7 @@ impl Module for SemVerModule {
         }
     }
 
+    /// Converts the value to a semantic version.
     fn convert_from(
         &self,
         _ty: &BclType,
@@ -705,6 +738,7 @@ impl Module for SemVerModule {
         }
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -739,6 +773,7 @@ impl Module for SemVerModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(v) = obj.data::<SemVer>() else {
             return Ok(None);
@@ -765,10 +800,12 @@ impl Module for SemVerModule {
         }))
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.data::<SemVer>().map(semver_text).unwrap_or_default()
     }
 
+    /// Returns whether the object equals the other value.
     fn obj_equals(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> bool {
         match (obj.data::<SemVer>(), state_of::<SemVer>(other)) {
             (Some(a), Some(b)) => semver_cmp(a, b) == Ordering::Equal,
@@ -776,6 +813,7 @@ impl Module for SemVerModule {
         }
     }
 
+    /// Compares the object with the other value.
     fn obj_compare(
         &self,
         obj: &BclObject,
@@ -788,11 +826,13 @@ impl Module for SemVerModule {
         }
     }
 
+    /// Returns the key under which the object is hashed.
     fn obj_hash_key(&self, obj: &BclObject) -> Option<String> {
         obj.data::<SemVer>()
             .map(|v| format!("semver:{}", semver_text(v)))
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -806,6 +846,7 @@ impl Module for SemVerModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -859,6 +900,7 @@ pub(crate) fn unescape_data(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// Escapes the text for use in a URI.
 fn escape_uri_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for byte in text.bytes() {
@@ -930,6 +972,7 @@ pub(crate) fn default_port(scheme: &str) -> i32 {
     }
 }
 
+/// Splits the rest of the URI into the path, the query and the fragment.
 fn split_rest(rest: &str) -> (String, String, String) {
     let (before_fragment, fragment) = match rest.split_once('#') {
         Some((a, b)) => (a, format!("#{b}")),
@@ -1083,6 +1126,7 @@ pub(crate) fn parse_uri(text: &str, allow_relative: bool) -> Option<UriParts> {
     })
 }
 
+/// Removes the dot segments from the path.
 fn remove_dot_segments(path: &str) -> String {
     let mut output: Vec<&str> = Vec::new();
     let segments: Vec<&str> = path.split('/').collect();
@@ -1147,6 +1191,7 @@ pub(crate) fn resolve_uri(base: &UriParts, relative: &str) -> Option<UriParts> {
     Some(result)
 }
 
+/// Returns the text of the authority of the URI.
 fn authority_text(u: &UriParts) -> String {
     let mut out = String::new();
     if !u.user_info.is_empty() {
@@ -1161,6 +1206,7 @@ fn authority_text(u: &UriParts) -> String {
     out
 }
 
+/// Returns the absolute text of the URI.
 fn absolute_uri(u: &UriParts) -> String {
     if !u.absolute {
         return u.original.clone();
@@ -1190,6 +1236,7 @@ fn absolute_uri(u: &UriParts) -> String {
     }
 }
 
+/// Builds the URI value from the parts.
 fn uri_value(parts: UriParts) -> ValueResult {
     make("System.Uri", UriData(Mutex::new(parts)))
 }
@@ -1197,6 +1244,7 @@ fn uri_value(parts: UriParts) -> ValueResult {
 /// State of a `Uri`.
 pub(crate) struct UriData(Mutex<UriParts>);
 
+/// Builds the error that reports an invalid URI.
 fn uri_error(text: &str) -> RuntimeError {
     let _ = text;
     RuntimeError::new(
@@ -1205,6 +1253,7 @@ fn uri_error(text: &str) -> RuntimeError {
     )
 }
 
+/// Returns the kind number given by the value.
 fn kind_of(value: Option<&Value>) -> i128 {
     match value {
         Some(Value::Enum(e)) => e.value,
@@ -1213,6 +1262,7 @@ fn kind_of(value: Option<&Value>) -> i128 {
     }
 }
 
+/// Returns the parts of the URI held by the value.
 fn parts_of_uri(value: &Value) -> Option<UriParts> {
     state_of::<UriData>(value).map(|d| d.0.lock().clone())
 }
@@ -1221,6 +1271,7 @@ fn parts_of_uri(value: &Value) -> Option<UriParts> {
 pub(crate) struct UriModule;
 
 impl Module for UriModule {
+    /// Constructs the URI from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [one] | [one, _] if !matches!(args.get(1), Some(Value::String(_))) => {
@@ -1254,6 +1305,7 @@ impl Module for UriModule {
         }
     }
 
+    /// Converts the value to a URI.
     fn convert_from(
         &self,
         _ty: &BclType,
@@ -1273,6 +1325,7 @@ impl Module for UriModule {
         }
     }
 
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(match name {
             "urischemehttp" => Some(Value::string("http")),
@@ -1287,6 +1340,7 @@ impl Module for UriModule {
         })
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -1370,6 +1424,7 @@ impl Module for UriModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<UriData>() else {
             return Ok(None);
@@ -1467,6 +1522,7 @@ impl Module for UriModule {
         Ok(Some(value))
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1544,6 +1600,7 @@ impl Module for UriModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         match obj.data::<UriData>() {
             Some(d) => {
@@ -1558,6 +1615,7 @@ impl Module for UriModule {
         }
     }
 
+    /// Returns whether the object equals the other value.
     fn obj_equals(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> bool {
         match (obj.data::<UriData>(), parts_of_uri(other)) {
             (Some(a), Some(b)) => {
@@ -1572,6 +1630,7 @@ impl Module for UriModule {
         }
     }
 
+    /// Returns the key under which the object is hashed.
     fn obj_hash_key(&self, obj: &BclObject) -> Option<String> {
         obj.data::<UriData>().map(|d| {
             let u = d.0.lock();
@@ -1579,6 +1638,7 @@ impl Module for UriModule {
         })
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1611,6 +1671,7 @@ impl Module for UriModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1647,6 +1708,7 @@ impl Module for UriModule {
 /// State of a `UriBuilder`.
 pub(crate) struct BuilderData(Mutex<UriParts>);
 
+/// Returns the URI text of the builder parts.
 fn builder_uri_text(u: &UriParts) -> String {
     let mut copy = u.clone();
     copy.absolute = true;
@@ -1657,6 +1719,7 @@ fn builder_uri_text(u: &UriParts) -> String {
     absolute_uri(&copy)
 }
 
+/// Builds the URI builder value from the parts.
 fn builder_value(parts: UriParts) -> ValueResult {
     make("System.UriBuilder", BuilderData(Mutex::new(parts)))
 }
@@ -1665,6 +1728,7 @@ fn builder_value(parts: UriParts) -> ValueResult {
 pub(crate) struct UriBuilderModule;
 
 impl Module for UriBuilderModule {
+    /// Constructs the URI builder from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         let base = UriParts {
             scheme: "http".to_owned(),
@@ -1704,6 +1768,7 @@ impl Module for UriBuilderModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(d) = obj.data::<BuilderData>() else {
             return Ok(None);
@@ -1729,6 +1794,7 @@ impl Module for UriBuilderModule {
         }))
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -1800,6 +1866,7 @@ impl Module for UriBuilderModule {
         Ok(true)
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         match obj.data::<BuilderData>() {
             Some(d) => builder_uri_text(&d.0.lock()),
@@ -1807,6 +1874,7 @@ impl Module for UriBuilderModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[

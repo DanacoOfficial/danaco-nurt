@@ -6,7 +6,7 @@
 // Responsibility:   Command and parameter specifications loaded from `catalog/*.toml`.
 // Dependencies:     schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command and parameter specifications loaded from `catalog/*.toml`.
@@ -84,6 +84,7 @@ const BASE_CALL_PARAMETER: &str = "base";
 /// to.
 const ENTRY_RECORD: &str = "entry";
 
+/// Reports whether the value is false.
 fn is_false(value: &bool) -> bool {
     !*value
 }
@@ -105,6 +106,7 @@ fn is_false(value: &bool) -> bool {
 /// assert!(!is_identifier("2nd"));
 /// assert!(!is_identifier(""));
 /// ```
+/// The example shows the use of `is_identifier`.
 #[must_use]
 pub fn is_identifier(text: &str) -> bool {
     let mut chars = text.chars();
@@ -129,6 +131,7 @@ pub fn is_identifier(text: &str) -> bool {
 /// assert!(!is_command_name("git.stash.list"));
 /// assert!(!is_command_name(".status"));
 /// ```
+/// The example shows the use of `is_command_name`.
 #[must_use]
 pub fn is_command_name(text: &str) -> bool {
     match text.split_once('.') {
@@ -242,6 +245,7 @@ impl ScalarType {
     /// assert_eq!(ScalarType::from_keyword("glob"), Some(ScalarType::Glob));
     /// assert_eq!(ScalarType::from_keyword("string"), None);
     /// ```
+    /// The example shows the use of `from_keyword`.
     #[must_use]
     pub fn from_keyword(keyword: &str) -> Option<Self> {
         Self::ALL
@@ -252,6 +256,7 @@ impl ScalarType {
 }
 
 impl fmt::Display for ScalarType {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -371,6 +376,7 @@ impl ParamType {
         values
     }
 
+    /// Collects the values of the enumeration into the list.
     fn collect_enum_values<'a>(&'a self, values: &mut Vec<&'a str>) {
         match self {
             ParamType::Enum(own) => {
@@ -392,6 +398,7 @@ impl ParamType {
 }
 
 impl fmt::Display for ParamType {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ParamType::Scalar(scalar) => f.write_str(scalar.as_str()),
@@ -415,12 +422,14 @@ impl fmt::Display for ParamType {
 impl FromStr for ParamType {
     type Err = TypeParseError;
 
+    /// Parses the value from text.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         Self::parse(text)
     }
 }
 
 impl Serialize for ParamType {
+    /// Serializes the value.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(self)
     }
@@ -434,10 +443,12 @@ impl<'de> Deserialize<'de> for ParamType {
 }
 
 impl JsonSchema for ParamType {
+    /// Returns the name of the schema of the type.
     fn schema_name() -> Cow<'static, str> {
         Cow::Borrowed("ParamType")
     }
 
+    /// Returns the JSON schema of the type.
     fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
         schemars::json_schema!({
             "description": "Type expression: scalars (text, int, number, bool, path, glob, regex, size, duration, percent, instant, key, bytes, range, expression, pipeline, field, named_expression, any), enum(a|b), list<T>, map<T>, stream<R> and alternatives A | B.",
@@ -508,6 +519,7 @@ impl TypeParseError {
 }
 
 impl fmt::Display for TypeParseError {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.kind {
             TypeParseErrorKind::Empty => f.write_str("empty type expression")?,
@@ -549,18 +561,22 @@ struct TypeParser<'a> {
 }
 
 impl<'a> TypeParser<'a> {
+    /// Creates the parser of the text.
     fn new(text: &'a str) -> Self {
         Self { text, pos: 0 }
     }
 
+    /// Reports whether the parser reached the end.
     fn at_end(&self) -> bool {
         self.pos >= self.text.len()
     }
 
+    /// Returns the next character without consuming it.
     fn peek_char(&self) -> Option<char> {
         self.text[self.pos..].chars().next()
     }
 
+    /// Skips the spaces.
     fn skip_space(&mut self) {
         while let Some(c) = self.peek_char() {
             if c == ' ' || c == '\t' {
@@ -571,6 +587,7 @@ impl<'a> TypeParser<'a> {
         }
     }
 
+    /// Reads a word.
     fn word(&mut self) -> &'a str {
         let start = self.pos;
         while let Some(c) = self.peek_char() {
@@ -583,6 +600,7 @@ impl<'a> TypeParser<'a> {
         &self.text[start..self.pos]
     }
 
+    /// Builds the error of an unexpected input.
     fn unexpected(&self, expected: &'static str) -> TypeParseError {
         let kind = match self.peek_char() {
             None => TypeParseErrorKind::UnexpectedEnd {
@@ -596,6 +614,7 @@ impl<'a> TypeParser<'a> {
         TypeParseError::new(kind, self.pos)
     }
 
+    /// Consumes the character or reports what was expected.
     fn expect_char(&mut self, wanted: char, expected: &'static str) -> Result<(), TypeParseError> {
         self.skip_space();
         if self.peek_char() == Some(wanted) {
@@ -606,6 +625,7 @@ impl<'a> TypeParser<'a> {
         }
     }
 
+    /// Parses a union of types.
     fn parse_union(&mut self, depth: usize) -> Result<ParamType, TypeParseError> {
         if depth > MAX_TYPE_DEPTH {
             return Err(TypeParseError::new(TypeParseErrorKind::TooDeep, self.pos));
@@ -637,6 +657,7 @@ impl<'a> TypeParser<'a> {
         }
     }
 
+    /// Parses a single type term.
     fn parse_term(&mut self, depth: usize) -> Result<ParamType, TypeParseError> {
         let start = self.pos;
         let word = self.word();
@@ -673,6 +694,7 @@ impl<'a> TypeParser<'a> {
         }
     }
 
+    /// Parses a stream type.
     fn parse_stream(&mut self) -> Result<ParamType, TypeParseError> {
         self.expect_char('<', "'<'")?;
         self.skip_space();
@@ -686,6 +708,7 @@ impl<'a> TypeParser<'a> {
         Ok(ParamType::Stream(record.to_owned()))
     }
 
+    /// Parses an enumeration type.
     fn parse_enum(&mut self) -> Result<ParamType, TypeParseError> {
         self.expect_char('(', "'('")?;
         let mut values: Vec<String> = Vec::new();
@@ -768,6 +791,7 @@ impl IoSpec {
 }
 
 impl fmt::Display for IoSpec {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             IoSpec::None => f.write_str("none"),
@@ -782,6 +806,7 @@ impl fmt::Display for IoSpec {
 impl FromStr for IoSpec {
     type Err = TypeParseError;
 
+    /// Parses the value from text.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         match text {
             "none" => Ok(IoSpec::None),
@@ -803,6 +828,7 @@ impl FromStr for IoSpec {
 }
 
 impl Serialize for IoSpec {
+    /// Serializes the value.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(self)
     }
@@ -816,10 +842,12 @@ impl<'de> Deserialize<'de> for IoSpec {
 }
 
 impl JsonSchema for IoSpec {
+    /// Returns the name of the schema of the type.
     fn schema_name() -> Cow<'static, str> {
         Cow::Borrowed("IoSpec")
     }
 
+    /// Returns the JSON schema of the type.
     fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
         schemars::json_schema!({
             "description": "Kind of stage input or output: none, any, same (output only), a scalar type keyword, or a record kind.",
@@ -903,6 +931,7 @@ impl DefaultValue {
     /// assert_eq!(DefaultValue::new("asc").kind(), DefaultKind::Word);
     /// assert_eq!(DefaultValue::new("1..5").kind(), DefaultKind::Range);
     /// ```
+    /// The example shows the use of `kind`.
     #[must_use]
     pub fn kind(&self) -> DefaultKind {
         classify_literal(self.0.trim())
@@ -910,11 +939,13 @@ impl DefaultValue {
 }
 
 impl fmt::Display for DefaultValue {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
 
+/// Classifies the literal of a default value.
 fn classify_literal(text: &str) -> DefaultKind {
     match text {
         "" => return DefaultKind::Other,
@@ -950,14 +981,17 @@ fn classify_literal(text: &str) -> DefaultKind {
     }
 }
 
+/// Reports whether the text is made of digits.
 fn is_digits(text: &str) -> bool {
     text.chars().any(|c| c.is_ascii_digit()) && text.chars().all(|c| c.is_ascii_digit() || c == '_')
 }
 
+/// Reports whether the text is an integer.
 fn is_int(text: &str) -> bool {
     is_digits(text.strip_prefix('-').unwrap_or(text))
 }
 
+/// Reports whether the text is a decimal number.
 fn is_decimal(text: &str) -> bool {
     let unsigned = text.strip_prefix('-').unwrap_or(text);
     match unsigned.split_once('.') {
@@ -966,6 +1000,7 @@ fn is_decimal(text: &str) -> bool {
     }
 }
 
+/// Returns the kind of a default value written with units.
 fn unit_kind(text: &str) -> Option<DefaultKind> {
     let mut rest = text;
     let mut units: Vec<&str> = Vec::new();
@@ -1285,14 +1320,17 @@ impl StageSpec {
         issues
     }
 
+    /// Builds the issue of the stage.
     fn issue(&self, message: impl Into<String>) -> CatalogIssue {
         CatalogIssue::new(Some(self.name.clone()), None, message)
     }
 
+    /// Builds the issue of the parameter.
     fn param_issue(&self, param: &str, message: impl Into<String>) -> CatalogIssue {
         CatalogIssue::new(Some(self.name.clone()), Some(param.to_owned()), message)
     }
 
+    /// Checks the header of the specification.
     fn check_header(&self, issues: &mut Vec<CatalogIssue>) {
         if !is_command_name(&self.name) {
             issues.push(self.issue("command name is not an identifier or a dotted pair"));
@@ -1330,6 +1368,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks the parameters of the specification.
     fn check_params(&self, issues: &mut Vec<CatalogIssue>) {
         let mut names = HashSet::new();
         for param in &self.params {
@@ -1340,6 +1379,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks a parameter of the specification.
     fn check_param(&self, param: &ParamSpec, issues: &mut Vec<CatalogIssue>) {
         let mut problems: Vec<String> = Vec::new();
         if !is_identifier(&param.name) {
@@ -1411,6 +1451,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks the positions of the parameters.
     fn check_positions(&self, issues: &mut Vec<CatalogIssue>) {
         let mut positions: Vec<u32> = self
             .params
@@ -1431,6 +1472,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks the exclusive groups.
     fn check_groups(&self, issues: &mut Vec<CatalogIssue>) {
         let groups = self.exclusive_groups();
         for (group, members) in &groups {
@@ -1449,6 +1491,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks the effects.
     fn check_effects(&self, issues: &mut Vec<CatalogIssue>) {
         let mut actions = HashSet::new();
         for effect in &self.effects {
@@ -1471,6 +1514,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks the forms.
     fn check_forms(&self, issues: &mut Vec<CatalogIssue>) {
         let Some(primary) = self.forms.first() else {
             return;
@@ -1497,6 +1541,7 @@ impl StageSpec {
         self.check_primary_form(primary, issues);
     }
 
+    /// Checks a form.
     fn check_form(&self, form: &FormSpec, issues: &mut Vec<CatalogIssue>) {
         let groups = self.exclusive_groups();
         let context = format!("form {}", form.name);
@@ -1540,6 +1585,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks the expansion of a form.
     fn check_expansion(&self, form: &FormSpec, name: &str, issues: &mut Vec<CatalogIssue>) {
         let context = format!("form {}", form.name);
         if !form.input.iter().all(IoSpec::is_none) {
@@ -1565,6 +1611,7 @@ impl StageSpec {
         }
     }
 
+    /// Checks the primary form.
     fn check_primary_form(&self, primary: &FormSpec, issues: &mut Vec<CatalogIssue>) {
         let positional: Vec<&str> = self
             .positional()
@@ -1597,6 +1644,7 @@ impl StageSpec {
     }
 }
 
+/// Checks the values of a parameter.
 fn check_values(param: &ParamSpec, problems: &mut Vec<String>) {
     let enum_values = param.ty.enum_values();
     let listed: Vec<&str> = param.values.iter().map(String::as_str).collect();
@@ -1617,6 +1665,7 @@ fn check_values(param: &ParamSpec, problems: &mut Vec<String>) {
     }
 }
 
+/// Reports whether the text is a sentence.
 fn is_sentence(text: &str) -> bool {
     let trimmed = text.trim();
     !trimmed.is_empty() && trimmed.ends_with('.') && !trimmed.contains('\n')
@@ -1667,6 +1716,7 @@ impl CatalogFile {
     /// assert!(file.check().is_empty());
     /// # Ok::<(), serde_json::Error>(())
     /// ```
+    /// The example shows the use of `resolve_groups`.
     pub fn resolve_groups(&mut self) {
         for command in &mut self.commands {
             if command.group.is_empty() {
@@ -1901,6 +1951,7 @@ impl CatalogIssue {
 }
 
 impl fmt::Display for CatalogIssue {
+    /// Writes the description of the issue.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (&self.command, &self.param) {
             (Some(command), Some(param)) => write!(f, "{command}.{param}: {}", self.message),
@@ -1911,274 +1962,7 @@ impl fmt::Display for CatalogIssue {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn kind(text: &str) -> DefaultKind {
-        DefaultValue::new(text).kind()
-    }
-
-    fn spec_with(params: serde_json::Value) -> StageSpec {
-        serde_json::from_value(json!({
-            "name": "cmd",
-            "category": "transform",
-            "reversibility": "read",
-            "effect": "read",
-            "implementation": "builtin",
-            "input": ["any"],
-            "output": ["int"],
-            "summary": "Count the records.",
-            "param": params
-        }))
-        .unwrap()
-    }
-
-    fn messages(spec: &StageSpec) -> Vec<String> {
-        spec.check()
-            .into_iter()
-            .map(|issue| issue.message)
-            .collect()
-    }
-
-    #[test]
-    fn default_durations_accept_every_unit_including_weeks() {
-        for text in ["250ms", "30s", "5m", "2h", "7d", "1w", "2w3d", "1h30m"] {
-            assert_eq!(kind(text), DefaultKind::Duration, "{text}");
-        }
-    }
-
-    #[test]
-    fn default_sizes_accept_decimal_and_binary_units() {
-        let sizes = [
-            "1b", "10kb", "10mb", "3gb", "2tb", "1kib", "256mib", "1gib", "1.5tib", "1_000kb",
-        ];
-        for text in sizes {
-            assert_eq!(kind(text), DefaultKind::Size, "{text}");
-        }
-        for text in ["1h30mb", "5x", "10 mb", "1w1mb"] {
-            assert_eq!(kind(text), DefaultKind::Other, "{text}");
-        }
-    }
-
-    #[test]
-    fn default_literals_are_classified_by_their_first_characters() {
-        let cases = [
-            ("true", DefaultKind::Bool),
-            ("null", DefaultKind::Null),
-            ("-3", DefaultKind::Int),
-            ("1_000", DefaultKind::Int),
-            ("3.5", DefaultKind::Number),
-            ("1..5", DefaultKind::Range),
-            ("..9", DefaultKind::Range),
-            ("40..", DefaultKind::Range),
-            ("\"**\"", DefaultKind::Text),
-            ("[]", DefaultKind::List),
-            ("{}", DefaultKind::Map),
-            ("/x/", DefaultKind::Regex),
-            ("asc", DefaultKind::Word),
-            ("", DefaultKind::Other),
-        ];
-        for (text, expected) in cases {
-            assert_eq!(kind(text), expected, "{text:?}");
-        }
-    }
-
-    #[test]
-    fn type_expressions_print_in_canonical_form_and_read_back() {
-        let texts = [
-            "text | regex | list<text | regex>",
-            "stream<entry>",
-            "enum(asc|desc)",
-            "map<int>",
-            "list<list<enum(a|b)>>",
-        ];
-        for text in texts {
-            let parsed: ParamType = text.parse().unwrap();
-            assert_eq!(parsed.to_string(), text);
-        }
-        assert_eq!(
-            "list".parse::<ParamType>().unwrap().to_string(),
-            "list<any>"
-        );
-        assert_eq!(
-            "  int  |\tbool ".parse::<ParamType>().unwrap().to_string(),
-            "int | bool"
-        );
-    }
-
-    #[test]
-    fn type_expression_errors_carry_kind_and_byte_offset() {
-        let cases = [
-            ("", TypeParseErrorKind::Empty, 0),
-            ("   ", TypeParseErrorKind::Empty, 0),
-            (
-                "bogus",
-                TypeParseErrorKind::UnknownType {
-                    name: "bogus".to_owned(),
-                },
-                0,
-            ),
-            (
-                "text | text",
-                TypeParseErrorKind::DuplicateAlternative {
-                    alternative: "text".to_owned(),
-                },
-                7,
-            ),
-            (
-                "enum(a|a)",
-                TypeParseErrorKind::DuplicateEnumValue {
-                    value: "a".to_owned(),
-                },
-                7,
-            ),
-            (
-                "enum(1a)",
-                TypeParseErrorKind::InvalidEnumValue {
-                    value: "1a".to_owned(),
-                },
-                5,
-            ),
-        ];
-        for (text, kind, offset) in cases {
-            let error = text.parse::<ParamType>().unwrap_err();
-            assert_eq!(error, TypeParseError::new(kind, offset), "{text:?}");
-        }
-        let error = "text | \u{17c}".parse::<ParamType>().unwrap_err();
-        assert_eq!(error.offset, 7);
-        assert!(matches!(
-            error.kind,
-            TypeParseErrorKind::UnexpectedChar {
-                found: '\u{17c}',
-                ..
-            }
-        ));
-        let error = "list<".parse::<ParamType>().unwrap_err();
-        assert!(matches!(
-            error.kind,
-            TypeParseErrorKind::UnexpectedEnd { .. }
-        ));
-        let error = "text text".parse::<ParamType>().unwrap_err();
-        assert!(matches!(
-            error.kind,
-            TypeParseErrorKind::UnexpectedChar { .. }
-        ));
-    }
-
-    #[test]
-    fn type_expression_nesting_is_limited() {
-        let nested = |depth: usize| format!("{}text{}", "list<".repeat(depth), ">".repeat(depth));
-        assert!(nested(MAX_TYPE_DEPTH).parse::<ParamType>().is_ok());
-        let error = nested(MAX_TYPE_DEPTH + 1).parse::<ParamType>().unwrap_err();
-        assert_eq!(error.kind, TypeParseErrorKind::TooDeep);
-    }
-
-    #[test]
-    fn io_specs_read_keywords_scalars_and_record_kinds() {
-        assert_eq!("none".parse::<IoSpec>().unwrap(), IoSpec::None);
-        assert_eq!("same".parse::<IoSpec>().unwrap(), IoSpec::Same);
-        assert_eq!(
-            "duration".parse::<IoSpec>().unwrap(),
-            IoSpec::Value(ScalarType::Duration)
-        );
-        assert_eq!(
-            "test_run".parse::<IoSpec>().unwrap().to_string(),
-            "test_run"
-        );
-        for text in ["", "Entry", "a-b", "1x"] {
-            assert!(text.parse::<IoSpec>().is_err(), "{text:?}");
-        }
-    }
-
-    #[test]
-    fn check_reports_gaps_in_positions_and_duplicate_parameters() {
-        let spec = spec_with(json!([
-            {"name": "a", "type": "text", "position": 1, "summary": "A."},
-            {"name": "b", "type": "text", "position": 3, "summary": "B."},
-            {"name": "b", "type": "text", "summary": "B again."}
-        ]));
-        let found = messages(&spec);
-        assert!(
-            found.iter().any(|m| m.contains("do not form the sequence")),
-            "{found:?}"
-        );
-        assert!(
-            found.iter().any(|m| m.contains("duplicate parameter name")),
-            "{found:?}"
-        );
-    }
-
-    #[test]
-    fn check_validates_enumeration_values_and_word_defaults() {
-        let consistent = spec_with(json!([
-            {"name": "order", "type": "enum(asc|desc)", "values": ["asc", "desc"],
-             "default": "asc", "summary": "Order."},
-            {"name": "limit", "type": "range", "default": "all", "summary": "Limit."}
-        ]));
-        assert!(consistent.check().is_empty(), "{:?}", messages(&consistent));
-        let wrong_default = spec_with(json!([
-            {"name": "order", "type": "enum(asc|desc)", "values": ["asc", "desc"],
-             "default": "up", "summary": "Order."}
-        ]));
-        assert!(
-            messages(&wrong_default)
-                .iter()
-                .any(|m| m.contains("is not a value of the type"))
-        );
-        let missing_values = spec_with(json!([
-            {"name": "order", "type": "enum(asc|desc)", "summary": "Order."}
-        ]));
-        assert!(
-            messages(&missing_values)
-                .iter()
-                .any(|m| m.contains("do not repeat"))
-        );
-    }
-
-    #[test]
-    fn check_validates_exclusive_groups_and_repeated_parameters() {
-        let spec = spec_with(json!([
-            {"name": "a", "type": "text", "exclusive_group": "pick", "summary": "A."},
-            {"name": "b", "type": "text", "repeated": true, "summary": "B."}
-        ]));
-        let found = messages(&spec);
-        assert!(
-            found.iter().any(|m| m.contains("has a single member")),
-            "{found:?}"
-        );
-        assert!(
-            found.iter().any(|m| m.contains("must accept a list")),
-            "{found:?}"
-        );
-        assert!(
-            found.iter().any(|m| m.contains("must be positional")),
-            "{found:?}"
-        );
-    }
-
-    #[test]
-    fn index_check_compares_the_listed_total_with_the_declared_total() {
-        let index = CatalogIndex {
-            format: CATALOG_INDEX_FORMAT.to_owned(),
-            total: 2,
-            files: vec![CatalogIndexEntry {
-                name: CORE_GROUP.to_owned(),
-                file: "core.toml".to_owned(),
-                summary: "Core commands.".to_owned(),
-                commands: 1,
-            }],
-        };
-        let found: Vec<String> = index
-            .check()
-            .into_iter()
-            .map(|issue| issue.message)
-            .collect();
-        assert_eq!(found, ["entries list 1 commands, total is 2"]);
-        assert_eq!(index.listed_total(), 1);
-        assert!(index.entry("missing").is_none());
-    }
-}
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

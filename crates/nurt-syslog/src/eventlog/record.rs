@@ -6,7 +6,7 @@
 // Responsibility:   Mapping of Windows events to log events.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mapping of Windows events to log events.
@@ -88,6 +88,7 @@ pub struct Formatted {
 /// assert_eq!(event.cursor.to_string(), "v1:w:System:42");
 /// # Ok::<(), nurt_syslog::eventlog::xml::EventXmlError>(())
 /// ```
+/// The example shows the use of `map_event`.
 #[must_use]
 pub fn map_event(xml: &EventXml, formatted: Formatted, channel: &str) -> LogEvent {
     let channel = xml.channel.clone().unwrap_or_else(|| channel.to_owned());
@@ -133,6 +134,7 @@ pub fn map_event(xml: &EventXml, formatted: Formatted, channel: &str) -> LogEven
 ///     .map(|(name, value)| (name.to_owned(), value.to_owned()));
 /// assert_eq!(raw_message(&data), "param1=Spooler; param2=stopped");
 /// ```
+/// The example shows the use of `raw_message`.
 #[must_use]
 pub fn raw_message(data: &[(String, String)]) -> String {
     data.iter()
@@ -141,6 +143,7 @@ pub fn raw_message(data: &[(String, String)]) -> String {
         .join(RAW_SEPARATOR)
 }
 
+/// Returns the fields of the event.
 fn fields(xml: &EventXml) -> Vec<(String, String)> {
     let system = [
         Some(xml.record_id.to_string()),

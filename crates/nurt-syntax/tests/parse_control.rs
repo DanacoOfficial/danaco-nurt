@@ -6,7 +6,7 @@
 // Responsibility:   Parsing, printing and validation of chains, `try`, `on_exit`, `on_signal`, `return`, `exit`, `import`, `with` and typed functions.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing, printing and validation of chains, `try`, `on_exit`,

@@ -6,7 +6,7 @@
 // Responsibility:   Creation of the process object before the bootstrap scripts run.
 // Dependencies:     nurt_js, nurt_node_bindings
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Creation of the `process` object.
@@ -55,6 +55,7 @@ fn define_readonly(scope: &mut dyn Scope, object: Value, name: &str, value: Valu
         .map(|_| ())
 }
 
+/// Defines a read-only string property on the object.
 fn define_readonly_string(
     scope: &mut dyn Scope,
     object: Value,

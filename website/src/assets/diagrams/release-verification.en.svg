@@ -6,7 +6,7 @@
 <!-- Responsibility:   Diagram "Verifying a downloaded release" in the language en, written by website/scripts/build-diagrams.mjs; edit the script, not this file. -->
 <!-- Dependencies:     none. -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-09 -->
+<!-- Version:          0.1.10, 2026-12-09 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 502" role="img" aria-labelledby="dg-release-verification-t dg-release-verification-d">
 <title id="dg-release-verification-t">Verifying a downloaded release</title>

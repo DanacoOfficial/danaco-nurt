@@ -9,7 +9,7 @@ title: Nurt for bash users
 <!-- Responsibility:   Documents Nurt for bash users. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-06 -->
+<!-- Version:          0.1.10, 2026-12-06 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Nurt for bash users
 

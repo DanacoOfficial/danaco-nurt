@@ -6,7 +6,7 @@
 // Responsibility:   Reading `HEAD`, commits and working tree paths of a [`GitRepo`].
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading `HEAD`, commits and working tree paths of a [`GitRepo`].
@@ -177,12 +177,14 @@ pub(crate) fn join_slash(base: &Path, name: impl AsRef<[u8]>) -> PathBuf {
         .fold(base.to_path_buf(), |path, part| path.join(os_name(part)))
 }
 
+/// Converts the part of the path to an operating system name.
 #[cfg(unix)]
 fn os_name(part: &[u8]) -> std::ffi::OsString {
     use std::os::unix::ffi::OsStrExt;
     std::ffi::OsStr::from_bytes(part).to_owned()
 }
 
+/// Converts the part of the path to an operating system name.
 #[cfg(not(unix))]
 fn os_name(part: &[u8]) -> std::ffi::OsString {
     String::from_utf8_lossy(part).into_owned().into()
@@ -205,6 +207,7 @@ pub(crate) fn subject_of(message: &BStr) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: subject joins the lines of the first paragraph.
     #[test]
     fn subject_joins_the_lines_of_the_first_paragraph() {
         assert_eq!(
@@ -215,6 +218,7 @@ mod tests {
         assert_eq!(subject_of(b"".as_bstr()), "");
     }
 
+    /// Covers the case: join slash ignores empty components.
     #[test]
     fn join_slash_ignores_empty_components() {
         let joined = join_slash(Path::new("/r"), "refs//heads/main");
@@ -224,6 +228,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: join slash keeps the bytes of names that are not utf8.
     #[cfg(unix)]
     #[test]
     fn join_slash_keeps_the_bytes_of_names_that_are_not_utf8() {
@@ -233,6 +238,7 @@ mod tests {
         assert_eq!(joined.file_name().unwrap().as_bytes(), b"\xff.txt");
     }
 
+    /// Covers the case: detached head has the label of git.
     #[test]
     fn detached_head_has_the_label_of_git() {
         let head = HeadState {

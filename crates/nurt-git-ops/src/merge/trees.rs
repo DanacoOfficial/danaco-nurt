@@ -6,7 +6,7 @@
 // Responsibility:   Three-way merge of trees and commits.
 // Dependencies:     bstr, gix, gix_hash, gix_merge, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Three-way merge of trees and commits.
@@ -60,6 +60,7 @@ impl ConflictStyle {
     /// assert_eq!(ConflictStyle::parse("zdiff3"), Some(ConflictStyle::Zdiff3));
     /// assert_eq!(ConflictStyle::parse("other"), None);
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -80,6 +81,7 @@ impl ConflictStyle {
         }
     }
 
+    /// Converts the conflict style to the style of the library.
     const fn to_gix(self) -> text::ConflictStyle {
         match self {
             Self::Merge => text::ConflictStyle::Merge,
@@ -160,6 +162,7 @@ pub struct MergeOptions {
 }
 
 impl Default for MergeOptions {
+    /// Returns the default options of the merge.
     fn default() -> Self {
         Self {
             conflict_style: ConflictStyle::Merge,
@@ -215,6 +218,7 @@ impl MergeOptions {
         Ok(options)
     }
 
+    /// Builds the options of the tree merge.
     fn tree_options(&self) -> gix_merge::tree::Options {
         let conflict = match self.favor {
             Some(Favor::Ours) => text::Conflict::ResolveWithOurs,
@@ -256,6 +260,7 @@ trait RenameLimit {
 }
 
 impl RenameLimit for gix_merge::tree::Options {
+    /// Returns the rename tracking with the default limit.
     fn renames_with_default_limit(
         self,
         config: &gix::config::Snapshot<'_>,
@@ -491,6 +496,7 @@ struct Bases {
     virtual_commits: Vec<ObjectId>,
 }
 
+/// Finishes the tree merge and builds the result.
 fn finish(
     repo: &gix::Repository,
     mut outcome: gix_merge::tree::Outcome<'_>,
@@ -523,10 +529,12 @@ fn finish(
     })
 }
 
+/// Builds the converter of the error to an input and output error.
 pub(crate) fn io_error<E: Display>(what: &'static str) -> impl FnOnce(E) -> Error {
     move |error| Error::new(ErrorCode::Io, format!("cannot {what}: {error}"))
 }
 
+/// Builds the converter of the error to a revision error.
 pub(crate) fn revision_error<E: Display>(what: &'static str) -> impl FnOnce(E) -> Error {
     move |error| {
         Error::new(
@@ -536,6 +544,7 @@ pub(crate) fn revision_error<E: Display>(what: &'static str) -> impl FnOnce(E) -
     }
 }
 
+/// Builds the converter of the error to a configuration error.
 fn config_error<E: Display>(key: &'static str) -> impl FnOnce(E) -> Error {
     move |error| {
         Error::new(

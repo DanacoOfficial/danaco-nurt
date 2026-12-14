@@ -6,7 +6,7 @@
 // Responsibility:   Outcome of a change of a document.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::report::{Notable, NotableEntry};
@@ -75,6 +75,7 @@ impl EditReport {
 mod tests {
     use super::*;
 
+    /// Covers the case: a report without changed spans is unchanged.
     #[test]
     fn a_report_without_changed_spans_is_unchanged() {
         let mut report = EditReport::default();
@@ -83,6 +84,7 @@ mod tests {
         assert!(!report.is_unchanged());
     }
 
+    /// Covers the case: notes and flags are kept once.
     #[test]
     fn notes_and_flags_are_kept_once() {
         let mut report = EditReport::default();
@@ -96,6 +98,7 @@ mod tests {
         assert_eq!(report.flags, ["keys_created"]);
     }
 
+    /// Covers the case: absorbing a report adds counts notes and flags without spans.
     #[test]
     fn absorbing_a_report_adds_counts_notes_and_flags_without_spans() {
         let mut first = EditReport {

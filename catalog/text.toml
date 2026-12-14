@@ -20,7 +20,7 @@ reversibility = "read"
 effect = "read"
 implementation = "builtin"
 input = ["none", "entry", "content"]
-output = ["hunk"]
+output = ["hunk", "change"]
 summary = "Compare two files, or the input with a file or named result, and return the differences as hunks."
 
 [[command.param]]
@@ -54,12 +54,24 @@ type = "bool"
 default = "false"
 summary = "Ignore changes in whitespace."
 
+[[command.param]]
+name = "stat"
+type = "bool"
+default = "false"
+summary = "Only the numbers of added and removed lines of each file, as change records."
+
+[[command.param]]
+name = "ignore_moved"
+type = "bool"
+default = "false"
+summary = "Leave out the hunks that only move blocks of lines within a file."
+
 [[command.form]]
 name = "source"
 input = ["none"]
 positional = ["from", "to"]
 required = ["from", "to"]
-params = ["from", "to", "context", "ignore_whitespace"]
+params = ["from", "to", "context", "ignore_whitespace", "stat", "ignore_moved"]
 summary = "Compare the two files given by from and to."
 
 [[command.form]]
@@ -67,7 +79,7 @@ name = "stage"
 input = ["entry", "content"]
 positional = ["against"]
 required = ["against"]
-params = ["against", "context", "ignore_whitespace"]
+params = ["against", "context", "ignore_whitespace", "stat", "ignore_moved"]
 summary = "Compare each input file or content with against."
 
 [[command]]
@@ -360,6 +372,48 @@ summary = "Delimiter text or pattern."
 name = "names"
 type = "list<text>"
 summary = "Names of the columns."
+
+[[command]]
+name = "join"
+category = "transform"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["any"]
+output = ["any"]
+summary = "Attach to each record the records of another stream that have the same key."
+
+[[command.param]]
+name = "right"
+type = "pipeline | stream<any>"
+position = 1
+required = true
+summary = "Right side: a pipeline without effect or a named result."
+
+[[command.param]]
+name = "on"
+type = "field"
+required = true
+summary = "Field of the input records that forms the key."
+
+[[command.param]]
+name = "right_on"
+type = "field"
+default_note = "the value of on"
+summary = "Field of the records of the right side that forms the key."
+
+[[command.param]]
+name = "into"
+type = "text"
+default = '"right"'
+summary = "Name of the list field that holds the matching records of the right side."
+
+[[command.param]]
+name = "kind"
+type = "enum(inner|left)"
+default = "inner"
+values = ["inner", "left"]
+summary = "inner drops records without a match; left keeps them with an empty list."
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

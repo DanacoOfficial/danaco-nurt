@@ -6,12 +6,12 @@
 // Responsibility:   The `git.clone` command.
 // Dependencies:     gix, nurt_contracts, nurt_git_transport, stage
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.clone` command.
 //!
-//! The new directory is one journal target of kind `CreateTree`: the
+//! The new directory is one log target of kind `CreateTree`: the
 //! repository, the received pack and the checked out files are written into
 //! it directly, and undo removes the tree as a whole. A failure after the
 //! directory was created rolls the transaction back, which removes it.
@@ -38,7 +38,7 @@ use gix::ObjectId;
 use gix::protocol::fetch::{Shallow, Tags};
 use gix::protocol::handshake::Ref;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::record::{GitRefStatus, GitRefUpdate};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::stage::ExecCtx;
@@ -94,6 +94,7 @@ impl CloneRequest {
     /// assert!(!request.bare);
     /// assert_eq!(request.depth, None);
     /// ```
+    /// The example shows the use of `new`.
     #[must_use]
     pub fn new(url: impl Into<String>, to: impl Into<PathBuf>) -> Self {
         Self {

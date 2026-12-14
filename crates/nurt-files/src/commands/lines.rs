@@ -6,7 +6,7 @@
 // Responsibility:   The `lines` command: the lines of a file, or of input content, as `line` records.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `lines` command: the lines of a file, or of input content, as `line`
@@ -42,7 +42,7 @@ use crate::common::etag::etag_text;
 use crate::common::notable::counted;
 use crate::common::params::EncodingParam;
 use crate::common::path::{path_arg, path_field, record_path};
-use crate::common::text::{TextFile, read_text};
+use crate::common::text::{TextFile, read_text, read_text_head};
 
 /// Name of the command.
 const COMMAND: &str = "lines";
@@ -65,6 +65,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Lines {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -77,12 +78,16 @@ impl StageImpl for Lines {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Lines {
+    /// Produces the `line` records of a file, or of the input records, in the
+    /// requested range; reads only the start of a file when the pipeline uses
+    /// few records. Fails with the errors of the range and of reading the text.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -92,7 +97,10 @@ impl ReadStage for Lines {
         let range = range_param(args)?;
         if input.is_none() {
             let path = path_arg(args, PATH, ctx)?.ok_or_else(|| missing_path(args))?;
-            let file = read_text(ctx, &path, EncodingParam::Auto)?;
+            let file = match head_lines(ctx, &range) {
+                Some(count) => read_text_head(ctx, &path, count)?,
+                None => read_text(ctx, &path, EncodingParam::Auto)?,
+            };
             let lines = FileLines::from_file(ctx, file, range);
             return Ok(StageOutput::records(RecordStream::new(lines.map(Ok))));
         }
@@ -109,6 +117,24 @@ impl ReadStage for Lines {
     }
 }
 
+/// Number of lines from the start of the file that the rest of the pipeline
+/// can use: the lines of `range` up to the demand of the pipeline, and one
+/// more, which shows that the file goes on. `None` when the demand does not
+/// limit the records, or the entity tags need the hash of the whole file.
+fn head_lines(ctx: &ExecCtx, range: &Range) -> Option<u64> {
+    let demand = ctx.demand();
+    if demand.etag {
+        return None;
+    }
+    let start = u64::try_from(range.start().unwrap_or(1)).ok()?;
+    let wanted = start.saturating_add(demand.limit?);
+    match range.end() {
+        Some(end) => Some(wanted.min(u64::try_from(end).ok()?)),
+        None => Some(wanted),
+    }
+}
+
+/// Builds the error of a missing path.
 fn missing_path(args: &BoundArgs) -> Error {
     Error::new(
         ErrorCode::MissingParam,
@@ -174,6 +200,7 @@ pub(crate) fn record_etag(
     etag_text(&etag)
 }
 
+/// Computes the SHA-256 hash of the bytes.
 fn sha256(bytes: &[u8]) -> Option<ContentHash> {
     let mut hasher = Hasher::new(HashAlgorithm::Sha256);
     hasher.update(bytes);
@@ -284,6 +311,7 @@ impl OffsetMapper {
     }
 }
 
+/// Converts the length to an unsigned number, saturating at the maximum.
 fn byte_count(length: usize) -> u64 {
     u64::try_from(length).unwrap_or(u64::MAX)
 }
@@ -353,6 +381,7 @@ struct FileLines {
 }
 
 impl FileLines {
+    /// Creates the line source of the file within the range.
     fn from_file(ctx: &ExecCtx, file: TextFile, range: Range) -> Self {
         let mut tag = file.meta.etag();
         if ctx.demand().etag {
@@ -373,6 +402,7 @@ impl FileLines {
         }
     }
 
+    /// Creates the line source of the content within the range.
     fn from_content(content: Content, range: Range) -> Self {
         let first = content.range.and_then(Range::start).unwrap_or(1);
         let offsets = if content.range.is_none() {
@@ -397,6 +427,7 @@ impl FileLines {
         }
     }
 
+    /// Reports whether the reading went past the end of the range.
     fn past_range(&self) -> bool {
         self.range
             .end()
@@ -407,6 +438,7 @@ impl FileLines {
 impl Iterator for FileLines {
     type Item = Record;
 
+    /// Returns the next line of the file.
     fn next(&mut self) -> Option<Record> {
         loop {
             if self.past_range() {
@@ -459,6 +491,7 @@ struct StageLines<'a> {
 }
 
 impl StageLines<'_> {
+    /// Opens the lines of the record.
     fn open(&mut self, record: Record) -> Result<Option<FileLines>> {
         match record.kind {
             RecordKind::Content => {
@@ -490,6 +523,7 @@ impl StageLines<'_> {
         self.open_entry(&entry)
     }
 
+    /// Opens the lines of the entry record.
     fn open_entry(&mut self, record: &Record) -> Result<Option<FileLines>> {
         let kind = Entry::try_from(record.clone()).map(|entry| entry.kind);
         if matches!(kind, Ok(Some(EntryType::Directory))) {
@@ -510,6 +544,7 @@ impl StageLines<'_> {
 impl Iterator for StageLines<'_> {
     type Item = Result<Record>;
 
+    /// Returns the next line of the stream of files.
     fn next(&mut self) -> Option<Result<Record>> {
         while !self.done {
             if let Some(line) = self.current.as_mut().and_then(Iterator::next) {
@@ -533,6 +568,7 @@ impl Iterator for StageLines<'_> {
 }
 
 impl Drop for StageLines<'_> {
+    /// Reports the number of skipped binary files when the stream is dropped.
     fn drop(&mut self) {
         if self.binary_skipped > 0 {
             self.ctx
@@ -552,10 +588,12 @@ mod tests {
     use super::*;
     use crate::common::entry::entry_record;
 
+    /// Parses the absolute path for the tests.
     fn abs(text: &str) -> AbsPath {
         test_path(text).unwrap()
     }
 
+    /// Creates the context with a file for the tests.
     fn with_file(path: &str, content: &[u8]) -> (TestContext, AbsPath) {
         let test = TestContext::new();
         let path = abs(path);
@@ -563,6 +601,7 @@ mod tests {
         (test, path)
     }
 
+    /// Builds the arguments of the lines command for the tests.
     fn args(path: Option<&AbsPath>, range: Option<Value>) -> BoundArgs {
         let mut args = BoundArgs::new(COMMAND);
         if let Some(path) = path {
@@ -578,10 +617,12 @@ mod tests {
         args
     }
 
+    /// Creates a range value for the tests.
     fn range(start: Option<i64>, end: Option<i64>) -> Value {
         Value::Range(Range::new(start, end).unwrap())
     }
 
+    /// Collects the lines of the output for the tests.
     fn collect(output: StageOutput<'_>) -> Vec<Result<Line>> {
         let StageData::Records(stream) = output.data else {
             panic!("records expected");
@@ -591,6 +632,7 @@ mod tests {
             .collect()
     }
 
+    /// Runs the command and returns the lines for the tests.
     fn source(ctx: &ExecCtx, args: &BoundArgs) -> Result<Vec<Line>> {
         let output = Lines.execute(args, StageInput::none(), ctx)?;
         collect(output).into_iter().collect()
@@ -599,6 +641,7 @@ mod tests {
     /// Number, text, line ending and byte offsets of a line.
     type Row<'a> = (u64, &'a str, LineEnding, Option<u64>, Option<u64>);
 
+    /// Returns the rows that summarize the lines for the tests.
     fn summary(lines: &[Line]) -> Vec<Row<'_>> {
         lines
             .iter()
@@ -614,6 +657,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: source form produces every line with offsets.
     #[test]
     fn source_form_produces_every_line_with_offsets() {
         let (test, path) = with_file("/data/a.txt", b"one\ntwo\r\nthree");
@@ -634,6 +678,7 @@ mod tests {
         assert_eq!(lines[0].path.as_str(), path.to_language_string());
     }
 
+    /// Covers the case: ranges select lines.
     #[test]
     fn ranges_select_lines() {
         let (test, path) = with_file("/data/a.txt", b"1\n2\n3\n4\n5\n");
@@ -657,6 +702,7 @@ mod tests {
         assert!(numbers(Some(range(Some(9), None))).is_empty());
     }
 
+    /// Covers the case: invalid ranges are rejected.
     #[test]
     fn invalid_ranges_are_rejected() {
         let (test, path) = with_file("/data/a.txt", b"x\n");
@@ -668,6 +714,7 @@ mod tests {
         assert_eq!(wrong.code(), ErrorCode::Type);
     }
 
+    /// Covers the case: missing path and missing file fail.
     #[test]
     fn missing_path_and_missing_file_fail() {
         let test = TestContext::new();
@@ -683,6 +730,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: legacy encodings report offsets in the file.
     #[test]
     fn legacy_encodings_report_offsets_in_the_file() {
         let (test, path) = with_file(
@@ -698,6 +746,7 @@ mod tests {
         assert_eq!(lines[0].encoding.as_deref(), Some("windows-1250"));
     }
 
+    /// Covers the case: byte order mark shifts offsets.
     #[test]
     fn byte_order_mark_shifts_offsets() {
         let (test, path) = with_file("/data/bom.txt", b"\xef\xbb\xbfab\ncd\n");
@@ -712,6 +761,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: carriage returns split lines without line feeds.
     #[test]
     fn carriage_returns_split_lines_without_line_feeds() {
         let (test, path) = with_file("/data/mac.txt", b"a\rb\r");
@@ -725,6 +775,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: offsets of multibyte lines count bytes.
     #[test]
     fn offsets_of_multibyte_lines_count_bytes() {
         let (test, path) = with_file("/data/a.txt", "\u{17c}\u{f3}\u{142}w\nx\n".as_bytes());
@@ -738,6 +789,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: empty files have no lines.
     #[test]
     fn empty_files_have_no_lines() {
         let (test, path) = with_file("/data/empty.txt", b"");
@@ -748,6 +800,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: etag carries a hash only when demanded.
     #[test]
     fn etag_carries_a_hash_only_when_demanded() {
         let (test, path) = with_file("/data/a.txt", b"x\n");
@@ -766,11 +819,67 @@ mod tests {
         assert_eq!(plain[0].etag, etag_text(&meta.etag()));
     }
 
+    /// Context whose pipeline uses at most `limit` records and needs no hash.
+    fn limited(test: &TestContext, limit: u64) -> ExecCtx {
+        let frame = StageFrame {
+            demand: Demand {
+                etag: false,
+                limit: Some(limit),
+                ..Demand::default()
+            },
+            ..StageFrame::default()
+        };
+        test.builder().frame(frame).build()
+    }
+
+    /// Checks that a pipeline that uses a few lines does not read the whole of a
+    /// file of 50 MiB: the lines come in less than 200 ms.
+    #[test]
+    fn a_demand_for_a_few_lines_does_not_read_a_large_file() {
+        let line = b"a line of text in a large file\n";
+        let content: Vec<u8> = line
+            .iter()
+            .copied()
+            .cycle()
+            .take(50 * 1024 * 1024)
+            .collect();
+        let (test, path) = with_file("/data/large.txt", &content);
+        let ctx = limited(&test, 3);
+        let started = std::time::Instant::now();
+        let lines = source(&ctx, &args(Some(&path), None)).unwrap();
+        let elapsed = started.elapsed();
+        assert!(elapsed < std::time::Duration::from_millis(200), "{elapsed:?}");
+        assert!(lines.len() >= 4);
+        assert!(lines.iter().all(|line| line.text == "a line of text in a large file"));
+    }
+
+    /// Checks that the start of a file cut for a demand holds complete lines
+    /// only, numbered from 1, and that a range starts where it says.
+    #[test]
+    fn the_start_of_a_file_read_for_a_demand_holds_complete_lines() {
+        let content: String = (1..=20_000).map(|n| format!("line {n:06}\n")).collect();
+        let (test, path) = with_file("/data/numbered.txt", content.as_bytes());
+        let ctx = limited(&test, 2);
+        let lines = source(&ctx, &args(Some(&path), None)).unwrap();
+        assert!(lines.len() >= 3 && lines.len() < 20_000);
+        for (index, line) in lines.iter().enumerate() {
+            assert_eq!(line.no, index as u64 + 1);
+            assert_eq!(line.text, format!("line {:06}", index + 1));
+        }
+        let from = source(&ctx, &args(Some(&path), Some(range(Some(5), None)))).unwrap();
+        assert_eq!(from[0].no, 5);
+        assert_eq!(from[0].text, "line 000005");
+        let whole = source(&test.ctx(), &args(Some(&path), None)).unwrap();
+        assert_eq!(whole.len(), 20_000);
+    }
+
+    /// Runs the stage over the records for the tests.
     fn stage(ctx: &ExecCtx, args: &BoundArgs, records: Vec<Record>) -> Vec<Result<Line>> {
         let input = StageInput::records(RecordStream::from_records(records));
         collect(Lines.execute(args, input, ctx).unwrap())
     }
 
+    /// Covers the case: content records keep their line numbers.
     #[test]
     fn content_records_keep_their_line_numbers() {
         let test = TestContext::new();
@@ -799,6 +908,7 @@ mod tests {
         assert_eq!(lines[0].etag, "tag");
     }
 
+    /// Covers the case: whole content records have offsets.
     #[test]
     fn whole_content_records_have_offsets() {
         let test = TestContext::new();
@@ -817,6 +927,7 @@ mod tests {
         assert_eq!(lines[1].start, Some(5));
     }
 
+    /// Covers the case: entries are read and binary files skipped.
     #[test]
     fn entries_are_read_and_binary_files_skipped() {
         let test = TestContext::new();
@@ -845,6 +956,7 @@ mod tests {
         assert_eq!(notes[0].count, Some(1));
     }
 
+    /// Covers the case: lines of a path that is not valid unicode carry its raw form.
     #[cfg(unix)]
     #[test]
     fn lines_of_a_path_that_is_not_valid_unicode_carry_its_raw_form() {
@@ -862,6 +974,7 @@ mod tests {
         assert_eq!(lines[1].raw_path, path.raw_bytes());
     }
 
+    /// Covers the case: other records end the stream with a type error.
     #[test]
     fn other_records_end_the_stream_with_a_type_error() {
         let test = TestContext::new();
@@ -872,6 +985,7 @@ mod tests {
         assert_eq!(items[0].as_ref().unwrap_err().code(), ErrorCode::Type);
     }
 
+    /// Covers the case: offsets move back to character starts.
     #[test]
     fn offsets_move_back_to_character_starts() {
         let encoding = Codec::Windows1250.text_encoding(false);
@@ -885,6 +999,7 @@ mod tests {
         assert_eq!(shifted.map(text, 2), 5);
     }
 
+    /// Covers the case: utf16 offsets count code units.
     #[test]
     fn utf16_offsets_count_code_units() {
         let encoding = Codec::Utf16Le.text_encoding(true);
@@ -892,6 +1007,7 @@ mod tests {
         assert_eq!(offsets.map("ab\n", 2), 6);
     }
 
+    /// Covers the case: shifted offsets saturate instead of overflowing.
     #[test]
     fn shifted_offsets_saturate_instead_of_overflowing() {
         let mut shifted = OffsetMapper::shifted(u64::MAX);
@@ -900,6 +1016,7 @@ mod tests {
         assert_eq!(near.map("ab", 1), u64::MAX);
     }
 
+    /// Covers the case: descriptor names the command and inputs.
     #[test]
     fn descriptor_names_the_command_and_inputs() {
         let descriptor = Lines.descriptor();

@@ -6,7 +6,7 @@
 // Responsibility:   Entrance of elements as they scroll into view: each target receives the class is-visible once, and siblings of one group receive a growing delay so that a row of cards enters in sequence.
 // Dependencies:     website.src.scripts.motion.targets
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { revealSelectors } from './targets';
@@ -14,6 +14,7 @@ import { revealSelectors } from './targets';
 const staggerStep = 70;
 const staggerLimit = 6;
 
+// Starts the reveal of the elements on scroll.
 export function startReveal(): void {
   const targets = Array.from(document.querySelectorAll<HTMLElement>(revealSelectors.join(',')));
   if (targets.length === 0) {

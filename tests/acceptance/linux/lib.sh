@@ -6,7 +6,7 @@
 # Responsibility:   Result recording and process helpers of the Linux acceptance scripts.
 # Dependencies:     bash, coreutils
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-04
+# Version:          0.1.10, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 #
 # Sourced by the acceptance scripts of tests/acceptance/linux. A script calls
@@ -26,7 +26,7 @@ ACCEPTANCE_WORK=""
 # acceptance_begin NAME RESULTS_DIR: opens the results file and a work
 # directory below the current directory. The current directory is the project
 # of the run: a change outside the project, in the home directory, needs an
-# approval, and /tmp of Debian 13 is a tmpfs, on which the journal is not kept,
+# approval, and /tmp of Debian 13 is a tmpfs, on which the log is not kept,
 # so the scenarios of undo need a directory of the project on a disk volume.
 acceptance_begin() {
   mkdir -p "$2"

@@ -30,6 +30,7 @@ if (version === undefined || !SEMVER.test(version)) {
 const packageDirectory = join(dirname(fileURLToPath(import.meta.url)), "..");
 const platformDirectory = join(packageDirectory, "npm");
 
+// Updates the manifest of the file with the change.
 function update(file, change) {
   const manifest = JSON.parse(readFileSync(file, "utf8"));
   change(manifest);

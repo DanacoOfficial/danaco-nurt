@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Error codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Error codes
@@ -32,7 +32,7 @@ The error is the member `error` of the effect report. Members other than `code` 
 | `expected` | any | What was expected: names, types, counts or hashes; up to eight nearest names for unknown names. |
 | `actual` | any | What was found instead. |
 | `sample` | list of text | Sample of the records or paths concerned. |
-| `candidates` | list of objects | Ranked ready programs: `rank`, `ref` (identifier for `accept`), `program`, `why`. |
+| `candidates` | list of objects | Ranked ready programs: `rank`, `ref` (identifier for `accept`), `program`, `why`. An unknown value, parameter or field and an invalid value (`E_UNKNOWN_VALUE`, `E_UNKNOWN_PARAM`, `E_UNKNOWN_FIELD`, `E_INVALID_VALUE`) keep their code and offer the programs that write one value of `expected` in place of `found` and compile: one such program is the `fix`, several are the `candidates`. A syntax error (`E_SYNTAX`) offers in the same way the programs that write one token of `expected` before `found`. |
 | `next_steps` | list of text | Further calls that complete the task, for example the parts of a split program. |
 | `effect_applied` | bool | The effect of the program is in the world despite the error, as after a failed assertion in stage `5a` or a merge with conflicts; absent when false. |
 | `details` | object | Data specific to the code, for example `path`, `os_error`, `holders` of a file in use, `partial_read` of a failed stage, `released` items of a partial trash entry. An error about the form of the call of a command (`E_UNKNOWN_PARAM`, `E_UNKNOWN_VALUE`, `E_MISSING_PARAM`, `E_PARAM_CONFLICT`, `E_TYPE`, `E_ARITY`, `E_INVALID_VALUE`) whose `help` names the command carries `usage`: the signature of the command on one line, with the positional parameters and every named parameter. The named parameters have their defaults or values (`order:asc|desc`) when the line has at most 300 characters, else their names alone (`glob: mode:`). |
@@ -44,7 +44,7 @@ The error is the member `error` of the effect report. Members other than `code` 
 |---|---|---|
 | `command` | list of text | The arguments of the run. |
 | `exit_code` | int or null | Exit code of the run; null for a run ended by a signal or a limit. |
-| `diagnostics` | object | Only when the output was a known tool: `tool`, `errors`, `warnings` (the numbers of all) and `first`, the first at most 10 distinct errors (`file`, `line`, `col`, `code`, `message`, `severity`, `count`). |
+| `diagnostics` | object | Only when the output was a known tool: `tool`, `errors`, `warnings` (the numbers of all), `distinct_errors` (the number of distinct causes, when larger than the number listed) and `first`, the first at most 10 distinct errors (`file`, `line`, `col`, `code`, `message`, `severity`, `count`). |
 | `tail` | list of text | The last at most 10 lines of the output (standard output, then standard error), each at most 200 characters. |
 | `output_file` | text | File with the whole output; absent when the run kept none. |
 
@@ -82,7 +82,7 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_AST_VERSION` | 0 | `NURT_E_ARG` | The version of a syntax tree is newer than the instance supports; the unknown nodes are listed. |
 | `E_AST_SCHEMA` | 0 | `NURT_E_ARG` | A syntax tree does not conform to its schema. |
 | `E_UNKNOWN_COMMAND` | 1 | `NURT_E_ARG` | Unknown command; `expected` lists up to eight nearest names. |
-| `E_UNKNOWN_PARAM` | 1 | `NURT_E_ARG` | Unknown parameter of a command; `expected` lists up to eight nearest names. |
+| `E_UNKNOWN_PARAM` | 1 | `NURT_E_ARG` | Unknown parameter of a command; `expected` lists every parameter that the form accepts, the nearest first, as `usage` does. |
 | `E_UNKNOWN_NAME` | 1 | `NURT_E_ARG` | Unknown name `@name` of a `let` result. |
 | `E_UNKNOWN_FIELD` | 1, 2 | `NURT_E_ARG` | Unknown field of a record; `expected` lists the fields. |
 | `E_UNKNOWN_VALUE` | 1 | `NURT_E_ARG` | Unknown value of an enumeration; `expected` lists the values. |
@@ -135,8 +135,8 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_TIMEOUT` | 2, 5 | `NURT_E_TIMEOUT` | A time limit was reached. |
 | `E_CANCELLED` | 2, 5 | `NURT_E_CANCELLED` | The execution was cancelled. |
 | `E_LIMIT` | 2, 5 | `NURT_OK` | A resource limit was reached. |
-| `E_CONFIRM` | 4 | `NURT_OK` | A permanent removal needs the confirmation of its preview: the call carried no `confirm`, or the token does not match the targets any more because the set of entries changed; nothing was removed. `fix` holds the call with the current token. |
-| `E_APPROVAL_REQUIRED` | 4 | `NURT_OK` | The changes of the program reach `scope.approve_targets` targets or `scope.approve_bytes` bytes, counted over every effect of the program or script, or the rule of the zones of risk (`scope.zones`) holds the effect back (a change outside the free zone, an external or irreversible command, elevated rights), and the call does not approve it: the status is `planned`, the plan is listed and nothing was changed by the effect that reached the threshold. `fix` holds the same program, which is repeated with the call option `approve: true` (command line `--approve`); `details.approve` names the option, the flag and the host variable. The command `erase` does not use this error: it has its own confirmation, `E_CONFIRM`. |
+| `E_CONFIRM` | 4 | `NURT_OK` | A permanent removal with `confirm` whose token does not match the targets any more, because the set of entries changed or the token belongs to other targets; nothing was removed. `fix` holds the call with the current token. |
+| `E_APPROVAL_REQUIRED` | 4 | `NURT_OK` | The rule of the zones of risk (`scope.zones`) holds the effect back (a critical command, elevated rights) and the call does not approve it: the status is `planned`, the plan is listed and nothing was changed by that effect. The thresholds `scope.approve_targets` and `scope.approve_bytes` do not give this error. `fix` holds the same program, which is repeated with the call option `approve: true` (command line `--approve`); `details.approve` names the option, the flag and the host variable. The command `erase` does not use this error. |
 | `E_STAGE_FAILED` | 2, 5, 6 | `NURT_OK` | A stage failed; `partial_read` in `details` may carry what was read. |
 | `E_ROLLED_BACK` | 2, 5, 6 | `NURT_OK` | The verification failed and the effect was rolled back. |
 | `E_ROLLBACK_FAILED` | 2, 5, 6 | `NURT_OK` | A rollback could not restore everything; the files are listed with instructions. |

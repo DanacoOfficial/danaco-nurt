@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `summarize` command: compute count, sum, minimum, maximum and average of fields, optionally per group. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # summarize
@@ -46,6 +46,18 @@ compare as texts (`"10"` below `"3"`). Convert the field with `int` or
 Without `fields`, each group gives one record with the number of its records
 in `count`. Groups are ordered by their value. An empty input without `by`
 gives one record per field with `count` 0.
+
+`by: directory` groups records that have a `path` by the directory of the path, also
+records such as the matches of `search`, which have no field `directory` of their own.
+The lines of the files of a tree per directory come from one call, without a shell:
+`search /^/ DIR glob: "**/*.rs" |> summarize by: directory`.
+
+The first line of a result that holds all its groups ends with a conclusion in one
+sentence: `3 groups hold 12 records; the largest is src (7)`. The statistics of
+`fields` without `by` end with one clause for each field: `size: 12 values, 3.2mib in
+total, 10b to 1.1mib, 270.5kib on average`; a field whose values have no sum or average
+(texts) gives the range only. The statistics of fields in groups, and a result cut by
+`limit`, have none.
 
 ## Parameters
 
@@ -87,6 +99,12 @@ Count the files per extension:
 
 ```nurt example
 find "/home/user/project" |> summarize by: extension
+```
+
+Count the lines of the Rust files per directory:
+
+```nurt example
+search /^/ "/home/user/project/src" glob: "**/*.rs" |> summarize by: directory
 ```
 
 ## Errors

@@ -6,7 +6,7 @@
 // Responsibility:   CLIXML for -OutputFormat xml, -InputFormat xml and the results of jobs.
 // Dependencies:     nurt_ps_runtime, nurt_ps_cmdlets
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! CLIXML in the facade.
@@ -34,10 +34,12 @@ const VERSION: &str = "1.1.0.1";
 pub(crate) struct ClixmlSerializer;
 
 impl JobSerializer for ClixmlSerializer {
+    /// Serializes the values to the CLIXML text.
     fn serialize(&self, values: &[Value]) -> Result<String, RuntimeError> {
         Ok(to_clixml(values, DEPTH))
     }
 
+    /// Reads the values from the CLIXML text.
     fn deserialize(&self, text: &str) -> Result<Vec<Value>, RuntimeError> {
         from_clixml(text)
     }
@@ -95,6 +97,7 @@ pub(crate) fn read_document(text: &str) -> Result<Vec<Value>, RuntimeError> {
 mod tests {
     use super::*;
 
+    /// Covers the case: escape text escapes markup and line breaks.
     #[test]
     fn escape_text_escapes_markup_and_line_breaks() {
         assert_eq!(escape_text("a<b>&c"), "a&lt;b&gt;&amp;c");
@@ -104,6 +107,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: error document has the marker and the error stream.
     #[test]
     fn error_document_has_the_marker_and_the_error_stream() {
         let document = error_document("boom\n");
@@ -112,6 +116,7 @@ mod tests {
         assert!(document.ends_with("</Objs>\n"));
     }
 
+    /// Covers the case: the serializer round trips strings.
     #[test]
     fn the_serializer_round_trips_strings() {
         let serializer = ClixmlSerializer;
@@ -123,6 +128,7 @@ mod tests {
         assert_eq!(values[0].as_str(), Some("alpha"));
     }
 
+    /// Covers the case: read document skips the marker line.
     #[test]
     fn read_document_skips_the_marker_line() {
         let text = serializer_text();
@@ -131,6 +137,7 @@ mod tests {
         assert_eq!(values.len(), 1);
     }
 
+    /// Returns the CLIXML text of one string value.
     fn serializer_text() -> String {
         ClixmlSerializer.serialize(&[Value::from("x")]).unwrap()
     }

@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Documents project.check. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # project.check
@@ -56,6 +56,15 @@ project (the Go, Rust and TypeScript forms `file:line:column: message`) or,
 for a directory without a recognised project, with all of them. A directory
 without a recognised project is checked with the commands given, and only with
 them.
+
+A name in `commands` that is none of the four steps defines a step of the
+call, so that a chain of any programs is one check: build, then the step of the
+call, then test. Such a step runs after the steps of the table, in the order in
+which the call writes the names, as a program whose output is read with the
+readers of diagnostics. It stops the check at its failure like every other step,
+and `rerun` of a failed step of the call is the program `project.check commands:
+{name: [...]}` with its command. `steps` names only the four steps of the
+table; a step of the call runs whenever `commands` names it.
 
 Each step has its own time limit, `timeout`. A step whose program is not
 installed is skipped with the reason `tool_missing`; a test step of a project

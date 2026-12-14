@@ -6,7 +6,7 @@
 // Responsibility:   Planning and verification of changes to TOML documents.
 // Dependencies:     nurt_contracts, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning and verification of changes to TOML documents.
@@ -155,6 +155,7 @@ fn creation_path(doc: &TomlDocument, key: &KeyPath) -> Result<Vec<KeySegment>, E
     Ok(segments.to_vec())
 }
 
+/// Returns the names of the segments, if all of them are names.
 fn names_of(path: &[KeySegment]) -> Option<Vec<String>> {
     path.iter()
         .map(|segment| match segment {
@@ -164,12 +165,14 @@ fn names_of(path: &[KeySegment]) -> Option<Vec<String>> {
         .collect()
 }
 
+/// Returns the path extended with the segment.
 fn extend(path: &[KeySegment], segment: KeySegment) -> Vec<KeySegment> {
     let mut path = path.to_vec();
     path.push(segment);
     path
 }
 
+/// Returns the value at the path.
 fn value_at<'v>(value: &'v Value, path: &[KeySegment]) -> Option<&'v Value> {
     path.iter()
         .try_fold(value, |current, segment| match (current, segment) {
@@ -205,6 +208,7 @@ enum TableKind {
     Implicit,
 }
 
+/// Returns the kind of the table at the path.
 fn table_kind(path: &[KeySegment], table: &Table) -> TableKind {
     if path.is_empty() {
         TableKind::Root
@@ -251,6 +255,7 @@ struct Planner<'a> {
 }
 
 impl<'a> Planner<'a> {
+    /// Creates the planner of the document.
     fn new(doc: &'a TomlDocument) -> Self {
         let original = doc.to_value();
         Self {
@@ -265,6 +270,7 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Finishes the planning and returns the new text with the number of changes.
     fn finish(mut self) -> Result<Option<String>, Error> {
         let mut splices = std::mem::take(&mut self.splices);
         splices.extend(removals(std::mem::take(&mut self.removed)));
@@ -298,12 +304,14 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Records the value that the path is expected to hold after a set.
     fn expect_set(&mut self, path: &[KeySegment], value: &Value) {
         if let Some(target) = slot(&mut self.expected, path) {
             *target = value.clone();
         }
     }
 
+    /// Records that the path is expected to be absent after a removal.
     fn expect_remove(&mut self, path: &[KeySegment]) {
         let Some((last, parent)) = path.split_last() else {
             return;
@@ -321,6 +329,7 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Plans the insertion of the text at the offset.
     fn insert(&mut self, offset: usize, text: &str) {
         self.inserts.entry(offset).or_default().push_str(text);
     }
@@ -336,10 +345,12 @@ impl<'a> Planner<'a> {
         self.insert(target.end, &text);
     }
 
+    /// Builds the error of a path that does not exist.
     fn missing(path: &[KeySegment]) -> Error {
         key_not_found(&print_path(path), &[])
     }
 
+    /// Plans the replacement of the value at the path.
     fn replace(&mut self, path: &[KeySegment], value: &Value) -> Result<(), Error> {
         let Some(old) = value_at(&self.original, path).cloned() else {
             return Err(Self::missing(path));
@@ -365,6 +376,7 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Plans the replacement of the current value.
     fn replace_value(
         &mut self,
         path: &[KeySegment],
@@ -382,6 +394,7 @@ impl<'a> Planner<'a> {
         Ok(())
     }
 
+    /// Builds the error of a layout that cannot be edited.
     fn layout() -> Error {
         unsupported(
             LAYOUT,
@@ -389,6 +402,7 @@ impl<'a> Planner<'a> {
         )
     }
 
+    /// Plans the replacement of the fields of a table.
     fn replace_fields(
         &mut self,
         path: &[KeySegment],
@@ -413,6 +427,7 @@ impl<'a> Planner<'a> {
         Ok(())
     }
 
+    /// Plans the replacement of the elements of an array.
     fn replace_elements(
         &mut self,
         path: &[KeySegment],
@@ -441,6 +456,7 @@ impl<'a> Planner<'a> {
         Ok(())
     }
 
+    /// Plans the replacement of the tables of an array of tables.
     fn replace_tables(
         &mut self,
         path: &[KeySegment],
@@ -477,6 +493,7 @@ impl<'a> Planner<'a> {
         Ok(())
     }
 
+    /// Plans the appending of the value to the parent.
     fn append(&mut self, parent: &KeyPath, value: &Value, create: bool) -> Result<(), Error> {
         let value_of = |node: &Node| self.doc.node_value(node);
         match resolve(self.doc.tree(), parent, &value_of) {
@@ -494,6 +511,7 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Plans the appending of the value at the path.
     fn append_at(&mut self, path: &[KeySegment], value: &Value) -> Result<(), Error> {
         let located = self.doc.locate(path).ok_or_else(|| Self::missing(path))?;
         match (located.found, value) {
@@ -548,6 +566,7 @@ impl<'a> Planner<'a> {
         Some(names)
     }
 
+    /// Returns the lines of the pairs of the fields.
     fn pair_lines(&self, fields: &Fields) -> String {
         fields
             .iter()
@@ -577,6 +596,7 @@ impl<'a> Planner<'a> {
         opening
     }
 
+    /// Plans the appending of a table to an array of tables.
     fn append_table(
         &mut self,
         path: &[KeySegment],
@@ -614,6 +634,7 @@ impl<'a> Planner<'a> {
         Ok(())
     }
 
+    /// Plans the creation of a table header with its fields.
     fn new_header(&mut self, names: &[String], fields: &Fields) {
         let offset = self.text.len();
         let block = format!(
@@ -626,6 +647,7 @@ impl<'a> Planner<'a> {
         self.insert(offset, &block);
     }
 
+    /// Plans the creation of the value at the path.
     fn create(&mut self, path: &[KeySegment], value: &Value) -> Result<(), Error> {
         let depth = (0..path.len())
             .rev()
@@ -663,6 +685,7 @@ impl<'a> Planner<'a> {
         Ok(())
     }
 
+    /// Plans the creation of the value in the table.
     fn create_in_table(
         &mut self,
         table_path: &[KeySegment],
@@ -728,6 +751,7 @@ impl<'a> Planner<'a> {
         Vec::new()
     }
 
+    /// Plans the insertion of a pair into the table.
     fn insert_pair(
         &mut self,
         table_path: &[KeySegment],
@@ -805,6 +829,7 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Plans the creation of the value in an inline table.
     fn create_in_inline(
         &mut self,
         table: &InlineTable,
@@ -823,6 +848,7 @@ impl<'a> Planner<'a> {
         self.list_insert(span, &members, &[member], true)
     }
 
+    /// Plans the insertion of the values into the array.
     fn array_insert(&mut self, array: &Array, values: &[Value]) -> Result<(), Error> {
         let span = array.span().ok_or_else(Self::layout)?;
         let elements = array_spans(array)?;
@@ -897,6 +923,7 @@ impl<'a> Planner<'a> {
         Ok(())
     }
 
+    /// Plans the removal of the path.
     fn remove_path(&mut self, path: &[KeySegment]) -> Result<(), Error> {
         let located = self.doc.locate(path).ok_or_else(|| Self::missing(path))?;
         match (located.parent, located.found) {
@@ -936,6 +963,7 @@ impl<'a> Planner<'a> {
         Ok(())
     }
 
+    /// Plans the removal of the blocks of the key.
     fn remove_blocks(&mut self, key: Option<&Key>, found: Found<'_>) -> Result<(), Error> {
         let mut blocks = Vec::new();
         match found {
@@ -981,6 +1009,7 @@ fn find_value_start(table: &Table, key: &Key) -> Option<usize> {
     None
 }
 
+/// Returns the spans of the elements of the array.
 fn array_spans(array: &Array) -> Result<Vec<Range<usize>>, Error> {
     array
         .iter()
@@ -1081,22 +1110,26 @@ fn own_line(bytes: &[u8], line_start: usize, alone: bool, end: usize) -> Option<
 mod tests {
     use super::*;
 
+    /// Parses the key path for the tests.
     fn key(text: &str) -> KeyPath {
         KeyPath::parse(text).unwrap()
     }
 
+    /// Sets the value at the path and returns the new text for the tests.
     fn set(text: &str, path: &str, value: Value) -> String {
         let mut doc = TomlDocument::parse(text).unwrap();
         doc.set(&key(path), &value, true).unwrap();
         doc.text().to_owned()
     }
 
+    /// Removes the path and returns the new text for the tests.
     fn removed(text: &str, path: &str) -> String {
         let mut doc = TomlDocument::parse(text).unwrap();
         doc.remove(&key(path)).unwrap();
         doc.text().to_owned()
     }
 
+    /// Covers the case: places new keys by the table that holds them.
     #[test]
     fn places_new_keys_by_the_table_that_holds_them() {
         let text = "a = 1\n\n[t]\nx = 1\n\n[u]\n";
@@ -1122,6 +1155,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: extends dotted key tables with dotted keys.
     #[test]
     fn extends_dotted_key_tables_with_dotted_keys() {
         let text = "[tool]\n  build.target = \"x\"\n  other = 1\n";
@@ -1131,12 +1165,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: adds root keys before the first header.
     #[test]
     fn adds_root_keys_before_the_first_header() {
         assert_eq!(set("# c\n[a]\n", "k", Value::Int(1)), "k = 1\n\n# c\n[a]\n");
         assert_eq!(set("", "k", Value::Int(1)), "k = 1\n");
     }
 
+    /// Covers the case: implicit tables get a header.
     #[test]
     fn implicit_tables_get_a_header() {
         let text = "[a.b]\nx = 1\n";
@@ -1146,6 +1182,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: edits arrays and inline tables in place.
     #[test]
     fn edits_arrays_and_inline_tables_in_place() {
         assert_eq!(
@@ -1172,6 +1209,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: appends to arrays of tables with a new header.
     #[test]
     fn appends_to_arrays_of_tables_with_a_new_header() {
         let text = "[[bin]]\nname = \"a\"\n[bin.cfg]\nx = 1\n\n[other]\n";
@@ -1187,6 +1225,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: removes elements of multi line arrays within their lines.
     #[test]
     fn removes_elements_of_multi_line_arrays_within_their_lines() {
         let text = "a = [\n  1,\n  2,\n  3\n]\n";
@@ -1203,6 +1242,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::UnsupportedConstruct);
     }
 
+    /// Covers the case: removes pairs tables and elements.
     #[test]
     fn removes_pairs_tables_and_elements() {
         let text = "a = 1\n# about b\nb = 2\n\n[t]\nx = 1\n[t.sub]\ny = 2\n\n[u]\nz = [1, 2, 3]\n";
@@ -1225,6 +1265,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: same value changes no byte.
     #[test]
     fn same_value_changes_no_byte() {
         let text = "n = 0x1F\nf = 1.50\ns = '''\nx'''\nd = 1979-05-27\n";
@@ -1239,6 +1280,7 @@ mod tests {
         assert_eq!(doc.text(), text);
     }
 
+    /// Covers the case: rejects changes that toml cannot hold.
     #[test]
     fn rejects_changes_that_toml_cannot_hold() {
         let mut doc = TomlDocument::parse("[t]\nx = 1\n[[a]]\n").unwrap();

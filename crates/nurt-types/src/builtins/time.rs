@@ -6,7 +6,7 @@
 // Responsibility:   Functions of time: the text of an instant in a layout and its parts in a time zone.
 // Dependencies:     jiff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Functions of time: `format_time` writes an instant in a layout,
@@ -82,6 +82,7 @@ fn instant(function: &str, args: &Args, tz: &TimeZone) -> Result<Option<Instant>
     }
 }
 
+/// Converts the instant into a timestamp or reports an invalid argument.
 fn timestamp(function: &str, instant: Instant) -> Result<Timestamp> {
     Timestamp::from_nanosecond(i128::from(instant.as_unix_nanos()))
         .map_err(|_| invalid_argument(function, "the instant is outside the supported range"))

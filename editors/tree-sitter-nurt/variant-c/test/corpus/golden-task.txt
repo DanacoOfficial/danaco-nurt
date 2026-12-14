@@ -508,7 +508,7 @@ run command=["npm", "run", "build"] cwd="/srv/app" background=true
         (boolean)))))
 
 ===================================================
-tests/d1/golden/ast/c/task-01-largest-go-files.nurt
+tests/language/golden/ast/c/task-01-largest-go-files.nurt
 ===================================================
 
 find path="/srv/app" glob="**/*.go"
@@ -563,7 +563,7 @@ find path="/srv/app" glob="**/*.go"
         (integer)))))
 
 ====================================================================
-tests/d1/golden/ast/c/task-02-replace-identifier-expected-count.nurt
+tests/language/golden/ast/c/task-02-replace-identifier-expected-count.nurt
 ====================================================================
 
 search pattern=/oldName\(/ path="/srv/app/src" glob="**/*.go"
@@ -603,7 +603,7 @@ search pattern=/oldName\(/ path="/srv/app/src" glob="**/*.go"
         (string)))))
 
 =========================================================
-tests/d1/golden/ast/c/task-03-remove-temporary-files.nurt
+tests/language/golden/ast/c/task-03-remove-temporary-files.nurt
 =========================================================
 
 find path="/srv/app/build" glob="**/*.tmp"
@@ -628,7 +628,7 @@ find path="/srv/app/build" glob="**/*.tmp"
         (identifier)))))
 
 ===============================================
-tests/d1/golden/ast/c/task-04-set-json-key.nurt
+tests/language/golden/ast/c/task-04-set-json-key.nurt
 ===============================================
 
 set path="/srv/app/package.json" key="scripts.test" value="vitest"
@@ -651,7 +651,7 @@ set path="/srv/app/package.json" key="scripts.test" value="vitest"
         (string)))))
 
 ==================================================
-tests/d1/golden/ast/c/task-05-rename-function.nurt
+tests/language/golden/ast/c/task-05-rename-function.nurt
 ==================================================
 
 code.symbols name="oldName" path=["/srv/app/src"] kind=function
@@ -685,7 +685,7 @@ code.symbols name="oldName" path=["/srv/app/src"] kind=function
         (string)))))
 
 =====================================================
-tests/d1/golden/ast/c/task-06-named-result-count.nurt
+tests/language/golden/ast/c/task-06-named-result-count.nurt
 =====================================================
 
 let recent = find path="/srv/app/src" glob="**/*.ts" |> filter condition=modified > ago(1h)
@@ -725,7 +725,7 @@ let recent = find path="/srv/app/src" glob="**/*.ts" |> filter condition=modifie
         (identifier)))))
 
 ==================================================
-tests/d1/golden/ast/c/task-07-tests-exit-code.nurt
+tests/language/golden/ast/c/task-07-tests-exit-code.nurt
 ==================================================
 
 run command=["go", "test", "./..."] cwd="/srv/app"
@@ -756,7 +756,7 @@ run command=["go", "test", "./..."] cwd="/srv/app"
         (integer)))))
 
 =================================================
-tests/d1/golden/ast/c/task-08-append-to-file.nurt
+tests/language/golden/ast/c/task-08-append-to-file.nurt
 =================================================
 
 write path="/srv/app/.gitignore" text="node_modules/\n" mode=append
@@ -779,7 +779,7 @@ write path="/srv/app/.gitignore" text="node_modules/\n" mode=append
         (identifier)))))
 
 =========================================================
-tests/d1/golden/ast/c/task-09-insert-line-after-line.nurt
+tests/language/golden/ast/c/task-09-insert-line-after-line.nurt
 =========================================================
 
 lines path="/srv/app/main.go"
@@ -817,7 +817,7 @@ lines path="/srv/app/main.go"
         (identifier)))))
 
 ================================================
-tests/d1/golden/ast/c/task-10-move-old-logs.nurt
+tests/language/golden/ast/c/task-10-move-old-logs.nurt
 ================================================
 
 find path="/var/log/app" glob="*.log" depth=1
@@ -860,7 +860,7 @@ find path="/var/log/app" glob="*.log" depth=1
         (string)))))
 
 ==================================================
-tests/d1/golden/ast/c/task-11-extract-archive.nurt
+tests/language/golden/ast/c/task-11-extract-archive.nurt
 ==================================================
 
 archive.extract path="/srv/dl/data.tar.gz" into="/srv/data"
@@ -881,7 +881,7 @@ archive.extract path="/srv/dl/data.tar.gz" into="/srv/data"
         (string)))))
 
 ==========================================================
-tests/d1/golden/ast/c/task-12-replace-verify-rollback.nurt
+tests/language/golden/ast/c/task-12-replace-verify-rollback.nurt
 ==========================================================
 
 search pattern=/oldName\(/ path="/srv/app/src" glob="**/*.go"
@@ -941,7 +941,7 @@ search pattern=/oldName\(/ path="/srv/app/src" glob="**/*.go"
                 (integer)))))))))
 
 ======================================================
-tests/d1/golden/ast/c/task-13-transactional-edits.nurt
+tests/language/golden/ast/c/task-13-transactional-edits.nurt
 ======================================================
 
 edit path="/srv/app/main.go" changes=[
@@ -991,7 +991,7 @@ edit path="/srv/app/main.go" changes=[
                 (integer)))))))))
 
 =================================================
-tests/d1/golden/ast/c/task-14-background-job.nurt
+tests/language/golden/ast/c/task-14-background-job.nurt
 =================================================
 
 run command=["npm", "run", "build"] cwd="/srv/app" background=true

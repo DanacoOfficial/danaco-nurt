@@ -6,7 +6,7 @@
 // Responsibility:   Positions of corrections in the text as written.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Positions of corrections in the text as written.
@@ -69,6 +69,7 @@ pub(crate) fn offset_of(text: &str, line: u32, column: u32) -> usize {
 mod tests {
     use super::*;
 
+    /// Covers the case: finds offsets of lines and columns.
     #[test]
     fn finds_offsets_of_lines_and_columns() {
         let text = "ab\ncé d\n";

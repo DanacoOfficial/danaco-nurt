@@ -6,7 +6,7 @@
 // Responsibility:   A small reader and writer of DER, the encoding of the key, signature and certificate structures of the crypto binding.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! DER (X.690) for the structures of the crypto binding.
@@ -280,6 +280,7 @@ pub(crate) fn context(number: u8, content: &[u8]) -> Vec<u8> {
 mod tests {
     use super::*;
 
+    /// Covers the case: object identifiers round trip.
     #[test]
     fn object_identifiers_round_trip() {
         for dotted in [
@@ -294,6 +295,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: integers keep their sign bit clear.
     #[test]
     fn integers_keep_their_sign_bit_clear() {
         assert_eq!(unsigned(&[0x80]), vec![INTEGER, 2, 0, 0x80]);

@@ -6,7 +6,7 @@
 // Responsibility:   Ignore file read in every directory.
 // Dependencies:     ignore, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::io::Read;
@@ -62,6 +62,7 @@ pub(super) struct Markers {
 }
 
 impl Markers {
+    /// Reports whether the rules are empty.
     pub(super) fn is_empty(&self) -> bool {
         self.git.is_none() && !self.ignore && !self.gitignore
     }
@@ -202,6 +203,7 @@ impl Frame {
         global.is_some_and(|matcher| matcher.matched(relative, is_dir).is_ignore())
     }
 
+    /// Returns the chain of the frames up to the root.
     fn chain(&self) -> impl Iterator<Item = &Frame> {
         std::iter::successors(Some(self), |frame| frame.parent.as_deref())
     }
@@ -227,6 +229,7 @@ pub(super) fn read_global(fs: &dyn Fs, path: &AbsPath) -> Result<Option<Gitignor
     }
 }
 
+/// Reads the ignore rules of the directory.
 fn read_rules(
     fs: &dyn Fs,
     dir: &AbsPath,
@@ -246,6 +249,7 @@ fn read_rules(
 /// Byte order mark of UTF-8 text.
 const UTF8_MARK: &[u8] = b"\xEF\xBB\xBF";
 
+/// Builds the rules from the bytes of the file.
 fn build_rules(root: &Path, source: &AbsPath, bytes: &[u8]) -> Option<Gitignore> {
     let mut builder = GitignoreBuilder::new(nfc_path(root));
     // Git skips a byte order mark at the start of an exclude file; kept, it
@@ -261,6 +265,7 @@ fn build_rules(root: &Path, source: &AbsPath, bytes: &[u8]) -> Option<Gitignore>
     builder.build().ok().filter(|rules| !rules.is_empty())
 }
 
+/// Reads the whole file.
 fn read_all(fs: &dyn Fs, path: &AbsPath) -> Result<Vec<u8>, FsError> {
     let mut handle = fs.open_read(path)?;
     let mut bytes = Vec::new();
@@ -272,6 +277,7 @@ fn read_all(fs: &dyn Fs, path: &AbsPath) -> Result<Vec<u8>, FsError> {
     Ok(bytes)
 }
 
+/// Returns the path of the first existing name in the directory.
 fn child_path(dir: &AbsPath, names: &[&str]) -> Option<AbsPath> {
     names
         .iter()
@@ -285,6 +291,7 @@ mod tests {
     const COMPOSED: &str = "caf\u{e9}.txt";
     const DECOMPOSED: &str = "cafe\u{301}.txt";
 
+    /// Creates the frame of the rules for the tests.
     fn frame(root: &str, source: &str, rules: &str) -> Frame {
         let source = AbsPath::for_test(source);
         Frame {
@@ -296,6 +303,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: composed rule ignores decomposed name.
     #[test]
     fn composed_rule_ignores_decomposed_name() {
         let frame = frame("/work", "/work/.ignore", &format!("{COMPOSED}\n"));
@@ -303,6 +311,7 @@ mod tests {
         assert!(frame.is_ignored(&path, false, None));
     }
 
+    /// Covers the case: decomposed rule ignores composed name.
     #[test]
     fn decomposed_rule_ignores_composed_name() {
         let frame = frame("/work", "/work/.ignore", &format!("{DECOMPOSED}\n"));
@@ -310,6 +319,7 @@ mod tests {
         assert!(frame.is_ignored(&path, false, None));
     }
 
+    /// Covers the case: decomposed root directory matches relative rule.
     #[test]
     fn decomposed_root_directory_matches_relative_rule() {
         let root = format!("/{DECOMPOSED}");
@@ -318,6 +328,7 @@ mod tests {
         assert!(frame.is_ignored(&path, false, None));
     }
 
+    /// Covers the case: a byte order mark is not part of the first pattern.
     #[test]
     fn a_byte_order_mark_is_not_part_of_the_first_pattern() {
         let source = AbsPath::for_test("/work/.ignore");
@@ -333,12 +344,14 @@ mod tests {
         assert!(frame.is_ignored(Path::new("/work/build"), true, None));
     }
 
+    /// Covers the case: unrelated name stays visible.
     #[test]
     fn unrelated_name_stays_visible() {
         let frame = frame("/work", "/work/.ignore", &format!("{COMPOSED}\n"));
         assert!(!frame.is_ignored(Path::new("/work/cafe.txt"), false, None));
     }
 
+    /// Covers the case: global rules match names in either form.
     #[test]
     fn global_rules_match_names_in_either_form() {
         let source = AbsPath::for_test("/config/ignore");

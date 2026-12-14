@@ -6,18 +6,18 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (move_entries).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::fs::{Follow, FsWrite, ScopePurpose, TxScope};
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 use nurt_contracts::record::ChangeAction;
 use nurt_contracts::value::Value;
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::vfs::VolumeConfig;
 
 use super::super::conflict::testing::{
-    abs, assert_journaled, assert_untouched, choice_arg, dir, entry, file, path_arg, paths_arg, run,
+    abs, assert_logged, assert_untouched, choice_arg, dir, entry, file, path_arg, paths_arg, run,
 };
 use super::super::conflict::{INTO, ON_CONFLICT};
 use super::*;
@@ -28,6 +28,11 @@ fn args(from: &[&AbsPath]) -> BoundArgs {
 
 fn to(args: BoundArgs, path: &AbsPath) -> BoundArgs {
     args.with(TO, path_arg(path), false)
+}
+
+/// Adds `on_conflict: overwrite`, which a test needs to replace an existing target.
+fn overwriting(args: BoundArgs) -> BoundArgs {
+    args.with(ON_CONFLICT, choice_arg("overwrite"), false)
 }
 
 #[test]
@@ -78,7 +83,7 @@ fn moves_a_file_through_one_rename() {
         Some(target.to_language_string())
     );
     assert!(run.codes().is_empty());
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 #[test]
@@ -156,7 +161,7 @@ fn a_directory_tree_is_moved_as_one_rename() {
     );
     assert!(!test.fs().exists(&tree));
     assert_eq!(run.summary("moved"), Some(1));
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 #[test]
@@ -192,14 +197,14 @@ fn sources_with_the_same_name_cannot_share_a_destination() {
 }
 
 // The virtual file system needs a transaction scope to create a hard
-// link; no journal takes part in this test.
+// link; no log takes part in this test.
 #[allow(clippy::disallowed_methods)]
 #[test]
 fn another_hard_link_of_the_source_is_not_a_destination() {
     let test = TestContext::new();
     let source = file(&test, "/data/a.txt", b"a");
     let link = abs("/data/b.txt");
-    let scope = TxScope::new_for_journal(OpId(1), ScopePurpose::Operation);
+    let scope = TxScope::new_for_log(OpId(1), ScopePurpose::Operation);
     test.fs().hard_link(&scope, &source, &link).unwrap();
     let error = run(&Move, &test, &to(args(&[&source]), &link), None).unwrap_err();
     assert_eq!(error.code(), ErrorCode::InvalidValue);
@@ -227,7 +232,7 @@ fn a_source_named_twice_is_moved_once() {
     assert_eq!(renames, 1);
     assert_eq!(moved.summary("moved"), Some(1));
     assert!(test.fs().exists(&abs("/out/a.txt")));
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 #[test]
@@ -235,7 +240,8 @@ fn overwriting_an_existing_file_is_noted_with_the_replaced_size() {
     let test = TestContext::new();
     let source = file(&test, "/data/a.txt", b"new");
     let target = file(&test, "/data/b.txt", b"older");
-    let run = run(&Move, &test, &to(args(&[&source]), &target), None).unwrap();
+    let call = overwriting(to(args(&[&source]), &target));
+    let run = run(&Move, &test, &call, None).unwrap();
     assert_eq!(run.codes(), [Notable::OverwroteExisting]);
     let noted = run
         .notable
@@ -301,7 +307,7 @@ fn several_sources_go_into_a_created_directory() {
     assert!(test.fs().exists(&abs("/out/new/sub/inner.txt")));
     assert!(!test.fs().exists(&second));
     assert_eq!(moved.summary("moved"), Some(2));
-    assert_journaled(&test);
+    assert_logged(&test);
     let test = TestContext::new();
     let first = file(&test, "/data/a.txt", b"a");
     let second = file(&test, "/data/b.txt", b"b");
@@ -328,7 +334,7 @@ fn moving_between_volumes_is_reported_as_cross_device() {
     assert!(!test.fs().exists(&source));
     assert_eq!(run.codes(), [Notable::CrossDevice]);
     assert_eq!(run.summary("cross_device"), Some(1));
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 #[test]
@@ -384,7 +390,8 @@ fn a_move_inside_a_volume_or_over_an_entry_declares_no_size() {
 
     let source = file(&test, "/data/c.txt", b"gamma");
     let existing = file(&test, "/mnt/c.txt", b"old");
-    let over = run(&Move, &test, &to(args(&[&source]), &existing), None).unwrap();
+    let call = overwriting(to(args(&[&source]), &existing));
+    let over = run(&Move, &test, &call, None).unwrap();
     assert_eq!(over.planned[0].size_after, None);
 }
 
@@ -404,7 +411,7 @@ fn a_case_only_move_renames_the_entry_itself() {
         .map(|item| item.unwrap().name.to_string_lossy().into_owned())
         .collect();
     assert_eq!(names, ["README.md"]);
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 #[test]

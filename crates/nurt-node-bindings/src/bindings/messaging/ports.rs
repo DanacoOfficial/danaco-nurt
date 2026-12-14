@@ -6,7 +6,7 @@
 // Responsibility:   Message ports: the entangled pairs, the transport between threads, delivery on the event loop and the serialization of messages.
 // Dependencies:     nurt_js, crate::bindings::builtins, crate::bindings::serdes, crate::environment, crate::errors, crate::loop_api
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Message ports.
@@ -229,16 +229,19 @@ pub struct PortShared {
     closed: AtomicBool,
 }
 
+/// Locks the mutex, ignoring poisoning.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// Returns the table of the groups of ports.
 fn groups() -> &'static Mutex<HashMap<String, Arc<Group>>> {
     static GROUPS: OnceLock<Mutex<HashMap<String, Arc<Group>>>> = OnceLock::new();
     GROUPS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
 impl PortShared {
+    /// Creates the shared state of a port with the link.
     fn new(link: Link) -> Arc<PortShared> {
         Arc::new(PortShared {
             inbox: Mutex::new(VecDeque::new()),
@@ -268,21 +271,25 @@ impl PortShared {
         port
     }
 
+    /// Notifies the owner that an event arrived.
     fn notify(&self) {
         if let Some(owner) = lock(&self.owner).as_ref() {
             owner.remote.send_async(owner.handle);
         }
     }
 
+    /// Pushes the event to the inbox and notifies the owner.
     fn push(&self, event: Event) {
         lock(&self.inbox).push_back(event);
         self.notify();
     }
 
+    /// Pops the oldest event from the inbox.
     fn pop(&self) -> Option<Event> {
         lock(&self.inbox).pop_front()
     }
 
+    /// Reports whether the inbox has events.
     fn has_events(&self) -> bool {
         !lock(&self.inbox).is_empty()
     }
@@ -370,6 +377,7 @@ struct Codec {
     decode: Persistent,
 }
 
+/// Returns the port that the value wraps, if it wraps one.
 fn wrapped_port(scope: &mut dyn Scope, value: Value) -> JsResult<Option<Rc<PortState>>> {
     if !matches!(scope.kind(value), ValueKind::Object | ValueKind::Function) {
         return Ok(None);
@@ -377,10 +385,12 @@ fn wrapped_port(scope: &mut dyn Scope, value: Value) -> JsResult<Option<Rc<PortS
     Ok(scope.wrapped(value)?.and_then(|data| data.downcast::<PortState>().ok()))
 }
 
+/// Returns the port of the call.
 fn this_port(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Rc<PortState>> {
     wrapped_port(scope, call.this)?.ok_or_else(|| errors::invalid_this("MessagePort"))
 }
 
+/// Builds the error of an invalid construction.
 fn construct_invalid() -> Thrown {
     errors::node_error(
         ErrorKind::TypeError,
@@ -389,6 +399,7 @@ fn construct_invalid() -> Thrown {
     )
 }
 
+/// Builds the error of a value that cannot be cloned.
 fn data_clone_error(scope: &mut dyn Scope, message: &str) -> Thrown {
     match builtins::per_context_export(scope, "DOMException").and_then(|class| {
         let text = scope.string(message)?;
@@ -406,6 +417,7 @@ fn isolate_symbol(scope: &mut dyn Scope, name: &str) -> JsResult<Value> {
     scope.get_named(table, name)
 }
 
+/// Returns the pair of the serializer and the deserializer.
 fn codec(scope: &mut dyn Scope) -> JsResult<(Value, Value)> {
     if let Some(known) = scope.host_data_as::<Codec>(CODEC_KEY)
         && let (Some(encode), Some(decode)) =
@@ -541,6 +553,7 @@ pub fn new_port(scope: &mut dyn Scope, shared: Arc<PortShared>) -> JsResult<Valu
     result
 }
 
+/// Constructs a message port.
 fn port_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let shared = scope
         .host_data_as::<Pending>(PENDING_KEY)
@@ -603,6 +616,7 @@ fn deliver(scope: &mut dyn Scope, state: &Rc<PortState>, force: bool) -> JsResul
     }
 }
 
+/// Emits the message on the port.
 fn emit(scope: &mut dyn Scope, state: &Rc<PortState>, message: Message) -> JsResult<()> {
     let Some(port) = state.object.get().and_then(|kept| scope.persistent_get(kept)) else {
         return Ok(());
@@ -685,6 +699,7 @@ fn finish_close(scope: &mut dyn Scope, state: &Rc<PortState>, event: bool) -> Js
     Ok(())
 }
 
+/// Posts a message to the port.
 fn post_message(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = this_port(scope, call)?;
     if call.is_empty() {
@@ -715,6 +730,7 @@ fn post_message(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(true))
 }
 
+/// Starts the delivery of messages.
 fn start(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = this_port(scope, call)?;
     if !state.closing.get() {
@@ -726,12 +742,14 @@ fn start(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Closes the port.
 fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = this_port(scope, call)?;
     close_port(scope, &state, true)?;
     Ok(scope.undefined())
 }
 
+/// Keeps the loop alive while the port is open.
 fn ref_port(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = this_port(scope, call)?;
     if let Some(handle) = state.handle.get() {
@@ -740,6 +758,7 @@ fn ref_port(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Lets the loop exit while the port is open.
 fn unref_port(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = this_port(scope, call)?;
     if let Some(handle) = state.handle.get() {
@@ -748,6 +767,7 @@ fn unref_port(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Reports whether the port keeps the loop alive.
 fn has_ref(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = this_port(scope, call)?;
     match state.handle.get() {
@@ -759,6 +779,7 @@ fn has_ref(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Constructs a message channel.
 fn channel_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     if !call.is_construct_call() {
         return Err(errors::node_error(
@@ -775,6 +796,7 @@ fn channel_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     Ok(call.this)
 }
 
+/// Returns the port argument of the call.
 fn port_argument(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Rc<PortState>> {
     let value = call.arg(scope, 0);
     match wrapped_port(scope, value)? {
@@ -783,6 +805,7 @@ fn port_argument(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Rc<Port
     }
 }
 
+/// Receives a message on the port.
 fn receive_message_on_port(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = port_argument(scope, call)?;
     let next = {
@@ -798,29 +821,34 @@ fn receive_message_on_port(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
     }
 }
 
+/// Drains the messages of the port.
 fn drain_message_port(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = port_argument(scope, call)?;
     deliver(scope, &state, true)?;
     Ok(scope.undefined())
 }
 
+/// Stops the message port.
 fn stop_message_port(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = port_argument(scope, call)?;
     state.started.set(false);
     Ok(scope.undefined())
 }
 
+/// Checks that the value is a message port.
 fn check_message_port(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let value = call.arg(scope, 0);
     let found = wrapped_port(scope, value)?.is_some();
     Ok(scope.boolean(found))
 }
 
+/// Moves the message port to the context.
 fn move_message_port_to_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let _ = port_argument(scope, call)?;
     Ok(call.arg(scope, 0))
 }
 
+/// Returns the port of the broadcast channel with the name.
 fn broadcast_channel(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let name = call.arg(scope, 0);
     let name = scope.to_rust_string(name)?;
@@ -859,6 +887,7 @@ pub fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
 mod tests {
     use super::*;
 
+    /// Builds a message of the text for the tests.
     fn message(text: &str) -> Message {
         Message {
             data: text.as_bytes().to_vec(),
@@ -868,6 +897,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a message reaches the entangled port.
     #[test]
     fn a_message_reaches_the_entangled_port() {
         let (first, second) = PortShared::pair();
@@ -879,6 +909,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: closing a port tells its peer after the messages.
     #[test]
     fn closing_a_port_tells_its_peer_after_the_messages() {
         let (first, second) = PortShared::pair();
@@ -890,6 +921,7 @@ mod tests {
         assert!(!first.has_events());
     }
 
+    /// Covers the case: a broadcast reaches the other ports of the group only.
     #[test]
     fn a_broadcast_reaches_the_other_ports_of_the_group_only() {
         let sender = PortShared::broadcast("ports-test-group");

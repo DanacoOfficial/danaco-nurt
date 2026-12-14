@@ -25,6 +25,9 @@ namespace Danaco.Nurt.Tests;
 [TestClass]
 public sealed class ConformanceCaseTests
 {
+    /// <summary>Environment variable that turns an inconclusive test of the library backend into a failure.</summary>
+    private const string RequireLibraryCasesVariable = "NURT_TEST_REQUIRE_LIBRARY_CASES";
+
     /// <summary>
     /// Cases in the format of <c>conformance/bindings</c> written for the scripted server:
     /// every call, outcome, placeholder and kind of expectation of the format occurs at least once.
@@ -221,7 +224,7 @@ public sealed class ConformanceCaseTests
     public async Task CasesPassOnTheLibraryBackend()
     {
         string library = TestSupport.Variable(TestSupport.LibraryVariable)
-            ?? Inconclusive<string>(TestSupport.LibraryVariable + " does not name a build of libnurt");
+            ?? LibraryUnavailable<string>(TestSupport.LibraryVariable + " does not name a build of libnurt");
         var options = new NurtClientOptions { Backend = BackendKind.Library, LibraryPath = library };
         await using (var probe = new NurtClient(options))
         {
@@ -229,7 +232,7 @@ public sealed class ConformanceCaseTests
             if (info.TryGetProperty("features", out JsonElement features)
                 && features.EnumerateArray().Any(feature => feature.GetString() == "stub"))
             {
-                Inconclusive<string>("the stub of libnurt answers only recorded calls; the cases need an engine");
+                LibraryUnavailable<string>("the stub of libnurt answers only recorded calls; the cases need an engine");
             }
 
             try
@@ -238,7 +241,7 @@ public sealed class ConformanceCaseTests
             }
             catch (Exception)
             {
-                Inconclusive<string>("this build of libnurt has no language front end; the cases run programs");
+                LibraryUnavailable<string>("this build of libnurt has no language front end; the cases run programs");
             }
         }
 
@@ -248,6 +251,16 @@ public sealed class ConformanceCaseTests
     private static string Describe(BindingCaseRunner.CaseResult result) => result.Id + ": " + result.Failure;
 
     private static T Inconclusive<T>(string message) => throw new AssertInconclusiveException(message);
+
+    /// <summary>
+    /// Ends a test of the library backend that cannot run the cases: the test is inconclusive, and it fails
+    /// when the environment variable NURT_TEST_REQUIRE_LIBRARY_CASES is 1, the acceptance condition of a
+    /// release whose library carries the language front end.
+    /// </summary>
+    private static T LibraryUnavailable<T>(string message) =>
+        TestSupport.Variable(RequireLibraryCasesVariable) == "1"
+            ? throw new AssertFailedException("the cases of the library backend are required: " + message)
+            : Inconclusive<T>(message);
 
     private static async Task<List<BindingCaseRunner.CaseResult>> RunAllAsync(BindingCaseRunner runner, List<JsonElement> cases)
     {

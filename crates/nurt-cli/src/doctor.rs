@@ -6,7 +6,7 @@
 // Responsibility:   The `doctor` subcommand: a table of checks of the installation.
 // Dependencies:     comfy_table, nurt_contracts, nurt_core
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `doctor` subcommand: a table of checks of the installation.
@@ -35,6 +35,7 @@ enum Verdict {
 }
 
 impl Verdict {
+    /// Returns the label of the verdict.
     fn label(self) -> &'static str {
         match self {
             Self::Ok => "ok",
@@ -50,6 +51,7 @@ struct Check {
     detail: String,
 }
 
+/// Builds the check with the name, the verdict and the detail.
 fn check(name: &str, verdict: Verdict, detail: impl Into<String>) -> Check {
     Check {
         name: name.to_owned(),
@@ -58,6 +60,7 @@ fn check(name: &str, verdict: Verdict, detail: impl Into<String>) -> Check {
     }
 }
 
+/// Checks the state directory of the engine.
 fn state_directory(engine: &Engine) -> Check {
     let Some(state) = engine.state_dir() else {
         return check("state directory", Verdict::Unavailable, "not configured");
@@ -75,6 +78,7 @@ fn state_directory(engine: &Engine) -> Check {
     }
 }
 
+/// Checks the configuration files of the engine source.
 fn configuration_files(source: &dyn EngineSource) -> Vec<Check> {
     let paths = PlatformPaths::for_host(source.host().as_ref());
     [("system", paths.system_file), ("user", paths.user_file)]
@@ -92,6 +96,7 @@ fn configuration_files(source: &dyn EngineSource) -> Vec<Check> {
         .collect()
 }
 
+/// Builds the check of the component from its outcome.
 fn component(name: &str, outcome: Result<(), nurt_contracts::error::Error>) -> Check {
     match outcome {
         Ok(()) => check(name, Verdict::Ok, "available"),
@@ -122,6 +127,7 @@ fn features(engine: &[String]) -> String {
     }
 }
 
+/// Runs the engine checks and returns them as a list of named results.
 fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
     let engine = &context.engine;
     let info = engine.info();
@@ -152,31 +158,8 @@ fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
         state_directory(engine),
     ];
     checks.extend(configuration_files(source));
-    checks.push(check(
-        "services",
-        if info.services.is_empty() {
-            Verdict::Unavailable
-        } else {
-            Verdict::Ok
-        },
-        if info.services.is_empty() {
-            "none".to_owned()
-        } else {
-            info.services.join(", ")
-        },
-    ));
-    checks.push(match engine.journal_problem() {
-        Some(problem) => {
-            let mut detail = format!("the trash did not start: {problem}");
-            let causes = crate::repl::recovery_causes(problem);
-            if !causes.is_empty() {
-                detail.push_str("; causes: ");
-                detail.push_str(&causes.join("; "));
-            }
-            check("trash", Verdict::Unavailable, detail)
-        }
-        None => component("trash", engine.space(None).map(|_| ())),
-    });
+    checks.push(services_check(&info.services));
+    checks.push(trash_check(context));
     if let Some(note) = engine.volume_note() {
         checks.push(check("volumes", Verdict::Unavailable, note));
     }
@@ -196,6 +179,40 @@ fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
             .map(|name| unconnected(name)),
     );
     checks
+}
+
+/// The check of the service groups of the engine: unavailable when it reports none.
+fn services_check(services: &[String]) -> Check {
+    check(
+        "services",
+        if services.is_empty() {
+            Verdict::Unavailable
+        } else {
+            Verdict::Ok
+        },
+        if services.is_empty() {
+            "none".to_owned()
+        } else {
+            services.join(", ")
+        },
+    )
+}
+
+/// The check of the trash: unavailable with the causes of the failure when the trash did not start, otherwise the check of the space query.
+fn trash_check(context: &Context) -> Check {
+    let engine = &context.engine;
+    match engine.log_problem() {
+        Some(problem) => {
+            let mut detail = format!("the trash did not start: {problem}");
+            let causes = crate::repl::recovery_causes(problem);
+            if !causes.is_empty() {
+                detail.push_str("; causes: ");
+                detail.push_str(&causes.join("; "));
+            }
+            check("trash", Verdict::Unavailable, detail)
+        }
+        None => component("trash", engine.space(None).map(|_| ())),
+    }
 }
 
 /// The check of a subcommand whose component is not connected: whether the
@@ -245,6 +262,7 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
 mod tests {
     use super::*;
 
+    /// Covers the case: verdicts have their labels.
     #[test]
     fn verdicts_have_their_labels() {
         assert_eq!(Verdict::Ok.label(), "ok");
@@ -252,6 +270,7 @@ mod tests {
         assert_eq!(Verdict::Failed.label(), "failed");
     }
 
+    /// Covers the case: features of a build without any are none only when nothing is linked.
     #[test]
     fn features_of_a_build_without_any_are_none_only_when_nothing_is_linked() {
         let linked = integrations::COMPONENTS
@@ -261,6 +280,7 @@ mod tests {
         assert_eq!(features(&[]) == "none", expected);
     }
 
+    /// Covers the case: features name every linked component.
     #[test]
     fn features_name_every_linked_component() {
         let text = features(&[]);
@@ -273,6 +293,7 @@ mod tests {
         assert_eq!(listed.contains(&"mcp-http"), cfg!(feature = "mcp-http"));
     }
 
+    /// Covers the case: a feature shared by subcommands is named once.
     #[test]
     fn a_feature_shared_by_subcommands_is_named_once() {
         let text = features(&[]);
@@ -282,6 +303,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: features of the engine come first.
     #[test]
     fn features_of_the_engine_come_first() {
         let text = features(&["fixtures".to_owned()]);
@@ -289,6 +311,7 @@ mod tests {
         assert!(!text.contains("none"), "{text}");
     }
 
+    /// Covers the case: unconnected subcommand names the feature that links it.
     #[test]
     fn unconnected_subcommand_names_the_feature_that_links_it() {
         let check = unconnected("mcp");
@@ -301,6 +324,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: unconnected subcommand without a feature has no hint.
     #[test]
     fn unconnected_subcommand_without_a_feature_has_no_hint() {
         for name in ["serve", "ext", "unknown"] {
@@ -308,6 +332,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: component check reports the error code of a missing part.
     #[test]
     fn component_check_reports_the_error_code_of_a_missing_part() {
         let missing = component(

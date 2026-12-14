@@ -6,7 +6,7 @@
 // Responsibility:   Content merge drivers: the built-in drivers of `gix-merge` and the detection of drivers configured as programs (`merge.<name>.driver`).
 // Dependencies:     bstr, gix_merge, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Content merge drivers: the built-in drivers of `gix-merge` and the
@@ -34,6 +34,7 @@ pub struct ExternalDriver {
     pub command: String,
 }
 
+/// Reads the external merge drivers from the configuration.
 pub(super) fn from_config(config: &gix::config::Snapshot<'_>) -> Vec<ExternalDriver> {
     let mut out: Vec<ExternalDriver> = Vec::new();
     let Some(sections) = config.plumbing().sections_by_name("merge") else {
@@ -60,6 +61,7 @@ pub(super) fn from_config(config: &gix::config::Snapshot<'_>) -> Vec<ExternalDri
     out
 }
 
+/// Builds the platform that merges the blobs.
 pub(super) fn blob_platform(
     repo: &gix::Repository,
     options: &MergeOptions,
@@ -104,6 +106,7 @@ pub(super) fn blob_platform(
     ))
 }
 
+/// Returns the source of the attributes.
 fn attribute_source(repo: &gix::Repository) -> gix_worktree::stack::state::attributes::Source {
     if repo.workdir().is_some() {
         gix_worktree::stack::state::attributes::Source::WorktreeThenIdMapping
@@ -112,6 +115,7 @@ fn attribute_source(repo: &gix::Repository) -> gix_worktree::stack::state::attri
     }
 }
 
+/// Returns the notes about the drivers that did not run.
 pub(super) fn unrun_notes(
     repo: &gix::Repository,
     outcome: &gix_merge::tree::Outcome<'_>,
@@ -133,6 +137,7 @@ pub(super) fn unrun_notes(
     Ok(notes)
 }
 
+/// Returns the path of the content merge of the conflict.
 fn content_merge_path(conflict: &Conflict) -> Option<BString> {
     match &conflict.resolution {
         Ok(Resolution::OursModifiedTheirsModifiedThenBlobContentMerge { .. }) => {
@@ -149,6 +154,7 @@ struct DriverLookup<'a> {
 }
 
 impl<'a> DriverLookup<'a> {
+    /// Creates the lookup of the drivers.
     fn new(repo: &'a gix::Repository, options: &'a MergeOptions) -> Result<Self> {
         let index = repo
             .index_or_load_from_head_or_empty()
@@ -165,6 +171,7 @@ impl<'a> DriverLookup<'a> {
         })
     }
 
+    /// Returns the driver of the path.
     fn driver(&mut self, path: &BStr) -> Result<Option<&'a ExternalDriver>> {
         let platform = self
             .stack
@@ -189,6 +196,7 @@ impl<'a> DriverLookup<'a> {
     }
 }
 
+/// Builds the note for the driver that did not run.
 fn not_run(driver: &ExternalDriver, path: &BStr) -> NotableEntry {
     let mut note = NotableEntry::new(Notable::FilterNotApplied);
     note.path = Some(path.to_str_lossy().into_owned());

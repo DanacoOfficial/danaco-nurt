@@ -6,7 +6,7 @@
 // Responsibility:   Emulation of the .NET base class library for the PowerShell interpreter.
 // Dependencies:     nurt-ps-runtime, nurt-ps-syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Emulation of the .NET base class library.
@@ -22,7 +22,7 @@
 //! emulated are named in the same file.
 //!
 //! Changes to the file system and processes go through the system gateway
-//! of the session, so that the operation journal can undo them. HTTP
+//! of the session, so that the operation log can undo them. HTTP
 //! requests, name resolution and ping go through the same gateway, so the
 //! zones and the consent of the engine apply to them as to the cmdlets.
 
@@ -83,16 +83,19 @@ pub use crate::psmisc::{new_secure_string, secure_string_text};
 pub struct BclTypes;
 
 impl TypeProvider for BclTypes {
+    /// Returns the name of the module.
     fn name(&self) -> &str {
         "nurt-ps-bcl"
     }
 
+    /// Resolves the type with the full name and the generic arguments.
     fn resolve(&self, full_name: &str, arguments: &[TypeRef]) -> Option<TypeRef> {
         let found: Option<Arc<crate::base::BclType>> =
             crate::base::resolve_bt(full_name, arguments);
         found.map(|t| -> TypeRef { t })
     }
 
+    /// Returns the names of the types of the module.
     fn type_names(&self) -> Vec<String> {
         table::TABLE.iter().map(|e| e.name.to_owned()).collect()
     }

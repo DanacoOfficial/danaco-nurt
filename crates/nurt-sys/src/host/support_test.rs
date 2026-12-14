@@ -6,7 +6,7 @@
 // Responsibility:   Test doubles of the clock, the host and the process host, shared by the tests of `host`, `environment`, `accounts` and `open_files`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test doubles of the clock, the host and the process host, shared by the
@@ -36,7 +36,7 @@ pub(crate) fn fixtures() -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d7/u02")
+    .join("../../tests/system/sysroot")
 }
 
 /// Clock fixed at one wall time.
@@ -55,14 +55,17 @@ impl FixedClock {
 }
 
 impl Clock for FixedClock {
+    /// Returns the fixed wall time for the tests.
     fn now(&self) -> WallTime {
         self.0
     }
 
+    /// Returns the zero monotonic time for the tests.
     fn monotonic(&self) -> Duration {
         Duration::ZERO
     }
 
+    /// Returns the fixed clock stamp for the tests.
     fn stamp(&self) -> ClockStamp {
         ClockStamp {
             wall: self.0,
@@ -72,6 +75,7 @@ impl Clock for FixedClock {
         }
     }
 
+    /// Returns immediately without sleeping.
     fn sleep(
         &self,
         _duration: Duration,
@@ -139,10 +143,12 @@ impl TestHost {
 }
 
 impl Host for TestHost {
+    /// Returns the information about the host.
     fn info(&self) -> &HostInfo {
         &self.info
     }
 
+    /// Returns the value of the environment variable of the fake.
     fn env_var(&self, name: &str) -> Option<OsString> {
         self.vars
             .iter()
@@ -150,6 +156,7 @@ impl Host for TestHost {
             .map(|(_, value)| value.clone())
     }
 
+    /// Returns the environment variables of the fake.
     fn env_vars(&self) -> Vec<(OsString, OsString)> {
         self.vars.clone()
     }
@@ -162,6 +169,7 @@ pub(crate) struct CountingProcessHost {
 }
 
 impl CountingProcessHost {
+    /// Counts the call and returns the refusal.
     fn refuse(&self) -> Error {
         self.calls.fetch_add(1, Ordering::SeqCst);
         Error::new(
@@ -177,14 +185,17 @@ impl CountingProcessHost {
 }
 
 impl ProcessHost for CountingProcessHost {
+    /// Refuses to resolve the program.
     fn resolve_program(&self, _program: &str, _cwd: &Path) -> Result<PathBuf> {
         Err(self.refuse())
     }
 
+    /// Refuses to run the program.
     fn run_program(&self, _spec: &ProgramSpec, _cancel: &CancelToken) -> Result<ProgramOutcome> {
         Err(self.refuse())
     }
 
+    /// Refuses to spawn a service.
     fn spawn_service(&self, _spec: &ServiceSpawnSpec) -> Result<Box<dyn ServiceChild>> {
         Err(self.refuse())
     }

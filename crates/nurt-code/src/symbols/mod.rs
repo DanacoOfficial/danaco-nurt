@@ -6,7 +6,7 @@
 // Responsibility:   Symbol extraction from syntax trees.
 // Dependencies:     nurt_contracts, tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Symbol extraction from syntax trees.
@@ -48,6 +48,7 @@ pub const SIGNATURE_ELLIPSIS: &str = "...";
 /// assert_eq!(parse_kind("method"), Some(SymbolKind::Method));
 /// assert_eq!(parse_kind("any"), None);
 /// ```
+/// The example shows the use of `parse_kind`.
 #[must_use]
 pub fn parse_kind(text: &str) -> Option<SymbolKind> {
     Some(match text {
@@ -107,6 +108,7 @@ pub fn kind_name(kind: SymbolKind) -> &'static str {
 /// assert_eq!(symbols[1].container.as_deref(), Some("Stack"));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `symbols_of`.
 pub fn symbols_of(
     registry: &Registry,
     source: &[u8],
@@ -154,6 +156,7 @@ struct Raw<'t> {
     pattern: usize,
 }
 
+/// Builds the raw definition from the match of the query.
 fn raw_definition<'t>(
     found: &QueryMatch<'_, 't>,
     names: &[&str],
@@ -206,6 +209,7 @@ pub(crate) struct Parent {
 }
 
 impl Parent {
+    /// Returns whether the kind is a type.
     pub(crate) fn is_type(self) -> bool {
         matches!(
             self.kind,
@@ -215,6 +219,7 @@ impl Parent {
         )
     }
 
+    /// Returns whether the kind can be called.
     fn is_callable(self) -> bool {
         matches!(self.kind, Some(SymbolKind::Function | SymbolKind::Method))
     }
@@ -227,6 +232,7 @@ struct Builder<'p, 'a> {
 }
 
 impl<'p, 'a> Builder<'p, 'a> {
+    /// Creates the builder of the symbol tree.
     fn new(parsed: &'p ParsedSource<'a>) -> Self {
         Self {
             parsed,
@@ -235,6 +241,7 @@ impl<'p, 'a> Builder<'p, 'a> {
         }
     }
 
+    /// Builds the symbols from the raw definitions.
     fn build<'t>(mut self, raws: impl Iterator<Item = Raw<'t>>) -> Vec<SymbolInfo> {
         for raw in raws {
             self.visit(&raw);
@@ -242,6 +249,7 @@ impl<'p, 'a> Builder<'p, 'a> {
         self.symbols
     }
 
+    /// Closes the symbols that end before the position.
     fn close_until(&mut self, start: usize, end: usize) {
         while let Some(top) = self.stack.last() {
             let contains = top.start <= start && end <= top.end;
@@ -253,6 +261,7 @@ impl<'p, 'a> Builder<'p, 'a> {
         }
     }
 
+    /// Visits the raw definition and adds the symbol.
     fn visit(&mut self, raw: &Raw<'_>) {
         let (start, end) = (raw.node.start_byte(), raw.node.end_byte());
         self.close_until(start, end);
@@ -363,6 +372,7 @@ fn normalize_name(text: &str) -> String {
     name.to_owned()
 }
 
+/// Collapses the whitespace of the text to single spaces.
 fn collapse_whitespace(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -394,6 +404,7 @@ fn signature(parsed: &ParsedSource<'_>, node: Node<'_>) -> Option<String> {
     Some(shorten(trimmed))
 }
 
+/// Shortens the text to the maximum length of a signature.
 fn shorten(text: &str) -> String {
     if text.len() <= SIGNATURE_MAX {
         return text.to_owned();
@@ -409,6 +420,7 @@ fn shorten(text: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Returns the symbols of the source for the tests.
     fn symbols(language: &str, source: &str) -> Vec<SymbolInfo> {
         symbols_of(
             Registry::builtin(),
@@ -418,6 +430,7 @@ mod tests {
         .unwrap()
     }
 
+    /// Covers the case: constant names are upper case with two characters.
     #[test]
     fn constant_names_are_upper_case_with_two_characters() {
         assert!(is_constant_name("MAX_SIZE"));
@@ -426,6 +439,7 @@ mod tests {
         assert!(!is_constant_name("MaxSize"));
     }
 
+    /// Covers the case: long signature is shortened on a character boundary.
     #[test]
     fn long_signature_is_shortened_on_a_character_boundary() {
         let text = "é".repeat(SIGNATURE_MAX);
@@ -434,6 +448,7 @@ mod tests {
         assert!(short.ends_with(SIGNATURE_ELLIPSIS));
     }
 
+    /// Covers the case: names lose quotes and dollar sign.
     #[test]
     fn names_lose_quotes_and_dollar_sign() {
         assert_eq!(normalize_name("\"key\""), "key");
@@ -441,6 +456,7 @@ mod tests {
         assert_eq!(normalize_name("a\n  b"), "a b");
     }
 
+    /// Covers the case: rust impl methods get the type as container.
     #[test]
     fn rust_impl_methods_get_the_type_as_container() {
         let found = symbols(
@@ -455,6 +471,7 @@ mod tests {
         assert_eq!(norm.signature.as_deref(), Some("pub fn norm(&self) -> i32"));
     }
 
+    /// Covers the case: go method container comes from the receiver.
     #[test]
     fn go_method_container_comes_from_the_receiver() {
         let found = symbols(
@@ -467,6 +484,7 @@ mod tests {
         assert_eq!(push.exported, Some(true));
     }
 
+    /// Covers the case: local variables are not symbols.
     #[test]
     fn local_variables_are_not_symbols() {
         let found = symbols(
@@ -478,6 +496,7 @@ mod tests {
         assert_eq!(found[1].kind, SymbolKind::Constant);
     }
 
+    /// Covers the case: css media rule is named by its prelude.
     #[test]
     fn css_media_rule_is_named_by_its_prelude() {
         let found = symbols("css", "@media screen {\n  .a { color: red; }\n}\n");
@@ -486,6 +505,7 @@ mod tests {
         assert_eq!(found[1].container.as_deref(), Some("@media screen"));
     }
 
+    /// Covers the case: every kind name round trips.
     #[test]
     fn every_kind_name_round_trips() {
         for kind in [

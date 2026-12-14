@@ -6,7 +6,7 @@
 // Responsibility:   Execution of the parity scenarios on the stages of this crate.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of the parity scenarios on the stages of this crate.
@@ -15,13 +15,16 @@
 //! written to the virtual file system, the program is parsed, every stage is
 //! bound to its catalog signature and executed through the stages returned
 //! by `nurt_files::register`, effect stages through a transaction of the
-//! recording journal. The resulting report and tree are compared with
+//! recording log. The resulting report and tree are compared with
 //! `expect`. A scenario whose command has no stage in the registry, whose
 //! parameters are not in the catalog or whose fields have no counterpart in
 //! the report is pending, with the reason.
 
 // Each test target links a different subset of the helpers.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 #![allow(
     clippy::indexing_slicing,
     reason = "tests index data whose shape they build or check; an index out of range fails the test"
@@ -37,7 +40,7 @@ use std::sync::Arc;
 use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{JournalStore, RollbackReason};
+use nurt_contracts::log::{LogStore, RollbackReason};
 use nurt_contracts::record::Change;
 use nurt_contracts::report::NotableEntry;
 use nurt_contracts::stage::{
@@ -48,7 +51,7 @@ use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_files::common::etag::{etag_text, observe};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use serde_json::{Map, Value as Json};
 
 use self::bind::{BindCx, BindFailure, Bound, Catalog, UNKNOWN_ETAG, bind};
@@ -653,10 +656,10 @@ fn changes(entries: &[Change]) -> Vec<Json> {
 }
 
 fn applied_count(test: &TestContext) -> usize {
-    test.journal()
+    test.log()
         .calls()
         .into_iter()
-        .filter(|call| matches!(call, JournalCall::Apply { ok: true, .. }))
+        .filter(|call| matches!(call, LogCall::Apply { ok: true, .. }))
         .count()
 }
 
@@ -693,7 +696,7 @@ fn run_effect<'a>(
         return report;
     }
     let applied_before = applied_count(test);
-    let mut tx = test.journal().begin(begin_request(command));
+    let mut tx = test.log().begin(begin_request(command));
     match effect.apply(args, plan, tx.as_mut(), ctx) {
         Ok(outcome) => {
             report.changes = changes(&outcome.changes);

@@ -5,6 +5,4 @@ changes observed in /srv/app while the program ran (scan) · 2 files · +1 ~1
   + /srv/app/.cache/go-test.json  0b → 2.1kib
   ~ /srv/app/go.sum               1.2kib → 1.3kib  a1a1a1a1 → b2b2b2b2
 stdout 482 lines 23.1kib · stderr 0 lines
-notable
-  - detection_scope  changes outside /srv/app are not detected
 irreversible  previous_content_not_kept  1 file  /srv/app/go.sum

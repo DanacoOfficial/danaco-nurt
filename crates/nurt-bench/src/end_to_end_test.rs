@@ -6,7 +6,7 @@
 // Responsibility:   Complete series without network.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-29
+// Version:          0.1.10, 2026-11-29
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Complete series without network: 20 tasks under the bash condition and
@@ -42,6 +42,7 @@ const TASKS: usize = 20;
 struct TextOracle;
 
 impl Oracle for TextOracle {
+    /// Judges the task against the snapshot taken before it.
     fn judge(
         &self,
         task: &Value,
@@ -129,6 +130,7 @@ fn write_server() -> Arc<Handler> {
     })
 }
 
+/// Writes the tasks into the directory.
 fn write_tasks(directory: &Path) {
     for number in 1..=TASKS {
         let id = format!("write-{number:03}");
@@ -189,6 +191,7 @@ fn mock_model(path: &Path) {
     fs::write(path, mock.to_string()).unwrap();
 }
 
+/// Creates the settings of a run.
 fn settings(base: &Path, condition: Condition, model: ModelSpec) -> RunSettings {
     RunSettings {
         protocol: Protocol::load(&base.join("protocol")).unwrap(),
@@ -202,6 +205,7 @@ fn settings(base: &Path, condition: Condition, model: ModelSpec) -> RunSettings 
     }
 }
 
+/// Prepares the directories and returns the tasks.
 fn prepare(base: &Path) -> Vec<task::TaskFile> {
     for directory in ["protocol", "tasks", "fixtures"] {
         fs::create_dir_all(base.join(directory)).unwrap();
@@ -212,10 +216,12 @@ fn prepare(base: &Path) -> Vec<task::TaskFile> {
     task::load_tasks(&base.join("tasks")).unwrap()
 }
 
+/// Creates the specification of the mock model.
 fn mock_spec(base: &Path) -> ModelSpec {
     ModelSpec::from_argument(&format!("mock:{}", base.join("mock.json").display())).unwrap()
 }
 
+/// Runs the tasks in the shell condition.
 fn run_bash(base: &Path, tasks: &[task::TaskFile]) {
     let bash = settings(base, Condition::Bash, mock_spec(base));
     let runner = Runner::new(&bash, &TextOracle, None).unwrap();
@@ -233,6 +239,7 @@ fn run_bash(base: &Path, tasks: &[task::TaskFile]) {
     assert_eq!(again.existing, 20);
 }
 
+/// Runs the tasks in the program condition.
 fn run_nurt(base: &Path, tasks: &[task::TaskFile], launcher: &FakeLauncher) -> std::path::PathBuf {
     let nurt = settings(base, Condition::Nurt, mock_spec(base));
     assert!(Runner::new(&nurt, &TextOracle, None).is_err());
@@ -252,6 +259,7 @@ fn run_nurt(base: &Path, tasks: &[task::TaskFile], launcher: &FakeLauncher) -> s
     path
 }
 
+/// Replays the logged runs.
 fn replay(base: &Path, tasks: &[task::TaskFile], launcher: &FakeLauncher, log: &Path) {
     let replayed = MockModel::load(log).unwrap();
     assert_eq!(replayed.default.len(), 3);
@@ -270,6 +278,7 @@ fn replay(base: &Path, tasks: &[task::TaskFile], launcher: &FakeLauncher, log: &
     );
 }
 
+/// Covers the case: runs and analyses twenty tasks in two conditions.
 #[cfg(unix)]
 #[test]
 fn runs_and_analyses_twenty_tasks_in_two_conditions() {
@@ -284,6 +293,7 @@ fn runs_and_analyses_twenty_tasks_in_two_conditions() {
     replay(base, &tasks, &launcher, &log);
 }
 
+/// Checks the analysis of the runs.
 fn check_analysis(base: &Path) {
     let bootstrap = Bootstrap {
         resamples: 2000,

@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of HTML, Markdown and plain text documents to blocks of text, and selection of parts of them.
 // Dependencies:     blocks, charset, markdown
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion of HTML, Markdown and plain text documents to blocks of text,
@@ -96,6 +96,7 @@ pub struct ConvertOptions {
 }
 
 impl Default for ConvertOptions {
+    /// Returns the default options of the conversion.
     fn default() -> Self {
         Self {
             main_only: true,
@@ -148,6 +149,7 @@ pub struct Block {
 }
 
 impl Block {
+    /// Creates the block of the kind with the markdown, the text and the links.
     pub(crate) fn new(kind: BlockKind, markdown: String, text: String, links: Vec<Link>) -> Self {
         Self {
             kind,

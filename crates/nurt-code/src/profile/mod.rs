@@ -6,7 +6,7 @@
 // Responsibility:   Repository profile: build commands, entry points, change hotspots and manifests.
 // Dependencies:     cache, files, history, model, nurt_contracts, source
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repository profile: build commands, entry points, change hotspots and manifests.
@@ -232,6 +232,7 @@ fn select(entries: Vec<Entry>, sections: &[Section], limit: Option<usize>) -> Ve
 mod tests {
     use super::*;
 
+    /// Covers the case: selection follows section order and limit.
     #[test]
     fn selection_follows_section_order_and_limit() {
         let entries = vec![

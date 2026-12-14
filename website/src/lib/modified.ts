@@ -6,7 +6,7 @@
 // Responsibility:   The date of the last change of a source file of the repository, read once from the history of git, for the modification date of a page in its metadata and in the sitemap. Without git or outside a repository every date is unknown.
 // Dependencies:     node:child_process
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { execFileSync } from 'node:child_process';
@@ -16,6 +16,7 @@ const sourceDirectories = ['docs', 'spec', 'website/src/content', 'website/trans
 
 let dates: Map<string, string> | undefined;
 
+// Reads the modification dates of the pages.
 function readDates(): Map<string, string> {
   const result = new Map<string, string>();
   try {

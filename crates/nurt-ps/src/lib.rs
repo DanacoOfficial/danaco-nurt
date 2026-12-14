@@ -6,7 +6,7 @@
 // Responsibility:   The pwsh and powershell.exe personality of Danaco Nurt: the entry point of the PowerShell 7 interpreter.
 // Dependencies:     nurt_interp_host, nurt_ps_runtime, nurt_ps_syntax, nurt_ps_bcl, nurt_ps_cmdlets, nurt_ps_modules, reedline, crossterm, base64
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `pwsh` and `powershell.exe` personality of Danaco Nurt.
@@ -73,6 +73,8 @@ use nurt_ps_runtime::{PsHost, SessionOptions};
 /// session.execute(&parsed, Vec::new());
 /// assert_eq!(host.output_text().trim(), "3");
 /// ```
+///
+/// The example runs a pipeline in a session built from these options.
 #[must_use]
 pub fn session_options(host: Box<dyn PsHost>) -> SessionOptions {
     assembly::options(host).0

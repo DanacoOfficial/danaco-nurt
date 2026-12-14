@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-sched::stages::create
-// Responsibility:   The stage schedule.create: checks the trigger and the action of a new schedule and stores it through the journal.
+// Responsibility:   The stage schedule.create: checks the trigger and the action of a new schedule and stores it through the log.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `schedule.create`.
 
 use nurt_contracts::bound::BoundPipeline;
 use nurt_contracts::error::{Error, ErrorCode};
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetIndex};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetIndex};
 use nurt_contracts::report::{Change, ChangeAction};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
@@ -51,6 +51,7 @@ struct Action {
 }
 
 impl StageImpl for Create {
+    /// Describes the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -59,6 +60,7 @@ impl StageImpl for Create {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo, Error> {
         let trigger = exactly_one(args, TRIGGER_PARAMS)?;
         exactly_one(args, ACTION_PARAMS)?;
@@ -75,12 +77,14 @@ impl StageImpl for Create {
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Create {
+    /// Plans the creation of the schedule.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -125,6 +129,7 @@ impl EffectStage for Create {
         Ok(plan.with_state(definition))
     }
 
+    /// Applies the planned creation.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -175,6 +180,7 @@ impl EffectStage for Create {
     }
 }
 
+/// Builds the definition of the schedule from the arguments.
 fn build(
     args: &BoundArgs,
     ctx: &ExecCtx,
@@ -245,6 +251,7 @@ fn build(
     })
 }
 
+/// Builds the trigger from the arguments.
 fn trigger(
     args: &BoundArgs,
     ctx: &ExecCtx,
@@ -269,6 +276,7 @@ fn trigger(
     }
 }
 
+/// Builds the action from the arguments, requiring exactly one kind.
 fn action(args: &BoundArgs, ctx: &ExecCtx) -> Result<Action, Error> {
     if exactly_one(args, ACTION_PARAMS)? == "action" {
         let pipeline = args
@@ -312,6 +320,7 @@ fn action(args: &BoundArgs, ctx: &ExecCtx) -> Result<Action, Error> {
     })
 }
 
+/// Returns the kinds of actions that clients registered.
 fn remote_kinds(ctx: &ExecCtx) -> Vec<String> {
     running_link(ctx)
         .and_then(|link| {
@@ -333,6 +342,7 @@ fn remote_kinds(ctx: &ExecCtx) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Builds the error for an unknown kind of action.
 fn unknown_kind(kind: &str, registry: Option<&ActionRegistry>, remote: &[String]) -> Error {
     let mut known: Vec<String> = vec![PIPELINE_KIND.to_owned()];
     if let Some(registry) = registry {
@@ -350,6 +360,7 @@ fn unknown_kind(kind: &str, registry: Option<&ActionRegistry>, remote: &[String]
     .with_expected(serde_json::json!(known))
 }
 
+/// Reads the argument as a value of the enumeration with the parser.
 fn enum_arg<T>(
     args: &BoundArgs,
     name: &str,

@@ -6,7 +6,7 @@
 // Responsibility:   Plans of the golden bound trees: the split into execution steps, the effect class and the check without effect.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Plans of the golden bound trees: the split into execution steps, the

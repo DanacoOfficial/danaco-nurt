@@ -6,7 +6,7 @@
 // Responsibility:   The `git.restore` command.
 // Dependencies:     bstr, gix, nurt_contracts, nurt_git, stage
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.restore` command.
@@ -89,6 +89,7 @@ pub fn plan_restore(ctx: &ApplyContext<'_>, request: &RestoreRequest) -> Result<
     )
 }
 
+/// Returns the tree of the head commit.
 fn head_tree(repo: &gix::Repository) -> Result<ObjectId> {
     match repo.head_id() {
         Ok(_) => tree_of(repo, "HEAD"),
@@ -96,6 +97,7 @@ fn head_tree(repo: &gix::Repository) -> Result<ObjectId> {
     }
 }
 
+/// Returns the tree of the specification.
 fn tree_of(repo: &gix::Repository, spec: &str) -> Result<ObjectId> {
     let unknown = || {
         Error::new(
@@ -119,16 +121,17 @@ fn tree_of(repo: &gix::Repository, spec: &str) -> Result<ObjectId> {
 mod tests {
     use super::*;
     use gix::object::tree::EntryKind;
-    use nurt_contracts::journal::MutationTx;
+    use nurt_contracts::log::MutationTx;
     use nurt_git::apply::apply_plan;
-    use nurt_git::apply::testjournal::{RecordingJournal, tree_state};
+    use nurt_git::apply::testlog::{RecordingLog, tree_state};
 
     struct Fixture {
         _dir: tempfile::TempDir,
         repo: gix::Repository,
-        journal: RecordingJournal,
+        log: RecordingLog,
     }
 
+    /// Builds the signature for the tests.
     fn signature() -> gix::actor::Signature {
         gix::actor::Signature {
             name: "Test".into(),
@@ -137,6 +140,7 @@ mod tests {
         }
     }
 
+    /// Writes the commit with the files and the parents.
     fn commit(repo: &gix::Repository, files: &[(&str, &str)], parents: &[ObjectId]) -> ObjectId {
         let mut editor = repo.edit_tree(repo.empty_tree().id).expect("editor");
         for (path, content) in files {
@@ -157,6 +161,7 @@ mod tests {
         .id
     }
 
+    /// Creates a temporary repository with two commits on `main` whose newer tree is checked out through a recording log, and returns it with the log.
     fn fixture() -> Fixture {
         let dir = tempfile::tempdir().expect("temporary directory");
         let repo = gix::ThreadSafeRepository::init_opts(
@@ -175,7 +180,7 @@ mod tests {
         )
         .expect("ref");
         std::fs::write(repo.git_dir().join("HEAD"), "ref: refs/heads/main\n").expect("head");
-        let journal = RecordingJournal::new();
+        let log = RecordingLog::new();
         let ctx = ApplyContext::open(&repo).expect("context");
         let tree = repo
             .find_commit(second)
@@ -184,25 +189,31 @@ mod tests {
             .expect("tree")
             .detach();
         let plan = nurt_git::apply::plan_new_tree(&ctx, &tree).expect("plan");
-        let mut tx = journal.begin();
+        let mut tx = log.begin();
         apply_plan(&mut tx, &ctx, plan).expect("apply");
         Box::new(tx).commit().expect("commit");
         Fixture {
             _dir: dir,
             repo,
-            journal,
+            log,
         }
     }
 
+    /// Plans and applies the restore `request` in a log transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of opening the context, of planning or of applying the restore.
     fn restore(fixture: &Fixture, request: &RestoreRequest) -> Result<()> {
         let ctx = ApplyContext::open(&fixture.repo)?;
         let plan = plan_restore(&ctx, request)?;
-        let mut tx = fixture.journal.begin();
+        let mut tx = fixture.log.begin();
         apply_plan(&mut tx, &ctx, plan)?;
         Box::new(tx).commit()?;
         Ok(())
     }
 
+    /// Builds the restore request of the paths.
     fn request(paths: &[&str]) -> RestoreRequest {
         RestoreRequest {
             paths: paths.iter().map(|path| BString::from(*path)).collect(),
@@ -213,10 +224,12 @@ mod tests {
         }
     }
 
+    /// Reads the file of the fixture when it exists.
     fn read(fixture: &Fixture, path: &str) -> Option<String> {
         std::fs::read_to_string(fixture.repo.workdir().expect("workdir").join(path)).ok()
     }
 
+    /// Covers the case: restore worktree from index by default.
     #[test]
     fn restore_worktree_from_index_by_default() {
         let fixture = fixture();
@@ -226,6 +239,7 @@ mod tests {
         assert_eq!(read(&fixture, "a.txt").as_deref(), Some("new\n"));
     }
 
+    /// Covers the case: restore from older revision removes paths absent there.
     #[test]
     fn restore_from_older_revision_removes_paths_absent_there() {
         let fixture = fixture();
@@ -237,6 +251,7 @@ mod tests {
         assert_eq!(read(&fixture, "c.txt").as_deref(), Some("c\n"));
     }
 
+    /// Covers the case: restore staged takes index from head and keeps worktree.
     #[test]
     fn restore_staged_takes_index_from_head_and_keeps_worktree() {
         let fixture = fixture();
@@ -258,6 +273,7 @@ mod tests {
         assert_eq!(read(&fixture, "a.txt").as_deref(), Some("new\n"));
     }
 
+    /// Covers the case: restore rejects empty target and unknown source.
     #[test]
     fn restore_rejects_empty_target_and_unknown_source() {
         let fixture = fixture();
@@ -281,6 +297,7 @@ mod tests {
         );
     }
 
+    /// Checks that undo of restore restores local changes.
     #[test]
     fn undo_of_restore_restores_local_changes() {
         let fixture = fixture();
@@ -288,7 +305,7 @@ mod tests {
         std::fs::write(root.join("a.txt"), "precious\n").expect("write");
         let before = tree_state(&root);
         restore(&fixture, &request(&["a.txt"])).expect("restore");
-        fixture.journal.undo_last();
+        fixture.log.undo_last();
         assert_eq!(tree_state(&root), before);
     }
 }

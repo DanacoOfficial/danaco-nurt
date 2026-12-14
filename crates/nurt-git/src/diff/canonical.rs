@@ -6,7 +6,7 @@
 // Responsibility:   Difference of one file and the canonical hunks that identifiers number.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Difference of one file and the canonical hunks that identifiers number.
@@ -240,6 +240,7 @@ pub fn diff_texts(
     }
 }
 
+/// Copies the paths of the file pair into the hunk.
 fn decorate(hunk: &mut Hunk, pair: &FilePair) {
     hunk.old_path = pair.old_path.clone();
     hunk.old_mode = pair.old.map(|entry| mode_text(entry.mode));
@@ -311,6 +312,7 @@ pub fn configured_lines(repo: &gix::Repository) -> (LineOptions, bool) {
 /// }
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `hunks_for`.
 pub fn hunks_for(repo: &gix::Repository, side: Side, path: &BStr) -> Result<Vec<Hunk>, Error> {
     let mut reader = Reader::new(repo)?;
     let index_entry = reader
@@ -374,6 +376,7 @@ pub fn hunks_for(repo: &gix::Repository, side: Side, path: &BStr) -> Result<Vec<
     Ok(diff_pair(&mut reader, pair, &canonical_options(repo), &driver)?.hunks)
 }
 
+/// Builds the file pair for the path from the old and the new entry.
 fn canonical_pair(path: &BStr, old: Option<Entry>, new: Option<Entry>) -> FilePair {
     FilePair {
         path: path.to_owned(),
@@ -385,6 +388,7 @@ fn canonical_pair(path: &BStr, old: Option<Entry>, new: Option<Entry>) -> FilePa
     }
 }
 
+/// Returns the canonical file options of the repository.
 fn canonical_options(repo: &gix::Repository) -> FileOptions {
     FileOptions {
         lines: configured_lines(repo).0,
@@ -404,6 +408,7 @@ fn canonical_options(repo: &gix::Repository) -> FileOptions {
 /// assert_eq!(hunks.len(), 1);
 /// assert_eq!(hunks[0].header_line(), "@@ -1,2 +1,2 @@");
 /// ```
+/// The example shows the use of `text_hunks`.
 #[must_use]
 pub fn text_hunks(path: &str, old: &[u8], new: &[u8]) -> Vec<Hunk> {
     let text = TextDiff::new(old, new, &LineOptions::default());
@@ -420,14 +425,17 @@ mod tests {
     use crate::diff::fixture::Fixture;
     use crate::diff::hunk::LineKind;
 
+    /// Builds the entry with the given mode and no identifier.
     fn entry(mode: u32) -> Option<Entry> {
         Some(Entry { mode, id: None })
     }
 
+    /// Builds the canonical file pair for the test file.
     fn pair(old: Option<Entry>, new: Option<Entry>) -> FilePair {
         canonical_pair("f.txt".into(), old, new)
     }
 
+    /// Covers the case: statuses follow sides.
     #[test]
     fn statuses_follow_sides() {
         assert_eq!(pair(None, entry(0o100_644)).status(), HunkStatus::Added);
@@ -443,6 +451,7 @@ mod tests {
         assert_eq!(renamed.status(), HunkStatus::Added);
     }
 
+    /// Covers the case: binary content yields one hunk without lines.
     #[test]
     fn binary_content_yields_one_hunk_without_lines() {
         let diff = diff_contents(
@@ -466,6 +475,7 @@ mod tests {
         assert!(same.hunks.is_empty());
     }
 
+    /// Covers the case: driver can force text or binary.
     #[test]
     fn driver_can_force_text_or_binary() {
         let forced_text = Driver {
@@ -495,6 +505,7 @@ mod tests {
         assert!(diff.binary);
     }
 
+    /// Covers the case: mode change alone has no hunks but is not empty.
     #[test]
     fn mode_change_alone_has_no_hunks_but_is_not_empty() {
         let diff = diff_contents(
@@ -510,6 +521,7 @@ mod tests {
         assert_eq!(diff.new_mode().as_deref(), Some("100755"));
     }
 
+    /// Covers the case: hunks for reads worktree and staged sides.
     #[test]
     fn hunks_for_reads_worktree_and_staged_sides() {
         let fixture = Fixture::new();
@@ -541,6 +553,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: hunks for reports deleted worktree file.
     #[test]
     fn hunks_for_reports_deleted_worktree_file() {
         let fixture = Fixture::new();
@@ -553,6 +566,7 @@ mod tests {
         assert_eq!(hunks[0].header_line(), "@@ -1,2 +0,0 @@");
     }
 
+    /// Covers the case: text hunks number hunks of a file.
     #[test]
     fn text_hunks_number_hunks_of_a_file() {
         let old = "a\n".repeat(20);

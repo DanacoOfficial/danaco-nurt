@@ -6,7 +6,7 @@
 // Responsibility:   Subresource integrity strings of tarballs: computation and verification.
 // Dependencies:     sha1, sha2, base64, hex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Integrity of tarballs.
@@ -34,6 +34,7 @@ pub fn sha1_hex(data: &[u8]) -> String {
     hex::encode(sha1::Sha1::digest(data))
 }
 
+/// Returns the digest of the data in base64 for the algorithm, or `None` for an unknown algorithm.
 fn digest_of(algorithm: &str, data: &[u8]) -> Option<String> {
     let engine = base64::engine::general_purpose::STANDARD;
     match algorithm {
@@ -45,6 +46,7 @@ fn digest_of(algorithm: &str, data: &[u8]) -> Option<String> {
     }
 }
 
+/// Returns the rank of the algorithm, where a stronger one is greater.
 fn strength(algorithm: &str) -> u8 {
     match algorithm {
         "sha512" => 4,
@@ -80,6 +82,7 @@ pub fn verify(data: &[u8], integrity: Option<&str>, shasum: Option<&str>) -> boo
 mod tests {
     use super::*;
 
+    /// Covers the case: strongest hash decides.
     #[test]
     fn strongest_hash_decides() {
         let data = b"package";

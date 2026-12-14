@@ -6,7 +6,7 @@
 // Responsibility:   Scoop applications and shims.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Scoop applications and shims.
@@ -43,6 +43,7 @@ pub struct ScoopSource {
 }
 
 impl Default for ScoopSource {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
@@ -100,6 +101,7 @@ pub struct Manifest {
 /// assert_eq!(manifest.bin[0].command, "rg");
 /// assert_eq!(manifest.bin[1].command, "find-fd");
 /// ```
+/// The example shows the use of `parse_manifest`.
 pub fn parse_manifest(text: &str) -> Result<Manifest, String> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let value: Value =
@@ -139,6 +141,7 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, String> {
     })
 }
 
+/// Builds the entry of a binary from its path and alias.
 fn bin_entry(path: &str, alias: Option<&str>) -> Option<BinEntry> {
     let command = match alias.filter(|alias| !alias.is_empty()) {
         Some(alias) => alias.to_owned(),
@@ -150,6 +153,7 @@ fn bin_entry(path: &str, alias: Option<&str>) -> Option<BinEntry> {
     })
 }
 
+/// Returns the file name of the path without the extension.
 fn file_stem(path: &str) -> Option<String> {
     let file = path.rsplit(['\\', '/']).next()?;
     let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
@@ -168,6 +172,7 @@ fn file_stem(path: &str) -> Option<String> {
 /// let shim = "path = \"C:\\Users\\user\\scoop\\apps\\ripgrep\\current\\rg.exe\"\n";
 /// assert_eq!(shim_application(shim).as_deref(), Some("ripgrep"));
 /// ```
+/// The example shows the use of `shim_application`.
 #[must_use]
 pub fn shim_application(text: &str) -> Option<String> {
     let line = text
@@ -215,6 +220,7 @@ pub fn roots(env: &HostEnv) -> Vec<PathBuf> {
     out
 }
 
+/// Returns the names of the entries of the directory.
 fn names_in(dir: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
@@ -261,6 +267,7 @@ impl ShimDir<'_> {
 }
 
 impl ScoopSource {
+    /// Reads the apps of the root.
     fn read_root(
         &self,
         env: &HostEnv,
@@ -322,6 +329,7 @@ impl ScoopSource {
         Ok(())
     }
 
+    /// Adds the app to the data.
     fn add_app(
         &self,
         shims: &ShimDir<'_>,
@@ -385,14 +393,17 @@ impl ScoopSource {
 }
 
 impl ProgramSource for ScoopSource {
+    /// Returns the identifier of the source.
     fn id(&self) -> &SourceId {
         &self.id
     }
 
+    /// Returns the kind of the source.
     fn kind(&self) -> SourceKind {
         SourceKind::Package
     }
 
+    /// Reports whether the source is available in the environment.
     fn detect(&self, env: &HostEnv) -> bool {
         env.os() == Os::Windows
             && roots(env)
@@ -400,6 +411,7 @@ impl ProgramSource for ScoopSource {
                 .any(|root| env.sys_path(root.join("apps")).is_dir())
     }
 
+    /// Returns the fingerprint of the data of the source.
     fn fingerprint(&self, env: &HostEnv) -> Result<Fingerprint, SourceError> {
         let mut builder = FingerprintBuilder::new(env);
         for root in roots(env) {
@@ -408,6 +420,7 @@ impl ProgramSource for ScoopSource {
         Ok(builder.finish())
     }
 
+    /// Loads the data of the source before the deadline.
     fn load(&self, env: &HostEnv, deadline: &Deadline<'_>) -> Result<SourceData, SourceError> {
         let mut data = SourceData::default();
         for root in roots(env) {

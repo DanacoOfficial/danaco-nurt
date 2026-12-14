@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the measures M1 to M3 of the replacement of bash and PowerShell. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-04 -->
+<!-- Version:          0.1.10, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Miary zastąpienia powłoki
@@ -42,6 +42,10 @@ cargo run -p nurt-bench --bin shell-replacement -- \
 
 Pomiar wywołuje `nurt` jako osobny program, więc ten sam program mierzy każde wydanie: pomiar bazowy wydania 0.1.5 jest raportem `shell-replacement` uruchomionego z plikiem wykonywalnym wydania 0.1.5, a raport późniejszego wydania jest raportem tego samego programu uruchomionego z plikiem wykonywalnym tego wydania. Pomiar uruchamia około jednego procesu `nurt` na każde polecenie i skrypt korpusu; `--jobs` ogranicza obciążenie maszyny.
 
+## Warunek wydania
+
+Żadna miara nie może być gorsza niż w poprzednim wydaniu. Raporty `shell-replacement` (`--json`) i przebiegi benchmarku długich sesji (`bench/sessions/session_bench.py run`) wydania są przechowywane w `bench/measures/` jako `NAZWA-<wersja>.json`, na przykład `shell-replacement-0.1.10.json` i `session-change-and-release-nurt-0.1.10.json`. `tools/release/measures_gate.py --directory bench/measures --previous 0.1.9 --current 0.1.10` zestawia każdy plik poprzedniego wydania z plikiem o tej samej nazwie wydania i porównuje: udział poleceń wykonywanych bez powłoki (M1), wywołania i znaki Nurta w zadaniach wzorcowych oraz ich udział w bashu (M2), udział skryptów przetłumaczonych w całości (M3) oraz wywołania, znaki, błędy i powtórzenia każdego przebiegu sesji. Miara gorsza oraz plik poprzedniego wydania bez pliku wydania powodują niepowodzenie bramki; kontrola wstępna wydania (`tools/release/release.sh`) uruchamia ją, gdy `bench/measures/` zawiera plik wydania. Wydanie 0.1.10 nie zawiera raportów, bo jego benchmarki nie były uruchamiane.
+
 ## Korpus
 
 | Katalog | Zawartość |
@@ -73,7 +77,7 @@ Instrukcja skryptu lub polecenia jest klasyfikowana na podstawie jej pozycji w r
 | `run` | Przetłumaczona i uruchamia program przez `run`, bez powłoki. Uruchomienie pliku skryptu projektu (`run ["bash", "tools/x.sh"]`) jest klasą `run`; mierzy je M3. |
 | `needs_base` | Zależy od bieżącego katalogu (`E_PATH_RELATIVE`, samo `cd`, program bez `cwd`). Katalog dostarcza parametr wywołania `base`. |
 | `requires_shell` | Konstrukcja powłoki bez tłumaczenia (pętla, warunek, funkcja, blok, `eval`, `source`, parametry, sterowanie przepływem, `||`, here-document) albo tłumaczenie uruchamiające powłokę: `run ["bash", "-c", ...]`, `run ["sh", "-c", ...]`, `run ["pwsh", "-Command", ...]`, `run ["cmd", "/C", ...]` lub parametr `shell:`. |
-| `rejected` | Odrzucona: nieznana flaga, program lub operand albo nieobsługiwana forma. Polecenie `cmd` jest odrzucane, ponieważ nie istnieje tłumacz. |
+| `rejected` | Odrzucona: nieznana flaga, program lub operand albo nieobsługiwana forma. Polecenie `cmd` jest tłumaczone przez `nurt migrate --language cmd`, tak jak polecenie bash przez `--language bash`; polecenie bez reguły jest odrzucane. |
 
 Polecenie przechodzi, gdy jego klasą jest `native`, `run` lub `needs_base`. Jednowierszowe polecenie bash jest tłumaczone jako `cd /home/user/work && POLECENIE`, co zastępuje katalog roboczy narzędzia agenta; każde inne polecenie jest tłumaczone w postaci pierwotnej. Katalog dotyczy pierwszej instrukcji wiersza, ponieważ `nurt migrate` stosuje `cd` tylko do polecenia po nim w tym samym wierszu; późniejsza instrukcja wiersza albo instrukcja polecenia wielowierszowego, która wymaga katalogu, jest klasy `needs_base`.
 

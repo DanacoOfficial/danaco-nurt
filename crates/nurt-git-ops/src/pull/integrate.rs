@@ -6,7 +6,7 @@
 // Responsibility:   Local integration of the fetched heads in the transaction of the transfer.
 // Dependencies:     bstr, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Local integration of the fetched heads in the transaction of the
@@ -21,7 +21,7 @@
 
 use bstr::BString;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{Expect, MutationTx};
+use nurt_contracts::log::{Expect, MutationTx};
 use nurt_contracts::stage::ExecCtx;
 use nurt_git::apply::{ApplyContext, StateFilePlan, apply_plan};
 use nurt_git::repo::GitRepo;
@@ -72,6 +72,7 @@ pub(crate) struct MergeInput<'a> {
     pub(crate) sign: SignMode,
 }
 
+/// Returns the fast forward mode of the policy.
 fn fast_forward(policy: FfPolicy) -> FastForward {
     match policy {
         FfPolicy::Allow => FastForward::Auto,
@@ -116,6 +117,7 @@ pub(crate) fn merge(
     Ok(local_outcome(repo, &result))
 }
 
+/// Builds the merge request of the pull.
 fn merge_request(repo: &GitRepo, input: &MergeInput<'_>, ctx: &ExecCtx) -> Result<MergeRequest> {
     let head = input.fetched.for_merge.first().ok_or_else(|| {
         Error::new(
@@ -152,10 +154,12 @@ fn merge_request(repo: &GitRepo, input: &MergeInput<'_>, ctx: &ExecCtx) -> Resul
     Ok(request)
 }
 
+/// Returns the text of the path.
 fn text(path: &BString) -> String {
     String::from_utf8_lossy(path).into_owned()
 }
 
+/// Builds the local outcome of the merge result.
 fn local_outcome(repo: &GitRepo, result: &MergeResult) -> LocalOutcome {
     let root = repo.root();
     let written: Vec<String> = result.report.written.iter().map(text).collect();
@@ -250,6 +254,7 @@ mod tests {
     use super::super::probe::tests::Fixture;
     use super::*;
 
+    /// Covers the case: maps the fast forward policies of a pull.
     #[test]
     fn maps_the_fast_forward_policies_of_a_pull() {
         assert_eq!(fast_forward(FfPolicy::Allow), FastForward::Auto);
@@ -257,6 +262,7 @@ mod tests {
         assert_eq!(fast_forward(FfPolicy::Only), FastForward::Only);
     }
 
+    /// Covers the case: takes the identity from the configuration and the clock.
     #[test]
     fn takes_the_identity_from_the_configuration_and_the_clock() {
         let fixture = Fixture::new();
@@ -269,6 +275,7 @@ mod tests {
         assert_eq!(committer.time.seconds, 1_767_268_800);
     }
 
+    /// Covers the case: prefers the identity variables of the environment.
     #[test]
     fn prefers_the_identity_variables_of_the_environment() {
         let fixture = Fixture::new();
@@ -287,6 +294,7 @@ mod tests {
         assert_eq!(committer.time.seconds, 1_700_000_000);
     }
 
+    /// Covers the case: refuses a merge without a fetched head.
     #[test]
     fn refuses_a_merge_without_a_fetched_head() {
         let fixture = Fixture::new();

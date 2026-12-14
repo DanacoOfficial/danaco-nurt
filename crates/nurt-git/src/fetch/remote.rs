@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of the remote of a fetch: its address, refspecs, tag mode and pruning, from the request and the `remote.<name>.*` configuration.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of the remote of a fetch: its address, refspecs, tag mode and
@@ -331,6 +331,7 @@ pub(crate) fn new_remote_head(
 mod tests {
     use super::*;
 
+    /// Covers the case: addresses are told apart from remote names.
     #[test]
     fn addresses_are_told_apart_from_remote_names() {
         assert!(is_address("https://example.com/r.git"));
@@ -341,6 +342,7 @@ mod tests {
         assert!(!is_address("team/mirror"));
     }
 
+    /// Covers the case: relative paths are resolved against the root.
     #[test]
     fn relative_paths_are_resolved_against_the_root() {
         let root = Path::new("/work/app");
@@ -355,6 +357,7 @@ mod tests {
         assert_eq!(connect_address(root, "git@host:r"), "git@host:r");
     }
 
+    /// Covers the case: invalid refspec is reported.
     #[test]
     fn invalid_refspec_is_reported() {
         let error = parse_spec("refs/heads/*:refs/remotes/*/x/*").unwrap_err();
@@ -362,6 +365,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some("invalid_refspec"));
     }
 
+    /// Covers the case: exact sources exclude patterns and ids.
     #[test]
     fn exact_sources_exclude_patterns_and_ids() {
         let spec = parse_spec("refs/heads/main:refs/remotes/origin/main").unwrap();

@@ -6,7 +6,7 @@
 // Responsibility:   Backend over the `OSLog` framework.
 // Dependencies:     objc2, objc2_foundation, objc2_os_log
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Backend over the `OSLog` framework.
@@ -72,6 +72,7 @@ impl OsLogBackend {
         }
     }
 
+    /// Opens the log store of the scope.
     fn open(&self) -> Result<Retained<OSLogStore>, BackendError> {
         match &self.scope {
             Scope::Local => {
@@ -96,6 +97,7 @@ impl OsLogBackend {
 impl UnifiedBackend for OsLogBackend {
     type Items<'a> = OsLogItems;
 
+    /// Returns the entries of the store for the request.
     fn items<'a>(&'a self, request: &EntryRequest) -> Result<Self::Items<'a>, BackendError> {
         autoreleasepool(|_| {
             let store = self.open()?;
@@ -129,6 +131,7 @@ unsafe impl Send for OsLogItems {}
 impl Iterator for OsLogItems {
     type Item = Result<BackendItem, BackendError>;
 
+    /// Returns the next entry.
     fn next(&mut self) -> Option<Self::Item> {
         autoreleasepool(|_| {
             let object = self.enumerator.nextObject()?;
@@ -181,6 +184,7 @@ fn enumerate(
     }
 }
 
+/// Converts the predicate into the predicate of the system.
 fn ns_predicate(predicate: &Predicate) -> Retained<NSPredicate> {
     let format = NSString::from_str(&predicate.format());
     let arguments: Vec<Retained<NSString>> = predicate
@@ -237,18 +241,22 @@ fn entry(log: &OSLogEntryLog) -> Option<UnifiedEntry> {
     })
 }
 
+/// Converts the level of the system into a level.
 fn entry_level(level: OSLogEntryLogLevel) -> EntryLevel {
     EntryLevel::from_raw(i64::try_from(level.0).unwrap_or_default())
 }
 
+/// Returns the description of the error.
 fn describe(error: &NSError) -> String {
     error.localizedDescription().to_string()
 }
 
+/// Converts the error into a backend failure.
 fn failed(error: &NSError) -> BackendError {
     BackendError::Failed(describe(error))
 }
 
+/// Reports whether the process runs as root.
 fn is_root() -> bool {
     // SAFETY: `geteuid` has no preconditions and cannot fail.
     unsafe { libc::geteuid() == 0 }
@@ -258,6 +266,7 @@ fn is_root() -> bool {
 mod tests {
     use super::*;
 
+    /// Covers the case: framework levels map to entry levels.
     #[test]
     fn framework_levels_map_to_entry_levels() {
         let cases = [
@@ -274,6 +283,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: backends name their scope.
     #[test]
     fn backends_name_their_scope() {
         assert_eq!(OsLogBackend::local(), OsLogBackend::local());
@@ -282,6 +292,7 @@ mod tests {
         assert_eq!(OsLogBackend::archive(path), OsLogBackend::archive(path));
     }
 
+    /// Covers the case: archive that does not exist is unavailable.
     #[test]
     fn archive_that_does_not_exist_is_unavailable() {
         let backend = OsLogBackend::archive(Path::new("/nonexistent/none.logarchive"));

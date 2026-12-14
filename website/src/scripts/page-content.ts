@@ -6,7 +6,7 @@
 // Responsibility:   Keeps programs, command names, terminals and code out of the automatic translation of the browser, so a translated page still shows commands that run; gives every table cell the heading of its column, which the narrow layout of tables shows above the cell. It also chooses for each table how its cells may break: code on one line and whole words while the table fits its column, then whole words with code that wraps, then breaks inside code, and anywhere as the last step.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 const selector = 'pre, code, kbd, samp, .terminal, .session, .install-tabs, .command-catalog code';
@@ -43,6 +43,7 @@ function fitTable(table: HTMLTableElement): void {
     return;
   }
   const [wholeCode, ...others] = tableMarks;
+  // Measures whether the table fits the width with the mark.
   const measure = (mark: string): { fits: boolean; height: number } => {
     table.classList.remove(...tableMarks);
     table.classList.add(mark);

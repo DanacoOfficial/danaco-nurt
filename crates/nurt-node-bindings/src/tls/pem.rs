@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of PEM certificates and private keys for the TLS engine.
 // Dependencies:     rustls
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! PEM parsing shared by the code that loads certificates and keys.
@@ -28,6 +28,7 @@ pub(crate) struct OsslError {
 }
 
 impl OsslError {
+    /// Creates the error with the given code and message.
     pub(crate) fn new(code: &'static str, message: &str) -> OsslError {
         OsslError {
             code,

@@ -6,7 +6,7 @@
 // Responsibility:   Case directories: one directory per case, shared by the conformance suite and the crate tests.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Case directories: one directory per case, shared by the conformance
@@ -169,6 +169,7 @@ impl Normalizer {
         }
     }
 
+    /// Replaces the base directory in the text.
     fn replace_base(&self, text: &str) -> String {
         let Some(base) = &self.base else {
             return text.to_owned();
@@ -313,6 +314,7 @@ pub struct CaseRunner {
     normalizer: Normalizer,
 }
 
+/// Reads the file, or returns nothing when it is missing.
 fn read_optional(path: &Path) -> Result<Option<String>, GoldenError> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
@@ -321,6 +323,7 @@ fn read_optional(path: &Path) -> Result<Option<String>, GoldenError> {
     }
 }
 
+/// Loads the case from the directory.
 fn load_case(name: String, dir: PathBuf) -> Result<CaseDir, GoldenError> {
     let case_path = dir.join(CASE_FILE);
     let text = fs::read_to_string(&case_path).map_err(|error| io_error(&case_path, &error))?;
@@ -565,6 +568,7 @@ mod tests {
     use crate::golden::GoldenError;
     use crate::snapshot::{FsSnapshot, SnapshotEntry};
 
+    /// Writes the files of a case into the directory for the tests.
     fn write_case(root: &Path, name: &str, files: &[(&str, &str)]) {
         let dir = root.join(name);
         fs::create_dir_all(&dir).unwrap();
@@ -573,6 +577,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: normalizer replaces listed members and native base.
     #[test]
     fn normalizer_replaces_listed_members_and_native_base() {
         let normalizer = Normalizer::none().with_key("id").with_base("C:/work");
@@ -587,6 +592,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: normalizer replaces the base only at the end of a component.
     #[test]
     fn normalizer_replaces_the_base_only_at_the_end_of_a_component() {
         let normalizer = Normalizer::none().with_base("/tmp/run-1");
@@ -602,6 +608,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: mismatch lists the file and the pointer.
     #[test]
     fn mismatch_lists_the_file_and_the_pointer() {
         let root = tempfile::tempdir().unwrap();
@@ -647,6 +654,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: variants are compared with one report and blessed once.
     #[test]
     fn variants_are_compared_with_one_report_and_blessed_once() {
         let root = tempfile::tempdir().unwrap();
@@ -692,6 +700,7 @@ mod tests {
         assert_eq!(passed.passed, ["count"]);
     }
 
+    /// Covers the case: blessing writes every produced file.
     #[test]
     fn blessing_writes_every_produced_file() {
         let root = tempfile::tempdir().unwrap();

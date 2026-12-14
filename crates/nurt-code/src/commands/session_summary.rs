@@ -6,22 +6,22 @@
 // Responsibility:   The `session.summary` stage: a markdown summary of the changes of a session, composed from data only, and its structured form.
 // Dependencies:     nurt_contracts, globset
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `session.summary` stage: a markdown summary of the changes of a
 //! session, composed from data only, and its structured form.
 //!
 //! The stage reads the net changes of the files of the session from the
-//! journal ([`JournalStore::session_changes`]), the marks of the session, and
+//! log ([`LogStore::session_changes`]), the marks of the session, and
 //! the reasons that the recorded programs state; the symbols of the files are
 //! compared with the built-in grammars of this crate. The command belongs to
-//! the group `journal` of the catalog and lives here because the analysis of
-//! source code is a service of this crate, which the journal does not use.
+//! the group `log` of the catalog and lives here because the analysis of
+//! source code is a service of this crate, which the log does not use.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{JournalStore, OpId, SessionChangesQuery, SessionId};
+use nurt_contracts::log::{LogStore, OpId, SessionChangesQuery, SessionId};
 use nurt_contracts::record::Group;
 use nurt_contracts::stage::{
     BoundArgs, ExecCtx, InputKinds, ReadStage, RecordStream, StageDescriptor, StageImpl,
@@ -70,6 +70,7 @@ enum Since {
     Mark(String),
 }
 
+/// Parses the arguments of the stage.
 fn parse(args: &BoundArgs) -> Result<Arguments> {
     let since = match args.value("since") {
         None | Some(Value::Null) => None,
@@ -150,7 +151,7 @@ fn matcher(pattern: &str) -> Result<globset::GlobMatcher> {
 }
 
 /// Operation number that a mark of the session was set at.
-fn mark_op(store: &dyn JournalStore, session: &SessionId, name: &str) -> Result<OpId> {
+fn mark_op(store: &dyn LogStore, session: &SessionId, name: &str) -> Result<OpId> {
     let marks = store.session_marks(session)?;
     match marks.iter().find(|mark| mark.name == name) {
         Some(mark) => Ok(mark.op),
@@ -193,12 +194,14 @@ impl SessionSummary {
 }
 
 impl Default for SessionSummary {
+    /// Creates the stage with the default settings.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl StageImpl for SessionSummary {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -207,12 +210,18 @@ impl StageImpl for SessionSummary {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for SessionSummary {
+    /// Summarises the file changes a session made, limited by the optional mark or operation, path and glob, and returns the summary as a stream of records.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context has no operation store, when no session is given, when the `since` mark is unknown, when `path` is not absolute, when the glob is invalid or when the store cannot be read.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -220,7 +229,7 @@ impl ReadStage for SessionSummary {
         ctx: &'a ExecCtx,
     ) -> Result<StageOutput<'a>> {
         let parsed = parse(args)?;
-        let store = ctx.journal().ok_or_else(|| {
+        let store = ctx.log().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
                 format!("the execution context of `{COMMAND}` has no operation store"),
@@ -321,70 +330,7 @@ impl ReadStage for SessionSummary {
 }
 
 #[cfg(test)]
-mod tests {
-    use nurt_contracts::stage::ArgValue;
-
-    use super::*;
-
-    fn args(given: &[(&str, Value)]) -> BoundArgs {
-        let mut args = BoundArgs::new(COMMAND);
-        for name in ["since", "path", "glob", "agent", "format"] {
-            args.insert(name, ArgValue::Absent, true);
-        }
-        for (name, value) in given {
-            args.insert(*name, ArgValue::Value(value.clone()), false);
-        }
-        args
-    }
-
-    #[test]
-    fn reads_the_arguments_and_defaults_to_markdown() {
-        let none = parse(&args(&[])).unwrap();
-        assert_eq!(none.form, Form::Markdown);
-        assert_eq!(
-            (none.since, none.path, none.glob, none.agent),
-            (None, None, None, None)
-        );
-        let given = parse(&args(&[
-            ("since", Value::Text("task".to_owned())),
-            ("glob", Value::Glob("*.rs".to_owned())),
-            ("agent", Value::Text("agent-a".to_owned())),
-            ("format", Value::Enum("json".to_owned())),
-            ("path", Value::Path("/home/user/app".to_owned())),
-        ]))
-        .unwrap();
-        assert_eq!(given.since, Some(Since::Mark("task".to_owned())));
-        assert_eq!(given.glob.as_deref(), Some("*.rs"));
-        assert_eq!(given.agent.as_deref(), Some("agent-a"));
-        assert_eq!(given.form, Form::Json);
-        assert_eq!(given.path.as_deref(), Some("/home/user/app"));
-        let number = parse(&args(&[("since", Value::Int(4))])).unwrap();
-        assert_eq!(number.since, Some(Since::Op(OpId(4))));
-    }
-
-    #[test]
-    fn rejects_values_that_are_not_valid() {
-        for (name, value) in [
-            ("since", Value::Int(-1)),
-            ("since", Value::Text(" ".to_owned())),
-            ("format", Value::Enum("html".to_owned())),
-        ] {
-            let error = parse(&args(&[(name, value)])).unwrap_err();
-            assert_eq!(error.code(), ErrorCode::InvalidValue, "{name}");
-        }
-        let wrong = parse(&args(&[("since", Value::Bool(true))])).unwrap_err();
-        assert_eq!(wrong.code(), ErrorCode::Type);
-        assert_eq!(matcher("[").unwrap_err().code(), ErrorCode::InvalidValue);
-    }
-
-    #[test]
-    fn describes_a_source_stage_without_input() {
-        let descriptor = SessionSummary::new().descriptor();
-        assert_eq!(descriptor.command, COMMAND);
-        assert!(descriptor.source);
-        assert!(SessionSummary::new().as_read().is_some());
-    }
-}
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

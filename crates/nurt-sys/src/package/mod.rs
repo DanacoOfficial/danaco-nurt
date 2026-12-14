@@ -6,7 +6,7 @@
 // Responsibility:   The package commands: listing and search in the manager databases, install, remove and upgrade through the manager program.
 // Dependencies:     detect, exec, index, installed, nurt_contracts, nurt_programs, root, version
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Package managers.
@@ -15,8 +15,8 @@
 //! indexes of the managers and start no program. `package.install`,
 //! `package.remove` and `package.upgrade` start the program of the manager
 //! through the process host of the execution context. The command marks the
-//! change in the journal as irreversible (`package_changed`) because the
-//! journal keeps no file content for it; after the change the engine derives
+//! change in the log as irreversible (`package_changed`) because the
+//! log keeps no file content for it; after the change the engine derives
 //! the inverse operation from the recorded states (`nurt_core::inverse`) and
 //! drops the marker, unless the repository no longer offers a recorded
 //! version. `undo` runs the inverse operation.
@@ -27,7 +27,7 @@ use std::sync::Arc;
 
 use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::kinds::Implementation;
 use nurt_contracts::record::{Effect, EffectStatus, Package, PackageManager};
 use nurt_contracts::report::{Change, ChangeAction, Irreversible, IrreversibleEntry};
@@ -108,11 +108,13 @@ impl PackageEnv {
     }
 }
 
+/// Reports whether the effective user is root.
 #[cfg(unix)]
 fn effective_user_is_root() -> bool {
     rustix::process::geteuid().is_root()
 }
 
+/// Reports that the effective user is not root.
 #[cfg(not(unix))]
 fn effective_user_is_root() -> bool {
     false
@@ -130,6 +132,7 @@ pub fn stages(env: &Arc<PackageEnv>) -> Vec<Arc<dyn StageImpl>> {
     ]
 }
 
+/// Builds the environment of the host.
 fn host_env(env: &PackageEnv, ctx: &ExecCtx) -> HostEnv {
     let host = HostEnv::from_ctx(ctx);
     match &env.root {
@@ -138,6 +141,7 @@ fn host_env(env: &PackageEnv, ctx: &ExecCtx) -> HostEnv {
     }
 }
 
+/// Emits a warning of the command.
 fn warn(ctx: &ExecCtx, message: String) {
     ctx.emit(Event::Log(LogEvent {
         level: LogLevel::Warn,
@@ -146,6 +150,7 @@ fn warn(ctx: &ExecCtx, message: String) {
     }));
 }
 
+/// Returns the package manager of the arguments, if one is given.
 fn manager_arg(args: &BoundArgs) -> Result<Option<PackageManager>> {
     let text = match args.value("manager") {
         None => return Ok(None),
@@ -163,6 +168,7 @@ fn manager_arg(args: &BoundArgs) -> Result<Option<PackageManager>> {
     })
 }
 
+/// Returns the names of the argument.
 fn names_arg(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     let wrong_type = || Error::new(ErrorCode::Type, format!("`{name}` expects a list of text"));
     match args.value(name) {
@@ -179,6 +185,7 @@ fn names_arg(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     }
 }
 
+/// Builds the error of a missing package manager.
 fn missing_manager(requested: Option<PackageManager>) -> Error {
     let message = match requested {
         Some(manager) => format!("{manager} is not installed on this system"),
@@ -200,6 +207,7 @@ fn missing_manager(requested: Option<PackageManager>) -> Error {
     })
 }
 
+/// Selects the package managers that the command uses.
 fn select_managers(
     env: &HostEnv,
     requested: Option<PackageManager>,
@@ -218,6 +226,7 @@ fn select_managers(
     }
 }
 
+/// Emits the warnings of the report.
 fn report_warnings(ctx: &ExecCtx, command: &str, report: &IndexReport) {
     for warning in &report.warnings {
         warn(
@@ -227,6 +236,7 @@ fn report_warnings(ctx: &ExecCtx, command: &str, report: &IndexReport) {
     }
 }
 
+/// Builds the error of a failed read of the index.
 fn index_failure(manager: PackageManager) -> Error {
     Error::new(
         ErrorCode::Format,
@@ -236,6 +246,7 @@ fn index_failure(manager: PackageManager) -> Error {
     )
 }
 
+/// Builds the record of a package.
 fn package_record(manager: PackageManager, name: &str, version: &str, installed: bool) -> Package {
     Package {
         name: name.to_owned(),
@@ -246,6 +257,7 @@ fn package_record(manager: PackageManager, name: &str, version: &str, installed:
     }
 }
 
+/// Builds the package from the raw record.
 fn installed_package(manager: PackageManager, item: &RawPackage) -> Package {
     Package {
         architecture: item.architecture.clone(),
@@ -261,6 +273,7 @@ fn installed_package(manager: PackageManager, item: &RawPackage) -> Package {
     }
 }
 
+/// Reads the installed packages of the package manager.
 fn read_installed(
     env: &PackageEnv,
     host: &HostEnv,
@@ -274,6 +287,7 @@ fn read_installed(
     Ok(set.packages)
 }
 
+/// Reports whether the offered architecture fits the installed one.
 fn architecture_fits(installed: Option<&str>, offered: Option<&str>) -> bool {
     match (installed, offered) {
         (Some(have), Some(offered)) => {
@@ -318,6 +332,7 @@ fn newest_available(
     (best, report)
 }
 
+/// Returns the packages that have a newer version available.
 fn outdated(
     manager: PackageManager,
     installed: Vec<RawPackage>,
@@ -337,6 +352,7 @@ fn outdated(
         .collect()
 }
 
+/// Checks that the count does not exceed the limit of records.
 fn check_record_limit(ctx: &ExecCtx, count: usize, what: &str) -> Result<()> {
     if count as u64 > ctx.limits().max_records {
         return Err(Error::new(
@@ -361,6 +377,7 @@ impl PackageList {
 }
 
 impl StageImpl for PackageList {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "package.list".to_owned(),
@@ -369,12 +386,14 @@ impl StageImpl for PackageList {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for PackageList {
+    /// Runs the command and returns the records of the packages.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -418,6 +437,7 @@ impl ReadStage for PackageList {
     }
 }
 
+/// Returns the records sorted by their key.
 fn sorted(mut records: Vec<Record>) -> Vec<Record> {
     let key = |record: &Record| {
         let text = |name: &str| match record.get(name) {
@@ -442,6 +462,7 @@ impl PackageSearch {
         Self { env }
     }
 
+    /// Searches the index of the package manager.
     fn search_manager(
         &self,
         host: &HostEnv,
@@ -500,6 +521,7 @@ impl PackageSearch {
 }
 
 impl StageImpl for PackageSearch {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "package.search".to_owned(),
@@ -508,12 +530,14 @@ impl StageImpl for PackageSearch {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for PackageSearch {
+    /// Runs the command and returns the records of the matches.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -565,10 +589,12 @@ impl PackageChange {
         Self { env, action }
     }
 
+    /// Returns the name of the command of the action.
     fn command(&self) -> String {
         format!("package.{}", self.action.as_str())
     }
 
+    /// Checks that the locks of the package manager are free.
     fn check_locks(&self, host: &HostEnv, manager: PackageManager, ctx: &ExecCtx) -> Result<()> {
         let holders = ctx.extensions().get::<dyn FileHolderService>();
         for lock in exec::lock_files(manager) {
@@ -594,6 +620,7 @@ impl PackageChange {
         Ok(())
     }
 
+    /// Returns the targets of the action.
     fn targets(
         &self,
         host: &HostEnv,
@@ -613,6 +640,7 @@ impl PackageChange {
 }
 
 impl StageImpl for PackageChange {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.command(),
@@ -621,6 +649,7 @@ impl StageImpl for PackageChange {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let mut info = StaticInfo::default();
         if let Some(manager) = manager_arg(args)? {
@@ -632,12 +661,14 @@ impl StageImpl for PackageChange {
         Ok(info)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for PackageChange {
+    /// Plans the effect of the command.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -724,6 +755,7 @@ impl EffectStage for PackageChange {
         }))
     }
 
+    /// Applies the planned effect of the command.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -837,10 +869,12 @@ fn run_calls(state: &ChangeState, ctx: &ExecCtx) -> Result<Option<Error>> {
     Ok(None)
 }
 
+/// Returns the target text of the package.
 fn target_of(name: &str) -> String {
     format!("package:{name}")
 }
 
+/// Builds the marker of the irreversible change of the packages.
 fn change_marker(manager: PackageManager, count: usize) -> IrreversibleEntry {
     let mut marker = IrreversibleEntry::new(Irreversible::PackageChanged);
     marker.count = Some(count as u64);
@@ -848,6 +882,7 @@ fn change_marker(manager: PackageManager, count: usize) -> IrreversibleEntry {
     marker
 }
 
+/// Builds the record of the effect on the package.
 fn effect_record(
     action: Action,
     name: &str,

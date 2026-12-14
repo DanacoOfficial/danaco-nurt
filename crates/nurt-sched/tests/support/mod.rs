@@ -6,11 +6,11 @@
 // Responsibility:   Test doubles shared by the integration tests.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test doubles shared by the integration tests: a virtual clock, a host, a
-//! journal transaction that applies changes to a temporary directory and
+//! log transaction that applies changes to a temporary directory and
 //! can undo them, a pipeline runner, a run context factory, an event
 //! recorder and a service link to an in-process schedule module.
 
@@ -31,7 +31,7 @@ use nurt_contracts::bound::{BoundArg, BoundExpr, BoundHead, BoundPipeline, Bound
 use nurt_contracts::env::{BootId, Clock, ClockStamp, Host, HostInfo, Os, PathStyle, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::WriteHandle;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, BeforeState, ExemptWrite, ExternalChange, Mutation, MutationTx, OpHandle, OpId,
     PreserveMode, Preserved, RollbackReason, RollbackReport, TargetIndex, TargetPath, TargetSpec,
 };
@@ -169,7 +169,7 @@ impl Host for TestHost {
     }
 }
 
-/// Journal transaction that applies changes to the file system and keeps
+/// Log transaction that applies changes to the file system and keeps
 /// the previous content of every target for [`TestTx::undo`].
 #[derive(Default)]
 pub struct TestTx {
@@ -258,7 +258,7 @@ impl MutationTx for TestTx {
         }
         Ok(Applied {
             index: target,
-            after: nurt_contracts::journal::AfterState::default(),
+            after: nurt_contracts::log::AfterState::default(),
         })
     }
 

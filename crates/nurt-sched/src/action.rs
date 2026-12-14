@@ -6,7 +6,7 @@
 // Responsibility:   Actions of schedules.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Actions of schedules.
@@ -229,6 +229,7 @@ impl ActionRegistry {
 }
 
 impl fmt::Debug for ActionRegistry {
+    /// Writes the actions of the registry for debugging.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_list().entries(self.actions.keys()).finish()
     }
@@ -296,6 +297,8 @@ pub fn definition_hash(definition: &Definition) -> Result<String, Error> {
 /// let pipeline = BoundPipeline { head: BoundHead::Stage(stage), stages: Vec::new(), span: None };
 /// assert_eq!(pipeline_text(&pipeline), r#"run command: ["true"] cwd: "/tmp""#);
 /// ```
+///
+/// The text shows the stage with its arguments, without the defaults.
 #[must_use]
 pub fn pipeline_text(pipeline: &BoundPipeline) -> String {
     let head = match &pipeline.head {
@@ -309,6 +312,7 @@ pub fn pipeline_text(pipeline: &BoundPipeline) -> String {
         .join(PIPE)
 }
 
+/// Returns the text of the stage with its arguments that are not defaults.
 fn stage_text(stage: &BoundStage) -> String {
     let mut text = stage.name.clone();
     for arg in stage.args.iter().filter(|arg| shown(arg)) {
@@ -320,10 +324,12 @@ fn stage_text(stage: &BoundStage) -> String {
     text
 }
 
+/// Reports whether the argument is shown, that is neither a default nor null.
 fn shown(arg: &BoundArg) -> bool {
     !arg.default && !matches!(arg.value, BoundExpr::Null)
 }
 
+/// Returns the text of the reference with its fields.
 fn reference_text(name: &str, fields: &[String]) -> String {
     std::iter::once(format!("@{name}"))
         .chain(fields.iter().cloned())
@@ -331,6 +337,7 @@ fn reference_text(name: &str, fields: &[String]) -> String {
         .join(".")
 }
 
+/// Returns the text of the expression.
 fn expr_text(expr: &BoundExpr) -> String {
     match expr {
         BoundExpr::Null => "null".to_owned(),
@@ -363,16 +370,19 @@ fn expr_text(expr: &BoundExpr) -> String {
     }
 }
 
+/// Returns the text as a quoted JSON string.
 fn quoted(text: &str) -> String {
     serde_json::to_string(text).unwrap_or_else(|_| format!("\"{text}\""))
 }
 
+/// Returns the hash of the canonical JSON of the value.
 fn canonical_hash(json: &serde_json::Value) -> Result<String, Error> {
     let canonical = serde_json_canonicalizer::to_vec(json)
         .map_err(|error| failed(format!("the action cannot be serialized: {error}")))?;
     Ok(format!("{HASH_PREFIX}{}", sha256_hex(&[&canonical])))
 }
 
+/// Returns the hexadecimal SHA-256 digest of the parts.
 fn sha256_hex(parts: &[&[u8]]) -> String {
     let mut hasher = Sha256::new();
     for part in parts {
@@ -381,6 +391,7 @@ fn sha256_hex(parts: &[&[u8]]) -> String {
     hex::encode(hasher.finalize())
 }
 
+/// Returns the integer field of the record.
 fn int_field(record: &Record, name: &str) -> Option<u64> {
     match record.get(name) {
         Some(Value::Int(number)) => u64::try_from(*number).ok().or(Some(number.cast_unsigned())),
@@ -388,6 +399,7 @@ fn int_field(record: &Record, name: &str) -> Option<u64> {
     }
 }
 
+/// Returns the text field of the record.
 fn text_field(record: &Record, name: &str) -> Option<String> {
     match record.get(name) {
         Some(Value::Text(text) | Value::Path(text)) => Some(text.clone()),
@@ -395,12 +407,14 @@ fn text_field(record: &Record, name: &str) -> Option<String> {
     }
 }
 
+/// Returns the JSON of the record without the volatile members.
 fn stable_json(record: &Record) -> serde_json::Value {
     let mut json = serde_json::to_value(record).unwrap_or_default();
     strip_volatile(&mut json);
     json
 }
 
+/// Removes the volatile members from the JSON value.
 fn strip_volatile(json: &mut serde_json::Value) {
     match json {
         serde_json::Value::Object(members) => {
@@ -416,6 +430,7 @@ fn strip_volatile(json: &mut serde_json::Value) {
 mod tests {
     use super::*;
 
+    /// Builds the exec record with the standard output and the exit code for the tests.
     fn exec(stdout: &str, exit_code: i64) -> Record {
         Record::new(RecordKind::Exec)
             .with("exit_code", Value::Int(exit_code))
@@ -424,6 +439,7 @@ mod tests {
             .with("stderr", Value::Text(String::new()))
     }
 
+    /// Covers the case: equal output gives equal digest.
     #[test]
     fn equal_output_gives_equal_digest() {
         let first = Outcome::from_output(&[exec("done\n", 0)]);
@@ -435,6 +451,7 @@ mod tests {
         assert_eq!(first.state, RunState::Ok);
     }
 
+    /// Covers the case: non zero exit code is exit state.
     #[test]
     fn non_zero_exit_code_is_exit_state() {
         let outcome = Outcome::from_output(&[exec("", 3)]);
@@ -442,6 +459,7 @@ mod tests {
         assert_eq!(outcome.exit_code, Some(3));
     }
 
+    /// Covers the case: timeout error maps to timeout state.
     #[test]
     fn timeout_error_maps_to_timeout_state() {
         let outcome = Outcome::from_error(&Error::new(ErrorCode::Timeout, "time limit"));
@@ -451,6 +469,7 @@ mod tests {
         assert_eq!(stopped.state, RunState::Stopped);
     }
 
+    /// Covers the case: args hash depends on arguments.
     #[test]
     fn args_hash_depends_on_arguments() {
         let a = args_hash("session_message", Some(&serde_json::json!({"text": "a"}))).unwrap();

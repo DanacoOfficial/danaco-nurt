@@ -6,7 +6,7 @@
 // Responsibility:   The stages `assert` and `verify`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stages `assert` and `verify`.
@@ -75,6 +75,7 @@ struct Failure {
     sample: Vec<String>,
 }
 
+/// Returns the names of the conditions given in the arguments.
 fn given(args: &BoundArgs) -> Vec<&'static str> {
     CONDITIONS
         .into_iter()
@@ -82,6 +83,7 @@ fn given(args: &BoundArgs) -> Vec<&'static str> {
         .collect()
 }
 
+/// Returns the single condition given in the arguments.
 fn condition(args: &BoundArgs) -> Result<(&'static str, Condition<'_>)> {
     match given(args).as_slice() {
         [] => Err(Error::new(
@@ -97,6 +99,7 @@ fn condition(args: &BoundArgs) -> Result<(&'static str, Condition<'_>)> {
     }
 }
 
+/// Builds the error that lists the conflicting conditions.
 fn conflict(args: &BoundArgs, names: &[&str]) -> Error {
     let quoted: Vec<String> = names.iter().map(|name| format!("`{name}`")).collect();
     let mut error = Error::new(
@@ -129,6 +132,7 @@ fn literal(value: &Value) -> Option<String> {
     }
 }
 
+/// Parses the condition with the name from the arguments.
 fn parse_condition<'a>(args: &'a BoundArgs, name: &str) -> Result<Condition<'a>> {
     match name {
         "count" => range(args, name).map(Condition::Count),
@@ -145,10 +149,12 @@ fn parse_condition<'a>(args: &'a BoundArgs, name: &str) -> Result<Condition<'a>>
     }
 }
 
+/// Returns the name of the type of the value, or the word for a missing one.
 fn found_type(value: Option<&Value>) -> &'static str {
     value.map_or("expression", Value::type_name)
 }
 
+/// Parses the range given under the name.
 fn range(args: &BoundArgs, name: &str) -> Result<Range> {
     match known_value(args, name) {
         Some(Value::Range(range)) => Ok(*range),
@@ -157,6 +163,7 @@ fn range(args: &BoundArgs, name: &str) -> Result<Range> {
     }
 }
 
+/// Returns the text given under the name.
 fn text<'a>(args: &'a BoundArgs, name: &str) -> Result<&'a str> {
     match known_value(args, name) {
         Some(Value::Text(text)) => Ok(text),
@@ -164,6 +171,7 @@ fn text<'a>(args: &'a BoundArgs, name: &str) -> Result<&'a str> {
     }
 }
 
+/// Converts the range into JSON.
 fn range_json(range: Range) -> Json {
     match (range.start(), range.end()) {
         (Some(start), Some(end)) if start == end => json!(start),
@@ -171,10 +179,12 @@ fn range_json(range: Range) -> Json {
     }
 }
 
+/// Converts the length into a signed number, saturating at the maximum.
 fn len_i64(len: usize) -> i64 {
     i64::try_from(len).unwrap_or(i64::MAX)
 }
 
+/// Returns a sample of the records as texts.
 fn sample<'a>(records: impl IntoIterator<Item = &'a Record>) -> Vec<String> {
     records
         .into_iter()
@@ -183,6 +193,7 @@ fn sample<'a>(records: impl IntoIterator<Item = &'a Record>) -> Vec<String> {
         .collect()
 }
 
+/// Checks that the number of records lies in the range.
 fn check_count(range: Range, records: &[Record]) -> Option<Failure> {
     let found = len_i64(records.len());
     (!range.contains(found)).then(|| Failure {
@@ -193,6 +204,7 @@ fn check_count(range: Range, records: &[Record]) -> Option<Failure> {
     })
 }
 
+/// Checks that the number of distinct paths lies in the range.
 fn check_paths(range: Range, records: &[Record]) -> Option<Failure> {
     // Two paths that are not valid Unicode can show the same display text; the
     // native bytes tell them apart.
@@ -220,10 +232,12 @@ fn check_paths(range: Range, records: &[Record]) -> Option<Failure> {
     })
 }
 
+/// Returns the exit code of the record, if it has one.
 fn exit_code_of(record: &Record) -> Option<i64> {
     record.get(EXIT_CODE_FIELD).and_then(Value::as_int)
 }
 
+/// Returns the text of the command of the record.
 fn command_text(record: &Record) -> String {
     match record.get(COMMAND_FIELD) {
         Some(Value::List(words)) => words
@@ -235,6 +249,7 @@ fn command_text(record: &Record) -> String {
     }
 }
 
+/// Checks that the exit codes of the records lie in the range.
 fn check_exit_code(range: Range, records: &[Record]) -> Option<Failure> {
     if records.is_empty() {
         return Some(Failure {
@@ -324,11 +339,13 @@ fn exec_evidence(range: Range, records: &[Record]) -> Option<Json> {
     Some(Json::Object(evidence))
 }
 
+/// Reports whether the record meets the condition.
 fn meets(args: &BoundArgs, name: &str, record: &Record, ctx: &ExecCtx) -> Result<bool> {
     let value = args.eval(name, Some(record), ctx)?.unwrap_or_default();
     truth(args, name, &value)
 }
 
+/// Checks that every record meets the condition.
 fn check_all(args: &BoundArgs, records: &[Record], ctx: &ExecCtx) -> Result<Option<Failure>> {
     let mut failing = Vec::new();
     for record in records {
@@ -351,6 +368,7 @@ fn check_all(args: &BoundArgs, records: &[Record], ctx: &ExecCtx) -> Result<Opti
     }))
 }
 
+/// Checks that at least one record meets the condition.
 fn check_any(args: &BoundArgs, records: &[Record], ctx: &ExecCtx) -> Result<Option<Failure>> {
     for record in records {
         if meets(args, "any", record, ctx)? {
@@ -365,6 +383,7 @@ fn check_any(args: &BoundArgs, records: &[Record], ctx: &ExecCtx) -> Result<Opti
     }))
 }
 
+/// Checks that the records are empty, or not empty, as expected.
 fn check_empty(expected: bool, records: &[Record]) -> Option<Failure> {
     let found = records.len();
     match (expected, found) {
@@ -384,6 +403,7 @@ fn check_empty(expected: bool, records: &[Record]) -> Option<Failure> {
     }
 }
 
+/// Reports whether the value contains the text.
 fn value_contains(value: &Value, text: &str) -> bool {
     match value {
         Value::List(items) => items.iter().any(|item| value_contains(item, text)),
@@ -391,6 +411,7 @@ fn value_contains(value: &Value, text: &str) -> bool {
     }
 }
 
+/// Checks that the records contain the text.
 fn check_contains(text: &str, records: &[Record]) -> Option<Failure> {
     let found = records.iter().any(|record| {
         record
@@ -406,10 +427,12 @@ fn check_contains(text: &str, records: &[Record]) -> Option<Failure> {
     })
 }
 
+/// Returns the entity tag of the record, if it has one.
 fn etag_of(record: &Record) -> Option<&str> {
     record.get(ETAG_FIELD).and_then(Value::as_str)
 }
 
+/// Checks that the entity tags of the records match.
 fn check_if_match(etag: &str, records: &[Record]) -> Option<Failure> {
     if records.is_empty() {
         return Some(Failure {
@@ -436,6 +459,7 @@ fn check_if_match(etag: &str, records: &[Record]) -> Option<Failure> {
     })
 }
 
+/// Evaluates the condition over the records.
 fn evaluate(
     condition: &Condition<'_>,
     args: &BoundArgs,
@@ -454,6 +478,7 @@ fn evaluate(
     })
 }
 
+/// Builds the error of a failed assertion.
 fn assert_error(failure: Failure, name: &str, ctx: &ExecCtx) -> Error {
     let stage = if ctx.step() == Stage::After {
         Stage::After
@@ -490,21 +515,25 @@ fn assert_error(failure: Failure, name: &str, ctx: &ExecCtx) -> Error {
 pub struct Assert;
 
 impl StageImpl for Assert {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor(ASSERT, InputKinds::Any)
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         condition(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Assert {
+    /// Runs the stage over the input records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -529,6 +558,7 @@ impl ReadStage for Assert {
 const VERIFY: &str = "verify";
 const CHECK: &str = "check";
 
+/// Returns the pipeline given to the verify stage.
 fn check_pipeline(args: &BoundArgs) -> Result<&BoundPipeline> {
     match args.get(CHECK) {
         Some(ArgValue::Pipeline(pipeline)) => Ok(pipeline),
@@ -634,10 +664,12 @@ pub(crate) fn failed_run(ran: &[Record]) -> Option<Error> {
 pub struct Verify;
 
 impl StageImpl for Verify {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor(VERIFY, InputKinds::Only(vec![RecordKind::Effect]))
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         // Without `check` the executor runs the project check of the
         // changed files; a value that is not a pipeline is still an error.
@@ -650,12 +682,14 @@ impl StageImpl for Verify {
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Verify {
+    /// Runs the stage over the input records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

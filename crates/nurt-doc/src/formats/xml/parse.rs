@@ -6,7 +6,7 @@
 // Responsibility:   Construction of an [`XmlTree`] from the events of the `quick-xml` reader.
 // Dependencies:     nurt_contracts, quick_xml
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Construction of an [`XmlTree`] from the events of the `quick-xml`
@@ -150,6 +150,7 @@ struct Builder<'a> {
 }
 
 impl<'a> Builder<'a> {
+    /// Creates the builder of the tree for the text.
     fn new(text: &'a str, bom: usize) -> Self {
         Self {
             text,
@@ -163,10 +164,12 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Builds a parse error at the position.
     fn error(&self, at: usize, message: impl Into<String>) -> Error {
         doc_parse_error(self.text, at, message)
     }
 
+    /// Handles one event of the reader.
     fn event(&mut self, event: &Event<'_>, span: Range<usize>) -> Result<()> {
         match event {
             Event::Start(_) => self.start_tag(span, false),
@@ -182,6 +185,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Adds the node and returns its identifier.
     fn push(&mut self, node: Node) -> NodeId {
         let id = NodeId(self.nodes.len());
         let parent = self.stack.last().copied();
@@ -194,6 +198,7 @@ impl<'a> Builder<'a> {
         id
     }
 
+    /// Returns the element with the identifier, if it is one.
     fn element_mut(&mut self, id: NodeId) -> Option<&mut Element> {
         match self.nodes.get_mut(id.0) {
             Some(Node::Element(element)) => Some(element),
@@ -211,6 +216,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Handles a start tag.
     fn start_tag(&mut self, span: Range<usize>, empty: bool) -> Result<()> {
         let close = if empty { "/>" } else { ">" };
         self.delimited(&span, "<", close)?;
@@ -261,6 +267,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
+    /// Checks that the attributes have no duplicate names.
     fn check_duplicates(&self, attributes: &[Attribute]) -> Result<()> {
         let mut seen: HashSet<&str> = HashSet::with_capacity(attributes.len());
         for attribute in attributes {
@@ -275,6 +282,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
+    /// Handles an end tag.
     fn end_tag(&mut self, span: Range<usize>) -> Result<()> {
         self.delimited(&span, "</", ">")?;
         let Some(id) = self.stack.pop() else {
@@ -292,6 +300,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
+    /// Handles a text event.
     fn text_event(&mut self, span: Range<usize>) -> Result<()> {
         let raw = &self.text[span.clone()];
         if self.stack.is_empty() {
@@ -323,6 +332,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
+    /// Requires an open element at the position.
     fn require_element(&self, at: usize, what: &str) -> Result<()> {
         if self.stack.is_empty() {
             Err(self.error(
@@ -334,6 +344,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Handles a CDATA section.
     fn cdata(&mut self, span: Range<usize>) -> Result<()> {
         self.delimited(&span, CDATA_OPEN, CDATA_CLOSE)?;
         self.require_element(span.start, "CDATA section")?;
@@ -342,6 +353,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
+    /// Handles a comment.
     fn comment(&mut self, span: Range<usize>) -> Result<()> {
         self.delimited(&span, COMMENT_OPEN, COMMENT_CLOSE)?;
         let content = span.start + COMMENT_OPEN.len()..span.end - COMMENT_CLOSE.len();
@@ -355,6 +367,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
+    /// Handles the XML declaration.
     fn declaration(&mut self, span: Range<usize>) -> Result<()> {
         self.delimited(&span, DECLARATION_OPEN, PI_CLOSE)?;
         if span.start != self.bom || !self.nodes.is_empty() {
@@ -385,6 +398,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
+    /// Handles a processing instruction.
     fn processing_instruction(&mut self, span: Range<usize>) -> Result<()> {
         self.delimited(&span, PI_OPEN, PI_CLOSE)?;
         let body_end = span.end - PI_CLOSE.len();
@@ -414,6 +428,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
+    /// Handles the document type declaration.
     fn doctype(&mut self, span: Range<usize>) -> Result<()> {
         if !self.text[span.clone()].starts_with(DOCTYPE_OPEN) {
             return Err(self.error(
@@ -455,6 +470,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
+    /// Finishes the build and returns the tree.
     fn finish(self) -> Result<XmlTree> {
         if let Some(open) = self.stack.last() {
             let at = self.nodes.get(open.0).map_or(0, |node| node.span().start);
@@ -507,6 +523,7 @@ fn internal_subset(text: &str, start: usize, end: usize) -> Option<Range<usize>>
 mod tests {
     use super::*;
 
+    /// Covers the case: internal subset ignores brackets in literals.
     #[test]
     fn internal_subset_ignores_brackets_in_literals() {
         let text = r#"<!DOCTYPE a SYSTEM "x[1].dtd" [ <!ENTITY e "]"> ]>"#;
@@ -515,6 +532,7 @@ mod tests {
         assert_eq!(internal_subset("<!DOCTYPE a>", 11, 11), None);
     }
 
+    /// Covers the case: repeated attribute names are rejected wherever they are.
     #[test]
     fn repeated_attribute_names_are_rejected_wherever_they_are() {
         assert!(parse(r#"<a x="1" y="2" x="3"/>"#).is_err());
@@ -525,6 +543,7 @@ mod tests {
         assert!(parse(&format!("<r{many} a1999=\"2\"/>")).is_err());
     }
 
+    /// Covers the case: nesting beyond the limit reports a limit error.
     #[test]
     fn nesting_beyond_the_limit_reports_a_limit_error() {
         let depth = MAX_DEPTH + 1;

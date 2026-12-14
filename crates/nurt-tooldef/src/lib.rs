@@ -6,7 +6,7 @@
 // Responsibility:   Definitions of the `nurt` tool for model providers and the Model Context Protocol.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Definitions of the `nurt` tool for model providers and the Model Context
@@ -81,6 +81,8 @@ const LANGUAGE_ARGUMENT: &str = "language";
 /// assert_eq!(first, render(ToolFormat::Gemini, &options)?);
 /// # Ok::<(), nurt_tooldef::ToolDefError>(())
 /// ```
+///
+/// The output is the same for the same options.
 pub fn render(format: ToolFormat, options: &RenderOptions) -> Result<String, ToolDefError> {
     definition(format, options).map(|value| format!("{value:#}"))
 }
@@ -124,6 +126,7 @@ pub fn definition(format: ToolFormat, options: &RenderOptions) -> Result<Value, 
     Ok(wrap(format, description, schema, options.catalog_version()))
 }
 
+/// Wraps the description and the schema in the tool object of the format.
 fn wrap(
     format: ToolFormat,
     description: String,

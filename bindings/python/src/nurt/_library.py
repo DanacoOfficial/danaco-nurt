@@ -6,7 +6,7 @@
 # Responsibility:   Script _library.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-11-27
+# Version:          0.1.10, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """``library`` backend: ``libnurt`` loaded with :mod:`ctypes`.
@@ -127,6 +127,7 @@ SIGNATURES: Dict[str, Tuple[Any, Sequence[Any]]] = {
 
 
 def _forward_log(_user: Optional[int], level: int, message: Optional[bytes]) -> None:
+    """Forwards the log message of the library."""
     try:
         text = (message or b"").decode("utf-8", "replace")
         logger.log(LOG_LEVELS.get(level, logging.DEBUG), "%s", text)
@@ -141,6 +142,7 @@ class Library:
     """``libnurt`` loaded once per path, with checked interface version."""
 
     def __init__(self, path: str) -> None:
+        """Loads the library from the path."""
         self.path = path
         try:
             self.dll = ctypes.CDLL(path)
@@ -219,12 +221,14 @@ def load(path: str) -> Library:
 
 
 def _read(buffer: Buffer) -> bytes:
+    """Reads the bytes of the buffer of the library."""
     if not buffer.len or not buffer.ptr:
         return b""
     return ctypes.string_at(buffer.ptr, buffer.len)
 
 
 def _utf8(text: str) -> bytes:
+    """Encodes the text as UTF-8."""
     try:
         return text.encode("utf-8")
     except UnicodeEncodeError as exc:
@@ -246,6 +250,7 @@ def _text(value: Optional[str]) -> Optional[bytes]:
 
 
 def _decode(data: bytes, name: str) -> Any:
+    """Decodes the JSON data of the name."""
     try:
         return json.loads(data.decode("utf-8"))
     except ValueError as exc:
@@ -253,6 +258,7 @@ def _decode(data: bytes, name: str) -> Any:
 
 
 def _object(data: bytes, name: str) -> Json:
+    """Decodes the data as the JSON object."""
     value = _decode(data, name) if data else {}
     if not isinstance(value, dict):
         raise NurtError("NURT_E_INTERNAL", f"{name} returned JSON that is not an object")
@@ -291,6 +297,7 @@ class LibraryExecution(ExecutionHandle):
     """Execution started with ``nurt_exec_start``."""
 
     def __init__(self, backend: LibraryBackend, sink: EventSink) -> None:
+        """Creates the execution over the backend with the sink of events."""
         self._backend = backend
         self._sink = sink
         self._lock = threading.Lock()
@@ -306,6 +313,7 @@ class LibraryExecution(ExecutionHandle):
         self._handle = handle
 
     def _on_event(self, _user: Optional[int], event_json: Optional[bytes]) -> None:
+        """Receives the event of the library and passes it to the sink."""
         try:
             event = json.loads((event_json or b"").decode("utf-8"))
         except ValueError:
@@ -320,6 +328,7 @@ class LibraryExecution(ExecutionHandle):
                 self._end()
 
     def _end(self) -> None:
+        """Marks the execution as ended and releases its handle."""
         with self._lock:
             if self._ended:
                 return
@@ -337,12 +346,14 @@ class LibraryExecution(ExecutionHandle):
             return self._handle
 
     def _leave(self) -> None:
+        """Leaves the call and wakes the waiting closer."""
         with self._idle:
             self._active -= 1
             if self._active == 0:
                 self._idle.notify_all()
 
     def wait(self, timeout: Optional[float]) -> Json:
+        """Waits for the result of the execution within the timeout."""
         if timeout is None or timeout == float("inf"):
             milliseconds = WAIT_FOREVER
         elif timeout != timeout:
@@ -356,6 +367,7 @@ class LibraryExecution(ExecutionHandle):
             self._leave()
 
     def _wait(self, handle: int, milliseconds: int, timeout: Optional[float]) -> Json:
+        """Waits for the result of the handle for the milliseconds."""
         library = self._backend.library
         buffer = Buffer()
         try:
@@ -373,6 +385,7 @@ class LibraryExecution(ExecutionHandle):
         raise library.failure("nurt_exec_wait", status, None)
 
     def cancel(self) -> None:
+        """Cancels the execution."""
         handle = self._enter()
         try:
             library = self._backend.library
@@ -383,6 +396,7 @@ class LibraryExecution(ExecutionHandle):
             self._leave()
 
     def close(self) -> None:
+        """Closes the execution and releases its handle."""
         with self._lock:
             handle, self._handle = self._handle, None
         if handle is not None and self._pid == os.getpid():
@@ -411,6 +425,7 @@ class LibraryBackend(Backend):
     def __init__(
         self, path: str, config: Optional[str], *, session: Optional[str] = None, language: Optional[str] = None
     ) -> None:
+        """Creates the backend over the library with the configuration."""
         self.library = load(path)
         self._config = _text(config)
         self._defaults: Dict[str, str] = {}
@@ -428,6 +443,7 @@ class LibraryBackend(Backend):
         self._open()
 
     def _open(self) -> None:
+        """Opens the engine of the library."""
         handle = ctypes.c_void_p()
         status = self.library.dll.nurt_engine_open(self._config, ctypes.byref(handle))
         if status != STATUS_OK:
@@ -448,12 +464,14 @@ class LibraryBackend(Backend):
             return self._engine
 
     def _leave(self) -> None:
+        """Leaves the call and wakes the waiting closer."""
         with self._idle:
             self._active -= 1
             if self._active == 0:
                 self._idle.notify_all()
 
     def _call(self, name: str, args: Sequence[Any], outputs: int) -> List[bytes]:
+        """Calls the function of the library with the arguments."""
         engine = self._enter()
         try:
             return self.library.call(name, (engine, *args), outputs, engine)
@@ -466,6 +484,7 @@ class LibraryBackend(Backend):
             self._executions.discard(execution)
 
     def _request(self, request: Mapping[str, Any]) -> bytes:
+        """Encodes the request with the default options."""
         envelope = dict(request)
         options = dict(envelope.get("options") or {})
         for name, value in self._defaults.items():
@@ -475,10 +494,12 @@ class LibraryBackend(Backend):
         return _encode(envelope)
 
     def run(self, request: Mapping[str, Any]) -> Json:
+        """Runs the request and returns the response."""
         (data,) = self._call("nurt_run_json", (self._request(request),), 1)
         return _object(data, "nurt_run_json")
 
     def start(self, request: Mapping[str, Any], sink: EventSink) -> ExecutionHandle:
+        """Starts the execution of the request."""
         text = self._request(request)
         engine = self._enter()
         try:
@@ -497,6 +518,7 @@ class LibraryBackend(Backend):
         return execution
 
     def check(self, request: Mapping[str, Any]) -> Json:
+        """Checks the request and returns the result."""
         bound, diagnostics = self._call("nurt_check", (self._request(request),), 2)
         items, error = _diagnostics(diagnostics, "nurt_check")
         if error is not None:
@@ -506,6 +528,7 @@ class LibraryBackend(Backend):
         return result
 
     def parse(self, program: str, variant: str) -> Json:
+        """Parses the program and returns the result."""
         ast, diagnostics = self._call("nurt_parse", (_text(program), VARIANTS[variant]), 2)
         items, error = _diagnostics(diagnostics, "nurt_parse")
         if error is not None:
@@ -513,18 +536,22 @@ class LibraryBackend(Backend):
         return {"ast": _document(ast, "nurt_parse"), "diagnostics": items}
 
     def print(self, ast: Mapping[str, Any], variant: str) -> str:
+        """Prints the syntax tree as the program text."""
         (text,) = self._call("nurt_print", (_encode(ast), VARIANTS[variant]), 1)
         return text.decode("utf-8")
 
     def correct(self, program: str, variant: str) -> Json:
+        """Returns the correction of the program."""
         (data,) = self._call("nurt_correct", (_text(program), VARIANTS[variant]), 1)
         return _failed(_object(data, "nurt_correct"), "correct")
 
     def page(self, cursor: str, limit: Optional[int]) -> Json:
+        """Returns the next page of the result by the cursor."""
         (data,) = self._call("nurt_page", (_text(cursor), limit or 0), 1)
         return _object(data, "nurt_page")
 
     def describe(self, what: Mapping[str, Any]) -> str:
+        """Returns the description for the query."""
         query = dict(what)
         if "language" in self._defaults:
             query.setdefault("language", self._defaults["language"])
@@ -532,33 +559,40 @@ class LibraryBackend(Backend):
         return text.decode("utf-8")
 
     def help(self, topic: Optional[str]) -> str:
+        """Returns the help text of the topic."""
         (text,) = self._call("nurt_help", (_text(topic),), 1)
         return text.decode("utf-8")
 
     def catalog(self, what: Optional[Mapping[str, Any]]) -> Json:
+        """Returns the catalog entries for the request."""
         selector = None if what is None else _encode(what)
         (data,) = self._call("nurt_catalog", (selector,), 1)
         return query_result(_failed(_object(data, "nurt_catalog"), "catalog"))
 
     def schema(self, which: str) -> Json:
+        """Returns the schema of the document."""
         (data,) = self.library.call("nurt_schema", (_text(which),), 1, None)
         return _object(data, "nurt_schema")
 
     def history(self, query: Any) -> Json:
+        """Returns the history entries for the query."""
         # A text is the JSON text of the query; an encoded text would be taken for no query at all.
         selector = None if query is None else _text(query) if isinstance(query, str) else _encode(query)
         (data,) = self._call("nurt_history", (selector,), 1)
         return query_result(_failed(_object(data, "nurt_history"), "history"))
 
     def space(self, volume: Optional[str]) -> Json:
+        """Returns the free space of the volume."""
         (data,) = self._call("nurt_space", (_text(volume),), 1)
         return query_result(_failed(_object(data, "nurt_space"), "space"))
 
     def info(self) -> Json:
+        """Returns the information about the engine."""
         (data,) = self.library.call("nurt_info", (), 1, None)
         return _object(data, "nurt_info")
 
     def close(self) -> None:
+        """Closes the engine after the running calls end."""
         with self._lock:
             if self._closed:
                 return
@@ -577,6 +611,7 @@ class LibraryBackend(Backend):
             self.library.dll.nurt_engine_close(engine)
 
     def __del__(self) -> None:
+        """Closes the backend when it is collected."""
         with contextlib.suppress(Exception):
             self.close()
 

@@ -6,7 +6,7 @@
 // Responsibility:   Every command of the catalog binds with sample values of its required parameters, and every parameter is accepted by a form of its command.
 // Dependencies:     bind_support, nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -27,10 +27,11 @@ use bind_support::{catalog, named, pipeline, program};
 use nurt_bind::{BindContext, bind};
 use nurt_contracts::ast::{Arg, AstDocument, Expr, MapEntry, Statement};
 use nurt_contracts::spec::{FormSpec, IoSpec, Os, ParamType, ScalarType, StageSpec};
+use nurt_contracts::value::Bytes;
 use nurt_correct::policy::is_effecting;
 
 /// Number of commands of the reference catalog.
-const COMMANDS: usize = 229;
+const COMMANDS: usize = 231;
 
 /// Field names tried, in order, where a parameter names a record field.
 const FIELDS: [&str; 6] = ["name", "path", "text", "pid", "id", "port"];
@@ -53,6 +54,10 @@ fn scalar(ty: ScalarType, field: &str, os: Os) -> Expr {
             span: None,
         },
         ScalarType::Glob => text("*"),
+        ScalarType::Bytes => Expr::Bytes {
+            v: Bytes::new(b"x".to_vec()),
+            span: None,
+        },
         ScalarType::Regex => Expr::Regex {
             v: "x".to_owned(),
             flags: String::new(),

@@ -6,7 +6,7 @@
 // Responsibility:   Comparison of document values by meaning, with exact numbers of any size.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::cmp::Ordering;
@@ -37,6 +37,7 @@ pub const fn numeric(value: &Value) -> bool {
 /// let big = Value::BigInt("18446744073709551616".to_owned());
 /// assert_eq!(compare_numbers(&Value::Int(3), &big), Some(Ordering::Less));
 /// ```
+/// The example shows the use of `compare_numbers`.
 #[must_use]
 pub fn compare_numbers(left: &Value, right: &Value) -> Option<Ordering> {
     if let (Some(left), Some(right)) = (exact_integer(left), exact_integer(right)) {
@@ -112,6 +113,7 @@ impl Decimal {
         })
     }
 
+    /// Compares two numbers by their sign and magnitude.
     fn compare(&self, other: &Self) -> Ordering {
         match (self.negative, other.negative) {
             (false, true) => Ordering::Greater,
@@ -153,6 +155,7 @@ impl Decimal {
 /// assert!(equivalent(&Value::Int(2), &Value::Number(2.0)));
 /// assert!(!equivalent(&Value::Int(2), &Value::Text("2".to_owned())));
 /// ```
+/// The example shows the use of `equivalent`.
 #[must_use]
 pub fn equivalent(left: &Value, right: &Value) -> bool {
     !differs(left, right, &mut Vec::new())
@@ -171,6 +174,7 @@ pub fn equivalent(left: &Value, right: &Value) -> bool {
 /// let right = Value::List(vec![Value::Int(1), Value::Int(3)]);
 /// assert_eq!(first_difference(&left, &right).map(|key| key.to_string()).as_deref(), Some("[1]"));
 /// ```
+/// The example shows the use of `first_difference`.
 #[must_use]
 pub fn first_difference(left: &Value, right: &Value) -> Option<KeyPath> {
     let mut path = Vec::new();
@@ -217,10 +221,12 @@ fn differs(left: &Value, right: &Value, path: &mut Vec<KeySegment>) -> bool {
     }
 }
 
+/// Converts the position to an index.
 fn to_index(position: usize) -> i64 {
     i64::try_from(position).unwrap_or(i64::MAX)
 }
 
+/// Reports whether two scalars are equivalent.
 fn scalar_equivalent(left: &Value, right: &Value) -> bool {
     if numeric(left) && numeric(right) {
         return compare_numbers(left, right) == Some(Ordering::Equal)
@@ -258,12 +264,14 @@ fn exact_integer(value: &Value) -> Option<i128> {
     }
 }
 
+/// Returns the integer of a float, if the float is integral and exact.
 fn float_integer(number: f64) -> Option<i128> {
     // Integral and below 2^53 in magnitude, so the conversion is exact.
     (number.fract() == 0.0 && number.abs() < EXACT_FLOAT_LIMIT)
         .then_some(num_traits::AsPrimitive::<i128>::as_(number))
 }
 
+/// Returns the float of the value, if it is a number.
 fn as_float(value: &Value) -> Option<f64> {
     match value {
         Value::Int(number) => Some(*number as f64),

@@ -6,7 +6,7 @@
 // Responsibility:   The `renice` command on process records.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `renice` command on process records.
@@ -17,7 +17,7 @@
 //! an input and output priority fails with `E_OS_ONLY`.
 
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
@@ -32,6 +32,7 @@ use crate::stage::jobs::renice::{RENICE, marker, priorities};
 pub(crate) struct ProcessRenice;
 
 impl StageImpl for ProcessRenice {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: RENICE.to_owned(),
@@ -40,17 +41,20 @@ impl StageImpl for ProcessRenice {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         priorities(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for ProcessRenice {
+    /// Plans the priority change for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -72,6 +76,7 @@ impl EffectStage for ProcessRenice {
         Ok(plan.with_state(targets))
     }
 
+    /// Applies the planned priority change.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,

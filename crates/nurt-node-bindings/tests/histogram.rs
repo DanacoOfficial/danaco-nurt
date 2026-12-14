@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the Histogram handle of internalBinding('performance').
 // Dependencies:     nurt_js, nurt_node_bindings
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the histogram handles of `internalBinding('performance')`. The
@@ -142,18 +142,75 @@ fn sliding_window_keeps_the_most_recent_chunks() {
 }
 
 #[test]
+fn event_loop_delay_samples_once_per_iteration() {
+    let text = evaluate(
+        "let queued = [];
+         globalThis.setImmediate = (fn) => { const handle = { fn, unref() {} }; queued.push(handle); return handle; };
+         globalThis.clearImmediate = (handle) => { queued = queued.filter((item) => item !== handle); };
+         const h = binding.createELDHistogram(10, true, 1, 9007199254740991, 3);
+         const out = [h.start()];
+         for (let iteration = 0; iteration < 3; iteration++) queued.shift().fn();
+         out.push(h.count(), queued.length, h.stop(), queued.length, h.stop());
+         out.join('|')",
+    );
+    assert_eq!(text, "true|3|1|true|0|false");
+}
+
+#[test]
 fn unsupported_statistics_throw_not_implemented() {
     let text = evaluate(
         "const h = new Histogram(1, 9007199254740991, 3, 0, 0);
          const codes = [];
-         for (const name of ['export', 'kurtosis', 'ksTest', 'qrde']) { try { h[name](); } catch (error) { codes.push(error.code); } }
-         try { new Histogram(1, 9007199254740991, 3, 10, 0); } catch (error) { codes.push(error.code); }
+         for (const name of ['kurtosis', 'ksTest', 'qrde']) { try { h[name](); } catch (error) { codes.push(error.code); } }
          codes.join(',')",
     );
     assert_eq!(
         text,
-        "ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED"
+        "ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED,ERR_METHOD_NOT_IMPLEMENTED"
     );
+}
+
+#[test]
+fn an_exported_histogram_is_imported_with_the_same_statistics() {
+    let text = evaluate(
+        "const h = new Histogram(1, 1000, 3, 0, 0);
+         for (const v of [5, 10, 1000, 1500, 100000]) h.record(v);
+         const bytes = h.export();
+         const copy = Histogram.import(bytes);
+         const out = [bytes instanceof Uint8Array, copy.count(), copy.exceeds(), copy.min(), copy.max(), copy.mean(), copy.percentile(50), entries(copy) === entries(h)];
+         out.push(copy.export().join() === bytes.join());
+         for (const bad of [new Uint8Array([1, 2, 3]), bytes.slice(0, bytes.length - 1), new Uint8Array([...bytes, 0])]) {
+           try { Histogram.import(bad); out.push('imported'); } catch (error) { out.push(error.code); }
+         }
+         out.join('|')",
+    );
+    assert_eq!(
+        text,
+        "true|3|2|5|1000|338.3333333333333|10|true|true|ERR_INVALID_ARG_VALUE|ERR_INVALID_ARG_VALUE|ERR_INVALID_ARG_VALUE"
+    );
+}
+
+#[test]
+fn a_half_life_weights_the_recent_values_more() {
+    let text = evaluate(
+        "const wait = (ms) => { const end = binding.now() + ms; while (binding.now() < end); };
+         const h = new Histogram(1, 9007199254740991, 3, 10, 150);
+         const out = [h.ewmaMean(), h.ewmaStddev(), h.ewmaErrorRate()];
+         h.record(100);
+         out.push(h.ewmaMean(), h.ewmaStddev(), h.ewmaErrorRate());
+         wait(30);
+         h.record(200);
+         out.push(h.ewmaMean() >= 187.5 && h.ewmaMean() <= 200, h.ewmaStddev() > 0, h.ewmaErrorRate() >= 0.875 && h.ewmaErrorRate() <= 1);
+         const copy = Histogram.import(h.export());
+         out.push(copy.ewmaMean() === h.ewmaMean(), copy.ewmaErrorRate() === h.ewmaErrorRate());
+         h.reset();
+         out.push(h.ewmaMean());
+         const plain = new Histogram(1, 9007199254740991, 3, 0, 150);
+         plain.record(100);
+         out.push(plain.ewmaMean(), plain.ewmaErrorRate());
+         out.join('|')",
+    );
+    assert_eq!(text, "0|0|0|100|0|0|true|true|true|true|true|0|0|0");
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

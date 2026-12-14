@@ -6,7 +6,7 @@
 // Responsibility:   Error injection for file system calls.
 // Dependencies:     nurt_contracts, nurt_fs, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Error injection for file system calls.
@@ -297,16 +297,19 @@ struct Shared {
 }
 
 impl fmt::Debug for Shared {
+    /// Writes the debug form of the shared state.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Shared").finish_non_exhaustive()
     }
 }
 
 impl Shared {
+    /// Locks the state of the injector.
     fn lock(&self) -> MutexGuard<'_, InjectState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Decides whether a fault occurs for the call.
     fn decide(&self, call: Call, path: &Path) -> Option<Fault> {
         let mut state = self.lock();
         state.seen += 1;
@@ -348,6 +351,7 @@ impl Shared {
 }
 
 impl InjectState {
+    /// Returns the fault of the first rule that matches the call.
     fn rule_fault(&mut self, call: Call, path: &Path) -> Option<Fault> {
         for (index, rule) in self.plan.rules.iter().enumerate() {
             let applies = rule.call.is_none_or(|wanted| wanted == call)
@@ -368,6 +372,7 @@ impl InjectState {
         None
     }
 
+    /// Returns a random fault, if one is due.
     fn random_fault(&mut self) -> Option<Fault> {
         if self.plan.error_kinds.is_empty() || !self.rng.chance(self.plan.error_per_million) {
             return None;
@@ -387,7 +392,7 @@ impl InjectState {
 ///
 /// ```
 /// use nurt_contracts::fs::{AbsPath, FsErrorKind, FsWrite, ScopePurpose, TxScope};
-/// use nurt_contracts::journal::OpId;
+/// use nurt_contracts::log::OpId;
 /// use nurt_crashfs::crash::{CrashFs, CrashProfile, VolumeSpec};
 /// use nurt_crashfs::inject::{Call, InjectFs, InjectPlan, InjectRule};
 ///
@@ -399,7 +404,7 @@ impl InjectState {
 ///     ..InjectPlan::default()
 /// };
 /// let fs = InjectFs::new(inner, plan);
-/// let scope = TxScope::new_for_journal(OpId(1), ScopePurpose::Maintenance);
+/// let scope = TxScope::new_for_log(OpId(1), ScopePurpose::Maintenance);
 /// let err = fs.create_dir(&scope, &root.join_name("d")?, 0o755).unwrap_err();
 /// assert_eq!(err.kind, FsErrorKind::NoSpace);
 /// assert!(fs.create_dir(&scope, &root.join_name("d")?, 0o755).is_ok());
@@ -452,10 +457,12 @@ impl<F: FsWrite> InjectFs<F> {
         self.shared.lock().calls.get(&call).copied().unwrap_or(0)
     }
 
+    /// Passes the call through the injector and returns a write limit, if any.
     fn gate(&self, call: Call, path: &AbsPath) -> FsResult<Option<usize>> {
         self.shared.gate(call, path.as_path())
     }
 
+    /// Wraps the write handle so that it can inject faults.
     fn wrap(&self, handle: Box<dyn WriteHandle>) -> Box<dyn WriteHandle> {
         Box::new(InjectWriter {
             inner: handle,
@@ -465,18 +472,22 @@ impl<F: FsWrite> InjectFs<F> {
 }
 
 impl<F: FsWrite> Fs for InjectFs<F> {
+    /// Returns the metadata of the path.
     fn metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<FileMeta> {
         self.inner.metadata(path, follow)
     }
 
+    /// Returns the special node at the path, if it is one.
     fn special_node(&self, path: &AbsPath) -> FsResult<Option<SpecialNode>> {
         self.inner.special_node(path)
     }
 
+    /// Returns the extended metadata of the path.
     fn extended_metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<ExtendedMeta> {
         self.inner.extended_metadata(path, follow)
     }
 
+    /// Opens the file at the path for reading.
     fn open_read(&self, path: &AbsPath) -> FsResult<Box<dyn ReadHandle>> {
         let limit = self.gate(Call::Read, path)?;
         let inner = self.inner.open_read(path)?;
@@ -486,10 +497,12 @@ impl<F: FsWrite> Fs for InjectFs<F> {
         })
     }
 
+    /// Opens the stream of the file for reading.
     fn open_stream_read(&self, path: &AbsPath, stream: &str) -> FsResult<Box<dyn ReadHandle>> {
         self.inner.open_stream_read(path, stream)
     }
 
+    /// Lists the entries of the directory.
     fn read_dir<'a>(
         &'a self,
         path: &AbsPath,
@@ -497,45 +510,55 @@ impl<F: FsWrite> Fs for InjectFs<F> {
         self.inner.read_dir(path)
     }
 
+    /// Returns the target of the symbolic link.
     fn read_link(&self, path: &AbsPath) -> FsResult<PathBuf> {
         self.inner.read_link(path)
     }
 
+    /// Returns the resolved path.
     fn real_path(&self, path: &AbsPath) -> FsResult<AbsPath> {
         self.inner.real_path(path)
     }
 
+    /// Returns the hash of the content of the file.
     fn content_hash(&self, path: &AbsPath) -> FsResult<ContentHash> {
         self.gate(Call::Read, path)?;
         self.inner.content_hash(path)
     }
 
+    /// Returns the information about the volume of the path.
     fn volume(&self, path: &AbsPath) -> FsResult<VolumeInfo> {
         self.inner.volume(path)
     }
 
+    /// Returns the space information of the volume.
     fn space(&self, volume: &VolumeId) -> FsResult<SpaceInfo> {
         self.inner.space(volume)
     }
 
+    /// Returns the key that identifies the path.
     fn path_key(&self, path: &AbsPath) -> FsResult<PathKey> {
         self.inner.path_key(path)
     }
 
+    /// Returns the holders of the file.
     fn holders(&self, path: &AbsPath) -> FsResult<Vec<Holder>> {
         self.inner.holders(path)
     }
 
+    /// Reports whether the directory can be written.
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool> {
         self.inner.can_write_dir(dir)
     }
 
-    fn journal_owner(&self) -> Option<u32> {
-        self.inner.journal_owner()
+    /// Returns the owner of the log of the wrapped file system.
+    fn log_owner(&self) -> Option<u32> {
+        self.inner.log_owner()
     }
 }
 
 impl<F: FsWrite> FsWrite for InjectFs<F> {
+    /// Creates a temporary file in the directory.
     fn create_temp_in(
         &self,
         scope: &TxScope,
@@ -548,6 +571,7 @@ impl<F: FsWrite> FsWrite for InjectFs<F> {
             .map(|handle| self.wrap(handle))
     }
 
+    /// Creates a new file at the path.
     fn create_new(&self, scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         self.gate(Call::CreateNew, path)?;
         self.inner
@@ -555,6 +579,7 @@ impl<F: FsWrite> FsWrite for InjectFs<F> {
             .map(|handle| self.wrap(handle))
     }
 
+    /// Opens the existing file for writing in place.
     fn open_in_place(&self, scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         self.gate(Call::OpenInPlace, path)?;
         self.inner
@@ -562,6 +587,7 @@ impl<F: FsWrite> FsWrite for InjectFs<F> {
             .map(|handle| self.wrap(handle))
     }
 
+    /// Opens the stream of the file for writing.
     fn open_stream_write(
         &self,
         scope: &TxScope,
@@ -573,6 +599,7 @@ impl<F: FsWrite> FsWrite for InjectFs<F> {
             .map(|handle| self.wrap(handle))
     }
 
+    /// Renames the path.
     fn rename(
         &self,
         scope: &TxScope,
@@ -584,11 +611,13 @@ impl<F: FsWrite> FsWrite for InjectFs<F> {
         self.inner.rename(scope, from, to, mode)
     }
 
+    /// Exchanges the two paths.
     fn exchange(&self, scope: &TxScope, a: &AbsPath, b: &AbsPath) -> FsResult<()> {
         self.gate(Call::Exchange, a)?;
         self.inner.exchange(scope, a, b)
     }
 
+    /// Replaces the target and keeps a backup of it.
     fn replace_with_backup(
         &self,
         scope: &TxScope,
@@ -601,31 +630,37 @@ impl<F: FsWrite> FsWrite for InjectFs<F> {
             .replace_with_backup(scope, target, replacement, backup)
     }
 
+    /// Creates a hard link to the existing file.
     fn hard_link(&self, scope: &TxScope, existing: &AbsPath, new: &AbsPath) -> FsResult<()> {
         self.gate(Call::HardLink, existing)?;
         self.inner.hard_link(scope, existing, new)
     }
 
+    /// Clones the file to the destination.
     fn clone_file(&self, scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<()> {
         self.gate(Call::CloneFile, src)?;
         self.inner.clone_file(scope, src, dst)
     }
 
+    /// Copies the file to the destination.
     fn copy_file(&self, scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<u64> {
         self.gate(Call::CopyFile, src)?;
         self.inner.copy_file(scope, src, dst)
     }
 
+    /// Removes the file.
     fn remove_file(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         self.gate(Call::RemoveFile, path)?;
         self.inner.remove_file(scope, path)
     }
 
+    /// Removes the empty directory.
     fn remove_dir(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         self.gate(Call::RemoveDir, path)?;
         self.inner.remove_dir(scope, path)
     }
 
+    /// Removes the directory with its content.
     fn remove_tree(
         &self,
         scope: &TxScope,
@@ -636,6 +671,7 @@ impl<F: FsWrite> FsWrite for InjectFs<F> {
         self.inner.remove_tree(scope, path, parallelism)
     }
 
+    /// Creates a special node at the path.
     fn create_node(
         &self,
         scope: &TxScope,
@@ -646,11 +682,13 @@ impl<F: FsWrite> FsWrite for InjectFs<F> {
         self.inner.create_node(scope, path, node, mode)
     }
 
+    /// Creates the directory.
     fn create_dir(&self, scope: &TxScope, path: &AbsPath, mode: u32) -> FsResult<()> {
         self.gate(Call::CreateDir, path)?;
         self.inner.create_dir(scope, path, mode)
     }
 
+    /// Creates a symbolic link to the target.
     fn create_link(
         &self,
         scope: &TxScope,
@@ -662,11 +700,13 @@ impl<F: FsWrite> FsWrite for InjectFs<F> {
         self.inner.create_link(scope, target, link, kind)
     }
 
+    /// Changes the metadata of the path.
     fn set_meta(&self, scope: &TxScope, path: &AbsPath, change: &MetaChange) -> FsResult<()> {
         self.gate(Call::SetMeta, path)?;
         self.inner.set_meta(scope, path, change)
     }
 
+    /// Restores the metadata of the path.
     fn restore_meta(
         &self,
         scope: &TxScope,
@@ -677,27 +717,32 @@ impl<F: FsWrite> FsWrite for InjectFs<F> {
         self.inner.restore_meta(scope, path, meta)
     }
 
+    /// Truncates the file to the length.
     fn truncate(&self, scope: &TxScope, path: &AbsPath, length: u64) -> FsResult<()> {
         self.gate(Call::Truncate, path)?;
         self.inner.truncate(scope, path, length)
     }
 
+    /// Synchronises the directory to storage.
     fn sync_dir(&self, scope: &TxScope, dir: &AbsPath) -> FsResult<()> {
         self.gate(Call::SyncDir, dir)?;
         self.inner.sync_dir(scope, dir)
     }
 
+    /// Takes an exclusive lock on the file.
     fn lock_exclusive(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>> {
         self.gate(Call::LockExclusive, path)?;
         self.inner.lock_exclusive(path, timeout)
     }
 
+    /// Marks the path as hidden.
     fn mark_hidden(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         self.gate(Call::MarkHidden, path)?;
         self.inner.mark_hidden(scope, path)
     }
 }
 
+/// Converts the file system error into an input and output error.
 fn io_error(err: FsError) -> io::Error {
     let kind = match err.kind {
         FsErrorKind::NoSpace | FsErrorKind::QuotaExceeded => io::ErrorKind::StorageFull,
@@ -716,6 +761,7 @@ struct InjectWriter {
 }
 
 impl Write for InjectWriter {
+    /// Writes the bytes to the file.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let limit = self
             .shared
@@ -725,33 +771,39 @@ impl Write for InjectWriter {
         self.inner.write(buf.get(..accepted).unwrap_or(buf))
     }
 
+    /// Flushes the written data.
     fn flush(&mut self) -> io::Result<()> {
         self.inner.flush()
     }
 }
 
 impl Seek for InjectWriter {
+    /// Moves the position within the file.
     fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
         self.inner.seek(pos)
     }
 }
 
 impl WriteHandle for InjectWriter {
+    /// Returns the path of the handle.
     fn path(&self) -> &AbsPath {
         self.inner.path()
     }
 
+    /// Synchronises the file to storage with the durability.
     fn sync(&mut self, durability: Durability) -> FsResult<()> {
         self.shared.gate(Call::Sync, self.inner.path().as_path())?;
         self.inner.sync(durability)
     }
 
+    /// Sets the length of the file.
     fn set_length(&mut self, length: u64) -> FsResult<()> {
         self.shared
             .gate(Call::SetLength, self.inner.path().as_path())?;
         self.inner.set_length(length)
     }
 
+    /// Applies the metadata to the file.
     fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
         self.shared
             .gate(Call::ApplyMeta, self.inner.path().as_path())?;
@@ -767,6 +819,7 @@ struct ShortReader {
 }
 
 impl Read for ShortReader {
+    /// Reads bytes from the file.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let limit = self.max.max(1).min(buf.len());
         let window = buf.get_mut(..limit).unwrap_or_default();
@@ -775,12 +828,14 @@ impl Read for ShortReader {
 }
 
 impl Seek for ShortReader {
+    /// Moves the position within the file.
     fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
         self.inner.seek(pos)
     }
 }
 
 impl ReadHandle for ShortReader {
+    /// Returns the metadata of the file.
     fn meta(&self) -> FsResult<FileMeta> {
         self.inner.meta()
     }
@@ -791,20 +846,23 @@ mod tests {
     use std::collections::HashSet;
 
     use nurt_contracts::fs::{ScopePurpose, TxScope};
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
 
     use super::*;
     use crate::crash::{CrashFs, CrashProfile, VolumeSpec};
 
+    /// Returns the root of the volume used by the tests.
     fn root() -> AbsPath {
         AbsPath::new(if cfg!(windows) { "C:\\vol" } else { "/vol" }).unwrap()
     }
 
-    #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the journal does
+    /// Returns the transaction scope of operation 1 with the maintenance purpose, which the tests of this module use.
+    #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the log does
     fn scope() -> TxScope {
-        TxScope::new_for_journal(OpId(1), ScopePurpose::Maintenance)
+        TxScope::new_for_log(OpId(1), ScopePurpose::Maintenance)
     }
 
+    /// Creates the inner file system for the tests.
     fn inner() -> CrashFs {
         CrashFs::new(
             CrashProfile::PosixWorstCase,
@@ -814,10 +872,12 @@ mod tests {
         .unwrap()
     }
 
+    /// Returns the path of the name below the root.
     fn at(name: &str) -> AbsPath {
         root().join_name(name).unwrap()
     }
 
+    /// Creates a rule for the call and the fault for the tests.
     fn rule(call: Call, fault: Fault) -> InjectRule {
         InjectRule {
             call: Some(call),
@@ -827,6 +887,7 @@ mod tests {
         }
     }
 
+    /// Creates a plan with the rules for the tests.
     fn plan(rules: Vec<InjectRule>) -> InjectPlan {
         InjectPlan {
             rules,
@@ -834,12 +895,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: every call has a distinct name.
     #[test]
     fn every_call_has_a_distinct_name() {
         let names: HashSet<&str> = Call::ALL.iter().map(|call| call.as_str()).collect();
         assert_eq!(names.len(), Call::ALL.len());
     }
 
+    /// Covers the case: linux error numbers are reported.
     #[cfg(target_os = "linux")]
     #[test]
     fn linux_error_numbers_are_reported() {
@@ -850,6 +913,7 @@ mod tests {
         assert_eq!(os_code(FsErrorKind::NotFound), None);
     }
 
+    /// Covers the case: macos error numbers differ from linux.
     #[cfg(target_os = "macos")]
     #[test]
     fn macos_error_numbers_differ_from_linux() {
@@ -859,6 +923,7 @@ mod tests {
         assert_eq!(os_code(FsErrorKind::NoSpace), Some(28));
     }
 
+    /// Covers the case: an error rule fails only the chosen occurrence.
     #[test]
     fn an_error_rule_fails_only_the_chosen_occurrence() {
         let fs = InjectFs::new(
@@ -882,6 +947,7 @@ mod tests {
         assert_eq!(injected[0].call, Call::CreateDir);
     }
 
+    /// Covers the case: a rule applies only below its path.
     #[test]
     fn a_rule_applies_only_below_its_path() {
         let mut limited = rule(
@@ -897,6 +963,7 @@ mod tests {
         assert_eq!(err.kind, FsErrorKind::Io);
     }
 
+    /// Covers the case: short writes are completed by write all.
     #[test]
     fn short_writes_are_completed_by_write_all() {
         let fs = InjectFs::new(
@@ -915,6 +982,7 @@ mod tests {
         assert_eq!(fs.injected().len(), 3);
     }
 
+    /// Covers the case: short reads return at most the limit.
     #[test]
     fn short_reads_return_at_most_the_limit() {
         let fs = InjectFs::new(
@@ -931,6 +999,7 @@ mod tests {
         assert!(reader.meta().is_ok());
     }
 
+    /// Covers the case: delays are passed to the sink.
     #[test]
     fn delays_are_passed_to_the_sink() {
         let seen = Arc::new(Mutex::new(Vec::new()));
@@ -947,6 +1016,7 @@ mod tests {
         assert_eq!(*seen.lock().unwrap(), [Duration::from_millis(5)]);
     }
 
+    /// Covers the case: random errors follow the probability and the kinds.
     #[test]
     fn random_errors_follow_the_probability_and_the_kinds() {
         let always = InjectPlan {
@@ -967,6 +1037,7 @@ mod tests {
         assert!(fs.injected().is_empty());
     }
 
+    /// Covers the case: a failed write reports the error through the io interface.
     #[test]
     fn a_failed_write_reports_the_error_through_the_io_interface() {
         let fs = InjectFs::new(

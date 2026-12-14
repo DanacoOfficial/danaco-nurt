@@ -6,7 +6,7 @@
 // Responsibility:   The `test.run` command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `test.run` command.
@@ -14,14 +14,14 @@
 use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, StageDescriptor,
     StageImpl, StageInput,
 };
 
 use super::args::{self, check_targets};
-use super::launch::{self, Prepared, Request, Shape};
+use super::launch::{self, Modes, Prepared, Request, Shape};
 use crate::test::Framework;
 
 /// Default time limit of a test run.
@@ -73,6 +73,33 @@ fn framework(args: &BoundArgs) -> Result<Option<Framework>> {
     }
 }
 
+/// Most repetitions of one call.
+const MAX_REPETITIONS: usize = 100;
+
+/// Number of repetitions: 1 to [`MAX_REPETITIONS`], and not with coverage.
+///
+/// # Errors
+///
+/// Fails with `E_INVALID_VALUE` outside that range and with
+/// `E_PARAM_CONFLICT` together with `coverage`.
+fn repetitions(args: &BoundArgs) -> Result<u32> {
+    let count = args::count(args, "repetitions", 1)?;
+    if !(1..=MAX_REPETITIONS).contains(&count) {
+        return Err(Error::new(
+            ErrorCode::InvalidValue,
+            format!("`repetitions` must be from 1 to {MAX_REPETITIONS}, not {count}"),
+        )
+        .with_fix("repetitions: 5"));
+    }
+    if count > 1 && args::flag(args, "coverage")? {
+        return Err(Error::new(
+            ErrorCode::ParamConflict,
+            "`repetitions` above 1 cannot be combined with `coverage`",
+        ));
+    }
+    Ok(u32::try_from(count).unwrap_or(1))
+}
+
 fn request(ctx: &ExecCtx, args: &BoundArgs) -> Result<Request> {
     let targets = args::list(args, "targets")?;
     check_targets(&targets)?;
@@ -91,6 +118,12 @@ fn request(ctx: &ExecCtx, args: &BoundArgs) -> Result<Request> {
         wait: args::duration(args, "wait")?,
         shape: shape(args, 0)?,
         retry_of: None,
+        modes: Modes {
+            affected: args::flag(args, "affected")?,
+            affected_since: args::text(args, "affected_since")?,
+            cache: args::flag(args, "cache")?,
+            repetitions: repetitions(args)?,
+        },
     })
 }
 
@@ -102,6 +135,7 @@ impl EffectStage for TestRun {
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
         let prepared = launch::prepare(request(ctx, args)?)?;
+        let prepared = launch::with_reuse(ctx, launch::with_selection(ctx, prepared)?)?;
         Ok(launch::preview(ctx, &prepared))
     }
 

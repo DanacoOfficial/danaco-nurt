@@ -6,7 +6,7 @@
 // Responsibility:   Changes and directories given to the report builder.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Changes and directories given to the report builder.
@@ -32,7 +32,7 @@ pub enum EntryKind {
 }
 
 impl From<FileKind> for EntryKind {
-    /// Maps the kind reported by the journal: devices, pipes and sockets
+    /// Maps the kind reported by the log: devices, pipes and sockets
     /// count as [`EntryKind::Other`].
     fn from(kind: FileKind) -> Self {
         match kind {
@@ -115,7 +115,7 @@ impl TargetChange {
     }
 
     /// A change with the facts reported by the executor: the kind of the
-    /// entry as recorded by the journal (inferred from the path when absent)
+    /// entry as recorded by the log (inferred from the path when absent)
     /// and whether the change replaced an existing entry.
     #[must_use]
     pub fn observed(change: Change, entry: Option<FileKind>, replaced_existing: bool) -> Self {

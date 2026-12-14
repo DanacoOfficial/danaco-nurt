@@ -6,7 +6,7 @@
 // Responsibility:   The operators of `test`, `[` and `[[`: file tests and comparisons.
 // Dependencies:     state, sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The operators of `test`, `[` and `[[`: file tests and comparisons.
@@ -97,6 +97,7 @@ pub(crate) fn parse_integer(text: &str) -> Option<i64> {
 mod tests {
     use super::{compare_numbers, file_compare, file_test, parse_integer};
 
+    /// Covers the case: tests files and directories.
     #[test]
     fn tests_files_and_directories() {
         let dir = tempfile::tempdir().unwrap();
@@ -113,6 +114,7 @@ mod tests {
         assert_eq!(file_test("-z", &file), None);
     }
 
+    /// Covers the case: compares files.
     #[test]
     fn compares_files() {
         let dir = tempfile::tempdir().unwrap();
@@ -124,6 +126,7 @@ mod tests {
         assert_eq!(file_compare("-ot", &a, "/nonexistent/path"), Some(false));
     }
 
+    /// Covers the case: compares and parses integers.
     #[test]
     fn compares_and_parses_integers() {
         assert_eq!(compare_numbers("-lt", 1, 2), Some(true));

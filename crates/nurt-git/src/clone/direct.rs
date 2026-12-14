@@ -6,14 +6,14 @@
 // Responsibility:   Transaction adapter that writes directly below a directory created by the same operation.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Transaction adapter that writes directly below a directory created by
 //! the same operation.
 //!
-//! The directory of a clone is declared to the journal as one `CreateTree`
-//! target, so the files below it are not journaled one by one. The checkout
+//! The directory of a clone is declared to the log as one `CreateTree`
+//! target, so the files below it are not recorded one by one. The checkout
 //! planner declares and changes every file through the transaction
 //! interface; this adapter accepts those calls and performs them on the file
 //! system, after checking that the path lies below the new directory.
@@ -25,7 +25,7 @@ use nurt_contracts::fs::{
     AbsPath, Durability, ExtendedMeta, FsError, FsErrorKind, FsResult, MetaTransferReport,
     WriteHandle,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, Mutation, MutationTx, OpHandle,
     OpId, OpKind, PreserveMode, Preserved, RollbackReason, RollbackReport, TargetAction,
     TargetIndex, TargetPath, TargetSpec,
@@ -238,7 +238,7 @@ impl MutationTx for DirectTx {
 
 /// Open file below the new directory, written in place.
 ///
-/// The file is not journaled, so a staged write needs no switch-in step and
+/// The file is not recorded, so a staged write needs no switch-in step and
 /// [`Mutation::CommitStaged`] leaves it as it is.
 struct DirectWriter {
     path: AbsPath,

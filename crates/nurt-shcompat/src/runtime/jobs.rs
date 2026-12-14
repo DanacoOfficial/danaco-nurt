@@ -6,7 +6,7 @@
 // Responsibility:   The table of jobs and the statuses of reaped processes.
 // Dependencies:     sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The table of jobs and the statuses of reaped processes.
@@ -49,6 +49,7 @@ pub(crate) struct Job {
 }
 
 impl Job {
+    /// Returns whether all processes of the job have finished.
     fn is_finished(&self) -> bool {
         self.pids.iter().all(|pid| self.statuses.contains_key(pid))
     }
@@ -273,6 +274,7 @@ mod tests {
     use super::{JobState, Jobs};
     use crate::runtime::sys::ChildState;
 
+    /// Covers the case: numbers jobs and finds them by specification.
     #[test]
     fn numbers_jobs_and_finds_them_by_specification() {
         let mut jobs = Jobs::new();
@@ -288,6 +290,7 @@ mod tests {
         assert_eq!(jobs.find_by_pid(201), Some(2));
     }
 
+    /// Covers the case: a job is done when every process ended.
     #[test]
     fn a_job_is_done_when_every_process_ended() {
         let mut jobs = Jobs::new();
@@ -300,6 +303,7 @@ mod tests {
         assert_eq!(jobs.live_count(), 0);
     }
 
+    /// Covers the case: stopped jobs resume and finished jobs are removed.
     #[test]
     fn stopped_jobs_resume_and_finished_jobs_are_removed() {
         let mut jobs = Jobs::new();

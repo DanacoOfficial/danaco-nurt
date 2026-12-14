@@ -6,7 +6,7 @@
 // Responsibility:   Single system calls that change names; each returns the Win32 code of a failure.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Single system calls that change names; each returns the Win32 code of a
@@ -49,10 +49,12 @@ const FILE_RENAME_FLAG_POSIX_SEMANTICS: u32 = 0x0000_0002;
 /// Size of a reparse buffer word.
 const WORD: usize = 4;
 
+/// Converts the result of a system call to a result with the error code.
 fn check(ok: bool) -> Result<(), u32> {
     if ok { Ok(()) } else { Err(last_error()) }
 }
 
+/// Opens the file for deletion.
 fn open_for_delete(path: &WidePath) -> Result<std::fs::File, u32> {
     match create_file(
         path,

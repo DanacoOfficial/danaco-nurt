@@ -6,7 +6,7 @@
 // Responsibility:   Response bodies: decompression, size limits, progress and cancellation.
 // Dependencies:     flate2, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Response bodies: decompression, size limits, progress and cancellation.
@@ -39,6 +39,7 @@ pub enum BodyEncoding {
 }
 
 impl BodyEncoding {
+    /// Reads the content coding from the header.
     pub(crate) fn from_header(value: Option<&str>) -> Self {
         let coding = value.unwrap_or_default().trim().to_ascii_lowercase();
         match coding.as_str() {
@@ -66,6 +67,7 @@ pub(crate) struct CancelWatch {
 }
 
 impl CancelWatch {
+    /// Starts the thread that watches the cancellation.
     pub(crate) fn start(agent: ureq::Agent, cancel: CancelToken) -> Self {
         let done = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&done);
@@ -85,6 +87,7 @@ impl CancelWatch {
 }
 
 impl Drop for CancelWatch {
+    /// Stops the watcher when it is dropped.
     fn drop(&mut self) {
         self.done.store(true, Ordering::Release);
         if let Some(handle) = self.handle.take() {
@@ -111,6 +114,7 @@ pub struct ResponseBody {
 }
 
 impl std::fmt::Debug for ResponseBody {
+    /// Writes the debug form of the response body to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ResponseBody")
             .field("url", &self.url)
@@ -128,6 +132,7 @@ pub(crate) struct BodySource {
 }
 
 impl ResponseBody {
+    /// Creates the stream of the response body.
     pub(crate) fn new(source: BodySource, ctx: &ExecCtx, url: String, progress_step: u64) -> Self {
         let reader: Box<dyn Read + Send> = match &source.encoding {
             BodyEncoding::Decompressed(coding) if coding == "deflate" => {
@@ -249,6 +254,7 @@ impl ResponseBody {
         }
     }
 
+    /// Emits the progress event of the download.
     fn emit_progress(&self) {
         self.ctx.emit(Event::Progress(Progress {
             command: self.ctx.frame().command.clone(),
@@ -260,6 +266,7 @@ impl ResponseBody {
         }));
     }
 
+    /// Builds the error for the failed read of the body.
     fn read_error(&self, error: &io::Error) -> Error {
         if let Some(reason) = self.ctx.cancel().reason() {
             return reason.to_error();
@@ -290,6 +297,7 @@ impl ResponseBody {
     }
 }
 
+/// Returns whether the error comes from decoding.
 fn is_decode(error: &Error) -> bool {
     error.code() == ErrorCode::Network && error.data().problem.as_deref() == Some("decode")
 }
@@ -326,6 +334,7 @@ mod tests {
 
     use super::*;
 
+    /// Decodes the compressed bytes to text.
     fn decoded(bytes: Vec<u8>) -> String {
         let mut text = String::new();
         deflate_decoder(io::Cursor::new(bytes))
@@ -334,6 +343,7 @@ mod tests {
         text
     }
 
+    /// Covers the case: deflate bodies are read with or without the zlib header.
     #[test]
     fn deflate_bodies_are_read_with_or_without_the_zlib_header() {
         let text = "a deflate body, a deflate body, a deflate body".repeat(8);
@@ -345,6 +355,7 @@ mod tests {
         assert_eq!(decoded(raw.finish().unwrap()), text);
     }
 
+    /// Covers the case: classifies content codings.
     #[test]
     fn classifies_content_codings() {
         assert_eq!(BodyEncoding::from_header(None), BodyEncoding::Identity);

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents copy.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # copy
@@ -46,9 +46,18 @@ a katalog nigdy nie jest kopiowany na plik.
 
 `on_conflict` rozstrzyga, co dzieje się z istniejącym plikiem lub dowiązaniem
 w miejscu docelowym: `overwrite` je zastępuje, `skip` je zachowuje i pomija
-źródło, `error` kończy się niepowodzeniem przed wprowadzeniem jakiejkolwiek
-zmiany. Dowiązanie symboliczne jest kopiowane jako dowiązanie o tym samym
+źródło, `error` (wartość domyślna, jak w `move` i `rename`) kończy się
+niepowodzeniem przed wprowadzeniem jakiejkolwiek zmiany. Dowiązanie symboliczne jest kopiowane jako dowiązanie o tym samym
 celu; jego cel nie jest kopiowany.
+
+Kosz przechowuje treść zastępowaną przez `overwrite` przez ograniczony czas;
+czas podaje `help undo`.
+
+Skopiowany plik ma bity uprawnień źródła, niezależnie od umask procesu: plik
+z trybem `0640` jest kopiowany z trybem `0640`. Źródło tylko do odczytu (tryb
+`0444`, jak obiekty katalogu `.git`) daje kopię tylko do odczytu: kopia jest
+zapisywana z bitem zapisu właściciela i przed włączeniem na miejsce dostaje tryb
+źródła.
 
 `preserve: true` zachowuje bity uprawnień katalogów, z tym że katalog, którego
 uprawnienia użytkownika nie obejmują odczytu, zapisu lub przeszukiwania, jest
@@ -78,7 +87,7 @@ niczego nie kopiuje i zgłasza `nothing_matched`.
 | `from` | `list<path>` | wymagany | Pliki i katalogi do skopiowania w postaci źródła. |
 | `to` | `path` | jeden z `destination` | Ścieżka docelowa; istniejący katalog otrzymuje kopię. |
 | `into` | `path` | jeden z `destination` | Katalog docelowy, tworzony, gdy brakuje. |
-| `on_conflict` | `enum(overwrite\|skip\|error)` | `overwrite` | Zachowanie, gdy plik docelowy istnieje. |
+| `on_conflict` | `enum(overwrite\|skip\|error)` | `error` | Zachowanie, gdy plik docelowy istnieje. |
 | `preserve` | `bool` | `true` | Zachowuje czasy, uprawnienia i atrybuty. |
 | `clone` | `enum(auto\|always\|never)` | `auto` | Używa klonów systemu plików, gdy są dostępne, zawsze lub nigdy. |
 

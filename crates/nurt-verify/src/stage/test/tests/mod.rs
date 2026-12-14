@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the test commands on recorded results.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the test commands on recorded results.
@@ -30,6 +30,10 @@ use super::show::TestShow;
 use super::support::{corpus, ctx, write};
 use crate::iface::{EntryKind, StoredEntry};
 use crate::store::DirStore;
+
+mod causes;
+mod reuse;
+mod selection;
 
 const SHAPE: Shape = Shape {
     failures: 10,
@@ -578,6 +582,12 @@ fn spec(run_id: &str, framework: &str, dir: &Path) -> RunSpec {
         fingerprint: Some("sha256:abc".to_owned()),
         only_ids: Vec::new(),
         shape: SHAPE,
+        packages: Vec::new(),
+        selection: None,
+        env: Vec::new(),
+        timeout: std::time::Duration::from_secs(60),
+        repetitions: 0,
+        rounds: Vec::new(),
     }
 }
 

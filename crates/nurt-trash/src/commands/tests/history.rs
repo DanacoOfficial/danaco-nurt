@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (history).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::error::ErrorCode;
@@ -86,7 +86,7 @@ fn details_of_an_unknown_operation_fail() {
         &[("id", Value::Int(9)), ("details", Value::Bool(true))],
     );
     let error = read(&History, &args, &ctx).unwrap_err();
-    assert_eq!(error.code, ErrorCode::JournalNoop);
+    assert_eq!(error.code, ErrorCode::LogNoop);
     let listed = read(&History, &call(NAME, &[("id", Value::Int(9))]), &ctx).unwrap();
     assert!(listed.is_empty());
 }

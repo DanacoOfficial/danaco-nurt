@@ -6,7 +6,7 @@
 // Responsibility:   Run decisions: missed and late runs, overlapping runs, run limits, expiry, pauses, restarts of the service and changed definitions.
 // Dependencies:     nurt_contracts, support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Run decisions: missed and late runs, overlapping runs, run limits, expiry,

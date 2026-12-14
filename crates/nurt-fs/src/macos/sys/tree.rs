@@ -6,7 +6,7 @@
 // Responsibility:   Bottom-up removal of directory trees.
 // Dependencies:     nurt_contracts, rustix
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Bottom-up removal of directory trees.
@@ -89,10 +89,12 @@ pub(super) fn remove_tree(path: &AbsPath, parallelism: usize) -> FsResult<Remove
     Ok(stats)
 }
 
+/// Returns the value of the mutex when it is not poisoned.
 fn take<T>(value: Mutex<T>) -> Option<T> {
     value.into_inner().ok()
 }
 
+/// Runs the removal work until the removal is stopped.
 fn work(shared: &Shared<'_>) {
     while !shared.stopped.load(Ordering::Acquire) {
         let index = shared.next.fetch_add(1, Ordering::AcqRel);
@@ -115,6 +117,7 @@ fn work(shared: &Shared<'_>) {
     }
 }
 
+/// Removes the entry of the parent directory.
 fn remove_entry(
     parent: BorrowedFd<'_>,
     parent_path: &Path,
@@ -136,6 +139,7 @@ fn remove_entry(
     Ok(file_stats(stat.st_size, stat.st_mode))
 }
 
+/// Removes the directory and its contents.
 fn remove_directory(
     parent: BorrowedFd<'_>,
     dir: OwnedFd,
@@ -162,6 +166,7 @@ fn replaced_by_non_directory(failure: &FsError) -> bool {
     )
 }
 
+/// Opens the directory with the name relative to the parent.
 fn open_dir<P: rustix::path::Arg + Copy>(
     parent: BorrowedFd<'_>,
     name: P,
@@ -172,6 +177,7 @@ fn open_dir<P: rustix::path::Arg + Copy>(
         .map_err(|errno| error(errno, path))
 }
 
+/// Lists the entries of the directory.
 fn list(dir: &OwnedFd, path: &Path) -> FsResult<Vec<Entry>> {
     let mut reader = Dir::read_from(dir).map_err(|errno| error(errno, path))?;
     let mut entries = Vec::new();
@@ -189,10 +195,12 @@ fn list(dir: &OwnedFd, path: &Path) -> FsResult<Vec<Entry>> {
     Ok(entries)
 }
 
+/// Returns the path of the child with the name.
 fn child_path(parent: &Path, name: &CStr) -> PathBuf {
     parent.join(OsStr::from_bytes(name.to_bytes()))
 }
 
+/// Returns the removal statistics of a file with the size and the mode.
 fn file_stats(size: i64, mode: u16) -> RemoveStats {
     let regular = file_kind(u32::from(mode)) == FileKind::File;
     RemoveStats {
@@ -206,12 +214,14 @@ fn file_stats(size: i64, mode: u16) -> RemoveStats {
     }
 }
 
+/// Adds the removed statistics to the total.
 fn add(total: &mut RemoveStats, removed: RemoveStats) {
     total.files += removed.files;
     total.directories += removed.directories;
     total.bytes += removed.bytes;
 }
 
+/// Builds the error for the error number and the path.
 fn error(errno: Errno, path: &Path) -> FsError {
     sys_error(errno, ErrnoContext::Plain, OP, path)
 }

@@ -6,7 +6,7 @@
 // Responsibility:   Reading and applying metadata.
 // Dependencies:     nurt_contracts, rustix, xattr
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading and applying metadata.
@@ -150,6 +150,7 @@ fn read_xattrs(path: &Path, follow: Follow) -> FsResult<Vec<Xattr>> {
     Ok(xattrs)
 }
 
+/// Returns whether the error means that extended attributes are not supported.
 fn xattrs_unsupported(error: &std::io::Error) -> bool {
     matches!(
         error.raw_os_error(),
@@ -218,6 +219,7 @@ pub(super) fn apply_extended(
     Ok(report.finish())
 }
 
+/// Applies the owner of the metadata to the descriptor.
 fn apply_account(fd: BorrowedFd<'_>, wanted: &FileMeta, current: &Stat, report: &mut Report) {
     let uid = wanted.uid.filter(|&uid| uid != current.st_uid);
     let gid = wanted.gid.filter(|&gid| gid != current.st_gid);
@@ -228,12 +230,14 @@ fn apply_account(fd: BorrowedFd<'_>, wanted: &FileMeta, current: &Stat, report: 
     }
 }
 
+/// Sets the mode of the descriptor.
 fn set_mode(fd: BorrowedFd<'_>, mode: u32) -> rustix::io::Result<()> {
     let raw =
         RawMode::try_from(mode & MODE_PERMISSION_BITS).map_err(|_| rustix::io::Errno::INVAL)?;
     retry(|| rustix::fs::fchmod(fd, Mode::from_raw_mode(raw)))
 }
 
+/// Applies the extended attributes to the file.
 fn apply_xattrs(file: &File, wanted: &[Xattr], report: &mut Report) {
     let Ok(present) = file.list_xattr() else {
         if !wanted.is_empty() {
@@ -257,10 +261,12 @@ fn apply_xattrs(file: &File, wanted: &[Xattr], report: &mut Report) {
     }
 }
 
+/// Returns the label of the extended attribute for the report.
 fn xattr_label(name: &OsStr) -> String {
     format!("{XATTR_PREFIX}{}", name.to_string_lossy())
 }
 
+/// Applies the access control list to the descriptor.
 fn apply_acl(fd: BorrowedFd<'_>, wanted: Option<&[u8]>, report: &mut Report) {
     let current = ffi::read_fd_acl(fd);
     if current.as_ref().is_ok_and(|acl| acl.as_deref() == wanted) {
@@ -287,6 +293,7 @@ fn timestamps(accessed_ns: Option<i64>, modified_ns: Option<i64>, current: &Stat
     }
 }
 
+/// Converts the nanoseconds into a time specification.
 fn timespec(nanos: i64) -> Timespec {
     let (seconds, fraction) = split_nanos(nanos);
     Timespec {
@@ -388,6 +395,7 @@ pub(super) fn apply_change_by_path(path: &Path, change: &MetaChange) -> FsResult
     Ok(())
 }
 
+/// Sets the mode of the path.
 fn set_mode_by_path(path: &Path, mode: u32) -> rustix::io::Result<()> {
     let raw =
         RawMode::try_from(mode & MODE_PERMISSION_BITS).map_err(|_| rustix::io::Errno::INVAL)?;
@@ -472,6 +480,7 @@ pub(super) fn apply_extended_by_path(
     Ok(report.finish())
 }
 
+/// Changes the extended attributes of the file.
 fn change_xattrs(file: &File, change: &MetaChange, path: &Path) -> FsResult<()> {
     let failed = |error: std::io::Error| io_error(&error, ErrnoContext::Plain, "set_meta", path);
     for name in &change.remove_xattrs {
@@ -488,18 +497,21 @@ fn change_xattrs(file: &File, change: &MetaChange, path: &Path) -> FsResult<()> 
 struct Report(Vec<String>);
 
 impl Report {
+    /// Records the label as failed when the transfer did not succeed.
     fn check(&mut self, label: &str, transferred: bool) {
         if !transferred {
             self.fail(label);
         }
     }
 
+    /// Records the label as not transferred once.
     fn fail(&mut self, label: &str) {
         if !self.0.iter().any(|known| known == label) {
             self.0.push(label.to_owned());
         }
     }
 
+    /// Builds the report of the transfer.
     fn finish(self) -> MetaTransferReport {
         MetaTransferReport {
             not_transferred: self.0,

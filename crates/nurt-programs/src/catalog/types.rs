@@ -6,7 +6,7 @@
 // Responsibility:   Types of a catalog after reading, limits of the format and the patterns of names and identifiers.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Types of a catalog after reading, limits of the format and the patterns
@@ -69,6 +69,7 @@ pub struct Limits {
 }
 
 impl Default for Limits {
+    /// Creates the default limits of the catalog.
     fn default() -> Self {
         Self {
             index_bytes: 32 * MIB,
@@ -110,6 +111,7 @@ pub struct Origin {
 }
 
 impl fmt::Display for Origin {
+    /// Writes the description of the value.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}:{} {}", self.file, self.line, self.pointer)
     }
@@ -452,6 +454,7 @@ pub fn is_valid_date(date: &str) -> bool {
     (1..=12).contains(&month) && (1..=31).contains(&day)
 }
 
+/// Reports whether the character is a lower case letter or a digit.
 fn is_lower_alphanumeric(c: char) -> bool {
     c.is_ascii_lowercase() || c.is_ascii_digit()
 }

@@ -6,7 +6,7 @@
 // Responsibility:   Calls of the Windows API: the only module with unsafe code.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Calls of the Windows API.

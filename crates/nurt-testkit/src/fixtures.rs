@@ -6,14 +6,14 @@
 // Responsibility:   Values used repeatedly by tests of effect stages.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values used repeatedly by tests of effect stages.
 
 use nurt_contracts::bound::{BoundDocument, BoundProgram};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{BeginRequest, Expect, OpKind, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{BeginRequest, Expect, OpKind, TargetAction, TargetPath, TargetSpec};
 
 /// Catalog revision recorded in documents built by [`empty_program`].
 pub const TEST_CATALOG_REV: &str = "test";
@@ -22,7 +22,7 @@ pub const TEST_CATALOG_REV: &str = "test";
 /// [`empty_program`].
 pub const TEST_CORRECTION_REV: &str = "test";
 
-/// Bound document without statements, for journal requests whose program
+/// Bound document without statements, for log requests whose program
 /// does not matter to the test.
 #[must_use]
 pub fn empty_program() -> BoundDocument {
@@ -46,6 +46,7 @@ pub fn empty_program() -> BoundDocument {
 /// assert_eq!(request.kind.command, "remove");
 /// assert!(request.counts_as_step);
 /// ```
+/// The example shows the use of `begin_request`.
 #[must_use]
 pub fn begin_request(command: &str) -> BeginRequest {
     BeginRequest {
@@ -62,13 +63,14 @@ pub fn begin_request(command: &str) -> BeginRequest {
 /// Declaration of a file system target without an expected state.
 ///
 /// ```
-/// use nurt_contracts::journal::{Expect, TargetAction};
+/// use nurt_contracts::log::{Expect, TargetAction};
 /// use nurt_testkit::fixtures::fs_target;
 /// use nurt_testkit::vfs::test_path;
 ///
 /// let spec = fs_target(&test_path("/data/a.txt").unwrap(), TargetAction::Delete);
 /// assert_eq!(spec.expect, Expect::Unchecked);
 /// ```
+/// The example shows the use of `fs_target`.
 #[must_use]
 pub fn fs_target(path: &AbsPath, action: TargetAction) -> TargetSpec {
     TargetSpec {

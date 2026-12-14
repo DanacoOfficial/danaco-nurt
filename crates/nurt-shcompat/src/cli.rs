@@ -6,7 +6,7 @@
 // Responsibility:   Reading of the command line of the shell into a request.
 // Dependencies:     dialect, request
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of the command line of the shell into a request.
@@ -175,6 +175,7 @@ fn set_named_option(options: &mut ShellOptions, name: &str, on: bool) -> bool {
 /// assert!(request.options.errexit);
 /// # Ok::<(), String>(())
 /// ```
+/// The example shows the use of `parse_command_line`.
 pub fn parse_command_line(
     dialect: Dialect,
     program: &str,

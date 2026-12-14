@@ -6,7 +6,7 @@
 // Responsibility:   Construction of the language errors raised by this crate.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Construction of the language errors raised by this crate.
@@ -52,6 +52,7 @@ pub(crate) fn type_error_with_hint(
     .with_actual(json!(found.type_name()))
 }
 
+/// Formats the list of type names for an error message.
 fn type_list(types: &[&str]) -> String {
     match types {
         [] => "a value".to_owned(),

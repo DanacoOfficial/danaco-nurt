@@ -6,7 +6,7 @@
 // Responsibility:   Staging of resolved conflicts together with the working tree files that hold them.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Staging of resolved conflicts together with the working tree files that
@@ -25,7 +25,7 @@ use bstr::{BString, ByteSlice};
 use gix::index::entry::Flags;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 
 use super::{Builder, ChangeKind, StagePlan, StagedPath, head_tree};
 use crate::diff::Reader;
@@ -65,6 +65,7 @@ pub(crate) enum FileEdit {
 }
 
 impl FileEdit {
+    /// Returns the target specification of the resolved change.
     fn target(&self) -> Result<TargetSpec> {
         match self {
             Self::Write { path, bytes } => LockedWrite::new(path.clone(), bytes.clone()).target(),
@@ -82,6 +83,7 @@ impl FileEdit {
         }
     }
 
+    /// Returns the mutation of the resolved change.
     fn mutation(&self) -> Mutation {
         match self {
             Self::Write { bytes, .. } => Mutation::WriteBytes(bytes.clone()),
@@ -90,6 +92,7 @@ impl FileEdit {
     }
 }
 
+/// Converts the path into an absolute path.
 fn absolute(path: &std::path::Path) -> Result<AbsPath> {
     AbsPath::new(path).map_err(|_| {
         Error::new(

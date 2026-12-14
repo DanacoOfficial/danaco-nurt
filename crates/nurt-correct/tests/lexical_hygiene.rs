@@ -6,7 +6,7 @@
 // Responsibility:   The sources and corpus of the lexical correction rules contain no internal identifiers, build paths, work markers or Polish text.
 // Dependencies:     regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The sources and corpus of the lexical correction rules contain no
@@ -58,7 +58,7 @@ fn checked_files() -> Vec<PathBuf> {
     files(&crate_root.join("src/normalize"), &mut out);
     files(&crate_root.join("src/lexical"), &mut out);
     files(
-        &repository_root().join("tests/d1/correction/lexical"),
+        &repository_root().join("tests/language/correction/lexical"),
         &mut out,
     );
     let tests = fs::read_dir(crate_root.join("tests"))

@@ -4,17 +4,33 @@
 #
 # Module:           packaging/ci/release.yml
 # Responsibility:   Configuration or workflow definition of packaging/ci/release.yml.
-# Dependencies:     none
+# Dependencies:     tools/release/build-release.sh, packaging/release/pack.py, CHANGELOG.md
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-05
+# Version:          0.1.10, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-name: Publish packages
 
-# Publishes the packages of a release whose archives are attached to the
-# GitHub release v<version>. The workflow signs the checksums and the apt
-# repository, updates the package managers and installs the published
-# packages on clean systems.
+name: Build the release
+
+# Builds, signs and uploads the release v<version> as a draft GitHub Release. Every
+# build runs on GitHub runners; nothing is built on the server of the project.
+#
+#   verify   the tag v<version> exists, its commit has the commit status
+#            nurt/release-check with the state success (the workflow
+#            release-check.yml) and CHANGELOG.md has the section of the version
+#   build    the Linux targets (x86_64 and aarch64, glibc and musl) and the Windows
+#            targets (x86_64 and aarch64 MSVC) with tools/release/build-release.sh,
+#            nurt.exe and the setup wizards signed with Authenticode
+#   macos    the archives of the two macOS targets on the Apple silicon runner
+#   publish  checksums.txt of every archive, its signature checksums.txt.asc made
+#            with the release key, and the draft GitHub Release with every file
+#
+# The keys live in the secrets of the environment release, which only the tags v*
+# may use: NURT_CODESIGN_P12 (the PKCS#12 file in base64), NURT_CODESIGN_PASSWORD
+# and NURT_RELEASE_GPG_KEY (the armored secret release key). A key is written to the
+# temporary directory of the runner for the step that uses it and removed after it.
+# The release command (tools/release/release.sh) publishes the draft, so that the
+# event release: published starts the workflows that publish the packages.
 
 on:
   workflow_dispatch:
@@ -28,69 +44,106 @@ permissions:
   contents: read
 
 concurrency:
-  group: publish-${{ inputs.version }}
+  group: release-${{ inputs.version }}
   cancel-in-progress: false
 
+env:
+  VERSION: ${{ inputs.version }}
+  CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: "10"
+  RUSTUP_MAX_RETRIES: "10"
+  RELEASE_KEY_ID: F6F1FF0DA87FDE26E4537B50C54ED0C4ED9C0643
+
 jobs:
-  musl:
-    name: Build the musl archive
-    # Builds nurt-<version>-x86_64-unknown-linux-musl.tar.gz and the archive of
-    # the static library nurt-lib-<version>-x86_64-unknown-linux-musl.tar.gz from
-    # the tag v<version>. The C compiler of the target is "zig cc", started through
-    # packaging/release/zig-cc-musl.sh; the linker stays the default cc.
+  verify:
+    name: Verify the tag and the release check
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    env:
-      MUSL_TARGET: x86_64-unknown-linux-musl
-      ZIG_VERSION: 0.16.0
+    timeout-minutes: 10
     steps:
       - name: Validate the release version
-        env:
-          VERSION: ${{ inputs.version }}
         run: |
-          case "$VERSION" in
-            '' | *[!0-9A-Za-z.-]*) echo "invalid version: $VERSION" >&2; exit 1 ;;
-          esac
+          printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "invalid version: $VERSION" >&2; exit 1; }
+          [ "$GITHUB_REF" = "refs/tags/v$VERSION" ] || { echo "the workflow runs on the tag v$VERSION, not on $GITHUB_REF" >&2; exit 1; }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: v${{ inputs.version }}
+          persist-credentials: false
+      - name: Check the changelog and the status nurt/release-check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          grep -q "^## \[$VERSION\] - " CHANGELOG.md || { echo "CHANGELOG.md has no section $VERSION" >&2; exit 1; }
+          sha="$(git rev-parse HEAD)"
+          state="$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/status" \
+            --jq '[.statuses[] | select(.context == "nurt/release-check")] | first | .state // "missing"')"
+          [ "$state" = success ] || { echo "the commit $sha has the status nurt/release-check $state, not success" >&2; exit 1; }
+
+  build:
+    name: Build the Linux and Windows archives
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    environment: release
+    env:
+      NURT_MIN_FREE_GIB: "12"
+      NURT_TARGET_LIMIT_GIB: "60"
+      ZIG_VERSION: 0.16.0
+      ZIG_SHA256: 70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00
+      CARGO_XWIN_VERSION: 0.23.1
+    steps:
+      - name: Free the disk of the runner
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: v${{ inputs.version }}
           fetch-depth: 0
-      - name: Install the toolchain and the musl target
+          persist-credentials: false
+      - name: Install the toolchain and the targets
         run: |
           rustup toolchain install
-          rustup target add "$MUSL_TARGET"
-      - name: Install zig
+          rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-gnu aarch64-unknown-linux-musl \
+            x86_64-pc-windows-msvc aarch64-pc-windows-msvc
+          rustup show active-toolchain
+      - name: Install zig, cargo-xwin, osslsigncode and the LLVM tools
         run: |
-          python3 -m pip install --user "ziglang==$ZIG_VERSION"
-          zig_dir="$(python3 -I -c 'import os, ziglang; print(os.path.dirname(ziglang.__file__))')"
-          echo "ZIG=$zig_dir/zig" >> "$GITHUB_ENV"
-      - name: Build the executable and the static library
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends osslsigncode pkg-config
+          llvm_bin="$(dirname "$(readlink -f /usr/bin/clang)")"
+          echo "$llvm_bin" >> "$GITHUB_PATH"
+          archive="$RUNNER_TEMP/zig.tar.xz"
+          curl -fsSL --retry 5 -o "$archive" "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  $archive" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/zig"
+          tar -xJf "$archive" -C "$RUNNER_TEMP/zig" --strip-components=1
+          rm -f "$archive"
+          echo "$RUNNER_TEMP/zig" >> "$GITHUB_PATH"
+          cargo install cargo-xwin --version "$CARGO_XWIN_VERSION" --locked
+      - name: Write the Authenticode key
         env:
-          CC_x86_64_unknown_linux_musl: ${{ github.workspace }}/packaging/release/zig-cc-musl.sh
-          CFLAGS_x86_64_unknown_linux_musl: -fno-sanitize=undefined
-        run: cargo build --release --locked --target "$MUSL_TARGET" -p nurt-cli -p nurt-ffi
-      - name: Generate the completions and the documentation site
+          NURT_CODESIGN_P12: ${{ secrets.NURT_CODESIGN_P12 }}
+          NURT_CODESIGN_PASSWORD: ${{ secrets.NURT_CODESIGN_PASSWORD }}
         run: |
-          cargo run --release --locked -p nurt-docgen -- completions --root . --out work/completions
-          cargo run --release --locked -p nurt-docgen -- site --root . --out work/site --version "${{ inputs.version }}"
-      - name: Pack the archives
+          umask 077
+          mkdir -p "$RUNNER_TEMP/signing"
+          printf '%s' "$NURT_CODESIGN_P12" | base64 --decode > "$RUNNER_TEMP/signing/codesign.p12"
+          printf '%s' "$NURT_CODESIGN_PASSWORD" > "$RUNNER_TEMP/signing/codesign-pass.txt"
+          [ -s "$RUNNER_TEMP/signing/codesign.p12" ] && [ -s "$RUNNER_TEMP/signing/codesign-pass.txt" ] \
+            || { echo "the secrets NURT_CODESIGN_P12 and NURT_CODESIGN_PASSWORD of the environment release are empty" >&2; exit 1; }
+      - name: Build, sign and pack the six targets
         run: |
-          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
-          export SOURCE_DATE_EPOCH
-          python3 -I packaging/release/pack.py --root . --version "${{ inputs.version }}" \
-            --target "$MUSL_TARGET" --binary "target/$MUSL_TARGET/release/nurt" \
-            --library "target/$MUSL_TARGET/release/libnurt_ffi.a" \
-            --completions work/completions --site work/site --output archives
-      - name: Check the dependencies of the executable
-        run: |
-          mkdir -p checked
-          tar -xzf "archives/nurt-${{ inputs.version }}-$MUSL_TARGET.tar.gz" -C checked --strip-components=1
-          bash tools/ci/check-dependencies.sh checked/nurt
+          bash tools/release/build-release.sh "$VERSION" "$RUNNER_TEMP/out" \
+            --codesign "$RUNNER_TEMP/signing/codesign.p12" "$RUNNER_TEMP/signing/codesign-pass.txt" --keep-output
+      - name: Remove the Authenticode key
+        if: ${{ always() }}
+        run: rm -rf "$RUNNER_TEMP/signing"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: musl-archive
-          path: archives
+          name: release-linux-windows
+          path: ${{ runner.temp }}/out
           retention-days: 7
+          if-no-files-found: error
 
   macos:
     name: Build the macOS archives (${{ matrix.target }})
@@ -98,7 +151,7 @@ jobs:
     # library nurt-lib-<version>-<target>.tar.gz of a macOS target from the tag
     # v<version>. Both targets are built on the Apple silicon runner; the
     # library is libnurt.1.dylib with the install name @rpath/libnurt.1.dylib.
-    # The job "prepare" adds the archives to the release and to checksums.txt.
+    needs: verify
     runs-on: macos-latest
     timeout-minutes: 45
     strategy:
@@ -112,30 +165,26 @@ jobs:
     env:
       MACOS_TARGET: ${{ matrix.target }}
     steps:
-      - name: Validate the release version
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          case "$VERSION" in
-            '' | *[!0-9A-Za-z.-]*) echo "invalid version: $VERSION" >&2; exit 1 ;;
-          esac
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: v${{ inputs.version }}
           fetch-depth: 0
+          persist-credentials: false
       - name: Install the toolchain and the macOS target
         run: |
           rustup toolchain install
           rustup target add "$MACOS_TARGET"
       - name: Build the executable and the shared library
-        run: cargo build --release --locked --target "$MACOS_TARGET" -p nurt-cli -p nurt-ffi
+        run: |
+          cargo build --release --locked --target "$MACOS_TARGET" -p nurt-cli
+          cargo build --profile library --locked --target "$MACOS_TARGET" -p nurt-ffi
       - name: Generate the manual pages, the completions and the documentation site
         run: |
           SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
           date_text="$(python3 -I -c 'import sys, time; print(time.strftime("%Y-%m-%d", time.gmtime(int(sys.argv[1]))))' "$SOURCE_DATE_EPOCH")"
-          cargo run --release --locked -p nurt-docgen -- man --root . --out work/man --date "$date_text" --version "${{ inputs.version }}"
+          cargo run --release --locked -p nurt-docgen -- man --root . --out work/man --date "$date_text" --version "$VERSION"
           cargo run --release --locked -p nurt-docgen -- completions --root . --out work/completions
-          cargo run --release --locked -p nurt-docgen -- site --root . --out work/site --version "${{ inputs.version }}"
+          cargo run --release --locked -p nurt-docgen -- site --root . --out work/site --version "$VERSION"
       - name: Set the install name of the shared library
         # The build script of nurt-ffi gives the library the install name
         # @rpath/libnurt_ffi.dylib, the name of the build. The copy gets the
@@ -143,22 +192,22 @@ jobs:
         # changing the name invalidates the signature, so the copy is signed again.
         run: |
           mkdir -p work/lib
-          cp "target/$MACOS_TARGET/release/libnurt_ffi.dylib" work/lib/libnurt_ffi.dylib
+          cp "target/$MACOS_TARGET/library/libnurt_ffi.dylib" work/lib/libnurt_ffi.dylib
           install_name_tool -id @rpath/libnurt.1.dylib work/lib/libnurt_ffi.dylib
           codesign --force --sign - work/lib/libnurt_ffi.dylib
       - name: Pack the archives
         run: |
           SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
           export SOURCE_DATE_EPOCH
-          python3 -I packaging/release/pack.py --root . --version "${{ inputs.version }}" \
+          python3 -I packaging/release/pack.py --root . --version "$VERSION" \
             --target "$MACOS_TARGET" --binary "target/$MACOS_TARGET/release/nurt" \
             --library work/lib/libnurt_ffi.dylib \
             --man work/man --completions work/completions --site work/site --output archives
       - name: Check the archives
         run: |
           mkdir -p checked checked-lib
-          tar -xzf "archives/nurt-${{ inputs.version }}-$MACOS_TARGET.tar.gz" -C checked --strip-components=1
-          tar -xzf "archives/nurt-lib-${{ inputs.version }}-$MACOS_TARGET.tar.gz" -C checked-lib --strip-components=1
+          tar -xzf "archives/nurt-$VERSION-$MACOS_TARGET.tar.gz" -C checked --strip-components=1
+          tar -xzf "archives/nurt-lib-$VERSION-$MACOS_TARGET.tar.gz" -C checked-lib --strip-components=1
           lipo -archs checked/nurt | grep -qx "${{ matrix.arch }}"
           lipo -archs checked-lib/libnurt.1.dylib | grep -qx "${{ matrix.arch }}"
           otool -D checked-lib/libnurt.1.dylib | grep -qx "@rpath/libnurt.1.dylib"
@@ -170,275 +219,83 @@ jobs:
           name: macos-archive-${{ matrix.target }}
           path: archives
           retention-days: 7
+          if-no-files-found: error
 
-  prepare:
-    name: Render and sign
-    # Uploads the rendered files to the release; the other jobs publish with
-    # their own credentials.
-    needs: macos
-    permissions:
-      contents: write
+  publish:
+    name: Sign the checksums and upload the draft release
+    needs: [build, macos]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: release
+    permissions:
+      contents: write
     steps:
-      - name: Validate the release version
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          case "$VERSION" in
-            '' | *[!0-9A-Za-z.-]*) echo "invalid version: $VERSION" >&2; exit 1 ;;
-          esac
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
-      - name: Take the build time from the release tag
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          epoch=$(git log -1 --format=%ct "refs/tags/v${VERSION}")
-          echo "SOURCE_DATE_EPOCH=$epoch" >> "$GITHUB_ENV"
-      - name: Download the release archives
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir archives
-          gh release download "v${{ inputs.version }}" --repo "$GITHUB_REPOSITORY" --dir archives \
-            --pattern 'nurt-*.tar.gz' --pattern 'nurt-*.zip' --pattern checksums.txt
-          (cd archives && sha256sum --check --strict checksums.txt)
+          ref: v${{ inputs.version }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-linux-windows
+          path: ${{ runner.temp }}/out
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: macos-archive-*
+          path: ${{ runner.temp }}/macos
           merge-multiple: true
-          path: macos
-      - name: Add the macOS archives to the checksums
-        # A listing of an archive that the release already carries is replaced.
+      - name: Add the macOS archives to checksums.txt
         run: |
-          version="${{ inputs.version }}"
-          cd archives
-          cp checksums.txt checksums.next
-          for target in aarch64-apple-darwin x86_64-apple-darwin; do
-            for name in "nurt-${version}-${target}.tar.gz" "nurt-lib-${version}-${target}.tar.gz"; do
-              [ -f "../macos/$name" ] || { echo "missing macOS archive $name" >&2; exit 1; }
-              cp "../macos/$name" "$name"
-              awk -v name="$name" '$2 != name' checksums.next > checksums.filtered
-              mv checksums.filtered checksums.next
-              sha256sum "$name" >> checksums.next
-            done
+          out="$RUNNER_TEMP/out"
+          for archive in "$RUNNER_TEMP"/macos/nurt-*.tar.gz; do
+            name="$(basename "$archive")"
+            cp -- "$archive" "$out/$name"
+            grep -v -F " $name" "$out/checksums.txt" > "$out/checksums.new" || true
+            mv "$out/checksums.new" "$out/checksums.txt"
+            (cd "$out" && sha256sum -- "$name" >> checksums.txt)
           done
-          LC_ALL=C sort -k2 checksums.next > checksums.txt
-          rm checksums.next
+          cd "$out"
+          sort -k 2 checksums.txt -o checksums.txt
           sha256sum --check --strict checksums.txt
-      - name: Check the dependencies of the Linux binaries
-        run: |
-          version="${{ inputs.version }}"
-          for triple in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
-            mkdir -p "checked/$triple"
-            tar -xzf "archives/nurt-${version}-${triple}.tar.gz" -C "checked/$triple" --strip-components=1
-            tar -xzf "archives/nurt-lib-${version}-${triple}.tar.gz" -C "checked/$triple" --strip-components=1
-            bash tools/ci/check-dependencies.sh "checked/$triple/nurt" "checked/$triple/libnurt.so.1"
-          done
-          for archive in archives/nurt-"${version}"-*-unknown-linux-musl.tar.gz; do
-            [ -e "$archive" ] || continue
-            mkdir -p checked/musl
-            tar -xzf "$archive" -C checked/musl --strip-components=1
-            bash tools/ci/check-dependencies.sh checked/musl/nurt
-            rm -rf checked/musl
-          done
-      - name: Import the signing key
+          count="$(wc -l < checksums.txt)"
+          echo "checksums.txt lists $count files"
+      - name: Sign checksums.txt with the release key
         env:
-          SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          NURT_RELEASE_GPG_KEY: ${{ secrets.NURT_RELEASE_GPG_KEY }}
         run: |
+          umask 077
           export GNUPGHOME="$RUNNER_TEMP/gnupg"
-          mkdir -m 700 "$GNUPGHOME"
-          printf '%s' "$SIGNING_KEY" | gpg --batch --quiet --import
-          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
-          echo "SIGNING_KEY_ID=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^fpr:/ { print $10; exit }')" >> "$GITHUB_ENV"
-      - name: Sign the checksums
+          mkdir -p "$GNUPGHOME"
+          trap 'gpgconf --kill gpg-agent || true; rm -rf "$GNUPGHOME"' EXIT
+          [ -n "$NURT_RELEASE_GPG_KEY" ] || { echo "the secret NURT_RELEASE_GPG_KEY of the environment release is empty" >&2; exit 1; }
+          printf '%s\n' "$NURT_RELEASE_GPG_KEY" | gpg --batch --quiet --import
+          out="$RUNNER_TEMP/out"
+          rm -f "$out/checksums.txt.asc"
+          gpg --batch --yes --armor --detach-sign -u "$RELEASE_KEY_ID" --output "$out/checksums.txt.asc" "$out/checksums.txt"
+          gpg --batch --verify "$out/checksums.txt.asc" "$out/checksums.txt"
+      - name: Verify the signature with the public key of the repository
         run: |
-          gpg --batch --yes --local-user "$SIGNING_KEY_ID" --armor --detach-sign \
-            --output archives/checksums.txt.asc archives/checksums.txt
-      - name: Build the Debian packages
-        run: |
-          sh packaging/deb/build-deb.sh --artifact "archives/nurt-${{ inputs.version }}-x86_64-unknown-linux-gnu.tar.gz" \
-            --lib-artifact "archives/nurt-lib-${{ inputs.version }}-x86_64-unknown-linux-gnu.tar.gz" \
-            --version "${{ inputs.version }}" --arch amd64 --output debs
-          sh packaging/deb/build-deb.sh --artifact "archives/nurt-${{ inputs.version }}-aarch64-unknown-linux-gnu.tar.gz" \
-            --lib-artifact "archives/nurt-lib-${{ inputs.version }}-aarch64-unknown-linux-gnu.tar.gz" \
-            --version "${{ inputs.version }}" --arch arm64 --output debs
-      - name: Generate the signed apt repository
-        run: |
-          python3 -I packaging/apt-repo/mkrepo.py --packages debs --output apt --suite stable \
-            --sign-key "$SIGNING_KEY_ID"
-      - name: Render the manifests
-        run: |
-          python3 -I packaging/release/render.py --checksums archives/checksums.txt \
-            --output rendered --version "${{ inputs.version }}"
-      - name: Attach the signature and the packages to the release
+          export GNUPGHOME="$RUNNER_TEMP/gnupg-public"
+          mkdir -p "$GNUPGHOME"
+          chmod 700 "$GNUPGHOME"
+          gpg --batch --quiet --import packaging/release/danaco-nurt.asc
+          gpg --batch --verify "$RUNNER_TEMP/out/checksums.txt.asc" "$RUNNER_TEMP/out/checksums.txt"
+          rm -rf "$GNUPGHOME"
+      - name: Upload the draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "v${{ inputs.version }}" --repo "$GITHUB_REPOSITORY" --clobber \
-            archives/checksums.txt archives/checksums.txt.asc archives/nurt-*-apple-darwin.tar.gz debs/*.deb
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: publication
-          path: |
-            apt
-            rendered
-          retention-days: 14
-
-  apt:
-    name: apt repository
-    needs: prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: release
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: publication
-          path: publication
-      - name: Upload the repository
-        env:
-          DEPLOY_KEY: ${{ secrets.APT_DEPLOY_KEY }}
-          DEPLOY_TARGET: ${{ secrets.APT_DEPLOY_TARGET }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.APT_DEPLOY_KNOWN_HOSTS }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          rsync -rt --delete-after --filter="P /pool/" -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
-            publication/apt/ "$DEPLOY_TARGET"
-
-  homebrew:
-    name: Homebrew tap
-    needs: prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: release
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: publication
-          path: publication
-      - name: Update the formula in the tap
-        env:
-          GH_TOKEN: ${{ secrets.TAP_PUSH_TOKEN }}
-        run: |
-          git clone "https://x-access-token:${GH_TOKEN}@github.com/DanacoOfficial/homebrew-tap.git" tap
-          install -D publication/rendered/homebrew/nurt.rb tap/Formula/nurt.rb
-          cd tap
-          git config user.name "Danaco Official"
-          git config user.email "support@danaco-group.pl"
-          git add Formula/nurt.rb
-          git diff --cached --quiet && { echo "nothing to commit"; exit 0; }
-          git commit -m "nurt ${{ inputs.version }}"
-          git push origin HEAD:main
-
-  scoop:
-    name: Scoop bucket
-    needs: prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: release
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: publication
-          path: publication
-      - name: Update the manifest in the bucket
-        env:
-          GH_TOKEN: ${{ secrets.TAP_PUSH_TOKEN }}
-        run: |
-          git clone "https://x-access-token:${GH_TOKEN}@github.com/DanacoOfficial/scoop-bucket.git" bucket
-          install -D publication/rendered/scoop/nurt.json bucket/bucket/nurt.json
-          cd bucket
-          git config user.name "Danaco Official"
-          git config user.email "support@danaco-group.pl"
-          git add bucket/nurt.json
-          git diff --cached --quiet && { echo "nothing to commit"; exit 0; }
-          git commit -m "nurt ${{ inputs.version }}"
-          git push origin HEAD:main
-
-  winget:
-    name: winget
-    needs: prepare
-    runs-on: windows-latest
-    timeout-minutes: 15
-    environment: release
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: publication
-          path: publication
-      - name: Submit the manifests
-        shell: pwsh
-        env:
-          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_PUBLISH_TOKEN }}
-        run: |
-          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
-          ./wingetcreate.exe submit --no-open "publication/rendered/winget/manifests/d/Danaco/Nurt/${{ inputs.version }}"
-
-  chocolatey:
-    name: Chocolatey
-    needs: prepare
-    runs-on: windows-latest
-    timeout-minutes: 15
-    environment: release
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: publication
-          path: publication
-      - name: Pack and push
-        shell: pwsh
-        env:
-          CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
-        run: |
-          Push-Location publication/rendered/chocolatey
-          choco pack nurt.nuspec
-          choco push (Get-ChildItem nurt.*.nupkg).FullName --source https://push.chocolatey.org/ --api-key $env:CHOCOLATEY_API_KEY
-          Pop-Location
-
-  verify:
-    name: Verify ${{ matrix.name }}
-    needs: [apt, homebrew, scoop]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: install.sh
-            runner: ubuntu-latest
-            run: |
-              curl -fsSL https://nurt.danaco-group.pl/install.sh | NURT_VERSION="${{ inputs.version }}" NURT_INSTALL_DIR="$RUNNER_TEMP/bin" sh
-              "$RUNNER_TEMP/bin/nurt" version | head -n 1 | grep -q '^nurt [0-9]'
-          - name: Homebrew
-            runner: macos-latest
-            run: |
-              brew install DanacoOfficial/tap/nurt
-              brew test nurt
-          - name: apt on Debian
-            runner: ubuntu-latest
-            run: |
-              docker run --rm debian:stable sh -c '
-                set -eu
-                apt-get update -qq
-                apt-get install -y -qq ca-certificates curl
-                install -d /etc/apt/keyrings
-                curl -fsSL https://nurt.danaco-group.pl/danaco-nurt.asc -o /etc/apt/keyrings/danaco-nurt.asc
-                curl -fsSL https://raw.githubusercontent.com/DanacoOfficial/danaco-nurt/v${{ inputs.version }}/packaging/apt-repo/nurt.sources \
-                  -o /etc/apt/sources.list.d/nurt.sources
-                apt-get update -qq
-                apt-get install -y -qq nurt
-                nurt version | head -n 1 | grep -q "^nurt [0-9]"
-              '
-    steps:
-      - name: Install and run
-        run: ${{ matrix.run }}
+          out="$RUNNER_TEMP/out"
+          notes="$RUNNER_TEMP/notes.md"
+          heading="$(printf '## [%s]' "$VERSION")"
+          awk -v heading="$heading" 'index($0, heading) == 1 { found = 1; next } found && /^## \[/ { exit } found { print }' CHANGELOG.md > "$notes"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" --clobber "$out"/nurt-* "$out/checksums.txt" "$out/checksums.txt.asc"
+            gh release edit "v$VERSION" --notes-file "$notes"
+          else
+            gh release create "v$VERSION" --draft --verify-tag --title "v$VERSION" --notes-file "$notes" \
+              "$out"/nurt-* "$out/checksums.txt" "$out/checksums.txt.asc"
+          fi
+          gh release view "v$VERSION" --json isDraft,assets --jq '"draft: \(.isDraft), files: \(.assets | length)"'
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

@@ -11,7 +11,7 @@ commands: [read, info, write, replace, edit, set, history, undo]
 <!-- Responsibility:   Guide: several agents or sessions changing the same files without overwriting each other. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # wielu agentów {#multi-agent}
@@ -28,7 +28,7 @@ info "/srv/app/config.toml"
 
 Parametr `if_match` czyni sprawdzenie jawnym: zmiana jest stosowana tylko wtedy, gdy plik ma podany `etag`. Przyjmują go `write`, `replace`, `insert`, `edit`, `set` i `patch`. Bez `if_match` sprawdzenie używa stanu, który odczytało to samo wywołanie.
 
-`if_match` przyjmuje `etag` dokładnie w postaci, w jakiej zwracają go `info`, `lines`, `read` i raporty: `<rozmiar>-<modyfikacja>-<wolumin>-<id niskie>-<id wysokie>` szesnastkowo, z dopiskiem `-sha256:<hex>`, gdy rekord zawiera skrót zawartości. Przyjmowany jest także sam skrót zawartości, `sha256:<hex>`.
+`if_match` przyjmuje `etag` dokładnie w postaci, w jakiej zwracają go `info`, `lines`, `read` i raporty: `<rozmiar>-<modyfikacja>-<wolumin>-<id niskie>-<id wysokie>` szesnastkowo, z dopiskiem `-sha256:<hex>`, gdy rekord zawiera skrót zawartości. Przyjmowany jest także sam skrót zawartości, `sha256:<hex>`, oraz jego pierwsze cyfry, co najmniej 8, z `sha256:` albo bez, tak jak raporty pokazują skrót (`4fdbc441`).
 
 ```nurt
 write "/srv/app/config.toml" "mode = 1\n" mode: overwrite if_match: "4b-18edd1e4af13e777-905-5e06f99-0"
@@ -46,9 +46,9 @@ Odczyt następujący po `E_STALE` zwraca bieżącą zawartość. `read` z parame
 read "/srv/app/config.toml" unchanged_since: "a41f9c"
 ```
 
-## Sesje i kosz {#sessions-and-the-journal}
+## Sesje i dziennik {#sessions-and-the-log}
 
-Parametr wywołania `session` nazywa sesję wywołania. Kosz rejestruje sesję każdej operacji, a `history` wyświetla operacje wszystkich sesji; `undo` cofa wyłącznie operacje bieżącej sesji, chyba że podano `all_sessions: true`. Cofnięcie operacji, której pliki zostały zmienione przez inną sesję, zgłasza konflikt zamiast odrzucać cudzą zmianę; zob. przewodnik `trash-undo`.
+Parametr wywołania `session` nazywa sesję wywołania. Dziennik rejestruje sesję każdej operacji, a `history` wyświetla operacje wszystkich sesji; `undo` cofa wyłącznie operacje bieżącej sesji, chyba że podano `all_sessions: true`. Cofnięcie operacji, której pliki zostały zmienione przez inną sesję, zgłasza konflikt zamiast odrzucać cudzą zmianę; zob. przewodnik `trash-undo`.
 
 ```nurt
 history limit: 20

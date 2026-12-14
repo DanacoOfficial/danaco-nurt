@@ -48,6 +48,8 @@ gix-ref = { workspace = true }
 gix-revision = { workspace = true }
 gix-worktree = { workspace = true }
 bstr = { workspace = true }
+crc32fast = { workspace = true }
+flate2 = { workspace = true }
 regex = { workspace = true }
 sha1 = { workspace = true }
 sha2 = { workspace = true }

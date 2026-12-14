@@ -6,7 +6,7 @@
 // Responsibility:   Literal matching that tolerates white space differences.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Literal matching that tolerates white space differences.
@@ -107,6 +107,7 @@ impl Whitespace {
 }
 
 impl fmt::Display for Whitespace {
+    /// Writes the name of the white space setting.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -151,6 +152,7 @@ impl Tolerance {
 }
 
 impl fmt::Display for Tolerance {
+    /// Writes the name of the tolerance level.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -301,6 +303,7 @@ impl MatchError {
 }
 
 impl fmt::Display for MatchError {
+    /// Writes the message of the error with the way to correct it.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyPattern => f.write_str("the pattern is empty; give the text to replace"),
@@ -337,6 +340,7 @@ impl fmt::Display for MatchError {
 
 impl Error for MatchError {}
 
+/// Returns the count as words: `0 times`, `once` or `N times`.
 fn times(count: usize) -> String {
     match count {
         0 => "0 times".to_owned(),
@@ -370,6 +374,8 @@ fn times(count: usize) -> String {
 /// assert_eq!(found[0].tolerance, Tolerance::Indent);
 /// # Ok::<(), nurt_text::fuzzy_match::MatchError>(())
 /// ```
+///
+/// The example finds a tab-indented line of a CRLF text with a pattern indented by spaces.
 pub fn find(text: &str, pattern: &str, options: &MatchOptions) -> Result<Vec<Match>, MatchError> {
     if pattern.is_empty() {
         return Err(MatchError::EmptyPattern);
@@ -398,6 +404,14 @@ struct Found {
     whole_lines: bool,
 }
 
+/// Returns the spans of the pattern found at one tolerance level.
+///
+/// The white space level falls back to token matching across lines when no
+/// window of whole lines matches.
+///
+/// # Errors
+///
+/// Returns [`MatchError::PatternTooLarge`] when the pattern cannot be compiled.
 fn level_spans(
     text: &str,
     lines: &LineIndex,
@@ -426,6 +440,7 @@ fn level_spans(
     Ok(keep_words(text, found, options))
 }
 
+/// Keeps only the spans at word boundaries when the options ask for whole words.
 fn keep_words(text: &str, found: Vec<Found>, options: &MatchOptions) -> Vec<Found> {
     if !options.whole_word {
         return found;
@@ -436,6 +451,11 @@ fn keep_words(text: &str, found: Vec<Found>, options: &MatchOptions) -> Vec<Foun
         .collect()
 }
 
+/// Compiles the regular expression `source`, without case when `case_sensitive` is false.
+///
+/// # Errors
+///
+/// Returns [`MatchError::PatternTooLarge`] when the expression exceeds the size limit.
 fn compile(source: &str, case_sensitive: bool) -> Result<Regex, MatchError> {
     RegexBuilder::new(source)
         .case_insensitive(!case_sensitive)
@@ -443,6 +463,7 @@ fn compile(source: &str, case_sensitive: bool) -> Result<Regex, MatchError> {
         .map_err(|_| MatchError::PatternTooLarge)
 }
 
+/// Returns the spans of all non-overlapping matches of the regular expression.
 fn regex_spans(regex: &Regex, text: &str) -> Vec<Found> {
     regex
         .find_iter(text)
@@ -453,6 +474,11 @@ fn regex_spans(regex: &Regex, text: &str) -> Vec<Found> {
         .collect()
 }
 
+/// Returns the spans of the byte-for-byte occurrences of the pattern.
+///
+/// # Errors
+///
+/// Returns [`MatchError::PatternTooLarge`] when a case-insensitive pattern cannot be compiled.
 fn exact_spans(
     text: &str,
     pattern: &str,
@@ -523,6 +549,13 @@ fn whole_word_spans(
     Ok(found)
 }
 
+/// Returns the spans that match the pattern when line breaks may be LF or CRLF.
+///
+/// A pattern without a line break has no span at this level.
+///
+/// # Errors
+///
+/// Returns [`MatchError::PatternTooLarge`] when the pattern cannot be compiled.
 fn line_ending_spans(
     text: &str,
     unified: &str,
@@ -630,6 +663,8 @@ fn trim_blank_edges(text: &str) -> &str {
     rest.trim_end()
 }
 
+/// Returns the line normalized for the level: without trailing white space, without
+/// indentation, or with white space runs collapsed, in lowercase without case.
 fn normalize_line(line: &str, level: Tolerance, case_sensitive: bool) -> String {
     let normalized = match level {
         Tolerance::Trailing => line.trim_end().to_owned(),
@@ -675,6 +710,7 @@ fn same_shape(wanted: &[&str], found: &[&str]) -> bool {
     true
 }
 
+/// Returns -1, 0 or 1 as `left` is less than, equal to or greater than `right`.
 fn direction(left: usize, right: usize) -> isize {
     match left.cmp(&right) {
         std::cmp::Ordering::Less => -1,
@@ -683,6 +719,7 @@ fn direction(left: usize, right: usize) -> isize {
     }
 }
 
+/// Whether the character belongs to a word: a letter, a digit or an underscore.
 fn is_word(character: char) -> bool {
     character.is_alphanumeric() || character == '_'
 }
@@ -722,6 +759,8 @@ pub(crate) fn at_word_boundaries(text: &str, span: Span<usize>) -> bool {
 /// assert!(matches!(error, MatchError::CountMismatch { found: 2, .. }));
 /// # Ok::<(), MatchError>(())
 /// ```
+///
+/// The example rejects two matches where exactly one was expected.
 pub fn select(
     text: &str,
     pattern: &str,
@@ -783,6 +822,7 @@ pub(crate) fn selected(
     }
 }
 
+/// Returns excerpts of the lines of the first matches, at most `CANDIDATES_SHOWN`.
 fn candidates(text: &str, matches: &[Match]) -> Vec<Excerpt> {
     matches
         .iter()
@@ -799,10 +839,12 @@ fn candidates(text: &str, matches: &[Match]) -> Vec<Excerpt> {
         .collect()
 }
 
+/// Returns the trimmed line shortened to `EXCERPT_CHARS` characters.
 fn excerpt(line: &str) -> String {
     line.trim().chars().take(EXCERPT_CHARS).collect()
 }
 
+/// Returns the lowercase words of the line with at least `WORD_MIN_CHARS` characters.
 fn words(line: &str) -> impl Iterator<Item = String> + '_ {
     line.split(|character: char| !is_word(character))
         .filter(|word| word.chars().count() >= WORD_MIN_CHARS)
@@ -825,6 +867,8 @@ fn words(line: &str) -> impl Iterator<Item = String> + '_ {
 /// let found = nearest(text, "let total = price * amount;");
 /// assert_eq!(found[0].line, 1);
 /// ```
+///
+/// The example finds the line with the same words as the pattern, although one differs.
 #[must_use]
 pub fn nearest(text: &str, pattern: &str) -> Vec<Excerpt> {
     let Some(first) = split_lines(pattern)
@@ -925,6 +969,8 @@ impl<'t> Adapter<'t> {
         to_line_ending(&shaped, self.line_ending)
     }
 
+    /// Returns the replacement with the indentation of the pattern changed to that of the
+    /// matched text, or unchanged when both use the same base and unit.
     fn reindent(&self, replacement: &str, matched: &str) -> String {
         let pattern_base = first_indent(&self.pattern);
         let text_base = first_indent(matched);
@@ -947,6 +993,8 @@ impl<'t> Adapter<'t> {
             .join("\n")
     }
 
+    /// Returns the replacement with its continuation lines indented by the white space
+    /// that precedes the match on its line, when only white space precedes it.
     fn hanging_indent(&self, replacement: &str, start: usize) -> String {
         let line_start = self.text[..start].rfind('\n').map_or(0, |at| at + 1);
         let hanging = &self.text[line_start..start];
@@ -968,11 +1016,13 @@ impl<'t> Adapter<'t> {
     }
 }
 
+/// Returns the leading spaces and tabs of the line.
 fn indent_of(line: &str) -> &str {
     let rest = line.trim_start_matches([' ', '\t']);
     &line[..line.len() - rest.len()]
 }
 
+/// Returns the indentation of the first non-blank line of the text.
 fn first_indent(text: &str) -> &str {
     split_lines(text)
         .into_iter()
@@ -1073,6 +1123,7 @@ pub(crate) struct LineIndex {
 }
 
 impl LineIndex {
+    /// Returns the index of the line starts of the text.
     pub(crate) fn new(text: &str) -> Self {
         let starts = std::iter::once(0)
             .chain(text.match_indices('\n').map(|(at, _)| at + 1))
@@ -1121,6 +1172,7 @@ impl LineIndex {
         start..next - terminator
     }
 
+    /// Returns the match of a found span with its line, column and whole-line flag.
     fn match_at(&self, text: &str, found: Found, tolerance: Tolerance) -> Match {
         let mut located = self.locate(text, found.span, tolerance);
         located.whole_lines = found.whole_lines;
@@ -1146,10 +1198,12 @@ impl LineIndex {
 mod tests {
     use super::*;
 
+    /// Returns the matches of the pattern with default options at the white space setting.
     fn found(text: &str, pattern: &str, whitespace: Whitespace) -> Vec<Match> {
         find(text, pattern, &MatchOptions::new(whitespace)).unwrap()
     }
 
+    /// Returns the start, end and tolerance of every match of the pattern.
     fn spans(text: &str, pattern: &str, whitespace: Whitespace) -> Vec<(usize, usize, Tolerance)> {
         found(text, pattern, whitespace)
             .into_iter()
@@ -1157,6 +1211,7 @@ mod tests {
             .collect()
     }
 
+    /// Returns the text after replacing the only match of the pattern.
     fn replace_once(
         text: &str,
         pattern: &str,
@@ -1179,6 +1234,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: parses and names whitespace values.
     #[test]
     fn parses_and_names_whitespace_values() {
         for name in ["exact", "trailing", "indent", "normalize"] {
@@ -1189,6 +1245,7 @@ mod tests {
         assert_eq!(Whitespace::from_name("loose"), None);
     }
 
+    /// Covers the case: parses and names on missing values.
     #[test]
     fn parses_and_names_on_missing_values() {
         assert_eq!(OnMissing::from_name("skip"), Some(OnMissing::Skip));
@@ -1198,6 +1255,7 @@ mod tests {
         assert_eq!(OnMissing::default().as_str(), "skip");
     }
 
+    /// Covers the case: names tolerance levels.
     #[test]
     fn names_tolerance_levels() {
         let names: Vec<String> = Tolerance::LEVELS.iter().map(ToString::to_string).collect();
@@ -1207,6 +1265,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects empty pattern.
     #[test]
     fn rejects_empty_pattern() {
         let error = find("abc", "", &MatchOptions::new(Whitespace::Normalize)).unwrap_err();
@@ -1214,6 +1273,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: finds exact non overlapping matches.
     #[test]
     fn finds_exact_non_overlapping_matches() {
         assert_eq!(
@@ -1222,6 +1282,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: exact match wins over tolerant match.
     #[test]
     fn exact_match_wins_over_tolerant_match() {
         let text = "x  = 1\nx = 1\n";
@@ -1231,6 +1292,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: matches lf pattern in crlf text.
     #[test]
     fn matches_lf_pattern_in_crlf_text() {
         let text = "one\r\ntwo\r\nthree\r\n";
@@ -1240,6 +1302,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: matches crlf pattern in lf text.
     #[test]
     fn matches_crlf_pattern_in_lf_text() {
         assert_eq!(
@@ -1248,11 +1311,13 @@ mod tests {
         );
     }
 
+    /// Covers the case: exact setting does not tolerate line endings.
     #[test]
     fn exact_setting_does_not_tolerate_line_endings() {
         assert!(found("one\r\ntwo", "one\ntwo", Whitespace::Exact).is_empty());
     }
 
+    /// Covers the case: trailing level ignores trailing white space of lines.
     #[test]
     fn trailing_level_ignores_trailing_white_space_of_lines() {
         let text = "alpha  \nbeta\t\n";
@@ -1262,12 +1327,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: trailing setting does not tolerate indentation.
     #[test]
     fn trailing_setting_does_not_tolerate_indentation() {
         assert!(found("    alpha\n", "alpha\n", Whitespace::Trailing).len() == 1);
         assert!(found("    alpha beta\n", "alpha  beta", Whitespace::Trailing).is_empty());
     }
 
+    /// Covers the case: indent level matches tabs against spaces.
     #[test]
     fn indent_level_matches_tabs_against_spaces() {
         let text = "fn f() {\n\tif x {\n\t\ty();\n\t}\n}\n";
@@ -1285,18 +1352,21 @@ mod tests {
         );
     }
 
+    /// Covers the case: indent level rejects different nesting.
     #[test]
     fn indent_level_rejects_different_nesting() {
         let text = "if a:\n    b()\nc()\n";
         assert!(found(text, "if a:\nb()\n    c()\n", Whitespace::Indent).is_empty());
     }
 
+    /// Covers the case: indent level tolerates blank lines with spaces.
     #[test]
     fn indent_level_tolerates_blank_lines_with_spaces() {
         let text = "  a\n    \n  b\n";
         assert_eq!(found(text, "a\n\nb", Whitespace::Indent).len(), 1);
     }
 
+    /// Covers the case: whole line match without final break excludes terminator.
     #[test]
     fn whole_line_match_without_final_break_excludes_terminator() {
         let text = "  a\r\n  b\r\nc";
@@ -1304,6 +1374,7 @@ mod tests {
         assert_eq!(&text[matches[0].start..matches[0].end], "  a\r\n  b");
     }
 
+    /// Covers the case: whitespace level collapses inner runs.
     #[test]
     fn whitespace_level_collapses_inner_runs() {
         let text = "let  x =   1;\n";
@@ -1313,6 +1384,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: whitespace level matches tokens inside lines.
     #[test]
     fn whitespace_level_matches_tokens_inside_lines() {
         let text = "call(a,   b) + 1";
@@ -1322,6 +1394,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: whitespace level matches tokens across lines.
     #[test]
     fn whitespace_level_matches_tokens_across_lines() {
         let text = "x = f(a,\n      b)\n";
@@ -1329,6 +1402,7 @@ mod tests {
         assert_eq!(&text[matches[0].start..matches[0].end], "f(a,\n      b)");
     }
 
+    /// Covers the case: whitespace level keeps relative indentation of tokens.
     #[test]
     fn whitespace_level_keeps_relative_indentation_of_tokens() {
         let text = "if a:\n    b\n";
@@ -1337,17 +1411,20 @@ mod tests {
         assert!(found(flat, "if  a:\n  b", Whitespace::Normalize).is_empty());
     }
 
+    /// Covers the case: white space pattern matches nothing tolerantly.
     #[test]
     fn white_space_pattern_matches_nothing_tolerantly() {
         assert!(found("a b", "   ", Whitespace::Normalize).is_empty());
         assert_eq!(found("a   b", "   ", Whitespace::Exact).len(), 1);
     }
 
+    /// Covers the case: indent setting does not collapse inner runs.
     #[test]
     fn indent_setting_does_not_collapse_inner_runs() {
         assert!(found("a  b\n", "a b", Whitespace::Indent).is_empty());
     }
 
+    /// Covers the case: too many tokens are not matched loosely.
     #[test]
     fn too_many_tokens_are_not_matched_loosely() {
         let tokens = |count: usize, separator: &str| vec!["t"; count].join(separator);
@@ -1361,6 +1438,7 @@ mod tests {
         assert!(found(&tokens(TOKENS_MAX + 1, "\n"), &above, Whitespace::Normalize).is_empty());
     }
 
+    /// Covers the case: matches without case when requested.
     #[test]
     fn matches_without_case_when_requested() {
         let options = MatchOptions {
@@ -1375,6 +1453,7 @@ mod tests {
         assert_eq!(indented[0].tolerance, Tolerance::Indent);
     }
 
+    /// Covers the case: whole word skips parts of longer words.
     #[test]
     fn whole_word_skips_parts_of_longer_words() {
         let options = MatchOptions {
@@ -1386,6 +1465,7 @@ mod tests {
         assert_eq!(starts, [0, 30]);
     }
 
+    /// Covers the case: whole word finds an occurrence that overlaps a rejected one.
     #[test]
     fn whole_word_finds_an_occurrence_that_overlaps_a_rejected_one() {
         for case_sensitive in [true, false] {
@@ -1403,6 +1483,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: whole word falls back to tolerant level.
     #[test]
     fn whole_word_falls_back_to_tolerant_level() {
         let options = MatchOptions {
@@ -1414,6 +1495,7 @@ mod tests {
         assert_eq!(matches[0].line, 2);
     }
 
+    /// Covers the case: whole word applies to token level.
     #[test]
     fn whole_word_applies_to_token_level() {
         let options = MatchOptions {
@@ -1423,6 +1505,7 @@ mod tests {
         assert!(find("xa  by", "a b", &options).unwrap().is_empty());
     }
 
+    /// Covers the case: whole word accepts punctuation edges.
     #[test]
     fn whole_word_accepts_punctuation_edges() {
         assert!(at_word_boundaries("(x)", 0..3));
@@ -1431,12 +1514,14 @@ mod tests {
         assert!(at_word_boundaries("ab", 1..1));
     }
 
+    /// Covers the case: reports line and column in characters.
     #[test]
     fn reports_line_and_column_in_characters() {
         let matches = found("café\n  naïve", "naïve", Whitespace::Exact);
         assert_eq!((matches[0].line, matches[0].column), (2, 3));
     }
 
+    /// Covers the case: select keeps all matches by default.
     #[test]
     fn select_keeps_all_matches_by_default() {
         let text = "x x x";
@@ -1449,6 +1534,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: select keeps requested occurrence.
     #[test]
     fn select_keeps_requested_occurrence() {
         let text = "x x x";
@@ -1462,6 +1548,7 @@ mod tests {
         assert_eq!(kept[0].start, 2);
     }
 
+    /// Covers the case: select reports missing occurrence with candidates.
     #[test]
     fn select_reports_missing_occurrence_with_candidates() {
         let text = "x\n  x";
@@ -1494,6 +1581,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: select skips missing occurrence when allowed.
     #[test]
     fn select_skips_missing_occurrence_when_allowed() {
         let text = "x";
@@ -1505,6 +1593,7 @@ mod tests {
         assert!(select(text, "x", matches, &selection).unwrap().is_empty());
     }
 
+    /// Covers the case: select reports ambiguity against expect.
     #[test]
     fn select_reports_ambiguity_against_expect() {
         let text = "a = 1\nb = 1\n";
@@ -1526,6 +1615,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: select checks expect before occurrence.
     #[test]
     fn select_checks_expect_before_occurrence() {
         let text = "x x x";
@@ -1538,6 +1628,7 @@ mod tests {
         assert_eq!(select(text, "x", matches, &selection).unwrap().len(), 1);
     }
 
+    /// Covers the case: select limits candidates.
     #[test]
     fn select_limits_candidates() {
         let text = "x ".repeat(CANDIDATES_SHOWN + 4);
@@ -1556,6 +1647,7 @@ mod tests {
         assert_eq!(candidates.len(), CANDIDATES_SHOWN);
     }
 
+    /// Covers the case: select returns nothing for missing pattern when skipping.
     #[test]
     fn select_returns_nothing_for_missing_pattern_when_skipping() {
         assert!(
@@ -1565,6 +1657,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: select reports missing pattern with nearest fragments.
     #[test]
     fn select_reports_missing_pattern_with_nearest_fragments() {
         let text = "fn load(path: &str) {}\nfn save(path: &str) {}\nfn other() {}\n";
@@ -1586,6 +1679,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: missing pattern with zero expected is valid when skipping.
     #[test]
     fn missing_pattern_with_zero_expected_is_valid_when_skipping() {
         let selection = Selection {
@@ -1599,6 +1693,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: on missing error requires a match even when expect allows zero.
     #[test]
     fn on_missing_error_requires_a_match_even_when_expect_allows_zero() {
         let selection = Selection {
@@ -1610,6 +1705,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NoMatch);
     }
 
+    /// Covers the case: missing pattern violating expect reports no match when required.
     #[test]
     fn missing_pattern_violating_expect_reports_no_match_when_required() {
         let selection = Selection {
@@ -1630,6 +1726,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: missing pattern violating expect reports count when skipping.
     #[test]
     fn missing_pattern_violating_expect_reports_count_when_skipping() {
         let selection = Selection {
@@ -1643,6 +1740,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: single match against expect is described as once.
     #[test]
     fn single_match_against_expect_is_described_as_once() {
         let matches = found("x", "x", Whitespace::Exact);
@@ -1658,6 +1756,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: nearest ignores short words and blank pattern lines.
     #[test]
     fn nearest_ignores_short_words_and_blank_pattern_lines() {
         assert!(nearest("a b c\n", "a b").is_empty());
@@ -1667,6 +1766,7 @@ mod tests {
         assert_eq!(found[0].line, 1);
     }
 
+    /// Covers the case: nearest limits and orders fragments.
     #[test]
     fn nearest_limits_and_orders_fragments() {
         let text = "one two\nthree\none two three\none two\none two\n";
@@ -1677,12 +1777,14 @@ mod tests {
         assert_eq!(lines, [3, 1, 4]);
     }
 
+    /// Covers the case: excerpt is trimmed and limited.
     #[test]
     fn excerpt_is_trimmed_and_limited() {
         let line = format!("   {}   ", "x".repeat(EXCERPT_CHARS + 10));
         assert_eq!(excerpt(&line).chars().count(), EXCERPT_CHARS);
     }
 
+    /// Covers the case: describes compile errors.
     #[test]
     fn describes_compile_errors() {
         assert_eq!(MatchError::PatternTooLarge.code(), ErrorCode::Limit);
@@ -1696,6 +1798,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: adapts replacement to crlf text.
     #[test]
     fn adapts_replacement_to_crlf_text() {
         let text = "a\r\nold\r\nb\r\n";
@@ -1705,6 +1808,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keeps lf in lf text.
     #[test]
     fn keeps_lf_in_lf_text() {
         assert_eq!(
@@ -1713,6 +1817,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reindents replacement of whole lines to text indentation.
     #[test]
     fn reindents_replacement_of_whole_lines_to_text_indentation() {
         let text = "def f():\n    if x:\n        y()\n    return 1\n";
@@ -1728,6 +1833,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: converts indentation unit to tabs.
     #[test]
     fn converts_indentation_unit_to_tabs() {
         let text = "fn f() {\n\tif x {\n\t\ty();\n\t}\n}\n";
@@ -1740,6 +1846,7 @@ mod tests {
         assert_eq!(result, "fn f() {\n\tif x {\n\t\ty();\n\t\tz();\n\t}\n}\n");
     }
 
+    /// Covers the case: keeps blank lines and unaligned indentation when reindenting.
     #[test]
     fn keeps_blank_lines_and_unaligned_indentation_when_reindenting() {
         let text = "\tif x {\n\t\ty();\n\t}\n";
@@ -1752,6 +1859,7 @@ mod tests {
         assert_eq!(result, "\tif x {\n\n\t odd();\n\tz();\n\t}\n");
     }
 
+    /// Covers the case: keeps replacement when indentation already matches.
     #[test]
     fn keeps_replacement_when_indentation_already_matches() {
         let text = "  a\n  b\n";
@@ -1761,6 +1869,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: trailing match keeps replacement indentation.
     #[test]
     fn trailing_match_keeps_replacement_indentation() {
         let text = "    alpha   \n";
@@ -1775,6 +1884,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: hanging indent continues following lines.
     #[test]
     fn hanging_indent_continues_following_lines() {
         let text = "{\n    call();\n}\n";
@@ -1789,6 +1899,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: no hanging indent after code on the line.
     #[test]
     fn no_hanging_indent_after_code_on_the_line() {
         let text = "x = call();\n";
@@ -1798,6 +1909,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: exact multiline match keeps replacement.
     #[test]
     fn exact_multiline_match_keeps_replacement() {
         let text = "  a\n  b\n";
@@ -1807,6 +1919,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: exact setting inserts replacement verbatim except line endings.
     #[test]
     fn exact_setting_inserts_replacement_verbatim_except_line_endings() {
         let text = "{\r\n    call();\r\n}\r\n";
@@ -1816,6 +1929,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: detects indentation units.
     #[test]
     fn detects_indentation_units() {
         assert_eq!(indent_unit("a\n    b\n        c\n"), "    ");
@@ -1825,6 +1939,7 @@ mod tests {
         assert_eq!(indent_unit("a\n  b\na\n    b\na\n    b\n"), "    ");
     }
 
+    /// Covers the case: converts only whole units.
     #[test]
     fn converts_only_whole_units() {
         assert_eq!(convert_unit("        ", "    ", "\t"), "\t\t");
@@ -1833,6 +1948,7 @@ mod tests {
         assert_eq!(convert_unit("", "  ", "\t"), "");
     }
 
+    /// Covers the case: detects prevailing line ending.
     #[test]
     fn detects_prevailing_line_ending() {
         assert_eq!(detect_line_ending("a\r\nb\r\nc\n"), "\r\n");
@@ -1840,6 +1956,7 @@ mod tests {
         assert_eq!(detect_line_ending("abc"), "\n");
     }
 
+    /// Covers the case: splits lines without terminators.
     #[test]
     fn splits_lines_without_terminators() {
         assert_eq!(split_lines(""), Vec::<&str>::new());
@@ -1848,6 +1965,7 @@ mod tests {
         assert_eq!(split_lines("a\n\nb\n"), ["a", "", "b"]);
     }
 
+    /// Covers the case: indexes lines.
     #[test]
     fn indexes_lines() {
         let index = LineIndex::new("a\nb\n");
@@ -1859,12 +1977,14 @@ mod tests {
         assert_eq!(LineIndex::new("a\nb").line_count(), 2);
     }
 
+    /// Covers the case: trims blank edges.
     #[test]
     fn trims_blank_edges() {
         assert_eq!(trim_blank_edges(" \n\t\n a\n b \n"), " a\n b");
         assert_eq!(trim_blank_edges("a"), "a");
     }
 
+    /// Covers the case: compares shapes of line lists.
     #[test]
     fn compares_shapes_of_line_lists() {
         assert!(same_shape(&["a", "  b", "c"], &["x", "\tb", "c"]));

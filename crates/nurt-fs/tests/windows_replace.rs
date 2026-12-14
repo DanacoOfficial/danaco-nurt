@@ -6,7 +6,7 @@
 // Responsibility:   Replacement with a backup name (`ReplaceFileW`) on NTFS.
 // Dependencies:     common, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Replacement with a backup name (`ReplaceFileW`) on NTFS.
@@ -180,7 +180,7 @@ fn replacement_receives_the_streams_it_lacks_and_keeps_its_own() {
 /// `descriptor` without the control bit `SE_DACL_AUTO_INHERITED`.
 ///
 /// `ReplaceFileW` keeps the entries and the protection of the DACL of the
-/// replaced file and may set this bit on it; the journal then compares the
+/// replaced file and may set this bit on it; the log then compares the
 /// whole control and takes another strategy, which this test does not cover.
 fn without_dacl_auto_inherited(descriptor: &[u8]) -> Vec<u8> {
     let mut descriptor = descriptor.to_vec();
@@ -190,7 +190,7 @@ fn without_dacl_auto_inherited(descriptor: &[u8]) -> Vec<u8> {
     descriptor
 }
 
-/// The journal compares account, group, DACL and streams after every
+/// The log compares account, group, DACL and streams after every
 /// replacement and falls back to another strategy on any difference.
 #[test]
 fn keeps_account_group_dacl_and_streams_of_the_replaced_file() {
@@ -235,7 +235,7 @@ fn keeps_account_group_dacl_and_streams_of_the_replaced_file() {
 /// `SeRestorePrivilege` enabled during the replacement. `ReplaceFileW` carries
 /// the DACL of the replaced file over but not its account: the replacement
 /// keeps its own account, with or without the privilege, and the old account
-/// stays with the file under the backup name. The journal detects the
+/// stays with the file under the backup name. The log detects the
 /// difference with its comparison of the account identifiers and then selects
 /// another way to keep the previous file.
 fn assert_account_of_the_replacement_taken(privileged_replace: bool) -> bool {

@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (pointer).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -120,7 +120,7 @@ fn whole_placeholder_keeps_the_json_type() {
 #[test]
 fn embedded_placeholders_are_inserted_as_text() {
     let value = json!([
-        "journal.undo op: ${step1/report/op}",
+        "undo op: ${step1/report/op}",
         "find \"${base}/src\"",
         "http.request \"${http_base}/echo\""
     ]);
@@ -128,7 +128,7 @@ fn embedded_placeholders_are_inserted_as_text() {
     assert_eq!(
         replaced,
         json!([
-            "journal.undo op: 7",
+            "undo op: 7",
             "find \"/tmp/case/work/src\"",
             "http.request \"http://127.0.0.1:8080/echo\""
         ])

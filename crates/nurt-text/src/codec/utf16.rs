@@ -6,7 +6,7 @@
 // Responsibility:   Order of the two bytes of a UTF-16 code unit.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::Malformed;
@@ -22,6 +22,7 @@ pub(super) enum ByteOrder {
 }
 
 impl ByteOrder {
+    /// Returns the code unit of the two bytes in this byte order.
     fn unit(self, pair: [u8; UNIT_SIZE]) -> u16 {
         match self {
             Self::Little => u16::from_le_bytes(pair),

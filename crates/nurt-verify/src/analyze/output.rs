@@ -6,7 +6,7 @@
 // Responsibility:   Output of an analyzer and construction of findings shared by the parsers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Output of an analyzer and construction of findings shared by the parsers.
@@ -23,6 +23,7 @@ use nurt_contracts::value::Path as RecordPath;
     clippy::panic,
     reason = "the pattern is a constant checked by the tests"
 )]
+/// Compiles the constant pattern.
 pub(crate) fn constant_pattern(pattern: &str) -> regex::Regex {
     regex::Regex::new(pattern)
         .unwrap_or_else(|error| panic!("invalid constant pattern {pattern}: {error}"))

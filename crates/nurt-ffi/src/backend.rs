@@ -6,7 +6,7 @@
 // Responsibility:   Operations of the engine reached through the C interface.
 // Dependencies:     nurt_contracts, nurt_core, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operations of the engine reached through the C interface.
@@ -207,6 +207,7 @@ pub(crate) fn open(config: &Value) -> Result<Box<dyn Backend>, CallError> {
 mod tests {
     use super::{Function, OutputKind, to_json};
 
+    /// Covers the case: names round trip through json.
     #[test]
     fn names_round_trip_through_json() {
         for function in Function::ALL {
@@ -216,6 +217,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: functions with two buffers return two documents.
     #[test]
     fn functions_with_two_buffers_return_two_documents() {
         assert_eq!(
@@ -227,6 +229,7 @@ mod tests {
         assert_eq!(Function::Help.outputs(), &[OutputKind::Text]);
     }
 
+    /// Covers the case: results serialise to compact json.
     #[test]
     fn results_serialise_to_compact_json() {
         assert_eq!(

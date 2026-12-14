@@ -6,7 +6,7 @@
 // Responsibility:   Agreement of the record stages with the command catalog: names, parameters, types, defaults and accepted record kinds.
 // Dependencies:     nurt_catalog, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Agreement of the record stages with the command catalog: names,
@@ -97,6 +97,16 @@ const SIGNATURES: &[(&str, &[Param])] = &[
         &[
             ("delimiter", "text | regex", None, true, None),
             ("names", "list<text>", None, false, None),
+        ],
+    ),
+    (
+        "join",
+        &[
+            ("right", "pipeline | stream<any>", None, true, None),
+            ("on", "field", None, true, None),
+            ("right_on", "field", None, false, None),
+            ("into", "text", Some("\"right\""), false, None),
+            ("kind", "enum(inner|left)", Some("inner"), false, None),
         ],
     ),
 ];
@@ -215,7 +225,7 @@ fn registration_follows_the_command_list_and_rejects_duplicates() {
             .iter()
             .filter(|input| **input == InputKinds::Any)
             .count(),
-        11
+        12
     );
 }
 

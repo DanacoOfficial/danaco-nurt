@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-syntax/tests/hash_bound.rs
-// Responsibility:   Bound golden trees of `tests/d1/golden/bound/<variant>/`.
+// Responsibility:   Bound golden trees of `tests/language/golden/bound/<variant>/`.
 // Dependencies:     hash_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Bound golden trees of `tests/d1/golden/bound/<variant>/`.
+//! Bound golden trees of `tests/language/golden/bound/<variant>/`.
 //!
 //! Every bound tree passes `validate_bound`, survives a CBOR round trip and
 //! has its recorded hash. A program written in several syntax variants binds
@@ -23,7 +23,9 @@ mod hash_support;
 
 use std::collections::BTreeMap;
 
-use hash_support::{Format, Tree, d1_bound_trees, d1_golden, decode_cbor, decode_cbor_strict};
+use hash_support::{
+    Format, Tree, decode_cbor, decode_cbor_strict, language_bound_trees, language_golden,
+};
 use nurt_syntax::validate::validate_bound;
 
 /// Directories of the syntax variants of the bound golden trees.
@@ -31,7 +33,7 @@ const VARIANTS: [&str; 3] = ["a", "b", "c"];
 
 #[test]
 fn bound_golden_trees_use_the_variant_layout() {
-    for tree in d1_bound_trees() {
+    for tree in language_bound_trees() {
         let variant = tree
             .path
             .parent()
@@ -53,7 +55,7 @@ fn bound_golden_trees_use_the_variant_layout() {
 
 #[test]
 fn bound_golden_trees_are_valid_and_survive_cbor() {
-    for tree in d1_bound_trees() {
+    for tree in language_bound_trees() {
         let Tree::Bound(document) = tree.decode() else {
             panic!("{}: not a bound tree", tree.path.display());
         };
@@ -74,8 +76,8 @@ fn bound_golden_trees_are_valid_and_survive_cbor() {
 fn variants_of_one_program_have_the_same_bound_hash() {
     let mut by_name: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
     for variant in VARIANTS {
-        let dir = d1_golden().join("bound").join(variant);
-        for tree in d1_bound_trees()
+        let dir = language_golden().join("bound").join(variant);
+        for tree in language_bound_trees()
             .into_iter()
             .filter(|tree| tree.path.starts_with(&dir))
         {

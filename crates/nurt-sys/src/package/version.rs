@@ -6,7 +6,7 @@
 // Responsibility:   Version comparison of the package managers.
 // Dependencies:     Ordering, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Version comparison of the package managers.
@@ -56,6 +56,7 @@ impl VersionScheme {
     }
 }
 
+/// Splits the epoch from the version.
 fn split_epoch(version: &str) -> (&str, &str) {
     match version.split_once(':') {
         Some((epoch, rest)) if !epoch.is_empty() && epoch.bytes().all(|b| b.is_ascii_digit()) => {
@@ -65,6 +66,7 @@ fn split_epoch(version: &str) -> (&str, &str) {
     }
 }
 
+/// Splits the release from the version.
 fn split_release(version: &str) -> (&str, Option<&str>) {
     match version.rsplit_once('-') {
         Some((upstream, release)) => (upstream, Some(release)),
@@ -72,6 +74,7 @@ fn split_release(version: &str) -> (&str, Option<&str>) {
     }
 }
 
+/// Compares two numbers given as digits.
 fn compare_numbers(left: impl AsRef<[u8]>, right: impl AsRef<[u8]>) -> Ordering {
     let strip = |digits: &[u8]| {
         let start = digits
@@ -84,6 +87,7 @@ fn compare_numbers(left: impl AsRef<[u8]>, right: impl AsRef<[u8]>) -> Ordering 
     left.len().cmp(&right.len()).then_with(|| left.cmp(&right))
 }
 
+/// Returns the order of the byte in the version comparison of dpkg.
 fn dpkg_order(byte: Option<u8>) -> i32 {
     match byte {
         None => 0,
@@ -94,6 +98,7 @@ fn dpkg_order(byte: Option<u8>) -> i32 {
     }
 }
 
+/// Compares two parts of a version by the rules of dpkg.
 fn dpkg_part(left: &str, right: &str) -> Ordering {
     let (left, right) = (left.as_bytes(), right.as_bytes());
     let (mut i, mut j) = (0, 0);
@@ -134,6 +139,7 @@ fn dpkg_part(left: &str, right: &str) -> Ordering {
     Ordering::Equal
 }
 
+/// Compares two versions by the rules of dpkg.
 fn compare_dpkg(left: &str, right: &str) -> Ordering {
     let (left_epoch, left) = split_epoch(left);
     let (right_epoch, right) = split_epoch(right);
@@ -185,6 +191,7 @@ fn segment(bytes: &[u8], from: usize, to: usize) -> &[u8] {
     bytes.get(from..to).unwrap_or_default()
 }
 
+/// Compares two segments by the rules of RPM.
 fn rpm_segment_compare(left: &str, right: &str) -> Ordering {
     if left == right {
         return Ordering::Equal;
@@ -244,6 +251,7 @@ fn rpm_segment_compare(left: &str, right: &str) -> Ordering {
     }
 }
 
+/// Compares two versions by the rules of RPM.
 fn compare_rpm(left: &str, right: &str) -> Ordering {
     let (left_epoch, left) = split_epoch(left);
     let (right_epoch, right) = split_epoch(right);
@@ -261,6 +269,7 @@ fn compare_rpm(left: &str, right: &str) -> Ordering {
     })
 }
 
+/// Compares two segments by the rules of pacman.
 fn pacman_segment_compare(left: &str, right: &str) -> Ordering {
     if left == right {
         return Ordering::Equal;
@@ -318,6 +327,7 @@ fn pacman_segment_compare(left: &str, right: &str) -> Ordering {
     }
 }
 
+/// Compares two versions by the rules of pacman.
 fn compare_pacman(left: &str, right: &str) -> Ordering {
     let (left_epoch, left) = split_epoch(left);
     let (right_epoch, right) = split_epoch(right);
@@ -335,6 +345,7 @@ fn compare_pacman(left: &str, right: &str) -> Ordering {
     })
 }
 
+/// Splits the revision of Homebrew from the version.
 fn split_brew_revision(version: &str) -> (&str, u64) {
     if let Some((base, revision)) = version.rsplit_once('_')
         && let Ok(revision) = revision.parse::<u64>()
@@ -344,12 +355,14 @@ fn split_brew_revision(version: &str) -> (&str, u64) {
     (version, 0)
 }
 
+/// Compares two versions by the rules of Homebrew.
 fn compare_brew(left: &str, right: &str) -> Ordering {
     let (left_base, left_revision) = split_brew_revision(left);
     let (right_base, right_revision) = split_brew_revision(right);
     compare_generic(left_base, right_base).then(left_revision.cmp(&right_revision))
 }
 
+/// Splits the version into numeric and text segments.
 fn generic_segments(version: &str) -> Vec<(bool, &str)> {
     let version = version.strip_prefix(['v', 'V']).unwrap_or(version);
     let bytes = version.as_bytes();
@@ -370,6 +383,7 @@ fn generic_segments(version: &str) -> Vec<(bool, &str)> {
     segments
 }
 
+/// Compares two versions by generic segments.
 fn compare_generic(left: &str, right: &str) -> Ordering {
     let (left, right) = (generic_segments(left), generic_segments(right));
     for index in 0..left.len().max(right.len()) {
@@ -410,6 +424,7 @@ mod tests {
     use super::*;
     use Ordering::{Equal, Greater, Less};
 
+    /// Checks the order of the vectors under the scheme for the tests.
     fn check(scheme: VersionScheme, vectors: &[(&str, &str, Ordering)]) -> bool {
         for (left, right, expected) in vectors {
             assert_eq!(
@@ -426,6 +441,7 @@ mod tests {
         true
     }
 
+    /// Covers the case: version cmp dpkg vectors.
     #[test]
     fn version_cmp_dpkg_vectors() {
         assert!(check(
@@ -469,6 +485,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: version cmp rpm vectors.
     #[test]
     fn version_cmp_rpm_vectors() {
         assert!(check(
@@ -497,6 +514,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: version cmp pacman vectors.
     #[test]
     fn version_cmp_pacman_vectors() {
         assert!(check(
@@ -521,6 +539,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: version cmp brew revision and generic segments.
     #[test]
     fn version_cmp_brew_revision_and_generic_segments() {
         assert!(check(
@@ -546,6 +565,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: scheme follows manager.
     #[test]
     fn scheme_follows_manager() {
         assert_eq!(VersionScheme::of(PackageManager::Apt), VersionScheme::Dpkg);

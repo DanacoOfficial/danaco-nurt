@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('block_list') binding: the SocketAddress and BlockList handles of net.SocketAddress and net.BlockList.
 // Dependencies:     nurt_js, crate::environment
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `block_list` binding.

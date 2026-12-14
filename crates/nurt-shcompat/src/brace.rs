@@ -6,7 +6,7 @@
 // Responsibility:   Brace expansion of words.
 // Dependencies:     ast
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Brace expansion of words.
@@ -45,6 +45,7 @@ pub(crate) fn expand_braces(word: &Word) -> Vec<Word> {
     expand_tokens(&tokens).into_iter().map(into_word).collect()
 }
 
+/// Converts the tokens to the word.
 fn into_word(tokens: Vec<Token>) -> Word {
     let mut parts = Vec::new();
     let mut literal = String::new();
@@ -70,6 +71,7 @@ enum Group {
     Sequence(Vec<String>),
 }
 
+/// Finds the first brace group in the tokens.
 fn find_group(tokens: &[Token]) -> Option<(usize, usize, Group)> {
     for (open, opener) in tokens.iter().enumerate() {
         if !matches!(opener, Token::Char('{')) {
@@ -114,6 +116,7 @@ fn find_group(tokens: &[Token]) -> Option<(usize, usize, Group)> {
     None
 }
 
+/// Expands the tokens into the alternatives of the brace group.
 fn expand_tokens(tokens: &[Token]) -> Vec<Vec<Token>> {
     let Some((open, close, group)) = find_group(tokens) else {
         return vec![tokens.to_vec()];
@@ -151,11 +154,13 @@ fn expand_tokens(tokens: &[Token]) -> Vec<Vec<Token>> {
     results
 }
 
+/// Returns whether the number has a leading zero.
 fn has_leading_zero(text: &str) -> bool {
     let digits = text.strip_prefix('-').unwrap_or(text);
     digits.len() > 1 && digits.starts_with('0')
 }
 
+/// Builds the values of the numeric or character sequence.
 fn sequence(text: &str) -> Option<Vec<String>> {
     let parts: Vec<&str> = text.split("..").collect();
     if !(2..=3).contains(&parts.len()) {
@@ -231,6 +236,7 @@ fn sequence(text: &str) -> Option<Vec<String>> {
     Some(items)
 }
 
+/// Formats the number with the zero padded width.
 fn format_number(value: i128, width: usize) -> String {
     if width == 0 {
         return value.to_string();
@@ -249,6 +255,7 @@ mod tests {
     use crate::dialect::Dialect;
     use crate::parser::parse;
 
+    /// Expands the braces of the text for the tests.
     fn expand(text: &str) -> Vec<String> {
         let program = parse(&format!("echo {text}"), Dialect::Bash).unwrap();
         let word: Word = match &program.items[0].and_or.first.commands[0] {
@@ -261,6 +268,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: expands lists with prefix suffix and nesting.
     #[test]
     fn expands_lists_with_prefix_suffix_and_nesting() {
         assert_eq!(expand("a{b,c}d"), ["abd", "acd"]);
@@ -269,6 +277,7 @@ mod tests {
         assert_eq!(expand("x{,y}"), ["x", "xy"]);
     }
 
+    /// Covers the case: expands sequences.
     #[test]
     fn expands_sequences() {
         assert_eq!(expand("{1..4}"), ["1", "2", "3", "4"]);
@@ -280,6 +289,7 @@ mod tests {
         assert_eq!(expand("{-2..1}"), ["-2", "-1", "0", "1"]);
     }
 
+    /// Covers the case: leaves other braces alone.
     #[test]
     fn leaves_other_braces_alone() {
         assert_eq!(expand("{a}"), ["{a}"]);
@@ -291,6 +301,7 @@ mod tests {
         assert_eq!(expand("'{a,b}'"), ["{a,b}"]);
     }
 
+    /// Covers the case: keeps expansions inside groups.
     #[test]
     fn keeps_expansions_inside_groups() {
         let words = expand("{$x,b}");

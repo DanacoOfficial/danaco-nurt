@@ -6,7 +6,7 @@
 // Responsibility:   Files changed between two trees, with detection of renamed and copied files.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Files changed between two trees, with detection of renamed and copied
@@ -199,6 +199,7 @@ fn similarity(old: &[u8], new: &[u8]) -> f32 {
     (new.len() - changed.min(new.len())) as f32 / largest as f32
 }
 
+/// Returns the rewrite detection settings for the detection mode.
 fn rewrites(detect: Detect) -> Option<gix::diff::Rewrites> {
     let copies = match detect {
         Detect::Nothing => return None,
@@ -216,6 +217,7 @@ fn rewrites(detect: Detect) -> Option<gix::diff::Rewrites> {
     })
 }
 
+/// Converts the change into a file change when it is relevant.
 fn convert(change: Change) -> Option<FileChange> {
     match change {
         Change::Addition {
@@ -284,6 +286,7 @@ fn convert(change: Change) -> Option<FileChange> {
     }
 }
 
+/// Builds the modification change from the previous and the new state.
 fn modification(
     location: BString,
     previous_mode: EntryMode,

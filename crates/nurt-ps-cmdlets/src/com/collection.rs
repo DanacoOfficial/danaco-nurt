@@ -6,7 +6,7 @@
 // Responsibility:   The collections of the COM objects: Drives, Files, SubFolders, FolderItems, SpecialFolders, Environment.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The collections of the COM objects.
@@ -63,6 +63,7 @@ impl Collection {
         }
     }
 
+    /// Returns the value stored under the key.
     fn lookup(&self, key: &Value, cx: &mut dyn CallContext) -> Value {
         if let Some(position) = int_arg(std::slice::from_ref(key), 0)
             && !matches!(key, Value::String(_))
@@ -81,10 +82,12 @@ impl Collection {
 }
 
 impl Node for Collection {
+    /// Returns the class name of the collection.
     fn class(&self) -> &'static str {
         self.class
     }
 
+    /// Returns the members of the collection.
     fn members(&self) -> Vec<MemberInfo> {
         vec![
             MemberInfo::property("Count", "int Count {get;}"),
@@ -93,6 +96,7 @@ impl Node for Collection {
         ]
     }
 
+    /// Returns the value of the property.
     fn get(&self, name: &str, cx: &mut dyn CallContext) -> Result<Option<Value>, RuntimeError> {
         let _ = cx;
         match name.to_ascii_lowercase().as_str() {
@@ -103,6 +107,7 @@ impl Node for Collection {
         }
     }
 
+    /// Calls the method of the collection.
     fn call(
         &self,
         name: &str,
@@ -121,11 +126,13 @@ impl Node for Collection {
         }
     }
 
+    /// Returns the items of the collection for enumeration.
     fn items(&self, cx: &mut dyn CallContext) -> Option<Vec<Value>> {
         let _ = cx;
         Some(self.items.clone())
     }
 
+    /// Returns the item at the index.
     fn index(
         &self,
         index: &Value,
@@ -134,6 +141,7 @@ impl Node for Collection {
         Ok(Some(self.lookup(index, cx)))
     }
 
+    /// Returns the text form of the collection.
     fn text(&self) -> String {
         self.class.to_owned()
     }

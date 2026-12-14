@@ -6,7 +6,7 @@
 // Responsibility:   `head`, `tail` and `grep` after a program as the parameters `head`, `tail` and `filter` of `run`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `head`, `tail` and `grep` after a program as the parameters `head`,
@@ -182,10 +182,12 @@ fn pattern(words: &[String]) -> Option<(String, bool)> {
 mod tests {
     use super::{lines, pattern};
 
+    /// Converts the words to owned texts for the tests.
     fn words(list: &[&str]) -> Vec<String> {
         list.iter().map(|word| (*word).to_owned()).collect()
     }
 
+    /// Covers the case: a count of lines has the four spellings.
     #[test]
     fn a_count_of_lines_has_the_four_spellings() {
         assert_eq!(lines(&words(&[])), Some(10));
@@ -196,6 +198,7 @@ mod tests {
         assert_eq!(lines(&words(&["--lines", "20"])), Some(20));
     }
 
+    /// Covers the case: other counts have no translation.
     #[test]
     fn other_counts_have_no_translation() {
         for list in [
@@ -212,6 +215,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a plain pattern is a regular expression.
     #[test]
     fn a_plain_pattern_is_a_regular_expression() {
         assert_eq!(
@@ -228,6 +232,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: other patterns have no translation.
     #[test]
     fn other_patterns_have_no_translation() {
         for list in [

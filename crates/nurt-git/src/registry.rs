@@ -6,7 +6,7 @@
 // Responsibility:   Registration of the stage implementations of the crate.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registration of the stage implementations of the crate.
@@ -57,6 +57,7 @@ use crate::worktree::WorktreeCommand;
 /// assert!(stages.iter().any(|stage| stage.descriptor().command == "git.status"));
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     for stage in stages() {
         registrar.register(stage)?;
@@ -118,12 +119,14 @@ mod tests {
             .collect()
     }
 
+    /// Returns the stages that the crate registers.
     fn registered() -> Vec<Arc<dyn StageImpl>> {
         let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();
         register(&mut stages).expect("registration succeeds");
         stages
     }
 
+    /// Covers the case: registers only commands of the catalog.
     #[test]
     fn registers_only_commands_of_the_catalog() {
         let catalog = catalog_inputs();
@@ -136,6 +139,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: registers each command once.
     #[test]
     fn registers_each_command_once() {
         let names: Vec<String> = registered()
@@ -147,6 +151,7 @@ mod tests {
         assert_eq!(names.len(), 16);
     }
 
+    /// Covers the case: registered stages match the declared input.
     #[test]
     fn registered_stages_match_the_declared_input() {
         let catalog = catalog_inputs();
@@ -163,6 +168,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: registered stages provide an execution interface.
     #[test]
     fn registered_stages_provide_an_execution_interface() {
         for stage in registered() {
@@ -180,6 +186,7 @@ mod tests {
     }
 
     impl StageRegistrar for RejectingRegistrar {
+        /// Registers the stage and returns an error when the limit is reached.
         fn register(&mut self, stage: Arc<dyn StageImpl>) -> Result<()> {
             if self.accepted == self.limit {
                 return Err(Error::new(
@@ -192,6 +199,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: stops at the first rejected stage.
     #[test]
     fn stops_at_the_first_rejected_stage() {
         let mut registrar = RejectingRegistrar {

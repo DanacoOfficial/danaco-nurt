@@ -6,7 +6,7 @@
 // Responsibility:   The `mcp` subcommand: the tool interface of the Model Context Protocol.
 // Dependencies:     nurt_core, nurt_mcp
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `mcp` subcommand: the tool interface of the Model Context Protocol.
@@ -118,6 +118,7 @@ fn connect(engine: &Arc<Engine>, arguments: &Arguments) -> Result<ExitCode, CliE
     }
 }
 
+/// Serves the protocol over HTTP.
 #[cfg(feature = "mcp-http")]
 fn serve_http(
     engine: &Arc<Engine>,
@@ -135,6 +136,7 @@ fn serve_http(
     Ok(ExitCode::SUCCESS)
 }
 
+/// Reports that the HTTP transport is not available in this build.
 #[cfg(all(feature = "mcp", not(feature = "mcp-http")))]
 fn serve_http(
     _engine: &Arc<Engine>,
@@ -144,6 +146,7 @@ fn serve_http(
     Err(super::unavailable(transport.form()))
 }
 
+/// Connects to the server.
 #[cfg(not(feature = "mcp"))]
 fn connect(_engine: &Arc<Engine>, arguments: &Arguments) -> Result<ExitCode, CliError> {
     Err(super::unavailable(arguments.transport.form()))
@@ -153,10 +156,12 @@ fn connect(_engine: &Arc<Engine>, arguments: &Arguments) -> Result<ExitCode, Cli
 mod tests {
     use super::*;
 
+    /// Splits the text into words.
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_owned).collect()
     }
 
+    /// Covers the case: standard streams are the default transport.
     #[test]
     fn standard_streams_are_the_default_transport() {
         assert_eq!(parse(&[]).unwrap().transport, Transport::Stdio);
@@ -166,6 +171,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: http takes an address.
     #[test]
     fn http_takes_an_address() {
         assert_eq!(
@@ -179,6 +185,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: one transport and known arguments only.
     #[test]
     fn one_transport_and_known_arguments_only() {
         assert!(matches!(

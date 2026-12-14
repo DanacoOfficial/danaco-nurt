@@ -6,7 +6,7 @@
 // Responsibility:   The `analyze.format` command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `analyze.format` command.
@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::Finding;
 use nurt_contracts::report::{Change, ChangeAction, Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -55,6 +55,7 @@ struct Planned {
 }
 
 impl StageImpl for Format {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "analyze.format".to_owned(),
@@ -63,6 +64,7 @@ impl StageImpl for Format {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -215,6 +217,7 @@ fn fresh_scratch(base: &Path, serial: usize) -> Option<PathBuf> {
     std::fs::create_dir(&scratch).ok().map(|()| scratch)
 }
 
+/// Returns a sample of the changes of the file.
 fn sample_of(ctx: &ExecCtx, dir: &Path, batch: &Batch, file: &str, limit: usize) -> Vec<String> {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     let Ok(before) = std::fs::read_to_string(dir.join(file)) else {
@@ -247,6 +250,7 @@ fn sample_of(ctx: &ExecCtx, dir: &Path, batch: &Batch, file: &str, limit: usize)
 }
 
 impl EffectStage for Format {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -285,6 +289,7 @@ impl EffectStage for Format {
         Ok(plan.with_state(Planned { dir, batches }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -324,6 +329,7 @@ mod tests {
     use super::fresh_scratch;
     use super::in_scope;
 
+    /// Covers the case: a planted scratch name is refused and a free one is created.
     #[cfg(unix)]
     #[test]
     fn a_planted_scratch_name_is_refused_and_a_free_one_is_created() {
@@ -338,6 +344,7 @@ mod tests {
         assert_eq!(fresh_scratch(base.path(), 8), None);
     }
 
+    /// Covers the case: files outside the scope are not rewritten.
     #[test]
     fn files_outside_the_scope_are_not_rewritten() {
         let own = vec!["src/a.rs".to_owned(), "src/b.rs".to_owned()];

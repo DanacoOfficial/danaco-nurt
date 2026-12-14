@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Reference of the `exec` command: replace the console process by a program once the program of the call has ended. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # exec

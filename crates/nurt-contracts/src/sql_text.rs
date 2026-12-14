@@ -6,7 +6,7 @@
 // Responsibility:   Lexical reading of SQL text: statement boundaries and the kind of each statement.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lexical reading of SQL text: statement boundaries and the kind of each
@@ -93,6 +93,7 @@ pub enum StatementKind {
 /// assert_eq!(statement_count("select 1; select 2;"), 2);
 /// assert_eq!(statement_count("select ';'"), 1);
 /// ```
+/// The example shows the use of `statement_count`.
 #[must_use]
 pub fn statement_count(query: &str) -> usize {
     statements(query).len()
@@ -110,6 +111,7 @@ pub fn statement_count(query: &str) -> usize {
 ///     [StatementKind::Begin, StatementKind::Read, StatementKind::Vacuum]
 /// );
 /// ```
+/// The example shows the use of `statement_kinds`.
 #[must_use]
 pub fn statement_kinds(query: &str) -> Vec<StatementKind> {
     statements(query)
@@ -127,6 +129,7 @@ pub fn statement_kinds(query: &str) -> Vec<StatementKind> {
 ///
 /// assert_eq!(statement_texts("select 1; vacuum into 'a';"), ["select 1", "vacuum into 'a'"]);
 /// ```
+/// The example shows the use of `statement_texts`.
 #[must_use]
 pub fn statement_texts(query: &str) -> Vec<&str> {
     statements(query)
@@ -146,6 +149,7 @@ pub fn statement_texts(query: &str) -> Vec<&str> {
 /// assert!(!changes_database("select * from users"));
 /// assert!(changes_database("select 1; delete from users"));
 /// ```
+/// The example shows the use of `changes_database`.
 #[must_use]
 pub fn changes_database(query: &str) -> bool {
     statement_kinds(query)
@@ -159,6 +163,7 @@ struct Statement<'a> {
     text: &'a str,
 }
 
+/// Splits the query into statements.
 fn statements(query: &str) -> Vec<Statement<'_>> {
     let mut found = Vec::new();
     let mut current: Vec<Token<'_>> = Vec::new();
@@ -207,6 +212,7 @@ fn statements(query: &str) -> Vec<Statement<'_>> {
     found
 }
 
+/// Returns the kind of the statement.
 fn kind_of(tokens: &[Token<'_>]) -> StatementKind {
     if tokens
         .iter()
@@ -237,6 +243,7 @@ fn kind_of(tokens: &[Token<'_>]) -> StatementKind {
     }
 }
 
+/// Reports whether the statement makes changes through a with clause.
 fn with_changes(tokens: &[Token<'_>]) -> bool {
     tokens.iter().enumerate().any(|(index, token)| {
         token.is_keyword("INSERT")
@@ -249,6 +256,7 @@ fn with_changes(tokens: &[Token<'_>]) -> bool {
     })
 }
 
+/// Reports whether the pragma changes the database.
 fn pragma_changes(tokens: &[Token<'_>]) -> bool {
     let mut name = None;
     let mut assigned = false;
@@ -291,6 +299,7 @@ enum Token<'a> {
 }
 
 impl Token<'_> {
+    /// Reports whether the token is the keyword.
     fn is_keyword(self, keyword: &str) -> bool {
         matches!(self, Token::Word(word) if word.eq_ignore_ascii_case(keyword))
     }
@@ -301,10 +310,12 @@ struct Tokens<'a> {
 }
 
 impl<'a> Tokens<'a> {
+    /// Creates the tokenizer of the text.
     fn new(sql: &'a str) -> Self {
         Self { rest: sql }
     }
 
+    /// Skips the spaces and comments.
     fn skip_space_and_comments(&mut self) {
         loop {
             let trimmed = self.rest.trim_start();
@@ -338,6 +349,7 @@ impl<'a> Tokens<'a> {
         self.rest = "";
     }
 
+    /// Reads a word.
     fn word(&mut self) -> &'a str {
         let end = self
             .rest
@@ -352,6 +364,7 @@ impl<'a> Tokens<'a> {
 impl<'a> Iterator for Tokens<'a> {
     type Item = Token<'a>;
 
+    /// Returns the next item.
     fn next(&mut self) -> Option<Self::Item> {
         self.skip_space_and_comments();
         let first = self.rest.chars().next()?;
@@ -369,6 +382,7 @@ impl<'a> Iterator for Tokens<'a> {
     }
 }
 
+/// Reports whether the character belongs to a word.
 fn is_word_char(character: char) -> bool {
     character.is_alphanumeric() || character == '_' || character == '$' || !character.is_ascii()
 }

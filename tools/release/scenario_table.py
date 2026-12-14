@@ -7,7 +7,7 @@
 # Responsibility:   Script scenario_table.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-11-27
+# Version:          0.1.10, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Render the results of tools/release/scenarios.sh as a table.
@@ -93,6 +93,7 @@ def exit_code(results):
 
 
 def main(argv):
+    """Reads the results file given as the argument, prints the table of scenarios and returns the exit code."""
     if len(argv) != 2:
         print(__doc__.split("Usage:")[1].strip(), file=sys.stderr)
         return 2

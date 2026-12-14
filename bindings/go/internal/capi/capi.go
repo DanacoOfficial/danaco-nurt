@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/internal/capi/capi.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //go:build nurt_cgo
@@ -75,10 +75,12 @@ type CallError struct {
 	Record []byte
 }
 
+// Error returns the text of the failed call with its status.
 func (e *CallError) Error() string {
 	return "libnurt call failed with status " + strconv.Itoa(e.Status)
 }
 
+// argError builds the call error for the invalid argument.
 func argError(msg string) *CallError {
 	record, err := json.Marshal(map[string]any{"status": Arg, "code": "NURT_E_ARG", "message": msg})
 	if err != nil {
@@ -111,6 +113,7 @@ func invoke(e *C.nurt_engine, f func() C.nurt_status) error {
 	return &CallError{Status: int(st), Record: record}
 }
 
+// take copies the buffer of the library and releases it.
 func take(b *C.nurt_buf) []byte {
 	if b.ptr == nil || b.len == 0 {
 		return nil
@@ -135,6 +138,7 @@ func optString(s string) (*C.char, error) {
 	return cString(s)
 }
 
+// free releases the string allocated by the library.
 func free(p *C.char) {
 	if p != nil {
 		C.free(unsafe.Pointer(p))
@@ -359,6 +363,7 @@ func (e *Engine) Space(volume string) ([]byte, error) {
 	return e.withOptionalArg([]byte(volume), func(q *C.char, out *C.nurt_buf) C.nurt_status { return C.nurt_space(e.ptr, q, out) })
 }
 
+// withOptionalArg calls the function with the optional argument and returns its result.
 func (e *Engine) withOptionalArg(arg []byte, f func(*C.char, *C.nurt_buf) C.nurt_status) ([]byte, error) {
 	q, err := optString(string(arg))
 	if err != nil {

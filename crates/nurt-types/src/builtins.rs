@@ -6,7 +6,7 @@
 // Responsibility:   Built-in functions of the expression language.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in functions of the expression language.
@@ -130,6 +130,7 @@ pub(crate) struct Args {
 }
 
 impl Args {
+    /// Creates the arguments from their values and the flags of text literals.
     pub(crate) const fn new(values: Vec<Value>, literal_text: Vec<bool>) -> Self {
         Self {
             values,
@@ -137,10 +138,12 @@ impl Args {
         }
     }
 
+    /// Returns the argument at the index, or null when it is absent.
     fn get(&self, index: usize) -> &Value {
         self.values.get(index).unwrap_or(&Value::Null)
     }
 
+    /// Checks that the function received exactly the given number of arguments.
     fn exactly(&self, function: &str, count: usize) -> Result<()> {
         if self.values.len() == count {
             return Ok(());
@@ -153,6 +156,7 @@ impl Args {
         Err(arity(function, &expected, self.values.len()))
     }
 
+    /// Checks that the number of arguments of the function is within the range.
     fn between(&self, function: &str, min: usize, max: usize) -> Result<()> {
         if (min..=max).contains(&self.values.len()) {
             Ok(())
@@ -165,6 +169,7 @@ impl Args {
         }
     }
 
+    /// Checks that the function received at least the minimum number of arguments.
     fn at_least(&self, function: &str, min: usize) -> Result<()> {
         if self.values.len() >= min {
             Ok(())
@@ -238,6 +243,7 @@ pub(crate) fn call(name: &str, args: &Args, ctx: &CallCtx<'_>) -> Result<Value> 
     }
 }
 
+/// Creates the error of a function that does not exist.
 fn unknown_function(name: &str) -> Error {
     Error::new(ErrorCode::UnknownName, format!("unknown function `{name}`"))
         .with_found(name)
@@ -246,10 +252,12 @@ fn unknown_function(name: &str) -> Error {
         .with_help("functions")
 }
 
+/// Returns the quoted name of the function for error messages.
 fn context(function: &str) -> String {
     format!("`{function}`")
 }
 
+/// Returns the text of the value or a type error.
 fn text_of<'v>(function: &str, value: &'v Value) -> Result<&'v str> {
     value
         .as_str()
@@ -269,11 +277,13 @@ fn map_text(function: &str, value: &Value, map: impl Fn(&str) -> String) -> Resu
     })
 }
 
+/// Applies the text mapping to the single argument of the function.
 fn text_function(function: &str, args: &Args, map: impl Fn(&str) -> String) -> Result<Value> {
     args.exactly(function, 1)?;
     map_text(function, args.get(0), map)
 }
 
+/// Implements the len function and returns null for a null argument.
 fn len(args: &Args) -> Result<Value> {
     args.exactly("len", 1)?;
     let count = match args.get(0) {
@@ -298,6 +308,7 @@ fn len(args: &Args) -> Result<Value> {
         .map_err(|_| overflow("`len`", "int"))
 }
 
+/// Implements the abs function and returns null for a null argument.
 fn abs(args: &Args) -> Result<Value> {
     args.exactly("abs", 1)?;
     match args.get(0) {
@@ -322,6 +333,7 @@ fn abs(args: &Args) -> Result<Value> {
     }
 }
 
+/// Implements the round function with an optional number of digits.
 fn round(args: &Args) -> Result<Value> {
     args.between("round", 1, 2)?;
     let digits = match args.values.get(1) {
@@ -414,10 +426,12 @@ fn number(args: &Args) -> Result<Value> {
     }
 }
 
+/// Returns the quoted text of the operand for error messages.
 fn display_operand(value: &Value) -> String {
     format!("`{}`", value.as_str().unwrap_or_default())
 }
 
+/// Converts the float to an integer and fails when it is out of range.
 fn float_to_int(float: f64) -> Result<Value> {
     if float.is_nan() || float < -I64_LIMIT || float >= I64_LIMIT {
         return Err(overflow("`round`", "int"));
@@ -450,6 +464,7 @@ fn extreme(function: &str, args: &Args, wanted: Ordering) -> Result<Value> {
     Ok(best.cloned().unwrap_or(Value::Null))
 }
 
+/// Implements the contains function.
 fn contains(args: &Args) -> Result<Value> {
     args.exactly("contains", 2)?;
     let needle = args.get(1);
@@ -462,6 +477,7 @@ fn contains(args: &Args) -> Result<Value> {
     Ok(Value::Bool(found))
 }
 
+/// Implements a prefix or suffix test with the given test function.
 fn affix(function: &str, args: &Args, test: fn(&str, &str) -> bool) -> Result<Value> {
     args.exactly(function, 2)?;
     match args.get(0) {
@@ -474,6 +490,7 @@ fn affix(function: &str, args: &Args, test: fn(&str, &str) -> bool) -> Result<Va
     }
 }
 
+/// Implements the replace_text function.
 fn replace_text(args: &Args) -> Result<Value> {
     args.exactly("replace_text", 3)?;
     let from = text_of("replace_text", args.get(1))?;
@@ -487,6 +504,7 @@ fn replace_text(args: &Args) -> Result<Value> {
     map_text("replace_text", args.get(0), |text| text.replace(from, to))
 }
 
+/// Implements the regex function that builds a regular expression with optional flags.
 fn regex(args: &Args, regexes: &RegexCache) -> Result<Value> {
     args.between("regex", 1, 2)?;
     let pattern = text_of("regex", args.get(0))?;
@@ -500,6 +518,7 @@ fn regex(args: &Args, regexes: &RegexCache) -> Result<Value> {
     Ok(Value::Regex(regex))
 }
 
+/// Implements the time function.
 fn time(args: &Args, env: &dyn EvalEnv) -> Result<Value> {
     args.exactly("time", 1)?;
     match args.get(0) {
@@ -532,6 +551,7 @@ fn shifted_now(function: &str, args: &Args, env: &dyn EvalEnv, back: bool) -> Re
     }
 }
 
+/// Implements the parent function that returns the parent of a path.
 fn parent(args: &Args, env: &dyn EvalEnv) -> Result<Value> {
     args.exactly("parent", 1)?;
     match args.typed(0, ValueType::Path, env)? {
@@ -541,6 +561,7 @@ fn parent(args: &Args, env: &dyn EvalEnv) -> Result<Value> {
     }
 }
 
+/// Implements the join_path function that joins path segments.
 fn join_path(args: &Args, env: &dyn EvalEnv) -> Result<Value> {
     args.at_least("join_path", 2)?;
     let mut joined = match args.typed(0, ValueType::Path, env)? {
@@ -563,6 +584,7 @@ fn join_path(args: &Args, env: &dyn EvalEnv) -> Result<Value> {
     Ok(Value::Path(joined))
 }
 
+/// Implements the base64_encode function and returns null for a null argument.
 fn base64_encode(args: &Args) -> Result<Value> {
     args.exactly("base64_encode", 1)?;
     match args.get(0) {
@@ -577,6 +599,7 @@ fn base64_encode(args: &Args) -> Result<Value> {
     }
 }
 
+/// Implements the base64_decode function and returns null for a null argument.
 fn base64_decode(args: &Args) -> Result<Value> {
     args.exactly("base64_decode", 1)?;
     match args.get(0) {
@@ -588,6 +611,7 @@ fn base64_decode(args: &Args) -> Result<Value> {
     }
 }
 
+/// Applies the IDNA conversion to the single text argument of the function.
 fn idna_function(
     function: &str,
     args: &Args,
@@ -603,6 +627,7 @@ fn idna_function(
     }
 }
 
+/// Implements the hex function and returns null for a null argument.
 fn hex(args: &Args) -> Result<Value> {
     args.exactly("hex", 1)?;
     let text = match args.get(0) {
@@ -622,10 +647,12 @@ fn hex(args: &Args) -> Result<Value> {
     Ok(Value::Text(text))
 }
 
+/// Returns the lower-case hexadecimal digits of the bytes.
 fn hex_digits(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
+/// Implements the uuid function.
 fn uuid(args: &Args, env: &dyn EvalEnv) -> Result<Value> {
     args.exactly("uuid", 0)?;
     let mut bytes = [0_u8; UUID_BYTES];
@@ -636,6 +663,7 @@ fn uuid(args: &Args, env: &dyn EvalEnv) -> Result<Value> {
     Ok(Value::Text(id.hyphenated().to_string()))
 }
 
+/// Implements the random function.
 fn random(args: &Args, env: &dyn EvalEnv) -> Result<Value> {
     args.between("random", 0, 1)?;
     match args.values.first() {

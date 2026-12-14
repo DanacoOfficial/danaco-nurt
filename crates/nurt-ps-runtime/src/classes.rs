@@ -6,7 +6,7 @@
 // Responsibility:   Script classes and enums defined with `class` and `enum`.
 // Dependencies:     nurt_ps_syntax, indexmap, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classes and enums.
@@ -76,6 +76,7 @@ pub(crate) struct ClassType {
 }
 
 impl std::fmt::Debug for ClassType {
+    /// Writes the debug form of the class type to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ClassType")
             .field("name", &self.name)
@@ -91,6 +92,7 @@ pub(crate) struct ClassInstance {
 }
 
 impl std::fmt::Debug for ClassInstance {
+    /// Writes the debug form of the class instance to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ClassInstance")
             .field("type", &self.ty.name)
@@ -107,26 +109,32 @@ pub(crate) struct ScriptEnum {
 }
 
 impl PsType for ScriptEnum {
+    /// Returns the full name of the enumeration.
     fn full_name(&self) -> &str {
         &self.name
     }
 
+    /// Returns the kind of the type.
     fn kind(&self) -> TypeKind {
         TypeKind::Enum
     }
 
+    /// Returns none because the enumeration has no base type.
     fn base_type(&self) -> Option<TypeRef> {
         None
     }
 
+    /// Returns the names and values of the enumeration.
     fn enum_values(&self) -> Option<Vec<(String, i128)>> {
         Some(self.values.clone())
     }
 
+    /// Returns whether the enumeration is a set of flags.
     fn is_flags(&self) -> bool {
         self.flags
     }
 
+    /// Returns the members of the enumeration as static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         self.values
             .iter()
@@ -138,11 +146,13 @@ impl PsType for ScriptEnum {
     }
 }
 
+/// Returns the text of the type name or the default object type.
 fn type_name_text(name: &Option<TypeName>) -> String {
     name.as_ref()
         .map_or_else(|| "System.Object".to_owned(), TypeName::full_name)
 }
 
+/// Returns the class and its base classes.
 fn class_chain(class: &Arc<ClassType>) -> Vec<Arc<ClassType>> {
     let mut chain = vec![class.clone()];
     let mut current = class.base_class.clone();
@@ -153,6 +163,7 @@ fn class_chain(class: &Arc<ClassType>) -> Vec<Arc<ClassType>> {
     chain
 }
 
+/// Returns the methods of the class chain with the name.
 fn class_methods(class: &Arc<ClassType>, name: &str, want_static: bool) -> Vec<Arc<MethodDef>> {
     let mut found = Vec::new();
     for level in class_chain(class) {
@@ -170,6 +181,7 @@ fn class_methods(class: &Arc<ClassType>, name: &str, want_static: bool) -> Vec<A
     found
 }
 
+/// Returns whether the class derives from the class with the name.
 fn class_derives(class: &Arc<ClassType>, name: &str) -> bool {
     class_chain(class).iter().any(|level| {
         level.name.eq_ignore_ascii_case(name)
@@ -185,6 +197,7 @@ fn class_derives(class: &Arc<ClassType>, name: &str) -> bool {
 }
 
 impl ClassType {
+    /// Returns whether the class derives from an exception.
     fn is_exception(&self) -> bool {
         let mut current: Option<&ClassType> = Some(self);
         while let Some(class) = current {
@@ -200,6 +213,7 @@ impl ClassType {
     }
 }
 
+/// Builds the error for the wrong number of arguments.
 fn arity_error(name: &str, count: usize) -> RuntimeError {
     RuntimeError::new(
         "System.Management.Automation.MethodException",
@@ -209,6 +223,7 @@ fn arity_error(name: &str, count: usize) -> RuntimeError {
     .with_category(ErrorCategory::NotSpecified)
 }
 
+/// Returns the interpreter of the call context.
 fn runtime_of(cx: &mut dyn CallContext) -> Result<&mut Interp, RuntimeError> {
     cx.runtime_any()
         .and_then(|any| any.downcast_mut::<Interp>())
@@ -218,6 +233,7 @@ fn runtime_of(cx: &mut dyn CallContext) -> Result<&mut Interp, RuntimeError> {
 }
 
 impl Interp {
+    /// Returns the class that is defined for the type name.
     fn class_from_type(&self, name: &str) -> Option<Arc<ClassType>> {
         self.shared.classes.lock().get(&fold_case(name)).cloned()
     }
@@ -233,6 +249,7 @@ impl Interp {
         }
     }
 
+    /// Defines the enumeration of the node.
     fn define_enum(&mut self, node: &TypeDefinitionAst) -> R<()> {
         let mut values = Vec::new();
         let mut next: i128 = 0;
@@ -264,6 +281,7 @@ impl Interp {
         Ok(())
     }
 
+    /// Builds the script block of the method.
     fn method_block(
         &self,
         member: &FunctionMemberAst,
@@ -287,6 +305,7 @@ impl Interp {
         })
     }
 
+    /// Defines the class of the node.
     fn define_class(&mut self, node: &TypeDefinitionAst) -> R<()> {
         let frame = self.frame();
         let source = frame.source.clone();
@@ -393,6 +412,7 @@ impl Interp {
         Ok(())
     }
 
+    /// Initializes the static properties of the class.
     fn initialize_statics(&mut self, class: &Arc<ClassType>) -> R<()> {
         for property in class.props.iter().filter(|p| p.is_static) {
             let value = match &property.initial {
@@ -423,6 +443,7 @@ impl Interp {
         Ok(())
     }
 
+    /// Returns the default value of the declared type.
     fn default_for_declared(&mut self, ty: &Option<TypeName>) -> Value {
         let Some(type_name) = ty else {
             return Value::Null;
@@ -440,6 +461,7 @@ impl Interp {
         }
     }
 
+    /// Picks the method that fits the arguments.
     fn pick_method(
         &mut self,
         candidates: &[Arc<MethodDef>],
@@ -488,6 +510,7 @@ impl Interp {
         fallback
     }
 
+    /// Runs the method definition.
     fn run_method_def(
         &mut self,
         class: &Arc<ClassType>,
@@ -506,6 +529,7 @@ impl Interp {
         Ok(items)
     }
 
+    /// Returns the result of the method from the emitted items.
     fn method_result(&mut self, method: &MethodDef, mut items: Vec<Value>) -> R<Value> {
         let value = match items.len() {
             0 => Value::AutomationNull,
@@ -527,6 +551,7 @@ impl Interp {
         }
     }
 
+    /// Creates the instance of the class.
     fn new_instance(&mut self, class: &Arc<ClassType>) -> R<Arc<ClassInstance>> {
         let instance = Arc::new(ClassInstance {
             ty: class.clone(),
@@ -566,6 +591,7 @@ impl Interp {
         Ok(instance)
     }
 
+    /// Runs the constructor of the class.
     fn run_constructor(
         &mut self,
         class: &Arc<ClassType>,
@@ -635,6 +661,7 @@ impl Interp {
         Ok(())
     }
 
+    /// Runs the constructor of the base class.
     fn run_base_constructor(
         &mut self,
         class: &Arc<ClassType>,
@@ -660,6 +687,7 @@ impl Interp {
 }
 
 impl ClassType {
+    /// Returns a shallow copy of the class.
     fn clone_shallow(&self) -> ClassType {
         ClassType {
             name: self.name.clone(),
@@ -678,22 +706,27 @@ impl ClassType {
 }
 
 impl PsType for ClassType {
+    /// Returns the full name of the class.
     fn full_name(&self) -> &str {
         &self.name
     }
 
+    /// Returns the kind of the type.
     fn kind(&self) -> TypeKind {
         TypeKind::Class
     }
 
+    /// Returns the base type of the class.
     fn base_type(&self) -> Option<TypeRef> {
         self.base.clone()
     }
 
+    /// Returns the interfaces of the class.
     fn interfaces(&self) -> Vec<String> {
         self.interfaces.clone()
     }
 
+    /// Returns whether the value is an instance of the class.
     fn is_instance(&self, value: &Value) -> bool {
         let Value::Instance(instance) = value else {
             return false;
@@ -710,6 +743,7 @@ impl PsType for ClassType {
         })
     }
 
+    /// Converts the value to an instance of the class.
     fn convert_from(
         &self,
         value: &Value,
@@ -737,6 +771,7 @@ impl PsType for ClassType {
         }
     }
 
+    /// Creates an instance of the class with the arguments.
     fn construct(&self, args: &[Value], cx: &mut dyn CallContext) -> Result<Value, RuntimeError> {
         let ip = runtime_of(cx)?;
         let Some(class) = ip.class_from_type(&self.name) else {
@@ -754,6 +789,7 @@ impl PsType for ClassType {
         result.map_err(Flow::into_error)
     }
 
+    /// Returns the value of the static member.
     fn get_static(
         &self,
         name: &str,
@@ -771,6 +807,7 @@ impl PsType for ClassType {
         Ok(None)
     }
 
+    /// Sets the value of the static member.
     fn set_static(
         &self,
         name: &str,
@@ -801,6 +838,7 @@ impl PsType for ClassType {
         Ok(false)
     }
 
+    /// Invokes the static method.
     fn invoke_static(
         &self,
         name: &str,
@@ -825,20 +863,24 @@ impl PsType for ClassType {
         result.map(Some).map_err(Flow::into_error)
     }
 
+    /// Returns the static members, which the view does not have.
     fn static_members(&self) -> Vec<MemberInfo> {
         Vec::new()
     }
 
+    /// Returns the instance members, which the view does not have.
     fn instance_members(&self) -> Vec<MemberInfo> {
         Vec::new()
     }
 }
 
 impl ClassInstance {
+    /// Returns the methods of the class with the name.
     fn class_and_methods(&self, name: &str) -> Vec<Arc<MethodDef>> {
         class_methods(&self.view, name, false)
     }
 
+    /// Returns the property definition with the name.
     fn property_def(&self, name: &str) -> Option<(Arc<ClassType>, usize)> {
         for class in class_chain(&self.ty) {
             if let Some(index) = class
@@ -854,14 +896,17 @@ impl ClassInstance {
 }
 
 impl NetInstance for ClassInstance {
+    /// Returns the type of the instance.
     fn ps_type(&self) -> TypeRef {
         self.ty.clone()
     }
 
+    /// Returns the instance for downcasting.
     fn as_any(&self) -> &dyn Any {
         self
     }
 
+    /// Returns the value of the property.
     fn get_property(
         &self,
         name: &str,
@@ -879,6 +924,7 @@ impl NetInstance for ClassInstance {
         Ok(None)
     }
 
+    /// Sets the value of the property.
     fn set_property(
         &self,
         name: &str,
@@ -918,6 +964,7 @@ impl NetInstance for ClassInstance {
         Ok(true)
     }
 
+    /// Invokes the method of the instance.
     fn invoke_method(
         &self,
         name: &str,
@@ -961,6 +1008,7 @@ impl NetInstance for ClassInstance {
         result.map(Some).map_err(Flow::into_error)
     }
 
+    /// Returns the members of the instance.
     fn members(&self) -> Vec<MemberInfo> {
         let mut members = Vec::new();
         for class in class_chain(&self.ty) {
@@ -999,6 +1047,7 @@ impl NetInstance for ClassInstance {
         members
     }
 
+    /// Returns the text of the instance.
     fn to_text(&self, cx: &mut dyn CallContext) -> String {
         if !self.class_and_methods("ToString").is_empty()
             && let Ok(Some(value)) = self.invoke_method("ToString", &[], cx)
@@ -1008,6 +1057,7 @@ impl NetInstance for ClassInstance {
         self.ty.name.clone()
     }
 
+    /// Returns whether the instance equals the other value.
     fn equals(&self, other: &Value, cx: &mut dyn CallContext) -> bool {
         if self.class_and_methods("Equals").is_empty() {
             return false;
@@ -1018,6 +1068,7 @@ impl NetInstance for ClassInstance {
         }
     }
 
+    /// Compares the instance with the other value.
     fn compare(&self, other: &Value, cx: &mut dyn CallContext) -> Option<std::cmp::Ordering> {
         if self.class_and_methods("CompareTo").is_empty() {
             return None;

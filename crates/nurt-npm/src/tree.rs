@@ -6,7 +6,7 @@
 // Responsibility:   The tree of installed packages, its resolution with hoisting and package-lock.json version 3.
 // Dependencies:     serde_json, crate::manifest, crate::registry, crate::semver, crate::spec
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The tree of packages.
@@ -172,6 +172,7 @@ pub fn platform_matches(meta: &Map<String, Value>) -> bool {
     allowed("os", os) && allowed("cpu", cpu)
 }
 
+/// Reports whether the version satisfies the wanted range or tag.
 fn satisfies(version: &str, wanted: &str) -> bool {
     if wanted.trim().is_empty() || wanted.trim() == "*" || wanted == "latest" {
         return true;
@@ -366,6 +367,7 @@ pub fn lock_in_sync(lock: &Value, root: &Manifest) -> bool {
     })
 }
 
+/// Reports whether the version satisfies the range or the alias given as the value.
 fn range_or_alias_matches(version: &str, value: &str) -> bool {
     let spec = spec::from_dependency("x", value);
     match spec.target {
@@ -434,6 +436,7 @@ pub type Warnings = Vec<String>;
     clippy::cognitive_complexity,
     reason = "the function handles the cases of the syntax or of the command one after another"
 )]
+/// Resolves the dependencies of the input into a tree, with warnings.
 pub fn resolve(
     input: &Resolution<'_>,
     registry: &mut Registry,
@@ -559,6 +562,7 @@ fn requeue_flags(tree: &mut Tree, location: &str, queue: &mut VecDeque<Pending>)
     }
 }
 
+/// Builds the node of the tree for the specification and the wanted version.
 fn make_node(
     input: &Resolution<'_>,
     registry: &mut Registry,
@@ -661,6 +665,7 @@ fn make_node(
     }
 }
 
+/// Builds the node of the tree for a package given as a tarball URL.
 fn tarball_node(
     _input: &Resolution<'_>,
     registry: &mut Registry,
@@ -706,6 +711,7 @@ fn tarball_node(
 mod tests {
     use super::*;
 
+    /// Builds the test node with the name, the version and the dependencies.
     fn node(name: &str, version: &str, deps: Value) -> Node {
         let mut meta = Map::new();
         meta.insert("dependencies".into(), deps);
@@ -721,6 +727,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: locations nest and unnest.
     #[test]
     fn locations_nest_and_unnest() {
         assert_eq!(child_location("", "a"), "node_modules/a");
@@ -735,6 +742,7 @@ mod tests {
         assert_eq!(parent_location("node_modules/a"), "");
     }
 
+    /// Covers the case: visibility walks up the folders.
     #[test]
     fn visibility_walks_up_the_folders() {
         let mut tree = Tree::default();
@@ -759,6 +767,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a lock round trips and is in sync.
     #[test]
     fn a_lock_round_trips_and_is_in_sync() {
         let directory = tempfile::tempdir().unwrap();
@@ -785,6 +794,7 @@ mod tests {
         assert!(!lock_in_sync(&broken.to_lock(&root), &root));
     }
 
+    /// Covers the case: platforms are filtered.
     #[test]
     fn platforms_are_filtered() {
         let any: Map<String, Value> = Map::new();

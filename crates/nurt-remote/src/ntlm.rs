@@ -6,7 +6,7 @@
 // Responsibility:   The client side of NTLM version 2 authentication of an HTTP connection.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The client side of NTLM version 2 authentication of an HTTP connection.
@@ -120,6 +120,7 @@ pub fn md4(input: &[u8]) -> [u8; 16] {
     out
 }
 
+/// Encodes the text as UTF-16 little endian bytes.
 fn utf16(text: &str) -> Vec<u8> {
     text.encode_utf16().flat_map(u16::to_le_bytes).collect()
 }
@@ -167,6 +168,7 @@ pub(crate) fn negotiate_message() -> Vec<u8> {
     message
 }
 
+/// Builds the error for an NTLM challenge that is not valid.
 fn malformed(what: &str) -> Error {
     Error::new(
         ErrorCode::Network,
@@ -174,6 +176,7 @@ fn malformed(what: &str) -> Error {
     )
 }
 
+/// Reads the field whose header of eight bytes is at the position.
 fn field(message: &[u8], at: usize) -> Result<&[u8]> {
     let header: [u8; 8] = message
         .get(at..at + 8)

@@ -6,7 +6,7 @@
 // Responsibility:   Selection of the proxy server of a request.
 // Dependencies:     nurt_contracts, url
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of the proxy server of a request.
@@ -67,6 +67,7 @@ pub enum ProxyChoice {
 /// let direct = effective_proxy(&ProxyChoice::None, None, &host, &target).unwrap();
 /// assert!(direct.is_none());
 /// ```
+/// The example shows the use of `effective_proxy`.
 pub fn effective_proxy(
     choice: &ProxyChoice,
     configured: Option<&str>,
@@ -83,6 +84,7 @@ pub fn effective_proxy(
         .transpose()
 }
 
+/// Returns the proxy of the system for the target.
 fn system_proxy(configured: Option<&str>, host: &dyn Host, target: &Target) -> Option<String> {
     let no_proxy = variable(host, "NO_PROXY").unwrap_or_default();
     if bypasses(&no_proxy, target) {
@@ -99,6 +101,7 @@ fn system_proxy(configured: Option<&str>, host: &dyn Host, target: &Target) -> O
     variable(host, scheme_variable).or_else(|| variable(host, "ALL_PROXY"))
 }
 
+/// Returns the value of the variable in the upper or the lower case.
 fn variable(host: &dyn Host, name: &str) -> Option<String> {
     host.env_var(name)
         .or_else(|| host.env_var(&name.to_ascii_lowercase()))
@@ -106,6 +109,7 @@ fn variable(host: &dyn Host, name: &str) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
+/// Returns whether the target bypasses the proxy.
 fn bypasses(no_proxy: &str, target: &Target) -> bool {
     let host = target.host();
     let port = target.port();
@@ -116,6 +120,7 @@ fn bypasses(no_proxy: &str, target: &Target) -> bool {
         .any(|entry| entry_matches(entry, &host, port))
 }
 
+/// Returns whether the entry of the bypass list matches the host and the port.
 fn entry_matches(entry: &str, host: &str, port: u16) -> bool {
     if entry == "*" {
         return true;
@@ -133,6 +138,7 @@ fn entry_matches(entry: &str, host: &str, port: u16) -> bool {
     host == name || host.ends_with(&format!(".{name}"))
 }
 
+/// Splits the entry into the host and the port.
 fn split_port(entry: &str) -> (&str, Option<u16>) {
     if entry.matches(':').count() > 1 && !entry.starts_with('[') {
         return (entry, None);
@@ -146,6 +152,7 @@ fn split_port(entry: &str) -> (&str, Option<u16>) {
     }
 }
 
+/// Parses the address of the proxy.
 fn parse_proxy(text: &str) -> Result<Url> {
     let text = text.trim();
     let with_scheme = if text.contains("://") {
@@ -172,10 +179,12 @@ fn parse_proxy(text: &str) -> Result<Url> {
 mod tests {
     use super::*;
 
+    /// Parses the target for the tests.
     fn target(text: &str) -> Target {
         Target::parse(text).unwrap()
     }
 
+    /// Covers the case: no proxy matches suffixes ports and wildcard.
     #[test]
     fn no_proxy_matches_suffixes_ports_and_wildcard() {
         let api = target("http://api.example.test:8080/");
@@ -188,6 +197,7 @@ mod tests {
         assert!(bypasses("[::1]", &target("http://[::1]/")));
     }
 
+    /// Covers the case: rejects unsupported proxy schemes.
     #[test]
     fn rejects_unsupported_proxy_schemes() {
         assert_eq!(

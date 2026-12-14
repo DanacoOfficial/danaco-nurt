@@ -3023,6 +3023,11 @@
           "description": "A run used a shell: the parameter `shell`, or a call of `bash -c`,\n`sh -c`, `pwsh -Command` or `cmd /C`. The form is kept for\ncompatibility; `detail` names the program of Nurt that replaces it\nwhen the translation of the line has one.",
           "type": "string",
           "const": "deprecated_shell"
+        },
+        {
+          "description": "A conclusion that joins the result with the facts of its session, for\nexample a run that took longer than the one before it; `detail` is the\nsentence and, after `; next: `, the program of the next step.",
+          "type": "string",
+          "const": "session_conclusion"
         }
       ]
     },
@@ -3540,7 +3545,7 @@
           "const": "E_CONFIRM"
         },
         {
-          "description": "A change reaches `scope.approve_targets` targets or\n`scope.approve_bytes` bytes, counted over the whole program, and the\ncall does not approve it; the plan is returned and nothing was\nchanged. `fix` holds the same program, to be repeated with the\napproval (`approve: true`, in the command line `--approve`).",
+          "description": "A critical command or a run with elevated rights is not approved by\nthe call; the plan is returned and nothing was changed. `fix` holds the same program, to be repeated with the\napproval (`approve: true`, in the command line `--approve`).",
           "type": "string",
           "const": "E_APPROVAL_REQUIRED"
         },

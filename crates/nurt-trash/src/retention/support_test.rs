@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::retention::testing
-// Responsibility:   In-memory journal store and virtual clock for retention tests.
+// Responsibility:   In-memory log store and virtual clock for retention tests.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! In-memory journal store and virtual clock for retention tests.
+//! In-memory log store and virtual clock for retention tests.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, MutexGuard};
@@ -19,7 +19,7 @@ use nurt_contracts::config::{ConfigLayer, ConfigLevel};
 use nurt_contracts::env::{BootId, ClockStamp, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileLock};
-use nurt_contracts::journal::{EntryState, ExpiryReason, OpId, OpKind};
+use nurt_contracts::log::{EntryState, ExpiryReason, OpId, OpKind};
 use nurt_fs::failpoint::FailPoint;
 use serde_json::Value;
 
@@ -96,7 +96,7 @@ struct Inner {
     account: Option<String>,
 }
 
-/// Journal store in memory.
+/// Log store in memory.
 pub(crate) struct MemStore {
     inner: Mutex<Inner>,
 }
@@ -114,12 +114,13 @@ impl MemStore {
         self.lock().account = Some(account.to_owned());
     }
 
+    /// Returns the guard of the inner state.
     fn lock(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap()
     }
 
     /// Adds a volume of `capacity` bytes with `free` bytes free including
-    /// the journal.
+    /// the log.
     pub(crate) fn volume(&self, path: &str, capacity: u64, free: u64) {
         let mut inner = self.lock();
         inner.volumes.push(VolumeFacts {
@@ -222,9 +223,10 @@ impl MemStore {
         self.lock().user_writes.clone()
     }
 
+    /// Builds the key of a file in the in-memory store from its area and name.
     fn key(area: Area<'_>, name: &str) -> (Option<AbsPath>, String) {
         match area {
-            Area::Journal(volume) => (Some(volume.clone()), name.to_owned()),
+            Area::Log(volume) => (Some(volume.clone()), name.to_owned()),
             Area::State => (None, name.to_owned()),
         }
     }
@@ -234,16 +236,19 @@ impl MemStore {
 struct MemLock(AbsPath);
 
 impl FileLock for MemLock {
+    /// Returns the path of the lock.
     fn path(&self) -> &AbsPath {
         &self.0
     }
 }
 
 impl RetentionStore for MemStore {
+    /// Returns the identifier of the account.
     fn account_id(&self) -> Option<String> {
         self.lock().account.clone()
     }
 
+    /// Locks the entry of the operation on the volume.
     fn lock_entry(&self, volume: &AbsPath, op: OpId) -> Result<Box<dyn FileLock>> {
         if self.lock().busy.contains(&op) {
             return Err(Error::new(
@@ -255,22 +260,27 @@ impl RetentionStore for MemStore {
         Ok(Box::new(MemLock(volume.clone())))
     }
 
+    /// Returns the configuration layers.
     fn config_layers(&self) -> Vec<ConfigLayer> {
         self.lock().layers.clone()
     }
 
+    /// Returns whether the project configuration is trusted.
     fn project_trusted(&self) -> bool {
         self.lock().trusted
     }
 
+    /// Returns the stamp of the test clock.
     fn clock(&self) -> ClockStamp {
         stamp_at(self.lock().clock_secs)
     }
 
+    /// Returns the volumes of the test store.
     fn volumes(&self) -> Result<Vec<VolumeFacts>> {
         Ok(self.lock().volumes.clone())
     }
 
+    /// Returns the entries of the volume.
     fn entries(&self, volume: &AbsPath) -> Result<Vec<EntryFacts>> {
         Ok(self
             .lock()
@@ -281,10 +291,12 @@ impl RetentionStore for MemStore {
             .collect())
     }
 
+    /// Returns the step marks of the test store.
     fn steps(&self) -> Result<Vec<StepMark>> {
         Ok(self.lock().steps.clone())
     }
 
+    /// Begins the removal of the entry for the reason.
     fn begin_reap(&self, volume: &AbsPath, op: OpId, reason: ExpiryReason) -> Result<()> {
         let mut inner = self.lock();
         let facts = inner
@@ -296,6 +308,7 @@ impl RetentionStore for MemStore {
         Ok(())
     }
 
+    /// Removes the entry whose removal was begun.
     fn remove_reaped(&self, volume: &AbsPath, op: OpId) -> Result<()> {
         let mut inner = self.lock();
         let key = (volume.clone(), op);
@@ -309,6 +322,7 @@ impl RetentionStore for MemStore {
         Ok(())
     }
 
+    /// Triggers the fail point when it is set.
     fn hit(&self, point: FailPoint) -> Result<()> {
         if self.lock().fail_at == Some(point) {
             return Err(Error::new(
@@ -319,10 +333,12 @@ impl RetentionStore for MemStore {
         Ok(())
     }
 
+    /// Reads the file of the area when it exists.
     fn read_file(&self, area: Area<'_>, name: &str) -> Result<Option<Vec<u8>>> {
         Ok(self.lock().files.get(&Self::key(area, name)).cloned())
     }
 
+    /// Writes the content to the file of the area.
     fn write_file(&self, area: Area<'_>, name: &str, content: &[u8]) -> Result<()> {
         self.lock()
             .files
@@ -330,11 +346,13 @@ impl RetentionStore for MemStore {
         Ok(())
     }
 
+    /// Removes the file of the area.
     fn remove_file(&self, area: Area<'_>, name: &str) -> Result<()> {
         self.lock().files.remove(&Self::key(area, name));
         Ok(())
     }
 
+    /// Returns the names of the entries of the directory of the area.
     fn list_dir(&self, area: Area<'_>, dir: &str) -> Result<Vec<String>> {
         let (volume, _) = Self::key(area, dir);
         let prefix = format!("{dir}/");
@@ -349,15 +367,18 @@ impl RetentionStore for MemStore {
             .collect())
     }
 
+    /// Appends the record to the audit list.
     fn audit(&self, record: &Value) -> Result<()> {
         self.lock().audit.push(record.clone());
         Ok(())
     }
 
+    /// Reads the content of the user configuration when it exists.
     fn read_user_config(&self) -> Result<Option<String>> {
         Ok(self.lock().user_config.clone())
     }
 
+    /// Writes the content of the user configuration and returns the operation.
     fn write_user_config(&self, content: &str) -> Result<OpId> {
         let mut inner = self.lock();
         inner.next_op += 1;

@@ -6,13 +6,13 @@
 // Responsibility:   The `analyze.check` command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `analyze.check` command.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{FindingKind, FindingSeverity};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
@@ -36,6 +36,7 @@ const MAX_FINDINGS_DEFAULT: usize = 100;
 pub(crate) struct Check;
 
 impl StageImpl for Check {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "analyze.check".to_owned(),
@@ -44,11 +45,13 @@ impl StageImpl for Check {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
+/// Builds the request of the check from the arguments.
 fn request(
     args: &BoundArgs,
     dir: std::path::PathBuf,
@@ -100,6 +103,7 @@ fn tool_name(request: &CheckRequest) -> String {
 }
 
 impl EffectStage for Check {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -109,6 +113,7 @@ impl EffectStage for Check {
         Ok(EffectPlan::new())
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,

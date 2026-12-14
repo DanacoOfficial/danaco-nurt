@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of path literals to canonical absolute paths.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of path literals to canonical absolute paths.
@@ -104,6 +104,7 @@ fn windows_reserved_segment(segment: &str) -> bool {
         })
 }
 
+/// Resolves the text of the path for the host.
 fn resolve_text(text: &str, host: PathHost<'_>) -> Result<String, PathProblem> {
     if text.is_empty() {
         return Err(PathProblem::Empty);
@@ -123,6 +124,7 @@ fn resolve_text(text: &str, host: PathHost<'_>) -> Result<String, PathProblem> {
     Ok(build(&anchor.root, &[anchor.rest], rest))
 }
 
+/// Converts the separators of the path for the operating system.
 fn separators(text: &str, os: Os) -> Result<String, PathProblem> {
     if os == Os::Windows {
         Ok(text.replace('\\', "/"))
@@ -165,6 +167,7 @@ fn rooted(text: &str, os: Os) -> Result<Option<Rooted<'_>>, PathProblem> {
     Ok(None)
 }
 
+/// Parses a network share.
 fn share(unc: &str) -> Result<Rooted<'_>, PathProblem> {
     let mut parts = unc.splitn(3, '/');
     let server = parts.next().unwrap_or_default();
@@ -180,6 +183,7 @@ fn share(unc: &str) -> Result<Rooted<'_>, PathProblem> {
     })
 }
 
+/// Parses the path that begins with a drive.
 fn drive<'t>(prefix: &str, rest: &'t str, os: Os) -> Result<Option<Rooted<'t>>, PathProblem> {
     if os != Os::Windows {
         return Err(PathProblem::Foreign(
@@ -201,6 +205,7 @@ fn drive<'t>(prefix: &str, rest: &'t str, os: Os) -> Result<Option<Rooted<'t>>, 
     }))
 }
 
+/// Parses the path that begins with a provider.
 fn provider<'t>(prefix: &str, rest: &'t str, os: Os) -> Result<Option<Rooted<'t>>, PathProblem> {
     if WINDOWS_PROVIDERS.contains(&prefix) && os != Os::Windows {
         return Err(PathProblem::Foreign("the registry exists only on Windows"));
@@ -214,10 +219,12 @@ fn provider<'t>(prefix: &str, rest: &'t str, os: Os) -> Result<Option<Rooted<'t>
     }
 }
 
+/// Reports whether the prefix is a drive.
 fn is_drive(prefix: &str) -> bool {
     prefix.len() == 1 && prefix.bytes().all(|byte| byte.is_ascii_alphabetic())
 }
 
+/// Reports whether the prefix is a provider.
 fn is_provider(prefix: &str) -> bool {
     prefix.len() >= MIN_PROVIDER_LEN
         && prefix
@@ -258,6 +265,7 @@ fn build(root: &str, anchors: &[&str], rest: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Returns the Linux host used by the tests.
     fn linux() -> PathHost<'static> {
         PathHost {
             os: Os::Linux,
@@ -266,6 +274,7 @@ mod tests {
         }
     }
 
+    /// Returns the Windows host used by the tests.
     fn windows() -> PathHost<'static> {
         PathHost {
             os: Os::Windows,
@@ -274,6 +283,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a name that windows reserves is foreign there.
     #[test]
     fn a_name_that_windows_reserves_is_foreign_there() {
         for path in [
@@ -301,6 +311,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: keeps a canonical absolute path.
     #[test]
     fn keeps_a_canonical_absolute_path() {
         assert_eq!(resolve("/srv/app", linux()).unwrap(), "/srv/app");
@@ -311,6 +322,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: removes empty dot and trailing segments.
     #[test]
     fn removes_empty_dot_and_trailing_segments() {
         assert_eq!(
@@ -321,12 +333,14 @@ mod tests {
         assert_eq!(resolve("/..", linux()).unwrap(), "/");
     }
 
+    /// Covers the case: rejects a relative path without base.
     #[test]
     fn rejects_a_relative_path_without_base() {
         assert_eq!(resolve("src/app", linux()), Err(PathProblem::Relative));
         assert_eq!(resolve("", linux()), Err(PathProblem::Empty));
     }
 
+    /// Covers the case: resolves a relative path against base.
     #[test]
     fn resolves_a_relative_path_against_base() {
         let host = PathHost {
@@ -341,6 +355,7 @@ mod tests {
         assert_eq!(resolve(".", host).unwrap(), "/srv/app");
     }
 
+    /// Covers the case: rejects a relative base.
     #[test]
     fn rejects_a_relative_base() {
         let host = PathHost {
@@ -350,6 +365,7 @@ mod tests {
         assert_eq!(resolve("a", host), Err(PathProblem::Relative));
     }
 
+    /// Covers the case: expands the home directory.
     #[test]
     fn expands_the_home_directory() {
         let host = PathHost {
@@ -364,6 +380,7 @@ mod tests {
         assert_eq!(resolve("~/x", linux()), Err(PathProblem::NoHome));
     }
 
+    /// Covers the case: rejects windows forms on linux.
     #[test]
     fn rejects_windows_forms_on_linux() {
         assert!(matches!(
@@ -380,6 +397,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: canonicalizes windows paths on windows.
     #[test]
     fn canonicalizes_windows_paths_on_windows() {
         assert_eq!(
@@ -407,11 +425,13 @@ mod tests {
         );
     }
 
+    /// Covers the case: collapses a double slash on linux.
     #[test]
     fn collapses_a_double_slash_on_linux() {
         assert_eq!(resolve("//srv/app", linux()).unwrap(), "/srv/app");
     }
 
+    /// Covers the case: keeps multi byte segments and applies dot dot.
     #[test]
     fn keeps_multi_byte_segments_and_applies_dot_dot() {
         assert_eq!(
@@ -428,6 +448,7 @@ mod tests {
         assert_eq!(resolve("../../../é", host).unwrap(), "/é");
     }
 
+    /// Covers the case: does not read a multi byte prefix as a drive or a provider.
     #[test]
     fn does_not_read_a_multi_byte_prefix_as_a_drive_or_a_provider() {
         let host = PathHost {
@@ -439,6 +460,7 @@ mod tests {
         assert_eq!(resolve("~é/x", host).unwrap(), "/srv/~é/x");
     }
 
+    /// Covers the case: rejects an empty share part and a drive without a separator.
     #[test]
     fn rejects_an_empty_share_part_and_a_drive_without_a_separator() {
         assert!(matches!(

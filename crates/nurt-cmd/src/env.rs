@@ -6,7 +6,7 @@
 // Responsibility:   Environment variables of the cmd interpreter and its dynamic variables.
 // Dependencies:     jiff, limits
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Environment variables of the cmd interpreter and its dynamic variables.
@@ -42,6 +42,7 @@ pub trait DynamicVariables {
 pub struct NoDynamicVariables;
 
 impl DynamicVariables for NoDynamicVariables {
+    /// Returns no value, because the source holds no variables.
     fn value(&self, _name: &str) -> Option<String> {
         None
     }
@@ -96,12 +97,14 @@ impl SystemDynamicVariables {
 }
 
 impl Default for SystemDynamicVariables {
+    /// Creates the default environment.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl DynamicVariables for SystemDynamicVariables {
+    /// Returns the value of the dynamic variable of the name.
     fn value(&self, name: &str) -> Option<String> {
         match name {
             "CD" => std::env::current_dir()
@@ -148,6 +151,7 @@ pub enum EnvironmentError {
 }
 
 impl fmt::Display for EnvironmentError {
+    /// Writes the description of the error.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let text = match self {
             Self::EmptyName => "The syntax of the command is incorrect.",

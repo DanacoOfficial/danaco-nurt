@@ -6,7 +6,7 @@
 // Responsibility:   Golden reports in `spec/golden/report/`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Golden reports in `spec/golden/report/`: every file validates against the
@@ -190,7 +190,7 @@ fn golden_reports_cover_every_group_of_error_codes() {
             &["E_STAGE_FAILED", "E_ROLLED_BACK", "E_ROLLBACK_FAILED"],
         ),
         (
-            "journal",
+            "log",
             &[
                 "E_LOG_NOOP",
                 "E_TRASH_EXPIRED",
@@ -243,7 +243,7 @@ fn golden_reports_cover_bulk_notable_irreversible_and_result_file() {
 }
 
 #[test]
-fn golden_reports_never_carry_journal_state() {
+fn golden_reports_never_carry_log_state() {
     for (name, value) in golden_reports() {
         let text = serde_json::to_string(&value).unwrap();
         for word in [

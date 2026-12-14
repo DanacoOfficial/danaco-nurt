@@ -6,7 +6,7 @@
 // Responsibility:   Rewriting of the links of an imported documentation file: links between documents become pages of the site, other repository links become links to the repository.
 // Dependencies:     website.config.site
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { repository } from '../../../config/site';
@@ -16,6 +16,7 @@ export type UrlMap = ReadonlyMap<string, string>;
 const LINK = /(\]\()([^)\s]+)((?:\s+"[^"]*")?\))/g;
 const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i;
 
+// Normalises the path by resolving its dot segments.
 export function normalise(path: string): string {
   const parts: string[] = [];
   for (const part of path.split('/')) {
@@ -31,11 +32,13 @@ export function normalise(path: string): string {
   return parts.join('/');
 }
 
+// Returns the directory of the path.
 function directoryOf(path: string): string {
   const index = path.lastIndexOf('/');
   return index < 0 ? '' : path.slice(0, index);
 }
 
+// Rewrites the target of the link to the address of the page.
 export function rewriteTarget(target: string, sourcePath: string, urls: UrlMap): string {
   if (EXTERNAL.test(target)) {
     return target;
@@ -56,6 +59,7 @@ export function rewriteTarget(target: string, sourcePath: string, urls: UrlMap):
   return `${repository.url}/${kind}/main/${resolved}${fragment}`;
 }
 
+// Rewrites the links of the markdown outside the code fences.
 export function rewriteLinks(markdown: string, sourcePath: string, urls: UrlMap): string {
   let inFence = false;
   return markdown

@@ -7,7 +7,7 @@
 # Responsibility:   Script mkrepo.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-11-27
+# Version:          0.1.10, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Generate an apt repository from a directory of Debian packages.
@@ -77,16 +77,19 @@ def read_control(package):
 
 
 def file_digests(path):
+    """Returns the size and the digests of the file."""
     data = path.read_bytes()
     return len(data), {name: factory(data).hexdigest() for name, factory in HASHES}
 
 
 def pool_directory(component, source_name):
+    """Returns the directory of the pool for the source."""
     initial = source_name[:4] if source_name.startswith("lib") else source_name[:1]
     return Path("pool") / component / initial / source_name
 
 
 def stanza(fields, filename, size, digests):
+    """Renders the stanza of the package index."""
     lines = []
     for name, value in fields:
         lines.append(f"{name}: {value}")
@@ -148,6 +151,7 @@ def write_indices(by_arch, suite_dir, component):
 
 
 def release_text(suite, component, architectures, files, suite_dir, epoch):
+    """Renders the text of the release file."""
     moment = datetime.datetime.fromtimestamp(epoch, datetime.timezone.utc)
     lines = [
         f"Origin: {ORIGIN}",
@@ -186,6 +190,7 @@ def sign(suite_dir, key, gpg_home):
 
 
 def build_parser():
+    """Builds the parser of the command line."""
     parser = argparse.ArgumentParser(description="Generate an apt repository.")
     parser.add_argument("--packages", required=True, type=Path, help="directory with .deb files")
     parser.add_argument("--output", required=True, type=Path, help="repository root to write")
@@ -208,6 +213,7 @@ def source_date_epoch():
 
 
 def main(argv=None):
+    """Generates the repository for the arguments of the command line."""
     args = build_parser().parse_args(argv)
     try:
         epoch = source_date_epoch()

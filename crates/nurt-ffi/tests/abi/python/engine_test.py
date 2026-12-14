@@ -6,7 +6,7 @@
 # Responsibility:   Script engine_test.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-04
+# Version:          0.1.10, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Interface test of libnurt through ctypes, against the engine of nurt-core
@@ -14,8 +14,9 @@ in a build without the cargo feature `stub`.
 
 Usage: python3 -I engine_test.py <path of the shared library>
 
-The engine of this crate has no language front end, so programs end with
-language errors in the JSON results. Every status returned by the engine is
+The engine has the language front end of the executable and no file system, so
+a program that reads files ends with the language error E_UNSUPPORTED in the
+JSON results. Every status returned by the engine is
 checked against the status table of nurt.h. The state directory of the
 engine is placed under $HOME. The script prints one line per failure and
 exits with status 1 when a check fails.
@@ -34,7 +35,7 @@ VARIANT_A = 1
 READ = b'{"nurt":"1.0","program":"find \\"/srv/app\\""}'
 TWO_INPUTS = b'{"nurt":"1.0","program":"find \\"/srv/app\\"","cursor":"c_91fe"}'
 PROGRAM = b'find "/srv/app"'
-AST = b'{"nurt":"1.0","program":{"statements":[]}}'
+AST = b'{"nurt":"1.2","program":{"statements":[{"t":"pipeline","head":{"t":"stage","name":"find","args":[{"value":{"t":"text","v":"/srv/app","span":[1,6,1,16]},"span":[1,6,1,16]}],"span":[1,1,1,16]},"stages":[],"span":[1,1,1,16]}]}}'
 EXTENSION = b"/opt/nurt/ext/sample/nurt-ext.toml"
 
 USUAL = [OK, ARG, INTERNAL]
@@ -223,12 +224,16 @@ def test_results(lib):
     record = last_error(lib)
     check_that(record["code"] == "NURT_E_ARG" and record["detail"]["function"] == "nurt_run_json", "last error record")
     check_that(lib.nurt_parse(e, PROGRAM, VARIANT_A, out, diag) == OK, "parse keeps NURT_OK")
-    check_that(text(lib, out) == "null", "no syntax tree")
-    check_that(json.loads(text(lib, diag))["error"]["code"] == "E_UNSUPPORTED", "language error in the diagnostics")
+    tree = text(lib, out)
+    check_that(json.loads(tree)["program"]["statements"][0]["head"]["name"] == "find", "syntax tree")
+    check_that(json.loads(text(lib, diag)) == {"diagnostics": []}, "no diagnostics")
+    check_that(lib.nurt_print(e, tree.encode("utf-8"), VARIANT_A, out) == OK, "print of the syntax tree")
+    check_that(text(lib, out) == PROGRAM.decode("utf-8") + "\n", "printed program")
     check_that(lib.nurt_space(e, b"srv", out) == OK, "relative volume keeps NURT_OK")
     check_that(json.loads(text(lib, out))["error"]["code"] == "E_PATH_RELATIVE", "relative volume")
-    check_that(lib.nurt_help(e, b"find", out) == ARG, "help without a front end")
-    check_that(last_error(lib)["detail"]["error"]["code"] == "E_UNSUPPORTED", "language error in the last error")
+    check_that(lib.nurt_help(e, b"find", out) == OK, "help of a command")
+    check_that(text(lib, out).startswith("find"), "text of the help")
+    check_that(lib.nurt_print(e, b"[1]", VARIANT_A, out) == ARG, "print of a document that is no syntax tree")
     lib.nurt_engine_close(e)
 
 

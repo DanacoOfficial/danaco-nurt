@@ -6,7 +6,7 @@
 // Responsibility:   Percent expansion of a line: %%, %1, %*, %~f1, %x%, %x:a=b%, %x:~n,m%.
 // Dependencies:     env, expand, limits, modifiers, substring
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Percent expansion of a line.
@@ -60,6 +60,7 @@ use crate::limits::{MAX_LINE_LENGTH, utf16_length};
 /// let expanded = expand_percent("echo %name% 100%% %missing%|", &context).unwrap();
 /// assert_eq!(expanded, "echo world 100% |");
 /// ```
+/// The example shows the use of `expand_percent`.
 pub fn expand_percent(
     line: &str,
     context: &ExpansionContext<'_>,

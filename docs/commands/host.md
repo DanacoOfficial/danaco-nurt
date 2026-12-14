@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `host` command: describe the operating system, hardware, current account and home and temporary directories. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # host
@@ -40,7 +40,7 @@ Windows they start with the drive letter, for example `C:/Users/user`.
 | `uid`, `groups` | user and group identifiers of the process | as Linux | security identifier, local groups |
 | `locale` | `LC_ALL`, `LC_MESSAGES`, `LANG` | as Linux | user locale |
 
-`features` lists the capabilities available to the console: `trash`,
+`features` lists the capabilities available to the console: `log`,
 `service`, `reflink`, `hardlink`, `exchange`, `xattr`, `acl` and
 `case_sensitive`.
 

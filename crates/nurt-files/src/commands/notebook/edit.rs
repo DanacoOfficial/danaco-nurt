@@ -6,7 +6,7 @@
 // Responsibility:   Commands that change the cells of a notebook.
 // Dependencies:     nurt_contracts, nurt_notebook, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands that change the cells of a notebook: `notebook.insert`,
@@ -15,7 +15,7 @@
 //!
 //! The plan reads the notebook, applies the change to the parsed document
 //! and keeps the new content with its difference. The file is the only
-//! target: the apply step replaces its content in one write, and the journal
+//! target: the apply step replaces its content in one write, and the log
 //! checks that the file still has the entity tag read in the plan. A change
 //! that leaves the notebook as it was has no target and writes nothing.
 //!
@@ -26,7 +26,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{Expect, FileOp, MutationTx};
+use nurt_contracts::log::{Expect, FileOp, MutationTx};
 use nurt_contracts::record::{CellType, Change, Hunk};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds,
@@ -99,6 +99,7 @@ impl EditKind {
         Self::Ops,
     ];
 
+    /// Returns the name of the command of the edit kind.
     fn command(self) -> &'static str {
         match self {
             Self::Insert => "notebook.insert",
@@ -127,6 +128,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for NotebookEdit {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.kind.command().to_owned(),
@@ -135,17 +137,20 @@ impl StageImpl for NotebookEdit {
         }
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         EditParams::read(self.kind, args)?;
         Ok(static_info(args, &[PATH]))
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for NotebookEdit {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -174,6 +179,7 @@ impl EffectStage for NotebookEdit {
         Ok(plan.with_state(Planned { write, report }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -215,6 +221,7 @@ struct PlannedWrite {
 }
 
 impl PlannedWrite {
+    /// Creates the plan of the edit of the loaded notebook.
     fn new(loaded: &LoadedNotebook, replacements: Option<u64>) -> Self {
         let new_text = loaded.notebook.render();
         let old_text = String::from_utf8_lossy(&loaded.bytes);
@@ -267,6 +274,7 @@ impl PlannedWrite {
         change
     }
 
+    /// Applies the planned edits through the transaction.
     fn apply(self, tx: &mut dyn MutationTx) -> Result<Vec<Change>> {
         let changes = apply_changes(tx, vec![self.op.clone()])?;
         Ok(changes
@@ -286,6 +294,7 @@ struct EditReport {
 }
 
 impl EditReport {
+    /// Creates the report that holds one counter.
     fn counted(name: &'static str, value: usize) -> Self {
         Self {
             counters: vec![(name, count(value))],
@@ -327,6 +336,7 @@ enum EditParams {
 }
 
 impl EditParams {
+    /// Reads the edit of the kind from the arguments.
     fn read(kind: EditKind, args: &BoundArgs) -> Result<Self> {
         Ok(match kind {
             EditKind::Insert => {
@@ -382,6 +392,7 @@ impl EditParams {
         })
     }
 
+    /// Applies the edit to the notebook.
     fn apply(&self, notebook: &mut Notebook, path: &AbsPath) -> Result<EditReport> {
         let failed = |error: NotebookError| notebook_error(&error, path);
         match self {
@@ -393,10 +404,7 @@ impl EditParams {
                 let inserted = notebook
                     .insert(position, *cell_type, source)
                     .map_err(failed)?;
-                Ok(EditReport {
-                    after: Some(new_cell_value(inserted.index, inserted.id.as_deref())),
-                    ..EditReport::counted(CELLS_INSERTED, 1)
-                })
+                Ok(cell_report(CELLS_INSERTED, inserted.index, inserted.id.as_deref()))
             }
             Self::Replace {
                 target,
@@ -406,26 +414,15 @@ impl EditParams {
                 with,
                 reset_outputs,
             } => {
-                let replaced = notebook
-                    .replace(&Replace {
-                        target: target.clone(),
-                        source: source.clone(),
-                        cell_type: *cell_type,
-                        find: find.as_ref().map(FindPattern::as_pattern),
-                        with: with.clone(),
-                        reset_outputs: *reset_outputs,
-                    })
-                    .map_err(failed)?;
-                if let Some(error) = find.as_ref().and_then(FindPattern::template_error) {
-                    return Err(error);
-                }
-                let mut report = EditReport::counted(CELLS_CHANGED, replaced.cells.len());
-                if find.is_some() {
-                    let replacements = count(replaced.replacements);
-                    report.counters.push((REPLACEMENTS, replacements));
-                    report.replacements = Some(replacements);
-                }
-                Ok(report)
+                let request = Replace {
+                    target: target.clone(),
+                    source: source.clone(),
+                    cell_type: *cell_type,
+                    find: find.as_ref().map(FindPattern::as_pattern),
+                    with: with.clone(),
+                    reset_outputs: *reset_outputs,
+                };
+                replace_cells(notebook, path, &request, find.as_ref())
             }
             Self::Move { from, to } => {
                 notebook
@@ -437,10 +434,7 @@ impl EditParams {
                 let inserted = notebook
                     .copy_cell(&CellRef::Index(*from), Some(*to))
                     .map_err(failed)?;
-                Ok(EditReport {
-                    after: Some(new_cell_value(inserted.index, inserted.id.as_deref())),
-                    ..EditReport::counted(CELLS_COPIED, 1)
-                })
+                Ok(cell_report(CELLS_COPIED, inserted.index, inserted.id.as_deref()))
             }
             Self::Remove(selection) => {
                 let removed = notebook.remove(selection).map_err(failed)?;
@@ -454,19 +448,68 @@ impl EditParams {
                 let normalized = notebook.normalize();
                 Ok(EditReport::counted(CELLS_CHANGED, normalized.cells.len()))
             }
-            Self::Ops { changes, finds } => {
-                let outcomes = notebook.apply(changes).map_err(failed)?;
-                for (position, find) in finds {
-                    if let Some(error) = find.template_error() {
-                        return Err(error.with_detail(CHANGE_DETAIL, json!(position)));
-                    }
-                }
-                Ok(ops_report(&outcomes))
-            }
+            Self::Ops { changes, finds } => apply_ops(notebook, path, changes, finds),
         }
     }
 }
 
+/// The report of one cell that an edit inserted or copied: the counter and the place of the new cell.
+fn cell_report(counter: &'static str, index: usize, id: Option<&str>) -> EditReport {
+    EditReport {
+        after: Some(new_cell_value(index, id)),
+        ..EditReport::counted(counter, 1)
+    }
+}
+
+/// Replaces the text of the cells that `request` selects and reports the cells that changed and, with a pattern to find, the number of the replacements.
+///
+/// # Errors
+///
+/// Returns an error when the notebook refuses the replacement or the template of the replacement is wrong.
+fn replace_cells(
+    notebook: &mut Notebook,
+    path: &AbsPath,
+    request: &Replace<'_>,
+    find: Option<&FindPattern>,
+) -> Result<EditReport> {
+    let replaced = notebook
+        .replace(request)
+        .map_err(|error| notebook_error(&error, path))?;
+    if let Some(error) = find.and_then(FindPattern::template_error) {
+        return Err(error);
+    }
+    let mut report = EditReport::counted(CELLS_CHANGED, replaced.cells.len());
+    if find.is_some() {
+        let replacements = count(replaced.replacements);
+        report.counters.push((REPLACEMENTS, replacements));
+        report.replacements = Some(replacements);
+    }
+    Ok(report)
+}
+
+/// Applies the changes of `notebook.ops` in order and reports their outcomes; a wrong template of a replacement names the change that holds it.
+///
+/// # Errors
+///
+/// Returns an error when the notebook refuses a change or a template is wrong.
+fn apply_ops(
+    notebook: &mut Notebook,
+    path: &AbsPath,
+    changes: &[NotebookChange],
+    finds: &[(usize, FindPattern)],
+) -> Result<EditReport> {
+    let outcomes = notebook
+        .apply(changes)
+        .map_err(|error| notebook_error(&error, path))?;
+    for (position, find) in finds {
+        if let Some(error) = find.template_error() {
+            return Err(error.with_detail(CHANGE_DETAIL, json!(position)));
+        }
+    }
+    Ok(ops_report(&outcomes))
+}
+
+/// Returns the integer argument, or an error when it is missing.
 fn required_int(args: &BoundArgs, name: &str) -> Result<i64> {
     args.int(name)?.ok_or_else(|| missing_param(args, name))
 }
@@ -541,6 +584,7 @@ fn change_error(position: usize, error: NotebookError) -> Error {
     .to_error()
 }
 
+/// Builds the report of the operations from the outcomes.
 fn ops_report(outcomes: &[ChangeOutcome]) -> EditReport {
     let mut inserted = 0;
     let mut changed = 0;
@@ -607,12 +651,12 @@ fn new_cell_at(position: usize, index: usize, id: Option<&str>) -> Value {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::fs::{Follow, Fs};
-    use nurt_contracts::journal::JournalStore;
+    use nurt_contracts::log::LogStore;
     use nurt_contracts::record::Effect;
     use nurt_contracts::stage::{ArgValue, StageInput};
     use nurt_contracts::value::{Fields, Regex};
     use nurt_testkit::fixtures::begin_request;
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
 
     use super::*;
     use crate::commands::notebook::fixture::with_file;
@@ -620,6 +664,7 @@ mod tests {
 
     const NOTEBOOK: &str = "{\n \"cells\": [\n  {\n   \"cell_type\": \"code\",\n   \"execution_count\": 3,\n   \"metadata\": {},\n   \"outputs\": [],\n   \"source\": [\n    \"x = 1\"\n   ]\n  },\n  {\n   \"cell_type\": \"markdown\",\n   \"metadata\": {},\n   \"source\": [\n    \"# Notes\"\n   ]\n  }\n ],\n \"metadata\": {},\n \"nbformat\": 4,\n \"nbformat_minor\": 4\n}\n";
 
+    /// Creates the notebook edit of the command for the tests.
     fn edit(command: &str) -> NotebookEdit {
         let kind = EditKind::ALL
             .into_iter()
@@ -628,7 +673,8 @@ mod tests {
         NotebookEdit { kind }
     }
 
-    fn run(command: &str, given: &[(&str, Value)]) -> (Result<Effect>, Vec<u8>, Vec<JournalCall>) {
+    /// Plans and applies the notebook command `command` with the arguments `given` to a test notebook, and returns the effect or the error, the bytes of the notebook afterwards and the calls the log received.
+    fn run(command: &str, given: &[(&str, Value)]) -> (Result<Effect>, Vec<u8>, Vec<LogCall>) {
         let (test, path) = with_file("/data/a.ipynb", NOTEBOOK.as_bytes());
         let args = given.iter().fold(
             BoundArgs::new(command).with(
@@ -643,7 +689,7 @@ mod tests {
         let result = stage
             .plan(&args, StageInput::none(), &ctx)
             .and_then(|plan| {
-                let mut tx = test.journal().begin(begin_request(command));
+                let mut tx = test.log().begin(begin_request(command));
                 let outcome = stage.apply(&args, plan, tx.as_mut(), &ctx)?;
                 tx.commit()?;
                 let record = StageInput::from(outcome.output)
@@ -655,10 +701,11 @@ mod tests {
         (
             result,
             test.fs().read_file(&path).unwrap(),
-            test.journal().calls(),
+            test.log().calls(),
         )
     }
 
+    /// Covers the case: moving a cell swaps the cell texts.
     #[test]
     fn moving_a_cell_swaps_the_cell_texts() {
         let (effect, bytes, _) = run(
@@ -677,6 +724,7 @@ mod tests {
         assert!(change.diff.as_ref().is_some_and(|diff| !diff.is_empty()));
     }
 
+    /// Checks that an edit without effect writes nothing.
     #[test]
     fn an_edit_without_effect_writes_nothing() {
         let (effect, bytes, calls) = run("notebook.clear_outputs", &[("index", Value::Int(1))]);
@@ -686,10 +734,11 @@ mod tests {
         assert!(
             !calls
                 .iter()
-                .any(|call| matches!(call, JournalCall::Apply { .. }))
+                .any(|call| matches!(call, LogCall::Apply { .. }))
         );
     }
 
+    /// Covers the case: insert rejects index with after id.
     #[test]
     fn insert_rejects_index_with_after_id() {
         let (effect, _, _) = run(
@@ -704,12 +753,14 @@ mod tests {
         assert_eq!(effect.unwrap_err().code(), ErrorCode::ParamConflict);
     }
 
+    /// Covers the case: remove needs a selection.
     #[test]
     fn remove_needs_a_selection() {
         let (effect, _, _) = run("notebook.remove", &[]);
         assert_eq!(effect.unwrap_err().code(), ErrorCode::MissingParam);
     }
 
+    /// Covers the case: ops changes must be maps.
     #[test]
     fn ops_changes_must_be_maps() {
         let (effect, bytes, _) = run(
@@ -722,10 +773,12 @@ mod tests {
         assert_eq!(bytes, NOTEBOOK.as_bytes());
     }
 
+    /// Converts the written bytes into text for the tests.
     fn written(bytes: Vec<u8>) -> String {
         String::from_utf8(bytes).unwrap()
     }
 
+    /// Covers the case: insert places the cell at the index and reports it.
     #[test]
     fn insert_places_the_cell_at_the_index_and_reports_it() {
         let (effect, bytes, _) = run(
@@ -747,6 +800,7 @@ mod tests {
         assert!(first < inserted && inserted < last);
     }
 
+    /// Covers the case: replace changes the text of the selected cell.
     #[test]
     fn replace_changes_the_text_of_the_selected_cell() {
         let (effect, bytes, _) = run(
@@ -763,6 +817,7 @@ mod tests {
         assert!(!text.contains("\"x = 1\""));
     }
 
+    /// Covers the case: replace expands the groups of a regular expression.
     #[test]
     fn replace_expands_the_groups_of_a_regular_expression() {
         let (effect, bytes, _) = run(
@@ -776,6 +831,7 @@ mod tests {
         assert!(written(bytes).contains("\"y = 11\""));
     }
 
+    /// Covers the case: replace rejects a template with a missing group and writes nothing.
     #[test]
     fn replace_rejects_a_template_with_a_missing_group_and_writes_nothing() {
         let (effect, bytes, _) = run(
@@ -789,6 +845,7 @@ mod tests {
         assert_eq!(bytes, NOTEBOOK.as_bytes());
     }
 
+    /// Covers the case: copy repeats the cell at the target index.
     #[test]
     fn copy_repeats_the_cell_at_the_target_index() {
         let (effect, bytes, _) = run(
@@ -799,6 +856,7 @@ mod tests {
         assert_eq!(written(bytes).matches("\"x = 1\"").count(), 2);
     }
 
+    /// Covers the case: ops apply every change in one write.
     #[test]
     fn ops_apply_every_change_in_one_write() {
         let mut remove = Fields::new();
@@ -814,6 +872,7 @@ mod tests {
         assert!(!text.contains("# Notes"));
     }
 
+    /// Covers the case: a stale tag stops the edit in the plan.
     #[test]
     fn a_stale_tag_stops_the_edit_in_the_plan() {
         let (test, path) = with_file("/data/a.ipynb", NOTEBOOK.as_bytes());
@@ -839,6 +898,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), changed.as_bytes());
     }
 
+    /// Covers the case: ops report counts each kind of change.
     #[test]
     fn ops_report_counts_each_kind_of_change() {
         let report = ops_report(&[ChangeOutcome::Removed(vec![0, 1]), ChangeOutcome::Moved(2)]);

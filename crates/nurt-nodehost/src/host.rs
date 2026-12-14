@@ -6,7 +6,7 @@
 // Responsibility:   The host: runtime, environment, event loop, main script and the exit sequence.
 // Dependencies:     std, nurt_js, nurt_node_bindings, crate::options, crate::exit_code, crate::version
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The host of the node personality.
@@ -59,6 +59,7 @@ pub(crate) struct HostState {
 }
 
 impl HostState {
+    /// Returns the environment of the host or an error when it is not set up.
     fn env(&self) -> JsResult<Rc<Environment>> {
         self.env
             .get()
@@ -66,6 +67,7 @@ impl HostState {
             .ok_or_else(|| Thrown::error("the environment is not installed"))
     }
 
+    /// Returns the internals object of the host, if it exists.
     fn internals(&self, scope: &mut dyn Scope) -> Option<Value> {
         let handle = self.internals.get()?;
         scope.persistent_get(handle)
@@ -93,6 +95,7 @@ pub(crate) fn write_stream(fd: i32, text: &str) {
     }
 }
 
+/// Converts the failure of the engine into a thrown value.
 fn engine_failure(error: EngineError) -> Thrown {
     match error {
         EngineError::Terminated(kind) => Thrown::Terminated(kind),
@@ -110,6 +113,7 @@ fn engine_failure(error: EngineError) -> Thrown {
     }
 }
 
+/// Runs the pending microtasks and converts a failure.
 fn run_microtasks(state: &HostState) -> JsResult<()> {
     match state.runtime.run_microtasks() {
         Ok(_) => Ok(()),
@@ -117,6 +121,7 @@ fn run_microtasks(state: &HostState) -> JsResult<()> {
     }
 }
 
+/// Processes the rejected promises that nothing handled.
 fn process_rejections(
     scope: &mut dyn Scope,
     state: &Rc<HostState>,
@@ -245,6 +250,7 @@ fn enhanced_fatal_text(scope: &mut dyn Scope, error: Value) -> Option<String> {
     scope.as_string(value)
 }
 
+/// Prints the text of a fatal error.
 fn print_fatal(scope: &mut dyn Scope, state: &HostState, error: Value) {
     let enhanced = enhanced_fatal_text(scope, error);
     let text = match (enhanced, state.internals(scope)) {
@@ -314,6 +320,7 @@ pub(crate) fn report_uncaught(
     Err(env.request_exit(i32::try_from(verdict).unwrap_or(exit_code::UNCAUGHT_EXCEPTION)))
 }
 
+/// Converts the result of a run into a stop reason or success.
 fn settle(scope: &mut dyn Scope, state: &Rc<HostState>, result: JsResult<()>) -> Result<(), Stop> {
     match result {
         Ok(()) => Ok(()),
@@ -325,6 +332,7 @@ fn settle(scope: &mut dyn Scope, state: &Rc<HostState>, result: JsResult<()>) ->
     }
 }
 
+/// Installs the host object that the bootstrap scripts use.
 fn install_host_object(scope: &mut dyn Scope, state: &Rc<HostState>) -> JsResult<Value> {
     let host = scope.new_object()?;
     scope.set_method(host, "write", 2, |scope, call| {
@@ -413,6 +421,7 @@ fn install_host_object(scope: &mut dyn Scope, state: &Rc<HostState>) -> JsResult
     Ok(host)
 }
 
+/// Sets up the process with the configuration and runs the bootstrap.
 fn setup(
     scope: &mut dyn Scope,
     state: &Rc<HostState>,
@@ -488,6 +497,7 @@ fn start_library(scope: &mut dyn Scope, state: &HostState) -> JsResult<()> {
     Ok(())
 }
 
+/// Returns the file URL of the path.
 fn file_url(path: &str) -> String {
     let normalized = path.replace('\\', "/");
     if normalized.starts_with('/') {
@@ -497,6 +507,7 @@ fn file_url(path: &str) -> String {
     }
 }
 
+/// Creates the thrown error of a file that cannot be loaded.
 fn load_failure(path: &str, error: &std::io::Error) -> Thrown {
     let message = if error.kind() == std::io::ErrorKind::NotFound {
         format!("Cannot find module '{path}'")
@@ -506,6 +517,7 @@ fn load_failure(path: &str, error: &std::io::Error) -> Thrown {
     Thrown::Error(ErrorSpec::error(message).with_code("MODULE_NOT_FOUND"))
 }
 
+/// Evaluates the code under the name.
 fn evaluate(
     scope: &mut dyn Scope,
     state: &Rc<HostState>,
@@ -589,6 +601,7 @@ fn run_preloads(
     Ok(())
 }
 
+/// Runs the main script or module of the options.
 fn run_main(scope: &mut dyn Scope, state: &Rc<HostState>, options: &NodeOptions) -> JsResult<()> {
     let module = options.input_type == InputType::Module;
     if !options.check {
@@ -648,6 +661,7 @@ fn main_is_unsettled(scope: &mut dyn Scope, state: &HostState) -> bool {
     scope.promise_state(promise) == Some(PromiseState::Pending)
 }
 
+/// Calls the hook of the internals by name and returns its numeric result.
 fn call_hook(scope: &mut dyn Scope, state: &HostState, name: &str) -> JsResult<Option<f64>> {
     let Some(internals) = state.internals(scope) else {
         return Ok(None);
@@ -660,6 +674,7 @@ fn call_hook(scope: &mut dyn Scope, state: &HostState, name: &str) -> JsResult<O
     })
 }
 
+/// Returns the exit code that the script requested.
 fn exit_request_code(state: &HostState) -> i32 {
     state
         .env
@@ -668,6 +683,7 @@ fn exit_request_code(state: &HostState) -> i32 {
         .unwrap_or(exit_code::UNCAUGHT_EXCEPTION)
 }
 
+/// Builds the configuration of the process from the options.
 fn build_config(options: &NodeOptions, program: &str, engine: &EngineInfo) -> ProcessConfig {
     let exec_path = std::env::current_exe()
         .map(|path| path.to_string_lossy().into_owned())
@@ -692,6 +708,7 @@ fn build_config(options: &NodeOptions, program: &str, engine: &EngineInfo) -> Pr
     }
 }
 
+/// Installs the hooks that run when the event loop becomes idle.
 fn install_loop_hooks(state: &Rc<HostState>) {
     let drain_state = state.clone();
     state.lp.set_epilogue(Rc::new(move |scope: &mut dyn Scope| {
@@ -728,6 +745,7 @@ fn install_loop_hooks(state: &Rc<HostState>) {
     )));
 }
 
+/// Reports the reason of the stop and returns the exit code.
 fn report_stop(stop: Stop, state: &HostState) -> i32 {
     match stop {
         Stop::Exit => exit_request_code(state),

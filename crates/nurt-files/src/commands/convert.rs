@@ -6,7 +6,7 @@
 // Responsibility:   `convert`: explicit change of the encoding, the line endings or the byte order mark of text files.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `convert`: explicit change of the encoding, the line endings or the byte
@@ -28,7 +28,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Etag, FileKind, Follow};
-use nurt_contracts::journal::{Expect, FileOp, MutationTx};
+use nurt_contracts::log::{Expect, FileOp, MutationTx};
 use nurt_contracts::record::{Change, Effect, EffectStatus};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::services::TextEncoding;
@@ -46,6 +46,7 @@ use crate::common::notable::{at_path, counted};
 use crate::common::params::{EncodingParam, LineEndingParam, encoding_param, line_ending_param};
 use crate::common::path::{path_list_arg_for_change, record_path};
 use crate::common::text::{TextFile, read_text, record_line_ending};
+use crate::common::text_diff::TextDiff;
 
 /// Name of the command in the catalog.
 const COMMAND: &str = "convert";
@@ -71,6 +72,7 @@ const BOM_REMOVED: &str = "removed";
 pub(crate) struct Convert;
 
 impl StageImpl for Convert {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -79,12 +81,15 @@ impl StageImpl for Convert {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Convert {
+    /// Plans the conversion of every source file that is a text and has not
+    /// the requested form yet; each change carries the difference of the text.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -92,6 +97,8 @@ impl EffectStage for Convert {
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
         let settings = Settings::from_args(args)?;
+        let max_hunks =
+            usize::try_from(ctx.config().report.diff_max_hunks).unwrap_or(usize::MAX);
         let sources = sources(args, input, ctx)?;
         let mut plan = EffectPlan::new();
         if sources.is_empty() {
@@ -114,7 +121,7 @@ impl EffectStage for Convert {
                 plan.notable.push(at_path(Notable::Unchanged, &file.path));
                 continue;
             };
-            let change = file_change(&file, &converted);
+            let change = file_change(&file, &converted, max_hunks);
             plan.notable.extend(change_notables(&change, &file.path));
             plan.changes.push(change.clone());
             files.push(PlannedFile {
@@ -132,6 +139,7 @@ impl EffectStage for Convert {
         Ok(plan.with_state(PlanState { settings, files }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -198,6 +206,7 @@ struct Settings {
 }
 
 impl Settings {
+    /// Reads the conversion settings from the arguments.
     fn from_args(args: &BoundArgs) -> Result<Self> {
         let encoding = match encoding_param(args)? {
             Some(EncodingParam::Codec(codec)) => Some(codec),
@@ -257,7 +266,11 @@ impl Settings {
         }
         let bytes = encode(&text, &encoding)
             .map_err(|error| error.into_error(Some(&file.path.to_language_string())))?;
-        Ok(Some(Converted { bytes, encoding }))
+        Ok(Some(Converted {
+            text: text.into_owned(),
+            bytes,
+            encoding,
+        }))
     }
 
     /// Reads a planned file again and builds its write; fails with
@@ -279,6 +292,7 @@ impl Settings {
 
 /// Converted content of one file.
 struct Converted {
+    text: String,
     bytes: Vec<u8>,
     encoding: TextEncoding,
 }
@@ -376,10 +390,11 @@ fn read_source(ctx: &ExecCtx, target: &Target) -> Result<Source> {
     }
 }
 
-/// Planned `change` record of a converted file.
-fn file_change(file: &TextFile, converted: &Converted) -> Change {
+/// Planned `change` record of a converted file, with the difference of its
+/// text (the same one that `edit` shows) when the conversion changes the text.
+fn file_change(file: &TextFile, converted: &Converted, max_hunks: usize) -> Change {
     let written = u64::try_from(converted.bytes.len()).unwrap_or(u64::MAX);
-    Change {
+    let mut change = Change {
         size_after: Some(Size::from_bytes(written)),
         encoding_before: Some(file.encoding.label.clone()),
         encoding_after: Some(converted.encoding.label.clone()),
@@ -391,7 +406,12 @@ fn file_change(file: &TextFile, converted: &Converted) -> Change {
         bom_before: Some(file.encoding.bom),
         bom_after: Some(converted.encoding.bom),
         ..planned_change(&file.target())
+    };
+    if converted.text != file.text {
+        TextDiff::between(&file.path, &file.text, &converted.text, max_hunks)
+            .write_into(&mut change);
     }
+    change
 }
 
 /// Applied `change` record with the text details of the plan.
@@ -403,6 +423,9 @@ fn merged_change(applied: Change, planned: &Change) -> Change {
         line_ending_after: planned.line_ending_after,
         bom_before: planned.bom_before,
         bom_after: planned.bom_after,
+        added: planned.added,
+        removed: planned.removed,
+        diff: planned.diff.clone(),
         ..applied
     }
 }
@@ -439,6 +462,7 @@ fn change_notables(change: &Change, path: &AbsPath) -> Vec<NotableEntry> {
     entries
 }
 
+/// Builds the error of a path that is not a file.
 fn not_a_file_error(path: &AbsPath, kind: FileKind) -> Error {
     let message = if kind == FileKind::Directory {
         format!("`{path}` is a directory: convert its files with `find` and `|> {COMMAND}`")
@@ -454,13 +478,13 @@ fn not_a_file_error(path: &AbsPath, kind: FileKind) -> Error {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::config::Config;
-    use nurt_contracts::journal::{JournalStore, TargetIndex, TargetPath};
+    use nurt_contracts::log::{LogStore, TargetIndex, TargetPath};
     use nurt_contracts::record::{ChangeAction, LineEnding};
     use nurt_contracts::stage::{ArgValue, StageData};
     use nurt_contracts::value::Value;
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::{begin_request, racy_time_ns};
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
     use nurt_testkit::vfs::test_path;
 
     use super::*;
@@ -472,10 +496,12 @@ mod tests {
     const UTF8_LF: &[u8] =
         b"Zielona \xc5\x82\xc4\x85ka i \xc5\xbc\xc3\xb3\xc5\x82ty \xc5\x9bwierszcz\nkoniec\n";
 
+    /// Parses the absolute path for the tests.
     fn abs(text: &str) -> AbsPath {
         test_path(text).unwrap()
     }
 
+    /// Creates the context with the files for the tests.
     fn with_files(files: &[(&str, &[u8])]) -> TestContext {
         let test = TestContext::new();
         for (path, content) in files {
@@ -500,14 +526,17 @@ mod tests {
         args
     }
 
+    /// Creates a text value for the tests.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Creates an enumeration value for the tests.
     fn choice(value: &str) -> Value {
         Value::Enum(value.to_owned())
     }
 
+    /// Creates the input of the entries for the tests.
     fn entries(paths: &[&str]) -> StageInput<'static> {
         let records = paths
             .iter()
@@ -527,6 +556,7 @@ mod tests {
         effect: Effect,
     }
 
+    /// Plans and applies the conversion in a log transaction and returns the planned changes, the notable entries, the applied changes and the effect record.
     fn execute(
         ctx: &ExecCtx,
         test: &TestContext,
@@ -536,7 +566,7 @@ mod tests {
         let plan = Convert.plan(args, input, ctx)?;
         let planned = plan.changes.clone();
         let notable = plan.notable.clone();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = Convert.apply(args, plan, tx.as_mut(), ctx)?;
         let StageData::Records(stream) = outcome.output.data else {
             panic!("expected an effect record");
@@ -551,32 +581,36 @@ mod tests {
         })
     }
 
+    /// Runs the convert command for the tests.
     fn run(test: &TestContext, args: &BoundArgs) -> Result<Run> {
         execute(&test.ctx(), test, args, StageInput::none())
     }
 
+    /// Returns the codes of the notable entries for the tests.
     fn codes(entries: &[NotableEntry]) -> Vec<Notable> {
         entries.iter().map(|entry| entry.code).collect()
     }
 
+    /// Returns the targets that the transaction declared when it preserved the files.
     fn declared(test: &TestContext) -> Vec<TargetPath> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Preserve { targets, .. } => Some(targets),
+                LogCall::Preserve { targets, .. } => Some(targets),
                 _ => None,
             })
             .flatten()
             .collect()
     }
 
+    /// Returns the indexes of the targets whose change the transaction applied successfully.
     fn applied_ok(test: &TestContext) -> Vec<TargetIndex> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Apply {
+                LogCall::Apply {
                     index, ok: true, ..
                 } => Some(index),
                 _ => None,
@@ -584,12 +618,14 @@ mod tests {
             .collect()
     }
 
+    /// Encodes the text as UTF-16 little endian, with a byte order mark when asked.
     fn utf16le(text: &str, bom: bool) -> Vec<u8> {
         let mut bytes = if bom { vec![0xff, 0xfe] } else { Vec::new() };
         bytes.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
         bytes
     }
 
+    /// Covers the case: descriptor registers an effect stage.
     #[test]
     fn descriptor_registers_an_effect_stage() {
         let descriptor = Convert.descriptor();
@@ -601,6 +637,7 @@ mod tests {
         assert_eq!(stages().len(), 1);
     }
 
+    /// Covers the case: legacy crlf file becomes utf8 with lf.
     #[test]
     fn legacy_crlf_file_becomes_utf8_with_lf() {
         let test = with_files(&[("/data/legacy.txt", CP1250_CRLF)]);
@@ -624,6 +661,7 @@ mod tests {
         assert_eq!(run.notable[1].detail.as_deref(), Some("crlf -> lf"));
     }
 
+    /// Covers the case: converted file reports its change and effect.
     #[test]
     fn converted_file_reports_its_change_and_effect() {
         let test = with_files(&[("/data/legacy.txt", CP1250_CRLF)]);
@@ -654,6 +692,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: line endings alone keep the encoding.
     #[test]
     fn line_endings_alone_keep_the_encoding() {
         let test = with_files(&[("/data/legacy.txt", CP1250_CRLF)]);
@@ -670,6 +709,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: conversion to utf16 adds a byte order mark.
     #[test]
     fn conversion_to_utf16_adds_a_byte_order_mark() {
         let test = with_files(&[("/data/a.txt", b"a\nb")]);
@@ -686,6 +726,7 @@ mod tests {
         assert_eq!(run.notable[1].detail.as_deref(), Some("added"));
     }
 
+    /// Covers the case: utf16 without a byte order mark on request.
     #[test]
     fn utf16_without_a_byte_order_mark_on_request() {
         let test = with_files(&[("/data/a.txt", b"a\r\n")]);
@@ -700,6 +741,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: byte order mark is removed and kept otherwise.
     #[test]
     fn byte_order_mark_is_removed_and_kept_otherwise() {
         let test = with_files(&[
@@ -729,6 +771,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: utf16 file converts to a legacy encoding without a mark.
     #[test]
     fn utf16_file_converts_to_a_legacy_encoding_without_a_mark() {
         let text = "\u{17c}\u{f3}\u{142}w\r\n";
@@ -743,10 +786,12 @@ mod tests {
         assert_eq!(run.changes[0].bom_after, Some(false));
     }
 
+    /// Creates a text value for the tests.
     fn text_value(value: &str) -> Value {
         text(value)
     }
 
+    /// Covers the case: mixed line endings are unified.
     #[test]
     fn mixed_line_endings_are_unified() {
         let test = with_files(&[("/data/mixed.txt", b"a\r\nb\nc\rd")]);
@@ -761,6 +806,7 @@ mod tests {
         assert_eq!(run.notable[0].detail.as_deref(), Some("mixed -> crlf"));
     }
 
+    /// Covers the case: missing final line ending stays missing.
     #[test]
     fn missing_final_line_ending_stays_missing() {
         let test = with_files(&[("/data/a.txt", b"one\ntwo")]);
@@ -775,6 +821,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: files in the requested form are not written.
     #[test]
     fn files_in_the_requested_form_are_not_written() {
         let test = with_files(&[("/data/a.txt", b"a\nb\n"), ("/data/empty.txt", b"")]);
@@ -794,6 +841,7 @@ mod tests {
         assert!(applied_ok(&test).is_empty());
     }
 
+    /// Checks that every mutation goes through the transaction.
     #[test]
     fn every_mutation_goes_through_the_transaction() {
         let test = with_files(&[
@@ -809,7 +857,7 @@ mod tests {
         let plan = Convert.plan(&given, StageInput::none(), &ctx).unwrap();
         assert!(plan.bulk);
         assert_eq!(plan.changes.len(), 2);
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = Convert.apply(&given, plan, tx.as_mut(), &ctx).unwrap();
         tx.commit().unwrap();
         let targets = declared(&test);
@@ -826,6 +874,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&abs("/data/c.txt")).unwrap(), b"c\n");
     }
 
+    /// Checks that a same size rewrite that kept the modification time fails with stale.
     #[test]
     fn a_same_size_rewrite_that_kept_the_modification_time_fails_with_stale() {
         let test = with_files(&[("/data/a.txt", b"a\r\n")]);
@@ -837,12 +886,13 @@ mod tests {
         let plan = Convert.plan(&given, StageInput::none(), &ctx).unwrap();
         test.fs().write_file(&path, b"b\r\n").unwrap();
         test.fs().set_modified(&path, racy).unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = Convert.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert_eq!(test.fs().read_file(&path).unwrap(), b"b\r\n");
     }
 
+    /// Checks that a file changed after the plan fails with stale.
     #[test]
     fn a_file_changed_after_the_plan_fails_with_stale() {
         let test = with_files(&[("/data/a.txt", b"a\r\n")]);
@@ -852,7 +902,7 @@ mod tests {
         test.fs()
             .write_file(&abs("/data/a.txt"), b"changed\r\n")
             .unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = Convert.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert_eq!(
@@ -862,6 +912,7 @@ mod tests {
         assert!(applied_ok(&test).is_empty());
     }
 
+    /// Checks that unrepresentable characters fail before any change.
     #[test]
     fn unrepresentable_characters_fail_before_any_change() {
         let test = with_files(&[
@@ -880,13 +931,14 @@ mod tests {
         assert_eq!(location.line, Some(2));
         assert_eq!(location.column, Some(3));
         assert_eq!(error.fix.len(), 1);
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
         assert_eq!(
             test.fs().read_file(&abs("/data/ok.txt")).unwrap(),
             b"plain\n"
         );
     }
 
+    /// Covers the case: byte order mark for a single byte encoding is rejected.
     #[test]
     fn byte_order_mark_for_a_single_byte_encoding_is_rejected() {
         let test = with_files(&[("/data/a.txt", b"a\n")]);
@@ -908,6 +960,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some("bom_not_supported"));
     }
 
+    /// Covers the case: a conversion needs a target form.
     #[test]
     fn a_conversion_needs_a_target_form() {
         let test = with_files(&[("/data/a.txt", b"a\n")]);
@@ -918,6 +971,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::MissingParam);
     }
 
+    /// Covers the case: unknown encodings and values are rejected.
     #[test]
     fn unknown_encodings_and_values_are_rejected() {
         let test = with_files(&[("/data/a.txt", b"a\n")]);
@@ -933,6 +987,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::UnknownValue);
     }
 
+    /// Covers the case: source form needs a path and rejects directories.
     #[test]
     fn source_form_needs_a_path_and_rejects_directories() {
         let test = TestContext::new();
@@ -950,6 +1005,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some("not_a_file"));
     }
 
+    /// Covers the case: source form rejects binary files.
     #[test]
     fn source_form_rejects_binary_files() {
         let test = with_files(&[("/data/image.bin", b"\x7fELF\x00\x01\x02\x00")]);
@@ -960,6 +1016,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Binary);
     }
 
+    /// Covers the case: stage form skips directories and binary files.
     #[test]
     fn stage_form_skips_directories_and_binary_files() {
         let test = with_files(&[
@@ -982,6 +1039,7 @@ mod tests {
         assert_eq!(skipped.count, Some(1));
     }
 
+    /// Covers the case: stage form rejects a path and reports empty input.
     #[test]
     fn stage_form_rejects_a_path_and_reports_empty_input() {
         let test = with_files(&[("/data/a.txt", b"a\r\n")]);
@@ -997,6 +1055,7 @@ mod tests {
         assert!(plan.changes.is_empty());
     }
 
+    /// Covers the case: repeated paths are converted once.
     #[test]
     fn repeated_paths_are_converted_once() {
         let test = with_files(&[("/data/a.txt", b"a\r\n")]);
@@ -1009,6 +1068,7 @@ mod tests {
         assert_eq!(declared(&test).len(), 1);
     }
 
+    /// Covers the case: dos code page text becomes utf8.
     #[test]
     fn dos_code_page_text_becomes_utf8() {
         let text = "\u{179}r\u{f3}d\u{142}o: \u{17c}\u{f3}\u{142}w, g\u{119}\u{15b} i \u{142}\u{105}ka.\r\n";
@@ -1027,17 +1087,19 @@ mod tests {
         assert_eq!(run.changes[0].line_ending_after, Some(LineEnding::Crlf));
     }
 
+    /// Checks that apply without the state of the plan fails.
     #[test]
     fn apply_without_the_state_of_the_plan_fails() {
         let test = TestContext::new();
         let given = args(&["/data/a.txt"], &[("line_ending", choice("lf"))]);
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = Convert
             .apply(&given, EffectPlan::new(), tx.as_mut(), &test.ctx())
             .unwrap_err();
         assert_eq!(error.code(), ErrorCode::Internal);
     }
 
+    /// Covers the case: utf16 big endian text with a mark becomes utf8 without one.
     #[test]
     fn utf16_big_endian_text_with_a_mark_becomes_utf8_without_one() {
         let mut wide = vec![0xfe, 0xff];
@@ -1054,6 +1116,7 @@ mod tests {
         assert_eq!(run.changes[0].encoding_before.as_deref(), Some("utf-16be"));
     }
 
+    /// Covers the case: the same encoding keeps the byte order mark and changes nothing.
     #[test]
     fn the_same_encoding_keeps_the_byte_order_mark_and_changes_nothing() {
         let test = with_files(&[("/data/a.txt", b"\xef\xbb\xbfa\n")]);
@@ -1067,6 +1130,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: utf8 with invalid bytes is refused and not encoded a second time.
     #[test]
     fn utf8_with_invalid_bytes_is_refused_and_not_encoded_a_second_time() {
         let original: &[u8] = b"Za\xc5\xbc\xc3\xb3\xc5\x82\xc4\x87 g\xc4\x99\xc5\x9bl\xc4\x85 \xff\xfe \xc5\xbc\xc3\xb3\xc5\x82w koniec\n";

@@ -6,7 +6,7 @@
 // Responsibility:   Selection of processes by name, account and identifier.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of processes by name, account and identifier.
@@ -33,6 +33,7 @@ pub(crate) enum NameFilter {
 }
 
 impl NameFilter {
+    /// Reports whether the name matches the filter.
     fn matches(&self, name: &str) -> bool {
         match self {
             Self::Text(text) => {

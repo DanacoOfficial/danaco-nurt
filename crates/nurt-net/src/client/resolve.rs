@@ -6,7 +6,7 @@
 // Responsibility:   Name resolution and pinned addresses.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Name resolution and pinned addresses.
@@ -44,6 +44,7 @@ pub trait NameResolver: Send + Sync {
 pub struct SystemResolver;
 
 impl NameResolver for SystemResolver {
+    /// Resolves the host with the system resolver.
     fn resolve(&self, host: &str, port: u16) -> io::Result<Vec<IpAddr>> {
         Ok((host, port)
             .to_socket_addrs()?
@@ -127,6 +128,7 @@ impl Pins {
     }
 }
 
+/// Splits the authority into the host and the port.
 fn split_authority(authority: &str) -> Result<(String, u16)> {
     let invalid = || {
         Error::new(
@@ -186,6 +188,7 @@ pub(crate) fn lookup(
     }
 }
 
+/// Builds the error for the failed name resolution.
 fn dns_error(host: &str, reason: &str) -> Error {
     Error::new(
         ErrorCode::Network,
@@ -202,6 +205,7 @@ mod tests {
     struct Table(Vec<IpAddr>);
 
     impl NameResolver for Table {
+        /// Returns the fixed addresses.
         fn resolve(&self, _host: &str, _port: u16) -> io::Result<Vec<IpAddr>> {
             Ok(self.0.clone())
         }
@@ -210,12 +214,14 @@ mod tests {
     struct Slow;
 
     impl NameResolver for Slow {
+        /// Returns the fixed addresses after a delay.
         fn resolve(&self, _host: &str, _port: u16) -> io::Result<Vec<IpAddr>> {
             thread::sleep(Duration::from_millis(300));
             Ok(vec![IpAddr::V4(Ipv4Addr::LOCALHOST)])
         }
     }
 
+    /// Covers the case: pins accept ipv6 authorities.
     #[test]
     fn pins_accept_ipv6_authorities() {
         let mut pins = Pins::new();
@@ -223,6 +229,7 @@ mod tests {
         assert_eq!(pins.get("::1", 8080).unwrap().len(), 1);
     }
 
+    /// Covers the case: pins reject malformed entries.
     #[test]
     fn pins_reject_malformed_entries() {
         let mut pins = Pins::new();
@@ -242,6 +249,7 @@ mod tests {
         assert!(pins.insert("example.test:443", &empty).is_err());
     }
 
+    /// Covers the case: lookup reports empty answers as dns problem.
     #[test]
     fn lookup_reports_empty_answers_as_dns_problem() {
         let resolver: Arc<dyn NameResolver> = Arc::new(Table(Vec::new()));
@@ -257,6 +265,7 @@ mod tests {
         assert_eq!(error.data().problem.as_deref(), Some("dns"));
     }
 
+    /// Covers the case: lookup gives up after the time limit.
     #[test]
     fn lookup_gives_up_after_the_time_limit() {
         let resolver: Arc<dyn NameResolver> = Arc::new(Slow);
@@ -271,6 +280,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Timeout);
     }
 
+    /// Covers the case: system resolver answers literal addresses.
     #[test]
     fn system_resolver_answers_literal_addresses() {
         let addresses = SystemResolver.resolve("127.0.0.1", 80).unwrap();

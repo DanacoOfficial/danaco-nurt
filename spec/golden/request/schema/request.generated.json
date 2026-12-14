@@ -534,6 +534,36 @@
           ]
         },
         {
+          "description": "Bytes, `b\"abc\\x00\"`; the value after escape processing. The JSON form\nis standard base64.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "bytes"
+            },
+            "v": {
+              "description": "Byte value.",
+              "$ref": "#/$defs/Bytes"
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "v"
+          ]
+        },
+        {
           "description": "Bare identifier: an enumeration value or a field name (`desc`, `size`).",
           "type": "object",
           "properties": {
@@ -1183,6 +1213,12 @@
       "required": [
         "name"
       ]
+    },
+    "Bytes": {
+      "description": "Binary data, standard base64 with padding.",
+      "type": "string",
+      "contentEncoding": "base64",
+      "pattern": "^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
     },
     "KeySeg": {
       "description": "Segment of a structured key.",
@@ -2172,7 +2208,7 @@
           ]
         },
         "approve": {
-          "description": "Approve a change that reaches `scope.approve_targets` or\n`scope.approve_bytes`; without the approval such a change is planned\nand not applied (`E_APPROVAL_REQUIRED`). `false` withholds the approval\neven when the host grants one. Default: the host decides.",
+          "description": "Approve a critical command or a run with elevated rights; without the\napproval such a change is planned and not applied\n(`E_APPROVAL_REQUIRED`). `false` withholds the approval\neven when the host grants one. Default: the host decides.",
           "type": [
             "boolean",
             "null"
@@ -2324,6 +2360,13 @@
         },
         "trace": {
           "description": "Write the trace of the execution into the report member `trace`.\nDefault `false`.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "answer": {
+          "description": "Open the text of the result with a short answer in sentences, in the\nlanguage of the call, at most 300 characters. Default `true` for a\ncommand written as a sentence in natural language and `false` for any\nother program.",
           "type": [
             "boolean",
             "null"

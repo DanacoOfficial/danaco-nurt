@@ -6,7 +6,7 @@
 // Responsibility:   Error paths and optional features of the virtual file system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Error paths and optional features of the virtual file system.
@@ -17,7 +17,7 @@
     clippy::panic,
     reason = "tests report failures by panicking"
 )]
-#![allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
+#![allow(clippy::disallowed_methods, reason = "tests stand in for the log")]
 
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::sync::Arc;
@@ -27,7 +27,7 @@ use nurt_contracts::fs::{
     AbsPath, Durability, FileKind, Follow, Fs, FsErrorKind, FsFeatures, FsResult, FsWrite, Holder,
     LinkKind, MetaChange, RenameMode, ScopePurpose, TxScope, Xattr,
 };
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::vfs::{Fault, FaultEffect, VirtualFs, VolumeConfig, test_path};
 
@@ -36,7 +36,7 @@ fn path(text: &str) -> AbsPath {
 }
 
 fn scope() -> TxScope {
-    TxScope::new_for_journal(OpId(1), ScopePurpose::Operation)
+    TxScope::new_for_log(OpId(1), ScopePurpose::Operation)
 }
 
 fn fs_with(features: FsFeatures) -> VirtualFs {

@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git-ops::reset::execute
-// Responsibility:   Execution of a planned repository change in one journal transaction.
+// Responsibility:   Execution of a planned repository change in one log transaction.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Execution of a planned repository change in one journal transaction.
+//! Execution of a planned repository change in one log transaction.
 //!
 //! A change has three parts: the working tree, the index and the state
 //! files ([`ApplyPlan`]), the references and their reflogs
@@ -28,7 +28,7 @@ use gix::bstr::{BString, ByteSlice};
 use gix::hash::ObjectId;
 use gix::refs::Target;
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::{Expect, MutationTx};
+use nurt_contracts::log::{Expect, MutationTx};
 use nurt_git::apply::{
     ApplyContext, ApplyPlan, EntryAction, EntryKind, PlanEntry, StateFilePlan, apply_plan,
 };
@@ -115,10 +115,22 @@ pub(crate) fn touched(plan: &ApplyPlan) -> (Vec<String>, Vec<String>) {
     (written, removed)
 }
 
+/// Working tree paths a plan creates, relative to the root; a file that the
+/// plan replaces or changes is not among them.
+pub(crate) fn created(plan: &ApplyPlan) -> Vec<String> {
+    plan.entries
+        .iter()
+        .filter(|entry| matches!(entry.action, EntryAction::Create))
+        .map(|entry| entry.path.to_str_lossy().into_owned())
+        .collect()
+}
+
+/// Returns the depth of the path.
 fn depth(path: &[u8]) -> usize {
     path.iter().filter(|byte| **byte == b'/').count()
 }
 
+/// Returns the parent directories of the path.
 fn parents(path: &[u8]) -> impl Iterator<Item = BString> + '_ {
     path.iter()
         .enumerate()
@@ -126,6 +138,7 @@ fn parents(path: &[u8]) -> impl Iterator<Item = BString> + '_ {
         .map(move |(at, _)| BString::from(path.get(..at).unwrap_or_default()))
 }
 
+/// Returns whether the directory is empty after the removal of the files.
 fn is_emptied(root: &Path, dir: &BString, gone: &BTreeSet<BString>) -> bool {
     let Ok(reader) = std::fs::read_dir(join_slash(root, dir)) else {
         return false;
@@ -292,7 +305,7 @@ impl Change {
         Ok(())
     }
 
-    /// Number of journal targets the change declares, approximately for
+    /// Number of log targets the change declares, approximately for
     /// directories created while writing.
     pub(crate) fn target_count(&self) -> usize {
         let index = if self.plan.index.is_some() {
@@ -316,7 +329,7 @@ impl Change {
     ///
     /// Fails with `E_GIT_LOCKED` when a lock file of `git` appeared,
     /// `E_STALE` when a target changed after the plan and with the errors
-    /// of the journal.
+    /// of the log.
     pub(crate) fn run(self, repo: &GitRepo, tx: &mut dyn MutationTx) -> Result<()> {
         let Self {
             plan,

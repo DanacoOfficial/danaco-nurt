@@ -10,7 +10,7 @@ order: 9
 <!-- Responsibility:   Describes the four ways in which a host program calls Danaco Nurt and the tool name that a model sees. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-11-30 -->
+<!-- Version:          0.1.10, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Integracja {#integration}
 

@@ -6,7 +6,7 @@
 // Responsibility:   Arch Linux package database.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Arch Linux package database.
@@ -64,6 +64,7 @@ pub fn parse_sections(text: &str) -> HashMap<String, Vec<String>> {
     sections
 }
 
+/// Returns the first value of the section.
 fn first(sections: &HashMap<String, Vec<String>>, name: &str) -> Option<String> {
     sections
         .get(name)?
@@ -150,24 +151,29 @@ impl PacmanSource {
 }
 
 impl Default for PacmanSource {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl ProgramSource for PacmanSource {
+    /// Returns the identifier of the source.
     fn id(&self) -> &SourceId {
         &self.id
     }
 
+    /// Returns the kind of the source.
     fn kind(&self) -> SourceKind {
         SourceKind::Package
     }
 
+    /// Reports whether the source is available in the environment.
     fn detect(&self, env: &HostEnv) -> bool {
         is_dir(env, &db_path(env).join(LOCAL_DIR))
     }
 
+    /// Returns the fingerprint of the data of the source.
     fn fingerprint(&self, env: &HostEnv) -> Result<Fingerprint, SourceError> {
         Ok(FingerprintBuilder::new(env)
             .path(PACMAN_CONF)
@@ -175,6 +181,7 @@ impl ProgramSource for PacmanSource {
             .finish())
     }
 
+    /// Loads the data of the source before the deadline.
     fn load(&self, env: &HostEnv, deadline: &Deadline<'_>) -> Result<SourceData, SourceError> {
         read_with_deadline(env, deadline, &self.id)
     }
@@ -190,6 +197,7 @@ pub fn read_packages(env: &HostEnv) -> Result<SourceData, SourceError> {
     read_with_deadline(env, &Deadline::none(), &SourceId::new(SourceId::PACMAN))
 }
 
+/// Reads the database within the deadline.
 fn read_with_deadline(
     env: &HostEnv,
     deadline: &Deadline<'_>,
@@ -228,6 +236,7 @@ fn read_with_deadline(
     Ok(data)
 }
 
+/// Adds the package to the data.
 fn add_package(data: &mut SourceData, package: RawPackage, id: &SourceId) {
     let reference = PackageRef {
         manager: id.clone(),
@@ -259,6 +268,7 @@ mod tests {
 
     const DESC: &str = "%NAME%\nripgrep\n\n%VERSION%\n14.1.0-1\n\n%DESC%\nA search tool\n\n%URL%\nhttps://example.org/rg\n\n%LICENSE%\nMIT\nUnlicense\n\n%GROUPS%\nutils\n\n%REASON%\n1\n\n%INSTALLDATE%\n0\n";
 
+    /// Covers the case: pacman desc parse.
     #[test]
     fn pacman_desc_parse() {
         let package = package_from_desc(DESC).unwrap();
@@ -275,6 +285,7 @@ mod tests {
         assert!(package_from_desc("%VERSION%\n1\n").is_none());
     }
 
+    /// Covers the case: files and conf.
     #[test]
     fn files_and_conf() {
         let files = "%FILES%\nusr/\nusr/bin/\nusr/bin/rg\nusr/share/doc/rg/README\n\n%BACKUP%\n";

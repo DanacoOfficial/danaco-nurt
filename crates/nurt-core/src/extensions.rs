@@ -6,7 +6,7 @@
 // Responsibility:   Installed extensions in the command registry of the process.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_ext
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Installed extensions in the command registry of the process.
@@ -59,6 +59,7 @@ pub(crate) fn locations(
     clippy::unnecessary_wraps,
     reason = "the caller of the registry assembly propagates errors with `?`"
 )]
+/// Registers the installed extensions.
 pub(crate) fn register_installed(
     registry: &mut Registry,
     locations: ExtLocations,
@@ -112,6 +113,7 @@ mod tests {
 
     use super::register_installed;
 
+    /// Covers the case: an extension directory that cannot be listed leaves the registry as it was.
     #[test]
     fn an_extension_directory_that_cannot_be_listed_leaves_the_registry_as_it_was() {
         let temp = tempfile::tempdir().unwrap();

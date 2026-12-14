@@ -6,7 +6,7 @@
 // Responsibility:   Data of the bash translation table and of the habit word set.
 // Dependencies:     nurt_contracts, serde, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Data of the bash translation table and of the habit word set.
@@ -54,6 +54,7 @@ pub struct TableError {
 }
 
 impl fmt::Display for TableError {
+    /// Writes the text of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.place, self.message)
     }
@@ -342,6 +343,7 @@ impl BashTable {
     /// assert!(table.is_habit("rm"));
     /// # Ok::<(), nurt_correct::bash::TableError>(())
     /// ```
+    /// The example shows the use of `parse`.
     pub fn parse(table: &str, habits: &str) -> Result<Self, TableError> {
         let raw: RawTable = from_toml(table, "bash")?;
         check_header(&raw.format, &raw.table, &raw.summary, "bash")?;
@@ -428,10 +430,12 @@ impl BashTable {
             .map(String::as_str)
     }
 
+    /// Reports whether the word is a command of the shell only.
     pub(crate) fn is_shell_only(&self, word: &str) -> bool {
         self.shell_only.iter().any(|known| known == word)
     }
 
+    /// Reports whether the command has an effect.
     pub(crate) fn has_effect(&self, command: &str) -> bool {
         self.effect_commands().any(|name| name == command)
     }
@@ -448,31 +452,38 @@ impl BashTable {
             .max_by_key(|entry| entry.words.len())
     }
 
+    /// Returns the message of the problem.
     pub(crate) fn message(&self, problem: &str) -> Option<&Message> {
         self.messages.get(problem)
     }
 
+    /// Returns the assumption with the key.
     pub(crate) fn assumption(&self, key: &str) -> Option<&str> {
         self.assumptions.get(key).map(String::as_str)
     }
 
+    /// Returns the value of the map with the key.
     pub(crate) fn value(&self, map: &str, key: &str) -> Option<&serde_json::Value> {
         self.values.get(map).and_then(|values| values.get(key))
     }
 
+    /// Returns the text value of the map with the key.
     pub(crate) fn value_str(&self, map: &str, key: &str) -> Option<&str> {
         self.value(map, key).and_then(serde_json::Value::as_str)
     }
 }
 
+/// Returns true as the default of the applicability.
 fn applies() -> bool {
     true
 }
 
+/// Returns one as the default of the count.
 fn one() -> usize {
     1
 }
 
+/// Checks the header of the table.
 fn check_header(
     format: &str,
     table: &str,
@@ -494,6 +505,7 @@ fn check_header(
     Ok(())
 }
 
+/// Builds the error of the table at the place.
 fn table_error(place: &str, message: &str) -> TableError {
     TableError {
         place: place.to_owned(),
@@ -501,11 +513,13 @@ fn table_error(place: &str, message: &str) -> TableError {
     }
 }
 
+/// Parses the text as a class of correction.
 pub(crate) fn parse_class(text: &str, place: &str) -> Result<CorrectionClass, TableError> {
     text.parse()
         .map_err(|_| table_error(place, &format!("unknown class `{text}`")))
 }
 
+/// Compiles the raw command to an entry.
 fn compile_command(raw: RawCommand) -> Result<CommandEntry, TableError> {
     let place = format!("bash: command {}", raw.name);
     let template = raw
@@ -585,6 +599,7 @@ fn compile_command(raw: RawCommand) -> Result<CommandEntry, TableError> {
     })
 }
 
+/// Compiles the raw option to an entry.
 fn compile_option(raw: RawOption, place: &str) -> Result<OptionEntry, TableError> {
     let id = raw.id.unwrap_or_else(|| {
         raw.flags
@@ -624,6 +639,7 @@ fn compile_option(raw: RawOption, place: &str) -> Result<OptionEntry, TableError
     })
 }
 
+/// Compiles the raw form to an entry.
 fn compile_form(raw: RawForm, place: &str) -> Result<FormEntry, TableError> {
     Ok(FormEntry {
         template: pipeline(&raw.template, place)?,
@@ -639,20 +655,24 @@ fn compile_form(raw: RawForm, place: &str) -> Result<FormEntry, TableError> {
     })
 }
 
+/// Parses the text as a template pipeline.
 fn pipeline(text: &str, place: &str) -> Result<TemplatePipeline, TableError> {
     parse_pipeline(text)
         .map_err(|error| table_error(place, &format!("template `{text}`: {}", error.0)))
 }
 
+/// Parses the text as the stages of a template.
 fn stages(text: &str, place: &str) -> Result<Vec<TemplateStage>, TableError> {
     parse_stages(text).map_err(|error| table_error(place, &format!("stages `{text}`: {}", error.0)))
 }
 
+/// Parses the text as the arguments of a template.
 fn args(text: &str, place: &str) -> Result<Vec<TemplateArg>, TableError> {
     parse_args(text)
         .map_err(|error| table_error(place, &format!("arguments `{text}`: {}", error.0)))
 }
 
+/// Parses the text of the table as TOML into a value of the type.
 fn from_toml<T: serde::de::DeserializeOwned>(text: &str, place: &str) -> Result<T, TableError> {
     let document: DocumentMut = text
         .parse()
@@ -661,6 +681,7 @@ fn from_toml<T: serde::de::DeserializeOwned>(text: &str, place: &str) -> Result<
     serde_json::from_value(json).map_err(|error| table_error(place, &error.to_string()))
 }
 
+/// Converts the TOML table to JSON.
 fn table_to_json(table: &toml_edit::Table) -> serde_json::Value {
     serde_json::Value::Object(
         table
@@ -670,6 +691,7 @@ fn table_to_json(table: &toml_edit::Table) -> serde_json::Value {
     )
 }
 
+/// Converts the TOML item to JSON.
 fn item_to_json(item: &Item) -> serde_json::Value {
     match item {
         Item::Value(value) => value_to_json(value),
@@ -681,6 +703,7 @@ fn item_to_json(item: &Item) -> serde_json::Value {
     }
 }
 
+/// Converts the TOML value to JSON.
 fn value_to_json(value: &Value) -> serde_json::Value {
     match value {
         Value::String(text) => serde_json::Value::String(text.value().clone()),
@@ -704,6 +727,7 @@ mod tests {
 
     const HABITS: &str = "format = \"nurt-correction-table/1\"\ntable = \"habits_bash\"\nsummary = \"s\"\nwords = [\"rm\"]\n";
 
+    /// Parses a table with the body for the tests.
     fn table(body: &str) -> Result<BashTable, TableError> {
         let text = format!(
             "format = \"nurt-correction-table/1\"\ntable = \"bash\"\nsummary = \"s\"\n{body}"
@@ -711,6 +735,7 @@ mod tests {
         BashTable::parse(&text, HABITS)
     }
 
+    /// Covers the case: embedded table is valid.
     #[test]
     fn embedded_table_is_valid() {
         let table = BashTable::embedded().unwrap();
@@ -719,6 +744,7 @@ mod tests {
         assert!(!table.is_habit("remove"));
     }
 
+    /// Covers the case: header is checked.
     #[test]
     fn header_is_checked() {
         let wrong = "format = \"x\"\ntable = \"bash\"\nsummary = \"s\"\n";
@@ -738,6 +764,7 @@ mod tests {
         assert!(BashTable::parse("x = ", HABITS).is_err());
     }
 
+    /// Covers the case: unknown keys and bad templates are rejected.
     #[test]
     fn unknown_keys_and_bad_templates_are_rejected() {
         assert!(table("unknown = 1\n").is_err());
@@ -754,6 +781,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: longest command prefix wins.
     #[test]
     fn longest_command_prefix_wins() {
         let body = "[[entry]]\nname = \"git\"\nrule = \"B38\"\nclass = \"C\"\nhelp = \"run\"\n\
@@ -766,6 +794,7 @@ mod tests {
         assert_eq!(parsed.rules(), vec!["B38".to_owned()]);
     }
 
+    /// Covers the case: values of every toml kind are read.
     #[test]
     fn values_of_every_toml_kind_are_read() {
         let body = "[values.kinds]\na = 1\nb = 1.5\nc = true\nd = 2026-11-22\ne = [1]\nf = { g = \"h\" }\n";
@@ -782,6 +811,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: table error displays place.
     #[test]
     fn table_error_displays_place() {
         let error = table_error("bash", "broken");
@@ -804,6 +834,7 @@ mod tests {
         "find",
     ];
 
+    /// Returns the catalog of the commands and their parameters for the tests.
     fn catalog() -> BTreeMap<String, CatalogParams> {
         let dir = std::path::Path::new(
             std::env::var("CARGO_MANIFEST_DIR")
@@ -934,6 +965,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: commands parameters and values exist in the catalog.
     #[test]
     fn commands_parameters_and_values_exist_in_the_catalog() {
         let catalog = catalog();
@@ -972,6 +1004,7 @@ mod tests {
         assert!(missing.is_empty(), "{missing:#?}");
     }
 
+    /// Covers the case: default flags match catalog defaults.
     #[test]
     fn default_flags_match_catalog_defaults() {
         let catalog = catalog();
@@ -1007,6 +1040,7 @@ mod tests {
         assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
+    /// Covers the case: habit words cover the first word of every entry.
     #[test]
     fn habit_words_cover_the_first_word_of_every_entry() {
         let table = BashTable::embedded().unwrap();
@@ -1022,6 +1056,7 @@ mod tests {
         assert_eq!(words.len(), table.habits().len());
     }
 
+    /// Covers the case: rules of the table are bash rules.
     #[test]
     fn rules_of_the_table_are_bash_rules() {
         let table = BashTable::embedded().unwrap();
@@ -1031,6 +1066,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: glob entries name their operand count.
     #[test]
     fn glob_entries_name_their_operand_count() {
         let table = BashTable::embedded().unwrap();

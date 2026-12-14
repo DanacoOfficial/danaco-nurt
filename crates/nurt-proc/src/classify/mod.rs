@@ -6,7 +6,7 @@
 // Responsibility:   Classification of command lines by their effect outside the file system and by the way the started program behaves.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classification of command lines by their effect outside the file system
@@ -197,6 +197,7 @@ pub fn classify_argv<S: AsRef<str>>(argv: &[S]) -> ArgvClasses {
     classes
 }
 
+/// Applies the rule to the invocation and records the classes of the arguments.
 fn apply(classes: &mut ArgvClasses, rule: &Rule, invocation: &Invocation<'_>, end: usize) {
     match rule.class {
         Some(Class::Waits) if classes.waits.is_none() => classes.waits = Some(rule.name.clone()),
@@ -235,6 +236,7 @@ mod tests {
     /// Smallest numbers of effect rules required of the built-in table.
     const MIN_EFFECT_RULES: usize = 40;
 
+    /// Covers the case: builtin tables are well formed.
     #[test]
     fn builtin_tables_are_well_formed() {
         let tables = Tables::builtin().unwrap();
@@ -243,6 +245,7 @@ mod tests {
         assert!(!tables.wrappers.is_empty());
     }
 
+    /// Covers the case: rejects unknown format and misplaced classes.
     #[test]
     fn rejects_unknown_format_and_misplaced_classes() {
         let unknown = "format = \"other/1\"";

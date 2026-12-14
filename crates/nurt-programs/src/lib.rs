@@ -6,7 +6,7 @@
 // Responsibility:   Installed programs and external program catalogs for Danaco Nurt.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Installed programs and external program catalogs for Danaco Nurt.
@@ -59,6 +59,7 @@ use nurt_contracts::stage::StageRegistrar;
 /// assert_eq!(stages[0].descriptor().command, "program.find");
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     stages::stages()
         .into_iter()
@@ -90,6 +91,7 @@ mod tests {
         names
     }
 
+    /// Covers the case: registers one stage per catalog command.
     #[test]
     fn registers_one_stage_per_catalog_command() {
         let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();

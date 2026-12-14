@@ -1515,6 +1515,45 @@ code = 'E_AMBIGUOUS'
 candidates = [{ program = 'compress "/home/user/app/a.log"' }]
 
 [[case]]
+id = 'correction/generated/command-typos/context/cnotext'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The command name cnotext is one edit from context and from no other name.'
+method = "correct"
+program = 'cnotext'
+
+[case.expect]
+ran = 'context'
+corrections = [{ rule = 'L01', class = 'F', from = 'cnotext', to = 'context' }]
+
+[[case]]
+id = 'correction/generated/command-typos/context/cotnext'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The command name cotnext is one edit from context and from no other name.'
+method = "correct"
+program = 'cotnext'
+
+[case.expect]
+ran = 'context'
+corrections = [{ rule = 'L01', class = 'F', from = 'cotnext', to = 'context' }]
+
+[[case]]
+id = 'correction/generated/command-typos/context/conetxt'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The command name conetxt is one edit from context and from no other name.'
+method = "correct"
+program = 'conetxt'
+
+[case.expect]
+ran = 'context'
+corrections = [{ rule = 'L01', class = 'F', from = 'conetxt', to = 'context' }]
+
+[[case]]
 id = 'correction/generated/command-typos/convert/cnovert'
 kind = "correction"
 class = "mandatory"
@@ -5013,6 +5052,45 @@ program = 'jbs'
 [case.expect]
 ran = 'jobs'
 corrections = [{ rule = 'L01', class = 'F', from = 'jbs', to = 'jobs' }]
+
+[[case]]
+id = 'correction/generated/command-typos/join/jion'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The command name jion is one edit from join and from no other name.'
+method = "correct"
+program = 'find "/home/user/app" |> jion (search "TODO" "/home/user/app") on: path'
+
+[case.expect]
+ran = "find \"/home/user/app\"\n|> join (search \"TODO\" \"/home/user/app\") on: path"
+corrections = [{ rule = 'L01', class = 'F', from = 'jion', to = 'join' }]
+
+[[case]]
+id = 'correction/generated/command-typos/join/joni'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The command name joni is one edit from join and from no other name.'
+method = "correct"
+program = 'find "/home/user/app" |> joni (search "TODO" "/home/user/app") on: path'
+
+[case.expect]
+ran = "find \"/home/user/app\"\n|> join (search \"TODO\" \"/home/user/app\") on: path"
+corrections = [{ rule = 'L01', class = 'F', from = 'joni', to = 'join' }]
+
+[[case]]
+id = 'correction/generated/command-typos/join/jin'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The command name jin is one edit from join and from no other name.'
+method = "correct"
+program = 'find "/home/user/app" |> jin (search "TODO" "/home/user/app") on: path'
+
+[case.expect]
+ran = "find \"/home/user/app\"\n|> join (search \"TODO\" \"/home/user/app\") on: path"
+corrections = [{ rule = 'L01', class = 'F', from = 'jin', to = 'join' }]
 
 [[case]]
 id = 'correction/generated/command-typos/last/lsat'

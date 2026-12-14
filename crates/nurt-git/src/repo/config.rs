@@ -6,7 +6,7 @@
 // Responsibility:   Configuration of a repository without the configuration discovery of the `git` installation.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Configuration of a repository without the configuration discovery of the
@@ -107,6 +107,7 @@ pub fn load_outer_layers(
     .map_err(|source| error::from_gix("read the global git configuration", &source))
 }
 
+/// Builds the metadata of the configuration source and path.
 fn metadata(source: gix::config::Source, path: PathBuf) -> gix::config::file::Metadata {
     gix::config::file::Metadata::from(source)
         .at(path)
@@ -258,6 +259,7 @@ impl MergePlan {
     }
 }
 
+/// Returns the text of the configuration override for the section and the value name.
 fn override_text(
     section: &BStr,
     subsection: Option<&BStr>,
@@ -278,6 +280,7 @@ fn override_text(
     text
 }
 
+/// Returns the path fixes between the local and the outer configuration.
 fn path_fixes(local: &gix::config::File, outer: &gix::config::File, env: &GitEnv) -> Vec<BString> {
     let mut fixes = Vec::new();
     for (section, name) in PATH_KEYS {
@@ -306,6 +309,7 @@ fn path_fixes(local: &gix::config::File, outer: &gix::config::File, env: &GitEnv
     fixes
 }
 
+/// Returns the default path of the XDG configuration for the section and the name.
 fn xdg_default(section: &str, name: &str, env: &GitEnv) -> Option<PathBuf> {
     let file = match (section, name) {
         ("core", "excludesFile") => "ignore",
@@ -321,9 +325,9 @@ fn xdg_default(section: &str, name: &str, env: &GitEnv) -> Option<PathBuf> {
 ///
 /// # Errors
 ///
-/// Fails with `E_GIT_UNSUPPORTED` for `extensions.refStorage=reftable`, for
-/// `extensions.compatObjectFormat` and for extensions the implementation
-/// does not know.
+/// Fails with `E_GIT_UNSUPPORTED` for a reference storage other than `files`
+/// and `reftable`, for `extensions.compatObjectFormat` and for extensions the
+/// implementation does not know.
 pub fn check_extensions(config: &gix::config::File) -> Result<(), Error> {
     let Some(sections) = config.sections_by_name("extensions") else {
         return Ok(());
@@ -333,10 +337,11 @@ pub fn check_extensions(config: &gix::config::File) -> Result<(), Error> {
             let lower = name.to_ascii_lowercase();
             let value = section.body().value(&name).unwrap_or_default();
             if lower == "refstorage" {
-                if !value.eq_ignore_ascii_case(b"files") {
+                if !value.eq_ignore_ascii_case(b"files") && !value.eq_ignore_ascii_case(b"reftable")
+                {
                     return Err(error::unsupported(
                         &format!("extensions.refStorage={value}"),
-                        "only the files reference backend is implemented",
+                        "only the files and reftable reference backends are implemented",
                     ));
                 }
                 continue;
@@ -415,6 +420,7 @@ pub fn is_safe_directory(outer: &gix::config::File, env: &GitEnv, repo: &Path) -
     safe
 }
 
+/// Converts the path into text with forward slashes.
 fn normalize(path: &Path) -> String {
     let text = path.to_string_lossy().replace('\\', "/");
     text.trim_end_matches('/').to_owned()
@@ -425,6 +431,7 @@ mod tests {
     use super::*;
     use crate::testutil::TestHost;
 
+    /// Parses the text into a configuration file.
     fn parse(text: &str) -> gix::config::File {
         gix::config::File::from_bytes_owned(
             &mut text.as_bytes().to_vec(),
@@ -434,6 +441,7 @@ mod tests {
         .expect("valid configuration")
     }
 
+    /// Covers the case: list variables sum the outer and local layers.
     #[test]
     fn list_variables_sum_the_outer_and_local_layers() {
         let local = parse("[credential]\n\thelper = local\n[user]\n\tname = Local\n");
@@ -443,6 +451,7 @@ mod tests {
         assert_eq!(plan.outer, vec![BString::from("credential.helper=global")]);
     }
 
+    /// Covers the case: empty local list value resets the outer list.
     #[test]
     fn empty_local_list_value_resets_the_outer_list() {
         let local = parse("[credential]\n\thelper =\n\thelper = local\n");
@@ -452,6 +461,7 @@ mod tests {
         assert!(plan.outer.is_empty());
     }
 
+    /// Covers the case: outer values defined locally are skipped.
     #[test]
     fn outer_values_defined_locally_are_skipped() {
         let local = parse("[user]\n\tname = Local\n");
@@ -467,6 +477,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: subsections are kept in override keys.
     #[test]
     fn subsections_are_kept_in_override_keys() {
         let local = parse("");
@@ -479,6 +490,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: tilde in path values is expanded with the context home.
     #[test]
     fn tilde_in_path_values_is_expanded_with_the_context_home() {
         let local = parse("[core]\n\texcludesFile = ~/.ignore\n");
@@ -494,6 +506,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: environment pairs follow the files.
     #[test]
     fn environment_pairs_follow_the_files() {
         let host = TestHost::new("/home/user")
@@ -504,17 +517,19 @@ mod tests {
         assert_eq!(plan.env, vec![BString::from("core.abbrev=10")]);
     }
 
+    /// The reftable storage is a known extension and a storage that is neither
+    /// `files` nor `reftable` is refused with the name of the storage.
     #[test]
-    fn reftable_is_rejected() {
+    fn reftable_is_accepted_and_another_storage_rejected() {
         let config = parse("[extensions]\n\trefStorage = reftable\n");
-        let error = check_extensions(&config).expect_err("reftable is unsupported");
+        assert!(check_extensions(&config).is_ok());
+        let other = parse("[extensions]\n\trefStorage = sqlite\n");
+        let error = check_extensions(&other).expect_err("sqlite is unsupported");
         assert_eq!(error.code, nurt_contracts::error::ErrorCode::GitUnsupported);
-        assert_eq!(
-            error.found.as_deref(),
-            Some("extensions.refStorage=reftable")
-        );
+        assert_eq!(error.found.as_deref(), Some("extensions.refStorage=sqlite"));
     }
 
+    /// Covers the case: known extensions are accepted and unknown rejected.
     #[test]
     fn known_extensions_are_accepted_and_unknown_rejected() {
         let ok = parse(
@@ -525,6 +540,7 @@ mod tests {
         assert!(check_extensions(&unknown).is_err());
     }
 
+    /// Covers the case: fsmonitor detection ignores false values.
     #[test]
     fn fsmonitor_detection_ignores_false_values() {
         assert!(!fsmonitor_configured(&parse("")));
@@ -537,6 +553,7 @@ mod tests {
         )));
     }
 
+    /// Covers the case: safe directory follows git rules.
     #[test]
     fn safe_directory_follows_git_rules() {
         let env = GitEnv::from_host(&TestHost::new("/home/user"));

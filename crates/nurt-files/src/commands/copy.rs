@@ -6,7 +6,7 @@
 // Responsibility:   `copy`: copies files, links and directory trees.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `copy`: copies files, links and directory trees.
@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileKind, FileMeta, Follow, Fs, LinkKind};
-use nurt_contracts::journal::{CloneMode, Expect, FileOp, Mutation, MutationTx, TargetAction};
+use nurt_contracts::log::{CloneMode, Expect, FileOp, Mutation, MutationTx, TargetAction};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, StageDescriptor,
@@ -64,6 +64,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Copy {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -72,6 +73,7 @@ impl StageImpl for Copy {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -86,6 +88,7 @@ struct Settings {
 }
 
 impl Settings {
+    /// Reads the settings of the copy from the arguments.
     fn read(args: &BoundArgs) -> Result<Self> {
         let clone = match choice(args, CLONE)? {
             None | Some("auto") => CloneMode::Auto,
@@ -94,7 +97,7 @@ impl Settings {
             Some(other) => return Err(unknown_value(CLONE, other, &CLONE_VALUES)),
         };
         Ok(Self {
-            on_conflict: on_conflict_param(args, OnConflict::Overwrite)?,
+            on_conflict: on_conflict_param(args, OnConflict::Error)?,
             preserve: flag(args, PRESERVE, true)?,
             clone,
         })
@@ -131,6 +134,7 @@ struct CopyState {
 }
 
 impl EffectStage for Copy {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -165,6 +169,7 @@ impl EffectStage for Copy {
         Ok(planner.finish())
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -218,6 +223,7 @@ struct Planner<'a> {
 }
 
 impl Planner<'_> {
+    /// Plans the copy of a single root.
     fn copy_root(&mut self, source: &Source, destination: &Destination) -> Result<()> {
         let meta = source.require(self.fs)?;
         let target = self.placer.place(&source.path, destination)?.path;
@@ -235,6 +241,7 @@ impl Planner<'_> {
         }
     }
 
+    /// Checks that the clone is possible between the paths.
     fn check_clone(&self, source: &AbsPath, target: &AbsPath) -> Result<()> {
         if self.settings.clone != CloneMode::Always {
             return Ok(());
@@ -253,6 +260,7 @@ impl Planner<'_> {
         .with_detail(PATH_FIELD, Json::from(source.to_language_string())))
     }
 
+    /// Plans the copy of the tree below the root.
     fn copy_tree(&mut self, root: &AbsPath, meta: &FileMeta, target: AbsPath) -> Result<()> {
         let mut fresh = HashSet::new();
         match self.placer.occupant(meta, &target)? {
@@ -326,6 +334,7 @@ impl Planner<'_> {
         self.summary.directories += 1;
     }
 
+    /// Plans the copy of a single entry.
     fn copy_entry(
         &mut self,
         source: &AbsPath,
@@ -407,6 +416,7 @@ impl Planner<'_> {
         }
     }
 
+    /// Returns the mutation that recreates the link of the source.
     fn link_of(&self, source: &AbsPath, meta: &FileMeta) -> Result<Mutation> {
         let target = self.fs.read_link(source)?;
         let kind = if meta.kind == FileKind::Junction {
@@ -420,6 +430,7 @@ impl Planner<'_> {
         Ok(Mutation::CreateLink { target, kind })
     }
 
+    /// Finishes the planning and returns the effect plan.
     fn finish(self) -> EffectPlan {
         let (mut steps, mut notable) = self.placer.finish();
         steps.extend(self.steps);
@@ -457,6 +468,7 @@ fn overwrite(target: &AbsPath, existing: &FileMeta, mutation: Mutation) -> Step 
     }
 }
 
+/// Builds the error of a special file that cannot be copied.
 fn special_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Unsupported,
@@ -476,20 +488,23 @@ mod tests {
     use nurt_testkit::vfs::VolumeConfig;
 
     use super::super::conflict::testing::{
-        abs, assert_journaled, assert_untouched, choice_arg, dir, entry, file, path_arg, paths_arg,
+        abs, assert_logged, assert_untouched, choice_arg, dir, entry, file, path_arg, paths_arg,
         run,
     };
     use super::super::conflict::{INTO, ON_CONFLICT as ON_CONFLICT_PARAM};
     use super::*;
 
+    /// Builds the arguments with the sources for the tests.
     fn args(from: &[&AbsPath]) -> BoundArgs {
         BoundArgs::new(COMMAND).with(FROM, paths_arg(from), false)
     }
 
+    /// Adds the destination to the arguments for the tests.
     fn to(args: BoundArgs, path: &AbsPath) -> BoundArgs {
         args.with(TO, path_arg(path), false)
     }
 
+    /// Adds the target directory to the arguments for the tests.
     fn into(args: BoundArgs, path: &AbsPath) -> BoundArgs {
         args.with(INTO, path_arg(path), false)
     }
@@ -498,6 +513,12 @@ mod tests {
         args.with(name, value, false)
     }
 
+    /// Adds `on_conflict: overwrite`, which a test needs to replace an existing target.
+    fn overwriting(args: BoundArgs) -> BoundArgs {
+        with(args, ON_CONFLICT_PARAM, choice_arg("overwrite"))
+    }
+
+    /// Covers the case: descriptor names the command and its input.
     #[test]
     fn descriptor_names_the_command_and_its_input() {
         let descriptor = Copy.descriptor();
@@ -507,6 +528,7 @@ mod tests {
         assert!(Copy.as_effect().is_some());
     }
 
+    /// Checks that the tested code copies a file to a new path through the transaction.
     #[test]
     fn copies_a_file_to_a_new_path_through_the_transaction() {
         let test = TestContext::new();
@@ -526,9 +548,10 @@ mod tests {
         );
         assert_eq!(run.planned.len(), 1);
         assert_eq!(run.summary("files"), Some(1));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
+    /// Covers the case: to an existing directory copies inside it.
     #[test]
     fn to_an_existing_directory_copies_inside_it() {
         let test = TestContext::new();
@@ -539,6 +562,7 @@ mod tests {
         assert_eq!(run.codes(), [Notable::ToIsDir]);
     }
 
+    /// Covers the case: conflict matrix for an existing file.
     #[test]
     fn conflict_matrix_for_an_existing_file() {
         let cases = [
@@ -571,12 +595,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: overwriting an existing file is noted with the replaced size.
     #[test]
     fn overwriting_an_existing_file_is_noted_with_the_replaced_size() {
         let test = TestContext::new();
         let source = file(&test, "/data/a.txt", b"new");
         let target = file(&test, "/data/b.txt", b"older");
-        let copied = run(&Copy, &test, &to(args(&[&source]), &target), None).unwrap();
+        let call = overwriting(to(args(&[&source]), &target));
+        let copied = run(&Copy, &test, &call, None).unwrap();
         assert_eq!(copied.codes(), [Notable::OverwroteExisting]);
         let noted = copied
             .notable
@@ -594,6 +620,7 @@ mod tests {
         assert!(skipped.codes().is_empty());
     }
 
+    /// Covers the case: an existing directory is never replaced by a file.
     #[test]
     fn an_existing_directory_is_never_replaced_by_a_file() {
         let test = TestContext::new();
@@ -612,6 +639,7 @@ mod tests {
         assert!(test.fs().exists(&blocker));
     }
 
+    /// Checks that several sources need a directory.
     #[test]
     fn several_sources_need_a_directory() {
         let test = TestContext::new();
@@ -636,9 +664,10 @@ mod tests {
         assert!(test.fs().exists(&abs("/out/new/b.txt")));
         let created: Vec<ChangeAction> = run.changes.iter().map(|change| change.action).collect();
         assert_eq!(created.len(), 4);
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
+    /// Covers the case: a target that is a link to a protected directory gets the answer of the directory.
     #[test]
     fn a_target_that_is_a_link_to_a_protected_directory_gets_the_answer_of_the_directory() {
         let test = TestContext::new();
@@ -648,7 +677,7 @@ mod tests {
             .symlink(abs("/etc").as_path(), &abs("/out-link"))
             .unwrap();
         let outcome = |target: &str| {
-            let call = to(args(&[&abs("/src/a.txt")]), &abs(target));
+            let call = overwriting(to(args(&[&abs("/src/a.txt")]), &abs(target)));
             run(&Copy, &test, &call, None)
                 .err()
                 .map(|error| (error.code(), error.problem.clone()))
@@ -657,6 +686,7 @@ mod tests {
         assert_eq!(outcome("/out-link"), direct);
     }
 
+    /// Checks that the tested code copies a tree with links and merges into an existing directory.
     #[test]
     fn copies_a_tree_with_links_and_merges_into_an_existing_directory() {
         let test = TestContext::new();
@@ -676,9 +706,10 @@ mod tests {
         assert_eq!(run.summary("links"), Some(1));
         assert_eq!(run.summary("directories"), Some(1));
         assert_eq!(run.summary("files"), Some(2));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
+    /// Covers the case: a directory cannot be copied into itself.
     #[test]
     fn a_directory_cannot_be_copied_into_itself() {
         let test = TestContext::new();
@@ -696,6 +727,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: a directory cannot be copied into itself through a link.
     #[test]
     fn a_directory_cannot_be_copied_into_itself_through_a_link() {
         let test = TestContext::new();
@@ -712,6 +744,7 @@ mod tests {
         assert!(error.message.contains("lies inside"));
     }
 
+    /// Covers the case: clone always without block clones is rejected.
     #[test]
     fn clone_always_without_block_clones_is_rejected() {
         let test = TestContext::new();
@@ -737,6 +770,7 @@ mod tests {
         assert!(test.fs().exists(&abs("/fast/b.txt")));
     }
 
+    /// Covers the case: a copy that writes the content declares its size for the space check.
     #[test]
     fn a_copy_that_writes_the_content_declares_its_size_for_the_space_check() {
         let test = TestContext::new();
@@ -746,11 +780,13 @@ mod tests {
         assert_eq!(fresh.planned[0].size_after, Some(Size::from_bytes(5)));
 
         let existing = file(&test, "/data/c.txt", b"xy");
-        let over = run(&Copy, &test, &to(args(&[&source]), &existing), None).unwrap();
+        let call = overwriting(to(args(&[&source]), &existing));
+        let over = run(&Copy, &test, &call, None).unwrap();
         assert_eq!(over.planned[0].size_before, Some(Size::from_bytes(2)));
         assert_eq!(over.planned[0].size_after, Some(Size::from_bytes(5)));
     }
 
+    /// Covers the case: a copy of a tree declares the size of every file.
     #[test]
     fn a_copy_of_a_tree_declares_the_size_of_every_file() {
         let test = TestContext::new();
@@ -771,6 +807,7 @@ mod tests {
         assert_eq!(sizes, 9);
     }
 
+    /// Covers the case: a block clone declares no size.
     #[test]
     fn a_block_clone_declares_no_size() {
         let test = TestContext::new();
@@ -797,6 +834,7 @@ mod tests {
         assert_eq!(copied.planned[0].size_after, Some(Size::from_bytes(5)));
     }
 
+    /// Covers the case: a link declares no size.
     #[test]
     fn a_link_declares_no_size() {
         let test = TestContext::new();
@@ -806,6 +844,7 @@ mod tests {
         assert!(run.planned.iter().all(|change| change.size_after.is_none()));
     }
 
+    /// Covers the case: preserve keeps the mode of directories.
     #[test]
     fn preserve_keeps_the_mode_of_directories() {
         let test = TestContext::new();
@@ -827,6 +866,7 @@ mod tests {
         assert_eq!(plain.mode & PERMISSION_BITS, NEW_DIR_MODE);
     }
 
+    /// Checks that a directory without user write is created writable and reported.
     #[test]
     fn a_directory_without_user_write_is_created_writable_and_reported() {
         let test = TestContext::new();
@@ -838,9 +878,10 @@ mod tests {
         assert_eq!(kept.mode & PERMISSION_BITS, 0o755);
         assert_eq!(test.fs().read_file(&abs("/kept/a.txt")).unwrap(), b"a");
         assert_eq!(run.codes(), [Notable::AttributesChanged]);
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
+    /// Checks that a source named twice is copied once.
     #[test]
     fn a_source_named_twice_is_copied_once() {
         let test = TestContext::new();
@@ -854,9 +895,10 @@ mod tests {
         .unwrap();
         assert_eq!(run.summary("files"), Some(1));
         assert_eq!(test.fs().read_file(&abs("/out/x.txt")).unwrap(), b"1");
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
+    /// Covers the case: two sources with one name cannot share a destination.
     #[test]
     fn two_sources_with_one_name_cannot_share_a_destination() {
         let test = TestContext::new();
@@ -869,6 +911,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: on conflict skip keeps the existing files of a merged tree.
     #[test]
     fn on_conflict_skip_keeps_the_existing_files_of_a_merged_tree() {
         let test = TestContext::new();
@@ -894,6 +937,7 @@ mod tests {
         assert_eq!(run.summary("directories"), Some(0));
     }
 
+    /// Covers the case: a directory is never copied over a file.
     #[test]
     fn a_directory_is_never_copied_over_a_file() {
         let test = TestContext::new();
@@ -912,6 +956,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: entries with an old etag are stale and nothing changes.
     #[test]
     fn entries_with_an_old_etag_are_stale_and_nothing_changes() {
         let test = TestContext::new();
@@ -930,6 +975,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: a missing source is not found.
     #[test]
     fn a_missing_source_is_not_found() {
         let test = TestContext::new();
@@ -943,21 +989,24 @@ mod tests {
         assert_eq!(run.codes(), [Notable::NothingMatched]);
     }
 
+    /// Checks that a link over an existing file replaces the entry.
     #[test]
     fn a_link_over_an_existing_file_replaces_the_entry() {
         let test = TestContext::new();
         test.fs().create_dir_all(&abs("/src")).unwrap();
         test.fs().symlink("target", &abs("/src/link")).unwrap();
         let target = file(&test, "/out/link", b"file");
-        let run = run(&Copy, &test, &to(args(&[&abs("/src/link")]), &target), None).unwrap();
+        let call = overwriting(to(args(&[&abs("/src/link")]), &target));
+        let run = run(&Copy, &test, &call, None).unwrap();
         assert_eq!(
             test.fs().read_link(&target).unwrap(),
             std::path::PathBuf::from("target")
         );
         assert_eq!(run.summary("overwritten"), Some(1));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
+    /// Checks that the tested code copies ten thousand files as one operation.
     #[test]
     fn copies_ten_thousand_files_as_one_operation() {
         let test = TestContext::new();
@@ -984,7 +1033,7 @@ mod tests {
         assert_eq!(run.summary("directories"), Some(directories + 1));
         assert_eq!(run.changes.len(), run.planned.len());
         assert!(test.fs().exists(&abs("/copy/d99/f99")));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 }
 

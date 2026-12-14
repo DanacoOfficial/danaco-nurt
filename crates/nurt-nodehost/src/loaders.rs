@@ -6,7 +6,7 @@
 // Responsibility:   The module loaders of the node personality: the resolver, the module host of the engine, the CommonJS loader natives and the main entry point.
 // Dependencies:     nurt_js, nurt_node_bindings, nurt_node_resolve, url
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The module loaders of the node personality.
@@ -125,6 +125,7 @@ impl LoaderState {
         })
     }
 
+    /// Calls the method of the object with the arguments.
     fn call(&self, scope: &mut dyn Scope, name: &str, arguments: &[Value]) -> JsResult<Value> {
         let handle = self
             .object
@@ -215,6 +216,7 @@ impl LoaderState {
             .unwrap_or_else(|_| format!("file:///{name}"))
     }
 
+    /// Returns the working directory with a trailing separator.
     fn cwd_directory(&self) -> String {
         let separator = self.resolver.style().separator();
         if self.cwd.ends_with(separator) {
@@ -224,6 +226,7 @@ impl LoaderState {
         }
     }
 
+    /// Converts the path into a URL.
     fn url_of_path(&self, path: &str) -> JsResult<String> {
         self.resolver
             .path_to_url(path)
@@ -247,6 +250,7 @@ impl LoaderState {
             .is_ok()
     }
 
+    /// Returns the URL of the referrer.
     fn referrer_url(&self, referrer: &str) -> String {
         if let Ok(parsed) = Url::parse(referrer)
             && parsed.scheme().len() > 1
@@ -265,6 +269,7 @@ impl LoaderState {
             .unwrap_or_else(|_| referrer.to_owned())
     }
 
+    /// Collects the names of the directory entries up to the depth.
     fn collect_names(
         &self,
         path: &str,
@@ -304,6 +309,7 @@ struct NodeModuleHost {
 }
 
 impl NodeModuleHost {
+    /// Loads the source of a CommonJS module.
     fn load_commonjs(&self, scope: &mut dyn Scope, path: &str) -> Result<ModuleSource, ErrorSpec> {
         let value = scope
             .string(path)
@@ -329,6 +335,7 @@ impl NodeModuleHost {
         }))
     }
 
+    /// Loads the source of a built-in module.
     fn load_builtin(&self, scope: &mut dyn Scope, id: &str) -> Result<ModuleSource, ErrorSpec> {
         let value = scope.string(id).map_err(|thrown| failure(scope, thrown))?;
         let exports = self
@@ -366,6 +373,7 @@ impl NodeModuleHost {
         }))
     }
 
+    /// Loads the source of a JSON module.
     fn load_json(
         &self,
         scope: &mut dyn Scope,
@@ -393,6 +401,7 @@ impl NodeModuleHost {
         }))
     }
 
+    /// Loads the source of the module at the file URL.
     fn load_file(
         &self,
         scope: &mut dyn Scope,
@@ -443,6 +452,7 @@ impl NodeModuleHost {
 }
 
 impl ModuleHost for NodeModuleHost {
+    /// Resolves the specifier against the referrer.
     fn resolve(
         &self,
         scope: &mut dyn Scope,
@@ -468,6 +478,7 @@ impl ModuleHost for NodeModuleHost {
             .map_err(|error| resolve_spec(&error))
     }
 
+    /// Loads the module at the URL.
     fn load(
         &self,
         scope: &mut dyn Scope,
@@ -501,6 +512,7 @@ impl ModuleHost for NodeModuleHost {
         }
     }
 
+    /// Initialises the metadata of the module.
     fn init_meta(&self, scope: &mut dyn Scope, url: &str, meta: Value) -> JsResult<()> {
         if let (Some(registry), Some(callbacks)) = (
             ModuleRegistry::from_scope(scope),
@@ -547,6 +559,7 @@ impl ModuleHost for NodeModuleHost {
     }
 }
 
+/// Converts the resolution error into an error specification.
 fn resolve_spec(error: &ResolveError) -> ErrorSpec {
     let mut spec = match error.kind {
         ResolveErrorKind::TypeError => ErrorSpec::type_error(error.message.clone()),
@@ -565,15 +578,18 @@ fn resolve_spec(error: &ResolveError) -> ErrorSpec {
     spec
 }
 
+/// Converts the resolution error into a thrown error.
 fn resolve_thrown(error: &ResolveError) -> Thrown {
     Thrown::Error(resolve_spec(error))
 }
 
+/// Creates the error of a module format that is not supported.
 fn unsupported_format(path: &str, reason: &str) -> ErrorSpec {
     ErrorSpec::type_error(format!("The module '{path}' {reason}"))
         .with_code("ERR_UNKNOWN_FILE_EXTENSION")
 }
 
+/// Converts the thrown value into an error specification.
 fn failure(scope: &mut dyn Scope, thrown: Thrown) -> ErrorSpec {
     match thrown {
         Thrown::Error(spec) => spec,
@@ -592,6 +608,7 @@ fn failure(scope: &mut dyn Scope, thrown: Thrown) -> ErrorSpec {
     }
 }
 
+/// Returns the error code of the read failure.
 fn read_code(error: &std::io::Error) -> &'static str {
     match error.kind() {
         std::io::ErrorKind::NotFound => "ENOENT",
@@ -600,6 +617,7 @@ fn read_code(error: &std::io::Error) -> &'static str {
     }
 }
 
+/// Creates the error specification of a file that cannot be read.
 fn read_spec(path: &str, error: &std::io::Error) -> ErrorSpec {
     ErrorSpec::error(format!(
         "{}: cannot read '{path}': {error}",
@@ -608,10 +626,12 @@ fn read_spec(path: &str, error: &std::io::Error) -> ErrorSpec {
     .with_code(read_code(error))
 }
 
+/// Creates the thrown error of a file that cannot be read.
 fn read_failure(path: &str, error: &std::io::Error) -> Thrown {
     Thrown::Error(read_spec(path, error))
 }
 
+/// Reads the file as text.
 fn read_text(path: &str) -> std::io::Result<String> {
     let bytes = std::fs::read(path)?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())
@@ -626,6 +646,7 @@ pub(crate) fn prepare_text(text: &str) -> String {
     }
 }
 
+/// Returns the text argument of the call at the index.
 fn text_arg(
     scope: &mut dyn Scope,
     call: &nurt_js::CallInfo<'_>,
@@ -638,6 +659,7 @@ fn text_arg(
         .ok_or_else(|| errors::invalid_arg_type(scope, name, &["string"], value))
 }
 
+/// Converts the JavaScript array into a list of strings.
 fn string_list(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<String>> {
     if !scope.is_array(value) {
         return Ok(Vec::new());
@@ -653,6 +675,7 @@ fn string_list(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<String>> {
     Ok(items)
 }
 
+/// Converts the list of strings into a JavaScript array.
 fn string_array(scope: &mut dyn Scope, items: &[String]) -> JsResult<Value> {
     let mut values = Vec::with_capacity(items.len());
     for item in items {
@@ -661,6 +684,7 @@ fn string_array(scope: &mut dyn Scope, items: &[String]) -> JsResult<Value> {
     scope.new_array_from(&values)
 }
 
+/// Returns the name of the file format.
 fn format_name(format: FileFormat) -> &'static str {
     match format {
         FileFormat::Known(ModuleFormat::Module) => "module",
@@ -675,6 +699,7 @@ fn format_name(format: FileFormat) -> &'static str {
     }
 }
 
+/// Converts the outcome of a resolution into a JavaScript object.
 fn resolution_object(
     scope: &mut dyn Scope,
     outcome: Result<CjsResolution, ResolveError>,
@@ -710,6 +735,7 @@ fn resolution_object(
     Ok(object)
 }
 
+/// Loads the ES module at the path for a call of require.
 fn require_esm(scope: &mut dyn Scope, resolver: &Resolver, path: &str) -> JsResult<Value> {
     let text = read_text(path).map_err(|error| read_failure(path, &error))?;
     let url = resolver
@@ -733,6 +759,7 @@ fn require_esm(scope: &mut dyn Scope, resolver: &Resolver, path: &str) -> JsResu
     }
 }
 
+/// Installs the native functions of resolution.
 fn install_resolution_natives(
     scope: &mut dyn Scope,
     state: &Rc<LoaderState>,
@@ -825,6 +852,7 @@ fn install_resolution_natives(
     })
 }
 
+/// Installs the native functions of paths.
 fn install_path_natives(
     scope: &mut dyn Scope,
     state: &Rc<LoaderState>,
@@ -851,6 +879,7 @@ fn install_path_natives(
     })
 }
 
+/// Installs the native functions of module sources.
 fn install_source_natives(
     scope: &mut dyn Scope,
     state: &Rc<LoaderState>,
@@ -919,11 +948,13 @@ pub(crate) fn install(scope: &mut dyn Scope, state: &Rc<LoaderState>) -> JsResul
 mod tests {
     use super::prepare_text;
 
+    /// Covers the case: prepare text removes the byte order mark.
     #[test]
     fn prepare_text_removes_the_byte_order_mark() {
         assert_eq!(prepare_text("\u{feff}let a = 1;"), "let a = 1;");
     }
 
+    /// Covers the case: prepare text turns a shebang into a comment.
     #[test]
     fn prepare_text_turns_a_shebang_into_a_comment() {
         assert_eq!(
@@ -932,6 +963,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: prepare text keeps other text.
     #[test]
     fn prepare_text_keeps_other_text() {
         assert_eq!(prepare_text("'use strict';"), "'use strict';");

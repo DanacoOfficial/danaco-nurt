@@ -6,7 +6,7 @@
 // Responsibility:   Verdict instead of raw output: diagnostics, digest, quiet, budget and the evidence of a failed run.
 // Dependencies:     nurt_contracts, nurt_report, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Verdict instead of raw output: the counters and the first errors of a known
@@ -129,6 +129,32 @@ fn a_run_with_diagnostics_shows_the_verdict_and_the_whole_output() {
     assert_eq!(lines[at + 12], "  warning: line 1 of the output");
     assert_eq!(lines[at + 211], "  warning: line 200 of the output");
     assert!(!shown.contains("tail 5"), "{shown}");
+}
+
+/// The failed build of `failed_build` whose 40 errors have 12 distinct causes.
+fn failed_build_with_causes() -> Report {
+    let mut diagnostics = cargo(40, 40);
+    if let Value::Map(fields) = &mut diagnostics {
+        fields.insert("distinct_errors".to_owned(), Value::Int(12));
+    }
+    report_of(run_record(101, 200).with("diagnostics", diagnostics))
+}
+
+/// The verdict names the distinct causes in the text, markdown and compact formats.
+#[test]
+fn the_verdict_names_the_distinct_causes_in_every_format() {
+    let report = failed_build_with_causes();
+    let shown = text(&report, Verbosity::Normal);
+    assert!(shown.contains("cargo: 40 errors (12 distinct), 40 warnings"), "{shown}");
+    assert!(shown.contains("  \u{2026} 30 more errors (2 more distinct)"), "{shown}");
+    let markdown = render(&report, &with(Verbosity::Normal, OutputFormat::Markdown));
+    assert!(markdown.contains("cargo: 40 errors (12 distinct), 40 warnings"), "{markdown}");
+    assert!(markdown.contains("- \u{2026} 30 more errors (2 more distinct)"), "{markdown}");
+    let compact = render(&report, &with(Verbosity::Normal, OutputFormat::Compact));
+    assert!(
+        compact.contains("diagnostics tool=cargo errors=40 warnings=40 more=30 distinct=12"),
+        "{compact}"
+    );
 }
 
 #[test]

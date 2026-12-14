@@ -6,7 +6,7 @@
 // Responsibility:   Neutral data read by providers, before merging into program cards.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Neutral data read by providers, before merging into program cards.
@@ -125,12 +125,14 @@ impl LocalizedText {
 }
 
 impl From<&str> for LocalizedText {
+    /// Converts the text into a localized text.
     fn from(text: &str) -> Self {
         Self::new(text)
     }
 }
 
 impl From<String> for LocalizedText {
+    /// Converts the owned text into a localized text.
     fn from(text: String) -> Self {
         Self::new(text)
     }

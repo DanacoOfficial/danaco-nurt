@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `session.changes` command: the files changed in a session as `change` records, with operations, line counts and one difference per file.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `session.changes` command: the files changed in a session as
@@ -21,7 +21,7 @@
 //! from it.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{SessionChangeKind, SessionId};
+use nurt_contracts::log::{SessionChangeKind, SessionId};
 use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, ExecCtx, OrderKey, ReadStage, RecordStream, StageDescriptor, StageImpl,
@@ -34,7 +34,7 @@ use super::{Params, Point, records};
 
 const NAME: &str = "session.changes";
 
-/// Flag of a file changed by a program or a person outside the journal after
+/// Flag of a file changed by a program or a person outside the log after
 /// the last operation of the session.
 pub(super) const FLAG_EXTERNAL: &str = "changed_outside_nurt";
 
@@ -44,7 +44,7 @@ pub(super) const FLAG_BINARY: &str = "binary";
 /// Flag of a file too large to be read for the comparison.
 pub(super) const FLAG_TOO_LARGE: &str = "too_large_to_compare";
 
-/// Flag of a file whose previous content the journal did not keep.
+/// Flag of a file whose previous content the log did not keep.
 pub(super) const FLAG_NOT_KEPT: &str = "previous_content_not_kept";
 
 /// Flag of a directory.
@@ -86,6 +86,7 @@ pub(super) fn target_session(ctx: &ExecCtx, agent: Option<&str>) -> Result<Sessi
     }
 }
 
+/// Converts the kind of the session change into the change action.
 fn action(kind: SessionChangeKind) -> ChangeAction {
     match kind {
         SessionChangeKind::Create => ChangeAction::Create,
@@ -200,21 +201,25 @@ fn header(view: &SessionView) -> Record {
 pub(super) struct Changes;
 
 impl StageImpl for Changes {
+    /// Returns the descriptor of the changes stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let parsed = parse(args)?;
         Ok(super::static_info(parsed.path.into_iter().collect()))
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Changes {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

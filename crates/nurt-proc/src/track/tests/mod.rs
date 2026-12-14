@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-proc::track::tests
-// Responsibility:   Tests of change detection on real directories with a recording journal transaction.
+// Responsibility:   Tests of change detection on real directories with a recording log transaction.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Tests of change detection on real directories with a recording journal
+//! Tests of change detection on real directories with a recording log
 //! transaction.
 
 mod bounds;

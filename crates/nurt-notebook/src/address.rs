@@ -6,7 +6,7 @@
 // Responsibility:   Addressing of cells by index and identifier.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Addressing of cells by index and identifier.
@@ -38,6 +38,8 @@ impl CellRef {
     /// assert_eq!(CellRef::from_parts(Some(2), None), Some(CellRef::Index(2)));
     /// assert_eq!(CellRef::from_parts(None, None), None);
     /// ```
+    ///
+    /// Neither an index nor an identifier gives `None`.
     #[must_use]
     pub fn from_parts(index: Option<i64>, id: Option<String>) -> Option<Self> {
         match (index, id) {

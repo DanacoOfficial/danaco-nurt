@@ -6,7 +6,7 @@
 // Responsibility:   Registered formats `csv` and `tsv` and their document handle.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registered formats `csv` and `tsv` and their document handle.
@@ -59,12 +59,14 @@ impl CsvFormat {
     /// Tab-separated values.
     pub const TSV: Self = Self { tabs: true };
 
+    /// Returns the delimiter byte of the dialect.
     const fn delimiter(self) -> u8 {
         if self.tabs { b'\t' } else { b',' }
     }
 }
 
 impl DocFormat for CsvFormat {
+    /// Returns the identifier of the format.
     fn id(&self) -> DocFormatId {
         if self.tabs {
             DocFormatId::TSV
@@ -73,6 +75,7 @@ impl DocFormat for CsvFormat {
         }
     }
 
+    /// Returns the file extensions of the format.
     fn extensions(&self) -> &[&'static str] {
         if self.tabs {
             &TSV_EXTENSIONS
@@ -99,6 +102,7 @@ impl DocFormat for CsvFormat {
         }
     }
 
+    /// Opens the content as a document of the format.
     fn open(&self, content: Vec<u8>, _options: &DocOptions) -> Result<Box<dyn DocHandle>> {
         let document = CsvDocument::parse(&content, &self.id(), &CsvOptions::default())?;
         Ok(Box::new(CsvHandle::new(document)))
@@ -179,32 +183,39 @@ impl CsvHandle {
 }
 
 impl DocHandle for CsvHandle {
+    /// Returns the format of the document.
     fn format(&self) -> DocFormatId {
         self.document.format().clone()
     }
 
+    /// Returns the text of the document.
     fn text(&self) -> &[u8] {
         self.document.text()
     }
 
+    /// Returns the tree of the document.
     fn tree(&self) -> &DocTree {
         self.document.tree()
     }
 
+    /// Returns the semantics of the format.
     fn semantics(&self) -> &dyn FormatSemantics {
         &SEMANTICS
     }
 
+    /// Sets the value at the key.
     fn set(&mut self, key: &KeyPath, value: &Value, _options: &SetOptions) -> Result<EditReport> {
         let planned = self.document.plan(key, Some(value))?;
         self.commit(planned)
     }
 
+    /// Removes the value at the key.
     fn remove(&mut self, key: &KeyPath) -> Result<EditReport> {
         let planned = self.document.plan(key, None)?;
         self.commit(planned)
     }
 
+    /// Converts the document into a value.
     fn to_value(&self) -> Result<Value> {
         Ok(self.document.to_value())
     }
@@ -221,6 +232,7 @@ pub(crate) struct CsvReference {
 }
 
 impl ReferenceParser for CsvReference {
+    /// Parses the text into the values it contains.
     fn parse(&self, text: &[u8]) -> Result<Vec<Value>> {
         let text = text.strip_prefix(UTF8_BOM).unwrap_or(text);
         let mut reader = csv::ReaderBuilder::new()
@@ -252,16 +264,19 @@ impl ReferenceParser for CsvReference {
 mod tests {
     use super::*;
 
+    /// Creates the handle of the text for the tests.
     fn handle(text: &str) -> CsvHandle {
         CsvHandle::new(
             CsvDocument::parse(text.as_bytes(), &DocFormatId::CSV, &CsvOptions::default()).unwrap(),
         )
     }
 
+    /// Parses the key path for the tests.
     fn key(text: &str) -> KeyPath {
         KeyPath::parse(text).unwrap()
     }
 
+    /// Covers the case: changes pass the guards.
     #[test]
     fn changes_pass_the_guards() {
         let mut doc = handle("id,name\r\n1,Ann\r\n2,Bo\r\n");
@@ -291,6 +306,7 @@ mod tests {
         assert_eq!(doc.to_value().unwrap(), doc.document().to_value());
     }
 
+    /// Covers the case: reference reads the same table.
     #[test]
     fn reference_reads_the_same_table() {
         for text in [
@@ -314,6 +330,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: sniffing is at most low.
     #[test]
     fn sniffing_is_at_most_low() {
         assert_eq!(CsvFormat::CSV.sniff(b"a,b\n1,2\n"), Confidence::Low);

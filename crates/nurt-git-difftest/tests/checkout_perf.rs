@@ -6,7 +6,7 @@
 // Responsibility:   Checkout time of a large tree compared with `git`.
 // Dependencies:     nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checkout time of a large tree compared with `git`.
@@ -22,8 +22,8 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use nurt_contracts::journal::MutationTx;
-use nurt_git::apply::testjournal::RecordingJournal;
+use nurt_contracts::log::MutationTx;
+use nurt_git::apply::testlog::RecordingLog;
 use nurt_git::apply::{ApplyContext, apply_plan, plan_two_way};
 use nurt_git_difftest::fsutil::copy_tree;
 use nurt_git_difftest::git::{Availability, GitEnv, GitProgram};
@@ -91,12 +91,12 @@ fn checkout_of_100000_files_takes_at_most_three_times_the_time_of_git() {
         .rev_parse_single("big^{tree}")
         .expect("target")
         .detach();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let started = Instant::now();
     let ctx = ApplyContext::open(&repo).expect("context");
     let plan = plan_two_way(&ctx, Some(&head), &target).expect("plan");
     let planned = started.elapsed();
-    let mut tx = journal.begin();
+    let mut tx = log.begin();
     apply_plan(&mut tx, &ctx, plan).expect("apply");
     Box::new(tx).commit().expect("commit");
     let nurt_time = started.elapsed();

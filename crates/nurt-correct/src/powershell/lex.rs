@@ -6,7 +6,7 @@
 // Responsibility:   Tokenizer for the subset of PowerShell that the habit translation reads.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tokenizer for the subset of PowerShell that the habit translation reads.
@@ -223,6 +223,7 @@ pub enum LexErrorKind {
 }
 
 impl fmt::Display for LexError {
+    /// Writes the description of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let what = match self.kind {
             LexErrorKind::UnterminatedString => "string without closing quotation mark",
@@ -258,6 +259,7 @@ impl std::error::Error for LexError {}
 /// assert_eq!(tokens[2].kind, TokenKind::Word("C:\\proj".to_owned()));
 /// # Ok::<(), nurt_correct::powershell::lex::LexError>(())
 /// ```
+/// The example shows the use of `lex`.
 pub fn lex(input: &str) -> Result<Vec<Token>, LexError> {
     Lexer::new(input).run()
 }
@@ -269,6 +271,7 @@ pub(crate) struct Positions {
 }
 
 impl Positions {
+    /// Creates the table of line starts of the input.
     pub(crate) fn new(input: &str) -> Self {
         let mut line_starts = vec![0];
         line_starts.extend(input.match_indices('\n').map(|(index, _)| index + 1));
@@ -301,6 +304,7 @@ impl Positions {
     }
 }
 
+/// Converts the value to a 32-bit number, saturating at the maximum.
 fn to_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }
@@ -313,6 +317,7 @@ struct Lexer<'a> {
 }
 
 impl<'a> Lexer<'a> {
+    /// Creates the lexer for the input.
     fn new(input: &'a str) -> Self {
         Self {
             input,
@@ -322,6 +327,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Runs the lexer and returns the tokens.
     fn run(mut self) -> Result<Vec<Token>, LexError> {
         while let Some(c) = self.peek() {
             let start = self.pos;
@@ -348,6 +354,7 @@ impl<'a> Lexer<'a> {
         Ok(self.tokens)
     }
 
+    /// Lexes the token that starts with the character.
     fn token(&mut self, c: char, start: usize) -> Result<(), LexError> {
         match c {
             '|' => self.single(TokenKind::Pipe, start),
@@ -375,24 +382,28 @@ impl<'a> Lexer<'a> {
         Ok(())
     }
 
+    /// Returns the next character without consuming it.
     fn peek(&self) -> Option<char> {
         self.input
             .get(self.pos..)
             .and_then(|rest| rest.chars().next())
     }
 
+    /// Returns the character at the offset without consuming it.
     fn peek_at(&self, n: usize) -> Option<char> {
         self.input
             .get(self.pos..)
             .and_then(|rest| rest.chars().nth(n))
     }
 
+    /// Consumes and returns the next character.
     fn bump(&mut self) -> Option<char> {
         let c = self.peek()?;
         self.pos += c.len_utf8();
         Some(c)
     }
 
+    /// Pushes a token of the kind that starts at the position.
     fn push(&mut self, kind: TokenKind, start: usize) {
         let span = self.positions.span(self.input, start, self.pos);
         self.tokens.push(Token {
@@ -403,11 +414,13 @@ impl<'a> Lexer<'a> {
         });
     }
 
+    /// Pushes a token of one character.
     fn single(&mut self, kind: TokenKind, start: usize) {
         self.bump();
         self.push(kind, start);
     }
 
+    /// Pushes an operator token of the number of characters.
     fn operator(&mut self, start: usize, chars: usize) {
         for _ in 0..chars {
             self.bump();
@@ -420,6 +433,7 @@ impl<'a> Lexer<'a> {
         self.push(TokenKind::Operator(text), start);
     }
 
+    /// Builds the error of the kind at the offset.
     fn error(&self, kind: LexErrorKind, offset: usize) -> LexError {
         LexError {
             kind,
@@ -428,6 +442,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Skips a line break.
     fn skip_line_break(&mut self) {
         if self.peek() == Some('\r') {
             self.bump();
@@ -437,6 +452,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Skips a line comment.
     fn skip_line_comment(&mut self) {
         while let Some(c) = self.peek() {
             if c == '\n' {
@@ -446,6 +462,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Skips a block comment.
     fn skip_block_comment(&mut self) -> Result<(), LexError> {
         let start = self.pos;
         match self
@@ -461,6 +478,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Lexes a token that starts with an at sign.
     fn at_sign(&mut self, start: usize) -> Result<(), LexError> {
         match self.peek_at(1) {
             Some('(') => self.operator_kind(TokenKind::ArrayOpen, start, 2),
@@ -473,6 +491,7 @@ impl<'a> Lexer<'a> {
         Ok(())
     }
 
+    /// Pushes an operator token of the kind.
     fn operator_kind(&mut self, kind: TokenKind, start: usize, chars: usize) {
         for _ in 0..chars {
             self.bump();
@@ -480,6 +499,7 @@ impl<'a> Lexer<'a> {
         self.push(kind, start);
     }
 
+    /// Lexes a redirection.
     fn redirect(&mut self, stream: Option<char>, start: usize) {
         if stream.is_some() {
             self.bump();
@@ -501,6 +521,7 @@ impl<'a> Lexer<'a> {
         self.push(TokenKind::Redirect(redirect), start);
     }
 
+    /// Lexes a type name in brackets.
     fn type_name(&mut self, start: usize) -> Result<(), LexError> {
         let rest = self.input.get(self.pos + 1..).unwrap_or_default();
         let close = closing_bracket(rest);
@@ -522,6 +543,7 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Lexes a token that starts with a dash.
     fn dash(&mut self, start: usize) -> Result<(), LexError> {
         let next = self.peek_at(1);
         if next.is_some_and(|c| c.is_ascii_digit()) {
@@ -608,6 +630,7 @@ impl<'a> Lexer<'a> {
         Ok(())
     }
 
+    /// Lexes a literal string.
     fn literal(&mut self, start: usize) -> Result<(), LexError> {
         self.bump();
         let mut text = String::new();
@@ -633,6 +656,7 @@ impl<'a> Lexer<'a> {
         Ok(())
     }
 
+    /// Lexes an expandable string.
     fn expandable(&mut self, start: usize) -> Result<(), LexError> {
         self.bump();
         let mut parts = Vec::new();
@@ -673,6 +697,7 @@ impl<'a> Lexer<'a> {
         Ok(())
     }
 
+    /// Lexes a here string.
     fn here_string(&mut self, start: usize, expandable: bool) -> Result<(), LexError> {
         let close = if expandable { "\"@" } else { "'@" };
         self.bump();
@@ -713,6 +738,7 @@ impl<'a> Lexer<'a> {
         Ok(())
     }
 
+    /// Lexes a dollar sign inside a string.
     fn string_dollar(
         &mut self,
         parts: &mut Vec<StrPart>,
@@ -756,6 +782,7 @@ impl<'a> Lexer<'a> {
         Ok(())
     }
 
+    /// Lexes a token that starts with a dollar sign.
     fn dollar(&mut self, start: usize) -> Result<(), LexError> {
         match self.peek_at(1) {
             Some('(') => self.operator_kind(TokenKind::SubExprOpen, start, 2),
@@ -859,6 +886,7 @@ impl<'a> Lexer<'a> {
     }
 }
 
+/// Returns the text of the parts of a string.
 fn body_text(parts: Vec<StrPart>) -> String {
     parts
         .into_iter()
@@ -869,12 +897,14 @@ fn body_text(parts: Vec<StrPart>) -> String {
         .collect()
 }
 
+/// Moves the pending text to the parts.
 fn flush_text(parts: &mut Vec<StrPart>, text: &mut String) {
     if !text.is_empty() {
         parts.push(StrPart::Text(std::mem::take(text)));
     }
 }
 
+/// Expands the body of a here string into parts.
 fn expand_here_body(body: &str) -> Vec<StrPart> {
     let quoted = format!("\"{}\"", body.replace('"', "\"\""));
     match Lexer::new(&quoted).run() {
@@ -886,6 +916,7 @@ fn expand_here_body(body: &str) -> Vec<StrPart> {
     }
 }
 
+/// Splits the scope from the raw variable name.
 fn split_scope(raw: &str) -> VarRef {
     match raw.split_once(':') {
         Some((scope, name)) if !scope.is_empty() => VarRef {
@@ -918,14 +949,17 @@ fn closing_bracket(text: &str) -> Option<usize> {
     None
 }
 
+/// Reports whether the character belongs to a name.
 fn is_name_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
+/// Reports whether the character can start a variable.
 fn starts_variable(c: char) -> bool {
     c.is_alphanumeric() || matches!(c, '_' | '{' | '$' | '?' | '^')
 }
 
+/// Reports whether the character ends a bare word.
 fn ends_bare_word(c: char) -> bool {
     c.is_whitespace()
         || matches!(c, '|' | ';' | '&' | '(' | ')' | '{' | '}' | ',')
@@ -1001,16 +1035,19 @@ fn parse_number(word: &str) -> Option<NumberLit> {
 mod tests {
     use super::*;
 
+    /// Returns the token kinds of the input for the tests.
     fn kinds(input: &str) -> Vec<TokenKind> {
         lex(input)
             .map(|tokens| tokens.into_iter().map(|token| token.kind).collect())
             .unwrap_or_default()
     }
 
+    /// Builds a word token kind for the tests.
     fn word(text: &str) -> TokenKind {
         TokenKind::Word(text.to_owned())
     }
 
+    /// Builds a parameter token kind for the tests.
     fn param(name: &str) -> TokenKind {
         TokenKind::Parameter {
             name: name.to_owned(),
@@ -1018,6 +1055,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: splits command with parameters and bare path.
     #[test]
     fn splits_command_with_parameters_and_bare_path() {
         assert_eq!(
@@ -1031,6 +1069,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: single quoted string keeps bytes and doubles quote.
     #[test]
     fn single_quoted_string_keeps_bytes_and_doubles_quote() {
         assert_eq!(
@@ -1039,6 +1078,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: double quoted string resolves backtick escapes.
     #[test]
     fn double_quoted_string_resolves_backtick_escapes() {
         assert_eq!(
@@ -1049,6 +1089,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: double quoted string expands variables and subexpressions.
     #[test]
     fn double_quoted_string_expands_variables_and_subexpressions() {
         let parts = match kinds("\"$env:BUILD\\* $x $(Get-Date)\"").into_iter().next() {
@@ -1073,6 +1114,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: lone dollar in string is text.
     #[test]
     fn lone_dollar_in_string_is_text() {
         assert_eq!(
@@ -1083,6 +1125,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: parameter with colon value.
     #[test]
     fn parameter_with_colon_value() {
         assert_eq!(
@@ -1100,11 +1143,13 @@ mod tests {
         );
     }
 
+    /// Covers the case: typographic dash starts parameter.
     #[test]
     fn typographic_dash_starts_parameter() {
         assert_eq!(kinds("\u{2013}Recurse"), vec![param("Recurse")]);
     }
 
+    /// Covers the case: typographic quotes delimit strings.
     #[test]
     fn typographic_quotes_delimit_strings() {
         assert_eq!(
@@ -1116,6 +1161,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: size suffixes are binary multipliers.
     #[test]
     fn size_suffixes_are_binary_multipliers() {
         let tokens = kinds("1MB 1.5gb 10kb 2PB");
@@ -1137,6 +1183,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: plain and negative numbers.
     #[test]
     fn plain_and_negative_numbers() {
         assert_eq!(
@@ -1166,6 +1213,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: words that look numeric stay words.
     #[test]
     fn words_that_look_numeric_stay_words() {
         assert_eq!(
@@ -1174,6 +1222,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: pipeline variable with members.
     #[test]
     fn pipeline_variable_with_members() {
         assert_eq!(
@@ -1189,6 +1238,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: braced variable and scoped variable.
     #[test]
     fn braced_variable_and_scoped_variable() {
         assert_eq!(
@@ -1206,6 +1256,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unterminated braced variable is an error.
     #[test]
     fn unterminated_braced_variable_is_an_error() {
         let error = lex("${abc").err();
@@ -1215,6 +1266,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: blocks subexpressions arrays and hash tables.
     #[test]
     fn blocks_subexpressions_arrays_and_hash_tables() {
         assert_eq!(
@@ -1239,6 +1291,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: paren followed by method member.
     #[test]
     fn paren_followed_by_method_member() {
         assert_eq!(
@@ -1259,6 +1312,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: separators redirections and call operator.
     #[test]
     fn separators_redirections_and_call_operator() {
         assert_eq!(
@@ -1292,6 +1346,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: comments and line continuations are dropped.
     #[test]
     fn comments_and_line_continuations_are_dropped() {
         assert_eq!(
@@ -1300,6 +1355,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unterminated strings and comments are errors.
     #[test]
     fn unterminated_strings_and_comments_are_errors() {
         assert_eq!(
@@ -1320,6 +1376,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: here strings keep their body.
     #[test]
     fn here_strings_keep_their_body() {
         assert_eq!(
@@ -1334,6 +1391,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: empty here strings have an empty body.
     #[test]
     fn empty_here_strings_have_an_empty_body() {
         assert_eq!(kinds("@'\n'@"), vec![TokenKind::Literal(String::new())]);
@@ -1346,6 +1404,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: hexadecimal words with a sign or other characters stay words.
     #[test]
     fn hexadecimal_words_with_a_sign_or_other_characters_stay_words() {
         assert_eq!(
@@ -1354,6 +1413,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: type literal of an array or a generic type.
     #[test]
     fn type_literal_of_an_array_or_a_generic_type() {
         assert_eq!(
@@ -1376,6 +1436,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: type literal and static member.
     #[test]
     fn type_literal_and_static_member() {
         assert_eq!(
@@ -1388,6 +1449,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: spans count unicode scalar values.
     #[test]
     fn spans_count_unicode_scalar_values() {
         let tokens = lex("'Zürich' -Path\nx").unwrap_or_default();
@@ -1398,6 +1460,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: standalone assign and operators.
     #[test]
     fn standalone_assign_and_operators() {
         assert_eq!(

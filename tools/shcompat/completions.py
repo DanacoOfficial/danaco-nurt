@@ -7,7 +7,7 @@
 # Responsibility:   Loads the completion scripts of bash-completion with bash and with the interpreter and compares what they define.
 # Dependencies:     python3 (standard library only), /usr/bin/bash, bash-completion
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Compares the definitions that the completion scripts make.
@@ -79,6 +79,7 @@ def first_difference(left, right):
 
 
 def main():
+    """Compares the completion scripts loaded by the reference shell and by the interpreter and prints the summary."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--shell", required=True)
     parser.add_argument("--limit", type=int, default=0)

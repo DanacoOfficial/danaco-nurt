@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of `let` with an expression on its right side and of compound assignments.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing of `let` with an expression on its right side and of compound

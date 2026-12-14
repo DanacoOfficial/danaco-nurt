@@ -46,10 +46,10 @@ Testy niosą limity czasu i kosztu, które produkt musi dotrzymać.
 
 | Test | Limit | Zdefiniowany w |
 |---|---|---|
-| mały zapis z koszem | mediana najwyżej 1 ms na woluminach w pamięci, 201 próbek; dziesięciokrotność w kompilacjach bez optymalizacji | `tests/d2/perf/main.rs` |
-| cofnięcie operacji zbiorczej na 1000 plikach | najwyżej trzy czasy trwania operacji | `tests/d2/perf/main.rs` |
-| usunięcie drzewa | liczone jako jedna zmiana nazwy, przez liczenie operacji systemu plików, co nie zależy od maszyny | `tests/d2/perf/main.rs` |
-| odtworzenie kosza o milionie wpisów | budżet 5 sekund w kompilacji wydaniowej | `tests/d2/crash/trash_scale.rs` |
+| mały zapis z koszem | mediana najwyżej 1 ms na woluminach w pamięci, 201 próbek; dziesięciokrotność w kompilacjach bez optymalizacji | `tests/log/perf/main.rs` |
+| cofnięcie operacji zbiorczej na 1000 plikach | najwyżej trzy czasy trwania operacji | `tests/log/perf/main.rs` |
+| usunięcie drzewa | liczone jako jedna zmiana nazwy, przez liczenie operacji systemu plików, co nie zależy od maszyny | `tests/log/perf/main.rs` |
+| odtworzenie kosza o milionie wpisów | budżet 5 sekund w kompilacji wydaniowej | `tests/log/crash/trash_scale.rs` |
 | odtworzenie wśród miliona pustych katalogów wpisów | poniżej 5 sekund | `crates/nurt-trash/tests/perf.rs` |
 | wyszukiwanie względem `rg` na korpusie 1 GiB; przejście 10^6 wpisów względem `fd` | najwyżej 1,3 czasu drugiego programu | `crates/nurt-files/tests/perf_search.rs`, `perf_walk.rs` |
 | polecenia przeszukujące programy systemu, syntetyczny system z 2000 plikami wykonywalnymi | od 5 ms do 1 s zależnie od przypadku, kompilacje wydaniowe; 25 razy więcej w kompilacjach debug | `crates/nurt-programs/tests/perf.rs` |

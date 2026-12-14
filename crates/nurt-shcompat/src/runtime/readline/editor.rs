@@ -6,7 +6,7 @@
 // Responsibility:   Carries the key maps of `bind` and of the init file over to the line editor of the interactive shell.
 // Dependencies:     readline, reedline
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Carries the key maps of `bind` and of the init file over to the line editor
@@ -228,6 +228,7 @@ mod tests {
     use super::{COMMAND_PREFIX, key_of, keys_of_command};
     use reedline::{KeyCode, KeyModifiers};
 
+    /// Covers the case: maps keys of the terminal.
     #[test]
     fn maps_keys_of_the_terminal() {
         assert_eq!(
@@ -245,6 +246,7 @@ mod tests {
         assert_eq!(key_of(&[24, 18]), None);
     }
 
+    /// Covers the case: reads the keys of a host command.
     #[test]
     fn reads_the_keys_of_a_host_command() {
         let text = format!("{COMMAND_PREFIX}1812");

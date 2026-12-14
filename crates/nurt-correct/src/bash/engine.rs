@@ -6,7 +6,7 @@
 // Responsibility:   Translation of a command by its table entry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of a command by its table entry: flags are mapped to
@@ -66,10 +66,12 @@ pub(crate) struct Parsed {
 }
 
 impl Parsed {
+    /// Reports whether the option with the identifier was given.
     pub(crate) fn has(&self, entry: &CommandEntry, id: &str) -> bool {
         self.given.iter().any(|given| given.is(entry, id))
     }
 
+    /// Returns the value of the option with the identifier.
     pub(crate) fn value_of<'p>(
         &'p self,
         entry: &CommandEntry,
@@ -82,6 +84,7 @@ impl Parsed {
     }
 }
 
+/// Translates the command of the entry.
 pub(crate) fn command(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -141,6 +144,7 @@ pub(crate) fn generic(
     })
 }
 
+/// Builds the statement of the command from the parsed arguments.
 pub(crate) fn build(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -356,6 +360,7 @@ fn choose(
     ))
 }
 
+/// Reports whether the condition of the rule holds.
 fn matches(
     when: &When,
     entry: &CommandEntry,
@@ -386,6 +391,7 @@ fn matches(
         && !when.without.iter().any(|id| parsed.has(entry, id))
 }
 
+/// Checks the count of the operands.
 fn check_count(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -444,6 +450,7 @@ pub(crate) fn bind_operands(
     Ok(bindings)
 }
 
+/// Binds the values of the options and the operands.
 fn bind_values(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -488,6 +495,7 @@ pub(crate) fn parse_options(
     Ok(parsed)
 }
 
+/// Parses a flag of the command.
 fn flag(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -540,6 +548,7 @@ fn flag(
     Ok(next)
 }
 
+/// Parses a bundle of short flags.
 fn bundle(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -574,6 +583,7 @@ fn bundle(
     clippy::too_many_arguments,
     reason = "the flag parser threads its whole state"
 )]
+/// Takes the value of an option.
 fn take(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -620,6 +630,7 @@ fn take(
     Ok(next + 1)
 }
 
+/// Returns the index of the option with the flag.
 fn find_option(entry: &CommandEntry, flag: &str) -> Option<usize> {
     entry
         .options
@@ -627,6 +638,7 @@ fn find_option(entry: &CommandEntry, flag: &str) -> Option<usize> {
         .position(|option| option.flags.iter().any(|known| known == flag))
 }
 
+/// Builds a word with its span.
 pub(crate) fn located(text: &str, span: Span) -> Located<Word> {
     Located {
         value: Word {
@@ -719,6 +731,7 @@ fn long_flag(
     Ok(arg)
 }
 
+/// Builds the error of an unknown flag.
 fn unknown_flag(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -968,6 +981,7 @@ fn listening_port(
     Ok(())
 }
 
+/// Binds the arguments of chown.
 fn chown(parsed: &Parsed, bindings: &mut Bindings) {
     let Some(first) = parsed.operands.first() else {
         return;
@@ -1081,11 +1095,13 @@ const EMPTY: Span = Span {
     end_column: 1,
 };
 
+/// Returns the path expression of the bound value.
 fn session_path(session: &Session<'_>, bound: &Bound) -> Result<Expr, Error> {
     use super::template::Convert;
     session.convert(bound, Conversion::Path)
 }
 
+/// Builds the headers of the request.
 fn headers(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -1227,6 +1243,7 @@ pub(crate) fn git(
     })
 }
 
+/// Translates a git command of the entry.
 fn git_entry(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -1289,6 +1306,7 @@ fn commit_message(
     Ok(())
 }
 
+/// Translates a git command that runs outside a repository.
 fn git_without_repository(
     session: &Session<'_>,
     simple: &Simple,
@@ -1321,6 +1339,7 @@ mod tests {
     use super::super::{BashTable, TranslateContext};
     use super::*;
 
+    /// Lexes the input into words for the tests.
     fn words(input: &str) -> Vec<Located<Word>> {
         lex(input)
             .unwrap()
@@ -1335,10 +1354,12 @@ mod tests {
             .collect()
     }
 
+    /// Returns the glob text of the first word and its count for the tests.
     fn glob_of(input: &str) -> (String, usize) {
         glob_text(&words(input)[0].value)
     }
 
+    /// Covers the case: closing bracket of a class is not escaped.
     #[test]
     fn closing_bracket_of_a_class_is_not_escaped() {
         assert_eq!(
@@ -1347,17 +1368,20 @@ mod tests {
         );
     }
 
+    /// Covers the case: quoted pattern characters are escaped.
     #[test]
     fn quoted_pattern_characters_are_escaped() {
         assert_eq!(glob_of("'/a/[x]'/*"), ("/a/[[]x[]]/*".to_owned(), 11));
         assert_eq!(glob_of("\"/a/b*\""), ("/a/b[*]".to_owned(), 7));
     }
 
+    /// Covers the case: offset of the first pattern counts bytes.
     #[test]
     fn offset_of_the_first_pattern_counts_bytes() {
         assert_eq!(glob_of("/a/żółw*"), ("/a/żółw*".to_owned(), 10));
     }
 
+    /// Covers the case: flags are bundled and double dash ends them.
     #[test]
     fn flags_are_bundled_and_double_dash_ends_them() {
         let table = BashTable::embedded().unwrap();
@@ -1372,6 +1396,7 @@ mod tests {
         assert_eq!(parsed.operands.len(), 2);
     }
 
+    /// Covers the case: unknown flags are errors.
     #[test]
     fn unknown_flags_are_errors() {
         let table = BashTable::embedded().unwrap();

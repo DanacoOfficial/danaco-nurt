@@ -6,7 +6,7 @@
 // Responsibility:   Hexadecimal dump of content in the layout of `xxd`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Hexadecimal dump of content in the layout of `xxd`.
@@ -46,6 +46,7 @@ const PRINTABLE: std::ops::RangeInclusive<u8> = b' '..=b'~';
 /// assert_eq!(row_count(16), 1);
 /// assert_eq!(row_count(17), 2);
 /// ```
+/// The example shows the use of `row_count`.
 pub fn row_count(len: u64) -> u64 {
     len.div_ceil(ROW_BYTES)
 }
@@ -72,6 +73,7 @@ impl HexRow {
 
 /// Formats the row as `xxd` does, without a line terminator.
 impl fmt::Display for HexRow {
+    /// Writes the offset of the row.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{:0width$x}: ", self.offset, width = OFFSET_DIGITS)?;
         let mut written = 0;
@@ -148,6 +150,7 @@ impl<R: Read> HexRows<R> {
         })
     }
 
+    /// Fills the buffer with the bytes of the next row.
     fn fill(&mut self, buffer: &mut [u8; BYTES_PER_ROW]) -> io::Result<usize> {
         let mut filled = 0;
         while filled < BYTES_PER_ROW {
@@ -187,6 +190,7 @@ impl<R: Read + Seek> HexRows<R> {
 impl<R: Read> Iterator for HexRows<R> {
     type Item = io::Result<HexRow>;
 
+    /// Returns the next row of the dump.
     fn next(&mut self) -> Option<Self::Item> {
         if self.finished {
             return None;
@@ -221,12 +225,14 @@ mod tests {
 
     use super::*;
 
+    /// Returns the rows of the dump of the bytes for the tests.
     fn dump(bytes: &[u8]) -> Vec<String> {
         HexRows::new(bytes)
             .map(|row| row.unwrap().to_string())
             .collect()
     }
 
+    /// Covers the case: full row matches xxd.
     #[test]
     fn full_row_matches_xxd() {
         assert_eq!(
@@ -238,6 +244,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: odd length row pads ascii column.
     #[test]
     fn odd_length_row_pads_ascii_column() {
         assert_eq!(
@@ -246,6 +253,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: bytes outside printable range show as dots.
     #[test]
     fn bytes_outside_printable_range_show_as_dots() {
         assert_eq!(
@@ -254,12 +262,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: empty content has no rows.
     #[test]
     fn empty_content_has_no_rows() {
         assert!(dump(b"").is_empty());
         assert_eq!(row_count(0), 0);
     }
 
+    /// Covers the case: offsets wider than eight digits grow.
     #[test]
     fn offsets_wider_than_eight_digits_grow() {
         let row = HexRow {
@@ -270,6 +280,7 @@ mod tests {
         assert!(row.to_string().starts_with("100000000: 61 "));
     }
 
+    /// Covers the case: starting row skips by reading.
     #[test]
     fn starting_row_skips_by_reading() {
         let content: Vec<u8> = (0..=255).collect();
@@ -282,12 +293,14 @@ mod tests {
         assert_eq!(rows[1].bytes()[15], 0xff);
     }
 
+    /// Covers the case: starting row past end yields nothing.
     #[test]
     fn starting_row_past_end_yields_nothing() {
         let mut rows = HexRows::starting_at_row(&b"short"[..], 3).unwrap();
         assert!(rows.next().is_none());
     }
 
+    /// Covers the case: seek to row matches reading skip.
     #[test]
     fn seek_to_row_matches_reading_skip() {
         let content: Vec<u8> = (0..100).collect();
@@ -311,10 +324,12 @@ mod tests {
         );
     }
 
+    /// Covers the case: short reads still fill rows.
     #[test]
     fn short_reads_still_fill_rows() {
         struct OneByte<'a>(&'a [u8]);
         impl Read for OneByte<'_> {
+            /// Reads one byte at a time for the tests.
             fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
                 let Some((&first, rest)) = self.0.split_first() else {
                     return Ok(0);
@@ -333,10 +348,12 @@ mod tests {
         );
     }
 
+    /// Covers the case: reader error ends iteration.
     #[test]
     fn reader_error_ends_iteration() {
         struct Failing;
         impl Read for Failing {
+            /// Fails with a device error for the tests.
             fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
                 Err(io::Error::other("device error"))
             }
@@ -346,6 +363,7 @@ mod tests {
         assert!(rows.next().is_none());
     }
 
+    /// Covers the case: row count rounds up.
     #[test]
     fn row_count_rounds_up() {
         assert_eq!(row_count(1), 1);

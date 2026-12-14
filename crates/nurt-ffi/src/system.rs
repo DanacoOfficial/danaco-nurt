@@ -6,7 +6,7 @@
 // Responsibility:   Clock and host of the process that loaded the library.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Clock and host of the process that loaded the library.
@@ -50,6 +50,7 @@ pub(crate) struct SystemClock {
 }
 
 impl SystemClock {
+    /// Creates the clock that starts now.
     pub(crate) fn new() -> Self {
         Self {
             origin: Instant::now(),
@@ -58,14 +59,17 @@ impl SystemClock {
 }
 
 impl Clock for SystemClock {
+    /// Returns the wall time.
     fn now(&self) -> WallTime {
         now()
     }
 
+    /// Returns the time elapsed since the clock was created.
     fn monotonic(&self) -> Duration {
         self.origin.elapsed()
     }
 
+    /// Returns the stamp with the wall time and the time since boot.
     fn stamp(&self) -> ClockStamp {
         let since_boot = uptime().unwrap_or_else(|| self.monotonic());
         ClockStamp {
@@ -76,6 +80,7 @@ impl Clock for SystemClock {
         }
     }
 
+    /// Waits for the duration or until the token is cancelled.
     fn sleep(&self, duration: Duration, cancel: &CancelToken) -> Result<(), CancelReason> {
         cancel.wait_timeout(duration).map_or(Ok(()), Err)
     }
@@ -132,14 +137,17 @@ impl SystemHost {
 }
 
 impl Host for SystemHost {
+    /// Returns the information on the host.
     fn info(&self) -> &HostInfo {
         &self.info
     }
 
+    /// Returns the environment variable of the process.
     fn env_var(&self, name: &str) -> Option<OsString> {
         std::env::var_os(name)
     }
 
+    /// Returns all environment variables of the process.
     fn env_vars(&self) -> Vec<(OsString, OsString)> {
         std::env::vars_os().collect()
     }
@@ -147,12 +155,13 @@ impl Host for SystemHost {
 
 /// Time since boot of Linux, suspended time included; `None` where the file
 /// does not exist. A reading that counts from the creation of the clock would
-/// make the ages of journal entries made by other processes of the same boot
+/// make the ages of log entries made by other processes of the same boot
 /// wrong.
 fn uptime() -> Option<Duration> {
     parse_uptime(&read_trimmed(UPTIME_FILE)?)
 }
 
+/// Reads the uptime in seconds from the first word of the text.
 fn parse_uptime(text: &str) -> Option<Duration> {
     let seconds: f64 = text.split_whitespace().next()?.parse().ok()?;
     if seconds < 0.0 {
@@ -161,6 +170,7 @@ fn parse_uptime(text: &str) -> Option<Duration> {
     Duration::try_from_secs_f64(seconds).ok()
 }
 
+/// Reads the file and returns its trimmed text.
 fn read_trimmed(path: &str) -> Option<String> {
     std::fs::read_to_string(path)
         .ok()
@@ -177,6 +187,7 @@ mod tests {
 
     use super::{SystemClock, SystemHost, now, parse_uptime};
 
+    /// Covers the case: uptime is read from the first number of the file.
     #[test]
     fn uptime_is_read_from_the_first_number_of_the_file() {
         assert_eq!(
@@ -192,6 +203,7 @@ mod tests {
         assert_eq!(parse_uptime("soon"), None);
     }
 
+    /// Covers the case: clock reads wall and monotonic time.
     #[test]
     fn clock_reads_wall_and_monotonic_time() {
         let clock = SystemClock::new();
@@ -203,6 +215,7 @@ mod tests {
         assert!(!stamp.boot.0.is_empty());
     }
 
+    /// Covers the case: sleep ends early on cancellation.
     #[test]
     fn sleep_ends_early_on_cancellation() {
         let clock = SystemClock::new();
@@ -215,6 +228,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: host reports the process environment.
     #[test]
     fn host_reports_the_process_environment() {
         let host = SystemHost::detect();

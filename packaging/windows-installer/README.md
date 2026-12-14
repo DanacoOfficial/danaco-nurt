@@ -3,15 +3,15 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           packaging/windows-installer/README.md -->
-<!-- Responsibility:   Documents the setup wizard of Danaco Nurt for Windows: steps, files, switches, journal, build, signing and limits. -->
+<!-- Responsibility:   Documents the setup wizard of Danaco Nurt for Windows: steps, files, switches, setup log, build, signing and limits. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Setup wizard for Windows
 
-The setup wizard is one executable, `nurt-<version>-<target>-setup.exe`, that carries the program archive `nurt-<version>-<target>.zip` of the same release. It installs `nurt.exe` for the current user or for all users, writes every change to a journal, and reverses the journal to repair or to remove the installation. The window is drawn by the program itself (Rust, egui and eframe); there is no web view and no external runtime. The interface is English only.
+The setup wizard is one executable, `nurt-<version>-<target>-setup.exe`, that carries the program archive `nurt-<version>-<target>.zip` of the same release. It installs `nurt.exe` for the current user or for all users, writes every change to a setup log, and reverses the setup log to repair or to remove the installation. The window is drawn by the program itself (Rust, egui and eframe); there is no web view and no external runtime. The interface is English only.
 
 | Property | Value |
 |---|---|
@@ -32,10 +32,10 @@ The setup wizard is one executable, `nurt-<version>-<target>-setup.exe`, that ca
 | `setup.rc.in`, `setup.manifest` | resource script (icon, version information) and application manifest (`asInvoker`, long paths, per-monitor DPI) |
 | `assets/fonts/` | subsets of Geist and Geist Mono, and `OFL.txt` |
 | `src/main.rs` | entry point: selects the wizard, the silent mode, the worker or the uninstaller |
-| `src/core/` | engine without interface: `cli.rs` (switches), `engine.rs` (stages and undo), `journal.rs`, `registry.rs`, `payload.rs`, `requirements.rs`, `location.rs`, `paths.rs`, `silent.rs`, `app.rs` (elevation, background runs), `model.rs`, `error.rs`, `logfile.rs` |
-| `src/ui/` | the window: `chrome.rs` (rail and caption bar), `screens.rs`, `splash.rs`, `motion.rs`, `theme.rs`, `widgets.rs`, `shape.rs`, `draw.rs`, `mark.rs` |
+| `src/core/` | engine without interface: `cli.rs` (switches), `engine.rs` (stages) with `engine_plan.rs` (plan and description), `engine_files.rs` (verify, extract, place), `engine_registry.rs`, `engine_integration.rs`, `engine_finish.rs` (commit and rollback), `engine_undo.rs` and `engine_undo_entry.rs` (undo), `engine_previous_installation.rs` (an earlier installation); `setup_log.rs`, `registry.rs`, `registry_values.rs`, `path_variable.rs`, `payload.rs`, `requirements.rs`, `location.rs`, `paths.rs`, `silent.rs`, `app.rs` (elevation), `runner.rs` (background runs), `events.rs` (events of a run), `model.rs`, `error.rs`, `logfile.rs`, `jobseal.rs` |
+| `src/ui/` | the window: `mod.rs` (state and flow), `actions.rs` (buttons and dialogs), `run_view.rs` (the run of the engine), `input.rs` (keyboard), `window.rs` (frame), `chrome.rs` (caption bar), `rail.rs`, `screens.rs` with a file `screen_*.rs` per screen, `splash.rs` and `splash_terminal.rs`, `motion.rs`, `theme.rs`, `widgets.rs` and `choices.rs`, `shape.rs`, `draw.rs`, `mark.rs` with `svg_path.rs` and `raster.rs` |
 | `checks/jobseal/` | test harness that builds `src/core/jobseal.rs` (the seal of the job file) on any platform |
-| `src/shortcuts.rs`, `src/terminal.rs`, `src/textedit.rs`, `src/sys.rs` | shortcuts, Windows Terminal and PowerShell integration, text edits of `settings.json` and profiles, calls of the Windows API |
+| `src/shortcuts.rs`, `src/terminal.rs`, `src/terminal_settings.rs`, `src/textedit.rs`, `src/sys.rs` | shortcuts, Windows Terminal and PowerShell integration, the default profile in `settings.json`, text edits of profiles, calls of the Windows API; their tests are in `src/tests/` |
 
 ## Appearance
 
@@ -53,11 +53,11 @@ Screens, the log of the installation and the dialogs are operated by keyboard (T
 | Licence | The full text of `LICENSE` and `NOTICE` from the archive. The button Next is enabled after the text is scrolled to the end; there is no checkbox. |
 | Location | Scope ("Only for me": `%LOCALAPPDATA%\Programs\Nurt\bin`; "For all users of this PC": `%ProgramFiles%\Nurt\bin`) and the folder of `nurt.exe`, with a folder picker. The folder is checked for a full path, for writability and for free space; for all users it must lie inside `%ProgramFiles%`. |
 | Options | Integration: add to `PATH`, the offline documentation (HTML; off by default in the wizard), Start menu shortcuts, desktop shortcut, Quick Launch shortcut, Windows Terminal profile (optionally the default profile), tab completion in PowerShell, the interpreter names ("Run cmd, PowerShell, Node.js, sh and bash with nurt", on by default) and "Replace cmd.exe (IFEO)" (off by default, for all users only). First configuration: language, color and syntax variant of the written `nurt.toml`. |
-| Review | The list of journal entries that the installation will write, in order. |
-| Install | Six stages with progress: verify the SHA-256 sum of the embedded archive, extract, copy files, register and update `PATH`, create shortcuts and profiles, write the journal. Details are shown on request as a log in the form of a `nurt` session. An error or Cancel undoes every change made so far. |
+| Review | The list of setup log entries that the installation will write, in order. |
+| Install | Six stages with progress: verify the SHA-256 sum of the embedded archive, extract, copy files, register and update `PATH`, create shortcuts and profiles, write the setup log. Details are shown on request as a log in the form of a `nurt` session. An error or Cancel undoes every change made so far. |
 | Finish | Two checkboxes: open a terminal and start nurt; show the documentation (available when the documentation was installed). Close applies them. |
 
-When an installation made by this setup is found (through its entry in "Installed apps" and its journal), the wizard opens the maintenance flow instead: Repair (Update when the version differs) or Undo, then Done.
+When an installation made by this setup is found (through its entry in "Installed apps" and its setup log), the wizard opens the maintenance flow instead: Repair (Update when the version differs) or Undo, then Done.
 
 The root folder of an installation is the parent of the folder `bin` of `nurt.exe`; when the chosen folder is not named `bin`, the folder itself is the root, the documentation is not installed there, and only `LICENSE` and `NOTICE` are copied next to the executable.
 
@@ -84,7 +84,7 @@ Both `--name value` and `--name=value` are accepted. Switch names are not case s
 | `--version <X.Y.Z>` | Version that the caller expects. The setup carries exactly one version; another value ends with exit code 2. |
 | `--no-animation` | Open the wizard without the splash. |
 | `--repair` | Install the same version again over an installation, with the choices recorded in the log. |
-| `--undo` | Reverse the journal of the setup. `uninstall.exe` does this without the switch. |
+| `--undo` | Reverse the setup log. `uninstall.exe` does this without the switch. |
 | `--remove-config` | Remove `nurt.toml` of the user too when undoing. |
 | `--log <file>` | Log file; by default `nurt-setup.log` in the temporary folder. |
 | `-h`, `--help` | The usage text. |
@@ -96,7 +96,7 @@ The switches `--elevated`, `--resume <file>`, `--worker <file> --job-sha256 <sum
 | Exit code | Meaning |
 |---|---|
 | 0 | Done. |
-| 1 | Failed; every change was rolled back. Also: no installation to undo, an unreadable journal, or an undo that ended with warnings. |
+| 1 | Failed; every change was rolled back. Also: no installation to undo, an unreadable setup log, or an undo that ended with warnings. |
 | 2 | Invalid arguments, an invalid folder, or a version that this setup does not carry. |
 | 3 | Requirements not met. |
 | 4 | Administrator approval declined. |
@@ -104,11 +104,11 @@ The switches `--elevated`, `--resume <file>`, `--worker <file> --job-sha256 <sum
 Examples:
 
 ```text
-nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path --version 0.1.9
-nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --repair
-nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --undo --remove-config
+nurt-0.1.10-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.10-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.10-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path --version 0.1.10
+nurt-0.1.10-x86_64-pc-windows-msvc-setup.exe /S --repair
+nurt-0.1.10-x86_64-pc-windows-msvc-setup.exe /S --undo --remove-config
 ```
 
 ## What an installation writes
@@ -121,14 +121,14 @@ For the default folder of the scope `user` (`<root>` is `%LOCALAPPDATA%\Programs
 | `<root>\doc\` | the documentation site, completion scripts, `README.md`, `CHANGELOG.md`, `LICENSE`, `NOTICE` |
 | `<root>\uninstall.exe` | a copy of the setup; started under this name it undoes the installation |
 | `<root>\nurt.ico` | the icon of the shortcuts and of the entry in "Installed apps" |
-| `<root>\setup-journal.jsonl` | the journal of the setup |
+| `<root>\setup-log.jsonl` | the setup log |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\DanacoNurt` | the entry in "Installed apps": name, publisher, version, icon, size, date, `UninstallString` (`"<root>\uninstall.exe" --undo`) and `QuietUninstallString` (`... --undo /S`); `NoModify` and `NoRepair` are set |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths\nurt.exe` | registration for the Run dialog |
 | `HKCU\Environment`, value `Path` | the folder of `nurt.exe` is added (option) |
 | `<Start menu>\Programs\Danaco Nurt\` | the shortcuts "Danaco Nurt" and "Uninstall Danaco Nurt" (option) |
 | desktop, Quick Launch | the shortcut "Danaco Nurt" (options) |
 | `%LOCALAPPDATA%\Microsoft\Windows Terminal\Fragments\Danaco Nurt\nurt.json` | the profile "Danaco Nurt" (option) |
-| `settings.json` of Windows Terminal | the default profile, when chosen; the previous value is kept in the journal |
+| `settings.json` of Windows Terminal | the default profile, when chosen; the previous value is kept in the setup log |
 | PowerShell profiles | a block between `# >>> Danaco Nurt completion >>>` and `# <<< Danaco Nurt completion <<<` (option) |
 | `%APPDATA%\Nurt\nurt.toml` | the first configuration, written only when the file does not exist |
 
@@ -138,11 +138,11 @@ For the scope `machine` the root is `%ProgramFiles%\Nurt`, the registry entries 
 
 The wizard itself runs with the rights of the user. For the scope `machine` it starts a second copy of itself with the elevation prompt of Windows (UAC) and hands it the job (`--worker`); the window keeps following the events of that copy. The job file lies in a folder below the temporary folder of the user, which every process of that user can write to, so the elevated copy does not trust it: the wizard passes the SHA-256 sum of the bytes of the file in `--job-sha256`, and the elevated copy reads the file once, compares the sum of the bytes it read and parses those bytes. A file that differs from the sum, a missing sum and a sum that is not 64 hexadecimal digits end the worker with exit code 1 and a line in the log file, before the worker changes anything. `checks/jobseal/` compiles `src/core/jobseal.rs` on any platform so that `cargo test --locked --manifest-path packaging/windows-installer/checks/jobseal/Cargo.toml` runs its eight tests on Linux; the workflow `packaging.yml` runs them. In silent mode the process relaunches itself elevated and waits for its exit code. A declined prompt ends with exit code 4. Programs that the wizard starts after the installation (Windows Terminal, the documentation) run with the rights of the user, not elevated.
 
-## Journal
+## Setup log
 
-The journal is the file `setup-journal.jsonl` in the root of the installation. It belongs to the setup and is not the journal of `nurt`. The format is JSON Lines, UTF-8, one object per line, identified by `nurt-setup-journal/1` in the first entry. Repair and Undo read it; nothing else depends on it.
+The setup log is the file `setup-log.jsonl` in the root of the installation. It belongs to the setup and is not the operation log of `nurt`. The format is JSON Lines, UTF-8, one object per line, identified by `nurt-setup-log/1` in the first entry. Repair and Undo read it; nothing else depends on it.
 
-Every line has the fields `n` (number of the entry, 0 for `begin`), `t` (UTC time, ISO 8601) and `op` (kind), followed by the fields of the kind. A change is written to the journal before the next change is made, so a run that stops in the middle leaves a journal that undoes it.
+Every line has the fields `n` (number of the entry, 0 for `begin`), `t` (UTC time, ISO 8601) and `op` (kind), followed by the fields of the kind. A change is written to the setup log before the next change is made, so a run that stops in the middle leaves a setup log that undoes it.
 
 | `op` | Fields | Meaning | Undo |
 |---|---|---|---|
@@ -163,7 +163,7 @@ Every line has the fields `n` (number of the entry, 0 for `begin`), `t` (UTC tim
 Example (paths shortened by line breaks only in this document; each entry is one line in the file):
 
 ```text
-{"n":0,"t":"2026-11-28T09:14:02Z","op":"begin","format":"nurt-setup-journal/1","version":"0.1.9","target":"x86_64-pc-windows-msvc","bin":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin","root":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt","options":{"scope":"user","dir":"","path":true,"docs":true,"start_menu":true,"terminal_profile":false,"terminal_default":false,"desktop":false,"quick_launch":false,"completions":false,"write_config":true,"config":{"language":"en","color":"auto","syntax":"a"}}}
+{"n":0,"t":"2026-11-28T09:14:02Z","op":"begin","format":"nurt-setup-log/1","version":"0.1.10","target":"x86_64-pc-windows-msvc","bin":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin","root":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt","options":{"scope":"user","dir":"","path":true,"docs":true,"start_menu":true,"terminal_profile":false,"terminal_default":false,"desktop":false,"quick_launch":false,"completions":false,"write_config":true,"config":{"language":"en","color":"auto","syntax":"a"}}}
 {"n":1,"t":"2026-11-28T09:14:02Z","op":"create_dirs","paths":["C:\\Users\\user\\AppData\\Local\\Programs\\Nurt","C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin"]}
 {"n":2,"t":"2026-11-28T09:14:03Z","op":"write_files","dir":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin","files":[{"path":"nurt.exe","sha256":"<64 hexadecimal digits>","size":7898112,"replaced":false}]}
 {"n":3,"t":"2026-11-28T09:14:04Z","op":"registry","scope":"user","keys":[{"key":"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DanacoNurt","previous":{"existed":false,"values":[]}},{"key":"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\nurt.exe","previous":{"existed":false,"values":[]}}]}
@@ -173,10 +173,10 @@ Example (paths shortened by line breaks only in this document; each entry is one
 
 ### Rules
 
-- **The file `.new`.** A run writes `setup-journal.jsonl.new` in the root. Only a run that ends with `end` replaces `setup-journal.jsonl` with it (rename). A failed or cancelled run is rolled back from its own entries and leaves the journal of an earlier installation untouched.
-- **Repair.** The wizard (Maintenance) and `--repair` install the same version again. The choices come from the `options` of the `begin` entry, so the same integration is restored; switches given on the command line are applied on top of them. Every file listed in `write_files` is compared with its recorded `sha256`; the silent mode prints each file that differs or is missing (`repair: <path> differs from the journal`). The run then writes every file again from the embedded archive, which is verified against its sum before anything is extracted. Changes that the run finds already in place (the `PATH` entry, the default profile of Windows Terminal, the PowerShell profile blocks) are not repeated; their entries are carried over from the earlier journal into the new one, directly before `end`, so that Undo still reverses them. When the version in the setup differs from the installed one, the same flow is called Update. A file that is replaced keeps a `.setup-bak` copy until the run is complete; a failed run puts it back.
-- **Undo.** The entries are read from the last to the first and each is reversed by its kind, so the state before the installation returns: files and folders removed, registry keys deleted, `PATH` restored, shortcuts, the Windows Terminal fragment and default profile and the PowerShell block removed. `nurt.toml` stays unless `--remove-config` is given. A step that fails becomes a warning and the remaining entries are still reversed. At the end the journal and `uninstall.exe` are deleted (the copy that runs from the root first moves itself to the temporary folder and is deleted after its exit) and the root folder is removed when it is empty.
-- **Unreadable journal.** A line that is not valid JSON, an empty file or a first entry that is not `begin` of the format `nurt-setup-journal/1` makes the journal unreadable; Undo ends with the error `journal-unreadable` and changes nothing.
+- **The file `.new`.** A run writes `setup-log.jsonl.new` in the root. Only a run that ends with `end` replaces `setup-log.jsonl` with it (rename). A failed or cancelled run is rolled back from its own entries and leaves the setup log of an earlier installation untouched.
+- **Repair.** The wizard (Maintenance) and `--repair` install the same version again. The choices come from the `options` of the `begin` entry, so the same integration is restored; switches given on the command line are applied on top of them. Every file listed in `write_files` is compared with its recorded `sha256`; the silent mode prints each file that differs or is missing (`repair: <path> differs from the setup log`). The run then writes every file again from the embedded archive, which is verified against its sum before anything is extracted. Changes that the run finds already in place (the `PATH` entry, the default profile of Windows Terminal, the PowerShell profile blocks) are not repeated; their entries are carried over from the earlier setup log into the new one, directly before `end`, so that Undo still reverses them. When the version in the setup differs from the installed one, the same flow is called Update. A file that is replaced keeps a `.setup-bak` copy until the run is complete; a failed run puts it back.
+- **Undo.** The entries are read from the last to the first and each is reversed by its kind, so the state before the installation returns: files and folders removed, registry keys deleted, `PATH` restored, shortcuts, the Windows Terminal fragment and default profile and the PowerShell block removed. `nurt.toml` stays unless `--remove-config` is given. A step that fails becomes a warning and the remaining entries are still reversed. At the end the setup log and `uninstall.exe` are deleted (the copy that runs from the root first moves itself to the temporary folder and is deleted after its exit) and the root folder is removed when it is empty.
+- **Unreadable setup log.** A line that is not valid JSON, an empty file or a first entry that is not `begin` of the format `nurt-setup-log/1` makes the setup log unreadable; Undo ends with the error `setup-log-unreadable` and changes nothing.
 
 The setup also writes a plain text log (`nurt-setup.log` in the temporary folder, or the file of `--log`). It is meant for diagnosis and is not read by the setup.
 
@@ -215,13 +215,13 @@ cargo xwin clippy --manifest-path packaging/windows-installer/Cargo.toml --targe
 Verification on Windows:
 
 ```text
-Get-AuthenticodeSignature .\nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
+Get-AuthenticodeSignature .\nurt-0.1.10-x86_64-pc-windows-msvc-setup.exe | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
 ```
 
 `Status` is `Valid` when the Danaco authority is installed and `UnknownError` or `NotTrusted` when it is not; the signer subject is `CN=Danaco Holding Group Sp. z o.o.`. Verification on Linux:
 
 ```text
-osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe
+osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt-0.1.10-x86_64-pc-windows-msvc-setup.exe
 ```
 
 The command exits with 0 when the signature, the digest and the chain to the given authority are valid. The files of the releases 0.1.1 to 0.1.5 are signed with the self-signed certificate `CN=Danaco Nurt`, kept as `packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`; verify them with that file as `-CAfile`. The SHA-256 sums of the setup files are in `checksums.txt` of the release, which is signed with GnuPG (`checksums.txt.asc`).
@@ -229,7 +229,7 @@ The command exits with 0 when the signature, the digest and the chain to the giv
 ## Tests
 
 - `packaging/tests/test_setup_release.py`: the arguments and the modes of `build-release.sh` that concern the wizard (`--no-setup`, `--no-windows`, `--codesign`), the check of the version, the pattern of `checksums.txt` and the order of signing, packing and building. Run like the CI: `python3 -I -m unittest discover -s packaging/tests -p 'test_setup_*.py'`.
-- Unit tests in the sources of the wizard (`journal.rs`, `cli.rs`, `engine.rs`, `textedit.rs` and others): they run on Windows with `cargo test --manifest-path packaging/windows-installer/Cargo.toml`. The tests of `engine.rs` install the program archive, so the test executable must be built with `NURT_SETUP_PAYLOAD`; without it they fail with `payload-missing`. They install into folders of their own, but they write the entry in "Installed apps", `App Paths` and `Path` of the account that runs them, and of the machine when the run is elevated. Run them on a machine without an installation of Danaco Nurt: an existing installation loses its entry in "Installed apps", and `--undo` then reports that Danaco Nurt is not installed.
+- Unit tests in the sources of the wizard (`setup_log.rs`, `cli.rs`, `engine.rs`, `textedit.rs` and others): they run on Windows with `cargo test --manifest-path packaging/windows-installer/Cargo.toml`. The tests of the engine (`engine_test.rs` and the files `engine_*_test.rs`) install the program archive, so the test executable must be built with `NURT_SETUP_PAYLOAD`; without it they fail with `payload-missing`. They install into folders of their own, but they write the entry in "Installed apps", `App Paths` and `Path` of the account that runs them, and of the machine when the run is elevated. Run them on a machine without an installation of Danaco Nurt: an existing installation loses its entry in "Installed apps", and `--undo` then reports that Danaco Nurt is not installed.
 - Manual run on Windows 11 (x86_64 and aarch64): every step of the wizard, the scopes "for me" and "for all users" (with UAC), `nurt --version` in a new terminal, `PATH`, shortcuts, the Windows Terminal profile, the entry in "Installed apps", Undo, the silent mode, a second installation over the first, and the signature.
 
 ## Limits
@@ -240,7 +240,7 @@ The command exits with 0 when the signature, the digest and the chain to the giv
 - **Graphics.** The window is drawn with Direct3D 12 (wgpu). A computer without a Direct3D 12 adapter uses the software rasterizer WARP of Windows; if neither can start, the wizard cannot open a window and the silent mode `/S` remains available.
 - **Language.** The interface is English only.
 - **Trust.** The signature is made with a self-signed certificate; Windows SmartScreen can warn when the file is downloaded and run.
-- **Scope of the journal.** The journal reverses what the setup wrote. Files that the user created in the installation folder, and `nurt.toml` unless `--remove-config` is given, are not removed; a folder that is not empty after the undo stays.
+- **Scope of the setup log.** The setup log reverses what the setup wrote. Files that the user created in the installation folder, and `nurt.toml` unless `--remove-config` is given, are not removed; a folder that is not empty after the undo stays.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

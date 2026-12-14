@@ -10,7 +10,7 @@ order: 1
 <!-- Responsibility:   Documents Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Danaco Nurt {#danaco-nurt}
 
@@ -32,7 +32,7 @@ Program wiersza poleceń `nurt` uruchamia programy w terminalu i w skryptach. In
 | [Kosz i cofanie](trash.md) | Zapisywanie, cofanie i ponawianie zmian |
 | [Konfiguracja](configuration.md) | Pliki, poziomy i klucze |
 | [Integracja](integration.md) | Definicje narzędzi, MCP i biblioteki |
-| [Polecenia](../commands/README.md) | Jedna strona dla każdego z 229 poleceń |
+| [Polecenia](../commands/README.md) | Jedna strona dla każdego z 231 poleceń |
 | [Receptury](../cookbook/README.md) | Programy do typowych zadań |
 | [Ściągawki](../cheatsheets/nurt-for-bash-users.md) | Nawyki bash i PowerShell oraz ich postać w Nurt |
 | [Node.js do Nurt](../guides/nodejs-to-nurt.md) | Co robi skrypt Node.js i forma Nurt, która robi to samo |
@@ -43,7 +43,7 @@ Program wiersza poleceń `nurt` uruchamia programy w terminalu i w skryptach. In
 
 ## Polecenia {#commands}
 
-Katalog zawiera 229 poleceń. 37 poleceń podstawowych obejmuje pliki, tekst, rekordy, programy, kosz i pomoc. Pozostałe polecenia należą do 21 opcjonalnych grup, takich jak `git`, `code`, `archive` i `network`.
+Katalog zawiera 231 poleceń. 38 poleceń podstawowych obejmuje pliki, tekst, rekordy, programy, kosz i pomoc. Pozostałe polecenia należą do 21 opcjonalnych grup, takich jak `git`, `code`, `archive` i `network`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

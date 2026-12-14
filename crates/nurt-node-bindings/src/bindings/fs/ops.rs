@@ -6,7 +6,7 @@
 // Responsibility:   The operations of the fs binding on owned data, usable on the loop and on the thread pool.
 // Dependencies:     std, nurt_fs, crate::bindings::fs::{plan, fdio, stat, errmap, codec}
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The operations of the `fs` binding.
@@ -42,6 +42,7 @@ use crate::uv::{self, UvException};
 pub struct Builder(pub Box<dyn FnOnce(&mut dyn Scope) -> JsResult<Value> + Send>);
 
 impl std::fmt::Debug for Builder {
+    /// Writes the description of the failure.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str("Builder")
     }
@@ -141,18 +142,22 @@ pub fn text_of(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
+/// Builds the failure of an input or output error on the path.
 fn io_failure(error: &io::Error, syscall: &str, path: &Path) -> FsFailure {
     uv_failure(uv::from_io_error(error), syscall, &text_of(path))
 }
 
+/// Builds the failure of an input or output error on a descriptor.
 fn fd_failure(error: &io::Error, syscall: &str) -> FsFailure {
     FsFailure::Uv(UvException::new(uv::from_io_error(error), syscall))
 }
 
+/// Builds the failure of the plan with the error number and the path.
 fn plan_failure(errno: i32, syscall: &str, path: &Path) -> FsFailure {
     uv_failure(errno, syscall, &text_of(path))
 }
 
+/// Builds the failure of the plan with the error number and two paths.
 fn plan_failure2(errno: i32, syscall: &str, path: &Path, dest: &Path) -> FsFailure {
     uv_failure2(errno, syscall, &text_of(path), &text_of(dest))
 }
@@ -176,6 +181,7 @@ fn write_syscall(errno: i32) -> &'static str {
 
 // ----- stat -----------------------------------------------------------------
 
+/// Adds the identity of the platform to the record.
 #[cfg(windows)]
 fn with_platform_identity(record: StatRecord, path: &Path, follow: bool) -> StatRecord {
     use nurt_contracts::fs::Follow;
@@ -197,6 +203,7 @@ fn with_platform_identity(record: StatRecord, path: &Path, follow: bool) -> Stat
     }
 }
 
+/// Returns the record unchanged, because the platform adds no identity.
 #[cfg(not(windows))]
 fn with_platform_identity(record: StatRecord, _path: &Path, _follow: bool) -> StatRecord {
     record
@@ -297,8 +304,8 @@ pub fn extensionless_format(path: &Path) -> i64 {
 
 // ----- descriptors ----------------------------------------------------------
 
-/// `open`: returns the descriptor. With the journal active, a file that is
-/// opened for writing gets a journal entry that is closed with the
+/// `open`: returns the descriptor. With the log active, a file that is
+/// opened for writing gets a log entry that is closed with the
 /// descriptor.
 pub fn open_file(path: &Path, open_flags: i32, mode: u32) -> OpResult<i32> {
     let pending = plan::begin_open_write(path, open_flags);
@@ -538,6 +545,7 @@ pub fn mkdir_all(path: &Path, mode: u32) -> OpResult<Option<PathBuf>> {
 
 const TEMP_SYMBOLS: &[u8; 62] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
+/// Returns a random suffix of a name.
 fn random_suffix() -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -558,6 +566,7 @@ fn random_suffix() -> String {
     text
 }
 
+/// Returns a temporary path with the prefix.
 fn temporary_path(prefix: &Path) -> PathBuf {
     let mut bytes = path_bytes(prefix);
     bytes.extend_from_slice(random_suffix().as_bytes());
@@ -886,6 +895,7 @@ pub fn read_dir(path: &Path, encoding: Encoding, with_types: bool) -> OpResult<R
     })
 }
 
+/// Joins the name to the directory.
 fn join_relative(directory: &[u8], name: &[u8]) -> Vec<u8> {
     if directory.is_empty() {
         return name.to_vec();
@@ -995,12 +1005,14 @@ mod tests {
     use crate::bindings::fs::errmap::named;
     use std::path::PathBuf;
 
+    /// Covers the case: data errors of a whole file write are reported as write.
     #[test]
     fn data_errors_of_a_whole_file_write_are_reported_as_write() {
         assert_eq!(write_syscall(named("ENOSPC")), "write");
         assert_eq!(write_syscall(named("ENOENT")), "open");
     }
 
+    /// Covers the case: the long path prefix is removed from drive paths.
     #[test]
     fn the_long_path_prefix_is_removed_from_drive_paths() {
         assert_eq!(

@@ -6,7 +6,7 @@
 // Responsibility:   Selection of the objects a fetch needs and the pack that carries them.
 // Dependencies:     gix, gix_pack
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of the objects a fetch needs and the pack that carries them.
@@ -42,16 +42,19 @@ pub(crate) struct Selection {
     pub(crate) unshallow: Vec<ObjectId>,
 }
 
+/// Builds the input and output error for invalid data.
 fn invalid(message: String) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
 
+/// Returns the kind of the object.
 fn kind_of(repo: &gix::Repository, id: ObjectId) -> io::Result<Kind> {
     repo.find_header(id)
         .map(|header| header.kind())
         .map_err(|_| invalid(format!("upload-pack: not our ref {id}")))
 }
 
+/// Returns the parents of the commit.
 fn parents(repo: &gix::Repository, id: ObjectId) -> io::Result<Vec<ObjectId>> {
     let commit = repo
         .find_commit(id)
@@ -59,6 +62,7 @@ fn parents(repo: &gix::Repository, id: ObjectId) -> io::Result<Vec<ObjectId>> {
     Ok(commit.parent_ids().map(|p| p.detach()).collect())
 }
 
+/// Returns the tree of the commit.
 fn tree_of(repo: &gix::Repository, commit: ObjectId) -> io::Result<ObjectId> {
     repo.find_commit(commit)
         .and_then(|c| c.tree_id().map(|t| t.detach()))
@@ -321,6 +325,7 @@ struct Sideband<W> {
 }
 
 impl<W: Write> Write for Sideband<W> {
+    /// Writes the buffer to the side band in chunks.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         for chunk in buf.chunks(SIDEBAND_CHUNK) {
             gix_packetline::blocking_io::encode::band_to_write(
@@ -332,6 +337,7 @@ impl<W: Write> Write for Sideband<W> {
         Ok(buf.len())
     }
 
+    /// Flushes the output.
     fn flush(&mut self) -> io::Result<()> {
         self.out.flush()
     }

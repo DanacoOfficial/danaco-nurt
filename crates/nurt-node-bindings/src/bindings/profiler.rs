@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('profiler') binding: the coverage profiler, which is not available.
 // Dependencies:     nurt_js, crate::environment
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `profiler` binding.
@@ -37,6 +37,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Accepts the call and returns undefined without any effect.
 fn ignore(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }

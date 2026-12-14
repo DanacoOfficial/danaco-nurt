@@ -6,7 +6,7 @@
 // Responsibility:   Conversions of values: LanguagePrimitives rules, text, truth, types.
 // Dependencies:     nurt_ps_syntax, num_bigint, rust_decimal, fancy_regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversions of values.
@@ -150,6 +150,7 @@ impl Prim {
         )
     }
 
+    /// Returns the range of the primitive type.
     fn range(self) -> Option<(i128, i128)> {
         Some(match self {
             Prim::SByte => (i128::from(i8::MIN), i128::from(i8::MAX)),
@@ -164,6 +165,7 @@ impl Prim {
         })
     }
 
+    /// Returns the overflow message of the primitive type.
     fn overflow_text(self) -> &'static str {
         match self {
             Prim::SByte => "Value was either too large or too small for a SByte.",
@@ -230,6 +232,7 @@ pub(crate) fn round_to_i128(value: f64) -> Option<i128> {
     Some(num_traits::AsPrimitive::<i128>::as_(rounded))
 }
 
+/// Returns the multiplier of the numeric suffix.
 fn multiplier_of(suffix: &str) -> Option<i128> {
     Some(match suffix.to_ascii_lowercase().as_str() {
         "kb" => 1 << 10,
@@ -331,6 +334,7 @@ pub(crate) fn parse_number_text(text: &str) -> Option<Value> {
     })
 }
 
+/// Returns the special floating point value of the text.
 fn special_double(text: &str) -> Option<f64> {
     match text.trim().to_ascii_lowercase().as_str() {
         "nan" => Some(f64::NAN),
@@ -340,6 +344,7 @@ fn special_double(text: &str) -> Option<f64> {
     }
 }
 
+/// Compiles the pattern to a regular expression.
 fn regex(pattern: &str) -> Option<fancy_regex::Regex> {
     fancy_regex::Regex::new(pattern).ok()
 }
@@ -470,6 +475,7 @@ pub(crate) fn cast_error(value_text: &str, to_type: &str, detail: &str) -> Runti
     .with_category(ErrorCategory::InvalidArgument)
 }
 
+/// Builds the error for the type that was not found.
 fn type_not_found(name: &str) -> RuntimeError {
     let looks_like_dotnet = name.starts_with("System.")
         || name.starts_with("Microsoft.")
@@ -758,6 +764,7 @@ impl Interp {
         }
     }
 
+    /// Returns whether the scalar value is true.
     fn truth_scalar(&mut self, value: &Value) -> bool {
         match value {
             Value::Array(_) => true,
@@ -1106,6 +1113,7 @@ impl Interp {
         Err(RuntimeError::invalid_cast(&text, &from, &name))
     }
 
+    /// Converts the value to an array of the element type.
     fn convert_to_array(
         &mut self,
         value: &Value,
@@ -1134,6 +1142,7 @@ impl Interp {
         Ok(Value::Array(PsArray::typed(converted, element.clone())))
     }
 
+    /// Converts the value to a custom object.
     pub(crate) fn to_custom_object(&mut self, value: &Value) -> Result<Value, RuntimeError> {
         match value {
             Value::Hashtable(table) => {
@@ -1158,6 +1167,7 @@ impl Interp {
         }
     }
 
+    /// Converts the value to a hashtable.
     fn to_hashtable(&mut self, value: &Value, ordered: bool) -> Result<Value, RuntimeError> {
         match value {
             Value::Hashtable(table) => {
@@ -1198,6 +1208,7 @@ impl Interp {
         }
     }
 
+    /// Converts the value to the enumeration.
     fn to_enum(&mut self, value: &Value, target: &TypeRef) -> Result<Value, RuntimeError> {
         let values = target.enum_values().unwrap_or_default();
         let name = target.full_name().to_owned();
@@ -1300,6 +1311,7 @@ mod tests {
     };
     use crate::value::Value;
 
+    /// Covers the case: number text forms.
     #[test]
     fn number_text_forms() {
         assert_eq!(parse_number_text("42"), Some(Value::Int32(42)));
@@ -1315,6 +1327,7 @@ mod tests {
         assert_eq!(parse_number_text(""), None);
     }
 
+    /// Covers the case: primitives are found by name.
     #[test]
     fn primitives_are_found_by_name() {
         assert_eq!(prim_of("System.Int32"), Some(Prim::Int32));
@@ -1323,6 +1336,7 @@ mod tests {
         assert_eq!(int_of(&Value::Double(1.0)), None);
     }
 
+    /// Covers the case: dates and spans.
     #[test]
     fn dates_and_spans() {
         let date = parse_datetime_text("2024-01-15T10:30:00Z");

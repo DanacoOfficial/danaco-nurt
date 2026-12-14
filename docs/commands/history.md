@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `history` command: list operations of the log. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # history
@@ -70,7 +70,7 @@ the operation; the list is empty for an `expired` operation, and without
 `details` the field is absent.
 
 An `available` or `partial` operation that is not pinned shows `expires`, the
-earliest time at which the age limit (`journal.max_age`) expires it, so that
+earliest time at which the age limit (`nurt-trash.max_age`) expires it, so that
 `undo` stops working; the step limit, the size budget and the need for space
 can expire it earlier, and the operations of a session that has not ended
 expire later. An `expired` operation shows `expired_by`: `ops` (step limit),

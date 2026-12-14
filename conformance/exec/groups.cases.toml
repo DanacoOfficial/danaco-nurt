@@ -296,6 +296,28 @@ fs_before = { entries = [{ path = "a.csv", type = "file", content_utf8 = "1,ann\
 program = 'lines "a.csv" |> split "," names: ["id", "name"] |> filter name == "bob"'
 expect = { report = { status = "ok", records = { matched = 1 } } }
 
+[[case]]
+id = "exec/text/join/same-path"
+kind = "exec"
+summary = "join attaches to each record the records of another stream with the same key; inner drops a record without a match."
+fs_before = { entries = [
+  { path = "a.txt", type = "file", content_utf8 = "TODO one\n" },
+  { path = "b.txt", type = "file", content_utf8 = "done\n" },
+] }
+program = 'find "." glob: "*.txt" |> join (search "TODO" "." mode: literal) on: path into: "todos"'
+expect = { report = { status = "ok", records = { matched = 1 } } }
+
+[[case]]
+id = "exec/text/join/left"
+kind = "exec"
+summary = "join kind: left keeps a record without a match with an empty list."
+fs_before = { entries = [
+  { path = "a.txt", type = "file", content_utf8 = "TODO one\n" },
+  { path = "b.txt", type = "file", content_utf8 = "done\n" },
+] }
+program = 'find "." glob: "*.txt" |> join (search "TODO" "." mode: literal) on: path into: "todos" kind: left |> filter len(todos) == 0'
+expect = { report = { status = "ok", records = { matched = 1 } } }
+
 # code
 
 [[case]]
@@ -1049,30 +1071,30 @@ program = 'schedule.run "${step2/report/records/rows/0/fields/id/v}"'
 program = 'schedule.history "${step2/report/records/rows/0/fields/id/v}"'
 expect = { report = { status = "ok", records = { type = "schedule_run", matched = 1 } } }
 
-# journal
+# log and trash
 
 [[case]]
-id = "exec/journal/log.status/state"
+id = "exec/log/log.status/state"
 kind = "exec"
-class = "optional:journal"
+class = "optional:log"
 summary = "log.status reports the entries and the active limits as log_state records, one per volume that holds a trash; a fresh state has none."
 fs_before = { entries = [] }
 program = "log.status"
 expect = { report = { status = "ok", kind = "log.status", records = { type = "log_state" } } }
 
 [[case]]
-id = "exec/journal/trash.space/volumes"
+id = "exec/trash/trash.space/volumes"
 kind = "exec"
-class = "optional:journal"
+class = "optional:log"
 summary = "trash.space reports free and reclaimable space as volume records, one per volume that holds a trash; a volume without a trash is E_NOT_FOUND."
 fs_before = { entries = [] }
 program = "trash.space"
 expect = { report = { status = "ok", records = { type = "volume" } } }
 
 [[case]]
-id = "exec/journal/trash.pin/entry"
+id = "exec/trash/trash.pin/entry"
 kind = "exec"
-class = "optional:journal"
+class = "optional:log"
 summary = "trash.pin protects an entry; history shows it pinned."
 fs_before = { entries = [] }
 
@@ -1088,9 +1110,9 @@ program = "history ${step1/report/op}"
 expect = { report = { records = { rows = [{ kind = "operation", fields = { pinned = { t = "bool", v = true } } }] } } }
 
 [[case]]
-id = "exec/journal/trash.limits/read"
+id = "exec/trash/trash.limits/read"
 kind = "exec"
-class = "optional:journal"
+class = "optional:log"
 summary = "trash.limits without parameters only reads the limits of the volumes that hold a trash and changes nothing; a fresh state has no such volume."
 fs_before = { entries = [] }
 program = "trash.limits"
@@ -1098,9 +1120,9 @@ expect = { report = { status = "ok", kind = "trash.limits" } }
 fs_after = "unchanged"
 
 [[case]]
-id = "exec/journal/trash.purge/irreversible"
+id = "exec/trash/trash.purge/irreversible"
 kind = "exec"
-class = "optional:journal"
+class = "optional:log"
 summary = "trash.purge releases entries and reports the purge as irreversible."
 fs_before = { entries = [] }
 

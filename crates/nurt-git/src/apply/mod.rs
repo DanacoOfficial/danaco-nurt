@@ -6,7 +6,7 @@
 // Responsibility:   Working tree update engine: plans changes of the working tree and the index and applies them through a mutation transaction.
 // Dependencies:     context, error, exec, nurt_contracts, oneway, paths, plan, refs, twoway
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Working tree update engine: plans changes of the working tree and the
@@ -18,7 +18,7 @@
 //! Every check that can refuse the update (local changes, untracked files in
 //! the way, conflict stages, unsafe paths) runs during planning, so a refused
 //! update changes nothing. [`apply_plan`] then executes the plan in one
-//! [`MutationTx`](nurt_contracts::journal::MutationTx): each target is
+//! [`MutationTx`](nurt_contracts::log::MutationTx): each target is
 //! preserved before the first change, files are written in the order used by
 //! `git`, and the index and references are replaced through `.lock` files.
 //!
@@ -47,8 +47,8 @@ mod refs;
 mod resolve_undo;
 mod sparse;
 #[cfg(any(test, feature = "testutil"))]
-#[path = "journal_test.rs"]
-pub mod testjournal;
+#[path = "log_test.rs"]
+pub mod testlog;
 #[cfg(test)]
 mod tests;
 mod twoway;

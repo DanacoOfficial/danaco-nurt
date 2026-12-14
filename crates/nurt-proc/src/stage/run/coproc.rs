@@ -6,7 +6,7 @@
 // Responsibility:   A program that stays running between calls and exchanges lines with them, `coproc` of a shell.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A program that stays running between calls and exchanges lines with them.
@@ -42,7 +42,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, ExecCtx, RecordStream, StageInput, StageOutput,
 };
@@ -107,6 +107,7 @@ struct Entry {
 
 type Registry = Mutex<HashMap<String, Arc<Entry>>>;
 
+/// Returns the registry of the coprocesses.
 fn registry() -> &'static Registry {
     static REGISTRY: OnceLock<Registry> = OnceLock::new();
     REGISTRY.get_or_init(Registry::default)
@@ -183,6 +184,7 @@ pub(super) fn plan(
     Ok(plan.with_state(Plan { request, launch }))
 }
 
+/// Reads the coprocess request from the arguments.
 fn read(args: &BoundArgs, ctx: &ExecCtx, settings: &Settings) -> Result<Request> {
     let name = match args.eval("coproc", None, ctx)? {
         Some(Value::Text(name)) if !name.is_empty() => name,
@@ -540,10 +542,12 @@ fn close(ctx: &ExecCtx, live: &mut Live, request: &Request, found: &mut Found) -
     }
 }
 
+/// Builds the input and output error with the description of the operation.
 fn io_error(what: &str, error: &std::io::Error) -> Error {
     Error::new(ErrorCode::Io, format!("cannot {what}: {error}"))
 }
 
+/// Converts the count to a 64-bit number.
 fn len(count: usize) -> u64 {
     u64::try_from(count).unwrap_or(u64::MAX)
 }

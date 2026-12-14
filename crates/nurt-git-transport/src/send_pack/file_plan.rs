@@ -3,15 +3,15 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git-transport::send_pack::file_plan
-// Responsibility:   Journaled changes of repository files.
+// Responsibility:   Recorded changes of repository files.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journaled changes of repository files.
+//! Recorded changes of repository files.
 //!
-//! A [`FilePlan`] lists the journal targets of a set of file changes and the
+//! A [`FilePlan`] lists the log targets of a set of file changes and the
 //! mutations that perform them. A file guarded by a `git` lock (`<file>.lock`)
 //! is one `modify` target expecting the content seen at planning time, or its
 //! absence. The lock file is honoured but not created: when it exists the
@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, Mutation, MutationTx, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 
@@ -56,7 +56,7 @@ enum Step {
     Append(u32, Vec<u8>),
 }
 
-/// Planned file changes with their journal targets.
+/// Planned file changes with their log targets.
 #[derive(Default)]
 pub struct FilePlan {
     targets: Vec<TargetSpec>,
@@ -67,6 +67,7 @@ pub struct FilePlan {
 }
 
 impl std::fmt::Debug for FilePlan {
+    /// Writes the debug form of the plan to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("FilePlan")
             .field("targets", &self.targets)
@@ -89,7 +90,7 @@ impl FilePlan {
         self.targets.is_empty()
     }
 
-    /// Journal targets in declaration order.
+    /// Log targets in declaration order.
     #[must_use]
     pub fn targets(&self) -> &[TargetSpec] {
         &self.targets
@@ -217,6 +218,7 @@ impl FilePlan {
         Ok(())
     }
 
+    /// Plans the creation of the missing directories.
     fn ensure_dirs(&mut self, root: &Path, dir: &Path) -> Result<()> {
         let mut missing = Vec::new();
         let mut current = Some(dir);
@@ -247,6 +249,7 @@ impl FilePlan {
         Ok(())
     }
 
+    /// Adds the target with the action and the expectation to the plan.
     fn push_target(&mut self, path: &Path, action: TargetAction, expect: Expect) -> Result<u32> {
         let index = u32::try_from(self.targets.len())
             .map_err(|_| Error::new(ErrorCode::Internal, "the plan has too many targets"))?;
@@ -265,7 +268,7 @@ impl FilePlan {
 ///
 /// # Errors
 ///
-/// Fails with the error of the journal or of a plan, `E_GIT_LOCKED` when a
+/// Fails with the error of the log or of a plan, `E_GIT_LOCKED` when a
 /// lock file exists.
 pub fn preserve_and_apply(tx: &mut dyn MutationTx, plans: &[&FilePlan]) -> Result<()> {
     let targets: Vec<TargetSpec> = plans
@@ -284,6 +287,7 @@ pub fn preserve_and_apply(tx: &mut dyn MutationTx, plans: &[&FilePlan]) -> Resul
     Ok(())
 }
 
+/// Applies the step of the plan to the transaction.
 fn apply_step(tx: &mut dyn MutationTx, first: TargetIndex, step: &Step) -> Result<()> {
     let at = |offset: u32| TargetIndex(first.0 + offset);
     let result = match step {
@@ -300,6 +304,7 @@ fn apply_step(tx: &mut dyn MutationTx, first: TargetIndex, step: &Step) -> Resul
     result.map(|_| ()).map_err(map_lock_exists)
 }
 
+/// Maps the error of the existing lock to the lock error.
 fn map_lock_exists(error: Error) -> Error {
     if error.code() == ErrorCode::Exists {
         return Error::new(
@@ -322,6 +327,7 @@ pub fn lock_path(file: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
+/// Builds the error for the lock that is held.
 fn locked_error(lock: &Path) -> Error {
     Error::new(
         ErrorCode::GitLocked,
@@ -336,6 +342,7 @@ fn locked_error(lock: &Path) -> Error {
     )
 }
 
+/// Converts the path to an absolute path.
 fn abs(path: &Path) -> Result<AbsPath> {
     AbsPath::new(path).map_err(|error| {
         Error::new(

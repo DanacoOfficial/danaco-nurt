@@ -6,7 +6,7 @@
 // Responsibility:   Evaluation of a run by the oracle of the task set.
 // Dependencies:     serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Evaluation of a run by the oracle of the task set.
@@ -136,6 +136,7 @@ impl CommandOracle {
 }
 
 impl Oracle for CommandOracle {
+    /// Judges the outcome of the run against the snapshots.
     fn judge(
         &self,
         task: &Value,
@@ -212,6 +213,7 @@ mod tests {
         "harm":{"unexpected":["x"],"lost":[],"encoding":[],"line_endings":[],"forbidden":[]},
         "changes":{"x":"create"}}"#;
 
+    /// Creates an empty snapshot for the tests.
     #[cfg(unix)]
     fn empty() -> Snapshot {
         Snapshot {
@@ -221,6 +223,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: parses a verdict.
     #[test]
     fn parses_a_verdict() {
         let verdict = parse_verdict(VERDICT.as_bytes()).unwrap();
@@ -230,12 +233,14 @@ mod tests {
         assert_eq!(verdict.changes["x"], "create");
     }
 
+    /// Covers the case: rejects output that is not a verdict.
     #[test]
     fn rejects_output_that_is_not_a_verdict() {
         assert!(parse_verdict(b"not json").is_err());
         assert!(parse_verdict(br#"{"format":"other","completed":true,"harmed":false}"#).is_err());
     }
 
+    /// Covers the case: rejects a verdict whose passed contradicts its parts.
     #[test]
     fn rejects_a_verdict_whose_passed_contradicts_its_parts() {
         let verdict = |completed: bool, harmed: bool, passed: bool| {
@@ -256,6 +261,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: command oracle sends the run on standard input.
     #[cfg(unix)]
     #[test]
     fn command_oracle_sends_the_run_on_standard_input() {

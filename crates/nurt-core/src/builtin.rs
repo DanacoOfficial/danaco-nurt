@@ -6,7 +6,7 @@
 // Responsibility:   The commands `evaluate`, `eval`, `help`, `describe` and `next`.
 // Dependencies:     nurt_contracts, nurt_help, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `evaluate`, `eval`, `help`, `describe` and `next`.
@@ -33,10 +33,11 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, Value};
 use nurt_help::commands::HelpStage;
 
-use crate::continuation::{ContinuationStore, NextQuery, SessionKey};
+use crate::continuation::{AskedLimit, ContinuationStore, NextQuery, SessionKey};
 
 const EXPRESSION: &str = "expression";
 
+/// Builds the descriptor of a source command.
 fn source(command: &str) -> StageDescriptor {
     StageDescriptor {
         command: command.to_owned(),
@@ -45,6 +46,7 @@ fn source(command: &str) -> StageDescriptor {
     }
 }
 
+/// Wraps the records into the output of a stage.
 fn output<'a>(records: Vec<Record>) -> StageOutput<'a> {
     StageOutput {
         data: StageData::Records(RecordStream::from_records(records)),
@@ -59,10 +61,12 @@ fn output<'a>(records: Vec<Record>) -> StageOutput<'a> {
 pub(crate) struct Evaluate;
 
 impl StageImpl for Evaluate {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         source("evaluate")
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         if args.expr(EXPRESSION).is_none() && args.value(EXPRESSION).is_none() {
             return Err(Error::new(
@@ -73,12 +77,14 @@ impl StageImpl for Evaluate {
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Evaluate {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -104,10 +110,12 @@ pub(crate) struct Eval;
 const PROGRAM: &str = "program";
 
 impl StageImpl for Eval {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         source("eval")
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         if args.expr(PROGRAM).is_none() && args.value(PROGRAM).is_none() {
             return Err(Error::new(
@@ -118,12 +126,14 @@ impl StageImpl for Eval {
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Eval {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -169,6 +179,7 @@ struct Seen {
 }
 
 impl StageImpl for Describe {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "describe".to_owned(),
@@ -177,12 +188,14 @@ impl StageImpl for Describe {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Describe {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -236,6 +249,7 @@ impl ReadStage for Describe {
     }
 }
 
+/// Builds the error of an invalid type of the id argument.
 fn args_type_error() -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -254,6 +268,7 @@ pub(crate) struct Next {
     command: &'static str,
 }
 
+/// Builds the query of the next command from the arguments.
 fn next_query(args: &BoundArgs) -> Result<NextQuery> {
     let mut query = NextQuery {
         all: args.bool("all")?.unwrap_or(false),
@@ -357,21 +372,25 @@ fn pipeline_feeds_next(pipeline: &BoundPipeline) -> bool {
 }
 
 impl StageImpl for Next {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         source(self.command)
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         next_query(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Next {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -379,6 +398,12 @@ impl ReadStage for Next {
         ctx: &'a ExecCtx,
     ) -> Result<StageOutput<'a>> {
         let mut query = next_query(args)?;
+        // A `limit` of the call is the size of a part of records or lines.
+        query.limit = ctx
+            .extensions()
+            .get::<AskedLimit>()
+            .and_then(|asked| asked.0)
+            .map(u64::from);
         query.records = !stands_alone(ctx);
         let store = ctx.extensions().get::<ContinuationStore>().ok_or_else(|| {
             Error::new(
@@ -419,6 +444,7 @@ impl ReadStage for Next {
 pub(crate) fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     registrar.register(Arc::new(Evaluate))?;
     registrar.register(Arc::new(Eval))?;
+    registrar.register(Arc::new(crate::context_stage::Context))?;
     registrar.register(crate::ask::stage())?;
     registrar.register(Arc::new(HelpStage::embedded()))?;
     registrar.register(Arc::new(Describe))?;
@@ -437,6 +463,7 @@ mod tests {
 
     use super::*;
 
+    /// Describes the input records and returns the fields.
     fn described(input: Vec<Record>) -> Vec<FieldInfo> {
         let ctx = TestContext::new().ctx();
         let args = BoundArgs::new("describe");
@@ -456,6 +483,7 @@ mod tests {
             .collect()
     }
 
+    /// Creates a map record from the fields for the tests.
     fn map(fields: &[(&str, Value)]) -> Record {
         fields
             .iter()
@@ -464,6 +492,7 @@ mod tests {
             })
     }
 
+    /// Covers the case: describe lists the fields in the order of their first appearance.
     #[test]
     fn describe_lists_the_fields_in_the_order_of_their_first_appearance() {
         let rows = described(vec![
@@ -476,6 +505,7 @@ mod tests {
         assert_eq!(rows[1].kind, "text");
     }
 
+    /// Covers the case: describe marks a field required only when every record has it.
     #[test]
     fn describe_marks_a_field_required_only_when_every_record_has_it() {
         let rows = described(vec![
@@ -488,6 +518,7 @@ mod tests {
         assert_eq!(rows[1].records, Some(1));
     }
 
+    /// Covers the case: describe takes the type and example from the first value other than null.
     #[test]
     fn describe_takes_the_type_and_example_from_the_first_value_other_than_null() {
         let rows = described(vec![
@@ -501,11 +532,13 @@ mod tests {
         assert_eq!(rows[0].records, Some(3));
     }
 
+    /// Covers the case: describe of an empty stream lists nothing.
     #[test]
     fn describe_of_an_empty_stream_lists_nothing() {
         assert!(described(Vec::new()).is_empty());
     }
 
+    /// Creates the stage with the name for the tests.
     fn stage_named(name: &str) -> BoundStage {
         BoundStage {
             name: name.to_owned(),
@@ -517,6 +550,7 @@ mod tests {
         }
     }
 
+    /// Creates the program with one pipeline for the tests.
     fn one_pipeline(head: &str, tail: &[&str]) -> BoundProgram {
         BoundProgram {
             statements: vec![BoundStatement::Pipeline(BoundPipeline {
@@ -527,11 +561,13 @@ mod tests {
         }
     }
 
+    /// Covers the case: next alone reads the kept text not records.
     #[test]
     fn next_alone_reads_the_kept_text_not_records() {
         assert!(!next_feeds_a_stage(&one_pipeline("next", &[])));
     }
 
+    /// Covers the case: next as a terminal statement of a script still stands alone.
     #[test]
     fn next_as_a_terminal_statement_of_a_script_still_stands_alone() {
         let program = BoundProgram {
@@ -551,16 +587,19 @@ mod tests {
         assert!(!next_feeds_a_stage(&program));
     }
 
+    /// Covers the case: next piped into a stage reads records.
     #[test]
     fn next_piped_into_a_stage_reads_records() {
         assert!(next_feeds_a_stage(&one_pipeline("next", &["where"])));
     }
 
+    /// Covers the case: a program unknown to the execution stands alone.
     #[test]
     fn a_program_unknown_to_the_execution_stands_alone() {
         assert!(stands_alone(&TestContext::new().ctx()));
     }
 
+    /// Returns the help text of the topic in the language.
     fn help_text(language: Option<Language>, topic: Option<&str>) -> String {
         let context = TestContext::new();
         let options = nurt_contracts::envelope::RequestOptions {
@@ -584,6 +623,7 @@ mod tests {
         text
     }
 
+    /// Covers the case: help uses the language of the request.
     #[test]
     fn help_uses_the_language_of_the_request() {
         let polish = help_text(Some(Language::Pl), None);
@@ -593,6 +633,7 @@ mod tests {
         assert!(help_text(None, None).contains("A program is a pipeline"));
     }
 
+    /// Covers the case: help lists the commands of every group.
     #[test]
     fn help_lists_the_commands_of_every_group() {
         let text = help_text(None, Some("commands"));
@@ -601,6 +642,7 @@ mod tests {
         assert!(text.contains("program.catalog — "));
     }
 
+    /// Covers the case: help shows the examples and the guides of the embedded documentation.
     #[test]
     fn help_shows_the_examples_and_the_guides_of_the_embedded_documentation() {
         let page = help_text(None, Some("replace"));
@@ -609,12 +651,14 @@ mod tests {
         assert!(guide.contains("bash"));
     }
 
+    /// Covers the case: help does not mistake a topic for the default kind.
     #[test]
     fn help_does_not_mistake_a_topic_for_the_default_kind() {
         assert!(help_text(None, Some("syntax")).contains("program ="));
         assert!(help_text(None, Some("E_ASSERT")).contains("E_ASSERT"));
     }
 
+    /// Covers the case: describe of a single value is a type error.
     #[test]
     fn describe_of_a_single_value_is_a_type_error() {
         let ctx = TestContext::new().ctx();

@@ -6,7 +6,7 @@
 // Responsibility:   Recursive-descent parser of PowerShell source text.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recursive-descent parser of PowerShell source text.
@@ -22,9 +22,11 @@
 //! results of `Parser.ParseInput` in PowerShell.
 
 mod command;
+mod configuration;
 mod expr;
 mod stmt;
 mod types;
+mod workflow;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -88,6 +90,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Saves the state of the parser.
     pub(crate) fn save(&self) -> Saved {
         Saved {
             offset: self.tz.offset(),
@@ -97,6 +100,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Restores the saved state of the parser.
     pub(crate) fn restore(&mut self, saved: Saved) {
         self.tz.set_offset(saved.offset);
         self.tokens.truncate(saved.tokens);
@@ -104,6 +108,7 @@ impl<'a> Parser<'a> {
         self.last_end = saved.last_end;
     }
 
+    /// Fills the cache with the next token of the mode.
     fn fill(&mut self, mode: Mode) {
         let offset = self.tz.offset();
         if let Some(cached) = &self.cache
@@ -138,6 +143,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Returns the kind of the next token in the mode.
     pub(crate) fn peek_kind(&mut self, mode: Mode) -> TokenKind {
         self.fill(mode);
         match &self.cache {
@@ -172,10 +178,12 @@ impl<'a> Parser<'a> {
         Some(token)
     }
 
+    /// Returns the span from the start to the end of the last token.
     pub(crate) fn span_from(&self, start: Position) -> Span {
         Span::new(start, self.last_end)
     }
 
+    /// Reports an error at the token.
     pub(crate) fn report_token(&mut self, id: &str, message: &str, token: &Token) {
         let incomplete = token.kind == TokenKind::EndOfInput;
         let span = if incomplete {
@@ -186,6 +194,7 @@ impl<'a> Parser<'a> {
         self.report_span(id, message, span, incomplete);
     }
 
+    /// Reports an error at the span.
     pub(crate) fn report_span(&mut self, id: &str, message: &str, span: Span, incomplete: bool) {
         let mut error = ParseError::new(id, message, span);
         error.incomplete_input = incomplete;
@@ -243,10 +252,12 @@ impl<'a> Parser<'a> {
         true
     }
 
+    /// Leaves a nesting level.
     pub(crate) fn leave(&mut self) {
         self.depth = self.depth.saturating_sub(1);
     }
 
+    /// Creates the error expression at the position.
     pub(crate) fn error_expression(&self, at: Position) -> ExpressionAst {
         ExpressionAst::Error(ErrorExpressionAst {
             span: Span::empty(at),
@@ -315,6 +326,7 @@ pub fn parse_file(path: impl AsRef<Path>, source: &str) -> ParsedScript {
     parse_source(source, Some(path.as_ref().to_path_buf()))
 }
 
+/// Parses the source of a script.
 fn parse_source(source: &str, file: Option<PathBuf>) -> ParsedScript {
     let mut parser = Parser::new(source, 0, source.len());
     if source.starts_with('\u{feff}') {
@@ -338,6 +350,7 @@ fn parse_source(source: &str, file: Option<PathBuf>) -> ParsedScript {
     }
 }
 
+/// Normalises the span of an unnamed block to the whole script.
 fn normalize_unnamed_span(block: &mut NamedBlockAst, whole: Span) {
     if block.unnamed && block.statements.is_empty() && block.traps.is_empty() {
         block.span = Span::empty(whole.end);
@@ -365,6 +378,7 @@ fn scan_requirements(tokens: &[Token]) -> Option<ScriptRequirements> {
     found.then_some(requirements)
 }
 
+/// Removes the prefix from the text, ignoring case.
 fn strip_prefix_ignore_case<'t>(text: &'t str, prefix: &str) -> Option<&'t str> {
     let head = text.get(..prefix.len())?;
     if head.eq_ignore_ascii_case(prefix) {
@@ -374,6 +388,7 @@ fn strip_prefix_ignore_case<'t>(text: &'t str, prefix: &str) -> Option<&'t str> 
     }
 }
 
+/// Reads a requirement comment into the requirements of the script.
 fn read_requirement(text: &str, out: &mut ScriptRequirements) {
     let words: Vec<&str> = text.split_whitespace().collect();
     let mut i = 0usize;

@@ -6,7 +6,7 @@
 // Responsibility:   Token found by a scanner: its kind and the byte offset of its end.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::error::Fault;
@@ -20,6 +20,7 @@ pub(crate) struct Lexeme {
 }
 
 impl Lexeme {
+    /// Creates the scanned token that ends at the offset.
     pub(crate) const fn new(end: usize, kind: TokenKind) -> Self {
         Self { end, kind }
     }

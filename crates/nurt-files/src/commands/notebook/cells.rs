@@ -6,7 +6,7 @@
 // Responsibility:   `notebook.cells`: the cells of a notebook as `cell` records.
 // Dependencies:     nurt_contracts, nurt_notebook
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `notebook.cells`: the cells of a notebook as `cell` records.
@@ -54,6 +54,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for NotebookCells {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -62,17 +63,20 @@ impl StageImpl for NotebookCells {
         }
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         CellsParams::read(args)?;
         Ok(static_info(args, &[PATH]))
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for NotebookCells {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -124,6 +128,7 @@ struct CellsParams {
 }
 
 impl CellsParams {
+    /// Reads the settings of the cells command from the arguments.
     fn read(args: &BoundArgs) -> Result<Self> {
         let outputs = match choice(args, OUTPUTS, &OUTPUTS_VALUES)? {
             Some("summary") => OutputsDetail::Summary,
@@ -155,6 +160,7 @@ impl CellsParams {
         })
     }
 
+    /// Returns the query that selects the cells.
     fn query(&self) -> CellQuery<'_> {
         CellQuery {
             index: self.index,
@@ -182,6 +188,7 @@ mod tests {
  {"cell_type": "code", "execution_count": 1, "metadata": {"tags": ["a"]}, "outputs": [], "source": "\nx = 1\ny = 2"}
 ], "metadata": {}, "nbformat": 4, "nbformat_minor": 4}"##;
 
+    /// Runs the cells command with the arguments for the tests.
     fn run(given: &[(&str, Value)]) -> Result<Vec<Cell>> {
         let (test, path) = with_file("/data/a.ipynb", NOTEBOOK.as_bytes());
         let args = given.iter().fold(
@@ -200,6 +207,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: lists an outline by default.
     #[test]
     fn lists_an_outline_by_default() {
         let cells = run(&[]).unwrap();
@@ -209,6 +217,7 @@ mod tests {
         assert_eq!(cells[1].execution_count, Some(1));
     }
 
+    /// Covers the case: selected cells are listed in full.
     #[test]
     fn selected_cells_are_listed_in_full() {
         let cells = run(&[("index", Value::Int(1))]).unwrap();
@@ -217,6 +226,7 @@ mod tests {
         assert!(cells[0].metadata.is_some());
     }
 
+    /// Covers the case: an explicit view overrides the selection.
     #[test]
     fn an_explicit_view_overrides_the_selection() {
         let cells = run(&[
@@ -227,6 +237,7 @@ mod tests {
         assert_eq!(cells[0].source, "x = 1");
     }
 
+    /// Covers the case: filters by type.
     #[test]
     fn filters_by_type() {
         let cells = run(&[("cell_type", Value::Enum("markdown".to_owned()))]).unwrap();
@@ -234,6 +245,7 @@ mod tests {
         assert_eq!(cells[0].cell_type, CellType::Markdown);
     }
 
+    /// Covers the case: a range past the cells is out of range.
     #[test]
     fn a_range_past_the_cells_is_out_of_range() {
         let range = Range::new(Some(5), Some(6)).unwrap();

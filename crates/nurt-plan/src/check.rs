@@ -6,7 +6,7 @@
 // Responsibility:   Check without effect: what a plan would touch, known before any step runs.
 // Dependencies:     indexmap, nurt_catalog, nurt_contracts, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Check without effect: what a plan would touch, known before any step
@@ -165,12 +165,14 @@ pub struct CheckSummary {
     pub details: Vec<StageDetails>,
 }
 
+/// Appends the item unless the list already has it.
 fn push_unique<T: PartialEq>(items: &mut Vec<T>, item: T) {
     if !items.contains(&item) {
         items.push(item);
     }
 }
 
+/// Returns the launcher that the program needs, if any.
 fn launcher_for(program: &str) -> Option<String> {
     let lower = program.to_ascii_lowercase();
     BATCH_EXTENSIONS
@@ -179,6 +181,7 @@ fn launcher_for(program: &str) -> Option<String> {
         .then(|| BATCH_LAUNCHER.to_owned())
 }
 
+/// Reports whether the stage was given the argument.
 fn is_given(stage: &BoundStage, name: &str) -> bool {
     stage
         .args
@@ -186,6 +189,7 @@ fn is_given(stage: &BoundStage, name: &str) -> bool {
         .any(|arg| arg.name == name && !arg.default && arg.value != BoundExpr::Null)
 }
 
+/// Returns the argument of the stage by name.
 fn arg<'a>(stage: &'a BoundStage, name: &str) -> Option<&'a BoundExpr> {
     stage
         .args
@@ -194,6 +198,7 @@ fn arg<'a>(stage: &'a BoundStage, name: &str) -> Option<&'a BoundExpr> {
         .map(|arg| &arg.value)
 }
 
+/// Collects the paths that the expression names.
 fn collect_paths(value: &BoundExpr, paths: &mut Vec<String>) {
     match value {
         BoundExpr::Path { v } => push_unique(paths, v.clone()),
@@ -215,6 +220,7 @@ fn static_value(value: &BoundExpr) -> Option<Value> {
         BoundExpr::Int { v } => Some(Value::Int(*v)),
         BoundExpr::Num { v } => Some(Value::Number(*v)),
         BoundExpr::Text { v } => Some(Value::Text(v.clone())),
+        BoundExpr::Bytes { v } => Some(Value::Bytes(v.clone())),
         BoundExpr::Path { v } => Some(Value::Path(v.clone())),
         BoundExpr::Glob { v } => Some(Value::Glob(v.clone())),
         BoundExpr::Key { v } => Some(Value::Key(v.clone())),
@@ -240,6 +246,7 @@ fn static_value(value: &BoundExpr) -> Option<Value> {
     }
 }
 
+/// Converts the expression to the value of an argument that is known statically.
 fn static_arg(value: &BoundExpr) -> ArgValue {
     match value {
         BoundExpr::Null => ArgValue::Absent,
@@ -302,6 +309,7 @@ pub(crate) fn implementation_for(
         })
 }
 
+/// Returns the parameter that holds the network address of the command, if any.
 fn network_param(command: &str) -> Option<&'static str> {
     if command.starts_with(HTTP_PREFIX) {
         return Some(URL_PARAM);
@@ -320,6 +328,7 @@ struct Collector<'a> {
 }
 
 impl Collector<'_> {
+    /// Checks the stage of the plan against its specification.
     fn stage(&mut self, planned: &PlannedStage) -> Result<()> {
         let stage = &planned.stage;
         let spec = self
@@ -334,6 +343,7 @@ impl Collector<'_> {
         self.implementation(planned, spec)
     }
 
+    /// Records the group of the command.
     fn group(&mut self, command: &str) {
         let group = self
             .registry
@@ -344,6 +354,7 @@ impl Collector<'_> {
         }
     }
 
+    /// Collects the paths that the arguments of the stage name.
     fn paths(&mut self, stage: &BoundStage, spec: &StageSpec) {
         for arg in &stage.args {
             let names_paths = spec
@@ -355,6 +366,7 @@ impl Collector<'_> {
         }
     }
 
+    /// Records the network target of the stage.
     fn network(&mut self, stage: &BoundStage) {
         let Some(param) = network_param(&stage.name) else {
             return;
@@ -370,6 +382,7 @@ impl Collector<'_> {
         }
     }
 
+    /// Records the external programs that the stage runs.
     fn programs(&mut self, stage: &BoundStage, spec: &StageSpec) {
         if spec.category == Category::Run
             && let Some(command) = arg(stage, COMMAND_PARAM)
@@ -400,6 +413,7 @@ impl Collector<'_> {
         }
     }
 
+    /// Records the program that the command line starts.
     fn command_line(&mut self, stage: &BoundStage, spec: &StageSpec, command: &BoundExpr) {
         let first = match command {
             BoundExpr::List { items } => items.first(),
@@ -427,6 +441,7 @@ impl Collector<'_> {
         );
     }
 
+    /// Checks the implementation of the stage against its specification.
     fn implementation(&mut self, planned: &PlannedStage, spec: &StageSpec) -> Result<()> {
         let Some(implementation) =
             implementation_for(self.registry, planned.command(), planned.index == 0)
@@ -445,6 +460,7 @@ impl Collector<'_> {
         Ok(())
     }
 
+    /// Merges the static information of the stage into the result.
     fn merge(&mut self, planned: &PlannedStage, info: StaticInfo) {
         let command = planned.command();
         self.summary.waits |= info.waits;
@@ -481,6 +497,7 @@ impl Collector<'_> {
     }
 }
 
+/// Names the stage in the error unless it already names one.
 fn with_bind_stage(error: Error) -> Error {
     if error.stage().is_some() {
         error
@@ -489,6 +506,7 @@ fn with_bind_stage(error: Error) -> Error {
     }
 }
 
+/// Determines the network use of the value of the parameter.
 fn network_use(command: &str, param: &str, value: &BoundExpr) -> NetworkUse {
     let mut found = NetworkUse {
         command: command.to_owned(),
@@ -557,10 +575,12 @@ mod tests {
 
     use super::*;
 
+    /// Builds the text expression for the tests.
     fn text(v: &str) -> BoundExpr {
         BoundExpr::Text { v: v.to_owned() }
     }
 
+    /// Covers the case: batch files get launcher.
     #[test]
     fn batch_files_get_launcher() {
         assert_eq!(
@@ -571,6 +591,7 @@ mod tests {
         assert_eq!(launcher_for("go"), None);
     }
 
+    /// Covers the case: network use classifies address sources.
     #[test]
     fn network_use_classifies_address_sources() {
         let literal = network_use("http.request", URL_PARAM, &text("http://example.com/a"));
@@ -595,6 +616,7 @@ mod tests {
         assert!(unknown.target.is_none());
     }
 
+    /// Covers the case: static arguments keep literals and expressions.
     #[test]
     fn static_arguments_keep_literals_and_expressions() {
         assert_eq!(static_arg(&BoundExpr::Null), ArgValue::Absent);
@@ -638,6 +660,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: measure time pattern and map literals become values.
     #[test]
     fn measure_time_pattern_and_map_literals_become_values() {
         assert_eq!(
@@ -680,6 +703,7 @@ mod tests {
         );
     }
 
+    /// Builds the stage `skip` with the value for the tests.
     fn stage_with(value: BoundExpr) -> BoundStage {
         BoundStage {
             name: "skip".to_owned(),
@@ -691,6 +715,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: an argument evaluated before the stage awaits the run.
     #[test]
     fn an_argument_evaluated_before_the_stage_awaits_the_run() {
         let parameter = BoundExpr::Ref(BoundRef {
@@ -717,6 +742,7 @@ mod tests {
         assert!(!awaits_the_run(&stage_with(BoundExpr::Null)));
     }
 
+    /// Covers the case: range literals become range values.
     #[test]
     fn range_literals_become_range_values() {
         assert_eq!(
@@ -741,6 +767,7 @@ mod tests {
         assert!(matches!(static_arg(&inverted), ArgValue::Expr(_)));
     }
 
+    /// Covers the case: paths are collected from lists once.
     #[test]
     fn paths_are_collected_from_lists_once() {
         let mut paths = Vec::new();

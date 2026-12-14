@@ -3,23 +3,23 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::volumes::anchor
-// Responsibility:   Selection of the journal anchor directory and creation of the journal directory with its markers and format files.
+// Responsibility:   Selection of the trash anchor directory and creation of the trash directory with its markers and format files.
 // Dependencies:     nurt_contracts, nurt_testkit, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Selection of the journal anchor directory and creation of the journal
+//! Selection of the trash anchor directory and creation of the trash
 //! directory with its markers and format files.
 //!
-//! Previous content is moved into the journal by renaming, which works only
+//! Previous content is moved into the trash by renaming, which works only
 //! within one mount of one file system (`EXDEV` otherwise). The anchor is
 //! therefore a directory of the same volume and mount as the target: the
 //! mount point when the account may write there, otherwise the highest
 //! writable ancestor of the target on that volume.
 //!
 //! Directories of an overlay mount report the device of the overlay itself, so
-//! the walk stays on the overlay mount and the journal directory is created in
+//! the walk stays on the overlay mount and the trash directory is created in
 //! its upper layer.
 
 use std::io::{self, Write};
@@ -32,7 +32,7 @@ use nurt_contracts::fs::{
 use serde::Serialize;
 
 use super::maintenance_scope;
-use crate::layout::{JournalLayout, VERSION_TEXT};
+use crate::layout::{TrashLayout, VERSION_TEXT};
 
 /// Operating system the program was built for.
 pub(crate) const HOST_OS: Os = if cfg!(target_os = "macos") {
@@ -43,9 +43,9 @@ pub(crate) const HOST_OS: Os = if cfg!(target_os = "macos") {
     Os::Linux
 };
 
-/// Permission bits of the journal directory and its subdirectories: the
+/// Permission bits of the trash directory and its subdirectories: the
 /// account only.
-pub(crate) const JOURNAL_DIR_MODE: u32 = 0o700;
+pub(crate) const TRASH_DIR_MODE: u32 = 0o700;
 
 /// Cache directory tag (<https://bford.info/cachedir/>): backup and indexing
 /// tools skip directories that contain it.
@@ -56,7 +56,7 @@ pub(crate) const CACHEDIR_TAG: &str = "Signature: 8a477f597d28d172789f06886806bc
 # This file is a cache directory tag created by Danaco Nurt.\n\
 # For information about cache directory tags see https://bford.info/cachedir/\n";
 
-/// Ignore rule that keeps the journal out of version control.
+/// Ignore rule that keeps the log out of version control.
 const GITIGNORE_NAME: &str = ".gitignore";
 const GITIGNORE: &str = "*\n";
 
@@ -67,9 +67,9 @@ const APPLE_NOINDEX_SUFFIX: &str = ".noindex";
 /// from iCloud synchronisation on macOS.
 const APPLE_MARKERS: [&str; 2] = [".metadata_never_index", ".nosync"];
 
-/// Name of the journal directory: the configured name, with the `.noindex`
+/// Name of the trash directory: the configured name, with the `.noindex`
 /// suffix on macOS.
-pub(crate) fn journal_dir_name(configured: &str, os: Os) -> String {
+pub(crate) fn trash_dir_name(configured: &str, os: Os) -> String {
     if os != Os::Macos || configured.ends_with(APPLE_NOINDEX_SUFFIX) {
         configured.to_owned()
     } else {
@@ -77,7 +77,7 @@ pub(crate) fn journal_dir_name(configured: &str, os: Os) -> String {
     }
 }
 
-/// Marker files of the journal directory with their content.
+/// Marker files of the trash directory with their content.
 fn markers(os: Os) -> Vec<(&'static str, &'static str)> {
     let mut markers = vec![
         (CACHEDIR_TAG_NAME, CACHEDIR_TAG),
@@ -89,7 +89,7 @@ fn markers(os: Os) -> Vec<(&'static str, &'static str)> {
     markers
 }
 
-/// Volume description kept in the journal directory (`vol.json`).
+/// Volume description kept in the trash directory (`vol.json`).
 #[derive(Debug, Serialize)]
 struct VolumeDescription<'a> {
     dev: u64,
@@ -102,6 +102,7 @@ struct VolumeDescription<'a> {
 }
 
 impl<'a> VolumeDescription<'a> {
+    /// Creates the anchor search for the volume and the anchor path.
     fn new(volume: &'a VolumeInfo, anchor: &'a AbsPath) -> Self {
         Self {
             dev: volume.id.dev,
@@ -134,15 +135,15 @@ fn feature_names(features: &FsFeatures) -> Vec<&'static str> {
     .collect()
 }
 
-/// Selects the anchor of `volume` and makes sure the journal directory `name`
-/// exists there; returns the journal directory, or `None` when the volume has
+/// Selects the anchor of `volume` and makes sure the trash directory `name`
+/// exists there; returns the trash directory, or `None` when the volume has
 /// no usable anchor.
 ///
 /// Candidates are tried in order: the mount point, then for each path of
 /// `within` the path itself and its ancestors from the top. A candidate is
 /// used when it is a directory (not a link) of the same volume and mount, the
-/// account may write in it, and the journal directory in it is a writable
-/// directory or can be created. The journal itself uses [`select_nested`];
+/// account may write in it, and the trash directory in it is a writable
+/// directory or can be created. The log itself uses [`select_nested`];
 /// this form keeps the order of the candidates under test.
 #[cfg(test)]
 pub(crate) fn select(
@@ -156,7 +157,7 @@ pub(crate) fn select(
         if !is_candidate(fs, &candidate, volume)? {
             continue;
         }
-        match ensure_journal_dir(fs, &candidate, name, os, volume) {
+        match ensure_trash_dir(fs, &candidate, name, os, volume) {
             Ok(dir) => return Ok(Some(dir)),
             Err(error) if rejects_anchor(error.kind) => {}
             Err(error) => return Err(error),
@@ -165,9 +166,9 @@ pub(crate) fn select(
     Ok(None)
 }
 
-/// Selects the anchor of `volume` as [`select`] does and keeps the journal
+/// Selects the anchor of `volume` as [`select`] does and keeps the trash
 /// directory `name` inside the directory `holder` there, which is created
-/// first. The journal of the account then lies next to its command log, for
+/// first. The trash of the account then lies next to its command log, for
 /// example `/data/.nurt/nurt.trash` next to `/data/.nurt/nurt.log`.
 pub(crate) fn select_nested(
     fs: &dyn FsWrite,
@@ -186,7 +187,7 @@ pub(crate) fn select_nested(
             Err(error) if rejects_anchor(error.kind) => continue,
             Err(error) => return Err(error),
         };
-        match ensure_journal_dir(fs, &outer, name, os, volume) {
+        match ensure_trash_dir(fs, &outer, name, os, volume) {
             Ok(dir) => return Ok(Some(dir)),
             Err(error) if rejects_anchor(error.kind) => {}
             Err(error) => return Err(error),
@@ -197,7 +198,7 @@ pub(crate) fn select_nested(
 
 /// Selects the anchor of `volume` as [`select_nested`] does and keeps the
 /// plain directory `name` inside the directory `holder` there. The command
-/// log of the account uses it: it has no journal layout of its own.
+/// log of the account uses it: it has no trash layout of its own.
 pub(crate) fn select_plain(
     fs: &dyn FsWrite,
     volume: &VolumeInfo,
@@ -220,7 +221,7 @@ pub(crate) fn select_plain(
             if created {
                 fs.sync_dir(&scope, &outer)?;
             }
-            check_journal_dir(fs, &dir)
+            check_trash_dir(fs, &dir)
         });
         match made {
             Ok(()) => return Ok(Some(dir)),
@@ -239,7 +240,7 @@ pub(crate) fn ensure_holder(fs: &dyn FsWrite, anchor: &AbsPath, holder: &str) ->
     if create_dir_once(fs, &scope, &dir)? {
         fs.sync_dir(&scope, anchor)?;
     }
-    check_journal_dir(fs, &dir)?;
+    check_trash_dir(fs, &dir)?;
     fs.mark_hidden(&scope, &dir)?;
     Ok(dir)
 }
@@ -268,6 +269,7 @@ fn rejects_anchor(kind: FsErrorKind) -> bool {
     )
 }
 
+/// Returns whether the directory is a candidate for the anchor of the volume.
 fn is_candidate(fs: &dyn Fs, dir: &AbsPath, volume: &VolumeInfo) -> FsResult<bool> {
     let meta = match fs.metadata(dir, Follow::NoFollow) {
         Ok(meta) => meta,
@@ -284,6 +286,7 @@ fn is_candidate(fs: &dyn Fs, dir: &AbsPath, volume: &VolumeInfo) -> FsResult<boo
     fs.can_write_dir(dir)
 }
 
+/// Returns whether the error kind means that the path is absent.
 fn is_absent(kind: FsErrorKind) -> bool {
     matches!(
         kind,
@@ -291,9 +294,9 @@ fn is_absent(kind: FsErrorKind) -> bool {
     )
 }
 
-/// Creates the journal directory `name` in `anchor` with its markers, the
+/// Creates the trash directory `name` in `anchor` with its markers, the
 /// format version file, the volume description and the directories of the
-/// journal layout, or completes an existing one; returns the journal
+/// log layout, or completes an existing one; returns the log
 /// directory.
 ///
 /// Every step tolerates a concurrent process doing the same: directories are
@@ -303,11 +306,11 @@ fn is_absent(kind: FsErrorKind) -> bool {
 ///
 /// # Errors
 ///
-/// Fails with [`FsErrorKind::NotADirectory`] when the journal name is taken by
-/// a file or a link, with [`FsErrorKind::PermissionDenied`] when the journal
+/// Fails with [`FsErrorKind::NotADirectory`] when the log name is taken by
+/// a file or a link, with [`FsErrorKind::PermissionDenied`] when the log
 /// directory belongs to another account, and with the error of any failing
 /// file system call.
-pub(crate) fn ensure_journal_dir(
+pub(crate) fn ensure_trash_dir(
     fs: &dyn FsWrite,
     anchor: &AbsPath,
     name: &str,
@@ -319,12 +322,12 @@ pub(crate) fn ensure_journal_dir(
     if create_dir_once(fs, &scope, &dir)? {
         fs.sync_dir(&scope, anchor)?;
     }
-    check_journal_dir(fs, &dir)?;
+    check_trash_dir(fs, &dir)?;
     fs.mark_hidden(&scope, &dir)?;
     for (marker, content) in markers(os) {
         write_file_once(fs, &scope, &dir.join_name(marker)?, content.as_bytes())?;
     }
-    let layout = JournalLayout::new(dir.clone());
+    let layout = TrashLayout::new(dir.clone());
     write_file_once(fs, &scope, &layout.version()?, VERSION_TEXT.as_bytes())?;
     let description = serde_json::to_vec_pretty(&VolumeDescription::new(volume, anchor))
         .map_err(|_| FsError::new(FsErrorKind::Io, "encode", Some(dir.as_path())))?;
@@ -338,40 +341,40 @@ pub(crate) fn ensure_journal_dir(
 
 /// Creates a directory; returns whether it was created now.
 fn create_dir_once(fs: &dyn FsWrite, scope: &TxScope, dir: &AbsPath) -> FsResult<bool> {
-    match fs.create_dir(scope, dir, JOURNAL_DIR_MODE) {
+    match fs.create_dir(scope, dir, TRASH_DIR_MODE) {
         Ok(()) => Ok(true),
         Err(error) if error.kind == FsErrorKind::Exists => Ok(false),
         Err(error) => Err(error),
     }
 }
 
-/// Accepts an existing journal directory only when it is a real directory of
+/// Accepts an existing trash directory only when it is a real directory of
 /// the account that the account may write in. A link planted under the
-/// journal name is refused, and so is a directory of another user: a process
-/// of the administrator never writes into the journal of an account with its
+/// log name is refused, and so is a directory of another user: a process
+/// of the administrator never writes into the trash of an account with its
 /// own rights.
-fn check_journal_dir(fs: &dyn Fs, dir: &AbsPath) -> FsResult<()> {
+fn check_trash_dir(fs: &dyn Fs, dir: &AbsPath) -> FsResult<()> {
     let meta = fs.metadata(dir, Follow::NoFollow)?;
     if meta.kind != FileKind::Directory {
         return Err(FsError::new(
             FsErrorKind::NotADirectory,
-            "journal_dir",
+            "trash_dir",
             Some(dir.as_path()),
         ));
     }
-    if let (Some(owner), Some(uid)) = (fs.journal_owner(), meta.uid)
+    if let (Some(owner), Some(uid)) = (fs.log_owner(), meta.uid)
         && uid != owner
     {
         return Err(FsError::new(
             FsErrorKind::PermissionDenied,
-            "journal_owner",
+            "trash_owner",
             Some(dir.as_path()),
         ));
     }
     if !fs.can_write_dir(dir)? {
         return Err(FsError::new(
             FsErrorKind::PermissionDenied,
-            "journal_dir",
+            "trash_dir",
             Some(dir.as_path()),
         ));
     }
@@ -460,7 +463,7 @@ mod tests {
     use nurt_contracts::env::Os;
     use nurt_contracts::fs::{AbsPath, FsErrorKind, SpaceInfo, VolumeInfo, VolumeKind};
 
-    use super::{CACHEDIR_TAG, ensure_journal_dir, journal_dir_name, select};
+    use super::{CACHEDIR_TAG, ensure_trash_dir, trash_dir_name, select};
     use crate::layout::VERSION_TEXT;
     use crate::volumes::testfs::{TestFs, abs, volume_info};
 
@@ -472,8 +475,8 @@ mod tests {
         purgeable_system: None,
     };
 
-    /// Entries of a complete journal directory on Linux, in byte order.
-    const JOURNAL_ENTRIES: [&str; 9] = [
+    /// Entries of a complete trash directory on Linux, in byte order.
+    const LOG_ENTRIES: [&str; 9] = [
         ".gitignore",
         "CACHEDIR.TAG",
         "VERSION",
@@ -496,16 +499,19 @@ mod tests {
         (fs, volume)
     }
 
+    /// Returns the anchor selected for the volume within the path.
     fn select_for(fs: &TestFs, volume: &VolumeInfo, within: &str) -> Option<AbsPath> {
         select(fs, volume, &[abs(within)], "nurt.trash", Os::Linux).unwrap()
     }
 
+    /// Returns the sorted names of the children of the directory.
     fn sorted_children(fs: &TestFs, dir: &str) -> Vec<String> {
         let mut children = fs.children(dir);
         children.sort();
         children
     }
 
+    /// Covers the case: uses mount point when writable.
     #[test]
     fn uses_mount_point_when_writable() {
         let fs = TestFs::new();
@@ -518,6 +524,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: uses highest writable ancestor on the same volume.
     #[test]
     fn uses_highest_writable_ancestor_on_the_same_volume() {
         let (fs, volume) = home();
@@ -527,6 +534,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: tries every given path in order.
     #[test]
     fn tries_every_given_path_in_order() {
         let (fs, volume) = home();
@@ -542,6 +550,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: skips ancestors of another subvolume or mount.
     #[test]
     fn skips_ancestors_of_another_subvolume_or_mount() {
         let fs = TestFs::new();
@@ -557,6 +566,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reports no anchor when nothing is writable.
     #[test]
     fn reports_no_anchor_when_nothing_is_writable() {
         let (fs, volume) = home();
@@ -566,6 +576,7 @@ mod tests {
         assert!(fs.calls().is_empty());
     }
 
+    /// Covers the case: ignores missing ancestors and links.
     #[test]
     fn ignores_missing_ancestors_and_links() {
         let (fs, volume) = home();
@@ -576,8 +587,9 @@ mod tests {
         );
     }
 
+    /// Checks that the tested code refuses link planted under the trash name.
     #[test]
-    fn refuses_link_planted_under_the_journal_name() {
+    fn refuses_link_planted_under_the_trash_name() {
         let (fs, volume) = home();
         fs.symlink("/home/user/nurt.trash", "/home/other/nurt.trash");
         assert_eq!(
@@ -586,6 +598,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: passes on errors other than unusable anchor.
     #[test]
     fn passes_on_errors_other_than_unusable_anchor() {
         let (fs, volume) = home();
@@ -603,11 +616,12 @@ mod tests {
         }
     }
 
+    /// Checks that the tested code creates private hidden directory with markers and format files.
     #[test]
     fn creates_private_hidden_directory_with_markers_and_format_files() {
         let (fs, volume) = home();
         let dir =
-            ensure_journal_dir(&fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume).unwrap();
+            ensure_trash_dir(&fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume).unwrap();
         let root = "/home/user/nurt.trash";
         assert_eq!(dir, abs(root));
         assert_eq!(fs.mode(root), Some(0o700));
@@ -636,18 +650,19 @@ mod tests {
             description["features"],
             serde_json::json!(["durable_metadata"])
         );
-        assert_eq!(sorted_children(&fs, root), JOURNAL_ENTRIES);
+        assert_eq!(sorted_children(&fs, root), LOG_ENTRIES);
     }
 
+    /// Checks that adds spotlight and icloud markers on macos.
     #[test]
     fn adds_spotlight_and_icloud_markers_on_macos() {
         let (fs, volume) = home();
-        let name = journal_dir_name(".nurt", Os::Macos);
+        let name = trash_dir_name(".nurt", Os::Macos);
         assert_eq!(name, ".nurt.noindex");
-        assert_eq!(journal_dir_name(&name, Os::Macos), name);
-        assert_eq!(journal_dir_name(".journal", Os::Macos), ".journal.noindex");
-        assert_eq!(journal_dir_name(".nurt", Os::Windows), ".nurt");
-        ensure_journal_dir(&fs, &abs("/home/user"), &name, Os::Macos, &volume).unwrap();
+        assert_eq!(trash_dir_name(&name, Os::Macos), name);
+        assert_eq!(trash_dir_name(".log", Os::Macos), ".log.noindex");
+        assert_eq!(trash_dir_name(".nurt", Os::Windows), ".nurt");
+        ensure_trash_dir(&fs, &abs("/home/user"), &name, Os::Macos, &volume).unwrap();
         let root = "/home/user/.nurt.noindex";
         assert_eq!(
             fs.read(&format!("{root}/.metadata_never_index")),
@@ -656,33 +671,36 @@ mod tests {
         assert_eq!(fs.read(&format!("{root}/.nosync")), Some(Vec::new()));
     }
 
+    /// Checks that completes existing directory without rewriting files.
     #[test]
     fn completes_existing_directory_without_rewriting_files() {
         let (fs, volume) = home();
         fs.mkdir_p("/home/user/nurt.trash/ops");
         fs.write_file("/home/user/nurt.trash/.gitignore", b"custom\n");
-        ensure_journal_dir(&fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume).unwrap();
+        ensure_trash_dir(&fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume).unwrap();
         assert_eq!(
             fs.read("/home/user/nurt.trash/.gitignore").unwrap(),
             b"custom\n".to_vec()
         );
         assert_eq!(
             sorted_children(&fs, "/home/user/nurt.trash"),
-            JOURNAL_ENTRIES
+            LOG_ENTRIES
         );
         assert!(fs.is_hidden("/home/user/nurt.trash"));
     }
 
+    /// Checks that the tested code rejects trash directory of another account.
     #[test]
-    fn rejects_journal_directory_of_another_account() {
+    fn rejects_trash_directory_of_another_account() {
         let (fs, volume) = home();
         fs.mkdir_p("/home/user/nurt.trash");
         fs.deny_write("/home/user/nurt.trash");
-        let error = ensure_journal_dir(&fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume)
+        let error = ensure_trash_dir(&fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume)
             .unwrap_err();
         assert_eq!(error.kind, FsErrorKind::PermissionDenied);
     }
 
+    /// Checks that leaves no temporary file when a write fails.
     #[test]
     fn leaves_no_temporary_file_when_a_write_fails() {
         let (fs, volume) = home();
@@ -691,13 +709,14 @@ mod tests {
             fs.clear_failures();
             fs.fail(op, "/home/user/nurt.trash", FsErrorKind::Io);
             let error =
-                ensure_journal_dir(&fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume)
+                ensure_trash_dir(&fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume)
                     .unwrap_err();
             assert_eq!(error.kind, FsErrorKind::Io, "{op}");
             assert!(fs.children("/home/user/nurt.trash").is_empty(), "{op}");
         }
     }
 
+    /// Checks that concurrent creation yields one directory without errors.
     #[test]
     fn concurrent_creation_yields_one_directory_without_errors() {
         let (fs, volume) = home();
@@ -707,7 +726,7 @@ mod tests {
                 let fs = Arc::clone(&fs);
                 let volume = volume.clone();
                 thread::spawn(move || {
-                    ensure_journal_dir(&*fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume)
+                    ensure_trash_dir(&*fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume)
                 })
             })
             .collect();
@@ -719,7 +738,7 @@ mod tests {
         }
         assert_eq!(
             sorted_children(&fs, "/home/user/nurt.trash"),
-            JOURNAL_ENTRIES
+            LOG_ENTRIES
         );
         assert_eq!(fs.mode("/home/user/nurt.trash"), Some(0o700));
     }

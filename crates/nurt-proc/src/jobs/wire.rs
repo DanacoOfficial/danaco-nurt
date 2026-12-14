@@ -6,7 +6,7 @@
 // Responsibility:   Serialized form of run requests and run results.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Serialized form of run requests and run results.
@@ -43,6 +43,7 @@ mod shared_env {
 
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+    /// Serializes the environment as a list of name and value pairs.
     pub(super) fn serialize<S: Serializer>(
         env: &Arc<[(OsString, OsString)]>,
         serializer: S,
@@ -123,6 +124,7 @@ mod answers_wire {
         text: String,
     }
 
+    /// Serializes the answers to the prompts.
     pub(super) fn serialize<S: Serializer>(answers: &[Answer], out: S) -> Result<S::Ok, S::Error> {
         let items: Vec<Item> = answers
             .iter()
@@ -242,6 +244,7 @@ mod dedupe_wire {
         Word(String),
     }
 
+    /// Serializes the deduplication mode.
     pub(super) fn serialize<S: Serializer>(mode: &DedupeMode, out: S) -> Result<S::Ok, S::Error> {
         out.serialize_str(mode.word())
     }

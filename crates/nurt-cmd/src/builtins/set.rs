@@ -6,7 +6,7 @@
 // Responsibility:   The set command: assignment, listing, set /a and set /p.
 // Dependencies:     builtins, env, interp
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `set` command.
@@ -104,10 +104,12 @@ struct EnvironmentVariables<'a> {
 }
 
 impl ArithVariables for EnvironmentVariables<'_> {
+    /// Returns the value of the variable as text.
     fn get(&self, name: &str) -> Option<String> {
         self.environment.lookup(name, self.dynamic)
     }
 
+    /// Sets the variable to the number.
     fn set(&mut self, name: &str, value: i32) {
         self.environment.set(name, &value.to_string()).ok();
     }

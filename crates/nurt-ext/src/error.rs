@@ -6,7 +6,7 @@
 // Responsibility:   Construction of contract errors for the extension interface.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Construction of contract errors for the extension interface.
@@ -46,6 +46,7 @@ pub(crate) fn stage_failed(command: &str, message: impl std::fmt::Display) -> Er
 }
 
 impl From<ManifestError> for Error {
+    /// Converts a manifest problem into a catalog error.
     fn from(problem: ManifestError) -> Self {
         Error::new(ErrorCode::Catalog, problem.to_string())
             .with_detail("file", serde_json::Value::from(MANIFEST_FILE))

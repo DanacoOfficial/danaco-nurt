@@ -6,7 +6,7 @@
 // Responsibility:   Reading of a catalog directory: the index, its included parts, the front matter of its guides and the consistency of references.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of a catalog directory: the index, its included parts, the front
@@ -84,6 +84,7 @@ pub struct CatalogError {
 }
 
 impl CatalogError {
+    /// Creates the error of the kind with the line and the message.
     fn new(kind: CatalogErrorKind, line: Option<u64>, message: impl Into<String>) -> Self {
         Self {
             kind,
@@ -93,6 +94,7 @@ impl CatalogError {
         }
     }
 
+    /// Creates the error from the JSON error.
     fn from_json(error: &JsonError) -> Self {
         let kind = match error {
             JsonError::Io(_) => CatalogErrorKind::Unreadable,
@@ -104,6 +106,7 @@ impl CatalogError {
 }
 
 impl fmt::Display for CatalogError {
+    /// Writes the description of the value.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.file)?;
         if let Some(line) = self.line {
@@ -141,6 +144,7 @@ pub fn read_catalog(path: &Path, options: &ReadOptions) -> Result<LoadedCatalog,
     Ok(reader.finish())
 }
 
+/// Returns the directory of the catalog.
 fn catalog_dir(path: &Path) -> PathBuf {
     let names_index = path.file_name().is_some_and(|name| name == INDEX_FILE);
     match path.parent() {
@@ -160,6 +164,7 @@ pub(crate) struct Reader<'o> {
 }
 
 impl<'o> Reader<'o> {
+    /// Creates the reader of the root with the options.
     fn new(root: Root, options: &'o ReadOptions) -> Self {
         let catalog = Catalog {
             root: root.path().to_path_buf(),
@@ -176,6 +181,7 @@ impl<'o> Reader<'o> {
         }
     }
 
+    /// Finishes reading and returns the loaded catalog.
     fn finish(self) -> LoadedCatalog {
         LoadedCatalog {
             catalog: self.catalog,
@@ -183,6 +189,7 @@ impl<'o> Reader<'o> {
         }
     }
 
+    /// Reads the whole catalog.
     fn read(&mut self) -> Result<(), CatalogError> {
         let text = self.read_index()?;
         let members = json::parse_object(&text, self.options.limits.depth)
@@ -201,6 +208,7 @@ impl<'o> Reader<'o> {
         Ok(())
     }
 
+    /// Reads the text of the index file.
     fn read_index(&mut self) -> Result<String, CatalogError> {
         let path = self.root.resolve(INDEX_FILE).map_err(|error| match error {
             PathError::Missing => CatalogError::new(
@@ -250,6 +258,7 @@ impl<'o> Reader<'o> {
         self.diags.push(DiagnosticCode::EntryInvalid, at, message);
     }
 
+    /// Reads the header of the index.
     fn read_header(&mut self, text: &str, members: &RawObject<'_>) {
         let minor = members
             .get("format_minor")
@@ -285,6 +294,7 @@ impl<'o> Reader<'o> {
         }
     }
 
+    /// Reads the categories of the index.
     fn read_categories(&mut self, text: &str, items: &[&RawValue]) {
         let limit = self.options.limits.categories;
         for (index, raw) in items.iter().enumerate() {
@@ -335,6 +345,7 @@ impl<'o> Reader<'o> {
         self.check_parents();
     }
 
+    /// Checks the parents of the categories.
     fn check_parents(&mut self) {
         let parents: BTreeMap<String, Option<String>> = self
             .catalog
@@ -432,6 +443,7 @@ impl<'o> Reader<'o> {
         }
     }
 
+    /// Reads the parts listed in the index.
     fn read_parts(&mut self, index_text: &str, members: &RawObject<'_>) {
         let include_line = members
             .get("include")
@@ -468,6 +480,7 @@ impl<'o> Reader<'o> {
         }
     }
 
+    /// Reads a single part of the index.
     fn read_part(&mut self, part: &str, text: &str) {
         let members = match json::parse_object(text, self.options.limits.depth) {
             Ok(members) => members,
@@ -538,6 +551,7 @@ impl<'o> Reader<'o> {
         }
     }
 
+    /// Reads the standalone guides of the index.
     fn read_standalone_guides(&mut self, text: &str, members: &RawObject<'_>) {
         let Some(raw) = members.get("guides") else {
             return;
@@ -696,6 +710,7 @@ impl<'o> Reader<'o> {
         })
     }
 
+    /// Checks the front matter of the guide.
     fn check_front(&mut self, path: &str, name: &str, front: &FrontMatter) {
         if front.version.is_none() {
             self.diags.push(
@@ -717,6 +732,7 @@ impl<'o> Reader<'o> {
         }
     }
 
+    /// Checks the programs named by the guides.
     fn check_guide_programs(&mut self) {
         let mut findings = Vec::new();
         for (path, header) in &self.catalog.guide_headers {
@@ -760,6 +776,7 @@ impl<'o> Reader<'o> {
     }
 }
 
+/// Checks the format version of the index.
 fn read_format(members: &RawObject<'_>) -> Result<(), CatalogError> {
     let unsupported = |line| {
         CatalogError::new(
@@ -792,6 +809,7 @@ fn read_format(members: &RawObject<'_>) -> Result<(), CatalogError> {
     }
 }
 
+/// Returns the array under the key, or an error when it is missing.
 fn required_array<'a>(
     text: &'a str,
     members: &RawObject<'a>,
@@ -813,10 +831,12 @@ fn required_array<'a>(
     })
 }
 
+/// Parses the raw value into a value.
 fn parse_value(raw: &RawValue) -> Option<Value> {
     serde_json::from_str(raw.get()).ok()
 }
 
+/// Reads the parts that the index includes.
 fn read_includes(fields: &mut Fields<'_>) -> Vec<String> {
     let Some((items, path)) = fields.array("include", MAX_INCLUDES) else {
         return Vec::new();
@@ -842,6 +862,7 @@ fn read_includes(fields: &mut Fields<'_>) -> Vec<String> {
     includes
 }
 
+/// Reads the groups of synonyms.
 fn read_synonyms(fields: &mut Fields<'_>) -> Vec<Vec<String>> {
     let Some((groups, path)) = fields.array("synonyms", MAX_SYNONYM_GROUPS) else {
         return Vec::new();

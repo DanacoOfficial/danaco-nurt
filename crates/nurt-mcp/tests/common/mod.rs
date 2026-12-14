@@ -6,7 +6,7 @@
 // Responsibility:   Test support: a mock engine and a client on an in-memory stream.
 // Dependencies:     nurt_contracts, serde_json, tokio
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test support: a mock engine and a client on an in-memory stream.
@@ -31,7 +31,10 @@
 //! | `job-foreground:<id>` | starts and finishes the job `<id>` within the call |
 
 // Every test crate uses a different subset of these helpers.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 // Helpers abort the test on a broken expectation, as test code does.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -187,8 +190,11 @@ fn job_finished(id: &str, summary: Option<&str>) -> Event {
         signal: None,
         elapsed: ValueDuration::from_millis(1500),
         output_file: None,
-        changes: 0,
+        changes: 2,
         summary: summary.map(str::to_owned),
+        stdout_tail: vec!["build finished".to_owned()],
+        stderr_tail: vec!["error[E0432]: unresolved import".to_owned()],
+        op: Some(7),
     })
 }
 

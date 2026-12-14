@@ -6,7 +6,7 @@
 // Responsibility:   Get-ItemProperty, Get-ItemPropertyValue, Set-ItemProperty, New-ItemProperty and Remove-ItemProperty.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The item property cmdlets. The properties of a file system item are the
@@ -156,6 +156,7 @@ fn register_remove_itemproperty(registry: &mut CommandRegistry, platform: Platfo
     });
 }
 
+/// Returns the registry key path of the target.
 fn registry_key_path(target: &Target) -> String {
     crate::providers::registry_nurt_path(&crate::providers::PsPath {
         provider: ProviderKind::Registry,
@@ -179,6 +180,7 @@ fn registry_type(name: &str) -> Result<&'static str, RuntimeError> {
     })
 }
 
+/// Returns the text of the registry value.
 fn registry_value_text(cx: &mut dyn CmdletContext, value: &Value) -> String {
     match value {
         Value::Array(array) => array
@@ -218,6 +220,7 @@ fn registry_value_of(record: &serde_json::Value) -> Value {
     }
 }
 
+/// Returns the provider properties of the path.
 fn psprops(path: &str, key_path: &str, parent: &str) -> Vec<(String, Value)> {
     vec![
         (
@@ -239,6 +242,7 @@ fn psprops(path: &str, key_path: &str, parent: &str) -> Vec<(String, Value)> {
     ]
 }
 
+/// Returns the properties of the registry key.
 fn registry_properties(
     cx: &mut dyn CmdletContext,
     target: &Target,
@@ -278,6 +282,7 @@ fn registry_properties(
     Ok(custom_owned(properties))
 }
 
+/// Returns the name of the registry root of the drive.
 fn registry_root_name(drive: &str) -> &'static str {
     match drive.to_ascii_uppercase().as_str() {
         "HKLM" => "HKEY_LOCAL_MACHINE",
@@ -289,6 +294,7 @@ fn registry_root_name(drive: &str) -> &'static str {
     }
 }
 
+/// Builds the error for the property that is missing.
 fn property_missing(name: &str, path: &str) -> RuntimeError {
     RuntimeError::new(
         "System.Management.Automation.PSArgumentException",
@@ -298,6 +304,7 @@ fn property_missing(name: &str, path: &str) -> RuntimeError {
     .with_category(ErrorCategory::InvalidArgument)
 }
 
+/// Selects the properties of the object by the names.
 fn select_names(
     cx: &mut dyn CmdletContext,
     object: &Value,
@@ -326,6 +333,7 @@ fn select_names(
     Ok(custom_owned(chosen))
 }
 
+/// Implements the Get-ItemProperty cmdlet.
 fn get_property_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let names = args.texts(cx, "Name");
     for target in resolve_targets(cx, args, true, false)? {
@@ -362,6 +370,7 @@ fn get_property_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -
     Ok(())
 }
 
+/// Implements the Get-ItemPropertyValue cmdlet.
 fn get_property_value_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let names = args.texts(cx, "Name");
     for target in resolve_targets(cx, args, true, false)? {
@@ -408,10 +417,12 @@ fn get_property_value_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &A
     Ok(())
 }
 
+/// Returns whether the value is true.
 fn truthy(cx: &mut dyn CmdletContext, value: &Value) -> bool {
     cx.to_bool(value)
 }
 
+/// Returns the read-only and hidden flags of the attribute text.
 fn attribute_flags(text: &str) -> (Option<bool>, Option<bool>) {
     let lowered = text.to_ascii_lowercase();
     let readonly = if lowered.contains("readonly") {
@@ -427,6 +438,7 @@ fn attribute_flags(text: &str) -> (Option<bool>, Option<bool>) {
     (readonly, hidden)
 }
 
+/// Builds the program that changes the property of the file.
 fn file_property_program(
     cx: &mut dyn CmdletContext,
     path: &str,
@@ -472,6 +484,7 @@ fn file_property_program(
     }
 }
 
+/// Implements the Set-ItemProperty cmdlet.
 fn set_property_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let Some(name) = args.text(cx, "Name") else {
         return Ok(());
@@ -526,6 +539,7 @@ fn set_property_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -
     Ok(())
 }
 
+/// Returns the registry type that fits the value.
 fn infer_registry_type(value: &Value) -> &'static str {
     match value {
         Value::Int32(_)
@@ -546,6 +560,7 @@ fn infer_registry_type(value: &Value) -> &'static str {
     }
 }
 
+/// Implements the New-ItemProperty cmdlet.
 fn new_property_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let Some(name) = args.text(cx, "Name") else {
         return Ok(());
@@ -591,6 +606,7 @@ fn new_property_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -
     Ok(())
 }
 
+/// Implements the Remove-ItemProperty cmdlet.
 fn remove_property_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let names = args.texts(cx, "Name");
     for target in resolve_targets(cx, args, false, false)? {

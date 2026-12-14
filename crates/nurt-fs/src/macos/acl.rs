@@ -6,7 +6,7 @@
 // Responsibility:   Text form of macOS ACLs stored in `ExtendedMeta::acl`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text form of macOS ACLs stored in `ExtendedMeta::acl`.
@@ -45,6 +45,7 @@ pub enum AclTextError {
 }
 
 impl fmt::Display for AclTextError {
+    /// Formats the error that reports an invalid access control list.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotUtf8 => f.write_str("acl text is not valid utf-8"),
@@ -74,6 +75,7 @@ impl std::error::Error for AclTextError {}
 /// let text = b"!#acl 1\ngroup:ABCDEFAB-CDEF-ABCD-EFAB-CDEF0000000C:everyone:12:deny:delete\n";
 /// assert_eq!(acl_from_system_text(text).as_deref(), Some(&text[..]));
 /// ```
+/// The example shows the use of `acl_from_system_text`.
 #[must_use]
 pub fn acl_from_system_text(text: &[u8]) -> Option<Vec<u8>> {
     let end = text
@@ -105,6 +107,7 @@ pub fn acl_from_system_text(text: &[u8]) -> Option<Vec<u8>> {
 /// assert!(acl_text_for_system(text).is_ok());
 /// assert_eq!(acl_text_for_system(b"user::"), Err(AclTextError::MissingHeader));
 /// ```
+/// The example shows the use of `acl_text_for_system`.
 pub fn acl_text_for_system(stored: &[u8]) -> Result<CString, AclTextError> {
     let text = std::str::from_utf8(stored).map_err(|_| AclTextError::NotUtf8)?;
     if stored.contains(&0) {
@@ -122,6 +125,7 @@ pub fn acl_text_for_system(stored: &[u8]) -> Result<CString, AclTextError> {
     CString::new(stored).map_err(|_| AclTextError::InteriorNul)
 }
 
+/// Returns whether the line is an entry of the access control list.
 fn is_entry(line: &str) -> bool {
     let fields: Vec<&str> = line.split(':').collect();
     let tagged = matches!(fields.first(), Some(&("user" | "group")));
@@ -143,6 +147,7 @@ mod tests {
 group:ABCDEFAB-CDEF-ABCD-EFAB-CDEF0000000C:everyone:12:deny:delete\n\
 user:FFFFEEEE-DDDD-CCCC-BBBB-AAAA000001F5:user:501:allow:read,write,file_inherit,directory_inherit\n";
 
+    /// Covers the case: stores system text without terminating nul.
     #[test]
     fn stores_system_text_without_terminating_nul() {
         let mut system = GOLDEN.to_vec();
@@ -150,6 +155,7 @@ user:FFFFEEEE-DDDD-CCCC-BBBB-AAAA000001F5:user:501:allow:read,write,file_inherit
         assert_eq!(acl_from_system_text(&system).as_deref(), Some(GOLDEN));
     }
 
+    /// Covers the case: stores acl without entries as absent.
     #[test]
     fn stores_acl_without_entries_as_absent() {
         assert_eq!(acl_from_system_text(b"!#acl 1\n"), None);
@@ -158,6 +164,7 @@ user:FFFFEEEE-DDDD-CCCC-BBBB-AAAA000001F5:user:501:allow:read,write,file_inherit
         assert_eq!(acl_from_system_text(b"\0\0"), None);
     }
 
+    /// Covers the case: decodes golden text into nul terminated text.
     #[test]
     fn decodes_golden_text_into_nul_terminated_text() {
         let text = acl_text_for_system(GOLDEN).unwrap();
@@ -165,6 +172,7 @@ user:FFFFEEEE-DDDD-CCCC-BBBB-AAAA000001F5:user:501:allow:read,write,file_inherit
         assert_eq!(text.as_bytes_with_nul().last(), Some(&0));
     }
 
+    /// Covers the case: round trips golden text through storage.
     #[test]
     fn round_trips_golden_text_through_storage() {
         let stored = acl_from_system_text(GOLDEN).unwrap();
@@ -175,12 +183,14 @@ user:FFFFEEEE-DDDD-CCCC-BBBB-AAAA000001F5:user:501:allow:read,write,file_inherit
         );
     }
 
+    /// Covers the case: accepts entry without resolvable name.
     #[test]
     fn accepts_entry_without_resolvable_name() {
         let text = b"!#acl 1\nuser:FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000BB8::3000:allow:read\n";
         assert!(acl_text_for_system(text).is_ok());
     }
 
+    /// Covers the case: rejects text without header.
     #[test]
     fn rejects_text_without_header() {
         assert_eq!(
@@ -189,6 +199,7 @@ user:FFFFEEEE-DDDD-CCCC-BBBB-AAAA000001F5:user:501:allow:read,write,file_inherit
         );
     }
 
+    /// Covers the case: rejects malformed entry with its line number.
     #[test]
     fn rejects_malformed_entry_with_its_line_number() {
         let text = b"!#acl 1\ngroup:A:everyone:12:deny:delete\nother:A:b:1:allow:read\n";
@@ -208,6 +219,7 @@ user:FFFFEEEE-DDDD-CCCC-BBBB-AAAA000001F5:user:501:allow:read,write,file_inherit
         );
     }
 
+    /// Covers the case: rejects invalid utf8 and nul bytes.
     #[test]
     fn rejects_invalid_utf8_and_nul_bytes() {
         assert_eq!(
@@ -220,6 +232,7 @@ user:FFFFEEEE-DDDD-CCCC-BBBB-AAAA000001F5:user:501:allow:read,write,file_inherit
         );
     }
 
+    /// Covers the case: describes errors in lower case without period.
     #[test]
     fn describes_errors_in_lower_case_without_period() {
         let errors = [

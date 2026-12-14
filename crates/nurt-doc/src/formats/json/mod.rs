@@ -6,7 +6,7 @@
 // Responsibility:   JSON and JSONC documents.
 // Dependencies:     editor, handle, indexmap, layout, nurt_contracts, syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! JSON and JSONC documents.
@@ -73,6 +73,7 @@ use syntax::{NodeId, NodeKind, Span, Tree};
 /// let ids: Vec<String> = json::formats().iter().map(|format| format.id().to_string()).collect();
 /// assert_eq!(ids, ["json", "jsonc"]);
 /// ```
+/// The example shows the use of `formats`.
 #[must_use]
 pub fn formats() -> Vec<Box<dyn DocFormat>> {
     vec![
@@ -115,6 +116,7 @@ impl Dialect {
     ///
     /// assert_eq!(Dialect::Jsonc.format_id(), DocFormatId::JSONC);
     /// ```
+    /// The example shows the use of `format_id`.
     #[must_use]
     pub const fn format_id(self) -> DocFormatId {
         match self {
@@ -139,6 +141,7 @@ impl Dialect {
     /// assert_eq!(Dialect::detect(Path::new(".vscode/settings.json")), Some(Dialect::Jsonc));
     /// assert_eq!(Dialect::detect(Path::new("config.json5")), None);
     /// ```
+    /// The example shows the use of `detect`.
     #[must_use]
     pub fn detect(path: &Path) -> Option<Self> {
         let extension = path.extension()?.to_str()?;
@@ -223,6 +226,7 @@ impl JsonDocument {
     /// assert!(JsonDocument::parse("{\"a\": 1, // note\n}", Dialect::Json).is_err());
     /// assert!(JsonDocument::parse("{\"a\": 1, // note\n}", Dialect::Jsonc).is_ok());
     /// ```
+    /// The example shows the use of `parse`.
     pub fn parse(text: impl Into<String>, dialect: Dialect) -> Result<Self, Error> {
         let text = text.into();
         let tree =
@@ -279,6 +283,7 @@ impl JsonDocument {
         self.value_of(self.tree.root)
     }
 
+    /// Returns the value of the node.
     fn value_of(&self, id: NodeId) -> Value {
         let node = &self.tree.node(id);
         match &node.kind {
@@ -501,6 +506,7 @@ impl JsonDocument {
         Ok(Target::Node { id, duplicate })
     }
 
+    /// Steps from the node along the segment of the key.
     fn step(&self, id: NodeId, segment: &KeySegment, key: &KeyPath) -> Result<Step, Error> {
         let node = &self.tree.node(id);
         match (&node.kind, segment) {
@@ -558,6 +564,7 @@ impl JsonDocument {
     }
 }
 
+/// Returns the step for the element of the entries.
 fn element_step(step: Option<usize>, entries: &[syntax::Entry]) -> Step {
     step.map_or(Step::Missing, |index| Step::Child {
         id: syntax::entry_at(entries, index).value,
@@ -581,6 +588,7 @@ fn index_step(len: usize, index: i64, key: &KeyPath) -> Result<Option<usize>, Er
     }
 }
 
+/// Builds the error of a key that cannot be created.
 fn cannot_create(key: &KeyPath) -> Error {
     key_conflict(
         key,

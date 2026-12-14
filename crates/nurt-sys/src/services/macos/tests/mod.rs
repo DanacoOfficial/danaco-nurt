@@ -6,7 +6,7 @@
 // Responsibility:   Daemon started by a calendar interval, defined in XML.
 // Dependencies:     nurt_contracts, plist
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::collections::{HashMap, VecDeque};
@@ -29,7 +29,7 @@ macro_rules! fixture {
     ($name:literal) => {
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../tests/d7/u07/",
+            "/../../tests/system/launchctl/",
             $name
         ))
     };

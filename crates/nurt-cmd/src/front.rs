@@ -6,7 +6,7 @@
 // Responsibility:   Command line of the cmd interpreter: switches, /C, /K and the interactive session.
 // Dependencies:     nurt-interp-host
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The command line of the `cmd` interpreter.
@@ -253,6 +253,7 @@ fn interactive(interpreter: &mut Interpreter) -> i32 {
 mod tests {
     use super::*;
 
+    /// Covers the case: switches are read up to c.
     #[test]
     fn switches_are_read_up_to_c() {
         let options = parse_options("/Q /V:ON /c echo hi /x");
@@ -261,6 +262,7 @@ mod tests {
         assert!(!options.keep);
     }
 
+    /// Covers the case: k keeps the session and glued switches are read.
     #[test]
     fn k_keeps_the_session_and_glued_switches_are_read() {
         let options = parse_options("/E:OFF/K\"dir\"");
@@ -268,6 +270,7 @@ mod tests {
         assert_eq!(options.run.as_deref(), Some("\"dir\""));
     }
 
+    /// Covers the case: no switch means an interactive session.
     #[test]
     fn no_switch_means_an_interactive_session() {
         assert_eq!(parse_options("   "), Options::default());

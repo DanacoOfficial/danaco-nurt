@@ -6,7 +6,7 @@
 // Responsibility:   The `code.hover` stage.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.hover` stage.
@@ -72,6 +72,7 @@ impl CodeHover {
         Self { semantic }
     }
 
+    /// Builds the records of the hover information for the arguments.
     fn records(&self, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Record>> {
         let files = Files::new(ctx);
         let source = Source::from_args(args)?;
@@ -118,6 +119,7 @@ impl CodeHover {
     }
 }
 
+/// Builds the record of the hover information of the target.
 fn hover_record(
     target: &Target,
     source: SymbolSource,
@@ -144,6 +146,7 @@ fn hover_record(
 /// assert_eq!(first_sentence("Base shape.  Second   sentence."), "Base shape.");
 /// assert_eq!(first_sentence("No end"), "No end");
 /// ```
+/// The example shows the use of `first_sentence`.
 #[must_use]
 pub fn first_sentence(text: &str) -> String {
     let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -174,6 +177,7 @@ pub fn first_sentence(text: &str) -> String {
 /// let block = "def area(\n    shape,\n    scale,\n) -> int";
 /// assert_eq!(flat_signature(block), "def area(shape, scale) -> int");
 /// ```
+/// The example shows the use of `flat_signature`.
 #[must_use]
 pub fn flat_signature(block: &str) -> String {
     let mut flat = String::new();
@@ -210,6 +214,7 @@ pub fn flat_signature(block: &str) -> String {
 /// assert_eq!(signature, "def area(shape)");
 /// assert_eq!(documentation, "Compute the area.");
 /// ```
+/// The example shows the use of `shorten_hover`.
 #[must_use]
 pub fn shorten_hover(text: &str) -> (String, String) {
     let block = CODE_BLOCK
@@ -317,6 +322,7 @@ fn local_documentation(file: &FileText, info: &SymbolInfo) -> String {
 }
 
 impl StageImpl for CodeHover {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -325,12 +331,14 @@ impl StageImpl for CodeHover {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CodeHover {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -346,6 +354,7 @@ impl ReadStage for CodeHover {
 mod tests {
     use super::*;
 
+    /// Covers the case: comment lines are recognized in common styles.
     #[test]
     fn comment_lines_are_recognized_in_common_styles() {
         for line in [
@@ -363,6 +372,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: attributes and directives are not comments.
     #[test]
     fn attributes_and_directives_are_not_comments() {
         for line in [

@@ -6,7 +6,7 @@
 // Responsibility:   Executable files in `PATH`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Executable files in `PATH`.
@@ -50,6 +50,7 @@ impl PathSource {
 }
 
 impl Default for PathSource {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
@@ -77,18 +78,22 @@ pub struct Resolution {
 }
 
 impl ProgramSource for PathSource {
+    /// Returns the identifier of the source.
     fn id(&self) -> &SourceId {
         &self.id
     }
 
+    /// Returns the kind of the source.
     fn kind(&self) -> SourceKind {
         SourceKind::Path
     }
 
+    /// Reports whether the source is available in the environment.
     fn detect(&self, _env: &HostEnv) -> bool {
         true
     }
 
+    /// Returns the fingerprint of the data of the source.
     fn fingerprint(&self, env: &HostEnv) -> Result<Fingerprint, SourceError> {
         let list = env
             .var("PATH")
@@ -103,6 +108,7 @@ impl ProgramSource for PathSource {
         Ok(builder.finish())
     }
 
+    /// Loads the data of the source before the deadline.
     fn load(&self, env: &HostEnv, deadline: &Deadline<'_>) -> Result<SourceData, SourceError> {
         let hits = scan(env, deadline, &self.id)?;
         Ok(SourceData {
@@ -170,6 +176,7 @@ fn executable_name(env: &HostEnv, file_name: &str, host: &Path) -> Option<String
     Some(name)
 }
 
+/// Reports whether the file is executable.
 #[cfg(unix)]
 fn is_executable(meta: &std::fs::Metadata) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -177,6 +184,7 @@ fn is_executable(meta: &std::fs::Metadata) -> bool {
     meta.permissions().mode() & ANY_EXECUTE != 0
 }
 
+/// Treats every file as executable.
 #[cfg(not(unix))]
 fn is_executable(_meta: &std::fs::Metadata) -> bool {
     true
@@ -329,6 +337,7 @@ fn candidate_names(env: &HostEnv, name: &str) -> Vec<String> {
         .collect()
 }
 
+/// Reports whether the host path can be run.
 fn is_runnable(env: &HostEnv, host: &Path) -> bool {
     let target = resolve_links(env, host).unwrap_or_else(|| host.to_path_buf());
     let Ok(meta) = std::fs::metadata(env.sys_path(&target)) else {
@@ -364,6 +373,7 @@ mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
 
+    /// Creates an executable file for the tests.
     fn executable(root: &Path, host: &str) {
         let file = root.join(host.trim_start_matches('/'));
         if let Some(parent) = file.parent() {
@@ -373,6 +383,7 @@ mod tests {
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap_or_default();
     }
 
+    /// Covers the case: scan skips files without execute bit.
     #[test]
     fn scan_skips_files_without_execute_bit() {
         let dir = tempfile::tempdir().unwrap_or_else(|error| panic!("{error}"));
@@ -386,6 +397,7 @@ mod tests {
         assert_eq!(names, vec!["a"]);
     }
 
+    /// Covers the case: links to one program all name the real file.
     #[test]
     fn links_to_one_program_all_name_the_real_file() {
         let dir = tempfile::tempdir().unwrap_or_else(|error| panic!("{error}"));
@@ -411,6 +423,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: alias of a link names only targets in path.
     #[test]
     fn alias_of_a_link_names_only_targets_in_path() {
         let dir = tempfile::tempdir().unwrap_or_else(|error| panic!("{error}"));
@@ -427,6 +440,7 @@ mod tests {
         assert_eq!(outside.alias_of, None);
     }
 
+    /// Covers the case: scan orders files of one name by pathext.
     #[test]
     fn scan_orders_files_of_one_name_by_pathext() {
         let dir = tempfile::tempdir().unwrap_or_else(|error| panic!("{error}"));
@@ -453,6 +467,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: windows candidates use pathext.
     #[test]
     fn windows_candidates_use_pathext() {
         let env = HostEnv::new(Os::Windows).with_var("PATHEXT", ".EXE;.CMD");

@@ -6,7 +6,7 @@
 // Responsibility:   Text forms of sizes, durations, instants and ranges.
 // Dependencies:     jiff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text forms of sizes, durations, instants and ranges.
@@ -115,6 +115,7 @@ const RANGE_FORMAT: &str = "expected an integer or a range such as 1..5, 40.. or
 /// assert!(parse_size("10").is_err());
 /// # Ok::<(), nurt_contracts::value::ValueError>(())
 /// ```
+/// The example shows the use of `parse_size`.
 pub fn parse_size(text: &str) -> Result<Size, ValueError> {
     let invalid = |reason: &str| ValueError::new("size", text, reason);
     let split = text
@@ -159,6 +160,7 @@ pub fn parse_size(text: &str) -> Result<Size, ValueError> {
 /// assert_eq!(format_size(Size::from_bytes(3_000)), "3kb");
 /// assert_eq!(format_size(Size::from_bytes(1_200)), "1200b");
 /// ```
+/// The example shows the use of `format_size`.
 #[must_use]
 pub fn format_size(size: Size) -> String {
     let bytes = size.bytes();
@@ -185,6 +187,7 @@ pub fn format_size(size: Size) -> String {
 /// assert_eq!(display_size(Size::from_bytes(42_189)), "41.2kib");
 /// assert_eq!(display_size(Size::from_bytes(8_192)), "8.0kib");
 /// ```
+/// The example shows the use of `display_size`.
 #[must_use]
 pub fn display_size(size: Size) -> String {
     let bytes = u128::from(size.bytes());
@@ -225,6 +228,7 @@ pub fn display_size(size: Size) -> String {
 /// assert!(parse_duration("1h1h").is_err());
 /// # Ok::<(), nurt_contracts::value::ValueError>(())
 /// ```
+/// The example shows the use of `parse_duration`.
 pub fn parse_duration(text: &str) -> Result<Duration, ValueError> {
     let invalid = |reason: &str| ValueError::new("duration", text, reason);
     let (negative, mut rest) = match text.strip_prefix('-') {
@@ -291,6 +295,7 @@ fn split_duration_part(text: &str) -> Option<(u128, &str, &str)> {
 /// assert_eq!(format_duration(Duration::from_millis(-1_250)), "-1s250ms");
 /// assert_eq!(format_duration(Duration::ZERO), "0s");
 /// ```
+/// The example shows the use of `format_duration`.
 #[must_use]
 pub fn format_duration(duration: Duration) -> String {
     let millis = duration.as_millis();
@@ -328,6 +333,7 @@ pub fn format_duration(duration: Duration) -> String {
 /// assert_eq!(display_duration(Duration::from_millis(1_240)), "1.2s");
 /// assert_eq!(display_duration(Duration::from_millis(5_412_000)), "1h30m");
 /// ```
+/// The example shows the use of `display_duration`.
 #[must_use]
 pub fn display_duration(duration: Duration) -> String {
     let millis = duration.as_millis();
@@ -392,6 +398,7 @@ pub fn display_duration(duration: Duration) -> String {
 /// );
 /// # Ok::<(), nurt_contracts::value::ValueError>(())
 /// ```
+/// The example shows the use of `parse_instant`.
 pub fn parse_instant(text: &str, tz: &TimeZone) -> Result<Instant, ValueError> {
     if let Ok(instant) = text.parse::<Instant>() {
         return Ok(instant);
@@ -399,6 +406,7 @@ pub fn parse_instant(text: &str, tz: &TimeZone) -> Result<Instant, ValueError> {
     parse_local_instant(text, tz).ok_or_else(|| ValueError::new("instant", text, INSTANT_FORMAT))
 }
 
+/// Parses the date and time without an offset in the time zone.
 fn parse_local_instant(text: &str, tz: &TimeZone) -> Option<Instant> {
     let time_part = text.get(DATE_LENGTH..)?;
     if time_part.contains(['+', '-', 'Z', 'z']) {
@@ -429,6 +437,7 @@ fn parse_local_instant(text: &str, tz: &TimeZone) -> Option<Instant> {
 /// assert_eq!(display_instant(instant), "2026-11-21T10:00:00Z");
 /// # Ok::<(), nurt_contracts::value::ValueError>(())
 /// ```
+/// The example shows the use of `display_instant`.
 #[must_use]
 pub fn display_instant(instant: Instant) -> String {
     let nanos = instant.as_unix_nanos();
@@ -456,6 +465,7 @@ pub fn display_instant(instant: Instant) -> String {
 /// assert!(parse_range("5..1").is_err());
 /// # Ok::<(), nurt_contracts::value::ValueError>(())
 /// ```
+/// The example shows the use of `parse_range`.
 pub fn parse_range(text: &str) -> Result<Range, ValueError> {
     let invalid = || ValueError::new("range", text, RANGE_FORMAT);
     let bound = |part: &str| -> Result<Option<i64>, ValueError> {

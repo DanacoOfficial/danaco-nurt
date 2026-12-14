@@ -6,7 +6,7 @@
 // Responsibility:   History of the lines of a session and the expansion of history references.
 // Dependencies:     scan
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! History of the lines of a session and the expansion of history references.
@@ -158,6 +158,7 @@ impl History {
         Ok(changed.then_some(result))
     }
 
+    /// Replaces the text of the last command by the quick substitution.
     fn quick_substitution(&self, rest: &str) -> Result<String, String> {
         let last = self
             .last()
@@ -246,6 +247,7 @@ impl History {
         Some((found, used))
     }
 
+    /// Finds the newest entry that starts with the prefix.
     fn find_prefix(&self, prefix: &str) -> Option<&str> {
         self.entries
             .iter()
@@ -254,6 +256,7 @@ impl History {
             .map(String::as_str)
     }
 
+    /// Finds the newest entry that contains the text.
     fn find_containing(&self, text: &str) -> Option<&str> {
         self.entries
             .iter()
@@ -298,6 +301,7 @@ fn word_designator(rest: &str) -> (Option<Words>, usize) {
     }
 }
 
+/// Parses the range of the words.
 fn parse_range(spec: &str) -> Option<Words> {
     match spec.split_once('-') {
         None => spec.parse().ok().map(|n| Words::Range(n, Some(n))),

@@ -6,7 +6,7 @@
 // Responsibility:   Select-String on lines of the pipeline and on files.
 // Dependencies:     nurt_ps_runtime, fancy_regex, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Select-String`.
@@ -68,6 +68,7 @@ struct Inputs {
     found: bool,
 }
 
+/// Collects the input of the Select-String cmdlet.
 fn collect(state: &mut Inputs, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let Some(value) = crate::support::current_input(cx, args) else {
         return Ok(());
@@ -95,6 +96,7 @@ fn collect(state: &mut Inputs, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     Ok(())
 }
 
+/// Compiles the pattern to a regular expression.
 fn compile(pattern: &str, simple: bool, case_sensitive: bool) -> Result<Regex, RuntimeError> {
     let source = if simple {
         regex::escape(pattern)
@@ -114,6 +116,7 @@ fn compile(pattern: &str, simple: bool, case_sensitive: bool) -> Result<Regex, R
     })
 }
 
+/// Returns the spans of the matches in the line.
 fn spans_of(regex: &Regex, line: &str, all: bool) -> Vec<MatchSpan> {
     let mut spans = Vec::new();
     let mut position = 0usize;
@@ -163,6 +166,7 @@ struct Options {
     after: usize,
 }
 
+/// Returns the numbers of the lines before and after the match.
 fn context_of(cx: &mut dyn CmdletContext, args: &Args) -> (usize, usize) {
     let numbers: Vec<usize> = args
         .items("Context")
@@ -178,6 +182,7 @@ fn context_of(cx: &mut dyn CmdletContext, args: &Args) -> (usize, usize) {
     }
 }
 
+/// Writes the match to the output.
 fn emit_match(
     state: &mut Inputs,
     cx: &mut dyn CmdletContext,
@@ -199,6 +204,7 @@ fn emit_match(
     clippy::too_many_arguments,
     reason = "the call passes every part of the request as its own argument"
 )]
+/// Scans the lines for the matches.
 fn scan_lines(
     state: &mut Inputs,
     cx: &mut dyn CmdletContext,
@@ -254,6 +260,7 @@ fn scan_lines(
     Ok(())
 }
 
+/// Returns the list of the texts of the JSON array.
 fn string_list(value: &serde_json::Value) -> Vec<String> {
     match value.as_array() {
         Some(items) => items
@@ -264,6 +271,7 @@ fn string_list(value: &serde_json::Value) -> Vec<String> {
     }
 }
 
+/// Scans the input with the engine.
 fn scan_with_engine(
     state: &mut Inputs,
     cx: &mut dyn CmdletContext,
@@ -363,6 +371,7 @@ fn scan_with_engine(
     Ok(())
 }
 
+/// Finishes the Select-String cmdlet.
 fn finish(state: &mut Inputs, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let patterns = args.texts(cx, "Pattern");
     let simple = args.flag("SimpleMatch");

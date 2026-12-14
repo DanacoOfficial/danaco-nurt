@@ -7,7 +7,7 @@
 # Responsibility:   Draws the letters of the name Danaco Nurt on a construction grid from straight stems and circular arcs of one stroke width.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Draw the letters of the name "Danaco Nurt" on a construction grid.
 
@@ -45,6 +45,7 @@ WORD_SPACE = 0.95
 
 
 def fmt(value):
+    """Formats the number with at most two decimals."""
     text = f"{value:.2f}".rstrip("0").rstrip(".")
     return "0" if text in ("-0", "") else text
 
@@ -56,6 +57,7 @@ class Pen:
         self.ox, self.k, self.turn, self.parts = ox, k, turn, []
 
     def point(self, x, y):
+        """Adds the point to the path and applies the turn."""
         if self.turn is not None:
             x, y = self.turn[0] - x, self.turn[1] - y
         return f"{fmt((x + self.ox) * self.k)} {fmt(y * self.k)}"
@@ -85,6 +87,7 @@ class Pen:
 
 
 def ring(pen, cx, cy, rx, ry, s):
+    """Draws the ring with the stroke."""
     pen.M(cx - rx, cy)
     pen.A(rx, ry, 1, 1, cx + rx, cy)
     pen.A(rx, ry, 1, 1, cx - rx, cy)
@@ -105,11 +108,13 @@ def draw_o(pen, s):
 
 
 def draw_a(pen, s):
+    """Draws the letter a."""
     ring(pen, X / 2, -X / 2, X / 2, X / 2 + OVERSHOOT, s)
     pen.rect(X - s, -X, X, 0)
 
 
 def draw_c(pen, s):
+    """Draws the letter c."""
     rx, ry = X / 2, X / 2 + OVERSHOOT
     cx, cy = rx, -X / 2
     ix, iy = rx - s, ry - s
@@ -124,11 +129,13 @@ def draw_c(pen, s):
 
 
 def extent_c():
+    """Returns the extent of the letter c."""
     rx = X / 2
     return 0.0, rx + min(0.55 * rx, 0.8 * (rx - 1.0))
 
 
 def draw_n(pen, s):
+    """Draws the letter n."""
     w = width_n()
     ro = w / 2
     ri = ro - s
@@ -143,6 +150,7 @@ def draw_n(pen, s):
 
 
 def draw_r(pen, s):
+    """Draws the letter r."""
     ro = width_n() / 2
     ri = ro - s
     cy = -(X + OVERSHOOT) + ro
@@ -156,11 +164,13 @@ def draw_r(pen, s):
 
 
 def extent_r(s):
+    """Returns the extent of the letter r."""
     ro = width_n() / 2
     return 0.0, ro + 0.72 * (ro - s)
 
 
 def draw_D(pen, s):
+    """Draws the capital letter D."""
     flat, rd = 1.5, C / 2
     ri = rd - s
     pen.M(0, -C)
@@ -184,6 +194,7 @@ def width_N():
 
 
 def draw_N(pen, s):
+    """Draws the capital letter N."""
     w = width_N()
     thick = 0.92 * s
     hw = thick
@@ -200,6 +211,7 @@ def draw_N(pen, s):
 
 
 def draw_t(pen, s):
+    """Draws the letter t."""
     top = 1.30 * X
     rt = 0.40 * X
     ri = rt - s
@@ -220,6 +232,7 @@ T_LEFT, T_RIGHT = 0.28 * X, 0.42 * X
 
 
 def extent_t(s):
+    """Returns the extent of the letter t."""
     rt = 0.40 * X
     ri = rt - s
     return -T_LEFT, max(rt + 0.85 * ri, s + T_RIGHT)
@@ -252,6 +265,7 @@ def glyph(name, s):
 
 
 def draw_glyph(name, pen, s):
+    """Draws the glyph of the name."""
     if name == "u":
         draw_n(pen, s)
     else:
@@ -289,6 +303,7 @@ def words(left_color, right_color, weights=(0.85, 1.35), cap_height=34.0):
 
 
 def main(argv):
+    """Draws the letters for the arguments of the command line."""
     parser = argparse.ArgumentParser(description="Draw the letters of the name Danaco Nurt.")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--board", type=Path)
@@ -308,6 +323,7 @@ def main(argv):
 
 
 def board():
+    """Builds the board that compares the weights of the letters."""
     specs = [
         ("two weights 0.85 / 1.35", (0.85, 1.35)),
         ("two weights 0.75 / 1.45", (0.75, 1.45)),

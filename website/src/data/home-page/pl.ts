@@ -6,7 +6,7 @@
 // Responsibility:   Content of the home page in Polish, a translation of the English content with the same structure.
 // Dependencies:     website.src.data.home-page.types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { HomeContent } from './types';
@@ -15,7 +15,7 @@ export const homePl: HomeContent = {
   hero: {
     eyebrow: 'Powłoka poleceń i język',
     title: 'Każdą zmianę można cofnąć.',
-    lead: 'Danaco Nurt to powłoka poleceń i język skryptowy dla systemów Linux, Windows i macOS. Udostępnia 229 poleceń do operacji na plikach, tekście, danych strukturalnych, kodzie źródłowym, repozytoriach Git, procesach i konfiguracji systemu. Każdy program jest walidowany przed wykonaniem, a każda zmiana w systemie plików jest rejestrowana w dzienniku i może zostać wycofana.',
+    lead: 'Danaco Nurt to powłoka poleceń i język skryptowy dla systemów Linux, Windows i macOS. Udostępnia 230 poleceń do operacji na plikach, tekście, danych strukturalnych, kodzie źródłowym, repozytoriach Git, procesach i konfiguracji systemu. Każdy program jest walidowany przed wykonaniem, a każda zmiana w systemie plików jest rejestrowana w dzienniku i może zostać wycofana.',
     note: 'Dla administratorów, programistów i agentów AI: w terminalu, przez Model Context Protocol i jako biblioteka.',
     sceneLabel: 'Znak Danaco Nurt ze szczotkowanego srebra i złota: szewron wstecz i szewron naprzód',
     sceneCaption: 'Wstecz i naprzód: zmiana i jej cofnięcie',
@@ -99,7 +99,7 @@ export const homePl: HomeContent = {
     cards: [
       { icon: 'rocket', title: 'Przewodnik', text: 'Instalacja, pierwsze kroki, język, wiersz poleceń, raport zmian, dziennik i konfiguracja.', path: '/docs/guide/' },
       { icon: 'book-open', title: 'Książka kucharska', text: 'Gotowe programy do typowych zadań, od edycji wielu plików po administrację.', path: '/docs/cookbook/' },
-      { icon: 'terminal', title: 'Polecenia', text: 'Osobna strona dla każdego z 229 poleceń: parametry, wartości domyślne i przykłady.', path: '/docs/commands/' },
+      { icon: 'terminal', title: 'Polecenia', text: 'Osobna strona dla każdego z 230 poleceń: parametry, wartości domyślne i przykłady.', path: '/docs/commands/' },
       { icon: 'library', title: 'Specyfikacja', text: 'Język, drzewo składni, katalog, raport, dziennik, błędy i konfiguracja.', path: '/docs/specification/' },
     ],
   },

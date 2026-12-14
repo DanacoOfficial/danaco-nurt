@@ -6,12 +6,12 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-crashfs/Cargo.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-05
+# Version:          0.1.10, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
 name = "nurt-crashfs"
-description = "Crash and fault injection harness of the Danaco Nurt journal."
+description = "Crash and fault injection harness of the Danaco Nurt log."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -41,27 +41,27 @@ toml = { workspace = true }
 
 [[test]]
 name = "crash"
-path = "../../tests/d2/crash/main.rs"
+path = "../../tests/log/crash/main.rs"
 
 [[test]]
 name = "retention"
-path = "../../tests/d2/retention/main.rs"
+path = "../../tests/log/retention/main.rs"
 
 [[test]]
 name = "coverage"
-path = "../../tests/d2/coverage/main.rs"
+path = "../../tests/log/coverage/main.rs"
 
 [[test]]
 name = "property"
-path = "../../tests/d2/property/main.rs"
+path = "../../tests/log/property/main.rs"
 
 [[test]]
 name = "perf"
-path = "../../tests/d2/perf/main.rs"
+path = "../../tests/log/perf/main.rs"
 
 [[test]]
 name = "volumes"
-path = "../../tests/d2/volumes/main.rs"
+path = "../../tests/log/volumes/main.rs"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

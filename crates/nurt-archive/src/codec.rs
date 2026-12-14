@@ -6,7 +6,7 @@
 // Responsibility:   Streaming compression codecs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Streaming compression codecs.
@@ -112,6 +112,7 @@ impl Algorithm {
         }
     }
 
+    /// Returns the signature bytes of the algorithm.
     fn signature(self) -> &'static [u8] {
         match self {
             Self::Gzip => GZIP_SIGNATURE,
@@ -139,6 +140,7 @@ pub fn detect(prefix: &[u8]) -> Option<Algorithm> {
     })
 }
 
+/// Reports whether the prefix is a bzip2 header.
 fn is_bzip2(prefix: &[u8]) -> bool {
     prefix.starts_with(BZIP2_SIGNATURE)
         && matches!(prefix.get(3), Some(b'1'..=b'9'))
@@ -199,6 +201,7 @@ impl<W: Write> Encoder<W> {
 }
 
 impl<W: Write> Write for Encoder<W> {
+    /// Writes the bytes to the encoder of the algorithm.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         match &mut self.kind {
             EncoderKind::Gzip(encoder) => encoder.write(buf),
@@ -209,6 +212,7 @@ impl<W: Write> Write for Encoder<W> {
         }
     }
 
+    /// Flushes the encoder of the algorithm.
     fn flush(&mut self) -> io::Result<()> {
         match &mut self.kind {
             EncoderKind::Gzip(encoder) => encoder.flush(),
@@ -308,6 +312,7 @@ struct Lz4Tracker {
 }
 
 impl Lz4Tracker {
+    /// Creates the tracker that starts at the frame signature.
     fn new() -> Self {
         Self {
             phase: Lz4Phase::Signature,
@@ -317,6 +322,7 @@ impl Lz4Tracker {
         }
     }
 
+    /// Reports whether the tracker is at the boundary between frames.
     fn at_frame_boundary(&self) -> bool {
         match self.phase {
             Lz4Phase::Signature => self.filled == 0,
@@ -325,6 +331,7 @@ impl Lz4Tracker {
         }
     }
 
+    /// Feeds the bytes into the tracker to follow the structure of the frames.
     fn feed(&mut self, mut data: &[u8]) {
         while !data.is_empty() {
             match self.phase {
@@ -357,6 +364,7 @@ impl Lz4Tracker {
         }
     }
 
+    /// Skips the remaining bytes and continues with the next phase.
     fn skip(&mut self, remaining: u64, then: Lz4Next) {
         self.phase = if remaining > 0 {
             Lz4Phase::Skip { remaining, then }
@@ -368,6 +376,7 @@ impl Lz4Tracker {
         };
     }
 
+    /// Handles the bytes gathered for the current phase and moves to the next phase.
     fn gathered(&mut self) {
         match self.phase {
             Lz4Phase::Signature => {
@@ -416,6 +425,7 @@ struct Lz4Source<R> {
 }
 
 impl<R: Read> Read for Lz4Source<R> {
+    /// Reads from the source and tracks the structure of the frames.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let count = self.inner.read(buf)?;
         if count == 0 && !buf.is_empty() {
@@ -432,6 +442,7 @@ struct Lz4Reader<R: Read> {
 }
 
 impl<R: Read> Lz4Reader<R> {
+    /// Creates the decoder over the input.
     fn new(inner: R) -> Self {
         let source = Lz4Source {
             inner,
@@ -445,6 +456,7 @@ impl<R: Read> Lz4Reader<R> {
 }
 
 impl<R: Read> Read for Lz4Reader<R> {
+    /// Reads decoded bytes until the frames end.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         loop {
             let count = self.decoder.read(buf)?;
@@ -476,6 +488,7 @@ pub struct LimitExceeded {
 }
 
 impl fmt::Display for LimitExceeded {
+    /// Writes the message of the exceeded limit.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "output exceeds the limit of {} bytes", self.limit)
     }
@@ -513,6 +526,7 @@ pub fn is_limit_exceeded(error: &io::Error) -> bool {
 }
 
 impl<R: Read> Read for LimitedReader<R> {
+    /// Reads decoded bytes up to the output limit.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if buf.is_empty() {
             return Ok(0);
@@ -561,6 +575,7 @@ pub enum Error {
 }
 
 impl fmt::Display for Error {
+    /// Writes the message of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Format(reason) => write!(f, "invalid compressed data: {reason}"),
@@ -584,6 +599,7 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {
+    /// Returns the underlying input and output error, if any.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io(error) => Some(error),
@@ -593,6 +609,7 @@ impl std::error::Error for Error {
 }
 
 impl From<io::Error> for Error {
+    /// Converts the input and output error.
     fn from(error: io::Error) -> Self {
         Self::Io(error)
     }
@@ -602,12 +619,14 @@ impl From<io::Error> for Error {
 mod tests {
     use super::*;
 
+    /// Compresses the data with the algorithm for the tests.
     fn compress_all(algorithm: Algorithm, data: &[u8]) -> Vec<u8> {
         let mut encoder = encoder(algorithm, None, Vec::new()).unwrap();
         encoder.write_all(data).unwrap();
         encoder.finish().unwrap()
     }
 
+    /// Returns pseudo-random sample bytes of the length for the tests.
     fn sample(len: usize) -> Vec<u8> {
         let mut state = 0x2545_f491_u32;
         (0..len)
@@ -620,12 +639,14 @@ mod tests {
             .collect()
     }
 
+    /// Decodes the data with the algorithm for the tests.
     fn decode_all(algorithm: Algorithm, data: &[u8]) -> io::Result<Vec<u8>> {
         let mut output = Vec::new();
         decoder(algorithm, data)?.read_to_end(&mut output)?;
         Ok(output)
     }
 
+    /// Covers the case: concatenated members decode as one stream.
     #[test]
     fn concatenated_members_decode_as_one_stream() {
         let first = sample(3_000);
@@ -644,6 +665,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: every level round trips.
     #[test]
     fn every_level_round_trips() {
         let data = sample(5_000);
@@ -663,6 +685,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: truncated streams fail.
     #[test]
     fn truncated_streams_fail() {
         let data = sample(4_000);
@@ -673,6 +696,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: corrupted streams fail.
     #[test]
     fn corrupted_streams_fail() {
         let data = sample(4_000);
@@ -688,6 +712,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: garbage is rejected by every decoder.
     #[test]
     fn garbage_is_rejected_by_every_decoder() {
         let garbage = b"this is not compressed data at all";
@@ -700,6 +725,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: limited reader passes input up to the limit.
     #[test]
     fn limited_reader_passes_input_up_to_the_limit() {
         let data = vec![7u8; 100];
@@ -710,6 +736,7 @@ mod tests {
         assert_eq!(output, data);
     }
 
+    /// Covers the case: limited reader fails beyond the limit.
     #[test]
     fn limited_reader_fails_beyond_the_limit() {
         let data = vec![7u8; 101];
@@ -719,6 +746,7 @@ mod tests {
         assert!(is_limit_exceeded(&error));
     }
 
+    /// Covers the case: limited decoder stops a compression bomb.
     #[test]
     fn limited_decoder_stops_a_compression_bomb() {
         let bomb = vec![0u8; 4 * 1024 * 1024];
@@ -732,11 +760,13 @@ mod tests {
         }
     }
 
+    /// Covers the case: other io errors are not limit errors.
     #[test]
     fn other_io_errors_are_not_limit_errors() {
         assert!(!is_limit_exceeded(&io::Error::other("unrelated")));
     }
 
+    /// Compresses the data and returns the decompressed result for the tests.
     fn round_trip(algorithm: Algorithm, data: &[u8]) -> Vec<u8> {
         let mut encoder = encoder(algorithm, None, Vec::new()).unwrap();
         encoder.write_all(data).unwrap();
@@ -750,6 +780,7 @@ mod tests {
         output
     }
 
+    /// Covers the case: every algorithm round trips and is detected.
     #[test]
     fn every_algorithm_round_trips_and_is_detected() {
         let data: Vec<u8> = (0..20_000u32).flat_map(|n| n.to_le_bytes()).collect();
@@ -758,6 +789,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the start of a file name is not taken for bzip2.
     #[test]
     fn the_start_of_a_file_name_is_not_taken_for_bzip2() {
         assert_eq!(detect(b"BZh_notes.txt"), None);
@@ -767,6 +799,7 @@ mod tests {
         assert_eq!(detect(b"BZh0\x31\x41"), None);
     }
 
+    /// Covers the case: an empty bzip2 stream and every level digit are recognised.
     #[test]
     fn an_empty_bzip2_stream_and_every_level_digit_are_recognised() {
         for level in b'1'..=b'9' {
@@ -778,6 +811,7 @@ mod tests {
         assert_eq!(detect(b"BZh9\x17\x73"), None);
     }
 
+    /// Covers the case: a prefix shorter than the signature is not recognised.
     #[test]
     fn a_prefix_shorter_than_the_signature_is_not_recognised() {
         assert_eq!(detect(&[]), None);
@@ -789,6 +823,7 @@ mod tests {
         assert_eq!(detect(&[0x04, 0x22, 0x4d, 0x18]), Some(Algorithm::Lz4));
     }
 
+    /// Covers the case: empty input round trips.
     #[test]
     fn empty_input_round_trips() {
         for algorithm in ALGORITHMS {
@@ -800,6 +835,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects level outside range.
     #[test]
     fn rejects_level_outside_range() {
         let error = encoder(Algorithm::Zstd, Some(23), Vec::new())
@@ -808,6 +844,7 @@ mod tests {
         assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
     }
 
+    /// Covers the case: names and extensions map back.
     #[test]
     fn names_and_extensions_map_back() {
         for algorithm in ALGORITHMS {

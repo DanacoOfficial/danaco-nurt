@@ -6,7 +6,7 @@
 // Responsibility:   Revisions to merge and the names merge messages give them.
 // Dependencies:     bstr, gix_hash, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Revisions to merge and the names merge messages give them.
@@ -17,7 +17,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 
 use super::message::{DEFAULT_SUPPRESSED_DESTINATIONS, MergeSource};
 use super::trees::{io_error, revision_error};
-use crate::state::quote;
+use crate::hint::merge_program;
 
 /// Prefix of local branches.
 pub(crate) const HEADS: &str = "refs/heads/";
@@ -128,6 +128,7 @@ enum Kind {
     Remote,
 }
 
+/// Returns whether the repository has the reference.
 fn has_ref(repo: &gix::Repository, name: &str) -> Result<bool> {
     if gix::refs::FullName::try_from(name).is_err() {
         return Ok(false);
@@ -198,13 +199,15 @@ pub(crate) fn short_branch(full: &str) -> &str {
     full.strip_prefix(HEADS).unwrap_or(full)
 }
 
-/// `E_MISSING_PARAM` for a merge started without a revision.
-pub(crate) fn missing_branch(repo: &str) -> Error {
+/// `E_MISSING_PARAM` for a merge started without a revision. The `fix` merges
+/// `branch`, a branch of the repository, or lists the branches when there is
+/// none.
+pub(crate) fn missing_branch(repo: &str, branch: Option<&str>) -> Error {
     Error::new(
         ErrorCode::MissingParam,
         "a branch to merge is required when action is start; give branch: \"<name>\"",
     )
-    .with_fix(format!("git.merge {} branch: \"<name>\"", quote(repo)))
+    .with_fix(merge_program(repo, branch))
 }
 
 #[cfg(test)]
@@ -212,12 +215,14 @@ mod tests {
     use super::super::fixture::Fixture;
     use super::*;
 
+    /// Writes the file of the fixture.
     fn write(fixture: &Fixture, name: &str, content: &str) {
         let path = fixture.repo.git_dir().join(name);
         std::fs::create_dir_all(path.parent().expect("parent")).expect("directories");
         std::fs::write(path, content).expect("file");
     }
 
+    /// Covers the case: describes branches tags remotes and commits.
     #[test]
     fn describes_branches_tags_remotes_and_commits() {
         let fixture = Fixture::new();
@@ -259,6 +264,7 @@ mod tests {
         assert_eq!(caret.source, MergeSource::EarlyPart("next".into()));
     }
 
+    /// Covers the case: recognises ancestors of branches like git.
     #[test]
     fn recognises_ancestors_of_branches_like_git() {
         assert_eq!(ancestor_of_branch("topic^^"), Some(("topic", true)));
@@ -268,6 +274,7 @@ mod tests {
         assert_eq!(ancestor_of_branch("topic"), None);
     }
 
+    /// Covers the case: rejects revision without commit.
     #[test]
     fn rejects_revision_without_commit() {
         let fixture = Fixture::new();
@@ -276,6 +283,7 @@ mod tests {
         assert_eq!(error.data().problem.as_deref(), Some("unknown"));
     }
 
+    /// The suppressed destinations and the comment character come from the configuration, and the refusal of a missing branch has its code.
     #[test]
     fn reads_suppressed_destinations_and_comment_character() {
         let fixture = Fixture::new();
@@ -283,7 +291,31 @@ mod tests {
         assert_eq!(comment_char(&fixture.repo), '#');
         assert_eq!(short_branch("refs/heads/a/b"), "a/b");
         assert_eq!(short_branch("HEAD"), "HEAD");
-        assert_eq!(missing_branch("/r").code(), ErrorCode::MissingParam);
+        assert_eq!(
+            missing_branch("/r", Some("main")).code(),
+            ErrorCode::MissingParam
+        );
+    }
+
+    /// The branch of a hint is another local branch than the current one, `main`, `master` and `trunk` first.
+    #[test]
+    fn names_another_branch_of_the_repository_for_a_hint() {
+        let fixture = Fixture::new();
+        let tree = fixture.tree(&[("a", "a\n")]);
+        let commit = fixture.commit(tree, &[], "c");
+        assert_eq!(crate::hint::other_branch(&fixture.repo), None);
+        write(&fixture, "refs/heads/topic", &format!("{commit}\n"));
+        assert_eq!(
+            crate::hint::other_branch(&fixture.repo).as_deref(),
+            Some("topic")
+        );
+        write(&fixture, "refs/heads/trunk", &format!("{commit}\n"));
+        assert_eq!(
+            crate::hint::other_branch(&fixture.repo).as_deref(),
+            Some("trunk")
+        );
+        let error = missing_branch("/r", Some("trunk"));
+        assert_eq!(error.fix, ["git.merge \"/r\" branch: \"trunk\""]);
     }
 }
 

@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('webassembly') binding: the WebAssembly namespace of JavaScript on wasmtime.
 // Dependencies:     nurt_js, wasmtime, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `webassembly` binding.
@@ -97,6 +97,7 @@ fn with_scope<R>(scope: &mut dyn Scope, action: impl FnOnce() -> R) -> R {
     result
 }
 
+/// Runs the action on the thread-local WebAssembly host.
 fn host<R>(action: impl FnOnce(&mut Host) -> R) -> R {
     HOST.with(|cell| {
         let mut slot = cell.borrow_mut();
@@ -122,6 +123,7 @@ fn host<R>(action: impl FnOnce(&mut Host) -> R) -> R {
     })
 }
 
+/// Panics because the WebAssembly host is not initialized.
 #[allow(clippy::panic, reason = "the slot was filled above")]
 fn unreachable_host() -> ! {
     panic!("the WebAssembly host is not initialized")
@@ -136,14 +138,17 @@ fn store() -> &'static mut Store<()> {
     unsafe { &mut *raw }
 }
 
+/// Returns the engine of the WebAssembly host.
 fn engine() -> Engine {
     host(|host| host.engine.clone())
 }
 
+/// Builds the error with the given code and message.
 fn failure(code: &str, message: impl Into<String>) -> Thrown {
     errors::node_error(ErrorKind::Error, code, message)
 }
 
+/// Returns the name of the kind of the external type.
 fn kind_name(ty: &ExternType) -> &'static str {
     match ty {
         ExternType::Func(_) => "function",
@@ -154,6 +159,7 @@ fn kind_name(ty: &ExternType) -> &'static str {
     }
 }
 
+/// Returns the name of the value type.
 fn type_name(ty: &ValType) -> &'static str {
     match ty {
         ValType::I32 => "i32",
@@ -165,6 +171,7 @@ fn type_name(ty: &ValType) -> &'static str {
     }
 }
 
+/// Returns the zero value of the given type.
 fn zero(ty: &ValType) -> Val {
     match ty {
         ValType::I32 => Val::I32(0),
@@ -175,6 +182,7 @@ fn zero(ty: &ValType) -> Val {
     }
 }
 
+/// Converts the number into a 32-bit integer.
 fn to_int32(number: f64) -> i32 {
     if number.is_finite() {
         num_traits::AsPrimitive::<i32>::as_(num_traits::AsPrimitive::<u32>::as_(
@@ -219,6 +227,7 @@ fn from_val(scope: &mut dyn Scope, value: &Val) -> JsResult<Value> {
     })
 }
 
+/// Returns the bytes of the given buffer value.
 fn bytes_of(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<u8>> {
     let mut out = Vec::new();
     if scope.with_bytes(value, &mut |bytes: &mut [u8]| out.extend_from_slice(bytes)) {
@@ -233,11 +242,13 @@ fn bytes_of(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<u8>> {
     }
 }
 
+/// Returns the number at the given index of the arguments.
 fn number_arg(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize) -> JsResult<f64> {
     let value = call.arg(scope, index);
     scope.to_number(value)
 }
 
+/// Returns the index at the given position of the arguments.
 fn index_arg(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize) -> JsResult<usize> {
     Ok(num_traits::AsPrimitive::<usize>::as_(number_arg(
         scope, call, index,
@@ -281,6 +292,7 @@ fn call_failure(error: &wasmtime::Error) -> Thrown {
 
 // Modules.
 
+/// Returns whether the bytes given as the first argument form a valid module.
 fn validate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let value = call.arg(scope, 0);
     let bytes = bytes_of(scope, value)?;
@@ -288,6 +300,7 @@ fn validate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(valid))
 }
 
+/// Compiles the module from the bytes given as the first argument.
 fn module_compile(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let value = call.arg(scope, 0);
     let bytes = bytes_of(scope, value)?;
@@ -309,6 +322,7 @@ fn module_compile(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     }
 }
 
+/// Returns the imports and the exports of the module given as the first argument.
 fn module_info(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let id = index_arg(scope, call, 0)?;
     let Some(module) = host(|host| host.modules.get(id).cloned()) else {
@@ -345,6 +359,7 @@ fn module_info(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 // Registries.
 
+/// Registers the function in the host and returns its index.
 fn register_func(func: Func) -> usize {
     host(|host| {
         host.funcs.push(func);
@@ -352,6 +367,7 @@ fn register_func(func: Func) -> usize {
     })
 }
 
+/// Registers the memory in the host and returns its index.
 fn register_memory(memory: Memory) -> usize {
     host(|host| {
         host.memories.push(MemoryRecord {
@@ -362,6 +378,7 @@ fn register_memory(memory: Memory) -> usize {
     })
 }
 
+/// Registers the table in the host and returns its index.
 fn register_table(table: Table) -> usize {
     host(|host| {
         host.tables.push(table);
@@ -369,6 +386,7 @@ fn register_table(table: Table) -> usize {
     })
 }
 
+/// Registers the global in the host and returns its index.
 fn register_global(global: Global) -> usize {
     host(|host| {
         host.globals.push(global);
@@ -433,6 +451,7 @@ fn import_function(ty: &FuncType, function: u64) -> JsResult<Func> {
     Ok(func)
 }
 
+/// Reads the descriptor at the given index of the list.
 fn descriptor(scope: &mut dyn Scope, list: Value, index: usize) -> JsResult<(String, Value)> {
     let entry = scope.get(
         list,
@@ -443,12 +462,14 @@ fn descriptor(scope: &mut dyn Scope, list: Value, index: usize) -> JsResult<(Str
     Ok((scope.to_rust_string(kind)?, value))
 }
 
+/// Returns the handle index stored in the given value.
 fn handle_of(scope: &mut dyn Scope, value: Value) -> JsResult<usize> {
     Ok(num_traits::AsPrimitive::<usize>::as_(
         scope.to_number(value)?,
     ))
 }
 
+/// Instantiates the module given as the first argument with the imports given as the second argument.
 fn instantiate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let module_id = index_arg(scope, call, 0)?;
     let list = call.arg(scope, 1);
@@ -565,6 +586,7 @@ fn instantiate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(exports)
 }
 
+/// Calls the function given as the first argument with the remaining arguments.
 fn func_call(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let id = index_arg(scope, call, 0)?;
     let arguments = call.arg(scope, 1);
@@ -602,6 +624,7 @@ fn func_call(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 // Memories.
 
+/// Creates a memory from the descriptor given as the first argument.
 fn memory_new(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let initial = num_traits::AsPrimitive::<u32>::as_(number_arg(scope, call, 0)?);
     let maximum = call.arg(scope, 1);
@@ -628,6 +651,7 @@ struct MemoryBytes {
 // SAFETY: the base address of a memory does not move while the memory lives,
 // and the memory lives as long as the store, which is never freed.
 unsafe impl nurt_js::ExternalBytes for MemoryBytes {
+    /// Returns the bytes of the memory as a mutable slice.
     fn bytes(&mut self) -> &mut [u8] {
         // SAFETY: see above; the length is the size of the memory when the
         // buffer was created.
@@ -635,6 +659,7 @@ unsafe impl nurt_js::ExternalBytes for MemoryBytes {
     }
 }
 
+/// Returns the buffer that exposes the bytes of the memory.
 fn memory_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let id = index_arg(scope, call, 0)?;
     let Some((memory, buffer)) = host(|host| {
@@ -669,6 +694,7 @@ fn memory_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> 
     Ok(value)
 }
 
+/// Grows the memory by the number of pages given as the second argument.
 fn memory_grow(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let id = index_arg(scope, call, 0)?;
     let delta = num_traits::AsPrimitive::<u64>::as_(number_arg(scope, call, 1)?);
@@ -687,6 +713,7 @@ fn memory_grow(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 // Tables.
 
+/// Creates a table from the descriptor given as the first argument.
 fn table_new(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let initial = num_traits::AsPrimitive::<u32>::as_(number_arg(scope, call, 0)?);
     let maximum = call.arg(scope, 1);
@@ -704,12 +731,14 @@ fn table_new(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(register_table(table) as f64))
 }
 
+/// Returns the table given as the first argument.
 fn table_of(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Table> {
     let id = index_arg(scope, call, 0)?;
     host(|host| host.tables.get(id).copied())
         .ok_or_else(|| failure("WASM_RUNTIME", "invalid table handle"))
 }
 
+/// Returns the element of the table at the given index.
 fn table_get(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let table = table_of(scope, call)?;
     let index = num_traits::AsPrimitive::<u64>::as_(number_arg(scope, call, 1)?);
@@ -729,6 +758,7 @@ fn table_get(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Sets the element of the table at the given index.
 fn table_set(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let table = table_of(scope, call)?;
     let index = num_traits::AsPrimitive::<u64>::as_(number_arg(scope, call, 1)?);
@@ -753,6 +783,7 @@ fn table_set(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Grows the table by the number of elements given as the second argument.
 fn table_grow(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let table = table_of(scope, call)?;
     let delta = num_traits::AsPrimitive::<u64>::as_(number_arg(scope, call, 1)?);
@@ -766,6 +797,7 @@ fn table_grow(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Returns the length of the table.
 fn table_length(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let table = table_of(scope, call)?;
     let size = table.size(&*store());
@@ -774,6 +806,7 @@ fn table_length(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 // Globals.
 
+/// Returns the value type with the given name when it exists.
 fn value_type(name: &str) -> Option<ValType> {
     match name {
         "i32" => Some(ValType::I32),
@@ -784,6 +817,7 @@ fn value_type(name: &str) -> Option<ValType> {
     }
 }
 
+/// Creates a global from the descriptor and the value given in the arguments.
 fn global_new(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let name = call.arg(scope, 0);
     let name = scope.to_rust_string(name)?;
@@ -813,18 +847,21 @@ fn global_new(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Returns the global given as the first argument.
 fn global_of(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Global> {
     let id = index_arg(scope, call, 0)?;
     host(|host| host.globals.get(id).copied())
         .ok_or_else(|| failure("WASM_RUNTIME", "invalid global handle"))
 }
 
+/// Returns the value of the global.
 fn global_get(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let global = global_of(scope, call)?;
     let value = global.get(store());
     from_val(scope, &value)
 }
 
+/// Sets the value of the global.
 fn global_set(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let global = global_of(scope, call)?;
     let ty = global.ty(&*store());
@@ -843,6 +880,7 @@ fn global_set(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Returns the type of the global.
 fn global_type(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let global = global_of(scope, call)?;
     let ty = global.ty(&*store());

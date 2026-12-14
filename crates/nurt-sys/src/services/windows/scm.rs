@@ -6,7 +6,7 @@
 // Responsibility:   Rules of the service control manager that do not depend on the Win32 interface.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rules of the service control manager that do not depend on the Win32
@@ -356,6 +356,7 @@ fn wait_settled(ops: &dyn ScmOps, name: &str) -> Result<u32, RestartError> {
     Err(RestartError::StartTimeout)
 }
 
+/// Waits until the service is stopped.
 fn wait_stopped(ops: &dyn ScmOps, name: &str) -> Result<(), RestartError> {
     let attempts = STOP_TIMEOUT.as_millis() / POLL_INTERVAL.as_millis();
     for _ in 0..attempts {

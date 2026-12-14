@@ -6,7 +6,7 @@
 // Responsibility:   Parsers of the control constructs: `when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`, `define` and `params`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsers of the control constructs: `when`, `each`, `repeat`, `while`,
@@ -34,6 +34,7 @@ use nurt_contracts::ast::{
     Repeat, Return, Span, Statement, Steps, Try, When, While, With,
 };
 
+use super::error::unclosed_before_as;
 use super::expr::ExprParser;
 use super::{Parser, StageSyntax, join};
 use crate::error::SyntaxError;
@@ -117,6 +118,7 @@ pub(super) fn parse_construct(
     }
 }
 
+/// Skips the line breaks.
 fn skip_line_breaks(p: &mut Parser<'_>) -> Result<(), SyntaxError> {
     while p.at(&TokenKind::Nl) {
         p.bump(LexContext::Value)?;
@@ -198,6 +200,7 @@ fn parse_options(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Vec<Arg
     Ok(options)
 }
 
+/// Parses a when construct.
 fn parse_when(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
     let keyword = p.bump(LexContext::Value)?;
     let mut branches = Vec::new();
@@ -251,9 +254,15 @@ fn at_otherwise(p: &mut Parser<'_>) -> Result<bool, SyntaxError> {
     Ok(false)
 }
 
+/// Parses `each SOURCE as NAME OPTIONS { BODY }`; fails with a fix that closes
+/// the `(` of the source when it is still open before `as`.
 fn parse_each(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
     let keyword = p.bump(LexContext::Value)?;
-    let source = ExprParser::new(syntax).parse_expression(p)?.value;
+    let open = p.current().clone();
+    let source = match ExprParser::new(syntax).parse_expression(p) {
+        Ok(source) => source.value,
+        Err(error) => return Err(unclosed_before_as(p, &open).unwrap_or(error)),
+    };
     if !at_word(p, "as") {
         return Err(p.unexpected(&["`as`"]));
     }
@@ -274,6 +283,7 @@ fn parse_each(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement,
     }))
 }
 
+/// Parses a repeat construct.
 fn parse_repeat(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
     let keyword = p.bump(LexContext::Value)?;
     let options = parse_options(p, syntax)?;
@@ -285,6 +295,7 @@ fn parse_repeat(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statemen
     }))
 }
 
+/// Parses a while construct.
 fn parse_while(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
     let keyword = p.bump(LexContext::Value)?;
     let cond = parse_condition(p, syntax)?;
@@ -298,6 +309,7 @@ fn parse_while(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement
     }))
 }
 
+/// Parses a steps construct.
 fn parse_steps(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
     let keyword = p.bump(LexContext::Value)?;
     let (body, close) = parse_block(p, syntax)?;
@@ -307,6 +319,7 @@ fn parse_steps(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement
     }))
 }
 
+/// Parses a define construct.
 fn parse_define(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
     let keyword = p.bump(LexContext::Value)?;
     if p.kind() != &TokenKind::Ident || p.current().glued != Glued::LParen {
@@ -403,6 +416,7 @@ fn parse_try(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, 
     }))
 }
 
+/// Parses an on exit construct.
 fn parse_on_exit(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
     let keyword = p.bump(LexContext::Value)?;
     let (body, close) = parse_block(p, syntax)?;
@@ -412,6 +426,7 @@ fn parse_on_exit(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Stateme
     }))
 }
 
+/// Parses an on signal construct.
 fn parse_on_signal(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
     let keyword = p.bump(LexContext::Value)?;
     if p.kind() != &TokenKind::Ident {
@@ -448,6 +463,7 @@ fn parse_optional_value(
     Ok(Some((value.value, value.span)))
 }
 
+/// Parses a return statement.
 fn parse_return(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
     let keyword = p.bump(LexContext::Value)?;
     let value = parse_optional_value(p, syntax)?;
@@ -460,6 +476,7 @@ fn parse_return(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statemen
     }))
 }
 
+/// Parses an exit statement.
 fn parse_exit(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
     let keyword = p.bump(LexContext::Value)?;
     let code = parse_optional_value(p, syntax)?;
@@ -504,6 +521,7 @@ fn parse_import(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statemen
     }))
 }
 
+/// Parses a with construct.
 fn parse_with(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
     let keyword = p.bump(LexContext::Value)?;
     let options = parse_options(p, syntax)?;
@@ -515,6 +533,7 @@ fn parse_with(p: &mut Parser<'_>, syntax: &dyn StageSyntax) -> Result<Statement,
     }))
 }
 
+/// Parses the params block.
 fn parse_params(p: &mut Parser<'_>) -> Result<Statement, SyntaxError> {
     let keyword = p.bump(LexContext::Value)?;
     if !p.at(&TokenKind::LBrace) {

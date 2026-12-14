@@ -6,7 +6,7 @@
 // Responsibility:   Parameters of one call of `http.serve`, read and validated from the bound arguments.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameters of one call of `http.serve`, read and validated from the bound
@@ -100,6 +100,7 @@ pub(super) struct Spec {
     pub(super) lifetime: Option<Duration>,
 }
 
+/// Builds the error for the invalid value of the parameter.
 fn invalid(name: &str, reason: impl std::fmt::Display) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -107,6 +108,7 @@ fn invalid(name: &str, reason: impl std::fmt::Display) -> Error {
     )
 }
 
+/// Builds the error for the value of the wrong type.
 fn wrong_type(name: &str, expected: &str, found: &Value) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -117,6 +119,7 @@ fn wrong_type(name: &str, expected: &str, found: &Value) -> Error {
     )
 }
 
+/// Returns the text of the optional parameter.
 fn text_param<'a>(args: &'a BoundArgs, name: &str) -> Result<Option<&'a str>> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(None),
@@ -125,6 +128,7 @@ fn text_param<'a>(args: &'a BoundArgs, name: &str) -> Result<Option<&'a str>> {
     }
 }
 
+/// Returns the count of the parameter or the default.
 fn count_param(args: &BoundArgs, name: &str, default: u64) -> Result<u64> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(default),
@@ -135,6 +139,7 @@ fn count_param(args: &BoundArgs, name: &str, default: u64) -> Result<u64> {
     }
 }
 
+/// Returns the size of the parameter or the default.
 fn size_param(args: &BoundArgs, name: &str, default: u64) -> Result<usize> {
     let bytes = match args.value(name) {
         None | Some(Value::Null) => default,
@@ -150,6 +155,7 @@ fn size_param(args: &BoundArgs, name: &str, default: u64) -> Result<usize> {
     Ok(usize::try_from(bytes).unwrap_or(usize::MAX))
 }
 
+/// Returns the duration of the optional parameter.
 fn duration_param(args: &BoundArgs, name: &str) -> Result<Option<Duration>> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(None),
@@ -162,6 +168,7 @@ fn duration_param(args: &BoundArgs, name: &str) -> Result<Option<Duration>> {
     }
 }
 
+/// Returns the port of the server.
 fn port_param(args: &BoundArgs) -> Result<u16> {
     match args.value(PARAM_PORT) {
         Some(Value::Int(number)) => u16::try_from(*number).map_err(|_| {
@@ -179,6 +186,7 @@ fn port_param(args: &BoundArgs) -> Result<u16> {
     }
 }
 
+/// Returns the headers of the response from the parameter.
 fn headers_param(args: &BoundArgs) -> Result<Vec<(String, String)>> {
     let fields = match args.value(PARAM_HEADERS) {
         None | Some(Value::Null) => return Ok(Vec::new()),

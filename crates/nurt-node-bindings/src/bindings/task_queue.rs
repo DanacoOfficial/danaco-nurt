@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('task_queue') binding: the tick callback, microtasks and promise rejection events.
 // Dependencies:     nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `task_queue` binding.
@@ -110,6 +110,7 @@ impl TaskQueueHooks {
         self.flag(scope, K_HAS_REJECTION_TO_WARN)
     }
 
+    /// Returns the value of the flag at the given index of the shared flags array.
     fn flag(&self, scope: &mut dyn Scope, index: usize) -> bool {
         let Some(view) = self
             .tick_info
@@ -199,11 +200,13 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Returns the task queue hooks stored in the host data.
 fn hooks(scope: &mut dyn Scope) -> JsResult<Rc<TaskQueueHooks>> {
     TaskQueueHooks::from_scope(scope)
         .ok_or_else(|| errors::invalid_state("the task_queue binding is not registered"))
 }
 
+/// Stores the function given as the first argument in the given slot of the hooks.
 fn store(
     scope: &mut dyn Scope,
     call: &CallInfo<'_>,
@@ -226,14 +229,17 @@ fn store(
     Ok(scope.undefined())
 }
 
+/// Stores the callback that runs after each tick.
 fn set_tick_callback(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     store(scope, call, |record| &record.tick_callback)
 }
 
+/// Stores the callback that handles rejected promises.
 fn set_reject_callback(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     store(scope, call, |record| &record.reject_callback)
 }
 
+/// Adds the function given as the first argument to the microtask queue.
 fn enqueue_microtask(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let function = call.arg(scope, 0);
     if scope.kind(function) != ValueKind::Function {
@@ -261,6 +267,7 @@ fn enqueue_microtask(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     Ok(scope.undefined())
 }
 
+/// Runs the queued microtasks.
 fn run_microtasks(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let record = hooks(scope)?;
     let runner = record.runner.borrow().clone();

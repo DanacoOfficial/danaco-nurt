@@ -6,7 +6,7 @@
 # Responsibility:   Script parity_files.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-04
+# Version:          0.1.10, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Parity scenarios of the file tools: reading, searching, finding, writing and editing.
@@ -42,25 +42,25 @@ SOURCES = {
 
 def glob_regex(pattern: str) -> re.Pattern:
     """Returns the regular expression of a glob relative to the searched directory."""
-    out = ""
+    out: list[str] = []
     i = 0
     while i < len(pattern):
         if pattern.startswith("**/", i):
-            out += "(?:.*/)?"
+            out.append("(?:.*/)?")
             i += 3
         elif pattern.startswith("**", i):
-            out += ".*"
+            out.append(".*")
             i += 2
         elif pattern[i] == "*":
-            out += "[^/]*"
+            out.append("[^/]*")
             i += 1
         elif pattern[i] == "?":
-            out += "[^/]"
+            out.append("[^/]")
             i += 1
         else:
-            out += re.escape(pattern[i])
+            out.append(re.escape(pattern[i]))
             i += 1
-    return re.compile(out + r"\Z")
+    return re.compile("".join(out) + r"\Z")
 
 
 def hidden(path: str) -> bool:
@@ -69,8 +69,10 @@ def hidden(path: str) -> bool:
 
 
 def path_order(path: str) -> tuple[bytes, ...]:
-    """Returns the sort key of a path: its components in byte order, so that a directory
-    comes right before its contents, as `sort: path` of the specification requires."""
+    """Returns the sort key of a path: its components in byte order.
+
+    A directory comes right before its contents, as `sort: path` of the specification requires.
+    """
     return tuple(path.encode().split(b"/"))
 
 
@@ -236,6 +238,7 @@ def search_scenarios() -> Collection:
     fs = tree(SOURCES)
 
     def add(name: str, summary: str, program: str, rows: list[dict], **extra: object) -> None:
+        """Adds one search case with the expected report to the collection."""
         report = {"status": "ok", "kind": "search", "records": records("match", rows)}
         report.update(extra)
         c.add(name, summary, fs, program, report=report)

@@ -6,7 +6,7 @@
 // Responsibility:   Rules for literals in path, regular expression and text places.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rules for literals in path, regular expression and text places.
@@ -54,6 +54,7 @@ pub struct LiteralFix {
 }
 
 impl LiteralFix {
+    /// Builds the correction of the text.
     fn text(rule: Rule, value: String, at: TextPosition, from: &str) -> Self {
         let correction = rule.record(at, from, text_literal(&value), CorrectionKind::Path);
         Self {
@@ -93,6 +94,7 @@ pub enum EscapePlace {
 /// assert_eq!(fix.as_deref(), Some("\"C:/proj/src\""));
 /// assert!(normalize_path("/srv/App", at).is_none());
 /// ```
+/// The example shows the use of `normalize_path`.
 #[must_use]
 pub fn normalize_path(value: &str, at: TextPosition) -> Option<LiteralFix> {
     let normalized = canonical_path(value);
@@ -146,6 +148,7 @@ pub fn quote_bare_path(written: &str, at: TextPosition) -> Option<LiteralFix> {
     Some(LiteralFix::text(Rule::L21, written.to_owned(), at, written))
 }
 
+/// Reports whether the written text is a path that can be quoted.
 fn is_quotable_path(written: &str) -> bool {
     let without_backslashes = written.replace('\\', "/");
     if without_backslashes
@@ -188,6 +191,7 @@ fn is_quotable_path(written: &str) -> bool {
 /// assert_eq!(fix.as_deref(), Some("\"/etc/\""));
 /// assert!(regex_to_path("/a.*b/", at).is_none());
 /// ```
+/// The example shows the use of `regex_to_path`.
 #[must_use]
 pub fn regex_to_path(written: &str, at: TextPosition) -> Option<LiteralFix> {
     let path_like = written.starts_with('/')
@@ -221,6 +225,7 @@ pub fn regex_to_path(written: &str, at: TextPosition) -> Option<LiteralFix> {
 /// assert!(resolve_relative("./src", None, None, at).is_err());
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `resolve_relative`.
 pub fn resolve_relative(
     path: &str,
     base: Option<&str>,
@@ -259,6 +264,7 @@ pub fn resolve_relative(
     )))
 }
 
+/// Builds the error of a relative path that cannot be resolved.
 fn relative_error(path: &str, at: TextPosition, problem: &str) -> Error {
     let error = Error::new(
         ErrorCode::PathRelative,
@@ -376,6 +382,7 @@ fn split_root(path: &str) -> (&str, &str) {
 /// assert!(reinterpret_escapes(r#""\d+""#, EscapePlace::Text, at).is_err());
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `reinterpret_escapes`.
 pub fn reinterpret_escapes(
     written: &str,
     place: EscapePlace,
@@ -412,6 +419,7 @@ pub fn reinterpret_escapes(
 /// assert!(on(Os::Linux).is_err());
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `reinterpret_escapes_on`.
 pub fn reinterpret_escapes_on(
     written: &str,
     place: EscapePlace,
@@ -489,6 +497,7 @@ pub struct EscapedText {
 /// assert_eq!(texts[0].written, r#""\d+""#);
 /// assert_eq!((texts[0].at.line, texts[0].at.column), (1, 8));
 /// ```
+/// The example shows the use of `escaped_texts`.
 #[must_use]
 pub fn escaped_texts(source: &str) -> Vec<EscapedText> {
     let locator = Locator::identity(source);
@@ -517,6 +526,7 @@ pub fn escaped_texts(source: &str) -> Vec<EscapedText> {
 /// let span = Span { line: 1, column: 8, end_line: 1, end_column: 13 };
 /// assert_eq!(written_literal(r#"search "\d+" "/srv""#, span), Some(r#""\d+""#));
 /// ```
+/// The example shows the use of `written_literal`.
 #[must_use]
 pub fn written_literal(source: &str, span: Span) -> Option<&str> {
     let start = offset_of(source, span.line, span.column);
@@ -548,6 +558,7 @@ pub fn written_literal(source: &str, span: Span) -> Option<&str> {
 /// assert_eq!(error.data().fix, [r#"search r"\d+" "/srv""#]);
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `read_escapes_at`.
 pub fn read_escapes_at(
     source: &str,
     span: Span,
@@ -577,6 +588,7 @@ pub fn read_escapes_at(
 /// assert!(read_escapes_at_on(source, span, EscapePlace::Path, Os::Linux)?.is_none());
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `read_escapes_at_on`.
 pub fn read_escapes_at_on(
     source: &str,
     span: Span,
@@ -614,6 +626,7 @@ pub fn read_escapes_at_on(
 /// let error = escape_error_in(source, &texts[0]);
 /// assert_eq!(error.data().fix, [r#"write "/srv/a.txt" r"a\d" mode: append"#]);
 /// ```
+/// The example shows the use of `escape_error_in`.
 #[must_use]
 pub fn escape_error_in(source: &str, text: &EscapedText) -> Error {
     let content = text
@@ -662,6 +675,7 @@ struct Escapes {
 }
 
 impl Escapes {
+    /// Counts the escapes of the content.
     fn of(content: &str) -> Self {
         let mut escapes = Self::default();
         let mut chars = content.chars();
@@ -703,6 +717,7 @@ fn slash_escapes_removed(content: &str) -> String {
     pattern
 }
 
+/// Builds the fix of a literal that is a regular expression.
 fn regex_fix(content: &str, written: &str, at: TextPosition) -> LiteralFix {
     let pattern = slash_escapes_removed(content);
     let correction = Rule::L24.record(
@@ -721,10 +736,12 @@ fn regex_fix(content: &str, written: &str, at: TextPosition) -> LiteralFix {
     }
 }
 
+/// Builds the fix of a literal that is a path.
 fn path_fix(content: &str, written: &str, at: TextPosition) -> LiteralFix {
     LiteralFix::text(Rule::L24, content.to_owned(), at, written)
 }
 
+/// Builds the error of an escape of the content.
 fn escape_error(content: &str, written: &str, at: TextPosition) -> Error {
     let raw = text_literal(content);
     Error::new(
@@ -739,6 +756,7 @@ fn escape_error(content: &str, written: &str, at: TextPosition) -> Error {
     .with_help("help corrections")
 }
 
+/// Converts the position of the text to a location.
 fn to_at(at: TextPosition) -> At {
     At {
         line: Some(at.line),
@@ -760,6 +778,7 @@ mod tests {
         length: Some(1),
     };
 
+    /// Returns the normalized path of the value, if it has one.
     fn normalized(value: &str) -> Option<String> {
         normalize_path(value, AT).map(|fix| match fix.value {
             Expr::Text { v, .. } => v,
@@ -767,6 +786,7 @@ mod tests {
         })
     }
 
+    /// Covers the case: converts backslashes drive letter and trailing separator.
     #[test]
     fn converts_backslashes_drive_letter_and_trailing_separator() {
         assert_eq!(normalized(r"C:\proj\src\").as_deref(), Some("C:/proj/src"));
@@ -774,6 +794,7 @@ mod tests {
         assert_eq!(normalized("/srv//app///x/").as_deref(), Some("/srv/app/x"));
     }
 
+    /// Covers the case: keeps roots unc prefix and segment case.
     #[test]
     fn keeps_roots_unc_prefix_and_segment_case() {
         assert_eq!(normalized("/"), None);
@@ -790,6 +811,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: path correction is certain and reports both forms.
     #[test]
     fn path_correction_is_certain_and_reports_both_forms() {
         let fix = normalize_path(r"C:\proj\src\", AT);
@@ -808,6 +830,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: quotes absolute drive and relative bare paths.
     #[test]
     fn quotes_absolute_drive_and_relative_bare_paths() {
         let to = |written| quote_bare_path(written, AT).map(|fix| fix.correction.to);
@@ -818,6 +841,7 @@ mod tests {
         assert_eq!(to("//server/share").as_deref(), Some("\"//server/share\""));
     }
 
+    /// Covers the case: leaves pattern like and single segment bare paths.
     #[test]
     fn leaves_pattern_like_and_single_segment_bare_paths() {
         assert!(quote_bare_path("/srv", AT).is_none());
@@ -826,6 +850,7 @@ mod tests {
         assert!(quote_bare_path("srv/app", AT).is_none());
     }
 
+    /// Covers the case: regex in path place becomes its source text.
     #[test]
     fn regex_in_path_place_becomes_its_source_text() {
         let to = |written| regex_to_path(written, AT).map(|fix| fix.correction.to);
@@ -839,6 +864,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: resolves relative paths only against explicit base.
     #[test]
     fn resolves_relative_paths_only_against_explicit_base() {
         let resolve = |path, base| {
@@ -877,6 +903,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: control characters after a drive letter give the written path as a fix.
     #[test]
     fn control_characters_after_a_drive_letter_give_the_written_path_as_a_fix() {
         let error = resolve_relative("C:\temp\new.txt", None, None, AT).err();
@@ -897,6 +924,7 @@ mod tests {
         assert_eq!(later.map(|error| error.fix.clone()), Some(Vec::new()));
     }
 
+    /// Covers the case: root of a posix base is the leading slash even when a segment has a colon.
     #[test]
     fn root_of_a_posix_base_is_the_leading_slash_even_when_a_segment_has_a_colon() {
         assert_eq!(split_root("/mnt/a:/b"), ("/", "mnt/a:/b"));
@@ -910,6 +938,7 @@ mod tests {
         assert_eq!(resolved.as_deref(), Some("\"/mnt/c\""));
     }
 
+    /// Covers the case: unknown escape in regex place becomes a regex with the same characters.
     #[test]
     fn unknown_escape_in_regex_place_becomes_a_regex_with_the_same_characters() {
         let fix = reinterpret_escapes(r#""\d+\.go""#, EscapePlace::Regex, AT)
@@ -929,6 +958,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: an escaped backslash before a slash is kept in a regex pattern.
     #[test]
     fn an_escaped_backslash_before_a_slash_is_kept_in_a_regex_pattern() {
         assert_eq!(slash_escapes_removed(r"a\/b"), "a/b");
@@ -949,6 +979,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: escapes in path place read as separators.
     #[test]
     fn escapes_in_path_place_read_as_separators() {
         let to = |written| {
@@ -1089,6 +1120,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reads the literal at a span.
     #[test]
     fn reads_the_literal_at_a_span() {
         let source = "list \"a\"\nfind \"é\\d\"";
@@ -1103,6 +1135,7 @@ mod tests {
         assert_eq!(written_literal(source, span(1, 1, 5)), None);
     }
 
+    /// Covers the case: known escapes in regex or text place need no reading.
     #[test]
     fn known_escapes_in_regex_or_text_place_need_no_reading() {
         assert_eq!(

@@ -6,7 +6,7 @@
 // Responsibility:   Detection of the project root of a source file.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of the project root of a source file.
@@ -95,6 +95,7 @@ pub struct ProjectRoot {
 /// assert_eq!(found.path, PathBuf::from("/home/user/app"));
 /// assert_eq!(found.basis, Basis::Marker("pyproject.toml"));
 /// ```
+/// The example shows the use of `detect`.
 #[must_use]
 pub fn detect(file: &Path, base: Option<&Path>, exists: &dyn Fn(&Path) -> bool) -> ProjectRoot {
     let start = file
@@ -139,6 +140,7 @@ pub fn detect(file: &Path, base: Option<&Path>, exists: &dyn Fn(&Path) -> bool) 
     }
 }
 
+/// Returns whether the file is a Python file.
 fn is_python(file: &Path) -> bool {
     file.extension()
         .is_some_and(|extension| extension == "py" || extension == "pyi")
@@ -152,6 +154,7 @@ mod tests {
         move |path: &Path| files.iter().any(|file| path == Path::new(file))
     }
 
+    /// Covers the case: the nearest marker wins.
     #[test]
     fn the_nearest_marker_wins() {
         let exists = with(&["/p/.git", "/p/web/package.json"]);
@@ -160,6 +163,7 @@ mod tests {
         assert_eq!(found.basis, Basis::Marker("package.json"));
     }
 
+    /// Covers the case: a c project is rooted by its flags file not by src.
     #[test]
     fn a_c_project_is_rooted_by_its_flags_file_not_by_src() {
         let exists = with(&["/p/compile_flags.txt"]);
@@ -168,6 +172,7 @@ mod tests {
         assert_eq!(found.basis, Basis::Marker("compile_flags.txt"));
     }
 
+    /// Covers the case: a python package without a marker is rooted above its top package.
     #[test]
     fn a_python_package_without_a_marker_is_rooted_above_its_top_package() {
         let exists = with(&["/p/pkg/__init__.py", "/p/pkg/sub/__init__.py"]);
@@ -176,6 +181,7 @@ mod tests {
         assert_eq!(found.basis, Basis::PythonPackage);
     }
 
+    /// Covers the case: the base directory holds a file without a marker.
     #[test]
     fn the_base_directory_holds_a_file_without_a_marker() {
         let found = detect(Path::new("/p/a/b.go"), Some(Path::new("/p")), &with(&[]));
@@ -183,6 +189,7 @@ mod tests {
         assert_eq!(found.basis, Basis::Base);
     }
 
+    /// Covers the case: a file outside the base is rooted at its directory.
     #[test]
     fn a_file_outside_the_base_is_rooted_at_its_directory() {
         let found = detect(Path::new("/q/a/b.go"), Some(Path::new("/p")), &with(&[]));

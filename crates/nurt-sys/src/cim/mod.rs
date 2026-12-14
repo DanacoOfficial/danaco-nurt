@@ -6,7 +6,7 @@
 // Responsibility:   The `windows.cim` command: instances of CIM classes read through WMI.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `windows.cim` command: instances of CIM classes read through WMI.
@@ -31,7 +31,7 @@ pub(crate) mod wql;
 mod com;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, ReadStage,
     StageDescriptor, StageImpl, StageInput, StageOutput, StaticInfo,

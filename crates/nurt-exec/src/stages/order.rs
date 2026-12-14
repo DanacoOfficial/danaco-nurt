@@ -6,7 +6,7 @@
 // Responsibility:   The stages `sort`, `first`, `last`, `skip` and `count`.
 // Dependencies:     nurt_contracts, nurt_types, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stages `sort`, `first`, `last`, `skip` and `count`.
@@ -37,6 +37,7 @@ const DESCENDING: &str = "desc";
 /// records the rest of the pipeline uses, so that sources can stop early.
 pub const LIMIT_DETAIL: &str = "limit";
 
+/// Returns the keys of the sort.
 fn sort_keys(args: &BoundArgs) -> Result<Vec<Key>> {
     let keys = keys(args, BY)?;
     if keys.is_empty() {
@@ -45,6 +46,7 @@ fn sort_keys(args: &BoundArgs) -> Result<Vec<Key>> {
     Ok(keys)
 }
 
+/// Reports whether the sort is descending.
 fn descending(args: &BoundArgs) -> Result<bool> {
     let Some(value) = known_value(args, ORDER) else {
         return Ok(false);
@@ -64,6 +66,7 @@ fn descending(args: &BoundArgs) -> Result<bool> {
     }
 }
 
+/// Compares two lists of key values.
 fn compare_keys(left: &[Value], right: &[Value]) -> Ordering {
     left.iter()
         .zip(right)
@@ -94,22 +97,26 @@ fn declared_order(keys: &[Key], descending: bool) -> Option<StreamOrder> {
 pub struct Sort;
 
 impl StageImpl for Sort {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor(SORT, InputKinds::Any)
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         sort_keys(args)?;
         descending(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Sort {
+    /// Runs the stage over the input records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -161,6 +168,7 @@ impl ReadStage for Sort {
 
 const COUNT: &str = "count";
 
+/// Returns the static information of a stage that takes a count.
 fn limit_details(args: &BoundArgs) -> Result<StaticInfo> {
     let count = count_param(args, COUNT)?;
     let mut info = StaticInfo::default();
@@ -179,20 +187,24 @@ fn limit_details(args: &BoundArgs) -> Result<StaticInfo> {
 pub struct First;
 
 impl StageImpl for First {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor("first", InputKinds::Any)
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         limit_details(args)
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for First {
+    /// Runs the stage over the input records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -212,21 +224,25 @@ impl ReadStage for First {
 pub struct Skip;
 
 impl StageImpl for Skip {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor("skip", InputKinds::Any)
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         count_param(args, COUNT)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Skip {
+    /// Runs the stage over the input records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -256,21 +272,25 @@ impl ReadStage for Skip {
 pub struct Last;
 
 impl StageImpl for Last {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor("last", InputKinds::Any)
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         count_param(args, COUNT)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Last {
+    /// Runs the stage over the input records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -307,16 +327,19 @@ impl ReadStage for Last {
 pub struct Count;
 
 impl StageImpl for Count {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor(COUNT, InputKinds::Any)
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Count {
+    /// Runs the stage over the input records.
     fn execute<'a>(
         &'a self,
         _args: &'a BoundArgs,

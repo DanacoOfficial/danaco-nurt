@@ -6,7 +6,7 @@
 // Responsibility:   Backend serving the C interface from the engine of `nurt-core`.
 // Dependencies:     nurt_contracts, nurt_core, nurt_testkit, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Backend serving the C interface from the engine of `nurt-core`.
@@ -34,12 +34,17 @@ use nurt_contracts::env::Clock;
 use nurt_contracts::envelope::{Language, Request, RequestOptions, Response};
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::HistoryQuery;
 use nurt_contracts::kinds::SyntaxVariant;
+use nurt_contracts::log::HistoryQuery;
 use nurt_contracts::spec::CORE_GROUP;
 use nurt_core::config::ConfigSources;
 use nurt_core::session::SessionId;
-use nurt_core::{CatalogQuery, Engine, EngineConfig, EngineError, EventListener, ExecHandle};
+use nurt_core::{
+    CatalogQuery, Engine, EngineConfig, EngineError, EventListener, ExecHandle, Frontend,
+    UnavailableFrontend,
+};
+#[cfg(feature = "language")]
+use nurt_core::LanguageFrontend;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -79,7 +84,8 @@ impl EngineBackend {
         }
         let engine = Engine::open(
             EngineConfig::new(Arc::clone(&clock), Arc::new(SystemHost::detect()))
-                .with_sources(sources),
+                .with_sources(sources)
+                .with_frontend(language_frontend()),
         )
         .map_err(|error| open_failure(&error))?;
         Ok(Self::new(engine, clock))
@@ -90,6 +96,7 @@ impl EngineBackend {
         Self { engine, clock }
     }
 
+    /// Parses the program of the input.
     fn parse(&self, input: &Value) -> Result<Vec<Vec<u8>>, CallError> {
         let (text, variant) = program_input(Function::Parse, input)?;
         match self.engine.parse(text, Some(variant)) {
@@ -98,6 +105,7 @@ impl EngineBackend {
         }
     }
 
+    /// Prints the syntax tree of the input as a program.
     fn print(&self, input: &Value) -> Result<Vec<Vec<u8>>, CallError> {
         let variant = variant_input(Function::Print, input)?;
         let ast = AstDocument::deserialize(input.get("ast").unwrap_or(&Value::Null)).map_err(
@@ -114,6 +122,7 @@ impl EngineBackend {
             .map_err(|error| failure(Function::Print, &error))
     }
 
+    /// Corrects the program of the input.
     fn correct(&self, input: &Value) -> Result<Vec<Vec<u8>>, CallError> {
         let (text, variant) = program_input(Function::Correct, input)?;
         let result = match self.engine.correct(text, Some(variant)) {
@@ -127,6 +136,7 @@ impl EngineBackend {
         Ok(vec![to_json(&result)?])
     }
 
+    /// Checks the request of the input without running it.
     fn check(&self, input: &Value) -> Result<Vec<Vec<u8>>, CallError> {
         let request = request_input(Function::Check, input)?;
         match self.engine.check(&request) {
@@ -135,6 +145,7 @@ impl EngineBackend {
         }
     }
 
+    /// Returns the page of the result for the cursor of the input.
     fn page(&self, input: &Value) -> Result<Vec<Vec<u8>>, CallError> {
         let cursor = input
             .get("cursor")
@@ -151,6 +162,7 @@ impl EngineBackend {
         Ok(vec![to_json(&self.engine.page(cursor, &options))?])
     }
 
+    /// Returns the catalog for the query of the input.
     fn catalog(&self, input: &Value) -> Result<Vec<Vec<u8>>, CallError> {
         let query = catalog_query(input)?;
         let result = self
@@ -160,6 +172,7 @@ impl EngineBackend {
         Ok(vec![to_json(&result)?])
     }
 
+    /// Describes the subject of the input.
     fn describe(&self, input: &Value) -> Result<Vec<Vec<u8>>, CallError> {
         let query = if input.is_null() {
             DescribeQuery::default()
@@ -183,6 +196,7 @@ impl EngineBackend {
         Ok(vec![text.into_bytes()])
     }
 
+    /// Returns the help for the topic of the input.
     fn help(&self, input: &Value) -> Result<Vec<Vec<u8>>, CallError> {
         let topic = input.as_str().unwrap_or(HELP_INDEX);
         self.engine
@@ -191,6 +205,7 @@ impl EngineBackend {
             .map_err(|error| failure(Function::Help, &error))
     }
 
+    /// Returns the history for the query of the input.
     fn history(&self, input: &Value) -> Result<Vec<Vec<u8>>, CallError> {
         let query = history_query(input)?;
         let result = match self.engine.history(&query) {
@@ -200,6 +215,7 @@ impl EngineBackend {
         Ok(vec![to_json(&result)?])
     }
 
+    /// Returns the space of the volume of the input.
     fn space(&self, input: &Value) -> Result<Vec<Vec<u8>>, CallError> {
         let volume = match input.as_str() {
             None => None,
@@ -222,6 +238,7 @@ impl EngineBackend {
         Ok(vec![to_json(&result)?])
     }
 
+    /// Ends the session named in the input.
     fn session_end(&self, input: &Value) -> Result<Vec<Vec<u8>>, CallError> {
         let text = text_input(Function::SessionEnd, input)?;
         let id = SessionId::new(text).map_err(|error| failure(Function::SessionEnd, &error))?;
@@ -233,6 +250,7 @@ impl EngineBackend {
         Ok(Vec::new())
     }
 
+    /// Loads the extension at the path of the input.
     fn ext_load(input: &Value) -> Result<Vec<Vec<u8>>, CallError> {
         let path = text_input(Function::ExtLoad, input)?;
         let error = Error::new(
@@ -245,6 +263,7 @@ impl EngineBackend {
 }
 
 impl Backend for EngineBackend {
+    /// Dispatches the function to its handler.
     fn call(&self, function: Function, input: &Value) -> Result<Vec<Vec<u8>>, CallError> {
         match function {
             Function::EngineConfigGet => Ok(vec![to_json(self.engine.config())?]),
@@ -268,10 +287,12 @@ impl Backend for EngineBackend {
         }
     }
 
+    /// Runs the request on the engine.
     fn run(&self, request: &Request) -> Result<Response, CallError> {
         Ok(self.engine.run(request))
     }
 
+    /// Starts the request on the engine and returns the handle.
     fn start(
         &self,
         request: &Request,
@@ -285,23 +306,28 @@ impl Backend for EngineBackend {
 struct EngineRun(ExecHandle);
 
 impl Run for EngineRun {
+    /// Returns the identifier of the request.
     fn request_id(&self) -> &str {
         self.0.request_id()
     }
 
+    /// Cancels the request.
     fn cancel(&self) {
         self.0.cancel();
     }
 
+    /// Waits for the result of the request up to the timeout.
     fn result(&self, timeout: Option<Duration>) -> Option<Result<Response, CallError>> {
         self.0.wait(timeout).map(Ok)
     }
 }
 
+/// Returns the result without diagnostics.
 fn no_diagnostics() -> Value {
     json!({ "diagnostics": [] })
 }
 
+/// Returns the result that carries the error.
 fn with_error(error: &Error) -> Value {
     json!({ "error": error })
 }
@@ -332,6 +358,25 @@ fn failure(function: Function, error: &Error) -> CallError {
         .with_detail("error", serde_json::to_value(error).unwrap_or(Value::Null))
 }
 
+/// Language front end of the engine of the library: the one of the
+/// executable. When the embedded catalog or tables cannot be loaded, every
+/// request that needs a program is answered with `E_UNSUPPORTED`.
+#[cfg(feature = "language")]
+fn language_frontend() -> Arc<dyn Frontend> {
+    match LanguageFrontend::new() {
+        Ok(frontend) => Arc::new(frontend),
+        Err(_) => Arc::new(UnavailableFrontend),
+    }
+}
+
+/// Front end of a build of the library without the feature `language`: every
+/// request that needs a program is answered with `E_UNSUPPORTED`.
+#[cfg(not(feature = "language"))]
+fn language_frontend() -> Arc<dyn Frontend> {
+    Arc::new(UnavailableFrontend)
+}
+
+/// Converts the error of opening the engine to a failure of the call.
 fn open_failure(error: &EngineError) -> CallError {
     CallError::new(NurtStatus::from(error.status()), error.message()).with_detail(
         "error",
@@ -345,10 +390,12 @@ fn malformed(function: Function) -> CallError {
     CallError::internal(format!("the input of `{}` is not valid", function.name()))
 }
 
+/// Returns the input as text, or an error naming the function.
 fn text_input(function: Function, input: &Value) -> Result<&str, CallError> {
     input.as_str().ok_or_else(|| malformed(function))
 }
 
+/// Reads the syntax variant from the input.
 fn variant_input(function: Function, input: &Value) -> Result<SyntaxVariant, CallError> {
     input
         .get("variant")
@@ -356,6 +403,7 @@ fn variant_input(function: Function, input: &Value) -> Result<SyntaxVariant, Cal
         .ok_or_else(|| malformed(function))
 }
 
+/// Reads the program text and the variant from the input.
 fn program_input(function: Function, input: &Value) -> Result<(&str, SyntaxVariant), CallError> {
     let text = input
         .get("program")
@@ -423,6 +471,7 @@ fn history_query(input: &Value) -> Result<HistoryQuery, CallError> {
     })
 }
 
+/// Reads the request from the input.
 fn request_input(function: Function, input: &Value) -> Result<Request, CallError> {
     Request::deserialize(input).map_err(|_| malformed(function))
 }
@@ -449,10 +498,12 @@ mod tests {
     use crate::backend::{Backend, Function};
     use crate::error::{CallError, NurtStatus};
 
+    /// Builds the syntax tree of the tests.
     fn ast() -> AstDocument {
         serde_json::from_value(json!({"nurt": "1.0", "program": {"statements": []}})).unwrap()
     }
 
+    /// Builds the backend with the frontend for the tests.
     fn backend(frontend: FixtureFrontend) -> EngineBackend {
         let clock: Arc<dyn Clock> = Arc::new(VirtualClock::new());
         let engine = Engine::open(
@@ -465,10 +516,12 @@ mod tests {
         EngineBackend::new(engine, clock)
     }
 
+    /// Builds the backend that lists for the tests.
     fn listing() -> EngineBackend {
         backend(FixtureFrontend::new().with_trees("list", ast(), empty_program()))
     }
 
+    /// Parses the outputs as JSON values.
     fn json_outputs(outputs: &[Vec<u8>]) -> Vec<Value> {
         outputs
             .iter()
@@ -476,18 +529,22 @@ mod tests {
             .collect()
     }
 
+    /// Calls the function and returns its outputs as JSON.
     fn call(backend: &EngineBackend, function: Function, input: Value) -> Vec<Value> {
         json_outputs(&backend.call(function, &input).unwrap())
     }
 
+    /// Calls the function that must fail and returns the failure.
     fn failed(backend: &EngineBackend, function: Function, input: Value) -> CallError {
         backend.call(function, &input).unwrap_err()
     }
 
+    /// Builds the input with the program text and the variant `a`.
     fn program(text: &str) -> Value {
         json!({ "program": text, "variant": "a" })
     }
 
+    /// Covers the case: parse returns the tree or the error in the diagnostics.
     #[test]
     fn parse_returns_the_tree_or_the_error_in_the_diagnostics() {
         let backend = listing();
@@ -500,6 +557,7 @@ mod tests {
         assert_eq!(outputs[1]["error"]["code"], "E_UNSUPPORTED");
     }
 
+    /// Covers the case: print returns text and fails with the status of the error.
     #[test]
     fn print_returns_text_and_fails_with_the_status_of_the_error() {
         let listing = listing();
@@ -517,6 +575,7 @@ mod tests {
         assert_eq!(invalid.status(), NurtStatus::Arg);
     }
 
+    /// Covers the case: correct returns the program with its corrections.
     #[test]
     fn correct_returns_the_program_with_its_corrections() {
         let backend = listing();
@@ -527,6 +586,7 @@ mod tests {
         assert_eq!(outputs[0]["error"]["code"], "E_UNSUPPORTED");
     }
 
+    /// Covers the case: check and run report language errors in their results.
     #[test]
     fn check_and_run_report_language_errors_in_their_results() {
         let backend = listing();
@@ -577,6 +637,7 @@ mod tests {
         assert_eq!(object["format"], "nurt-check/1");
     }
 
+    /// Covers the case: check result has the members of the check document.
     #[test]
     fn check_result_has_the_members_of_the_check_document() {
         let outputs = call(
@@ -589,6 +650,7 @@ mod tests {
         assert_eq!(outputs[1], json!({"diagnostics": []}));
     }
 
+    /// Covers the case: catalog applies the selection of a group or a command.
     #[test]
     fn catalog_applies_the_selection_of_a_group_or_a_command() {
         let backend = listing();
@@ -623,6 +685,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: descriptions and help fail without a front end that has them.
     #[test]
     fn descriptions_and_help_fail_without_a_front_end_that_has_them() {
         let backend = listing();
@@ -643,8 +706,9 @@ mod tests {
         }
     }
 
+    /// Checks that log queries report the missing log in the result.
     #[test]
-    fn journal_queries_report_the_missing_journal_in_the_result() {
+    fn log_queries_report_the_missing_log_in_the_result() {
         let backend = listing();
         for (function, input) in [
             (Function::History, Value::Null),
@@ -665,13 +729,14 @@ mod tests {
         }
     }
 
+    /// Checks that ending a session clears its settings.
     #[test]
     fn ending_a_session_clears_its_settings() {
         let backend = listing();
         let id = SessionId::new("s-1").unwrap();
         let now = backend.clock.now();
         let mut settings = Map::new();
-        settings.insert("journal.max_ops".to_owned(), json!(5));
+        settings.insert("nurt-log.max_ops".to_owned(), json!(5));
         backend.engine.sessions().set_settings(&id, settings, now);
         assert!(call(&backend, Function::SessionEnd, json!("s-1")).is_empty());
         let session = backend.engine.sessions().get(&id, now).unwrap();
@@ -681,11 +746,12 @@ mod tests {
         assert_eq!(invalid.status(), NurtStatus::Arg);
     }
 
+    /// Checks that configuration and extensions are reported.
     #[test]
     fn configuration_and_extensions_are_reported() {
         let backend = listing();
         let outputs = call(&backend, Function::EngineConfigGet, Value::Null);
-        assert!(outputs[0]["journal"].is_object());
+        assert!(outputs[0]["nurt-trash"].is_object());
         let outputs = call(&backend, Function::ExtList, Value::Null);
         assert_eq!(outputs[0], json!({"extensions": []}));
         let error = failed(
@@ -696,6 +762,7 @@ mod tests {
         assert_eq!(error.status(), NurtStatus::Arg);
     }
 
+    /// Covers the case: inputs not built by the interface are internal failures.
     #[test]
     fn inputs_not_built_by_the_interface_are_internal_failures() {
         let backend = listing();
@@ -717,6 +784,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: statuses without a place in the function become internal.
     #[test]
     fn statuses_without_a_place_in_the_function_become_internal() {
         let io = Error::new(ErrorCode::Io, "cannot read");
@@ -734,11 +802,13 @@ mod tests {
     struct Collect(Mutex<Vec<DeliveredEvent>>);
 
     impl EventListener for Collect {
+        /// Keeps the delivered event.
         fn deliver(&self, event: DeliveredEvent) {
             self.0.lock().unwrap().push(event);
         }
     }
 
+    /// Covers the case: started requests deliver framed events and their response.
     #[test]
     fn started_requests_deliver_framed_events_and_their_response() {
         let backend = listing();
@@ -760,6 +830,19 @@ mod tests {
         );
     }
 
+    /// Covers the case: opening connects the language front end.
+    #[test]
+    fn opening_connects_the_language_front_end() {
+        let temp = tempfile::tempdir().unwrap();
+        let state = temp.path().join("state");
+        let config = json!({"state": {"dir": state.to_string_lossy()}});
+        let backend = EngineBackend::open(&config).unwrap();
+        let outputs = call(&backend, Function::Parse, program("find \"/tmp\" |> count"));
+        assert_eq!(outputs[1], json!({"diagnostics": []}));
+        assert_ne!(outputs[0], Value::Null);
+    }
+
+    /// Covers the case: opening reads the configuration of the caller.
     #[test]
     fn opening_reads_the_configuration_of_the_caller() {
         let temp = tempfile::tempdir().unwrap();

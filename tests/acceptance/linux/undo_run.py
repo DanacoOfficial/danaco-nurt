@@ -7,7 +7,7 @@
 # Responsibility:   Checks that undo and redo restore the changes of programs started with run, also outside their directory, and that irreversible runs are announced.
 # Dependencies:     python3, flock, the nurt executable under test
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 #
 # Usage: python3 -I undo_run.py NURT [--results DIR] [--volume NAME=DIR ...] [--directory NAME]

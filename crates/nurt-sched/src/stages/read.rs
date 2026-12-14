@@ -6,7 +6,7 @@
 // Responsibility:   `schedule.list` and `schedule.history`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `schedule.list` and `schedule.history`.
@@ -35,6 +35,7 @@ pub struct List;
 pub struct History;
 
 impl StageImpl for List {
+    /// Describes the stage `schedule.list`.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "schedule.list".to_owned(),
@@ -43,12 +44,14 @@ impl StageImpl for List {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for List {
+    /// Lists the schedules.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -108,6 +111,7 @@ impl ReadStage for List {
 }
 
 impl StageImpl for History {
+    /// Describes the stage `schedule.history`.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "schedule.history".to_owned(),
@@ -116,12 +120,14 @@ impl StageImpl for History {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for History {
+    /// Lists the history of the runs.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

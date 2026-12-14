@@ -6,7 +6,7 @@
 // Responsibility:   Keeps a vertical bar written inside a code span of a table row as part of the code. Markdown divides a table row into cells before it reads code spans, so an unescaped bar inside code (`char|block`) cuts the cell and the rest of the row is lost.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 const FENCE = /^\s*(```|~~~)/;

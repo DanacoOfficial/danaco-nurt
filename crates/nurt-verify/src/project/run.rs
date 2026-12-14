@@ -6,7 +6,7 @@
 // Responsibility:   Running of the planned steps in order, the history of checks and the finisher of a check that continues as a job.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Running of the planned steps in order, the history of checks and the
@@ -161,6 +161,7 @@ fn compare_with_earlier(ctx: &ExecCtx, baseline: &str, results: &mut [StepResult
     }
 }
 
+/// Creates the record of the step and the key.
 fn key_record(step: &str, key: &str) -> Record {
     Record::new(RecordKind::Map)
         .with(FIELD_STEP, Value::Text(step.to_owned()))
@@ -259,6 +260,7 @@ struct CheckAware {
 }
 
 impl JobFinisher for CheckAware {
+    /// Reports the progress of the check.
     fn progress(
         &self,
         ctx: &ExecCtx,
@@ -274,6 +276,7 @@ impl JobFinisher for CheckAware {
         Some(check_progress::reader(ctx, &envelope, tests))
     }
 
+    /// Finishes the check with the result of the tool.
     fn finish(
         &self,
         ctx: &ExecCtx,

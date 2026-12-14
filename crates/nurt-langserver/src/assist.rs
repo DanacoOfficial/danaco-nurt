@@ -6,7 +6,7 @@
 // Responsibility:   Completion and hover from the command catalog and the help.
 // Dependencies:     lsp_types, nurt_bind, nurt_contracts, nurt_help, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Completion and hover from the command catalog and the help.
@@ -154,6 +154,7 @@ pub(crate) fn hover(request: Request<'_>, position: Position) -> Option<Hover> {
     name_hover(request, &lines, &tokens, offset).or_else(|| error_hover(request, position))
 }
 
+/// Builds the hover for the name at the position.
 fn name_hover(
     request: Request<'_>,
     lines: &Lines<'_>,
@@ -211,6 +212,7 @@ fn error_hover(request: Request<'_>, position: Position) -> Option<Hover> {
     ))
 }
 
+/// Builds the hover with the Markdown text and the range.
 fn markdown(value: String, range: Option<lsp_types::Range>) -> Hover {
     Hover {
         contents: HoverContents::Markup(MarkupContent {
@@ -221,6 +223,7 @@ fn markdown(value: String, range: Option<lsp_types::Range>) -> Hover {
     }
 }
 
+/// Builds the completion item of a command.
 fn command_item(spec: &StageSpec, text_edit: Option<CompletionTextEdit>) -> CompletionItem {
     CompletionItem {
         label: spec.name.clone(),
@@ -251,6 +254,7 @@ fn param_item(
     }
 }
 
+/// Builds the completion item of a field.
 fn field_item(input: InputField<'_>, text_edit: Option<CompletionTextEdit>) -> CompletionItem {
     CompletionItem {
         label: input.field.name.clone(),

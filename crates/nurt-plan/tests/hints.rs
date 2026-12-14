@@ -6,7 +6,7 @@
 // Responsibility:   Field demand, entity tags and limits computed for the stages of a plan.
 // Dependencies:     common, nurt_catalog, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Field demand, entity tags and limits computed for the stages of a plan.

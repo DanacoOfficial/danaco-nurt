@@ -6,7 +6,7 @@
 // Responsibility:   Reading the directory: resolving names, searching objects, reading group members and building the records of the results.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading the directory: resolving names, searching objects, reading group
@@ -60,6 +60,7 @@ impl AccountState {
     /// assert_eq!(AccountState::parse("password_expired"), Some(AccountState::PasswordExpired));
     /// assert_eq!(AccountState::parse("sleepy"), None);
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -121,6 +122,7 @@ impl FindRequest {
     }
 }
 
+/// Creates the error of an object that was not found.
 fn not_found(kind: Kind, text: &str) -> Error {
     let what = match kind {
         Kind::Any => "object".to_owned(),
@@ -460,6 +462,7 @@ mod tests {
 
     const BASE: &str = "DC=corp,DC=example";
 
+    /// Creates a user entry with the flags for the tests.
     fn user(name: &str, flags: &str) -> Entry {
         Entry::new(format!("CN={name},OU=Staff,{BASE}"))
             .with(
@@ -470,6 +473,7 @@ mod tests {
             .with("userAccountControl", &[flags])
     }
 
+    /// Creates the directory used by the tests.
     fn directory() -> MemoryDirectory {
         let mut dir = MemoryDirectory::new(BASE);
         dir.insert(
@@ -487,14 +491,17 @@ mod tests {
         dir
     }
 
+    /// Returns the fixed current instant for the tests.
     fn now() -> Instant {
         "2026-12-03T12:00:00Z".parse().unwrap()
     }
 
+    /// Returns the paths of the objects for the tests.
     fn names(objects: &[CimObject]) -> Vec<String> {
         objects.iter().map(|object| object.path.clone()).collect()
     }
 
+    /// Covers the case: a kind and a wildcard select objects.
     #[test]
     fn a_kind_and_a_wildcard_select_objects() {
         let mut dir = directory();
@@ -507,6 +514,7 @@ mod tests {
         assert_eq!(found[1].properties["enabled"], Value::Bool(false));
     }
 
+    /// Covers the case: a distinguished name reads one object.
     #[test]
     fn a_distinguished_name_reads_one_object() {
         let mut dir = directory();
@@ -516,6 +524,7 @@ mod tests {
         assert_eq!(names(&found), [format!("CN=alice,OU=Staff,{BASE}")]);
     }
 
+    /// Covers the case: the members of a group are selected through the group name.
     #[test]
     fn the_members_of_a_group_are_selected_through_the_group_name() {
         let mut dir = directory();
@@ -525,6 +534,7 @@ mod tests {
         assert_eq!(names(&found), [format!("CN=alice,OU=Staff,{BASE}")]);
     }
 
+    /// Covers the case: states select accounts.
     #[test]
     fn states_select_accounts() {
         let mut dir = directory();
@@ -544,6 +554,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a malformed filter never reaches the server.
     #[test]
     fn a_malformed_filter_never_reaches_the_server() {
         let mut dir = directory();
@@ -555,6 +566,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: requested properties keep their order.
     #[test]
     fn requested_properties_keep_their_order() {
         let mut dir = directory();
@@ -577,6 +589,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: resolving reports missing and ambiguous names.
     #[test]
     fn resolving_reports_missing_and_ambiguous_names() {
         let mut dir = directory();
@@ -588,6 +601,7 @@ mod tests {
         assert_eq!(one.dn, format!("CN=alice,OU=Staff,{BASE}"));
     }
 
+    /// Covers the case: members are read through the range attribute.
     #[test]
     fn members_are_read_through_the_range_attribute() {
         let mut dir = directory();
@@ -595,6 +609,7 @@ mod tests {
         assert_eq!(members, [format!("CN=alice,OU=Staff,{BASE}")]);
     }
 
+    /// Covers the case: the filter of a state is valid ldap.
     #[test]
     fn the_filter_of_a_state_is_valid_ldap() {
         let mut dir = directory();

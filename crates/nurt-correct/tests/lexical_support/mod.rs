@@ -6,13 +6,16 @@
 // Responsibility:   Helpers shared by the lexical correction tests: a command catalog read from the repository and the cases of the lexical correction corpus.
 // Dependencies:     nurt_contracts, serde_json, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 // Every test crate that includes this module uses a part of it.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 
 //! Helpers shared by the lexical correction tests: a command catalog read
 //! from the repository and the cases of the lexical correction corpus.
@@ -196,7 +199,7 @@ fn corpus_files(directory: &Path, out: &mut Vec<PathBuf>) {
 
 /// Every case of the lexical corpus, files in name order.
 pub(crate) fn load_cases() -> Vec<Case> {
-    let root = repository_root().join("tests/d1/correction/lexical");
+    let root = repository_root().join("tests/language/correction/lexical");
     let mut files = Vec::new();
     corpus_files(&root, &mut files);
     files.sort();

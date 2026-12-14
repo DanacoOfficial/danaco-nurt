@@ -6,7 +6,7 @@
 // Responsibility:   Command lookup, function and script block invocation, pipeline stages.
 // Dependencies:     nurt_ps_syntax, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands and their invocation.
@@ -61,6 +61,7 @@ pub(crate) enum Resolved {
     Native(PathBuf),
 }
 
+/// Builds the error for the command that is not recognized.
 fn not_recognized(name: &str) -> RuntimeError {
     let mut error = RuntimeError::new(
         "System.Management.Automation.CommandNotFoundException",
@@ -74,6 +75,7 @@ fn not_recognized(name: &str) -> RuntimeError {
     error
 }
 
+/// Returns whether the name looks like a path.
 fn is_path_like(name: &str) -> bool {
     name.contains('/')
         || name.starts_with('.')
@@ -81,6 +83,7 @@ fn is_path_like(name: &str) -> bool {
         || (cfg!(windows) && (name.contains('\\') || name.chars().nth(1) == Some(':')))
 }
 
+/// Returns whether the file is executable.
 fn is_executable(path: &Path) -> bool {
     let Ok(metadata) = std::fs::metadata(path) else {
         return false;
@@ -346,6 +349,7 @@ impl Interp {
         Ok(args)
     }
 
+    /// Expands the splatted value into the arguments.
     fn splat_into(&mut self, args: &mut Vec<Arg>, value: Value) {
         match value {
             Value::Hashtable(table) => {
@@ -395,6 +399,7 @@ impl Interp {
         }))
     }
 
+    /// Prepares the command for the execution.
     fn prepare_command(
         &mut self,
         command: &CommandAst,
@@ -438,6 +443,7 @@ impl Interp {
         clippy::too_many_arguments,
         reason = "the call passes every part of the request as its own argument"
     )]
+    /// Builds the stage of the command with the name.
     pub(crate) fn stage_for_name(
         &mut self,
         name: &str,
@@ -491,6 +497,7 @@ impl Interp {
         }
     }
 
+    /// Builds the stage of the cmdlet.
     fn cmdlet_stage(
         &mut self,
         cmdlet: Arc<dyn Cmdlet>,
@@ -747,19 +754,23 @@ pub(crate) struct ExprStage {
 }
 
 impl StageRun for ExprStage {
+    /// Begins the stage, which has no effect.
     fn begin(&mut self, _ip: &mut Interp, _out: &mut dyn Sink) -> R<()> {
         Ok(())
     }
 
+    /// Processes the item, which has no effect.
     fn process(&mut self, _ip: &mut Interp, _item: Value, _out: &mut dyn Sink) -> R<()> {
         Ok(())
     }
 
+    /// Emits the value of the source stage.
     fn source(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         let value = std::mem::replace(&mut self.value, Value::Null);
         ip.emit_enumerated(value, out)
     }
 
+    /// Ends the stage, which has no effect.
     fn end(&mut self, _ip: &mut Interp, _out: &mut dyn Sink) -> R<()> {
         Ok(())
     }
@@ -785,6 +796,7 @@ struct TeeSink<'a> {
 }
 
 impl Sink for TeeSink<'_> {
+    /// Collects or passes the value on.
     fn emit(&mut self, ip: &mut Interp, value: Value) -> R<()> {
         if self.keep {
             self.collected.push(value.clone());
@@ -796,6 +808,7 @@ impl Sink for TeeSink<'_> {
     }
 }
 
+/// Assigns the captured values to the variable.
 fn assign_capture(scope: &Scope, name: &str, values: Vec<Value>) {
     match name.strip_prefix('+') {
         Some(plain) => {
@@ -818,6 +831,7 @@ fn assign_capture(scope: &Scope, name: &str, values: Vec<Value>) {
 }
 
 impl StageRun for CaptureStage {
+    /// Begins the stage and records the position of the error list.
     fn begin(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         self.errors_from = ip.error_log.len();
         let mut tee = TeeSink {
@@ -830,6 +844,7 @@ impl StageRun for CaptureStage {
         self.inner.begin(ip, &mut tee)
     }
 
+    /// Processes the item and captures the output.
     fn process(&mut self, ip: &mut Interp, item: Value, out: &mut dyn Sink) -> R<()> {
         let mut tee = TeeSink {
             out,
@@ -841,6 +856,7 @@ impl StageRun for CaptureStage {
         self.inner.process(ip, item, &mut tee)
     }
 
+    /// Runs the source stage and captures the output.
     fn source(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         let mut tee = TeeSink {
             out,
@@ -852,6 +868,7 @@ impl StageRun for CaptureStage {
         self.inner.source(ip, &mut tee)
     }
 
+    /// Ends the stage and stores the captured values.
     fn end(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         let result = {
             let mut tee = TeeSink {
@@ -874,14 +891,17 @@ impl StageRun for CaptureStage {
         result
     }
 
+    /// Aborts the inner stage.
     fn abort(&mut self, ip: &mut Interp) {
         self.inner.abort(ip);
     }
 
+    /// Returns whether the inner stage wants raw input.
     fn wants_raw_input(&self) -> bool {
         self.inner.wants_raw_input()
     }
 
+    /// Sets the raw output mode of the inner stage.
     fn set_raw_output(&mut self, raw: bool) {
         self.inner.set_raw_output(raw);
     }
@@ -893,17 +913,20 @@ trait HasCommon {
 }
 
 impl HasCommon for BlockStage {
+    /// Returns the common parameters of the call.
     fn common(&self) -> CommonParams {
         self.binding.common.clone()
     }
 }
 
 impl HasCommon for CmdletStage {
+    /// Returns the common parameters of the call.
     fn common(&self) -> CommonParams {
         self.binding.common.clone()
     }
 }
 
+/// Wraps the stage with the capture of the common variables.
 fn wrap_capture<S>(ip: &mut Interp, stage: Box<S>) -> Box<dyn StageRun>
 where
     S: StageRun + HasCommon + 'static,
@@ -943,6 +966,7 @@ struct RouteSink<'a> {
 }
 
 impl Sink for RouteSink<'_> {
+    /// Routes the value to the redirection of its stream.
     fn emit(&mut self, ip: &mut Interp, value: Value) -> R<()> {
         let route = ip
             .redirects
@@ -988,6 +1012,7 @@ impl Sink for RouteSink<'_> {
 }
 
 impl RedirectStage {
+    /// Enters the redirection frame once.
     fn enter(&mut self, ip: &mut Interp) -> R<()> {
         if self.frame.is_none() {
             ip.push_redirections(&self.redirections)?;
@@ -1005,6 +1030,7 @@ impl RedirectStage {
         Ok(())
     }
 
+    /// Leaves the redirection frame and optionally finishes the routes.
     fn leave(&mut self, ip: &mut Interp, out: &mut dyn Sink, finish: bool) -> R<()> {
         self.frame = ip.redirects.pop();
         let merged = match self.frame.as_mut() {
@@ -1022,6 +1048,7 @@ impl RedirectStage {
 }
 
 impl StageRun for RedirectStage {
+    /// Begins the stage with the redirections applied.
     fn begin(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         self.enter(ip)?;
         let mut route = RouteSink {
@@ -1033,6 +1060,7 @@ impl StageRun for RedirectStage {
         result.and(left)
     }
 
+    /// Processes the item with the redirections applied.
     fn process(&mut self, ip: &mut Interp, item: Value, out: &mut dyn Sink) -> R<()> {
         self.enter(ip)?;
         let mut route = RouteSink {
@@ -1044,6 +1072,7 @@ impl StageRun for RedirectStage {
         result.and(left)
     }
 
+    /// Runs the source stage with the redirections applied.
     fn source(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         self.enter(ip)?;
         let mut route = RouteSink {
@@ -1055,6 +1084,7 @@ impl StageRun for RedirectStage {
         result.and(left)
     }
 
+    /// Ends the stage with the redirections applied.
     fn end(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         self.enter(ip)?;
         let mut route = RouteSink {
@@ -1066,14 +1096,17 @@ impl StageRun for RedirectStage {
         result.and(left)
     }
 
+    /// Aborts the inner stage.
     fn abort(&mut self, ip: &mut Interp) {
         self.inner.abort(ip);
     }
 
+    /// Returns whether the inner stage wants raw input.
     fn wants_raw_input(&self) -> bool {
         self.inner.wants_raw_input()
     }
 
+    /// Sets the raw output mode of the inner stage.
     fn set_raw_output(&mut self, raw: bool) {
         self.inner.set_raw_output(raw);
     }
@@ -1094,6 +1127,7 @@ pub(crate) struct CmdletStage {
 }
 
 impl CmdletStage {
+    /// Enters the scope with the common parameter preferences.
     fn enter(&mut self, ip: &mut Interp) {
         let common = &self.binding.common;
         let any = common.verbose.is_some()
@@ -1138,12 +1172,14 @@ impl CmdletStage {
         ip.scopes.push(scope);
     }
 
+    /// Leaves the scope with the common parameter preferences.
     fn leave(&mut self, ip: &mut Interp) {
         if self.overrides.is_some() {
             ip.scopes.pop();
         }
     }
 
+    /// Runs the work on the instance of the cmdlet.
     fn run<F>(
         &mut self,
         ip: &mut Interp,
@@ -1187,6 +1223,7 @@ impl CmdletStage {
         }
     }
 
+    /// Returns whether the command takes values from the pipeline.
     fn takes_pipeline(&self) -> bool {
         self.binding.meta.params.iter().any(|p| {
             p.attrs
@@ -1197,6 +1234,7 @@ impl CmdletStage {
 }
 
 impl StageRun for CmdletStage {
+    /// Begins the cmdlet and creates its instance.
     fn begin(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         self.instance = Some(self.cmdlet.create());
         let mut missing = ip.missing_mandatory(&self.binding, &indexmap::IndexMap::new());
@@ -1223,6 +1261,7 @@ impl StageRun for CmdletStage {
         self.run(ip, out, None, |instance, cx| instance.begin(cx))
     }
 
+    /// Processes the item with the cmdlet.
     fn process(&mut self, ip: &mut Interp, item: Value, out: &mut dyn Sink) -> R<()> {
         let saved = self.binding.values.clone();
         if self.takes_pipeline() {
@@ -1243,10 +1282,12 @@ impl StageRun for CmdletStage {
         result
     }
 
+    /// Runs the cmdlet as the source of the pipeline.
     fn source(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         self.run(ip, out, None, |instance, cx| instance.process(cx))
     }
 
+    /// Ends the cmdlet.
     fn end(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         self.run(ip, out, None, |instance, cx| instance.end(cx))
     }
@@ -1377,6 +1418,7 @@ impl BlockStage {
         self.block.ast.process_block.is_some() || self.block.is_filter
     }
 
+    /// Enters the scope of the script block.
     fn enter(&mut self, ip: &mut Interp) {
         if !self.dot_source {
             let module_scope = ip
@@ -1403,6 +1445,7 @@ impl BlockStage {
         ip.depth += 1;
     }
 
+    /// Leaves the scope of the script block.
     fn leave(&mut self, ip: &mut Interp) {
         ip.depth = ip.depth.saturating_sub(1);
         if let Some(frame) = ip.frames.pop() {
@@ -1416,11 +1459,13 @@ impl BlockStage {
         }
     }
 
+    /// Sets the current item variable.
     fn set_underscore(&mut self, ip: &mut Interp, item: Value) {
         ip.set_plain("_", item.clone());
         ip.set_plain("PSItem", item);
     }
 
+    /// Initializes the parameters of the script block.
     fn initialize(&mut self, ip: &mut Interp) -> R<()> {
         if self.initialized {
             return Ok(());
@@ -1487,6 +1532,7 @@ impl BlockStage {
         Ok(())
     }
 
+    /// Begins the script block and runs its begin block.
     fn begin(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         self.enter(ip);
         let ast = self.block.ast.clone();
@@ -1501,6 +1547,7 @@ impl BlockStage {
         result
     }
 
+    /// Processes the item with the process block.
     fn process(&mut self, ip: &mut Interp, item: Value, out: &mut dyn Sink) -> R<()> {
         let takes_pipeline = self.meta.params.iter().any(|p| {
             p.attrs
@@ -1536,6 +1583,7 @@ impl BlockStage {
         result
     }
 
+    /// Runs the script block as the source of the pipeline.
     fn source(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         if !self.has_process() {
             return Ok(());
@@ -1554,6 +1602,7 @@ impl BlockStage {
         result
     }
 
+    /// Ends the script block and runs its end block.
     fn end(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         self.enter(ip);
         let ast = self.block.ast.clone();
@@ -1578,18 +1627,22 @@ impl BlockStage {
 }
 
 impl StageRun for BlockStage {
+    /// Begins the stage of the function.
     fn begin(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         BlockStage::begin(self, ip, out)
     }
 
+    /// Processes the item with the function.
     fn process(&mut self, ip: &mut Interp, item: Value, out: &mut dyn Sink) -> R<()> {
         BlockStage::process(self, ip, item, out)
     }
 
+    /// Runs the function as the source of the pipeline.
     fn source(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         BlockStage::source(self, ip, out)
     }
 
+    /// Ends the function.
     fn end(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         BlockStage::end(self, ip, out)
     }

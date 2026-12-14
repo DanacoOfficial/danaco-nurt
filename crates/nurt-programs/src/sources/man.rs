@@ -6,7 +6,7 @@
 // Responsibility:   Manual pages and `whatis` databases.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Manual pages and `whatis` databases.
@@ -105,6 +105,7 @@ fn line_text(line: &str) -> Option<String> {
     }
 }
 
+/// Splits the text into arguments.
 fn split_arguments(text: &str) -> Vec<String> {
     let mut arguments = Vec::new();
     let mut current = String::new();
@@ -183,6 +184,7 @@ pub fn strip_escapes(text: &str) -> String {
     out
 }
 
+/// Skips the name of an escape sequence.
 fn skip_name(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
     match chars.next() {
         Some('(') => {
@@ -195,14 +197,17 @@ fn skip_name(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) {
     }
 }
 
+/// Takes the given number of characters.
 fn take_chars(chars: &mut std::iter::Peekable<std::str::Chars<'_>>, count: usize) -> String {
     chars.take(count).collect()
 }
 
+/// Takes the characters up to the end character.
 fn take_until(chars: &mut std::iter::Peekable<std::str::Chars<'_>>, end: char) -> String {
     chars.take_while(|c| *c != end).collect()
 }
 
+/// Returns the glyph of the named character.
 fn glyph(name: &str) -> &'static str {
     match name {
         "em" => "\u{2014}",
@@ -294,6 +299,7 @@ pub fn man_dirs(env: &HostEnv) -> Vec<PathBuf> {
     dirs
 }
 
+/// Returns the default directories of manual pages.
 fn default_dirs(env: &HostEnv) -> Vec<PathBuf> {
     let id = SourceId::new(SourceId::MAN);
     let mut mandatory = Vec::new();
@@ -347,6 +353,7 @@ impl ManSource {
 }
 
 impl Default for ManSource {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
@@ -360,6 +367,7 @@ struct Page {
     path: PathBuf,
 }
 
+/// Lists the manual pages of the directory.
 fn pages(env: &HostEnv, dir: &Path) -> Vec<Page> {
     let mut roots: Vec<(String, PathBuf)> = vec![("en".to_owned(), dir.to_path_buf())];
     for lang in env.languages().iter().filter(|lang| *lang != "en") {
@@ -442,6 +450,7 @@ fn read_page(env: &HostEnv, id: &SourceId, path: &Path, dir: &Path) -> Result<St
     }
 }
 
+/// Reads the manual page file.
 fn read_page_file(env: &HostEnv, id: &SourceId, path: &Path) -> Result<String, SourceError> {
     let file = std::fs::File::open(env.sys_path(path))
         .map_err(|error| SourceError::io(id, path, &error))?;
@@ -458,18 +467,22 @@ fn read_page_file(env: &HostEnv, id: &SourceId, path: &Path) -> Result<String, S
 }
 
 impl ProgramSource for ManSource {
+    /// Returns the identifier of the source.
     fn id(&self) -> &SourceId {
         &self.id
     }
 
+    /// Returns the kind of the source.
     fn kind(&self) -> SourceKind {
         SourceKind::Description
     }
 
+    /// Reports whether the source is available in the environment.
     fn detect(&self, env: &HostEnv) -> bool {
         !man_dirs(env).is_empty()
     }
 
+    /// Returns the fingerprint of the data of the source.
     fn fingerprint(&self, env: &HostEnv) -> Result<Fingerprint, SourceError> {
         let mut builder =
             FingerprintBuilder::new(env).text("languages", &env.languages().join(","));
@@ -482,6 +495,7 @@ impl ProgramSource for ManSource {
         Ok(builder.finish())
     }
 
+    /// Loads the data of the source before the deadline.
     fn load(&self, env: &HostEnv, deadline: &Deadline<'_>) -> Result<SourceData, SourceError> {
         let mut data = SourceData::default();
         let mut by_name: HashMap<String, usize> = HashMap::new();
@@ -512,6 +526,7 @@ impl ProgramSource for ManSource {
         Ok(data)
     }
 
+    /// Returns the details of the entry.
     fn detail(
         &self,
         env: &HostEnv,
@@ -539,6 +554,7 @@ impl ProgramSource for ManSource {
     }
 }
 
+/// Reads the whatis database of the directory.
 fn read_whatis(
     env: &HostEnv,
     id: &SourceId,
@@ -565,6 +581,7 @@ fn read_whatis(
     }
 }
 
+/// Adds the page to the data.
 fn add(
     data: &mut SourceData,
     by_name: &mut HashMap<String, usize>,
@@ -600,6 +617,7 @@ fn add(
 mod tests {
     use super::*;
 
+    /// Covers the case: man name section roff mdoc.
     #[test]
     fn man_name_section_roff_mdoc() {
         let roff = ".TH LS 1\n.SH NAME\nls, dir \\- list \\fBdirectory\\fR contents \\(em short\n.SH SYNOPSIS\n.B ls\n";
@@ -617,6 +635,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: escapes and requests.
     #[test]
     fn escapes_and_requests() {
         assert_eq!(
@@ -629,6 +648,7 @@ mod tests {
         assert_eq!(strip_escapes("x \\\" comment"), "x ");
     }
 
+    /// Covers the case: page redirect stays below the manual directory.
     #[test]
     fn page_redirect_stays_below_the_manual_directory() {
         let root = tempfile::tempdir().unwrap();
@@ -663,6 +683,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: name line without marker and whatis.
     #[test]
     fn name_line_without_marker_and_whatis() {
         assert_eq!(

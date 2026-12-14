@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/dotnet/src/Danaco.Nurt/RunOptions.cs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 using System;
@@ -76,6 +76,9 @@ public sealed class RunOptions
 
     /// <summary>Account that runs the operation on Linux and macOS (<c>as_user</c>); implies elevation for the switch.</summary>
     public string? AsUser { get; init; }
+
+    /// <summary>Opens the text of the result with a short answer in sentences (<c>answer</c>); <see langword="null"/> keeps the default, <see langword="true"/> for a command written as a sentence in natural language and <see langword="false"/> for any other program.</summary>
+    public bool? Answer { get; init; }
 
     /// <summary>
     /// Raises <see cref="NurtLanguageException"/> when the response carries an error of the

@@ -6,7 +6,7 @@
 // Responsibility:   The Microsoft Defender commands through WMI, without the PowerShell module.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `defender.status`, `defender.scan`, `defender.update` and
@@ -42,6 +42,7 @@ use nurt_contracts::stage::StageImpl;
 /// let stages = nurt_sys::defender::stages();
 /// assert_eq!(stages.len(), 4);
 /// ```
+/// The example shows the use of `stages`.
 #[must_use]
 pub fn stages() -> Vec<Arc<dyn StageImpl>> {
     stage::stages()

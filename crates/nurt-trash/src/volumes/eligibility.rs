@@ -6,20 +6,20 @@
 // Responsibility:   Volume eligibility rules.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Volume eligibility rules.
 //!
-//! The journal is kept by default on local fixed volumes and on overlay
+//! The log is kept by default on local fixed volumes and on overlay
 //! volumes. Network, removable and memory-backed volumes and file systems
 //! without durable metadata are excluded unless configuration enables them.
 
 use std::path::PathBuf;
 
-use nurt_contracts::config::JournalConfig;
+use nurt_contracts::config::NurtTrashConfig;
 use nurt_contracts::fs::{AbsPath, VolumeInfo, VolumeKind};
-use nurt_contracts::journal::{Eligibility, InactiveReason};
+use nurt_contracts::log::{Eligibility, InactiveReason};
 
 /// File system types of network volumes (Linux and macOS names).
 const NETWORK_TYPES: &[&str] = &[
@@ -71,28 +71,28 @@ fn classify(volume: &VolumeInfo) -> VolumeClass {
     }
 }
 
-/// Whether the journal is kept on a volume, and why not.
+/// Whether the log is kept on a volume, and why not.
 ///
 /// Rules, in order:
 ///
-/// 1. `journal.volume."<mount point>".enabled` decides when set, in both
+/// 1. `nurt-trash.volume."<mount point>".enabled` decides when set, in both
 ///    directions; an explicitly enabled volume is eligible whatever its class.
-/// 2. `journal.enabled = false` disables the journal ([`InactiveReason::Disabled`]).
+/// 2. `nurt-trash.enabled = false` disables the log ([`InactiveReason::Disabled`]).
 /// 3. A read-only volume has no writable anchor ([`InactiveReason::NoAnchor`]).
-/// 4. Network volumes need `journal.volumes.network`, removable volumes need
-///    `journal.volumes.removable`; memory-backed volumes are excluded.
+/// 4. Network volumes need `nurt-trash.volumes.network`, removable volumes need
+///    `nurt-trash.volumes.removable`; memory-backed volumes are excluded.
 /// 5. A file system without durable metadata (FAT, exFAT, some network
 ///    shares) is excluded ([`InactiveReason::NotDurable`]).
 ///
-/// Overlay volumes are eligible: the journal directory lives in the upper
+/// Overlay volumes are eligible: the trash directory lives in the upper
 /// layer and entries of the lower layer are preserved by copy.
 ///
 /// # Examples
 ///
 /// ```
-/// use nurt_contracts::config::JournalConfig;
+/// use nurt_contracts::config::NurtTrashConfig;
 /// use nurt_contracts::fs::{AbsPath, FsFeatures, VolumeId, VolumeInfo, VolumeKind};
-/// use nurt_contracts::journal::{Eligibility, InactiveReason};
+/// use nurt_contracts::log::{Eligibility, InactiveReason};
 /// use nurt_trash::volumes::evaluate_eligibility;
 ///
 /// let volume = VolumeInfo {
@@ -104,14 +104,16 @@ fn classify(volume: &VolumeInfo) -> VolumeClass {
 ///     rotational: false,
 ///     read_only: false,
 /// };
-/// let config = JournalConfig::default();
+/// let config = NurtTrashConfig::default();
 /// assert_eq!(
 ///     evaluate_eligibility(&volume, &config),
 ///     Eligibility::Inactive(InactiveReason::MemoryVolume)
 /// );
 /// ```
+///
+/// The example evaluates a memory-backed volume, which is never eligible.
 #[must_use]
-pub fn evaluate(volume: &VolumeInfo, config: &JournalConfig) -> Eligibility {
+pub fn evaluate(volume: &VolumeInfo, config: &NurtTrashConfig) -> Eligibility {
     match volume_override(volume, config) {
         Some(false) => return Eligibility::Inactive(InactiveReason::Disabled),
         Some(true) => return writability(volume),
@@ -138,6 +140,7 @@ pub fn evaluate(volume: &VolumeInfo, config: &JournalConfig) -> Eligibility {
     }
 }
 
+/// Returns the eligibility of the volume with regard to writability.
 fn writability(volume: &VolumeInfo) -> Eligibility {
     if volume.read_only {
         Eligibility::Inactive(InactiveReason::NoAnchor)
@@ -146,6 +149,7 @@ fn writability(volume: &VolumeInfo) -> Eligibility {
     }
 }
 
+/// Returns the eligibility of the volume with regard to durability.
 fn durability(volume: &VolumeInfo) -> Eligibility {
     let fs_type = volume.fs_type.to_ascii_lowercase();
     if !volume.features.durable_metadata || NOT_DURABLE_TYPES.contains(&fs_type.as_str()) {
@@ -156,7 +160,7 @@ fn durability(volume: &VolumeInfo) -> Eligibility {
 }
 
 /// Per-volume `enabled` setting whose key names the mount point of the volume.
-fn volume_override(volume: &VolumeInfo, config: &JournalConfig) -> Option<bool> {
+fn volume_override(volume: &VolumeInfo, config: &NurtTrashConfig) -> Option<bool> {
     let mount = volume.mount.to_language_string();
     config
         .volume

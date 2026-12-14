@@ -208,16 +208,16 @@ expect = { report = { status = "failed", error = { code = "E_GIT_NOT_REPOSITORY"
 fs_after = "unchanged"
 
 [[case]]
-id = "errors/execution/journal-nothing-to-undo"
+id = "errors/execution/log-nothing-to-undo"
 kind = "error"
 code = "E_LOG_NOOP"
-summary = "Undoing an operation that is not in the journal changes nothing."
+summary = "Undoing an operation that is not in the log changes nothing."
 program = 'undo 999999'
 expect = { report = { status = "failed", error = { code = "E_LOG_NOOP" } } }
 fs_after = "unchanged"
 
 [[case]]
-id = "errors/execution/journal-conflict-on-undo"
+id = "errors/execution/log-conflict-on-undo"
 kind = "error"
 code = "E_LOG_CONFLICT"
 summary = "Undoing a write after a later change of the same file reports a conflict and changes nothing."

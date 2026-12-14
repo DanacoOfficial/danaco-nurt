@@ -6,7 +6,7 @@
 // Responsibility:   The state of a SecureContext and the construction of the rustls client and server configurations from it.
 // Dependencies:     rustls, rustls-native-certs, crate::tls::pem, crate::tls::verify
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The state of a `SecureContext`.
@@ -48,6 +48,7 @@ struct SuiteEntry {
     suite: SupportedCipherSuite,
 }
 
+/// Returns the table of the supported cipher suites.
 fn suite_table() -> Vec<SuiteEntry> {
     use aws_lc_rs::cipher_suite as cs;
     let entry = |openssl, standard, tls13, suite| SuiteEntry {
@@ -215,6 +216,7 @@ fn default_trust() -> Trust {
 struct SingleCertificate(Option<Arc<CertifiedKey>>);
 
 impl ResolvesServerCert for SingleCertificate {
+    /// Returns the certificate key held by the resolver.
     fn resolve(&self, _hello: ClientHello<'_>) -> Option<Arc<CertifiedKey>> {
         self.0.clone()
     }
@@ -227,11 +229,11 @@ pub(crate) struct ContextData {
     cipher_list: Option<String>,
     cipher_suites: Option<String>,
     options: u32,
-    ca: Vec<CertificateDer<'static>>,
+    pub(super) ca: Vec<CertificateDer<'static>>,
     use_default_roots: bool,
-    chain: Vec<CertificateDer<'static>>,
-    key: Option<PrivateKeyDer<'static>>,
-    certified: Option<Arc<CertifiedKey>>,
+    pub(super) chain: Vec<CertificateDer<'static>>,
+    pub(super) key: Option<PrivateKeyDer<'static>>,
+    pub(super) certified: Option<Arc<CertifiedKey>>,
     trust: Mutex<Option<Trust>>,
 }
 
@@ -253,14 +255,17 @@ impl ContextData {
         }
     }
 
+    /// Returns the minimum protocol version.
     pub(crate) fn min_version(&self) -> u32 {
         self.min_version
     }
 
+    /// Returns the maximum protocol version.
     pub(crate) fn max_version(&self) -> u32 {
         self.max_version
     }
 
+    /// Sets the minimum and the maximum protocol version when given.
     pub(crate) fn set_versions(&mut self, min: Option<u32>, max: Option<u32>) {
         if let Some(min) = min {
             self.min_version = min;
@@ -270,14 +275,17 @@ impl ContextData {
         }
     }
 
+    /// Sets the option flags of the context.
     pub(crate) fn set_options(&mut self, options: u32) {
         self.options = options;
     }
 
+    /// Sets the list of the allowed cipher names.
     pub(crate) fn set_cipher_list(&mut self, list: &str) {
         self.cipher_list = Some(list.to_owned());
     }
 
+    /// Sets the list of the allowed TLS 1.3 cipher suites.
     pub(crate) fn set_cipher_suites(&mut self, list: &str) {
         self.cipher_suites = Some(list.to_owned());
     }
@@ -313,14 +321,18 @@ impl ContextData {
         self.rebuild_certified()
     }
 
-    fn invalidate(&mut self) {
+    /// Drops the trust store that was built from the trusted certificates, so
+    /// that the next connection builds it again.
+    pub(super) fn invalidate(&mut self) {
         *self
             .trust
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     }
 
-    fn rebuild_certified(&mut self) -> Result<(), OsslError> {
+    /// Builds the signing key of the chain again after the key or the chain
+    /// changed, and fails when the key does not belong to the certificate.
+    pub(super) fn rebuild_certified(&mut self) -> Result<(), OsslError> {
         let (Some(key), false) = (&self.key, self.chain.is_empty()) else {
             return Ok(());
         };
@@ -395,6 +407,7 @@ impl ContextData {
         Ok(Arc::new(provider))
     }
 
+    /// Returns the protocol versions allowed by the context.
     fn versions(&self) -> Result<Vec<&'static SupportedProtocolVersion>, OsslError> {
         let mut versions = Vec::new();
         if self.min_version <= TLS1_2_VERSION && self.max_version >= TLS1_2_VERSION {
@@ -474,6 +487,7 @@ impl ContextData {
     }
 }
 
+/// Converts the rustls error into an internal error.
 fn internal(error: rustls::Error) -> OsslError {
     OsslError {
         code: "ERR_SSL_INTERNAL_ERROR",

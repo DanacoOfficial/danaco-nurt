@@ -10,7 +10,7 @@ order: 15
 <!-- Responsibility:   Documents the npm and npx personalities of Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Pakiety (npm i npx)
 
@@ -92,7 +92,7 @@ program `run` Nurt z obserwowanym folderem projektu, więc zmiany
 przez polecenie, takie jak `package.json` i `package-lock.json`. Wyjście npm
 pojawia się po zakończeniu polecenia. `--global`, `--dry-run` i polecenia,
 które tylko czytają, działają bez kosza. Zmienna
-`NURT_NPM_JOURNAL=off` wyłącza kosz; na woluminach w pamięci, takich jak
+`NURT_NPM_TRASH=off` wyłącza kosz; na woluminach w pamięci, takich jak
 `tmpfs`, poprzednia zawartość trafia do kosza woluminu katalogu stanu konta,
 więc `nurt undo` działa także tam.
 

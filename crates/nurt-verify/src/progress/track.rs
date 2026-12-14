@@ -6,7 +6,7 @@
 // Responsibility:   Progress of a command that does its work in the calling process, unit by unit.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Progress of a command that does its work in the calling process, unit by
@@ -95,6 +95,7 @@ mod tests {
     use super::*;
     use crate::stage::test::support::ctx_with_events;
 
+    /// Covers the case: each unit that ends is reported with the estimate of the history.
     #[test]
     fn each_unit_that_ends_is_reported_with_the_estimate_of_the_history() {
         let dir = tempfile::tempdir().unwrap();
@@ -119,6 +120,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a run that did not pass is not added to the history.
     #[test]
     fn a_run_that_did_not_pass_is_not_added_to_the_history() {
         let dir = tempfile::tempdir().unwrap();

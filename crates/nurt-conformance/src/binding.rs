@@ -6,7 +6,7 @@
 // Responsibility:   Binding cases `nurt-binding-cases/1`.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding cases `nurt-binding-cases/1`.
@@ -73,6 +73,7 @@ pub struct BindingCase {
     pub steps: Vec<BindingStep>,
 }
 
+/// Returns the default requirement text, mandatory.
 fn mandatory() -> String {
     "mandatory".to_owned()
 }
@@ -195,6 +196,7 @@ pub fn load_dir(dir: &Path, schemas: &SchemaSet) -> Result<Vec<(PathBuf, Binding
     Ok(files)
 }
 
+/// Checks the steps of the binding case.
 fn check_steps(path: &Path, case: &BindingCase) -> Result<(), Error> {
     for (index, step) in case.steps.iter().enumerate() {
         let Some(execution) = step.execution else {
@@ -271,6 +273,7 @@ impl BindingStep {
         params
     }
 
+    /// Builds the request of the step.
     fn request(&self) -> Value {
         let mut request = Map::new();
         request.insert(
@@ -292,6 +295,7 @@ impl BindingStep {
 /// Arguments of the interface that are not sent to the server.
 const LOCAL_ARGS: [&str; 1] = ["raise_on_error"];
 
+/// Returns the arguments as a plain JSON object.
 fn plain(args: &Map<String, Value>) -> Value {
     Value::Object(
         args.iter()
@@ -301,6 +305,7 @@ fn plain(args: &Map<String, Value>) -> Value {
     )
 }
 
+/// Returns the arguments with the default added for the name.
 fn with_default(args: &Map<String, Value>, name: &str, default: &str) -> Value {
     let mut params = plain(args);
     if let Some(members) = params.as_object_mut() {
@@ -373,6 +378,7 @@ impl BindingExpect {
         Answer::Result(raw)
     }
 
+    /// Builds the response of the step.
     fn response(&self) -> Value {
         let mut report = json!({"nurt": "1.0", "status": "ok", "kind": "run"});
         if self.outcome == Outcome::LanguageError {
@@ -429,6 +435,7 @@ fn present_value(raw_pointer: &str) -> Value {
     }
 }
 
+/// Returns the raw pointer of the view, if there is one.
 fn raw_pointer(view: View, view_pointer: &str) -> Option<String> {
     let segments = pointer::segments(view_pointer);
     let (first, rest) = segments.split_first()?;
@@ -448,10 +455,12 @@ fn raw_pointer(view: View, view_pointer: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// Creates a binding step for the tests.
     fn step(call: &str, args: Value, expect: Value) -> BindingStep {
         serde_json::from_value(json!({"call": call, "args": args, "expect": expect})).unwrap()
     }
 
+    /// Covers the case: calls map to protocol messages.
     #[test]
     fn calls_map_to_protocol_messages() {
         let run = step(
@@ -513,6 +522,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: views follow the calls.
     #[test]
     fn views_follow_the_calls() {
         assert_eq!(view("wait"), View::Response);
@@ -522,6 +532,7 @@ mod tests {
         assert_eq!(view("catalog"), View::Object);
     }
 
+    /// Covers the case: a required error position is an object.
     #[test]
     fn a_required_error_position_is_an_object() {
         let expect: BindingExpect = serde_json::from_value(json!({
@@ -539,6 +550,7 @@ mod tests {
         assert_eq!(raw["report"]["error"]["message"], "error");
     }
 
+    /// Covers the case: answers meet the expectations.
     #[test]
     fn answers_meet_the_expectations() {
         let expect: BindingExpect = serde_json::from_value(json!({
@@ -624,6 +636,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: files are validated and executions checked.
     #[test]
     fn files_are_validated_and_executions_checked() {
         let schemas = SchemaSet::new().unwrap();

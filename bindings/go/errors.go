@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/errors.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -72,6 +72,7 @@ type Error struct {
 	cause error
 }
 
+// Error returns the text of the error with its status and message.
 func (e *Error) Error() string {
 	var b strings.Builder
 	b.WriteString("nurt: ")
@@ -90,6 +91,7 @@ func (e *Error) Error() string {
 // context.DeadlineExceeded for an interrupted call.
 func (e *Error) Unwrap() error { return e.cause }
 
+// newError builds the error with the status, the message and the cause.
 func newError(s Status, msg string, cause error) *Error {
 	return &Error{Status: s, Message: msg, cause: cause}
 }
@@ -104,7 +106,7 @@ func contextError(err error) *Error {
 }
 
 // LanguageError is an error of the Danaco Nurt language: a syntax, binding,
-// assertion, stale target, ambiguity or journal error reported in the effect
+// assertion, stale target, ambiguity or log error reported in the effect
 // report with a stable E_* code. It is returned as an error when the
 // request sets FailOnLanguageError, and by the queries that have no response
 // to carry it (Describe, Help and Print) when the process backend reports one;
@@ -139,6 +141,7 @@ type Position struct {
 	Stage string `json:"stage,omitempty"`
 }
 
+// Error returns the text of the language error with its code and message.
 func (e *LanguageError) Error() string {
 	return "nurt: " + e.Code + ": " + e.Message
 }

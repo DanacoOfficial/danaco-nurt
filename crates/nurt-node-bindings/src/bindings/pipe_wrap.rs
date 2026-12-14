@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('pipe_wrap') binding: pipe stream handles over descriptors and child process pipes.
 // Dependencies:     nurt_js, crate::bindings::stream_wrap, crate::local_socket
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `pipe_wrap` binding.
@@ -56,11 +56,13 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_named(exports, "PipeConnectWrap", connect)
 }
 
+/// Constructs a pipe handle with a new stream state.
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.wrap(call.this, Rc::new(StreamState::new()))?;
     Ok(call.this)
 }
 
+/// Opens the pipe handle on the file descriptor given as the first argument.
 fn open(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
     let fd = call.arg(scope, 0);

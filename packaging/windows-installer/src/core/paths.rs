@@ -6,7 +6,7 @@
 // Responsibility:   Directories of the installation: defaults of the scopes, folders of the user, places of shortcuts and of the configuration.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Directories of the installation.
@@ -44,6 +44,7 @@ pub(crate) fn expand_env(text: &str) -> String {
     out
 }
 
+/// The path in the environment variable `name`; empty when it is not set.
 fn variable(name: &str) -> PathBuf {
     std::env::var_os(name)
         .map(PathBuf::from)
@@ -202,6 +203,7 @@ pub(crate) fn nearest_existing(path: &Path) -> Option<PathBuf> {
 mod tests {
     use super::*;
 
+    /// Known variables are expanded; unknown ones and a lone `%` stay as written.
     #[test]
     fn expands_known_variables_only() {
         let known = std::env::vars().find(|(name, value)| {

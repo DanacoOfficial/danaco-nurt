@@ -6,7 +6,7 @@
 // Responsibility:   Byte edits that replace, insert and remove values of a parsed document.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Byte edits that replace, insert and remove values of a parsed document.
@@ -31,6 +31,7 @@ pub(crate) struct Change {
 }
 
 impl Change {
+    /// Creates the edit that inserts the text at the position.
     fn insert(at: usize, text: String) -> Self {
         Self {
             span: Span::new(at, at),
@@ -38,6 +39,7 @@ impl Change {
         }
     }
 
+    /// Creates the edit that deletes the span.
     fn delete(span: Span) -> Self {
         Self {
             span,
@@ -104,6 +106,7 @@ pub(crate) struct Editor<'d> {
 }
 
 impl<'d> Editor<'d> {
+    /// Creates the editor of the layout.
     pub(crate) const fn new(layout: Layout<'d>) -> Self {
         Self { layout }
     }
@@ -482,6 +485,7 @@ impl<'d> Editor<'d> {
         }
     }
 
+    /// Appends the entry to an empty container.
     fn append_to_empty(
         &self,
         container: NodeId,
@@ -526,6 +530,7 @@ impl<'d> Editor<'d> {
         }])
     }
 
+    /// Appends the entry on a new line after the last entry.
     fn append_on_new_line(
         &self,
         last: &Entry,
@@ -549,6 +554,7 @@ impl<'d> Editor<'d> {
         })
     }
 
+    /// Appends the entry on the same line as the last entry.
     fn append_inline(
         &self,
         last: &Entry,
@@ -567,6 +573,7 @@ impl<'d> Editor<'d> {
         }])
     }
 
+    /// Builds the text of an entry.
     fn entry_text(
         &self,
         key: Option<&str>,

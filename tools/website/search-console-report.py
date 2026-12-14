@@ -43,17 +43,19 @@ FIELD_METRICS = {
     'CUMULATIVE_LAYOUT_SHIFT_SCORE': ('CLS', '', 10),
     'EXPERIMENTAL_TIME_TO_FIRST_BYTE': ('TTFB', 'ms', 800),
 }
-KEY_PAGES = ['/', '/pl/', '/product/', '/product/migration/', '/product/journal-and-undo/', '/docs/', '/docs/commands/find/', '/pl/docs/']
+KEY_PAGES = ['/', '/pl/', '/product/', '/product/migration/', '/product/trash-and-undo/', '/docs/', '/docs/commands/find/', '/pl/docs/']
 OUTPUT = pathlib.Path('/danaco-nexus/danaco-projects/danaco-nurt/data/production/website/search-console')
 
 
 def table(rows, header):
+    """Formats the rows as a Markdown table with the given header."""
     lines = ['| ' + ' | '.join(header) + ' |', '|' + '---|' * len(header)]
     lines += ['| ' + ' | '.join(str(cell) for cell in row) + ' |' for row in rows]
     return lines if rows else ['No data.']
 
 
 def main():
+    """Builds the weekly report of Google Search Console and writes it to the output file."""
     parser = argparse.ArgumentParser()
     parser.add_argument('--key', default='/etc/danaco/secrets/api/google-search-console.json')
     parser.add_argument('--output', default=str(OUTPUT))
@@ -85,6 +87,7 @@ def main():
     page_filter = [{'filters': [{'dimension': 'page', 'operator': 'contains', 'expression': 'nurt.danaco-group.pl'}]}]
 
     def query(dimensions, limit):
+        """Returns the rows of the search analytics for the given dimensions and row limit."""
         body = {'startDate': start.isoformat(), 'endDate': end.isoformat(), 'dimensions': dimensions, 'rowLimit': limit, 'dimensionFilterGroups': page_filter}
         return api.searchanalytics().query(siteUrl=PROPERTY, body=body).execute().get('rows', [])
 

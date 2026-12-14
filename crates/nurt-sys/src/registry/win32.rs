@@ -6,7 +6,7 @@
 // Responsibility:   Registry back end over the Win32 registry functions.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry back end over the Win32 registry functions.
@@ -77,6 +77,7 @@ pub(super) struct Win32Registry;
 struct Key(HKEY);
 
 impl Drop for Key {
+    /// Closes the handle of the key when the value is dropped.
     fn drop(&mut self) {
         // SAFETY: the handle was returned by `RegOpenKeyExW` or
         // `RegCreateKeyExW`, is owned by this value and is closed once.
@@ -87,6 +88,7 @@ impl Drop for Key {
 }
 
 impl RegistryApi for Win32Registry {
+    /// Returns the information about the key.
     fn key_info(&self, view: RegistryView, key: &KeyPath) -> FsResult<Option<KeyInfo>> {
         let Some(handle) = open(view, key, KEY_QUERY_VALUE | KEY_ENUMERATE_SUB_KEYS)? else {
             return Ok(None);
@@ -104,6 +106,7 @@ impl RegistryApi for Win32Registry {
         }))
     }
 
+    /// Returns the names of the subkeys of the key.
     fn subkeys(&self, view: RegistryView, key: &KeyPath) -> FsResult<Vec<String>> {
         let handle = open_existing(view, key, KEY_ENUMERATE_SUB_KEYS | KEY_QUERY_VALUE)?;
         let mut names = Vec::new();
@@ -134,6 +137,7 @@ impl RegistryApi for Win32Registry {
         }
     }
 
+    /// Returns the values of the key.
     fn values(&self, view: RegistryView, key: &KeyPath) -> FsResult<Vec<(String, RawValue)>> {
         let handle = open_existing(view, key, KEY_QUERY_VALUE)?;
         let mut values = Vec::new();
@@ -172,11 +176,13 @@ impl RegistryApi for Win32Registry {
         }
     }
 
+    /// Returns the value of the key with the name.
     fn value(&self, view: RegistryView, key: &KeyPath, name: &str) -> FsResult<Option<RawValue>> {
         let handle = open_existing(view, key, KEY_QUERY_VALUE)?;
         query_value(&handle, key, name)
     }
 
+    /// Creates the key.
     fn create_key(
         &self,
         view: RegistryView,
@@ -215,6 +221,7 @@ impl RegistryApi for Win32Registry {
         Ok(disposition == REG_CREATED_NEW_KEY)
     }
 
+    /// Sets the value of the key.
     fn set_value(
         &self,
         view: RegistryView,
@@ -242,6 +249,7 @@ impl RegistryApi for Win32Registry {
         check(status, "set_value", key)
     }
 
+    /// Deletes the value of the key.
     fn delete_value(&self, view: RegistryView, key: &KeyPath, name: &str) -> FsResult<()> {
         let handle = open_existing(view, key, KEY_SET_VALUE)?;
         let name = wide(name);
@@ -251,6 +259,7 @@ impl RegistryApi for Win32Registry {
         check(status, "delete_value", key)
     }
 
+    /// Deletes the key with its subkeys.
     fn delete_tree(&self, view: RegistryView, key: &KeyPath) -> FsResult<()> {
         let parent_path = key.parent().ok_or_else(|| denied(key))?;
         {
@@ -272,6 +281,7 @@ impl RegistryApi for Win32Registry {
         check(status, "delete_key", key)
     }
 
+    /// Returns the security descriptor of the key.
     fn security(&self, view: RegistryView, key: &KeyPath) -> FsResult<Option<Vec<u8>>> {
         let handle = match open(view, key, READ_CONTROL) {
             Ok(Some(handle)) => handle,
@@ -310,6 +320,7 @@ impl RegistryApi for Win32Registry {
         Ok(Some(descriptor))
     }
 
+    /// Sets the security descriptor of the key.
     fn set_security(&self, view: RegistryView, key: &KeyPath, descriptor: &[u8]) -> FsResult<()> {
         let handle = open_existing(view, key, WRITE_DAC)?;
         let mut aligned: Vec<u32> = descriptor
@@ -429,6 +440,7 @@ fn query_info(handle: &Key, key: &KeyPath) -> FsResult<Counts> {
     })
 }
 
+/// Queries the value of the key with the name.
 fn query_value(handle: &Key, key: &KeyPath, name: &str) -> FsResult<Option<RawValue>> {
     let name = wide(name);
     let mut data = vec![0u8; INITIAL_DATA_BYTES];
@@ -459,6 +471,7 @@ fn query_value(handle: &Key, key: &KeyPath, name: &str) -> FsResult<Option<RawVa
     }
 }
 
+/// Opens the key with the access.
 fn open(view: RegistryView, key: &KeyPath, access: REG_SAM_FLAGS) -> FsResult<Option<Key>> {
     let subkey = wide(&key.native_subkey());
     let mut handle: HKEY = ptr::null_mut();
@@ -481,10 +494,12 @@ fn open(view: RegistryView, key: &KeyPath, access: REG_SAM_FLAGS) -> FsResult<Op
     }
 }
 
+/// Opens the key, which must exist.
 fn open_existing(view: RegistryView, key: &KeyPath, access: REG_SAM_FLAGS) -> FsResult<Key> {
     open(view, key, access)?.ok_or_else(|| missing(key))
 }
 
+/// Returns the handle of the hive.
 fn hive_handle(hive: Hive) -> HKEY {
     match hive {
         Hive::LocalMachine => HKEY_LOCAL_MACHINE,
@@ -495,6 +510,7 @@ fn hive_handle(hive: Hive) -> HKEY {
     }
 }
 
+/// Returns the access flag of the view.
 fn view_flag(view: RegistryView) -> REG_SAM_FLAGS {
     if view == RegistryView::Bits32 {
         KEY_WOW64_32KEY
@@ -503,6 +519,7 @@ fn view_flag(view: RegistryView) -> REG_SAM_FLAGS {
     }
 }
 
+/// Grows the buffer to the required size.
 fn grow(data: &mut Vec<u8>, required: u32, key: &KeyPath) -> FsResult<()> {
     let required = usize::try_from(required).unwrap_or(usize::MAX);
     let size = required.max(data.len().saturating_mul(2));
@@ -517,6 +534,7 @@ fn grow(data: &mut Vec<u8>, required: u32, key: &KeyPath) -> FsResult<()> {
     Ok(())
 }
 
+/// Converts the file time to an instant.
 fn filetime_to_instant(time: &FILETIME) -> Instant {
     let ticks = (i64::from(time.dwHighDateTime) << u32::BITS) | i64::from(time.dwLowDateTime);
     let nanos = ticks
@@ -525,23 +543,28 @@ fn filetime_to_instant(time: &FILETIME) -> Instant {
     Instant::from_unix_nanos(nanos)
 }
 
+/// Converts the text to zero-terminated UTF-16.
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(iter::once(0)).collect()
 }
 
+/// Returns the text of the buffer with the length.
 fn text(buffer: &[u16], length: u32) -> String {
     let length = usize::try_from(length).unwrap_or(buffer.len());
     String::from_utf16_lossy(buffer.get(..length).unwrap_or(buffer))
 }
 
+/// Returns the number of units of the buffer.
 fn units(buffer: &[u16]) -> u32 {
     u32::try_from(buffer.len()).unwrap_or(u32::MAX)
 }
 
+/// Returns the number of bytes of the buffer.
 fn bytes(buffer: &[u8]) -> u32 {
     u32::try_from(buffer.len()).unwrap_or(u32::MAX)
 }
 
+/// Checks the status of the call and returns an error when it failed.
 fn check(status: WIN32_ERROR, op: &str, key: &KeyPath) -> FsResult<()> {
     if status == ERROR_SUCCESS {
         Ok(())
@@ -550,6 +573,7 @@ fn check(status: WIN32_ERROR, op: &str, key: &KeyPath) -> FsResult<()> {
     }
 }
 
+/// Builds the error of the code for the operation and the key.
 fn error(code: WIN32_ERROR, op: &str, key: &KeyPath) -> FsError {
     let kind = match code {
         ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND | ERROR_KEY_DELETED => FsErrorKind::NotFound,
@@ -563,6 +587,7 @@ fn error(code: WIN32_ERROR, op: &str, key: &KeyPath) -> FsError {
     error
 }
 
+/// Builds the error of a missing key.
 fn missing(key: &KeyPath) -> FsError {
     FsError::new(
         FsErrorKind::NotFound,
@@ -571,6 +596,7 @@ fn missing(key: &KeyPath) -> FsError {
     )
 }
 
+/// Builds the error of a key that denies access.
 fn denied(key: &KeyPath) -> FsError {
     FsError::new(
         FsErrorKind::PermissionDenied,
@@ -579,6 +605,7 @@ fn denied(key: &KeyPath) -> FsError {
     )
 }
 
+/// Returns the path of the key in the form of the language.
 fn language(key: &KeyPath) -> Box<Path> {
     Path::new(&key.to_language_string()).into()
 }

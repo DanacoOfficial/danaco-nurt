@@ -6,7 +6,7 @@
 // Responsibility:   Modes for the tests of change detection.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Modes for the tests of change detection.
@@ -29,10 +29,12 @@ pub(crate) fn run(mode: &str, args: &[String]) -> Option<ExitCode> {
     })
 }
 
+/// Builds the error for malformed input.
 fn malformed() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, "malformed operation list")
 }
 
+/// Applies the mutation described by the arguments to the tracked file.
 fn mutate(args: &[String]) -> io::Result<()> {
     let mut words = args.iter();
     while let Some(operation) = words.next() {

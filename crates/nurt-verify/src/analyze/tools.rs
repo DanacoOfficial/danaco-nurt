@@ -6,7 +6,7 @@
 // Responsibility:   Analyzers and formatters: detection in a project, command lines and output parsers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Analyzers and formatters: detection in a project, command lines and
@@ -297,6 +297,7 @@ fn words(list: &[&str]) -> Vec<String> {
     list.iter().map(|item| (*item).to_owned()).collect()
 }
 
+/// Returns the paths, or the project directory when there are none.
 fn or_project(paths: &[String]) -> Vec<String> {
     if paths.is_empty() {
         vec![".".to_owned()]
@@ -346,10 +347,12 @@ pub(crate) fn candidates(dir: &Path, extensions: &BTreeSet<String>) -> Vec<Candi
     found
 }
 
+/// Creates a candidate with the optional configuration.
 fn plain(tool: Tool, config: Option<String>) -> Candidate {
     Candidate { tool, config }
 }
 
+/// Returns the candidate tools of a script project.
 fn script_candidates(dir: &Path) -> Vec<Candidate> {
     let mut found = Vec::new();
     let biome = first_existing(dir, BIOME_CONFIGS);
@@ -372,6 +375,7 @@ fn script_candidates(dir: &Path) -> Vec<Candidate> {
     found
 }
 
+/// Returns the candidate tools of a Python project.
 fn python_candidates(dir: &Path) -> Vec<Candidate> {
     let ruff = first_existing(dir, RUFF_CONFIGS).or_else(|| section_file(dir, "[tool.ruff]"));
     let mut found = vec![
@@ -387,6 +391,7 @@ fn python_candidates(dir: &Path) -> Vec<Candidate> {
     found
 }
 
+/// Returns the first of the names that exists in the directory.
 fn first_existing(dir: &Path, names: &[&str]) -> Option<String> {
     names
         .iter()
@@ -394,15 +399,18 @@ fn first_existing(dir: &Path, names: &[&str]) -> Option<String> {
         .map(|name| (*name).to_owned())
 }
 
+/// Returns the file of the directory that contains the marker.
 fn file_with(dir: &Path, name: &str, marker: &str) -> Option<String> {
     let text = std::fs::read_to_string(dir.join(name)).ok()?;
     text.contains(marker).then(|| name.to_owned())
 }
 
+/// Returns the section of the project file that declares the marker.
 fn section_file(dir: &Path, marker: &str) -> Option<String> {
     file_with(dir, "pyproject.toml", marker)
 }
 
+/// Reports whether the package file declares the key.
 fn package_declares(dir: &Path, key: &str) -> bool {
     std::fs::read_to_string(dir.join("package.json"))
         .ok()
@@ -430,6 +438,7 @@ pub(crate) fn resolve_write_program(
     resolve_named(tool, tool.write_program(), dir, search_path)
 }
 
+/// Resolves the tool by name.
 fn resolve_named(
     tool: Tool,
     name: &str,
@@ -528,6 +537,7 @@ pub(crate) fn no_tool_error(missing: &[Tool]) -> Error {
     .with_fix("analyze.tools")
 }
 
+/// Returns the executable of the name in the directory.
 fn executable_in(directory: &Path, name: &str) -> Option<PathBuf> {
     // On Windows the file without a suffix next to `name.cmd` is the shell
     // script of a package, which the system cannot start, so the suffixes

@@ -6,7 +6,7 @@
 // Responsibility:   System.Security.Cryptography: hashes, HMAC, random numbers, AES, PBKDF2, certificates.
 // Dependencies:     nurt-ps-runtime, aes, md-5, sha1, sha2, x509-parser
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Security.Cryptography`.
@@ -118,6 +118,7 @@ impl HashKind {
         }
     }
 
+    /// Returns the block size of the hash algorithm in bytes.
     fn block_size(self) -> usize {
         match self {
             HashKind::Md5 | HashKind::Sha1 | HashKind::Sha256 => 64,
@@ -209,6 +210,7 @@ fn input_range(cx: &mut dyn CallContext, args: &[Value]) -> Result<Vec<u8>, Runt
     }
 }
 
+/// Fills the array with the bytes.
 fn fill_array(array: &PsArray, bytes: &[u8]) {
     let mut items = array.items.write();
     for (slot, byte) in items.iter_mut().zip(bytes) {
@@ -216,12 +218,14 @@ fn fill_array(array: &PsArray, bytes: &[u8]) {
     }
 }
 
+/// Returns the given number of random bytes.
 fn random_bytes(count: usize) -> Vec<u8> {
     let mut buffer = vec![0u8; count];
     random_fill(&mut buffer);
     buffer
 }
 
+/// Returns a random number below the bound.
 fn random_below(bound: u32) -> u32 {
     if bound <= 1 {
         return 0;
@@ -237,6 +241,7 @@ fn random_below(bound: u32) -> u32 {
     }
 }
 
+/// Compares the two byte slices in constant time.
 fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
     left.len() == right.len()
         && left
@@ -256,6 +261,7 @@ pub(crate) struct HashData {
     last: Mutex<Option<Vec<u8>>>,
 }
 
+/// Builds the hash object of the type and the algorithm.
 fn hash_object(type_name: &str, kind: HashKind) -> ValueResult {
     make(
         type_name,
@@ -266,6 +272,7 @@ fn hash_object(type_name: &str, kind: HashKind) -> ValueResult {
     )
 }
 
+/// Builds the hash object for the algorithm named in the arguments.
 fn hash_factory(args: &[Value], cx: &mut dyn CallContext) -> MemberResult {
     match args {
         [] => Ok(Some(hash_object(
@@ -287,6 +294,7 @@ fn hash_factory(args: &[Value], cx: &mut dyn CallContext) -> MemberResult {
 pub(crate) struct HashBaseModule;
 
 impl Module for HashBaseModule {
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -300,6 +308,7 @@ impl Module for HashBaseModule {
         Ok(None)
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[(
@@ -315,6 +324,7 @@ impl Module for HashBaseModule {
 pub(crate) struct HashModule(pub(crate) HashKind);
 
 impl Module for HashModule {
+    /// Constructs the hash algorithm object of the type.
     fn construct(&self, ty: &BclType, args: &[Value], _cx: &mut dyn CallContext) -> ValueResult {
         if args.is_empty() {
             hash_object(&ty.name, self.0)
@@ -323,6 +333,7 @@ impl Module for HashModule {
         }
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         ty: &BclType,
@@ -341,6 +352,7 @@ impl Module for HashModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -366,6 +378,7 @@ impl Module for HashModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(state) = obj.data::<HashData>() else {
             return Ok(None);
@@ -382,6 +395,7 @@ impl Module for HashModule {
         })
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -395,6 +409,7 @@ impl Module for HashModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -424,6 +439,7 @@ struct HmacData {
 pub(crate) struct HmacModule(pub(crate) HashKind);
 
 impl Module for HmacModule {
+    /// Constructs the keyed hash object from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         let key = match args {
             [] => random_bytes(self.0.block_size()),
@@ -445,6 +461,7 @@ impl Module for HmacModule {
         )
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -460,6 +477,7 @@ impl Module for HmacModule {
         Ok(None)
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -486,6 +504,7 @@ impl Module for HmacModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(state) = obj.data::<HmacData>() else {
             return Ok(None);
@@ -505,6 +524,7 @@ impl Module for HmacModule {
         })
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -522,6 +542,7 @@ impl Module for HmacModule {
         Ok(false)
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[("HashData", "byte[] HashData(byte[] key, byte[] source)")],
@@ -529,6 +550,7 @@ impl Module for HmacModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -552,6 +574,7 @@ impl Module for HmacModule {
 
 struct HashName(String);
 
+/// Builds the hash algorithm name value.
 fn hash_name_value(name: &str) -> ValueResult {
     make(
         &format!("{CRYPTO_NS}.HashAlgorithmName"),
@@ -573,6 +596,7 @@ fn hash_kind_arg(cx: &mut dyn CallContext, value: &Value) -> Result<HashKind, Ru
 pub(crate) struct HashNameModule;
 
 impl Module for HashNameModule {
+    /// Constructs the hash algorithm name from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [one] => hash_name_value(&text_arg(cx, one)),
@@ -580,6 +604,7 @@ impl Module for HashNameModule {
         }
     }
 
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         match HashKind::from_name(name) {
             Some(kind) => Ok(Some(hash_name_value(kind.name())?)),
@@ -587,6 +612,7 @@ impl Module for HashNameModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         match (name, obj.data::<HashName>()) {
             ("name", Some(state)) => Ok(Some(Value::string(state.0.as_str()))),
@@ -594,12 +620,14 @@ impl Module for HashNameModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.data::<HashName>()
             .map(|state| state.0.clone())
             .unwrap_or_default()
     }
 
+    /// Returns whether the object equals the other value.
     fn obj_equals(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> bool {
         match (obj.data::<HashName>(), state_of::<HashName>(other)) {
             (Some(left), Some(right)) => left.0 == right.0,
@@ -607,10 +635,12 @@ impl Module for HashNameModule {
         }
     }
 
+    /// Returns the key under which the object is hashed.
     fn obj_hash_key(&self, obj: &BclObject) -> Option<String> {
         obj.data::<HashName>().map(|state| state.0.clone())
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -639,6 +669,7 @@ impl Module for HashNameModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(&[("Name", "string Name {get;}")], false)
     }
@@ -648,6 +679,7 @@ impl Module for HashNameModule {
 // RandomNumberGenerator
 // ---------------------------------------------------------------------------
 
+/// Calls the method of the random number generator with the name.
 fn random_call(name: &str, args: &[Value], cx: &mut dyn CallContext) -> MemberResult {
     match (name, args.len()) {
         ("fill" | "getbytes", 1) => match &arg(args, 0) {
@@ -706,6 +738,7 @@ fn random_call(name: &str, args: &[Value], cx: &mut dyn CallContext) -> MemberRe
 pub(crate) struct RandomModule;
 
 impl Module for RandomModule {
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         ty: &BclType,
@@ -719,6 +752,7 @@ impl Module for RandomModule {
         random_call(name, args, cx)
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         _obj: &BclObject,
@@ -729,6 +763,7 @@ impl Module for RandomModule {
         random_call(name, args, cx)
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -744,6 +779,7 @@ impl Module for RandomModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -768,6 +804,7 @@ struct DeriveData {
     consumed: Mutex<usize>,
 }
 
+/// Returns the bytes of the password value.
 fn password_bytes(cx: &mut dyn CallContext, value: &Value) -> Result<Vec<u8>, RuntimeError> {
     match value {
         Value::String(text) => Ok(text.as_bytes().to_vec()),
@@ -776,6 +813,7 @@ fn password_bytes(cx: &mut dyn CallContext, value: &Value) -> Result<Vec<u8>, Ru
     }
 }
 
+/// Returns the iteration count from the value.
 fn iteration_count(cx: &mut dyn CallContext, value: &Value) -> Result<u32, RuntimeError> {
     let count = to_i32(cx, value)?;
     u32::try_from(count)
@@ -788,6 +826,7 @@ fn iteration_count(cx: &mut dyn CallContext, value: &Value) -> Result<u32, Runti
 pub(crate) struct DeriveModule;
 
 impl Module for DeriveModule {
+    /// Constructs the key derivation object from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         if args.len() < 2 || args.len() > 4 {
             return Err(no_ctor(&ty.name));
@@ -824,6 +863,7 @@ impl Module for DeriveModule {
         )
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -843,6 +883,7 @@ impl Module for DeriveModule {
         Ok(None)
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -882,6 +923,7 @@ impl Module for DeriveModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(state) = obj.data::<DeriveData>() else {
             return Ok(None);
@@ -896,6 +938,7 @@ impl Module for DeriveModule {
         })
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[(
@@ -906,6 +949,7 @@ impl Module for DeriveModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -930,17 +974,20 @@ enum AesKey {
     Bits256(Aes256),
 }
 
+/// Converts the bytes into a cipher block.
 fn to_block(source: &[u8; BLOCK]) -> aes::Block {
     let mut block = aes::Block::default();
     AsMut::<[u8]>::as_mut(&mut block).copy_from_slice(source);
     block
 }
 
+/// Copies the cipher block into the bytes.
 fn from_block(block: &aes::Block, target: &mut [u8; BLOCK]) {
     target.copy_from_slice(AsRef::<[u8]>::as_ref(block));
 }
 
 impl AesKey {
+    /// Creates the AES key from the bytes.
     fn new(key: &[u8]) -> Result<AesKey, RuntimeError> {
         let invalid = || crypto_error("Specified key is not a valid size for this algorithm.");
         match key.len() {
@@ -957,6 +1004,7 @@ impl AesKey {
         }
     }
 
+    /// Encrypts the block in place.
     fn encrypt(&self, data: &mut [u8; BLOCK]) {
         let mut block = to_block(data);
         match self {
@@ -967,6 +1015,7 @@ impl AesKey {
         from_block(&block, data);
     }
 
+    /// Decrypts the block in place.
     fn decrypt(&self, data: &mut [u8; BLOCK]) {
         let mut block = to_block(data);
         match self {
@@ -986,6 +1035,7 @@ const PAD_ZEROS: i128 = 3;
 const PAD_ANSIX923: i128 = 4;
 const PAD_ISO10126: i128 = 5;
 
+/// Appends the padding of the given kind to the data.
 fn apply_padding(data: &mut Vec<u8>, padding: i128) -> Result<(), RuntimeError> {
     let remainder = data.len() % BLOCK;
     match padding {
@@ -1022,6 +1072,7 @@ fn apply_padding(data: &mut Vec<u8>, padding: i128) -> Result<(), RuntimeError> 
     }
 }
 
+/// Removes the padding of the given kind from the data.
 fn strip_padding(data: &mut Vec<u8>, padding: i128) -> Result<(), RuntimeError> {
     if !matches!(padding, PAD_PKCS7 | PAD_ANSIX923 | PAD_ISO10126) {
         return Ok(());
@@ -1067,6 +1118,7 @@ pub(crate) struct TransformData {
 }
 
 impl TransformData {
+    /// Creates the transform state for the cipher, the direction, the mode, the padding and the initialization vector.
     fn new(cipher: AesKey, encrypt: bool, mode: i128, padding: i128, iv: [u8; BLOCK]) -> Self {
         TransformData {
             cipher,
@@ -1081,10 +1133,12 @@ impl TransformData {
         }
     }
 
+    /// Returns whether the transform holds back the last block.
     fn holds_last_block(&self) -> bool {
         !self.encrypt && matches!(self.padding, PAD_PKCS7 | PAD_ANSIX923 | PAD_ISO10126)
     }
 
+    /// Processes the complete blocks of the pending data and keeps the given number of bytes back.
     fn run_blocks(&self, state: &mut TransformState, keep: usize) -> Vec<u8> {
         let mut out = Vec::new();
         while state.pending.len() >= BLOCK && state.pending.len() > keep {
@@ -1118,6 +1172,7 @@ impl TransformData {
         out
     }
 
+    /// Processes the data and returns the available output.
     fn update(&self, data: &[u8]) -> Vec<u8> {
         let mut state = self.state.lock();
         state.pending.extend_from_slice(data);
@@ -1125,6 +1180,7 @@ impl TransformData {
         self.run_blocks(&mut state, keep)
     }
 
+    /// Processes the final data and returns the remaining output.
     fn finish(&self, data: &[u8]) -> Result<Vec<u8>, RuntimeError> {
         let mut state = self.state.lock();
         state.pending.extend_from_slice(data);
@@ -1155,6 +1211,7 @@ struct AesState {
 }
 
 impl AesState {
+    /// Returns the key bytes, generating a random key when none is set.
     fn key_bytes(&mut self) -> Vec<u8> {
         let bits = self.key_bits;
         self.key
@@ -1162,6 +1219,7 @@ impl AesState {
             .clone()
     }
 
+    /// Returns the initialization vector, generating a random one when none is set.
     fn iv_bytes(&mut self) -> Vec<u8> {
         self.iv.get_or_insert_with(|| random_bytes(BLOCK)).clone()
     }
@@ -1177,6 +1235,7 @@ fn iv_array(bytes: &[u8]) -> Result<[u8; BLOCK], RuntimeError> {
     })
 }
 
+/// Returns the padding argument at the index.
 fn padding_arg(args: &[Value], index: usize) -> Result<i128, RuntimeError> {
     match args.get(index) {
         Some(value) => enum_arg(value, PADDING_MODE).ok_or_else(|| arg_range("paddingMode")),
@@ -1184,6 +1243,7 @@ fn padding_arg(args: &[Value], index: usize) -> Result<i128, RuntimeError> {
     }
 }
 
+/// Checks that the cipher mode is supported.
 fn check_mode(mode: i128) -> Result<(), RuntimeError> {
     if mode == MODE_CBC || mode == MODE_ECB {
         Ok(())
@@ -1194,6 +1254,7 @@ fn check_mode(mode: i128) -> Result<(), RuntimeError> {
     }
 }
 
+/// Builds the transform for the key, the vector, the mode and the padding.
 fn make_transform(
     key: &[u8],
     iv: Option<[u8; BLOCK]>,
@@ -1209,6 +1270,7 @@ fn make_transform(
     )
 }
 
+/// Transforms the whole data in one call.
 fn one_shot(
     cx: &mut dyn CallContext,
     key: &[u8],
@@ -1229,6 +1291,7 @@ fn one_shot(
 pub(crate) struct AesModule;
 
 impl Module for AesModule {
+    /// Constructs the AES object of the type.
     fn construct(&self, ty: &BclType, args: &[Value], _cx: &mut dyn CallContext) -> ValueResult {
         if !args.is_empty() {
             return Err(no_ctor(&ty.name));
@@ -1245,6 +1308,7 @@ impl Module for AesModule {
         )
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         ty: &BclType,
@@ -1258,6 +1322,7 @@ impl Module for AesModule {
         Ok(None)
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(state) = obj.data::<AesData>() else {
             return Ok(None);
@@ -1283,6 +1348,7 @@ impl Module for AesModule {
         })
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -1331,6 +1397,7 @@ impl Module for AesModule {
         Ok(true)
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1414,6 +1481,7 @@ impl Module for AesModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[("Create", "System.Security.Cryptography.Aes Create()")],
@@ -1421,6 +1489,7 @@ impl Module for AesModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1474,6 +1543,7 @@ impl Module for AesModule {
 pub(crate) struct TransformModule;
 
 impl Module for TransformModule {
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1518,6 +1588,7 @@ impl Module for TransformModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, _obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(match name {
             "inputblocksize" | "outputblocksize" => {
@@ -1528,6 +1599,7 @@ impl Module for TransformModule {
         })
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1567,6 +1639,7 @@ fn gf_multiply(x: u128, y: u128) -> u128 {
     product
 }
 
+/// Computes the GHASH of the additional data and the ciphertext.
 fn ghash(h: u128, aad: &[u8], ciphertext: &[u8]) -> u128 {
     let mut state: u128 = 0;
     for part in [aad, ciphertext] {
@@ -1593,6 +1666,7 @@ fn counter_block(nonce: &[u8; 12], counter: u32) -> [u8; BLOCK] {
     block
 }
 
+/// Returns the counter-mode key stream applied to the data.
 fn gcm_stream(cipher: &AesKey, nonce: &[u8; 12], data: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(data.len());
     let mut counter: u32 = 2;
@@ -1629,6 +1703,7 @@ fn nonce_arg(cx: &mut dyn CallContext, value: &Value) -> Result<[u8; 12], Runtim
     })
 }
 
+/// Returns the array held by the value for the parameter.
 fn array_of<'a>(value: &'a Value, param: &str) -> Result<&'a PsArray, RuntimeError> {
     match value {
         Value::Array(array) => Ok(array),
@@ -1636,6 +1711,7 @@ fn array_of<'a>(value: &'a Value, param: &str) -> Result<&'a PsArray, RuntimeErr
     }
 }
 
+/// Returns the bytes of the optional value, or no bytes.
 fn optional_bytes(
     cx: &mut dyn CallContext,
     value: Option<&Value>,
@@ -1646,6 +1722,7 @@ fn optional_bytes(
     }
 }
 
+/// Builds the error that reports that the buffer sizes do not match.
 fn buffer_mismatch() -> RuntimeError {
     RuntimeError::new(
         "System.ArgumentException",
@@ -1657,6 +1734,7 @@ fn buffer_mismatch() -> RuntimeError {
 pub(crate) struct GcmModule;
 
 impl Module for GcmModule {
+    /// Constructs the authenticated cipher object from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         if args.is_empty() || args.len() > 2 {
             return Err(no_ctor(&ty.name));
@@ -1678,6 +1756,7 @@ impl Module for GcmModule {
         )
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1731,6 +1810,7 @@ impl Module for GcmModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1763,12 +1843,14 @@ struct CertData {
     der: Vec<u8>,
 }
 
+/// Converts the rendered distinguished name into its text form.
 fn name_text(rendered: &str) -> String {
     let mut parts: Vec<&str> = rendered.split(", ").collect();
     parts.reverse();
     parts.join(", ")
 }
 
+/// Parses the certificate from the bytes.
 fn parse_certificate(bytes: &[u8]) -> Result<CertData, RuntimeError> {
     let invalid = || {
         crypto_error(
@@ -1795,6 +1877,7 @@ fn parse_certificate(bytes: &[u8]) -> Result<CertData, RuntimeError> {
     })
 }
 
+/// Converts the Unix time into a local time value.
 fn local_time(unix_seconds: i64) -> Value {
     let utc = PsDateTime::from_unix(unix_seconds, 0);
     Value::DateTime(PsDateTime::new(
@@ -1813,6 +1896,7 @@ fn looks_like_pkcs12(bytes: &[u8]) -> bool {
     bytes.get(header_len..header_len + 3) == Some(&[0x02, 0x01, 0x03][..])
 }
 
+/// Returns the thumbprint of the certificate.
 fn thumbprint(der: &[u8]) -> String {
     hex_lower(&HashKind::Sha1.digest(der)).to_uppercase()
 }
@@ -1821,6 +1905,7 @@ fn thumbprint(der: &[u8]) -> String {
 pub(crate) struct CertificateModule;
 
 impl Module for CertificateModule {
+    /// Constructs the certificate object from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         let source = match args.first() {
             Some(Value::String(path)) => {
@@ -1838,6 +1923,7 @@ impl Module for CertificateModule {
         make(&ty.name, parse_certificate(&source)?)
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(state) = obj.data::<CertData>() else {
             return Ok(None);
@@ -1857,6 +1943,7 @@ impl Module for CertificateModule {
         })
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1875,12 +1962,14 @@ impl Module for CertificateModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.data::<CertData>()
             .map(|state| state.subject.clone())
             .unwrap_or_default()
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.commit. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.commit
@@ -185,7 +185,8 @@ git.commit "/home/user/repo" message: "fix: handle empty input files" amend: tru
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_PARAM_CONFLICT` | None or more than one of `staged`, `all`, `paths` (problems `missing_selection`, `selection_conflict`), `amend` or `paths` during a merge. | Give one selection; conclude the merge with `staged: true` |
+| `E_MISSING_PARAM` | None of `staged`, `all` and `paths` is given without `amend` (problem `missing_selection`). | Give one selection |
+| `E_PARAM_CONFLICT` | More than one of `staged`, `all`, `paths` (problem `selection_conflict`), `amend` or `paths` during a merge. | Give one selection; conclude the merge with `staged: true` |
 | `E_GIT_NOTHING_TO_COMMIT` | The commit would record no change (problem `nothing_to_commit`, `amend_empty`). | Stage changes, use `all: true`, or `allow_empty: true` |
 | `E_GIT_IN_PROGRESS` | The index has unresolved conflicts (problem `unmerged_paths`). | Resolve and stage the files with `git.stage` |
 | `E_CONFIG` | No author or committer identity (problem `missing_identity`), or `commit.cleanup` has an invalid value. | Set `user.name` and `user.email`, or give `author` |

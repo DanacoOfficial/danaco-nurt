@@ -6,7 +6,7 @@
 // Responsibility:   Service of the service control manager (mode `system`) and task of the Task Scheduler (mode `user`) on Windows.
 // Dependencies:     nurt_contracts, windows_service
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Service of the service control manager (mode `system`) and task of the
@@ -41,6 +41,7 @@ const STOP_WAIT: Duration = Duration::from_secs(10);
 /// Interval between two readings of the state of a stopping service.
 const STOP_POLL: Duration = Duration::from_millis(100);
 
+/// Converts the error of the service control manager into an error.
 fn scm_error(action: &str, error: &windows_service::Error) -> Error {
     Error::new(
         ErrorCode::Service,
@@ -48,6 +49,7 @@ fn scm_error(action: &str, error: &windows_service::Error) -> Error {
     )
 }
 
+/// Returns the identifier of the account.
 fn account_id() -> Result<String, Error> {
     let user = std::env::var("USERNAME").map_err(|_| {
         Error::new(
@@ -95,6 +97,7 @@ pub(crate) fn install(
     })
 }
 
+/// Creates the service with the control manager.
 fn create_service(request: &InstallRequest, executable: &Path) -> Result<(), Error> {
     let manager = ServiceManager::local_computer(
         None::<&str>,

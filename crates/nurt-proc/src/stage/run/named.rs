@@ -6,7 +6,7 @@
 // Responsibility:   Paths named in the command line of a program outside the watched directories.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Paths named in the command line of a program outside the watched
@@ -66,6 +66,7 @@ impl Named {
     }
 }
 
+/// Returns the file name of the word.
 fn base_name(word: &str) -> Option<&str> {
     Path::new(word).file_name().and_then(|name| name.to_str())
 }
@@ -199,7 +200,7 @@ fn exists_or_creatable(path: &Path) -> bool {
 }
 
 /// The path is the root, the home directory or a system directory, or a
-/// directory of the journal of the product.
+/// directory of the log of the product.
 fn is_protected(path: &Path) -> bool {
     protection(&Facts::default(), &path.to_string_lossy()).is_some()
 }

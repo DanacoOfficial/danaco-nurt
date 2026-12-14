@@ -6,7 +6,7 @@
 // Responsibility:   Expressions, lists, maps, ranges and sub-pipelines shared by all variants.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expressions, lists, maps, ranges and sub-pipelines shared by all variants.
@@ -133,6 +133,7 @@ impl<'s> ExprParser<'s> {
         self.parse_not(p)
     }
 
+    /// Parses a negation with the not operator.
     fn parse_not(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         let operator = p.bump(LexContext::Value)?;
         p.enter()?;
@@ -179,6 +180,7 @@ impl<'s> ExprParser<'s> {
         }
     }
 
+    /// Parses a unary expression.
     fn parse_unary(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         match p.kind() {
             TokenKind::Minus => self.parse_negation(p),
@@ -187,6 +189,7 @@ impl<'s> ExprParser<'s> {
         }
     }
 
+    /// Parses an arithmetic negation.
     fn parse_negation(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         let operator = p.bump(LexContext::Value)?;
         p.enter()?;
@@ -210,6 +213,7 @@ impl<'s> ExprParser<'s> {
         }
     }
 
+    /// Parses a postfix expression.
     fn parse_postfix(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         let mut node = self.parse_primary(p)?;
         loop {
@@ -247,11 +251,13 @@ impl<'s> ExprParser<'s> {
         rebuild(p, list, value, span, range, height)
     }
 
+    /// Parses the operand at the current token, a literal, a reference, a list, a map or a group, and returns it or the syntax error at the token.
     fn parse_primary(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         match p.kind() {
             TokenKind::Int => parse_int_or_range(p),
             TokenKind::Text
             | TokenKind::RawText
+            | TokenKind::BytesText
             | TokenKind::Regex
             | TokenKind::Number
             | TokenKind::Size
@@ -309,6 +315,7 @@ impl<'s> ExprParser<'s> {
         }
     }
 
+    /// Parses a function call.
     fn parse_call(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         let name = p.bump(LexContext::Value)?;
         p.bump(LexContext::Value)?;
@@ -357,6 +364,7 @@ impl<'s> ExprParser<'s> {
         Ok(Some(p.slice(&name).to_owned()))
     }
 
+    /// Parses a list.
     fn parse_list(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         let open = p.bump(LexContext::Value)?;
         p.enter()?;
@@ -377,6 +385,7 @@ impl<'s> ExprParser<'s> {
         list_node(p, &open, &close, items, height)
     }
 
+    /// Parses an item of a list.
     fn parse_list_item(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         if !p.at(&TokenKind::Ellipsis) {
             return self.parse_level(p, OR);
@@ -386,6 +395,7 @@ impl<'s> ExprParser<'s> {
         spread_node(p, &operator, operand)
     }
 
+    /// Parses a map.
     fn parse_map(&self, p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         let open = p.bump(LexContext::Key)?;
         p.enter()?;
@@ -428,6 +438,7 @@ impl<'s> ExprParser<'s> {
         parenthesized_node(p, &open, &close, inner)
     }
 
+    /// Parses the content of a parenthesized expression.
     fn parse_parenthesized_content(&self, p: &mut Parser<'_>) -> Result<Inner, SyntaxError> {
         if self.starts_sub_pipeline(p) {
             return Ok(Inner::Pipeline(Box::new(p.parse_pipeline(self.syntax)?)));
@@ -524,7 +535,7 @@ fn into_head(p: &Parser<'_>, expression: Node) -> Result<Parsed<Head>, SyntaxErr
                 span: Some(expression.span),
             }),
             None => {
-                return Err(error::bad_pipeline_head(
+                return Err(error::unclosed_before_pipe(
                     p,
                     expression.span,
                     &expression.range,
@@ -540,6 +551,7 @@ fn into_head(p: &Parser<'_>, expression: Node) -> Result<Parsed<Head>, SyntaxErr
     })
 }
 
+/// Returns the command name that the expression denotes.
 fn command_name(expression: &Expr) -> Option<String> {
     match expression {
         Expr::Ident { v, .. } => Some(v.clone()),
@@ -556,6 +568,7 @@ pub(crate) fn is_operator_word(token: &Token, kind: &TokenKind) -> bool {
     token.kind == *kind && !matches!(token.glued, Glued::Colon | Glued::Equals)
 }
 
+/// Returns the comparison operator of the token.
 fn comparison_operator(token: &Token) -> Option<BinOp> {
     let op = match token.kind {
         TokenKind::EqEq => BinOp::Eq,
@@ -614,6 +627,7 @@ fn rebuild(
     Ok(slot)
 }
 
+/// Builds the node of a binary expression.
 fn binary(
     p: &Parser<'_>,
     op: BinOp,
@@ -651,6 +665,7 @@ fn operands_call(
     rebuild(p, left, value, span, range, height)
 }
 
+/// Builds the node of a unary expression.
 fn unary(
     p: &Parser<'_>,
     op: UnOp,
@@ -668,6 +683,7 @@ fn unary(
     rebuild(p, operand, value, span, range, height)
 }
 
+/// Builds the node of a spread.
 fn spread_node(p: &Parser<'_>, operator: &Token, mut operand: Boxed) -> Result<Boxed, SyntaxError> {
     let span = join(operator.span, operand.span);
     let range = operator.range.start..operand.range.end;
@@ -703,6 +719,7 @@ fn field_access(p: &mut Parser<'_>, mut record: Boxed) -> Result<Boxed, SyntaxEr
     rebuild(p, record, value, span, range, height)
 }
 
+/// Builds the node of a call.
 fn call_node(
     p: &Parser<'_>,
     name: &Token,
@@ -727,6 +744,7 @@ fn call_node(
     )
 }
 
+/// Builds the node of a list.
 fn list_node(
     p: &Parser<'_>,
     open: &Token,
@@ -748,6 +766,7 @@ fn list_node(
     )
 }
 
+/// Builds the node of a map.
 fn map_node(
     p: &Parser<'_>,
     open: &Token,
@@ -769,6 +788,7 @@ fn map_node(
     )
 }
 
+/// Builds the node of a parenthesized expression.
 fn parenthesized_node(
     p: &Parser<'_>,
     open: &Token,
@@ -795,6 +815,7 @@ fn parenthesized_node(
     }
 }
 
+/// Builds the node of a leaf from the token.
 fn leaf(value: Expr, token: &Token) -> Boxed {
     Box::new(Parsed {
         value,
@@ -804,6 +825,7 @@ fn leaf(value: Expr, token: &Token) -> Boxed {
     })
 }
 
+/// Parses an identifier.
 fn parse_ident(p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
     let token = p.bump(LexContext::Operator)?;
     let value = Expr::Ident {
@@ -813,6 +835,7 @@ fn parse_ident(p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
     Ok(leaf(value, &token))
 }
 
+/// Parses a reference.
 fn parse_reference(p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
     let reference = p.parse_ref()?;
     Ok(Box::new(Parsed {
@@ -839,6 +862,7 @@ fn parse_literal(p: &mut Parser<'_>) -> Result<Boxed, SyntaxError> {
         TokenKind::Null => Ok(Expr::Null { span: None }),
         TokenKind::Text => p.decode_text(source),
         TokenKind::RawText => lex::decode_raw(source),
+        TokenKind::BytesText => lex::decode_bytes(source),
         TokenKind::Regex => lex::decode_regex(source),
         TokenKind::Int => lex::parse_int(source),
         TokenKind::Number => lex::parse_number(source),
@@ -950,6 +974,7 @@ fn set_span(expression: &mut Expr, new: Span) {
     match expression {
         Expr::Ref(Ref { span, .. })
         | Expr::Text { span, .. }
+        | Expr::Bytes { span, .. }
         | Expr::Ident { span, .. }
         | Expr::Regex { span, .. }
         | Expr::Int { span, .. }

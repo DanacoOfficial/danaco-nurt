@@ -6,7 +6,7 @@
 // Responsibility:   Stream selection, filters, head and tail, summary and decoding of responses.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stream selection, filters, head and tail, summary and decoding of
@@ -152,6 +152,24 @@ fn output_show_summary_returns_summary_lines_and_last_lines() {
     let out = store.render(&summary, Some(0)).unwrap();
     assert_eq!(out.stdout, "l 8\nl 9\nl 10\nl 11\nok: 12 passed");
     assert_eq!(out.summary_lines, ["ok: 12 passed"]);
+}
+
+/// The summary of a failed run of an unknown program has its first error lines with context and its last lines.
+#[test]
+fn output_show_summary_of_a_failed_unknown_program_adds_the_error_lines() {
+    let bench = Bench::new();
+    let store = bench.finished("summary-failed", long_failure().as_bytes(), b"");
+    let out = store.render(&show(ShowMode::Summary), Some(2)).unwrap();
+    assert!(
+        out.stdout
+            .starts_with("step 13\nstep 14\nerror: broken\nstep 16\nstep 17\n")
+    );
+    assert!(
+        out.stdout
+            .ends_with("step 26\nstep 27\nstep 28\nstep 29\nstep 30")
+    );
+    let passed = store.render(&show(ShowMode::Summary), Some(0)).unwrap();
+    assert_eq!(passed.stdout, "step 26\nstep 27\nstep 28\nstep 29\nstep 30");
 }
 
 #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   `git.commit`: records a commit and reports its branch and files.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `git.commit`: records a commit and reports its branch and files.
@@ -35,7 +35,7 @@
 //! # Examples
 //!
 //! ```no_run
-//! use nurt_contracts::journal::MutationTx;
+//! use nurt_contracts::log::MutationTx;
 //! use nurt_git::commit::{self, CommitRequest, Selection};
 //! use nurt_git::repo::GitRepo;
 //!
@@ -60,7 +60,7 @@ use std::path::{Path, PathBuf};
 use gix::ObjectId;
 use gix::objs::tree::EntryKind;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{
     Change, Commit, CommitFile, CommitStats, Effect, EffectStatus, GitEffect, GitEffectState,
     GitFileState,
@@ -101,13 +101,14 @@ impl Selection {
     /// # Errors
     ///
     /// Fails with `E_PARAM_CONFLICT` when more than one of `paths`, `all`
-    /// and `staged` is given, or none of them without `amend`.
+    /// and `staged` is given, and with `E_MISSING_PARAM` when none of them is
+    /// given without `amend`.
     pub fn from_flags(paths: Vec<String>, all: bool, staged: bool, amend: bool) -> Result<Self> {
         let given = usize::from(!paths.is_empty()) + usize::from(all) + usize::from(staged);
         match given {
             0 if amend => Ok(Self::MessageOnly),
             0 => Err(Error::new(
-                ErrorCode::ParamConflict,
+                ErrorCode::MissingParam,
                 "choose what to commit: `staged: true` for the index, `all: true` for every change or `paths: [...]` for files",
             )
             .with_problem("missing_selection")),
@@ -122,6 +123,7 @@ impl Selection {
         }
     }
 
+    /// Returns the text of the arguments that the mode adds to the record.
     fn arguments(&self) -> Option<String> {
         match self {
             Self::Staged => Some("staged: true".to_owned()),
@@ -250,7 +252,7 @@ impl CommitPlan {
     /// times stay empty, because no commit exists yet. A preview shows it, so
     /// that the result counts the files of the commit and not the files that
     /// the repository keeps inside `.git`, which [`CommitPlan::changes`]
-    /// lists for the journal.
+    /// lists for the log.
     ///
     /// # Errors
     ///
@@ -349,6 +351,7 @@ pub fn apply(repo: &GitRepo, plan: CommitPlan, tx: &mut dyn MutationTx) -> Resul
     })
 }
 
+/// Returns the short name of the branch of the prepared commit.
 fn short_branch(prepared: &prepare::Prepared) -> Option<String> {
     prepared
         .branch
@@ -356,6 +359,7 @@ fn short_branch(prepared: &prepare::Prepared) -> Option<String> {
         .map(|name| records::short_ref_name(&name.as_bstr().to_string()).to_owned())
 }
 
+/// Builds the output records of the commit outcome.
 fn outcome_records(
     repo: &GitRepo,
     prepared: &prepare::Prepared,
@@ -448,6 +452,7 @@ struct Planned {
     plan: CommitPlan,
 }
 
+/// Builds the error that reports a missing argument.
 fn missing(args: &BoundArgs, name: &str) -> Error {
     Error::new(
         ErrorCode::MissingParam,
@@ -463,6 +468,7 @@ pub(crate) mod args {
     use nurt_contracts::stage::BoundArgs;
     use nurt_contracts::value::Value;
 
+    /// Returns the text of the scalar value when the value is a scalar.
     fn scalar(value: &Value) -> Option<String> {
         match value {
             Value::Text(text) | Value::Path(text) | Value::Glob(text) | Value::Enum(text) => {
@@ -472,6 +478,7 @@ pub(crate) mod args {
         }
     }
 
+    /// Builds the error that reports an argument of the wrong type.
     fn type_error(args: &BoundArgs, name: &str, expected: &str) -> Error {
         Error::new(
             ErrorCode::Type,
@@ -559,6 +566,7 @@ pub fn request_from_args(args: &BoundArgs) -> Result<CommitRequest> {
 }
 
 impl StageImpl for GitCommit {
+    /// Returns the descriptor of the commit stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -567,17 +575,20 @@ impl StageImpl for GitCommit {
         }
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         request_from_args(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for GitCommit {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -601,6 +612,7 @@ impl EffectStage for GitCommit {
         }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,

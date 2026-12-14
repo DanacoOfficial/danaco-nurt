@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents patch.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # patch
@@ -163,7 +163,7 @@ patch from: "/srv/patches/fix-timeout.diff" root: "/srv/app" strip: 1
 ```
 
 ```text expected
-ERROR patch · E_PATCH_REJECTED · stage 1 · hunk 1 does not apply to src/config.rs at line 1; check the file version or raise fuzz
+ERROR patch · E_PATCH_REJECTED · hunk 1 does not apply to src/config.rs at line 1; check the file version or raise fuzz
   location /srv/app/src/config.rs:1
 ```
 
@@ -175,7 +175,7 @@ patch from: "/srv/patches/bump.diff" root: "/srv/app" strip: 1
 ```
 
 ```text expected
-ERROR patch · E_ROLLED_BACK · stage 1 · the change adds 1 syntax error to `/srv/app/package.json` and was rolled back: correct the new text or pass `validate: warn`
+ERROR patch · E_ROLLED_BACK · the change adds 1 syntax error to `/srv/app/package.json` and was rolled back: correct the new text or pass `validate: warn`
 ```
 
 Ta sama różnica z `validate: warn` jest stosowana, a nowy błąd jest zgłaszany

@@ -11,7 +11,7 @@ commands: [read, lines, search, replace, insert, edit, remove, write, assert]
 <!-- Responsibility:   Guide: reading, searching, replacing, inserting and removing text in files. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-11-30 -->
+<!-- Version:          0.1.10, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # edycja tekstu {#text-editing}

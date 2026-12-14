@@ -6,21 +6,21 @@
 // Responsibility:   Declaration and execution of the planned file changes.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Declaration and execution of the planned file changes.
 //!
 //! Every file is one target of the mutation transaction. A written file is
 //! declared as `modify` with the expected previous content (`Expect::Hash`,
-//! or `Expect::Absent` for a new file), so the journal checks the previous
+//! or `Expect::Absent` for a new file), so the log checks the previous
 //! value atomically with the switch. A lock file of Git (`<file>.lock`) held
 //! by another process fails the transaction with `E_GIT_LOCKED`; the check is
 //! made when planning, when declaring and immediately before the first switch.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, Mutation, MutationTx, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 
@@ -100,6 +100,7 @@ impl Step {
     }
 }
 
+/// Builds the target specification for the path, action and expectation.
 fn spec(path: &AbsPath, action: TargetAction, expect: Expect) -> TargetSpec {
     TargetSpec {
         path: TargetPath::Fs(path.clone()),
@@ -109,7 +110,7 @@ fn spec(path: &AbsPath, action: TargetAction, expect: Expect) -> TargetSpec {
     }
 }
 
-/// SHA-256 of `bytes`, the content hash of the journal.
+/// SHA-256 of `bytes`, the content hash of the log.
 pub(in crate::refs_tx) fn content_hash(bytes: &[u8]) -> nurt_contracts::fs::ContentHash {
     use sha2::Digest;
     nurt_contracts::fs::ContentHash(sha2::Sha256::digest(bytes).into())
@@ -157,10 +158,12 @@ fn lock_error(error: Error, steps: &[Step]) -> Error {
 }
 
 impl Plan {
+    /// Returns the target specifications of all steps.
     pub(in crate::refs_tx) fn target_specs(&self) -> Vec<TargetSpec> {
         self.steps.iter().map(Step::spec).collect()
     }
 
+    /// Declares the targets of all steps in the transaction.
     pub(in crate::refs_tx) fn declare(&mut self, tx: &mut dyn MutationTx) -> Result<()> {
         if self.declared.is_some() {
             return Ok(());
@@ -211,6 +214,7 @@ impl Plan {
     }
 }
 
+/// Applies the mutation to the target in the transaction.
 fn apply_at(tx: &mut dyn MutationTx, targets: &StepTargets, mutation: Mutation) -> Result<()> {
     let index = targets.first().copied().ok_or_else(|| {
         Error::new(
@@ -221,6 +225,7 @@ fn apply_at(tx: &mut dyn MutationTx, targets: &StepTargets, mutation: Mutation) 
     tx.apply(index, mutation).map(drop)
 }
 
+/// Applies the directory changes of the step.
 fn apply_directories(tx: &mut dyn MutationTx, step: &Step, targets: &StepTargets) -> Result<()> {
     match step {
         Step::CreateDir(_) => apply_at(tx, targets, Mutation::CreateDir { mode: DIR_MODE }),
@@ -229,6 +234,7 @@ fn apply_directories(tx: &mut dyn MutationTx, step: &Step, targets: &StepTargets
     }
 }
 
+/// Applies the reference switch of the step.
 fn apply_switch(tx: &mut dyn MutationTx, step: &Step, targets: &StepTargets) -> Result<()> {
     match step {
         Step::Write { content, .. } => apply_at(tx, targets, Mutation::WriteBytes(content.clone())),
@@ -237,6 +243,7 @@ fn apply_switch(tx: &mut dyn MutationTx, step: &Step, targets: &StepTargets) -> 
     }
 }
 
+/// Applies the reflog changes of the step.
 fn apply_logs(tx: &mut dyn MutationTx, step: &Step, targets: &StepTargets) -> Result<()> {
     match step {
         Step::DeleteLog(_) => apply_at(tx, targets, Mutation::Remove),

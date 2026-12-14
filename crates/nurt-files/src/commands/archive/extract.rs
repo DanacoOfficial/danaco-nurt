@@ -6,7 +6,7 @@
 // Responsibility:   `archive.extract`: extracts an archive into a directory.
 // Dependencies:     nurt_archive, nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `archive.extract`: extracts an archive into a directory.
@@ -45,7 +45,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, Etag, ExtendedMeta, FileKind, Follow, Fs, FsErrorKind, LinkKind,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, Expect, Mutation, MutationTx, Preserved, TargetAction, TargetIndex, TargetSpec,
 };
 use nurt_contracts::record::Change;
@@ -101,6 +101,7 @@ const COPY_BUFFER: usize = 64 * 1024;
 pub(crate) struct ArchiveExtract;
 
 impl StageImpl for ArchiveExtract {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -109,6 +110,7 @@ impl StageImpl for ArchiveExtract {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -174,10 +176,12 @@ impl Settings {
         }
     }
 
+    /// Returns the mode of a file, using the stored mode when it exists.
     fn file_mode(self, stored: Option<u32>) -> u32 {
         stored.unwrap_or(DEFAULT_FILE_MODE) & self.kept_bits()
     }
 
+    /// Returns the mode of a directory, using the stored mode when it exists.
     fn dir_mode(self, stored: Option<u32>) -> u32 {
         (stored.unwrap_or(DEFAULT_DIR_MODE) & self.kept_bits()) | ACCOUNT_ACCESS
     }
@@ -195,6 +199,69 @@ enum Step {
     HardLink { existing: AbsPath },
     /// Create a symbolic link.
     Symlink { target: PathBuf, kind: LinkKind },
+}
+
+/// Creates the directories of the plan in order and returns the slot and the mode of each file step by the ordinal of its member.
+///
+/// # Errors
+///
+/// Returns an error when the run is cancelled or a directory cannot be created.
+fn create_directories(
+    ctx: &ExecCtx,
+    tx: &mut dyn MutationTx,
+    steps: &[Step],
+    preserved: &[nurt_contracts::log::Preserved],
+    applied: &mut [Option<Applied>],
+) -> Result<HashMap<u64, (usize, Option<u32>)>> {
+    let mut by_ordinal = HashMap::new();
+    for (slot, (step, kept)) in steps.iter().zip(preserved).enumerate() {
+        match step {
+            Step::Directory { mode } => {
+                ctx.checkpoint()?;
+                let done = tx.apply(kept.index, Mutation::CreateDir { mode: *mode })?;
+                if let Some(entry) = applied.get_mut(slot) {
+                    *entry = Some(done);
+                }
+            }
+            Step::File { ordinal, mode } => {
+                by_ordinal.insert(*ordinal, (slot, *mode));
+            }
+            Step::HardLink { .. } | Step::Symlink { .. } => {}
+        }
+    }
+    Ok(by_ordinal)
+}
+
+/// Creates the hard links and the symbolic links of the plan, after the files that they point to.
+///
+/// # Errors
+///
+/// Returns an error when the run is cancelled or a link cannot be created.
+fn create_links(
+    ctx: &ExecCtx,
+    tx: &mut dyn MutationTx,
+    steps: &[Step],
+    preserved: &[nurt_contracts::log::Preserved],
+    applied: &mut [Option<Applied>],
+) -> Result<()> {
+    for (slot, (step, kept)) in steps.iter().zip(preserved).enumerate() {
+        let mutation = match step {
+            Step::HardLink { existing } => Mutation::CreateHardLink {
+                existing: existing.clone(),
+            },
+            Step::Symlink { target, kind } => Mutation::CreateLink {
+                target: target.clone(),
+                kind: *kind,
+            },
+            Step::Directory { .. } | Step::File { .. } => continue,
+        };
+        ctx.checkpoint()?;
+        let done = tx.apply(kept.index, mutation)?;
+        if let Some(entry) = applied.get_mut(slot) {
+            *entry = Some(done);
+        }
+    }
+    Ok(())
 }
 
 /// Counters of the `effect` record.
@@ -240,6 +307,7 @@ struct ExtractState {
 }
 
 impl EffectStage for ArchiveExtract {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -296,6 +364,7 @@ impl EffectStage for ArchiveExtract {
         Ok(planner.finish(archive_tag, files))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -313,22 +382,7 @@ impl EffectStage for ArchiveExtract {
 
         let preserved = tx.preserve(&state.targets)?;
         let mut applied: Vec<Option<Applied>> = vec![None; state.steps.len()];
-        let mut by_ordinal = HashMap::new();
-        for (slot, (step, kept)) in state.steps.iter().zip(&preserved).enumerate() {
-            match step {
-                Step::Directory { mode } => {
-                    ctx.checkpoint()?;
-                    let done = tx.apply(kept.index, Mutation::CreateDir { mode: *mode })?;
-                    if let Some(entry) = applied.get_mut(slot) {
-                        *entry = Some(done);
-                    }
-                }
-                Step::File { ordinal, mode } => {
-                    by_ordinal.insert(*ordinal, (slot, *mode));
-                }
-                Step::HardLink { .. } | Step::Symlink { .. } => {}
-            }
-        }
+        let by_ordinal = create_directories(ctx, &mut *tx, &state.steps, &preserved, &mut applied)?;
 
         let mut carried = Carried::default();
         let mut buffer = vec![0_u8; COPY_BUFFER];
@@ -358,23 +412,7 @@ impl EffectStage for ArchiveExtract {
         });
         streamed.map_err(|error| carried.resolve(&error, &state.archive))?;
 
-        for (slot, (step, kept)) in state.steps.iter().zip(&preserved).enumerate() {
-            let mutation = match step {
-                Step::HardLink { existing } => Mutation::CreateHardLink {
-                    existing: existing.clone(),
-                },
-                Step::Symlink { target, kind } => Mutation::CreateLink {
-                    target: target.clone(),
-                    kind: *kind,
-                },
-                Step::Directory { .. } | Step::File { .. } => continue,
-            };
-            ctx.checkpoint()?;
-            let done = tx.apply(kept.index, mutation)?;
-            if let Some(entry) = applied.get_mut(slot) {
-                *entry = Some(done);
-            }
-        }
+        create_links(ctx, &mut *tx, &state.steps, &preserved, &mut applied)?;
 
         let changes = applied_changes(&state.targets, &preserved, applied, &state.archive)?;
         let output = effect_output(
@@ -433,6 +471,7 @@ struct FileWriter<'a> {
 }
 
 impl FileWriter<'_> {
+    /// Writes the content of the entry through the transaction.
     fn write(
         &self,
         tx: &mut dyn MutationTx,
@@ -527,6 +566,7 @@ struct Planner<'a> {
 }
 
 impl<'a> Planner<'a> {
+    /// Creates the planner of the extraction.
     fn new(fs: &'a dyn Fs, archive: AbsPath, into: AbsPath, settings: Settings) -> Self {
         Self {
             fs,
@@ -658,6 +698,7 @@ impl<'a> Planner<'a> {
         })
     }
 
+    /// Rejects the entry because of the violation.
     fn reject(&mut self, entry: &PlannedEntry, violation: Violation) {
         self.unavailable.insert(entry.dest.clone());
         self.escape(&entry.member.path, violation, false);
@@ -739,11 +780,13 @@ impl<'a> Planner<'a> {
         Ok(())
     }
 
+    /// Plans the creation of the directory.
     fn plan_directory(&mut self, path: AbsPath, mode: u32) {
         self.directories.insert(path.clone(), mode);
         self.known.insert(path, Known::Planned);
     }
 
+    /// Plans the placement of a directory entry.
     fn place_directory(
         &mut self,
         entry: &PlannedEntry,
@@ -769,6 +812,7 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Plans the placement of a file entry.
     fn place_file(
         &mut self,
         entry: PlannedEntry,
@@ -815,6 +859,7 @@ impl<'a> Planner<'a> {
         Ok(Some(entry))
     }
 
+    /// Plans the placement of a symbolic link entry.
     fn place_symlink(
         &mut self,
         entry: &PlannedEntry,
@@ -851,6 +896,7 @@ impl<'a> Planner<'a> {
         Ok(())
     }
 
+    /// Plans the placement of a hard link entry.
     fn place_hard_link(
         &mut self,
         entry: &PlannedEntry,
@@ -902,6 +948,7 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Finishes the planning and returns the effect plan.
     fn finish(self, archive_tag: Etag, files: ExtractPlan) -> EffectPlan {
         let Self {
             archive,
@@ -961,6 +1008,7 @@ fn planned(target: &TargetSpec, step: &Step, files: &ExtractPlan) -> Change {
     change
 }
 
+/// Returns the name of the kind of the file.
 fn kind_name(kind: FileKind) -> &'static str {
     match kind {
         FileKind::File => "file",
@@ -1009,19 +1057,21 @@ fn not_a_directory_error(path: &AbsPath) -> Error {
 mod tests {
     use nurt_archive::create::{CreateOptions, Input, create};
     use nurt_archive::list::Format;
-    use nurt_contracts::journal::{JournalStore, TargetPath};
+    use nurt_contracts::log::{LogStore, TargetPath};
     use nurt_contracts::stage::ArgValue;
     use nurt_contracts::value::Value;
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::begin_request;
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
 
     use super::*;
 
+    /// Parses the absolute path for the tests.
     fn abs(path: &str) -> nurt_contracts::fs::AbsPath {
         nurt_testkit::vfs::test_path(path).unwrap()
     }
 
+    /// Builds a ZIP archive from the inputs for the tests.
     fn zip(inputs: Vec<Input>, content: &'static [u8]) -> Vec<u8> {
         create(Vec::new(), &CreateOptions::new(Format::Zip), inputs, |_| {
             Ok(Box::new(content))
@@ -1029,6 +1079,7 @@ mod tests {
         .unwrap()
     }
 
+    /// Builds the arguments of the extract command for the tests.
     fn args(given: &[(&str, Value)]) -> BoundArgs {
         let base = BoundArgs::new(COMMAND)
             .with(
@@ -1046,16 +1097,18 @@ mod tests {
         })
     }
 
+    /// Plans and applies the extraction in a log transaction and returns the changes it made.
     fn extract(test: &TestContext, args: &BoundArgs) -> Result<Vec<Change>> {
         let ctx = test.ctx();
         let plan = ArchiveExtract.plan(args, StageInput::none(), &ctx)?;
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = ArchiveExtract.apply(args, plan, tx.as_mut(), &ctx)?;
         let changes = outcome.changes;
         tx.commit()?;
         Ok(changes)
     }
 
+    /// Covers the case: settings read every parameter.
     #[test]
     fn settings_read_every_parameter() {
         let given = args(&[
@@ -1073,6 +1126,7 @@ mod tests {
         assert_eq!(settings.dir_mode(Some(0o500)), 0o700);
     }
 
+    /// Covers the case: invalid settings are rejected.
     #[test]
     fn invalid_settings_are_rejected() {
         let negative =
@@ -1086,6 +1140,7 @@ mod tests {
         assert_eq!(unknown.code(), ErrorCode::UnknownValue);
     }
 
+    /// Covers the case: set id bits are applied only to a privileged extraction that asks for them.
     #[test]
     fn set_id_bits_are_applied_only_to_a_privileged_extraction_that_asks_for_them() {
         let stated = args(&[(PRESERVE_PERMISSIONS, Value::Bool(true))]);
@@ -1105,6 +1160,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a default of the binder does not ask for set id bits.
     #[test]
     fn a_default_of_the_binder_does_not_ask_for_set_id_bits() {
         let defaulted = BoundArgs::new(COMMAND).with(
@@ -1118,6 +1174,7 @@ mod tests {
         assert_eq!(settings.file_mode(Some(0o106_755)), 0o755);
     }
 
+    /// Covers the case: extracts files with parents and permissions.
     #[test]
     fn extracts_files_with_parents_and_permissions() {
         let test = TestContext::new();
@@ -1131,6 +1188,7 @@ mod tests {
         assert_eq!(meta.mode & PERMISSION_BITS, 0o750);
     }
 
+    /// Covers the case: existing files are overwritten skipped or refused.
     #[test]
     fn existing_files_are_overwritten_skipped_or_refused() {
         let test = TestContext::new();
@@ -1157,6 +1215,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&existing).unwrap(), b"new");
     }
 
+    /// Covers the case: identical links and directories are left unchanged.
     #[test]
     fn identical_links_and_directories_are_left_unchanged() {
         let test = TestContext::new();
@@ -1166,6 +1225,7 @@ mod tests {
         assert!(extract(&test, &args(&[])).unwrap().is_empty());
     }
 
+    /// Covers the case: into must be a directory.
     #[test]
     fn into_must_be_a_directory() {
         let test = TestContext::new();
@@ -1177,6 +1237,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Exists);
     }
 
+    /// Checks that plans declare the targets the apply step changes.
     #[test]
     fn plans_declare_the_targets_the_apply_step_changes() {
         let test = TestContext::new();
@@ -1191,11 +1252,11 @@ mod tests {
         test.fs().write_file(&abs("/in/a.zip"), &archive).unwrap();
         extract(&test, &args(&[])).unwrap();
         let declared: Vec<TargetPath> = test
-            .journal()
+            .log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Preserve { targets, .. } => Some(targets),
+                LogCall::Preserve { targets, .. } => Some(targets),
                 _ => None,
             })
             .flatten()

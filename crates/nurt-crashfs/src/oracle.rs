@@ -6,13 +6,13 @@
 // Responsibility:   Oracle checking that previous content is never lost.
 // Dependencies:     nurt_contracts, nurt_trash, serde, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Oracle checking that previous content is never lost.
 //!
 //! The oracle compares snapshots of a directory tree taken through [`Fs`]
-//! with an expected model computed independently of the journal: the tree
+//! with an expected model computed independently of the log: the tree
 //! before an operation and the tree after it, derived by applying
 //! [`Change`] values. After a crash and after recovery it checks that
 //!
@@ -30,7 +30,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use nurt_contracts::fs::{AbsPath, ContentHash, FileKind, Follow, Fs, FsResult};
-use nurt_contracts::journal::OperationRecord;
+use nurt_contracts::log::OperationRecord;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -64,7 +64,7 @@ pub enum EntrySnapshot {
     },
 }
 
-/// Whether `relative` is the manifest of a journal entry, `ops/<N>/op.json`.
+/// Whether `relative` is the manifest of a log entry, `ops/<N>/op.json`.
 fn is_entry_manifest(relative: &Path) -> bool {
     relative.file_name().is_some_and(|name| name == "op.json")
         && relative
@@ -115,7 +115,7 @@ impl TreeSnapshot {
     /// Captures the tree below `root`, skipping relative paths listed in
     /// `exclude` and everything below them. Modification times are not
     /// recorded: recovery may legitimately change them. The previous content
-    /// that a journal entry keeps in its manifest is listed as files named
+    /// that a log entry keeps in its manifest is listed as files named
     /// `op.json.inline-<N>` next to the manifest, so that it counts as content
     /// kept on the volume.
     ///
@@ -167,10 +167,12 @@ impl TreeSnapshot {
         Ok(Self { entries })
     }
 
+    /// Returns the absolute path of the relative one.
     fn absolute(root: &AbsPath, relative: &Path) -> FsResult<AbsPath> {
         AbsPath::new(root.as_path().join(relative))
     }
 
+    /// Returns the snapshot of the entry at the path.
     fn entry(fs: &dyn Fs, path: &AbsPath) -> FsResult<EntrySnapshot> {
         let meta = fs.extended_metadata(path, Follow::NoFollow)?;
         Ok(match meta.basic.kind {
@@ -253,7 +255,7 @@ impl TreeSnapshot {
     }
 
     /// Snapshot with `change` applied: the expected state after an operation,
-    /// computed without the journal.
+    /// computed without the log.
     #[must_use]
     pub fn with(&self, change: &Change) -> TreeSnapshot {
         let mut next = self.clone();
@@ -261,6 +263,7 @@ impl TreeSnapshot {
         next
     }
 
+    /// Applies the change to the model.
     fn apply(&mut self, change: &Change) {
         match change {
             Change::Write { path, content } => {
@@ -318,11 +321,13 @@ impl TreeSnapshot {
 /// previous file.
 const DEFAULT_FILE_MODE: u32 = 0o644;
 
+/// Reports whether the path is a temporary file.
 fn is_temporary(path: &Path) -> bool {
     path.file_name()
         .is_some_and(|name| name.to_string_lossy().starts_with(TEMP_PREFIX))
 }
 
+/// Returns the digest of the content.
 fn digest(content: &[u8]) -> ContentHash {
     ContentHash(Sha256::digest(content).into())
 }
@@ -455,6 +460,7 @@ pub enum Violation {
 }
 
 impl fmt::Display for Violation {
+    /// Writes the message of the violation.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::PreviousContentLost { path } => {
@@ -495,7 +501,7 @@ impl fmt::Display for Violation {
 impl std::error::Error for Violation {}
 
 /// Checks that the previous content of every target exists somewhere in
-/// `volume`, a snapshot of the whole volume including the journal.
+/// `volume`, a snapshot of the whole volume including the log.
 ///
 /// Targets are relative paths in `before`; a directory target covers every
 /// file and link below it. Files are matched by content digest, links by
@@ -629,6 +635,7 @@ pub fn check_history(records: &[OperationRecord]) -> Result<(), Violation> {
 }
 
 impl From<nurt_contracts::fs::FsError> for Violation {
+    /// Converts the file system error into an unreadable violation.
     fn from(err: nurt_contracts::fs::FsError) -> Self {
         Self::Unreadable {
             detail: err.to_string(),
@@ -641,11 +648,12 @@ mod tests {
     use std::io::Write;
 
     use nurt_contracts::fs::{FsWrite, ScopePurpose, TxScope};
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
 
     use super::*;
     use crate::crash::{CrashFs, CrashProfile, VolumeSpec};
 
+    /// Creates a write change for the tests.
     fn write(path: &str, content: &[u8]) -> Change {
         Change::Write {
             path: PathBuf::from(path),
@@ -653,6 +661,7 @@ mod tests {
         }
     }
 
+    /// Creates a rename change for the tests.
     fn rename(from: &str, to: &str) -> Change {
         Change::Rename {
             from: PathBuf::from(from),
@@ -660,12 +669,14 @@ mod tests {
         }
     }
 
+    /// Builds the snapshot of the changes for the tests.
     fn tree(changes: &[Change]) -> TreeSnapshot {
         changes
             .iter()
             .fold(TreeSnapshot::default(), |tree, change| tree.with(change))
     }
 
+    /// Returns the hash of the file in the snapshot for the tests.
     fn file_hash(snapshot: &TreeSnapshot, path: &str) -> Option<ContentHash> {
         match snapshot.get(Path::new(path)) {
             Some(EntrySnapshot::File { hash, .. }) => Some(*hash),
@@ -673,18 +684,21 @@ mod tests {
         }
     }
 
+    /// Covers the case: renaming an entry onto itself changes nothing.
     #[test]
     fn renaming_an_entry_onto_itself_changes_nothing() {
         let before = tree(&[write("a", b"1")]);
         assert_eq!(before.with(&rename("a", "a")), before);
     }
 
+    /// Covers the case: renaming a missing entry keeps the destination.
     #[test]
     fn renaming_a_missing_entry_keeps_the_destination() {
         let before = tree(&[write("b", b"1")]);
         assert_eq!(before.with(&rename("a", "b")), before);
     }
 
+    /// Covers the case: renaming replaces the destination.
     #[test]
     fn renaming_replaces_the_destination() {
         let before = tree(&[write("a", b"1"), write("b", b"2")]);
@@ -693,6 +707,7 @@ mod tests {
         assert_eq!(file_hash(&after, "b"), file_hash(&before, "a"));
     }
 
+    /// Covers the case: renaming a directory moves its children.
     #[test]
     fn renaming_a_directory_moves_its_children() {
         let before = tree(&[
@@ -707,6 +722,7 @@ mod tests {
         assert_eq!(names, [Path::new("e"), Path::new("e/f")]);
     }
 
+    /// Covers the case: removal covers the whole subtree and a write keeps the mode.
     #[test]
     fn removal_covers_the_whole_subtree_and_a_write_keeps_the_mode() {
         let before = tree(&[
@@ -732,6 +748,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: a tree must equal one of the two states.
     #[test]
     fn a_tree_must_equal_one_of_the_two_states() {
         let before = tree(&[write("a", b"1")]);
@@ -762,6 +779,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: previous content may survive in another place.
     #[test]
     fn previous_content_may_survive_in_another_place() {
         let before = tree(&[write("a", b"1")]);
@@ -773,11 +791,12 @@ mod tests {
                 path: PathBuf::from("a")
             })
         );
-        let kept = tree(&[write("journal/copy", b"1")]);
+        let kept = tree(&[write("log/copy", b"1")]);
         assert_eq!(check_preserved(&before, &targets, &kept), Ok(()));
         assert_eq!(check_preserved(&before, &[], &lost), Ok(()));
     }
 
+    /// Covers the case: temporary entries are found and removed from a snapshot.
     #[test]
     fn temporary_entries_are_found_and_removed_from_a_snapshot() {
         let marked = format!("{TEMP_PREFIX}1");
@@ -800,6 +819,7 @@ mod tests {
         assert_eq!(check_no_leftovers(&clean), Ok(()));
     }
 
+    /// Covers the case: differences name paths present in one snapshot only.
     #[test]
     fn differences_name_paths_present_in_one_snapshot_only() {
         let first = tree(&[write("a", b"1"), write("b", b"1")]);
@@ -817,6 +837,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a silent failure is the only outcome that fails the explicit check.
     #[test]
     fn a_silent_failure_is_the_only_outcome_that_fails_the_explicit_check() {
         assert_eq!(
@@ -832,6 +853,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: violations describe themselves.
     #[test]
     fn violations_describe_themselves() {
         let lost = Violation::PreviousContentLost {
@@ -852,13 +874,14 @@ mod tests {
         );
     }
 
-    #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the journal does
+    /// Checks that a captured tree lists entries below the root and honours exclusions.
+    #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the log does
     #[test]
     fn a_captured_tree_lists_entries_below_the_root_and_honours_exclusions() {
         let root = AbsPath::new(if cfg!(windows) { "C:\\vol" } else { "/vol" }).unwrap();
         let volumes = vec![VolumeSpec::new(root.clone())];
         let fs = CrashFs::new(CrashProfile::PosixWorstCase, 1, volumes).unwrap();
-        let scope = TxScope::new_for_journal(OpId(1), ScopePurpose::Maintenance);
+        let scope = TxScope::new_for_log(OpId(1), ScopePurpose::Maintenance);
         let dir = root.join_name("d").unwrap();
         fs.create_dir(&scope, &dir, 0o755).unwrap();
         let mut handle = fs.create_new(&scope, &dir.join_name("f").unwrap()).unwrap();

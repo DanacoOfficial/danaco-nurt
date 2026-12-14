@@ -6,7 +6,7 @@
 // Responsibility:   Classification of Windows volumes and their space figures.
 // Dependencies:     nurt_contracts, volume_flags, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classification of Windows volumes and their space figures.
@@ -64,7 +64,7 @@ pub mod fs_types {
     pub const REFS: &str = "refs";
 }
 
-/// File systems whose metadata is not journaled.
+/// File systems whose metadata is not recorded.
 const UNJOURNALED_FS_TYPES: [&str; 5] = ["fat", "fat12", "fat16", "fat32", "exfat"];
 
 /// Number of characters of a volume GUID in text form.
@@ -153,6 +153,7 @@ pub fn supports_posix_semantics(flags: u32) -> bool {
 ///     r"\\?\Volume{3f2504e0-4f89-11d3-9a0c-0305e82c3301}\"
 /// );
 /// ```
+/// The example shows the use of `parse_volume_guid_path`.
 #[must_use]
 pub fn parse_volume_guid_path(path: &str) -> Option<String> {
     let guid = path
@@ -221,6 +222,7 @@ mod tests {
     const NTFS_FLAGS: u32 =
         CASE_SENSITIVE_SEARCH | PERSISTENT_ACLS | NAMED_STREAMS | SUPPORTS_HARD_LINKS;
 
+    /// Covers the case: classifies drive types.
     #[test]
     fn classifies_drive_types() {
         assert_eq!(volume_kind(drive_types::FIXED), VolumeKind::Fixed);
@@ -232,6 +234,7 @@ mod tests {
         assert_eq!(volume_kind(drive_types::NO_ROOT_DIR), VolumeKind::Other);
     }
 
+    /// Covers the case: normalises file system names.
     #[test]
     fn normalises_file_system_names() {
         assert_eq!(fs_type_name("NTFS"), "ntfs");
@@ -239,6 +242,7 @@ mod tests {
         assert_eq!(fs_type_name("exFAT "), "exfat");
     }
 
+    /// Covers the case: describes ntfs on a fixed disk.
     #[test]
     fn describes_ntfs_on_a_fixed_disk() {
         let features = features("ntfs", NTFS_FLAGS, VolumeKind::Fixed);
@@ -255,6 +259,7 @@ mod tests {
         assert!(!features.decomposes_names);
     }
 
+    /// Covers the case: enables clones only on refs with block refcounting.
     #[test]
     fn enables_clones_only_on_refs_with_block_refcounting() {
         let refs = features(
@@ -271,6 +276,7 @@ mod tests {
         assert!(!ntfs.reflink);
     }
 
+    /// Covers the case: marks fat and network volumes without durable metadata.
     #[test]
     fn marks_fat_and_network_volumes_without_durable_metadata() {
         for name in ["fat", "fat32", "exfat"] {
@@ -284,6 +290,7 @@ mod tests {
         assert!(share.replace_with_backup);
     }
 
+    /// Covers the case: reads volume flags.
     #[test]
     fn reads_volume_flags() {
         assert!(is_read_only(READ_ONLY_VOLUME));
@@ -292,6 +299,7 @@ mod tests {
         assert!(!supports_posix_semantics(NTFS_FLAGS));
     }
 
+    /// Covers the case: parses volume guid paths.
     #[test]
     fn parses_volume_guid_paths() {
         let path = r"\\?\Volume{3f2504e0-4f89-11d3-9a0c-0305e82c3301}\";
@@ -308,6 +316,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reports quota only when it limits the caller.
     #[test]
     fn reports_quota_only_when_it_limits_the_caller() {
         let unlimited = space_info(500, 1_000, 500);

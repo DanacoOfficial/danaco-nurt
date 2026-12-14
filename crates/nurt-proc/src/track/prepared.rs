@@ -6,7 +6,7 @@
 // Responsibility:   State captured before a run and its comparison after the run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! State captured before a run and its comparison after the run.
@@ -17,15 +17,16 @@ use std::time::Instant;
 
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{MutationTx, OpId, PreserveMode};
+use nurt_contracts::log::{MutationTx, OpId, PreserveMode};
 use nurt_contracts::record::{Preimage as KeptContent, Tracking};
 use nurt_contracts::report::{Notable, NotableEntry, Severity};
 use nurt_contracts::stage::ExecCtx;
 
 use super::POST_SCAN_MIN;
 use super::diff;
+use super::attribution::Watch;
 use super::disposable::Disposable;
-use super::journal::Recorder;
+use super::log::Recorder;
 use super::preimage::Preimage;
 use super::scan::{
     Bound, Racy, ScanLimits, Scope, Snapshot, Stop, expand_created, has_name, refresh, scan,
@@ -33,6 +34,11 @@ use super::scan::{
 use super::sessions;
 use super::watch_events::EventWatch;
 use crate::iface::{PreparedScan, TrackOutcome};
+
+/// What the note of the scope adds when the system gives no process of a
+/// write: the changes of other processes in the watched directories stay in
+/// the list.
+const UNATTRIBUTED: &str = "; the system gives no process of a write to this call, so the changes of other processes in these directories are not told apart from the changes of the program";
 
 /// Flag of a changed file below a name of `run.preimage_exclude`.
 const FLAG_EXCLUDED: &str = "preimage_excluded";
@@ -78,7 +84,7 @@ pub(super) struct State {
     pub(super) denied: u64,
     /// Kept previous content.
     pub(super) preimage: Preimage,
-    /// Journal operation of the transaction that kept the content.
+    /// Log operation of the transaction that kept the content.
     pub(super) op: Option<u64>,
     /// Bounds of the scan after the run.
     pub(super) limits: ScanLimits,
@@ -88,9 +94,9 @@ pub(super) struct State {
     pub(super) foreign: u64,
     /// Why automatic detection was skipped, for the `detection_scope` note.
     pub(super) skipped: Option<String>,
-    /// Newest journal entry when the run started; `None` when the journal
+    /// Newest log entry when the run started; `None` when the log
     /// could not be read, so that no change is attributed to other sessions.
-    pub(super) journal_mark: Option<Option<OpId>>,
+    pub(super) log_mark: Option<Option<OpId>>,
 }
 
 impl State {
@@ -115,10 +121,11 @@ impl State {
             deadline: None,
             foreign: 0,
             skipped: None,
-            journal_mark: None,
+            log_mark: None,
         }
     }
 
+    /// Returns the scope of the scan for the bound.
     fn scope<'a>(&'a self, bound: &'a Bound) -> Scope<'a> {
         Scope {
             roots: &self.roots,
@@ -239,6 +246,7 @@ impl State {
         }
     }
 
+    /// Builds the notes about the tracking.
     fn notes(
         &self,
         tracking: Tracking,
@@ -273,11 +281,45 @@ pub(super) struct Prepared {
     pub(super) state: State,
     /// Event watcher; absent when changes are found by scanning.
     pub(super) watch: Option<EventWatch>,
+    /// Watcher of the processes that write the files; absent when the system
+    /// does not give them.
+    pub(super) attribution: Option<Watch>,
+}
+
+/// The outcome of a run whose changes are not detected, with the reason noted.
+fn undetected(state: &State, mut outcome: TrackOutcome) -> TrackOutcome {
+    if let Some(reason) = &state.skipped {
+        outcome.notes.push(NotableEntry {
+            severity: Severity::Notice,
+            detail: Some(reason.clone()),
+            ..NotableEntry::new(Notable::DetectionScope)
+        });
+    }
+    outcome
+}
+
+/// Why the scan after a run stopped before it was complete.
+fn stop_reason(stop: Stop) -> &'static str {
+    match stop {
+        Stop::Cancelled => "the execution was cancelled",
+        Stop::TimeLimit => "the time limit of the run ended",
+        Stop::Budget => "it took longer than the time budget of automatic detection",
+        Stop::Entries => "the scope holds more entries than automatic detection accepts",
+    }
 }
 
 impl PreparedScan for Prepared {
+    /// Finishes the tracking of a run: finds the changes the program made, either from the events of the watcher or by scanning, leaves out the changes covered by other sessions, records the rest in the transaction `tx` and returns the outcome with its notes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context has no file system or when a change cannot be recorded in the transaction.
     fn finish(self: Box<Self>, ctx: &ExecCtx, tx: &mut dyn MutationTx) -> Result<TrackOutcome> {
-        let Self { state, watch } = *self;
+        let Self {
+            state,
+            watch,
+            attribution,
+        } = *self;
         let (summary, preimage_entries, preimage_bytes) = state.kept_summary();
         let mut outcome = TrackOutcome {
             watch: state.watch.clone(),
@@ -287,13 +329,7 @@ impl PreparedScan for Prepared {
             ..TrackOutcome::default()
         };
         if state.detection == Detection::None {
-            if let Some(reason) = &state.skipped {
-                outcome.notes.push(NotableEntry {
-                    detail: Some(reason.clone()),
-                    ..NotableEntry::new(Notable::DetectionScope)
-                });
-            }
-            return Ok(outcome);
+            return Ok(undetected(&state, outcome));
         }
         let fs = ctx.require_fs()?;
         let grace = Instant::now().checked_add(POST_SCAN_MIN);
@@ -330,22 +366,21 @@ impl PreparedScan for Prepared {
                 detail: Some(format!(
                     "changes made by the program were not detected: the scan after the run \
                      stopped because {}",
-                    match stop {
-                        Stop::Cancelled => "the execution was cancelled",
-                        Stop::TimeLimit => "the time limit of the run ended",
-                        Stop::Budget =>
-                            "it took longer than the time budget of automatic detection",
-                        Stop::Entries =>
-                            "the scope holds more entries than automatic detection accepts",
-                    }
+                    stop_reason(stop)
                 )),
                 ..NotableEntry::new(Notable::DetectionScope)
             });
             return Ok(outcome);
         }
+        let attributed = attribution.is_some();
         let mut detected = diff::compare(&state.snapshot, &after);
+        if let Some(writers) = attribution.map(Watch::finish) {
+            // A file that only processes outside the tree of Nurt wrote is not
+            // a change of the run.
+            detected.retain(|change| !writers.only_foreign(&change.path));
+        }
         let others = state
-            .journal_mark
+            .log_mark
             .map(|mark| sessions::other_session_paths(ctx, mark))
             .unwrap_or_default();
         if !others.is_empty() {
@@ -374,6 +409,15 @@ impl PreparedScan for Prepared {
         outcome.changes = recorder.record(&detected, tx)?;
         outcome.tracking = tracking;
         outcome.notes = state.notes(tracking, ignored, denied, foreign);
+        if !attributed {
+            for note in &mut outcome.notes {
+                if note.code == Notable::DetectionScope
+                    && let Some(detail) = note.detail.as_mut()
+                {
+                    detail.push_str(UNATTRIBUTED);
+                }
+            }
+        }
         if outcome.shared {
             outcome
                 .notes

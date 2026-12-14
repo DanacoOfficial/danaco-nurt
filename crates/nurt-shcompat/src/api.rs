@@ -6,7 +6,7 @@
 // Responsibility:   The functions that run a request: in this process and in a new process.
 // Dependencies:     request, runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The functions that run a request: in this process and in a new process.
@@ -77,6 +77,7 @@ fn push_options(command: &mut Command, options: &ShellOptions) {
     }
 }
 
+/// Returns the exit code of the status, including the code of the signal.
 #[cfg(unix)]
 fn exit_code(status: std::process::ExitStatus) -> i32 {
     use std::os::unix::process::ExitStatusExt;
@@ -85,6 +86,7 @@ fn exit_code(status: std::process::ExitStatus) -> i32 {
         .unwrap_or_else(|| 128 + status.signal().unwrap_or(0))
 }
 
+/// Returns the exit code of the status or one when it is missing.
 #[cfg(not(unix))]
 fn exit_code(status: std::process::ExitStatus) -> i32 {
     status.code().unwrap_or(1)

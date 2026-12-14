@@ -6,7 +6,7 @@
 // Responsibility:   The start command: programs, batch files, documents and addresses in a window of their own or in the background.
 // Dependencies:     interp, os, launch::process, launch::resolve
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The internal command `start`.
@@ -444,10 +444,12 @@ mod tests {
 
     use super::*;
 
+    /// Parses the options of the start command for the tests.
     fn parse(text: &str) -> StartOptions {
         parse_options(text).expect("the text parses")
     }
 
+    /// Covers the case: a quoted first word is the title.
     #[test]
     fn a_quoted_first_word_is_the_title() {
         let options = parse(" \"My window\" prog.exe a b");
@@ -456,6 +458,7 @@ mod tests {
         assert_eq!(options.parameters, "a b");
     }
 
+    /// Covers the case: a lone quoted word is a title without a command.
     #[test]
     fn a_lone_quoted_word_is_a_title_without_a_command() {
         let options = parse(" \"C:\\Program Files\\x.exe\"");
@@ -463,6 +466,7 @@ mod tests {
         assert_eq!(options.command, None);
     }
 
+    /// Covers the case: switches are read in any case and stop at the command.
     #[test]
     fn switches_are_read_in_any_case_and_stop_at_the_command() {
         let options = parse(" /B /WaIt /MIN /high prog /wait /b");
@@ -474,6 +478,7 @@ mod tests {
         assert_eq!(options.parameters, "/wait /b");
     }
 
+    /// Covers the case: the directory switch takes the next word.
     #[test]
     fn the_directory_switch_takes_the_next_word() {
         let options = parse(" /D \"C:\\work dir\" prog");
@@ -481,6 +486,7 @@ mod tests {
         assert_eq!(options.command.as_deref(), Some("prog"));
     }
 
+    /// Covers the case: affinity and node take a value and have no effect.
     #[test]
     fn affinity_and_node_take_a_value_and_have_no_effect() {
         let options = parse(" /AFFINITY 0x3 /NODE 1 /I /SEPARATE prog");
@@ -488,6 +494,7 @@ mod tests {
         assert_eq!(options.priority, Priority::Inherit);
     }
 
+    /// Covers the case: an unknown switch or a missing value is a syntax error.
     #[test]
     fn an_unknown_switch_or_a_missing_value_is_a_syntax_error() {
         assert_eq!(parse_options(" /zzz prog"), None);
@@ -495,6 +502,7 @@ mod tests {
         assert_eq!(parse_options(" /NODE"), None);
     }
 
+    /// Covers the case: a path that begins with a slash is not a switch.
     #[test]
     fn a_path_that_begins_with_a_slash_is_not_a_switch() {
         let options = parse(" /usr/bin/tool x");
@@ -502,6 +510,7 @@ mod tests {
         assert_eq!(options.parameters, "x");
     }
 
+    /// Covers the case: the priority classes have the flags of windows.
     #[test]
     fn the_priority_classes_have_the_flags_of_windows() {
         assert_eq!(Priority::Inherit.creation_flag(), 0);
@@ -510,6 +519,7 @@ mod tests {
         assert_eq!(Priority::Realtime.creation_flag(), 0x100);
     }
 
+    /// Covers the case: addresses are recognised.
     #[test]
     fn addresses_are_recognised() {
         assert!(is_address("https://example.com/a"));

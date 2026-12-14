@@ -6,7 +6,7 @@
 // Responsibility:   Executor implementation of `git.stage`.
 // Dependencies:     bstr, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Executor implementation of `git.stage`.
@@ -15,7 +15,7 @@ use std::path::Path;
 
 use bstr::BString;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{ChangeAction, GitEffectState, GitIndexSummary};
 use nurt_contracts::report::{Change, Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -46,6 +46,7 @@ struct Planned {
 }
 
 impl StageImpl for GitStageCommand {
+    /// Returns the descriptor of the stage command.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -54,16 +55,19 @@ impl StageImpl for GitStageCommand {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl ReadStage for GitStageCommand {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -89,6 +93,7 @@ impl ReadStage for GitStageCommand {
 }
 
 impl EffectStage for GitStageCommand {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -144,6 +149,7 @@ impl EffectStage for GitStageCommand {
         Ok(effect.with_state(Planned { plan: planned }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -196,6 +202,7 @@ fn patterns(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     }
 }
 
+/// Returns the number of the planned changes that the selector accepts.
 fn count(plan: &StagePlan, select: impl Fn(ChangeKind) -> bool) -> u64 {
     plan.changes()
         .iter()
@@ -227,6 +234,7 @@ pub(crate) fn relative_path(root: &Path, text: &str) -> Result<BString> {
     Ok(gix_path::to_unix_separators_on_windows(bytes).into_owned())
 }
 
+/// Builds the error that reports that the path lies outside the root.
 fn outside(root: &Path, text: &str) -> Error {
     Error::new(
         ErrorCode::Arg,
@@ -246,8 +254,9 @@ mod tests {
     use nurt_contracts::value::Value;
 
     use super::*;
-    use crate::testutil::{RecordingJournal, RepoBuilder, test_ctx};
+    use crate::testutil::{RecordingLog, RepoBuilder, test_ctx};
 
+    /// Builds the bound arguments for the root from the given pairs.
     fn args(root: &Path, pairs: &[(&str, Value)]) -> BoundArgs {
         let mut args = BoundArgs::new(COMMAND).with(
             "repo",
@@ -260,6 +269,7 @@ mod tests {
         args
     }
 
+    /// Converts the strings into a list value.
     fn texts(items: &[&str]) -> Value {
         Value::List(
             items
@@ -269,6 +279,7 @@ mod tests {
         )
     }
 
+    /// Returns the records of the stage output.
     fn records(output: StageOutput<'_>) -> Vec<Record> {
         match output.data {
             StageData::Records(stream) => stream.map(|record| record.unwrap()).collect(),
@@ -276,6 +287,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: list returns hunks with identifiers.
     #[test]
     fn list_returns_hunks_with_identifiers() {
         let fixture = RepoBuilder::new()
@@ -298,6 +310,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::StageFailed);
     }
 
+    /// Checks that add plans the index and reports an effect.
     #[test]
     fn add_plans_the_index_and_reports_an_effect() {
         let fixture = RepoBuilder::new()
@@ -327,8 +340,8 @@ mod tests {
             .unwrap();
         assert_eq!(effect.changes.len(), 1);
         assert_eq!(effect.notable[0].count, Some(1));
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         let outcome = GitStageCommand
             .apply(&bound, effect, tx.as_mut(), &ctx)
             .unwrap();
@@ -338,16 +351,18 @@ mod tests {
         assert_eq!(effect.index.map(|index| index.files), Some(1));
         let repo = open_repo(&bound, &ctx).unwrap();
         assert_eq!(repo.read_index().unwrap().state.entries().len(), 1);
-        journal.undo_last();
+        log.undo_last();
         let restored = repo.read_index().unwrap();
         let entry = &restored.state.entries()[0];
         assert_ne!(entry.id, effect_blob(&repo, b"b\n"));
     }
 
+    /// Returns the blob identifier that the effect assigns to the data.
     fn effect_blob(repo: &crate::repo::GitRepo, data: &[u8]) -> gix_hash::ObjectId {
         gix_object::compute_hash(repo.gix().object_hash(), gix_object::Kind::Blob, data).unwrap()
     }
 
+    /// Covers the case: absolute paths outside the working tree are rejected.
     #[test]
     fn absolute_paths_outside_the_working_tree_are_rejected() {
         let root = &nurt_testkit::paths::abs_path("/srv/repo");

@@ -6,7 +6,7 @@
 // Responsibility:   Elements: value model, reading by key and edits of elements and their content.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Elements: value model, reading by key and edits of elements and their
@@ -163,6 +163,7 @@ fn model_of(value: &Value) -> Result<Value> {
     })
 }
 
+/// Maps the fields of a model to the content of an element.
 fn map_model(fields: &Fields) -> Result<Value> {
     let mut content = None;
     let mut attributes = Fields::new();
@@ -242,6 +243,7 @@ impl XmlTree {
     /// );
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `to_value`.
     pub fn to_value(&self) -> Result<Value> {
         let mut entries = Vec::new();
         for id in self.document_nodes() {
@@ -385,6 +387,7 @@ impl XmlTree {
     /// assert_eq!(attribute[0].value, Value::Text("1".into()));
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
+    /// The example shows the use of `read`.
     pub fn read(&self, key: &KeyPath) -> Result<Vec<XmlItem>> {
         self.resolve(key)?
             .into_iter()
@@ -438,6 +441,7 @@ impl XmlTree {
     /// assert_eq!(change.apply(tree.text())?, "<deps>\n    <dep>a</dep>\n    <dep>b</dep>\n</deps>\n");
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
+    /// The example shows the use of `set`.
     pub fn set(&self, key: &KeyPath, value: &Value, create: bool) -> Result<XmlChange> {
         match self.resolve_key(key)? {
             Resolution::Found(targets) => {
@@ -453,6 +457,7 @@ impl XmlTree {
         }
     }
 
+    /// Sets the value of the target and returns the change.
     fn set_target(&self, target: Target, value: &Value) -> Result<XmlChange> {
         match target {
             Target::Document => Err(unsupported(
@@ -633,6 +638,7 @@ impl XmlTree {
     /// assert_eq!(change.apply(tree.text())?, "<a><b>1</b></a>");
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `insert_element`.
     pub fn insert_element(&self, parent: NodeId, name: &str, value: &Value) -> Result<XmlChange> {
         let written = self.new_element_name(parent, name)?;
         let indent = self.child_indent(parent);
@@ -879,6 +885,7 @@ impl XmlTree {
     /// assert_eq!(change.apply(tree.text())?, "<a>\n  <c/>\n</a>");
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
+    /// The example shows the use of `remove`.
     pub fn remove(&self, key: &KeyPath) -> Result<XmlChange> {
         let mut change = XmlChange::default();
         for target in self.resolve(key)? {
@@ -924,6 +931,7 @@ impl XmlTree {
     /// assert_eq!(tree.remove_node(b).apply(tree.text())?, "<a><c/></a>");
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `remove_node`.
     pub fn remove_node(&self, node: NodeId) -> XmlChange {
         let start = self
             .bound_comments(node)
@@ -1011,6 +1019,7 @@ struct Render<'a> {
 }
 
 impl<'a> Render<'a> {
+    /// Creates the mapper for the scope.
     fn new(tree: &'a XmlTree, scope: NodeId) -> Self {
         Self { tree, scope }
     }
@@ -1061,6 +1070,7 @@ impl<'a> Render<'a> {
         }
     }
 
+    /// Maps an element to a value.
     fn map_element(
         &self,
         name: &str,
@@ -1188,6 +1198,7 @@ impl<'a> Render<'a> {
         }
     }
 
+    /// Returns the name of the value that an attribute maps to.
     fn attribute_name(&self, name: &str, declared: &[String]) -> Result<String> {
         if let (Some(prefix), _) = split_qname(name)
             && declared.iter().any(|known| known == prefix)
@@ -1203,6 +1214,7 @@ impl<'a> Render<'a> {
         valid_name(written)
     }
 
+    /// Returns the name of the value that a child element maps to.
     fn child_name(&self, name: &str, prefix: Option<&str>, declared: &[String]) -> Result<String> {
         if let (Some(own), _) = split_qname(name)
             && declared.iter().any(|known| known == own)
@@ -1277,6 +1289,7 @@ fn field(value: &Value, path: &[String]) -> Option<Value> {
     Some(current)
 }
 
+/// Converts a filter literal to a value.
 fn literal_value(literal: &FilterLiteral) -> Value {
     match literal {
         FilterLiteral::Text(text) => Value::Text(text.clone()),
@@ -1316,6 +1329,7 @@ fn as_text(value: &Value) -> Option<String> {
     }
 }
 
+/// Compares two optional values with the operator.
 fn compare(op: CompareOp, left: Option<&Value>, right: Option<&Value>) -> bool {
     let (Some(left), Some(right)) = (left, right) else {
         let both_null = !truthy_null(left) && !truthy_null(right);
@@ -1357,6 +1371,7 @@ fn truthy_null(value: Option<&Value>) -> bool {
 mod tests {
     use super::*;
 
+    /// Covers the case: repeated members become lists.
     #[test]
     fn repeated_members_become_lists() {
         let chunks = Value::List(vec![Value::Text("x".into()), Value::Text("y".into())]);
@@ -1369,6 +1384,7 @@ mod tests {
         assert_eq!(map["b"], Value::Null);
     }
 
+    /// Covers the case: model of map orders content attributes children.
     #[test]
     fn model_of_map_orders_content_attributes_children() {
         let mut fields = Fields::new();
@@ -1384,6 +1400,7 @@ mod tests {
         assert_eq!(map["child"], Value::Text("1".into()));
     }
 
+    /// Covers the case: filter compares text as number.
     #[test]
     fn filter_compares_text_as_number() {
         let value = Value::Text("10".into());
@@ -1397,6 +1414,7 @@ mod tests {
         assert!(!compare(CompareOp::Lt, None, Some(&Value::Int(1))));
     }
 
+    /// Covers the case: map with several new attributes inserts all in order.
     #[test]
     fn map_with_several_new_attributes_inserts_all_in_order() {
         let tree = XmlTree::parse(r#"<a k="0"/>"#).unwrap();
@@ -1412,6 +1430,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: map with several attributes on an element without attributes.
     #[test]
     fn map_with_several_attributes_on_an_element_without_attributes() {
         let tree = XmlTree::parse("<a/>").unwrap();
@@ -1423,6 +1442,7 @@ mod tests {
         assert_eq!(change.apply(tree.text()).unwrap(), r#"<a x="1" y="2"/>"#);
     }
 
+    /// Covers the case: attribute given under two member spellings is rejected.
     #[test]
     fn attribute_given_under_two_member_spellings_is_rejected() {
         let tree = XmlTree::parse("<a/>").unwrap();
@@ -1435,6 +1455,7 @@ mod tests {
         assert_eq!(error.code().as_str(), "E_INVALID_VALUE");
     }
 
+    /// Covers the case: filter does not treat nan and infinity words as numbers.
     #[test]
     fn filter_does_not_treat_nan_and_infinity_words_as_numbers() {
         let nan = Value::Text("NaN".into());
@@ -1445,6 +1466,7 @@ mod tests {
         assert!(compare(CompareOp::Ne, Some(&inf), Some(&infinity)));
     }
 
+    /// Covers the case: document value holds declaration doctype and root.
     #[test]
     fn document_value_holds_declaration_doctype_and_root() {
         let tree = XmlTree::parse("<?xml version=\"1.0\"?>\n<!DOCTYPE r>\n<r/>").unwrap();
@@ -1458,6 +1480,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: nest wraps value in missing elements.
     #[test]
     fn nest_wraps_value_in_missing_elements() {
         let rest = [KeySegment::Key("b".into()), KeySegment::Key("@id".into())];

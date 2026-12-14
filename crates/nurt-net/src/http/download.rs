@@ -6,7 +6,7 @@
 // Responsibility:   Download of a file over HTTP.
 // Dependencies:     indexmap, nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Download of a file over HTTP.
@@ -21,11 +21,11 @@
 //!
 //! The digest given in `hash` is computed while the bytes arrive. After a
 //! complete download with a matching digest the content is switched in
-//! through the journal transaction, so the previous content of the target
+//! through the log transaction, so the previous content of the target
 //! can be restored, and the partial file is removed. A digest mismatch
 //! removes the partial file and leaves the target unchanged.
 //!
-//! The partial file is written outside the journal: it is not a target named
+//! The partial file is written outside the log: it is not a target named
 //! by the user, and it stays after a failure or a cancellation so that the
 //! download can continue.
 
@@ -39,7 +39,7 @@ use std::time::Duration;
 use indexmap::IndexMap;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileKind, Follow};
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds,
@@ -127,6 +127,7 @@ impl HashAlgorithm {
         }
     }
 
+    /// Creates the hasher of the algorithm.
     fn hasher(self) -> Hasher {
         match self {
             Self::Sha256 => Hasher::Sha256(Sha256::new()),
@@ -137,6 +138,7 @@ impl HashAlgorithm {
 }
 
 impl fmt::Display for HashAlgorithm {
+    /// Writes the name of the algorithm to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -175,6 +177,7 @@ impl ExpectedHash {
 impl FromStr for ExpectedHash {
     type Err = Error;
 
+    /// Parses the algorithm from the text.
     fn from_str(text: &str) -> Result<Self> {
         let names: Vec<&str> = HashAlgorithm::ALL
             .iter()
@@ -212,6 +215,7 @@ impl FromStr for ExpectedHash {
     }
 }
 
+/// Returns the text of the digest with the name of the algorithm.
 fn digest_text(algorithm: HashAlgorithm, digest: &[u8]) -> String {
     format!("{algorithm}:{}", hex::encode(digest))
 }
@@ -224,6 +228,7 @@ enum Hasher {
 }
 
 impl Hasher {
+    /// Updates the hasher with the bytes.
     fn update(&mut self, bytes: &[u8]) {
         match self {
             Self::Sha256(hasher) => hasher.update(bytes),
@@ -234,6 +239,7 @@ impl Hasher {
         }
     }
 
+    /// Finishes the hasher and returns the digest.
     fn finish(self) -> Vec<u8> {
         match self {
             Self::Sha256(hasher) => hasher.finalize().to_vec(),
@@ -290,6 +296,7 @@ impl Params<String> {
     }
 }
 
+/// Builds the error for the argument of the wrong type.
 fn type_error(name: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -297,6 +304,7 @@ fn type_error(name: &str, expected: &str) -> Error {
     )
 }
 
+/// Returns the target path of the download.
 fn target_path(args: &BoundArgs) -> Result<String> {
     match args.require(PARAM_TO)? {
         Value::Path(path) | Value::Text(path) => Ok(path.clone()),
@@ -307,6 +315,7 @@ fn target_path(args: &BoundArgs) -> Result<String> {
     }
 }
 
+/// Returns the request headers of the arguments.
 fn headers(args: &BoundArgs) -> Result<Vec<(String, String)>> {
     let fields = match args.value(PARAM_HEADERS) {
         None | Some(Value::Null) => return Ok(Vec::new()),
@@ -339,6 +348,7 @@ fn headers(args: &BoundArgs) -> Result<Vec<(String, String)>> {
         .collect()
 }
 
+/// Returns the timeout of the arguments.
 fn timeout(args: &BoundArgs) -> Result<Duration> {
     match args.value(PARAM_TIMEOUT) {
         None | Some(Value::Null) => Ok(DEFAULT_TIMEOUT),
@@ -359,6 +369,7 @@ fn timeout(args: &BoundArgs) -> Result<Duration> {
     }
 }
 
+/// Builds the error for the failed access to the path.
 fn io_error(path: &Path, action: &str, error: &io::Error) -> Error {
     let code = match error.kind() {
         io::ErrorKind::PermissionDenied => ErrorCode::Permission,
@@ -388,6 +399,7 @@ struct ResumePoint {
 }
 
 impl PartFile {
+    /// Builds the paths of the partial files of the target.
     fn for_target(to: &AbsPath) -> Self {
         let with_suffix = |suffix: &str| {
             let mut name = to.as_path().as_os_str().to_owned();
@@ -423,6 +435,7 @@ impl PartFile {
             .then_some(ResumePoint { offset, validator })
     }
 
+    /// Writes the metadata of the partial download.
     fn write_meta(&self, url: &str, validator: Option<&str>) -> Result<()> {
         let mut text = format!("{META_URL}{url}\n");
         if let Some(validator) = validator {
@@ -432,6 +445,7 @@ impl PartFile {
             .map_err(|error| io_error(&self.meta, "written", &error))
     }
 
+    /// Creates the partial file.
     fn create(&self) -> Result<File> {
         create_new(&self.part).map_err(|error| io_error(&self.part, "created", &error))
     }
@@ -546,6 +560,7 @@ struct Transfer<'a> {
 }
 
 impl<'a> Transfer<'a> {
+    /// Creates the downloader for the parameters.
     fn new(params: &'a Params, ctx: &'a ExecCtx) -> Self {
         let mut client = HttpClient::new(ClientSettings::from_config(ctx.config()));
         if let Some(resolver) = ctx.extensions().get::<dyn NameResolver>() {
@@ -559,6 +574,7 @@ impl<'a> Transfer<'a> {
         }
     }
 
+    /// Returns the hash algorithm of the download.
     fn algorithm(&self) -> HashAlgorithm {
         self.params
             .hash
@@ -566,6 +582,7 @@ impl<'a> Transfer<'a> {
             .map_or(HashAlgorithm::Sha256, |hash| hash.algorithm)
     }
 
+    /// Builds the request that resumes at the point.
     fn request(&self, point: Option<&ResumePoint>) -> RequestSpec {
         let mut spec = RequestSpec::new(Method::Get, self.params.target.clone());
         spec.headers.clone_from(&self.params.headers);
@@ -611,6 +628,7 @@ impl<'a> Transfer<'a> {
         }
     }
 
+    /// Receives the full response.
     fn receive_full(&self, exchange: Exchange) -> Result<Fetched> {
         let status = exchange.head.status;
         if !(STATUS_SUCCESS_MIN..STATUS_SUCCESS_END).contains(&status) || status == STATUS_PARTIAL {
@@ -683,6 +701,7 @@ impl<'a> Transfer<'a> {
     }
 }
 
+/// Builds the error for the status of the response.
 fn status_error(head: &ResponseHead) -> Error {
     Error::new(
         ErrorCode::Network,
@@ -709,6 +728,7 @@ struct Planned {
     existing: Option<Existing>,
 }
 
+/// Returns the existing target of the download.
 fn existing_target(ctx: &ExecCtx, to: &AbsPath) -> Result<Option<Existing>> {
     let not_file = || {
         Error::new(
@@ -815,6 +835,7 @@ fn create_directories(params: &Params) -> Result<Vec<Change>> {
     Ok(directory_changes(&missing))
 }
 
+/// Builds the changes that create the directories.
 fn directory_changes(directories: &[AbsPath]) -> Vec<Change> {
     directories
         .iter()
@@ -822,6 +843,7 @@ fn directory_changes(directories: &[AbsPath]) -> Vec<Change> {
         .collect()
 }
 
+/// Builds the planned change of the target.
 fn planned_change(to: &AbsPath, existing: Option<Existing>) -> Change {
     let action = if existing.is_some() {
         ChangeAction::Modify
@@ -836,7 +858,7 @@ fn planned_change(to: &AbsPath, existing: Option<Existing>) -> Change {
 /// Requires room for a second copy of the downloaded content on the volume
 /// of the target.
 ///
-/// The journal receives the content through a staged file while the partial
+/// The log receives the content through a staged file while the partial
 /// file still holds it, so for a moment both occupy the volume. A volume that
 /// has no room for the copy fails here with `E_NO_SPACE`, and the partial
 /// file stays for a later call, instead of the switch failing halfway. A
@@ -913,6 +935,7 @@ fn switch_in(
     Ok(change)
 }
 
+/// Builds the object that describes the download.
 fn download_object(params: &Params, fetched: &Fetched) -> Value {
     let mut fields = IndexMap::new();
     fields.insert("url".to_owned(), Value::Text(params.target.display_url()));
@@ -964,6 +987,7 @@ impl Download {
 }
 
 impl StageImpl for Download {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -972,6 +996,7 @@ impl StageImpl for Download {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let params = Params::from_args(args)?;
         let mut info = StaticInfo::default();
@@ -985,12 +1010,14 @@ impl StageImpl for Download {
         Ok(info)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Download {
+    /// Plans the download for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -1007,6 +1034,7 @@ impl EffectStage for Download {
         Ok(plan.with_state(Planned { params, existing }))
     }
 
+    /// Applies the planned download.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -1073,6 +1101,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: a volume without room for the copy is refused before the switch.
     #[test]
     fn a_volume_without_room_for_the_copy_is_refused_before_the_switch() {
         let test = TestContext::new();
@@ -1095,6 +1124,7 @@ mod tests {
         assert!(require_room(&ctx, &roomy, 500).is_ok());
     }
 
+    /// Builds the response head with the headers and the status for the tests.
     fn head(headers: &[(&str, &str)], status: u16) -> ResponseHead {
         ResponseHead {
             status,
@@ -1111,6 +1141,7 @@ mod tests {
         }
     }
 
+    /// Builds the bound arguments from the values for the tests.
     fn args(values: &[(&str, Value)]) -> BoundArgs {
         values
             .iter()
@@ -1119,6 +1150,7 @@ mod tests {
             })
     }
 
+    /// Builds the base arguments of the download for the tests.
     fn base_args(extra: &[(&str, Value)]) -> BoundArgs {
         let target = std::env::temp_dir().join("file.bin");
         let mut values = vec![
@@ -1129,6 +1161,7 @@ mod tests {
         args(&values)
     }
 
+    /// Covers the case: hash parsing checks algorithm and length.
     #[test]
     fn hash_parsing_checks_algorithm_and_length() {
         let sha512 = format!("sha512:{}", "0f".repeat(64));
@@ -1148,6 +1181,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: hashers match reference digests.
     #[test]
     fn hashers_match_reference_digests() {
         let mut sha256 = HashAlgorithm::Sha256.hasher();
@@ -1164,6 +1198,7 @@ mod tests {
         assert_eq!(sha512.finish().len(), HashAlgorithm::Sha512.digest_len());
     }
 
+    /// Covers the case: content range reads start and length.
     #[test]
     fn content_range_reads_start_and_length() {
         let partial = head(&[("content-range", "bytes 100-199/200")], 206);
@@ -1187,6 +1222,7 @@ mod tests {
         assert_eq!(content_range(&unknown).and_then(|range| range.total), None);
     }
 
+    /// Covers the case: validator prefers strong entity tag.
     #[test]
     fn validator_prefers_strong_entity_tag() {
         let strong = head(&[("etag", "\"v1\""), ("last-modified", "Mon")], 200);
@@ -1196,6 +1232,7 @@ mod tests {
         assert_eq!(validator(&head(&[("etag", "W/\"v1\"")], 200)), None);
     }
 
+    /// Covers the case: parameters take catalog defaults.
     #[test]
     fn parameters_take_catalog_defaults() {
         let params = Params::from_args(&base_args(&[])).unwrap();
@@ -1205,6 +1242,7 @@ mod tests {
         assert!(params.headers.is_empty());
     }
 
+    /// Covers the case: reserved headers and zero timeout are rejected.
     #[test]
     fn reserved_headers_and_zero_timeout_are_rejected() {
         let mut fields = IndexMap::new();
@@ -1224,6 +1262,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Type);
     }
 
+    /// Covers the case: partial file is created without following a planted link.
     #[cfg(unix)]
     #[test]
     fn partial_file_is_created_without_following_a_planted_link() {
@@ -1244,6 +1283,7 @@ mod tests {
         assert!(fs::symlink_metadata(&part.meta).unwrap().is_file());
     }
 
+    /// Covers the case: resume needs a validator of the earlier response.
     #[test]
     fn resume_needs_a_validator_of_the_earlier_response() {
         let dir = tempfile::tempdir().unwrap();
@@ -1259,6 +1299,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: description file names the address without credentials.
     #[test]
     fn description_file_names_the_address_without_credentials() {
         let target = Target::parse("http://user:secret@a.test/file").unwrap();
@@ -1271,6 +1312,7 @@ mod tests {
         assert!(!text.contains("secret") && !text.contains("user"), "{text}");
     }
 
+    /// Covers the case: part file resumes only the same address.
     #[test]
     fn part_file_resumes_only_the_same_address() {
         let dir = tempfile::tempdir().unwrap();

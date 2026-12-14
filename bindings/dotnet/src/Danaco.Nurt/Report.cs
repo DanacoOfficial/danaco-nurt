@@ -41,7 +41,7 @@ public sealed class Report
     /// <summary>Kind of operation, for example <c>replace</c> or <c>find</c>.</summary>
     public string Kind { get; }
 
-    /// <summary>Number of the journal entry of the operation (<c>op</c>); <see langword="null"/> when no entry was written.</summary>
+    /// <summary>Number of the log entry of the operation (<c>op</c>); <see langword="null"/> when no entry was written.</summary>
     public long? Operation { get; }
 
     /// <summary>Cursor of the next page; <see langword="null"/> on the last page.</summary>

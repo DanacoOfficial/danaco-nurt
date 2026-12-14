@@ -6,7 +6,7 @@
 // Responsibility:   File and content commands of Danaco Nurt.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File and content commands of Danaco Nurt.
@@ -38,6 +38,7 @@ mod commands {
     pub(crate) mod copy;
     pub(crate) mod create;
     pub(crate) mod diff;
+    mod diff_stat;
     pub(crate) mod edit;
     pub(crate) mod erase;
     pub(crate) mod file_types;
@@ -121,6 +122,7 @@ pub fn stages() -> Vec<Arc<dyn StageImpl>> {
 /// nurt_files::register(&mut stages).expect("a vector accepts every stage");
 /// assert_eq!(stages.len(), nurt_files::stages().len());
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     stages()
         .into_iter()
@@ -133,6 +135,7 @@ mod tests {
 
     use super::stages;
 
+    /// Covers the case: stage descriptors are unique and usable.
     #[test]
     fn stage_descriptors_are_unique_and_usable() {
         let mut seen = HashSet::new();

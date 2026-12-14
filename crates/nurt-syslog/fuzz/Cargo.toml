@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-syslog/fuzz/Cargo.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
@@ -25,9 +25,6 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4.13"
 nurt-syslog = { path = ".." }
 nurt-contracts = { path = "../../nurt-contracts" }
-zstd = "0.14.4"
-lz4_flex = "0.14.2"
-lzma-rust2 = "0.25.0"
 
 [[bin]]
 name = "journal_file"
@@ -42,6 +39,9 @@ path = "fuzz_targets/journal_object.rs"
 test = false
 doc = false
 bench = false
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

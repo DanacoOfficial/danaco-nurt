@@ -6,7 +6,7 @@
 // Responsibility:   System.String and composite formatting.
 // Dependencies:     nurt-ps-runtime, unicode-normalization
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.String`.
@@ -31,6 +31,7 @@ use crate::util::{
     string_array, text_arg, to_i64, to_usize, u16s, value_list,
 };
 
+/// Folds the UTF-16 unit to its case-insensitive form.
 fn fold_unit(unit: u16) -> u16 {
     match char::from_u32(u32::from(unit)) {
         Some(c) => {
@@ -102,6 +103,7 @@ pub(crate) fn rfind_units(
         .find(|&i| h.get(i..i + n.len()) == Some(n.as_slice()))
 }
 
+/// Returns the UTF-16 units of the needle value for the parameter.
 fn needle_units(
     cx: &mut dyn CallContext,
     value: &Value,
@@ -127,6 +129,7 @@ fn ignore_case_of(value: &Value) -> bool {
     }
 }
 
+/// Returns whether the comparison value selects an ordinal comparison.
 fn is_ordinal(value: &Value) -> bool {
     match value {
         Value::Enum(e) => matches!(e.value, 4 | 5),
@@ -134,6 +137,7 @@ fn is_ordinal(value: &Value) -> bool {
     }
 }
 
+/// Converts the ordering into minus one, zero or one.
 fn sign(order: Ordering) -> i32 {
     match order {
         Ordering::Less => -1,
@@ -142,6 +146,7 @@ fn sign(order: Ordering) -> i32 {
     }
 }
 
+/// Returns the ordinal difference of the two unit sequences.
 fn ordinal_diff(a: &[u16], b: &[u16]) -> i32 {
     for (x, y) in a.iter().zip(b.iter()) {
         if x != y {
@@ -297,6 +302,7 @@ enum Seps {
     Strings(Vec<Vec<u16>>),
 }
 
+/// Returns the separators given by the value.
 fn separators(cx: &mut dyn CallContext, value: Option<&Value>) -> Result<Seps, RuntimeError> {
     let Some(value) = value else {
         return Ok(Seps::Whitespace);
@@ -340,10 +346,12 @@ fn separators(cx: &mut dyn CallContext, value: Option<&Value>) -> Result<Seps, R
     }
 }
 
+/// Returns whether the UTF-16 unit is a white space character.
 fn is_space_unit(unit: u16) -> bool {
     char::from_u32(u32::from(unit)).is_some_and(char::is_whitespace)
 }
 
+/// Splits the units at the separators with the count and the options.
 fn split_units(s: &[u16], seps: &Seps, count: i64, options: i128) -> Vec<Vec<u16>> {
     let remove_empty = options & 1 != 0;
     let trim = options & 2 != 0;
@@ -403,11 +411,13 @@ fn split_units(s: &[u16], seps: &Seps, count: i64, options: i128) -> Vec<Vec<u16
     pieces
 }
 
+/// Builds the array of strings from the pieces.
 fn string_pieces(cx: &mut dyn CallContext, pieces: Vec<Vec<u16>>) -> Value {
     let owned: Vec<String> = pieces.iter().map(|p| from_u16(p)).collect();
     string_array(cx, &owned)
 }
 
+/// Returns the set of the characters to trim given in the arguments.
 fn trim_set(cx: &mut dyn CallContext, args: &[Value]) -> Result<Option<Vec<u16>>, RuntimeError> {
     match args.first() {
         None => Ok(None),
@@ -428,6 +438,7 @@ fn trim_set(cx: &mut dyn CallContext, args: &[Value]) -> Result<Option<Vec<u16>>
     }
 }
 
+/// Trims the units at the start and the end with the set.
 fn trim_units(u: &[u16], set: &Option<Vec<u16>>, start: bool, end: bool) -> Vec<u16> {
     let hit = |unit: u16| match set {
         Some(chars) => chars.contains(&unit),
@@ -448,6 +459,7 @@ fn trim_units(u: &[u16], set: &Option<Vec<u16>>, start: bool, end: bool) -> Vec<
     u.get(lo..hi).unwrap_or_default().to_vec()
 }
 
+/// Pads the units according to the arguments.
 fn pad(
     cx: &mut dyn CallContext,
     u: &[u16],
@@ -485,6 +497,7 @@ fn pad(
     Ok(Value::string(from_u16(&out)))
 }
 
+/// Joins the values with the separator.
 fn join_values(cx: &mut dyn CallContext, sep: &str, items: &[Value]) -> String {
     let mut parts: Vec<String> = Vec::with_capacity(items.len());
     for item in items {
@@ -497,6 +510,7 @@ fn join_values(cx: &mut dyn CallContext, sep: &str, items: &[Value]) -> String {
 pub(crate) struct StringModule;
 
 impl Module for StringModule {
+    /// Constructs the string from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [] => Ok(Value::string("")),
@@ -531,6 +545,7 @@ impl Module for StringModule {
         }
     }
 
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(match name {
             "empty" => Some(Value::string("")),
@@ -538,6 +553,7 @@ impl Module for StringModule {
         })
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -668,6 +684,7 @@ impl Module for StringModule {
         }
     }
 
+    /// Returns the value of the property of the target.
     fn prop(
         &self,
         _ty: &BclType,
@@ -686,6 +703,7 @@ impl Module for StringModule {
         })
     }
 
+    /// Calls the method with the name on the target.
     fn call(
         &self,
         _ty: &BclType,
@@ -705,6 +723,7 @@ impl Module for StringModule {
         Ok(None)
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -745,6 +764,7 @@ impl Module for StringModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1387,6 +1407,7 @@ const STRING_CALL_GROUPS: [fn(
     string_call_equals,
 ];
 
+/// Returns the set of the units of the needle value.
 fn needle_set(cx: &mut dyn CallContext, value: &Value) -> Result<Vec<u16>, RuntimeError> {
     match value {
         Value::Array(array) => {

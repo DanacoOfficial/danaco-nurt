@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('types') binding: the type predicates of util.types.
 // Dependencies:     nurt_js, crate::environment
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `types` binding.
@@ -74,6 +74,7 @@ const PREDICATES: &[(&str, ClassTest)] = &[
     }),
 ];
 
+/// Returns whether the object class is a boxed primitive.
 fn is_boxed_primitive(class: ObjectClass) -> bool {
     matches!(
         class,
@@ -110,6 +111,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Returns whether the given value is an external value.
 fn is_external(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let value = call.arg(scope, 0);
     let answer = scope.kind(value) == ValueKind::External;

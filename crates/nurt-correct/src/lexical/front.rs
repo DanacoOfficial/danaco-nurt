@@ -6,7 +6,7 @@
 // Responsibility:   Front part of correction: from program text to a surface tree.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Front part of correction: from program text to a surface tree.
@@ -101,6 +101,7 @@ pub struct Front {
 }
 
 impl Front {
+    /// Builds the strict result of the document.
     fn strict(text: &str, document: AstDocument) -> Self {
         Self {
             document,
@@ -185,6 +186,7 @@ impl Front {
 /// assert_eq!(result.source, "find \"/srv/app\" |> search /x/");
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `front`.
 pub fn front(
     text: &str,
     syntax: &SyntaxConfig,
@@ -368,6 +370,7 @@ struct Habit {
 }
 
 impl<'a> Work<'a> {
+    /// Creates the repair state for the original and the normalized text.
     fn new(original: &'a str, normalized: Normalized) -> Self {
         Self {
             original,
@@ -379,10 +382,12 @@ impl<'a> Work<'a> {
         }
     }
 
+    /// Returns the locator of the original text.
     fn locator(&self) -> Locator<'a> {
         Locator::new(self.original, self.map.clone())
     }
 
+    /// Applies the edits to the text.
     fn edit(&mut self, edits: &[Edit]) {
         if edits.is_empty() {
             return;
@@ -392,6 +397,7 @@ impl<'a> Work<'a> {
         self.text = text;
     }
 
+    /// Rewrites the text for the context of the token.
     fn rewrite(&mut self, context: &TokenContext<'_>) {
         let locator = self.locator();
         let (text, corrections, map) = rewrite_located(&self.text, context, &locator);
@@ -541,6 +547,7 @@ impl<'a> Work<'a> {
         Ok(())
     }
 
+    /// Builds the ambiguity of the readings of the range.
     fn ambiguous_variant(
         &self,
         range: &Range<usize>,
@@ -584,6 +591,7 @@ impl<'a> Work<'a> {
         result
     }
 
+    /// Returns the reading of the repaired text under the variant.
     fn reading(&self, repaired: Repaired, variant: Variant, catalog: &dyn CatalogView) -> Front {
         let mut corrections = self.corrections.clone();
         let locator = self.locator();
@@ -976,6 +984,7 @@ fn stage_ranges(text: &str, statement: &Range<usize>) -> Vec<Range<usize>> {
         .collect()
 }
 
+/// Reports whether the text parses under the variant.
 fn parses(text: &str, variant: Variant) -> bool {
     parse(text, variant, &ParseOptions::default()).is_ok()
 }
@@ -1042,12 +1051,14 @@ fn names_a_command_as_value(document: &AstDocument, catalog: &dyn CatalogView) -
 struct ViewPrograms<'a>(&'a dyn CatalogView);
 
 impl std::fmt::Debug for ViewPrograms<'_> {
+    /// Writes the debug form of the catalog.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("ViewPrograms")
     }
 }
 
 impl bash::ProgramFinder for ViewPrograms<'_> {
+    /// Reports whether the name is a program of the catalog.
     fn is_program(&self, name: &str) -> bool {
         self.0.is_program(name)
     }
@@ -1374,6 +1385,7 @@ fn span_range(text: &str, span: Option<Span>) -> Option<Range<usize>> {
     Some(start..end)
 }
 
+/// Returns the kind of the correction of the rule.
 fn repair_kind(rule: Rule) -> CorrectionKind {
     match rule {
         Rule::L08 | Rule::L09 => CorrectionKind::Quote,
@@ -1384,6 +1396,7 @@ fn repair_kind(rule: Rule) -> CorrectionKind {
     }
 }
 
+/// Returns the name of the variant.
 fn variant_name(variant: Variant) -> &'static str {
     match variant {
         Variant::A => "a",
@@ -1392,6 +1405,7 @@ fn variant_name(variant: Variant) -> &'static str {
     }
 }
 
+/// Converts the position of the text to a location.
 fn to_at(position: TextPosition) -> At {
     At {
         line: Some(position.line),
@@ -1418,20 +1432,25 @@ mod tests {
     struct Commands;
 
     impl CatalogView for Commands {
+        /// Reports whether the name is a command of the test table.
         fn is_command(&self, name: &str) -> bool {
             self.command_names().contains(&name)
         }
+        /// Returns the names of the commands of the test table.
         fn command_names(&self) -> &[&str] {
             &COMMANDS
         }
+        /// Reports whether the command mutates.
         fn is_mutating(&self, name: &str) -> bool {
             matches!(name, "run" | "replace" | "remove")
         }
+        /// Reports whether the command can take another argument.
         fn can_take_argument(&self, command: &str, _: usize, _: ArgumentShape) -> bool {
             command == "filter"
         }
     }
 
+    /// Builds the configuration of the syntax of the variant.
     fn syntax(variant: Variant, tolerant: bool) -> SyntaxConfig {
         let mut config = SyntaxConfig::default();
         config.variant = variant;
@@ -1439,6 +1458,7 @@ mod tests {
         config
     }
 
+    /// Runs the front with the syntax and the correction configuration.
     fn run_with(
         text: &str,
         syntax: &SyntaxConfig,
@@ -1448,6 +1468,7 @@ mod tests {
         front(text, syntax, correction, &tables, &Commands)
     }
 
+    /// Runs the front on the text for the tests.
     fn run(text: &str) -> Front {
         run_with(
             text,
@@ -1457,6 +1478,7 @@ mod tests {
         .expect("corrected")
     }
 
+    /// Returns the identifiers of the rules that corrected the text.
     fn rules(result: &Front) -> Vec<String> {
         result
             .corrections
@@ -1465,10 +1487,12 @@ mod tests {
             .collect()
     }
 
+    /// Returns the canonical text of the document.
     fn canonical(result: &Front) -> String {
         print(&result.document, Variant::A).trim_end().to_owned()
     }
 
+    /// Covers the case: here document body stays in the statement that opens it.
     #[test]
     fn here_document_body_stays_in_the_statement_that_opens_it() {
         let text = "cat > /srv/a.txt <<'EOF'\nline | one\n$HOME\nEOF\nlist \"/srv\"";
@@ -1490,6 +1514,7 @@ mod tests {
         assert_eq!(statements("echo \"<<EOF\"\nlist \"/srv\"").len(), 2);
     }
 
+    /// Covers the case: translates a habit that the strict parser reads as a program.
     #[test]
     fn translates_a_habit_that_the_strict_parser_reads_as_a_program() {
         let removed = run("rm -rf /srv/app/build");
@@ -1503,6 +1528,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: translates a habit word without a meaning in nurt whatever follows it.
     #[test]
     fn translates_a_habit_word_without_a_meaning_in_nurt_whatever_follows_it() {
         let created = run("touch /srv/app/a.txt");
@@ -1513,6 +1539,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: translates a synonym that is given a bare word it cannot take.
     #[test]
     fn translates_a_synonym_that_is_given_a_bare_word_it_cannot_take() {
         assert_eq!(canonical(&run("ps aux")), "processes");
@@ -1521,6 +1548,7 @@ mod tests {
         assert_eq!(canonical(&read), "cat \"/srv/app/a.txt\"");
     }
 
+    /// Covers the case: translates an assignment before any program to run where the call runs.
     #[test]
     fn translates_an_assignment_before_any_program_to_run_where_the_call_runs() {
         let syntax = syntax(Variant::A, true);
@@ -1548,6 +1576,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keeps a nurt program that uses a habit word as a command.
     #[test]
     fn keeps_a_nurt_program_that_uses_a_habit_word_as_a_command() {
         for text in [
@@ -1559,6 +1588,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: gives no correction to a valid program.
     #[test]
     fn gives_no_correction_to_a_valid_program() {
         let text = "find \"/srv/app\" glob: \"*.go\"\n|> filter size > 1mb\n|> first 20";
@@ -1568,6 +1598,7 @@ mod tests {
         assert!(result.alternatives.is_empty());
     }
 
+    /// Covers the case: applies token rules and numbers corrections by position.
     #[test]
     fn applies_token_rules_and_numbers_corrections_by_position() {
         let result = run("Find /srv/app glob: '*.go' | count");
@@ -1580,6 +1611,7 @@ mod tests {
         assert_eq!(ids, ["C1", "C2", "C3", "C4"]);
     }
 
+    /// Covers the case: closes a windows path that ends in an escaped quote.
     #[test]
     fn closes_a_windows_path_that_ends_in_an_escaped_quote() {
         let tables = load_embedded().expect("embedded tables");
@@ -1595,6 +1627,7 @@ mod tests {
         assert_eq!(rules(&result), ["L08"]);
         assert_eq!(result.source, r#"find "C:\proj\src" glob: "*.go""#);
     }
+    /// Covers the case: closes brackets and reports the repair in the text as written.
     #[test]
     fn closes_brackets_and_reports_the_repair_in_the_text_as_written() {
         let result = run("verify (run [\"go\", \"build\"] cwd: \"/a\"");
@@ -1604,6 +1637,7 @@ mod tests {
         assert_eq!((at.line, at.column), (1, 38));
     }
 
+    /// Covers the case: positions of repairs skip earlier normalization.
     #[test]
     fn positions_of_repairs_skip_earlier_normalization() {
         let result = run("find\u{a0}\"/a\" |> count)");
@@ -1612,6 +1646,7 @@ mod tests {
         assert_eq!((at.line, at.column), (1, 19));
     }
 
+    /// Covers the case: closes an unterminated text as a probable correction.
     #[test]
     fn closes_an_unterminated_text_as_a_probable_correction() {
         let result = run("replace \"x\" \"newName(");
@@ -1619,6 +1654,7 @@ mod tests {
         assert_eq!(result.corrections[0].class, CorrectionClass::Probable);
     }
 
+    /// Covers the case: writes another variant in the configured one.
     #[test]
     fn writes_another_variant_in_the_configured_one() {
         let result = run("find(\"/srv\", glob: \"*.go\")");
@@ -1633,6 +1669,7 @@ mod tests {
         assert_eq!(rules(&called), ["L20"]);
     }
 
+    /// Covers the case: writes the stages of a mixed statement in the configured variant.
     #[test]
     fn writes_the_stages_of_a_mixed_statement_in_the_configured_variant() {
         let result = run("find(\"/srv\", glob: \"*.go\") |> first 5 |> count()");
@@ -1651,6 +1688,7 @@ mod tests {
         assert_eq!(ordered, [1, 42]);
     }
 
+    /// Covers the case: leaves a mixed statement whose stages do not read alone.
     #[test]
     fn leaves_a_mixed_statement_whose_stages_do_not_read_alone() {
         let result = run_with(
@@ -1667,6 +1705,7 @@ mod tests {
         assert!(strict.is_err());
     }
 
+    /// Covers the case: translates a habit that is also a command after the token rules.
     #[test]
     fn translates_a_habit_that_is_also_a_command_after_the_token_rules() {
         let result = run("sort -u /a/b\nfind /srv -name x");
@@ -1677,6 +1716,7 @@ mod tests {
         assert!(canonical(&called).starts_with("sort size"));
     }
 
+    /// Covers the case: keeps other variants when the syntax is not tolerant.
     #[test]
     fn keeps_other_variants_when_the_syntax_is_not_tolerant() {
         let error = run_with(
@@ -1687,6 +1727,7 @@ mod tests {
         assert!(error.is_err());
     }
 
+    /// Covers the case: parses strictly when correction is disabled.
     #[test]
     fn parses_strictly_when_correction_is_disabled() {
         let mut correction = CorrectionConfig::default();
@@ -1698,6 +1739,7 @@ mod tests {
         assert!(valid.corrections.is_empty());
     }
 
+    /// Covers the case: moves positional arguments in a corrected program.
     #[test]
     fn moves_positional_arguments_in_a_corrected_program() {
         let result = run("Find glob: \"*.go\" \"/srv/app\"");
@@ -1705,6 +1747,7 @@ mod tests {
         assert_eq!(canonical(&result), "find \"/srv/app\" glob: \"*.go\"");
     }
 
+    /// Covers the case: returns the strict error when nothing reads.
     #[test]
     fn returns_the_strict_error_when_nothing_reads() {
         let error = run_with(
@@ -1716,6 +1759,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::Uncorrectable);
     }
 
+    /// Covers the case: running front on its result makes no correction.
     #[test]
     fn running_front_on_its_result_makes_no_correction() {
         for text in [
@@ -1729,6 +1773,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: splits statements at line ends outside brackets.
     #[test]
     fn splits_statements_at_line_ends_outside_brackets() {
         let text = "find \"/a\"\n|> count\nlist [\n\"/b\"\n]\nfind \"/c\" |>\n  count";
@@ -1771,6 +1816,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: keeps the bytes of a regex after a command name.
     #[test]
     fn keeps_the_bytes_of_a_regex_after_a_command_name() {
         for text in [
@@ -1794,6 +1840,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: translates a bash habit and keeps its rules.
     #[test]
     fn translates_a_bash_habit_and_keeps_its_rules() {
         let result = run("cd /srv/app && touch .ready");
@@ -1802,6 +1849,7 @@ mod tests {
         assert!(canonical(&result).starts_with("create \"/srv/app/.ready\""));
     }
 
+    /// Covers the case: returns the error of a powershell translation.
     #[test]
     fn returns_the_error_of_a_powershell_translation() {
         let error = run_with(
@@ -1812,6 +1860,7 @@ mod tests {
         assert!(error.is_err());
     }
 
+    /// Covers the case: statement of two variant readings is ambiguous with candidates.
     #[test]
     fn statement_of_two_variant_readings_is_ambiguous_with_candidates() {
         let text = "x\nfind(\"/a\")";
@@ -1839,6 +1888,7 @@ mod tests {
         assert_eq!(variant_name(Variant::A), "a");
     }
 
+    /// Covers the case: splits stages outside brackets and trims white space.
     #[test]
     fn splits_stages_outside_brackets_and_trims_white_space() {
         let text = "find \"/ä\" |>  count (a |> b) | first 1";
@@ -1850,6 +1900,7 @@ mod tests {
         assert!(stage_ranges("", &(0..0)).is_empty());
     }
 
+    /// Covers the case: finds the byte range of a span in multibyte text.
     #[test]
     fn finds_the_byte_range_of_a_span_in_multibyte_text() {
         let text = "ä\nb ö";
@@ -1863,6 +1914,7 @@ mod tests {
         assert_eq!(span_range(text, None), None);
     }
 
+    /// Covers the case: relocates statement corrections to the text as written.
     #[test]
     fn relocates_statement_corrections_to_the_text_as_written() {
         let correction = Rule::L13.record(

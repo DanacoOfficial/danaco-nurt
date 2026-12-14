@@ -6,7 +6,7 @@
 // Responsibility:   Build and test commands, entry points and manifests read from project files.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Build and test commands, entry points and manifests read from project
@@ -160,6 +160,7 @@ impl Extracted {
         self.commands.push(entry);
     }
 
+    /// Adds the entry point to the extracted data.
     fn entry_point(&mut self, name: &str, path: Option<String>, origin: String) {
         let mut entry = Entry::new(Section::EntryPoints, name).origin(origin);
         if let Some(path) = path {
@@ -205,6 +206,7 @@ pub(crate) fn extract(source: &Source<'_>, manifests: &[Found]) -> Extracted {
     out
 }
 
+/// Returns whether an outer manifest contains the inner one.
 fn has_outer(manifests: &[Found], inner: &Found) -> bool {
     let dir = parent(&inner.path);
     manifests.iter().any(|outer| {
@@ -223,14 +225,17 @@ struct Ctx<'s, 'a> {
 }
 
 impl Ctx<'_, '_> {
+    /// Returns the path of the sibling file with the name.
     fn sibling(&self, name: &str) -> String {
         join(self.dir, name)
     }
 
+    /// Returns whether the sibling file exists.
     fn has_sibling(&self, name: &str) -> bool {
         self.source.has(&self.sibling(name))
     }
 
+    /// Returns the origin of the key.
     fn origin(&self, key: &str) -> String {
         if key.is_empty() {
             self.path.to_owned()
@@ -239,17 +244,20 @@ impl Ctx<'_, '_> {
         }
     }
 
+    /// Adds the command of the manifest.
     fn command(&mut self, name: &str, command: impl Into<String>, key: &str) {
         let origin = self.origin(key);
         self.out.command(self.dir, name, command.into(), origin);
     }
 
+    /// Adds the entry point of the manifest.
     fn entry_point(&mut self, name: &str, target: Option<&str>, key: &str) {
         let origin = self.origin(key);
         let path = target.map(|target| join(self.dir, target));
         self.out.entry_point(name, path, origin);
     }
 
+    /// Returns the numbered lines of the manifest.
     fn lines(&self) -> Vec<(usize, String)> {
         self.source
             .text(self.path)
@@ -263,6 +271,7 @@ impl Ctx<'_, '_> {
     }
 }
 
+/// Returns the package manager of the project.
 fn package_manager(ctx: &Ctx<'_, '_>) -> &'static str {
     const LOCK_FILES: [(&str, &str); 5] = [
         ("pnpm-lock.yaml", "pnpm"),
@@ -277,6 +286,7 @@ fn package_manager(ctx: &Ctx<'_, '_>) -> &'static str {
         .map_or("npm", |(_, manager)| manager)
 }
 
+/// Reads the package.json manifest.
 fn npm(ctx: &mut Ctx<'_, '_>) {
     let Some(doc) = ctx.source.document(ctx.path, &DocFormatId::JSON) else {
         return;
@@ -306,6 +316,7 @@ fn npm(ctx: &mut Ctx<'_, '_>) {
     }
 }
 
+/// Returns the target of the exports.
 fn export_target(exports: &Value) -> Option<&str> {
     match field(exports, &["."])? {
         Value::Text(target) => Some(target),
@@ -315,6 +326,7 @@ fn export_target(exports: &Value) -> Option<&str> {
     }
 }
 
+/// Adds the entry points of the bin field.
 fn bin_entries(ctx: &mut Ctx<'_, '_>, doc: &Value, key: &str) {
     match field(doc, &[key]) {
         Some(Value::Text(target)) => ctx.entry_point(target, Some(target), key),
@@ -332,6 +344,7 @@ fn bin_entries(ctx: &mut Ctx<'_, '_>, doc: &Value, key: &str) {
     }
 }
 
+/// Reads the Cargo.toml manifest.
 fn cargo(ctx: &mut Ctx<'_, '_>) {
     let doc = ctx.source.document(ctx.path, &DocFormatId::TOML);
     let workspace = doc
@@ -357,6 +370,7 @@ fn cargo(ctx: &mut Ctx<'_, '_>) {
     }
 }
 
+/// Reads the Makefile.
 fn make(ctx: &mut Ctx<'_, '_>) {
     for (line_no, line) in ctx.lines() {
         for target in make_targets(&line) {
@@ -383,6 +397,7 @@ fn make_targets(line: &str) -> Vec<&str> {
         .collect()
 }
 
+/// Reads the justfile.
 fn just(ctx: &mut Ctx<'_, '_>) {
     for (line_no, line) in ctx.lines() {
         if let Some(recipe) = just_recipe(&line) {
@@ -408,6 +423,7 @@ fn just_recipe(line: &str) -> Option<&str> {
     (valid && !name.is_empty() && !KEYWORDS.contains(&name)).then_some(name)
 }
 
+/// Reads the pyproject.toml manifest.
 fn pyproject(ctx: &mut Ctx<'_, '_>) {
     let Some(doc) = ctx.source.document(ctx.path, &DocFormatId::TOML) else {
         return;
@@ -436,6 +452,7 @@ fn pyproject(ctx: &mut Ctx<'_, '_>) {
     python_tools(ctx, &doc);
 }
 
+/// Reads the tools configured in the Python manifest.
 fn python_tools(ctx: &mut Ctx<'_, '_>, doc: &Value) {
     let poetry = field(doc, &["tool", "poetry"]).is_some();
     let runner = if poetry { "poetry run " } else { "" };
@@ -465,6 +482,7 @@ fn python_tools(ctx: &mut Ctx<'_, '_>, doc: &Value) {
     }
 }
 
+/// Reads the setup.cfg file.
 fn setup_cfg(ctx: &mut Ctx<'_, '_>) {
     let mut section = String::new();
     for (line_no, line) in ctx.lines() {
@@ -491,6 +509,7 @@ fn setup_cfg(ctx: &mut Ctx<'_, '_>) {
     }
 }
 
+/// Reads the tox.ini file.
 fn tox(ctx: &mut Ctx<'_, '_>) {
     ctx.command("test", "tox", "");
     let mut in_tox = false;
@@ -513,6 +532,7 @@ fn tox(ctx: &mut Ctx<'_, '_>) {
     }
 }
 
+/// Reads the go.mod file.
 fn go_mod(ctx: &mut Ctx<'_, '_>) {
     for (name, command) in [
         ("build", "go build ./..."),
@@ -548,6 +568,7 @@ fn go_mod(ctx: &mut Ctx<'_, '_>) {
     }
 }
 
+/// Reads the CMake manifest.
 fn cmake(ctx: &mut Ctx<'_, '_>) {
     ctx.command("configure", "cmake -S . -B build", "");
     ctx.command("build", "cmake --build build", "");
@@ -572,6 +593,7 @@ fn cmake(ctx: &mut Ctx<'_, '_>) {
     }
 }
 
+/// Reads the Gradle manifest.
 fn gradle(ctx: &mut Ctx<'_, '_>) {
     let runner = if ctx.has_sibling("gradlew") {
         "./gradlew"
@@ -596,6 +618,7 @@ fn assigned_main_class(line: &str) -> Option<String> {
     (!class.is_empty()).then(|| class.to_owned())
 }
 
+/// Reads the Maven manifest.
 fn maven(ctx: &mut Ctx<'_, '_>) {
     let runner = if ctx.has_sibling("mvnw") {
         "./mvnw"
@@ -621,6 +644,7 @@ fn element_text<'l>(line: &'l str, name: &str) -> Option<&'l str> {
     (!text.is_empty()).then_some(text)
 }
 
+/// Reads the .NET project file.
 fn dotnet(ctx: &mut Ctx<'_, '_>) {
     let project = file_name(ctx.path).to_owned();
     ctx.command("build", format!("dotnet build {project}"), "");
@@ -643,6 +667,7 @@ fn dotnet(ctx: &mut Ctx<'_, '_>) {
     }
 }
 
+/// Reads the composer.json manifest.
 fn composer(ctx: &mut Ctx<'_, '_>) {
     let Some(doc) = ctx.source.document(ctx.path, &DocFormatId::JSON) else {
         return;
@@ -657,6 +682,7 @@ fn composer(ctx: &mut Ctx<'_, '_>) {
     bin_entries(ctx, &doc, "bin");
 }
 
+/// Reads the Gemfile.
 fn bundler(ctx: &mut Ctx<'_, '_>) {
     ctx.command("install", "bundle install", "");
     if ctx.has_sibling("Rakefile") {
@@ -675,6 +701,7 @@ fn bundler(ctx: &mut Ctx<'_, '_>) {
     }
 }
 
+/// Reads the Deno manifest.
 fn deno(ctx: &mut Ctx<'_, '_>) {
     let format = if ctx.path.ends_with(".jsonc") {
         DocFormatId::JSONC
@@ -714,6 +741,7 @@ const CONVENTIONAL_ENTRY_POINTS: [&str; 12] = [
     "cli.js",
 ];
 
+/// Adds the conventional entry points that exist in the source.
 fn conventional_entry_points(source: &Source<'_>, out: &mut Extracted) {
     let known: Vec<String> = out
         .entry_points
@@ -751,6 +779,7 @@ fn conventional_entry_points(source: &Source<'_>, out: &mut Extracted) {
 mod tests {
     use super::*;
 
+    /// Covers the case: make targets skip assignments and special targets.
     #[test]
     fn make_targets_skip_assignments_and_special_targets() {
         assert_eq!(make_targets("build test: deps"), ["build", "test"]);
@@ -761,6 +790,7 @@ mod tests {
         assert!(make_targets("\tcc -o x").is_empty());
     }
 
+    /// Covers the case: just recipes skip settings and assignments.
     #[test]
     fn just_recipes_skip_settings_and_assignments() {
         assert_eq!(just_recipe("test *args:"), Some("test"));
@@ -770,6 +800,7 @@ mod tests {
         assert_eq!(just_recipe("    echo x: y"), None);
     }
 
+    /// Covers the case: main class settings are read from build scripts.
     #[test]
     fn main_class_settings_are_read_from_build_scripts() {
         assert_eq!(
@@ -787,6 +818,7 @@ mod tests {
         assert_eq!(assigned_main_class("version = '1'"), None);
     }
 
+    /// Covers the case: element text reads one line elements.
     #[test]
     fn element_text_reads_one_line_elements() {
         assert_eq!(
@@ -796,6 +828,7 @@ mod tests {
         assert_eq!(element_text("<mainClass></mainClass>", "mainClass"), None);
     }
 
+    /// Covers the case: command lines with shell metacharacters are left out.
     #[test]
     fn command_lines_with_shell_metacharacters_are_left_out() {
         let mut out = Extracted::default();
@@ -830,6 +863,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: nested manifests of one build are found in depth order.
     #[test]
     fn nested_manifests_of_one_build_are_found_in_depth_order() {
         let files = [

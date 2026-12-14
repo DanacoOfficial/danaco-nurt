@@ -6,7 +6,7 @@
 // Responsibility:   Map of the authored pages: the sections of the site and the ordered list of page slugs in each of them.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 export const sectionKeys = ['product', 'ai', 'quality', 'architecture', 'design', 'project', 'legal'] as const;
@@ -43,10 +43,12 @@ export const sectionPages: Record<SectionKey, readonly string[]> = {
   legal: ['privacy', 'accessibility'],
 };
 
+// Returns the identifier of the page of the section.
 export function pageId(section: SectionKey, slug: string): string {
   return `${section}/${slug}`;
 }
 
+// Returns the identifiers of all pages.
 export function allPageIds(): string[] {
   return sectionKeys.flatMap((section) => sectionPages[section].map((slug) => pageId(section, slug)));
 }

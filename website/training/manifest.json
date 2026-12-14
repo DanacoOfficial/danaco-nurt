@@ -76,8 +76,8 @@
         },
         {
           "path": "tool-calls/tools.json",
-          "bytes": 13226,
-          "sha256": "0138c613058b27d44ea1402acd343de7dc2c88b9dc530cf2176f3ddf02638abd"
+          "bytes": 13744,
+          "sha256": "831c315ee82a183ef8b147549237540871fb4a3c6366c8d7dfe26520b81870df"
         },
         {
           "path": "tool-calls/train.jsonl",
@@ -104,83 +104,83 @@
         },
         {
           "path": "tools/en/nurt-tool.anthropic.json",
-          "bytes": 12617,
-          "sha256": "369d8a1b33e19df362a56323387ebc62bc4bfeba390c1d39317229a85fc678d8"
+          "bytes": 13135,
+          "sha256": "5f8eeaa67231360452493f905180ee031a211e3abda7e836067c5e217659e11e"
         },
         {
           "path": "tools/en/nurt-tool.gemini.json",
-          "bytes": 12803,
-          "sha256": "1ad78b96cfaf171f5ba0d37d309dea744f694ef3872e3c2ed3c89e756a687e1e"
+          "bytes": 13321,
+          "sha256": "79b3ebc3fb6800aeba22537a381e1da4da9bd077f079cc2fdf58f567b68ca91e"
         },
         {
           "path": "tools/en/nurt-tool.json-schema.json",
-          "bytes": 12776,
-          "sha256": "240157f4cd982691d798ce703f2289ab76fa850c4ec9f5ddb89ed3e2498d328a"
+          "bytes": 13294,
+          "sha256": "bcdbd161f3753fc451c38b219a7dfb2b3bef98978df8bb653d77f599ae2e44d8"
         },
         {
           "path": "tools/en/nurt-tool.mcp.json",
-          "bytes": 12744,
-          "sha256": "bcada8b0cf858c4f33e97c652f01f995c7dade3c72dd2a64bc334862052aa92b"
+          "bytes": 13262,
+          "sha256": "4c181ada8e564a9668d34ddc0ec80d14f36ca2c70294bc81606dc803bf9ee2e6"
         },
         {
           "path": "tools/en/nurt-tool.openai-responses-strict.json",
-          "bytes": 13998,
-          "sha256": "1944ef649d012c3b6aa97da256ce0c1cab4552beb0dba27fe2bd993fc000850d"
+          "bytes": 14516,
+          "sha256": "ea94a07ecf729bee30320063a1a6721543e2cc600a577eccc80bf85e7e3d6990"
         },
         {
           "path": "tools/en/nurt-tool.openai-responses.json",
-          "bytes": 12656,
-          "sha256": "97cc4410fd343e3a65145e846ebc0c07fe0c62f191425702fe9e8b3681b026e1"
+          "bytes": 13174,
+          "sha256": "eb3ceafb37b65162e7119258851a5b97dd6c63e62e250fad10972f325e855a48"
         },
         {
           "path": "tools/en/nurt-tool.openai-strict.json",
-          "bytes": 14440,
-          "sha256": "da48f64767ea9f7dce38b435a2c2ef8ae1895e4e8d2246dd05492c08b2ea0038"
+          "bytes": 14958,
+          "sha256": "98783e1ed16d92f2c5cdd272d022c1ecfbac09a9713bdd554fb5ac7e4f1b5b75"
         },
         {
           "path": "tools/en/nurt-tool.openai.json",
-          "bytes": 12944,
-          "sha256": "89c1a9fbf3076d049a83886cc8544733f0765350178e1b41b8152a389aa92f48"
+          "bytes": 13462,
+          "sha256": "c0c82a2c739a24653ff2dec89182a2421b02aadd3397a76b3a9fab59d5fe6485"
         },
         {
           "path": "tools/pl/nurt-tool.anthropic.json",
-          "bytes": 14493,
-          "sha256": "b3fc8af0351f713d2e2f8866049e2826468476639edf249baf16180b7da6ca7d"
+          "bytes": 15044,
+          "sha256": "abc9aa4d49009388bd5f97243baab38f44e2b8e8ce12771684483be91eb9128a"
         },
         {
           "path": "tools/pl/nurt-tool.gemini.json",
-          "bytes": 14679,
-          "sha256": "83cff03e56d504d8bd9d03f692f442d1994ff7e9d50ebea05681d8fe61e9d038"
+          "bytes": 15230,
+          "sha256": "6a35a22cc4319010bbbd14962b1ff1f759947daed4b994b2c63e9bed206bfaba"
         },
         {
           "path": "tools/pl/nurt-tool.json-schema.json",
-          "bytes": 14652,
-          "sha256": "92e01a707b8a2b2e640569499e1423ee93892c7c34b76929675eb6e84ee42ffd"
+          "bytes": 15203,
+          "sha256": "9f38fe8296fdad1eb8fde4b17f725d98b4a3401ee1ab777277d78770c6917d82"
         },
         {
           "path": "tools/pl/nurt-tool.mcp.json",
-          "bytes": 14620,
-          "sha256": "bf612939fce5b68be003002cca290fbe84fefa1d0f5bfe30d761ec3cacef11ef"
+          "bytes": 15171,
+          "sha256": "f60030b9d42ed4da5f62e4ee0c071e0ad0cdd5b48ed50af04a8f4b48e816bd88"
         },
         {
           "path": "tools/pl/nurt-tool.openai-responses-strict.json",
-          "bytes": 15874,
-          "sha256": "204425a149cc92d827e4aa43aadadc245ee4dee9b3d17741e935c0967283026e"
+          "bytes": 16425,
+          "sha256": "90e489ee4592260424e850c408b0a42daa090769a51e7205cb8d4194f69c00bf"
         },
         {
           "path": "tools/pl/nurt-tool.openai-responses.json",
-          "bytes": 14532,
-          "sha256": "b1725d105b6e6efa2c38509183f1b354941f7f3598a464703a72492fd4eeba8f"
+          "bytes": 15083,
+          "sha256": "3741450d0086eec3e88123ad183aad2e153a43a23720919aed716d0084ccd2a4"
         },
         {
           "path": "tools/pl/nurt-tool.openai-strict.json",
-          "bytes": 16316,
-          "sha256": "86c7c11deb5b1c71c7525ec459244cb78ca1154e505520bf5ff9cc8c9d266911"
+          "bytes": 16867,
+          "sha256": "18b78266730cd2f6199fc8c6ec73782330429b371c924c120e04c9870b4c1ac0"
         },
         {
           "path": "tools/pl/nurt-tool.openai.json",
-          "bytes": 14820,
-          "sha256": "31530fcdf4390958754fd42aa8510d047ded50665442606ad5cad9dc9c959829"
+          "bytes": 15371,
+          "sha256": "327081db3984e8c093104bf4073bd29e9748cfa9ae766ed01e4ef49ea544e836"
         }
       ]
     },

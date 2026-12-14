@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-text::hash
-// Responsibility:   Incremental content digests and the SHA-256 content hash of the entity tags and the journal.
+// Responsibility:   Incremental content digests and the SHA-256 content hash of the entity tags and the log.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Content digests.
@@ -14,7 +14,7 @@
 //! [`Hasher`] computes a digest incrementally, so content of any size is
 //! hashed in fixed memory. [`content_hash`] and [`content_hash_reader`]
 //! compute the SHA-256 [`ContentHash`] carried by entity tags and by the
-//! journal.
+//! log.
 
 use std::fmt;
 use std::io::{self, Read, Write};
@@ -69,6 +69,8 @@ impl HashAlgorithm {
     ///
     /// assert_eq!(HashAlgorithm::Blake3.name(), "blake3");
     /// ```
+    ///
+    /// The example gives the name of the BLAKE3 algorithm.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -95,6 +97,7 @@ impl HashAlgorithm {
 }
 
 impl fmt::Display for HashAlgorithm {
+    /// Writes the name of the algorithm.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name())
     }
@@ -122,6 +125,7 @@ pub struct UnknownAlgorithm {
 }
 
 impl fmt::Display for UnknownAlgorithm {
+    /// Writes the message that names the unknown algorithm and lists the supported ones.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "unknown hash algorithm `{}`: use one of ", self.name)?;
         for (index, algorithm) in HashAlgorithm::ALL.iter().enumerate() {
@@ -137,6 +141,7 @@ impl fmt::Display for UnknownAlgorithm {
 impl std::error::Error for UnknownAlgorithm {}
 
 impl From<UnknownAlgorithm> for Error {
+    /// Converts the error into a contract error with the code `UnknownValue`, the supported names as the expected values and the given name as the actual value.
     fn from(error: UnknownAlgorithm) -> Self {
         let message = error.to_string();
         Self::new(ErrorCode::UnknownValue, message)
@@ -250,6 +255,7 @@ impl Hasher {
 }
 
 impl fmt::Debug for Hasher {
+    /// Writes the algorithm of the hasher; its state is not shown.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Hasher")
             .field("algorithm", &self.algorithm())
@@ -258,11 +264,13 @@ impl fmt::Debug for Hasher {
 }
 
 impl Write for Hasher {
+    /// Feeds the bytes to the hasher and reports all of them as written.
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         self.update(bytes);
         Ok(bytes.len())
     }
 
+    /// Does nothing and always succeeds.
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
@@ -316,6 +324,8 @@ impl Digest {
     /// let digest = Hasher::new(HashAlgorithm::Sha256).finalize();
     /// assert_eq!(digest.content_hash(), Some(content_hash(b"")));
     /// ```
+    ///
+    /// The example shows that the SHA-256 digest of empty content equals the content hash of empty bytes.
     #[must_use]
     pub fn content_hash(&self) -> Option<ContentHash> {
         match self.algorithm {
@@ -326,6 +336,7 @@ impl Digest {
 }
 
 impl fmt::Display for Digest {
+    /// Writes the digest as the algorithm name, a colon and the hexadecimal digest.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}:{}", self.algorithm.name(), self.to_hex())
     }
@@ -347,6 +358,8 @@ impl fmt::Display for Digest {
 /// assert_eq!(digest.to_string(), "crc32:cbf43926");
 /// # Ok::<(), std::io::Error>(())
 /// ```
+///
+/// The example computes the CRC-32 digest of a reader.
 pub fn hash_reader<R: Read>(algorithm: HashAlgorithm, reader: R) -> io::Result<Digest> {
     let mut hasher = Hasher::new(algorithm);
     hasher.update_reader(reader)?;
@@ -365,6 +378,8 @@ pub fn hash_reader<R: Read>(algorithm: HashAlgorithm, reader: R) -> io::Result<D
 ///     "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 /// );
 /// ```
+///
+/// The example gives the content hash of empty bytes as text.
 #[must_use]
 pub fn content_hash(bytes: &[u8]) -> ContentHash {
     ContentHash(sha2::Sha256::digest(bytes).into())
@@ -412,6 +427,7 @@ mod tests {
             .collect()
     }
 
+    /// Returns the hexadecimal digest of the bytes for the algorithm.
     fn hex_of(algorithm: HashAlgorithm, bytes: &[u8]) -> String {
         let mut hasher = Hasher::new(algorithm);
         hasher.update(bytes);
@@ -426,6 +442,7 @@ mod tests {
     }
 
     impl Read for Trickle<'_> {
+        /// Returns one byte per call and interrupts every other call.
         fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
             self.interrupt = !self.interrupt;
             if self.interrupt {
@@ -445,11 +462,13 @@ mod tests {
     struct Failing;
 
     impl Read for Failing {
+        /// Always fails with a device error.
         fn read(&mut self, _buffer: &mut [u8]) -> io::Result<usize> {
             Err(io::Error::other("device error"))
         }
     }
 
+    /// Covers the case: sha256 matches fips 180 vectors.
     #[test]
     fn sha256_matches_fips_180_vectors() {
         let cases = [
@@ -471,6 +490,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: sha256 of one million a matches fips 180 vector.
     #[test]
     fn sha256_of_one_million_a_matches_fips_180_vector() {
         let input = vec![b'a'; 1_000_000];
@@ -480,6 +500,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sha512 matches fips 180 vectors.
     #[test]
     fn sha512_matches_fips_180_vectors() {
         let cases = [
@@ -505,6 +526,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: sha1 matches fips 180 vectors.
     #[test]
     fn sha1_matches_fips_180_vectors() {
         let cases = [
@@ -520,6 +542,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: md5 matches rfc 1321 vectors.
     #[test]
     fn md5_matches_rfc_1321_vectors() {
         let cases = [
@@ -537,6 +560,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: blake3 matches official vectors.
     #[test]
     fn blake3_matches_official_vectors() {
         let cases = [
@@ -582,12 +606,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: crc32 matches check value.
     #[test]
     fn crc32_matches_check_value() {
         assert_eq!(hex_of(HashAlgorithm::Crc32, b"123456789"), "cbf43926");
         assert_eq!(hex_of(HashAlgorithm::Crc32, b""), "00000000");
     }
 
+    /// Covers the case: digest has algorithm prefix and length.
     #[test]
     fn digest_has_algorithm_prefix_and_length() {
         for algorithm in HashAlgorithm::ALL {
@@ -601,6 +627,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: incremental updates equal one update.
     #[test]
     fn incremental_updates_equal_one_update() {
         let input = blake3_input(100_000);
@@ -617,6 +644,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reader hashing retries interrupted reads.
     #[test]
     fn reader_hashing_retries_interrupted_reads() {
         let reader = Trickle {
@@ -627,6 +655,7 @@ mod tests {
         assert_eq!(digest.to_hex(), "a9993e364706816aba3e25717850c26c9cd0d89d");
     }
 
+    /// Covers the case: reader hashing counts bytes.
     #[test]
     fn reader_hashing_counts_bytes() {
         let input = blake3_input(200_000);
@@ -638,6 +667,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reader errors are returned.
     #[test]
     fn reader_errors_are_returned() {
         let error = hash_reader(HashAlgorithm::Sha256, Failing).unwrap_err();
@@ -645,6 +675,7 @@ mod tests {
         assert!(content_hash_reader(Failing).is_err());
     }
 
+    /// Covers the case: hasher accepts io copy.
     #[test]
     fn hasher_accepts_io_copy() {
         let mut hasher = Hasher::new(HashAlgorithm::Blake3);
@@ -656,6 +687,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: content hash matches sha256 digest.
     #[test]
     fn content_hash_matches_sha256_digest() {
         let input = b"Zaz\xc3\xb3\xc5\x82\xc4\x87\r\n";
@@ -667,6 +699,7 @@ mod tests {
         assert_eq!(ContentHash::parse(&expected.to_string()), Ok(expected));
     }
 
+    /// Covers the case: only sha256 digest is a content hash.
     #[test]
     fn only_sha256_digest_is_a_content_hash() {
         for algorithm in HashAlgorithm::ALL {
@@ -678,6 +711,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: parses algorithm names.
     #[test]
     fn parses_algorithm_names() {
         for algorithm in HashAlgorithm::ALL {
@@ -692,6 +726,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unknown algorithm converts to unknown value.
     #[test]
     fn unknown_algorithm_converts_to_unknown_value() {
         let error: Error = "sha3".parse::<HashAlgorithm>().unwrap_err().into();
@@ -703,6 +738,7 @@ mod tests {
         assert_eq!(error.actual, Some("sha3".into()));
     }
 
+    /// Covers the case: hasher debug shows algorithm.
     #[test]
     fn hasher_debug_shows_algorithm() {
         let hasher = Hasher::new(HashAlgorithm::Crc32);

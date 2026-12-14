@@ -6,7 +6,7 @@
 // Responsibility:   Reference documentation of the commands in Markdown, man and HTML.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reference documentation of the commands in Markdown, man and HTML.
@@ -68,6 +68,7 @@ struct Entry<'a> {
 }
 
 impl<'a> Entry<'a> {
+    /// Creates the entry of the reference for the command.
     fn new(catalog: &'a Catalog, spec: &'a StageSpec) -> Self {
         let page = catalog.docs().page(&spec.name);
         Self {
@@ -130,6 +131,7 @@ pub fn render(catalog: &Catalog, name: &str, format: ReferenceFormat) -> Result<
     })
 }
 
+/// Returns the tagline with its first letter in lower case.
 fn lowered_tagline() -> String {
     let mut chars = TAGLINE.chars();
     chars
@@ -149,10 +151,12 @@ fn roff(text: &str) -> String {
     }
 }
 
+/// Converts the lines of the text to the roff form.
 fn roff_block(text: &str) -> Vec<String> {
     text.lines().map(roff).collect()
 }
 
+/// Renders the manual page of the entries.
 fn man(name: &str, entries: &[Entry<'_>]) -> String {
     let title = if name.is_empty() {
         "NURT-REFERENCE".to_owned()
@@ -209,6 +213,7 @@ fn man(name: &str, entries: &[Entry<'_>]) -> String {
     lines.join("\n")
 }
 
+/// Escapes the characters of the text that have a meaning in HTML.
 fn escape_html(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -216,10 +221,34 @@ fn escape_html(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
+/// Wraps the lines in a preformatted HTML block.
 fn html_pre(lines: &[String]) -> String {
     format!("<pre>{}</pre>", escape_html(&lines.join("\n")))
 }
 
+/// Lines of the table of the parameters of a command; none for a command without parameters.
+fn html_parameters(entry: &Entry<'_>) -> Vec<String> {
+    if entry.spec.params.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec![
+        "<table>".to_owned(),
+        "<tr><th>Parameter</th><th>Type</th><th>Default</th><th>Description</th></tr>".to_owned(),
+    ];
+    for param in &entry.spec.params {
+        lines.push(format!(
+            "<tr><td><code>{}</code></td><td><code>{}</code></td><td>{}</td><td>{}</td></tr>",
+            escape_html(&param.name),
+            escape_html(&param.ty.to_string()),
+            escape_html(&default_cell(param)),
+            escape_html(&param.summary),
+        ));
+    }
+    lines.push("</table>".to_owned());
+    lines
+}
+
+/// The reference of the commands `entries` as an HTML page titled after the command `name`, or after the whole reference when `name` is empty.
 fn html(name: &str, entries: &[Entry<'_>]) -> String {
     let title = if name.is_empty() {
         "Command reference".to_owned()
@@ -243,23 +272,7 @@ fn html(name: &str, entries: &[Entry<'_>]) -> String {
         lines.push(format!("<p>{}</p>", escape_html(&entry.spec.summary)));
         lines.push(html_pre(&entry.usages));
         lines.push(format!("<p>{}</p>", escape_html(&entry.facts)));
-        if !entry.spec.params.is_empty() {
-            lines.push("<table>".to_owned());
-            lines.push(
-                "<tr><th>Parameter</th><th>Type</th><th>Default</th><th>Description</th></tr>"
-                    .to_owned(),
-            );
-            for param in &entry.spec.params {
-                lines.push(format!(
-                    "<tr><td><code>{}</code></td><td><code>{}</code></td><td>{}</td><td>{}</td></tr>",
-                    escape_html(&param.name),
-                    escape_html(&param.ty.to_string()),
-                    escape_html(&default_cell(param)),
-                    escape_html(&param.summary),
-                ));
-            }
-            lines.push("</table>".to_owned());
-        }
+        lines.extend(html_parameters(entry));
         if !entry.examples.is_empty() {
             lines.push("<h3>Examples</h3>".to_owned());
             for example in &entry.examples {
@@ -289,6 +302,7 @@ fn html(name: &str, entries: &[Entry<'_>]) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: roff escapes backslashes hyphens and leading dots.
     #[test]
     fn roff_escapes_backslashes_hyphens_and_leading_dots() {
         assert_eq!(roff("a-b\\c"), "a\\-b\\ec");
@@ -296,11 +310,13 @@ mod tests {
         assert_eq!(roff("'x"), "\\&'x");
     }
 
+    /// Covers the case: html escapes markup.
     #[test]
     fn html_escapes_markup() {
         assert_eq!(escape_html("a<b>&\"c\""), "a&lt;b&gt;&amp;&quot;c&quot;");
     }
 
+    /// Covers the case: format names round trip.
     #[test]
     fn format_names_round_trip() {
         for format in ReferenceFormat::ALL {

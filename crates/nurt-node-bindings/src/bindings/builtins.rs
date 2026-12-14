@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('builtins') binding: the loader of the built-in modules, the per-context scripts and the symbol tables.
 // Dependencies:     nurt_js, nurt_node_lib, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `builtins` binding.
@@ -316,6 +316,7 @@ pub fn compile_builtin(scope: &mut dyn Scope, id: &str) -> JsResult<Value> {
     }
 }
 
+/// Compiles the function of the built-in module.
 fn compile_function(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let value = call.arg(scope, 0);
     let Some(id) = scope.as_string(value) else {
@@ -324,10 +325,12 @@ fn compile_function(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Valu
     compile_builtin(scope, &id)
 }
 
+/// Reports whether the built-in modules are cached.
 fn has_cached_builtins(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(nurt_node_lib::has_bytecode()))
 }
 
+/// Reports that importing source text modules is not supported.
 fn import_source_text_module(_scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Err(errors::method_not_implemented(
         "internalBinding('builtins').importBuiltinSourceTextModule",
@@ -373,6 +376,7 @@ fn natives(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(object)
 }
 
+/// Sets the internal loaders.
 fn set_internal_loaders(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let internal_binding = call.arg(scope, 0);
     let require = call.arg(scope, 1);

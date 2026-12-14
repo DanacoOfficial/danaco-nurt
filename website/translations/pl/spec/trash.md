@@ -3,16 +3,16 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           spec/trash.md -->
-<!-- Responsibility:   Documents Journal and file system contract. -->
+<!-- Responsibility:   Documents Log and file system contract. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
-# Kontrakt kosza i systemu plików {#journal-and-file-system-contract}
+# Kontrakt kosza i systemu plików {#trash-and-file-system-contract}
 
 Ten dokument określa kontrakt logu operacji (moduł
-`nurt_contracts::journal`) oraz interfejsu systemu plików (moduł
+`nurt_contracts::log`) oraz interfejsu systemu plików (moduł
 `nurt_contracts::fs`). Dokumentacja Rust obu modułów jest normatywna dla
 sygnatur; ten dokument jest normatywny dla protokołu, gwarancji i semantyki
 odniesienia implementacji testowych.
@@ -22,7 +22,7 @@ odniesienia implementacji testowych.
 1. Pokrycie. Każda zmiana plików, wartości dostawców lub stanu repozytorium
    wykonana przez polecenie przechodzi przez transakcję mutacji i jest
    zapisywana w koszu. Jedyne wyjątki są wymienione w tabeli pokrycia
-   (`tables/journal-coverage.toml`, sekcja 13) i są zawsze raportowane z
+   (`tables/log-coverage.toml`, sekcja 13) i są zawsze raportowane z
    jawnym znacznikiem nieodwracalności.
 2. Kolejność. Poprzednia zawartość każdego celu jest zachowywana, zanim
    cokolwiek zostanie zmienione. W każdej chwili awarii poprzednia zawartość
@@ -80,7 +80,7 @@ jedna zmiana nazwy na wpis i tylko wtedy, gdy w tamtym katalogu nie ma
 otwartej transakcji. Rejestr konta (`volumes.json`) zapisuje wcześniejszy
 katalog, dzięki czemu katalog wskazany w manifeście lub w wierszu indeksu jest
 tłumaczony na bieżący. Pliki `seq` i `ops.jsonl` przechodzą w ten sam sposób do katalogu kosza
-poleceń. Klucz `journal.dir_name` (domyślnie `.nurt`) nazywa
+poleceń. Klucz `nurt-trash.dir_name` (domyślnie `.nurt`) nazywa
 katalog z `nurt.log` i `nurt.trash` używany bez katalogów systemowych; Windows
 używa go zawsze.
 
@@ -114,7 +114,7 @@ każdą wypróbowaną ścieżkę.
 
 ## 3. Protokół transakcji {#3-transaction-protocol}
 
-Wykonawca otwiera transakcję przez `JournalStore::begin`, przekazuje ją do
+Wykonawca otwiera transakcję przez `LogStore::begin`, przekazuje ją do
 etapu skutków jako `&mut dyn MutationTx` i zatwierdza ją lub wycofuje po
 powrocie etapu. Etap nigdy nie zatwierdza.
 
@@ -206,7 +206,7 @@ powrocie etapu. Etap nigdy nie zatwierdza.
    zatwierdzi (walidacja, diagnostyka); w razie niepowodzenia wykonawca
    wycofuje z przyczyną `validate_failed`, a wynik ma status `rolled_back`.
    Sprawdzenie po zatwierdzeniu (`verify`) używa
-   `JournalStore::rollback_committed`, które tworzy wpis rodzaju `undo` i
+   `LogStore::rollback_committed`, które tworzy wpis rodzaju `undo` i
    oznacza wpis źródłowy jako cofnięty z przyczyną `verify_failed`.
    Niepowodzenia wykryte przed zatwierdzeniem nie tworzą nowego wpisu.
 
@@ -279,11 +279,11 @@ plików pozostaje proporcjonalny do ich liczby z małą stałą. Kosz zapisany
 przed tym formatem jest odczytywany bez zmian (wersja 1); czytnik wersji 1
 odrzuca wersję 2 i niczego nie zmienia.
 
-`JournalStore::recover` działa przed pierwszą transakcją procesu i przed
+`LogStore::recover` działa przed pierwszą transakcją procesu i przed
 pierwszą operacją po restarcie; wygasza także przeterminowane wpisy.
 Przebieg wygaszania odczytuje każdy wpis każdego woluminu kosza, także
 wpisy innych kont, więc host uruchamiany często może ustawić odstęp
-przeglądu (`JournalBuilder::review_interval`; program `nurt` ustawia 60
+przeglądu (`LogBuilder::review_interval`; program `nurt` ustawia 60
 sekund). W odstępie po przeglądzie `recover` pomija przebieg wygaszania, chyba
 że zmienił się rozruch, konto wykonało operację (zmieniła się długość jego
 indeksu operacji) albo zmieniły się ustawienia retencji. Zapis ostatniego
@@ -504,7 +504,7 @@ nie są zachowywane; wpis jest nieodwracalny, a raport to podaje.
 
 ## 9. Błędy {#9-errors}
 
-Wszystkie metody `MutationTx` i `JournalStore` zwracają błąd języka. Szczegóły
+Wszystkie metody `MutationTx` i `LogStore` zwracają błąd języka. Szczegóły
 błędów kosza niosą typy modułu kosza:
 
 | Kod | Kiedy | Szczegóły |
@@ -534,7 +534,7 @@ odzyskiwanie miejsca może zwolnić część wpisu, który wtedy staje się `par
 
 Limit kroków i limit wieku nie powodują wygasania wpisów sesji, która się nie
 zakończyła. Sesja się zakończyła, gdy najnowszy wpis sesji jest starszy niż
-`journal.session_idle` (mierzony tak jak wiek wpisu, zegarem ściennym, który nigdy nie cofa się,
+`nurt-log.session_idle` (mierzony tak jak wiek wpisu, zegarem ściennym, który nigdy nie cofa się,
 więc uśpienie i wyłączenie zasilania się liczą, a cofnięty zegar ścienny nigdy nie utrzymuje
 otwartej sesji; domyślnie 4 godziny, `0s`
 kończy sesję natychmiast). Wpisy bez sesji nie należą do żadnej sesji. Budżet
@@ -549,9 +549,9 @@ Znacznik (`session.mark`) nazywa punkt logu sesji: zapisuje numer
 najnowszego wpisu konta w chwili ustawienia. Znaczniki nie mają numeru i nie są
 wpisami; są przechowywane dla sesji w katalogu stanu (`session-marks/<hash>.json`,
 wersja 1, usuwane po `session.ttl` bez zmiany) i odczytywane przez
-`JournalStore::session_marks`.
+`LogStore::session_marks`.
 
-`JournalStore::session_changes` oblicza z wpisów jednej sesji zmianę netto każdego
+`LogStore::session_changes` oblicza z wpisów jednej sesji zmianę netto każdego
 pliku: stan sprzed najstarszego wpisu, który dotknął pliku (jego zachowana
 zawartość, gdy została zachowana), względem stanu znalezionego teraz. Plik
 zmieniony z powrotem nie jest wymieniany; przeniesiony plik jest wymieniony raz ze
@@ -559,14 +559,14 @@ swoim źródłem; plik, którego bieżący stan różni się od stanu pozostawio
 ostatni wpis sesji, jest oznaczony `external`. Wymienia według ścieżki, liczy wpisy
 według numeru i nigdy według czasu.
 
-`JournalStore::session_reasons` czyta zapisany program każdego wpisu sesji i zwraca
+`LogStore::session_reasons` czyta zapisany program każdego wpisu sesji i zwraca
 to, co on stwierdza: `label` i `description` polecenia `run` oraz komunikat
 `git.commit`. Nic nie jest wnioskowane. `session.summary` składa swój tekst ze
-zmian netto, znaczników i tych przyczyn; polecenie należy do grupy `journal`
+zmian netto, znaczników i tych przyczyn; polecenie należy do grupy `log`
 katalogu i jest implementowane przez skrzynkę `nurt-code`, ponieważ porównanie
 symboli jest usługą tej skrzynki.
 
-`JournalStore::undo_preview` wybiera wpisy dokładnie tak jak `undo` i zwraca to, co
+`LogStore::undo_preview` wybiera wpisy dokładnie tak jak `undo` i zwraca to, co
 cofnięcie by zrobiło, bez zapisu: elementy wraz ze stanem, do którego wracają,
 elementy, których nie można przywrócić (zwolnione dla miejsca, nigdy nieprzechowane),
 różnice kontroli cofnięcia jako listę zamiast błędu, pominięte wpisy innych sesji
@@ -574,7 +574,7 @@ oraz wygasłe wpisy zakresu. Nie zużywa numeru.
 
 Stan retencji (liczba wpisów, przechowywane bajty, najstarszy wpis, obowiązujące
 limity i ich źródła) jest raportowany wyłącznie przez `log.status`
-(`JournalStore::status`). `OpHandle`, `OperationRecord`, `UndoOutcome` i każdy
+(`LogStore::status`). `OpHandle`, `OperationRecord`, `UndoOutcome` i każdy
 inny wynik nie niosą czasu wygaśnięcia ani wielkości, z której można go
 wyprowadzić.
 
@@ -612,7 +612,7 @@ na kod języka:
 Implementacje testowe muszą zachowywać się dokładnie tak, jak opisano poniżej,
 aby testy napisane względem nich obowiązywały dla implementacji rzeczywistych.
 
-### 12.1 Kosz przepustowy (`NoopJournal`) {#121-pass-through-journal-noopjournal}
+### 12.1 Kosz przepustowy (`NoopLog`) {#121-pass-through-trash-nooplog}
 
 1. `begin` zwraca transakcję, która stosuje mutacje bezpośrednio do
    bazowego `FsWrite` z zakresem o przeznaczeniu `operation`.
@@ -668,7 +668,7 @@ Testowe dopuszczenie zwraca `eligible`, `keep`, stan `normal` i `alive`, chyba
 
 ## 13. Tabela pokrycia {#13-coverage-table}
 
-`tables/journal-coverage.toml` (format `nurt-coverage/1`) jest źródłem
+`tables/log-coverage.toml` (format `nurt-coverage/1`) jest źródłem
 tabeli pokrycia. Ma jeden wiersz na polecenie, albo na polecenie i akcję,
 kategorii zmiany i uruchamiania oraz poleceń kosza ze skutkiem.
 

@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/response.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -38,7 +38,7 @@ type Report struct {
 	Status ReportStatus `json:"status"`
 	// Kind is the kind of operation, for example "replace" or "find".
 	Kind string `json:"kind"`
-	// Op is the number of the journal entry, or 0 when there is none.
+	// Op is the number of the log entry, or 0 when there is none.
 	Op int64 `json:"op,omitempty"`
 	// Ran is the canonical text of the program that ran, present when
 	// corrections were applied.
@@ -113,6 +113,7 @@ func (r *Response) Text() string {
 // last page.
 func (r *Response) NextCursor() string { return r.Report.NextCursor }
 
+// decodeResponse decodes the raw result into the response.
 func decodeResponse(raw json.RawMessage) (*Response, error) {
 	var resp Response
 	if err := json.Unmarshal(raw, &resp); err != nil {

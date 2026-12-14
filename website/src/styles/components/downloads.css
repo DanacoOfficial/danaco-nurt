@@ -6,7 +6,7 @@
 /* Responsibility:   The list of downloads: one framed entry per file with the link row (icon, title, size), the content line and the facts (file name, license, SHA-256 sum). */
 /* Dependencies:     website.src.styles.tokens */
 /* Author:           Danaco Official */
-/* Version:          0.1.9, 2026-12-08 */
+/* Version:          0.1.10, 2026-12-08 */
 /* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 .downloads {

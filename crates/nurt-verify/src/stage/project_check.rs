@@ -6,7 +6,7 @@
 // Responsibility:   The `project.check` command: format, build, lint and test of a project with one verdict.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `project.check` command.
@@ -23,7 +23,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
     StageDescriptor, StageImpl, StageInput, StageOutput,
@@ -31,7 +31,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::iface::{EntryKind, verify_store};
-use crate::project::plan::{Plan, PlanRequest, build};
+use crate::project::plan::{CustomStep, Plan, PlanRequest, build};
 use crate::project::rules::StepName;
 use crate::project::run::{Progress, finalize, latest_check, run_from};
 use crate::project::spec::{CheckSpec, Options};
@@ -65,6 +65,7 @@ struct Prepared {
 }
 
 impl StageImpl for ProjectCheck {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "project.check".to_owned(),
@@ -73,6 +74,7 @@ impl StageImpl for ProjectCheck {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -83,6 +85,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
     vec![Arc::new(ProjectCheck)]
 }
 
+/// Creates the error of an argument of the wrong type.
 fn type_error(name: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -90,6 +93,7 @@ fn type_error(name: &str, expected: &str) -> Error {
     )
 }
 
+/// Returns the directory of the project.
 fn directory(ctx: &ExecCtx, args: &BoundArgs) -> Result<PathBuf> {
     match args.value("path") {
         None | Some(Value::Null) => base_dir(ctx),
@@ -98,6 +102,7 @@ fn directory(ctx: &ExecCtx, args: &BoundArgs) -> Result<PathBuf> {
     }
 }
 
+/// Returns the duration argument or its default.
 fn duration(args: &BoundArgs, name: &str, default: Duration) -> Result<Duration> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(default),
@@ -116,6 +121,7 @@ fn wait(args: &BoundArgs) -> Result<Option<Duration>> {
     }
 }
 
+/// Returns the step with the name.
 fn step_named(word: &str) -> Result<StepName> {
     StepName::from_name(word).ok_or_else(|| {
         Error::new(ErrorCode::UnknownValue, format!("unknown step `{word}`"))
@@ -123,6 +129,7 @@ fn step_named(word: &str) -> Result<StepName> {
     })
 }
 
+/// Returns the steps requested by the arguments.
 fn steps(args: &BoundArgs) -> Result<Vec<StepName>> {
     list_arg(args, "steps")
         .iter()
@@ -130,7 +137,8 @@ fn steps(args: &BoundArgs) -> Result<Vec<StepName>> {
         .collect()
 }
 
-fn command_of(step: StepName, value: &Value) -> Result<Vec<String>> {
+/// Command of the step named `name` from the list of words in `value`.
+fn command_of(name: &str, value: &Value) -> Result<Vec<String>> {
     let Value::List(items) = value else {
         return Err(type_error("commands", "a map of lists of text"));
     };
@@ -145,30 +153,40 @@ fn command_of(step: StepName, value: &Value) -> Result<Vec<String>> {
     if argv.is_empty() {
         return Err(Error::new(
             ErrorCode::InvalidValue,
-            format!("the command of the step `{}` is empty", step.as_str()),
+            format!("the command of the step `{name}` is empty"),
         )
         .with_fix(format!(
-            "commands: {{{}: [\"<program>\", \"<argument>\"]}}",
-            step.as_str()
+            "commands: {{{name}: [\"<program>\", \"<argument>\"]}}"
         )));
     }
     Ok(argv)
 }
 
-fn commands(args: &BoundArgs) -> Result<BTreeMap<StepName, Vec<String>>> {
+/// Commands of the call: those of the steps of the table (`format`, `build`,
+/// `lint`, `test`) by step, and the others, the steps of the call, in the order
+/// in which the call writes them.
+fn commands(args: &BoundArgs) -> Result<(BTreeMap<StepName, Vec<String>>, Vec<CustomStep>)> {
+    let mut table = BTreeMap::new();
+    let mut custom = Vec::new();
     match args.value("commands") {
-        None | Some(Value::Null) => Ok(BTreeMap::new()),
-        Some(Value::Map(fields)) => fields
-            .iter()
-            .map(|(name, value)| {
-                let step = step_named(name)?;
-                Ok((step, command_of(step, value)?))
-            })
-            .collect(),
-        Some(_) => Err(type_error("commands", "a map of lists of text")),
+        None | Some(Value::Null) => {}
+        Some(Value::Map(fields)) => {
+            for (name, value) in fields.iter() {
+                let argv = command_of(name, value)?;
+                match StepName::from_name(name) {
+                    Some(step) => {
+                        table.insert(step, argv);
+                    }
+                    None => custom.push((name.to_owned(), argv)),
+                }
+            }
+        }
+        Some(_) => return Err(type_error("commands", "a map of lists of text")),
     }
+    Ok((table, custom))
 }
 
+/// Returns whether the check stops on the first failure.
 fn stop_on(args: &BoundArgs) -> Result<bool> {
     match text_arg(args, "stop_on").as_deref() {
         None | Some("first_failure") => Ok(false),
@@ -181,6 +199,7 @@ fn stop_on(args: &BoundArgs) -> Result<bool> {
     }
 }
 
+/// Returns whether the check runs only after the last run.
 fn since_last(args: &BoundArgs) -> Result<bool> {
     match text_arg(args, "since").as_deref() {
         None | Some("last") => Ok(true),
@@ -193,12 +212,16 @@ fn since_last(args: &BoundArgs) -> Result<bool> {
     }
 }
 
+/// Plans the check of the call: the directory, the steps of the table and of
+/// the call, the options, the waiting time and the comparison with the last check.
 fn prepare(ctx: &ExecCtx, args: &BoundArgs) -> Result<Prepared> {
     let dir = directory(ctx, args)?;
+    let (table, custom) = commands(args)?;
     let plan = build(&PlanRequest {
         dir: &dir,
         steps: &steps(args)?,
-        commands: &commands(args)?,
+        commands: &table,
+        custom: &custom,
     })?;
     let timeout = duration(args, "timeout", DEFAULT_TIMEOUT)?;
     let options = Options {
@@ -217,6 +240,7 @@ fn prepare(ctx: &ExecCtx, args: &BoundArgs) -> Result<Prepared> {
     })
 }
 
+/// Returns the record that previews the plan.
 fn preview(prepared: &Prepared) -> Record {
     let lines = prepared.plan.steps.iter().map(|step| {
         let how = match (&step.skip, step.command()) {
@@ -236,6 +260,7 @@ fn preview(prepared: &Prepared) -> Record {
 }
 
 impl EffectStage for ProjectCheck {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -248,6 +273,7 @@ impl EffectStage for ProjectCheck {
         Ok(plan.with_state(prepared))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,

@@ -6,13 +6,13 @@
 <!-- Responsibility:   Documents Trash and file system contract. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Trash and file system contract
 
 This document specifies the contract of the operation log (module
-`nurt_contracts::journal`) and of the file system interface (module
+`nurt_contracts::log`) and of the file system interface (module
 `nurt_contracts::fs`). The Rust documentation of both modules is normative for
 signatures; this document is normative for the protocol, the guarantees and the
 reference semantics of test implementations.
@@ -22,7 +22,7 @@ reference semantics of test implementations.
 1. Coverage. Every change of files, provider values or repository state
    made by a command goes through a mutation transaction and is recorded in
    the trash. The only exceptions are listed in the coverage table
-   (`tables/journal-coverage.toml`, section 13) and are always reported with an
+   (`tables/log-coverage.toml`, section 13) and are always reported with an
    explicit irreversible marker.
 2. Order. The previous content of every target is preserved before
    anything is changed. At every instant of a crash the previous content exists
@@ -79,7 +79,7 @@ rename per entry and only while no transaction of that directory is open. The
 registry of the account (`volumes.json`) records the earlier directory, so
 that the directory a manifest or an index row names is translated to the
 current one. The files `seq` and `ops.jsonl` move into the command log directory the
-same way. The key `journal.dir_name` (default `.nurt`) names the directory that
+same way. The key `nurt-trash.dir_name` (default `.nurt`) names the directory that
 holds `nurt.log` and `nurt.trash` without the system directories; Windows
 always uses it.
 
@@ -113,7 +113,7 @@ that was tried.
 
 ## 3. Transaction protocol
 
-The executor opens a transaction with `JournalStore::begin`, passes it to the
+The executor opens a transaction with `LogStore::begin`, passes it to the
 effect stage as `&mut dyn MutationTx`, and commits or rolls it back after the
 stage returns. The stage never commits.
 
@@ -197,7 +197,7 @@ stage returns. The stage never commits.
 8. Checks after the change. A stage may check the result before the
    executor commits (validation, diagnostics); on failure the executor rolls
    back with reason `validate_failed` and the result has status `rolled_back`.
-   A check after commit (`verify`) uses `JournalStore::rollback_committed`,
+   A check after commit (`verify`) uses `LogStore::rollback_committed`,
    which creates an entry of kind `undo` and marks the source entry undone
    with cause `verify_failed`. Failures detected before commit create no new
    entry.
@@ -270,11 +270,11 @@ of an undo of many files stays proportional to their number with a small
 constant. A trash written before this format is read unchanged (version 1); a reader of version 1
 rejects version 2 and changes nothing.
 
-`JournalStore::recover` runs before the first transaction of a process and
+`LogStore::recover` runs before the first transaction of a process and
 before the first operation after a reboot; it also expires overdue entries.
 The expiry pass reads every entry of every trash volume, including the
 entries of other accounts, so a host that starts often may set a review
-interval (`JournalBuilder::review_interval`; the program `nurt` sets 60
+interval (`LogBuilder::review_interval`; the program `nurt` sets 60
 seconds). Within the interval after a review `recover` skips the expiry pass,
 unless the boot changed, the account made an operation (the length of its
 operation index changed) or the retention settings changed. The record of the
@@ -493,7 +493,7 @@ preserved; the entry is irreversible and the report says so.
 
 ## 9. Errors
 
-All methods of `MutationTx` and `JournalStore` return the language error. The
+All methods of `MutationTx` and `LogStore` return the language error. The
 details of trash errors carry the types of the trash module:
 
 | Code | When | Details |
@@ -523,7 +523,7 @@ space may release part of an entry, which then becomes `partial`.
 
 The step limit and the age limit do not expire the entries of a session that has
 not ended. A session has ended when the newest entry of the session is older
-than `journal.session_idle` (measured as the age of an entry is, by the wall
+than `nurt-log.session_idle` (measured as the age of an entry is, by the wall
 clock that never moves backwards, so that suspension and power-off count and a
 wall clock moved backwards never keeps a session open; default 4 hours, `0s`
 ends a session at once). Entries without a session belong to no session. The
@@ -538,9 +538,9 @@ A mark (`session.mark`) names a point of the trash of a session: it stores
 the number of the newest entry of the account when it was set. Marks take no
 number and are no entries; they are kept per session in the state directory
 (`session-marks/<hash>.json`, version 1, removed after `session.ttl` without a
-change) and are read with `JournalStore::session_marks`.
+change) and are read with `LogStore::session_marks`.
 
-`JournalStore::session_changes` computes, from the entries of one session, the
+`LogStore::session_changes` computes, from the entries of one session, the
 net change of every file: the state before the oldest entry that touched the
 file (its preserved content when kept) against the state found now. A file
 changed back is not listed; a moved file is listed once with its source; a file
@@ -548,14 +548,14 @@ whose current state differs from the one the last entry of the session left is
 marked `external`. It lists by path, counts entries by number and never by
 time.
 
-`JournalStore::session_reasons` reads the recorded program of each entry of a
+`LogStore::session_reasons` reads the recorded program of each entry of a
 session and returns what it states: the `label` and `description` of `run` and
 the message of `git.commit`. Nothing is inferred. `session.summary` composes its
 text from the net changes, the marks and these reasons; the command is in the
 group `trash` of the catalog and is implemented by the crate `nurt-code`,
 because the comparison of symbols is a service of that crate.
 
-`JournalStore::undo_preview` selects entries exactly as `undo` does and returns
+`LogStore::undo_preview` selects entries exactly as `undo` does and returns
 what the undo would do without writing: the items with the state they return
 to, the items that cannot be restored (released for space, never kept), the
 differences of the undo check as a list instead of an error, the skipped
@@ -564,7 +564,7 @@ number.
 
 Retention state (number of entries, bytes held, oldest entry, effective limits
 and their sources) is reported only by `log.status`
-(`JournalStore::status`). `OpHandle`, `UndoOutcome` and every other result
+(`LogStore::status`). `OpHandle`, `UndoOutcome` and every other result
 carry no expiry time and no quantity from which one can be derived. The one
 exception is `OperationRecord`, the record of `history`: its field `expires`
 is the earliest time at which the age limit expires an available entry, and
@@ -579,8 +579,8 @@ numbers in the `detail` of the marker.
 
 An operation that the trash could not keep is stopped before it runs and needs
 the approval of the call (`E_APPROVAL_REQUIRED`) when the trash can forecast it
-(`JournalStore::forecast`): its previous content exceeds `journal.max_op_size`
-or the size budget with `journal.oversize = skip`, the journal is disabled, or
+(`LogStore::forecast`): its previous content exceeds `nurt-trash.max_op_size`
+or the size budget with `nurt-trash.oversize = skip`, the log is disabled, or
 its volume holds no trash and no other volume can take the content. The plan
 of the stopped operation and the irreversible marker of each target are shown
 as for a preview.
@@ -618,7 +618,7 @@ kind that maps to a language code:
 Test implementations must behave exactly as follows, so that tests written
 against them hold for the real implementations.
 
-### 12.1 Pass-through trash (`NoopJournal`)
+### 12.1 Pass-through trash (`NoopLog`)
 
 1. `begin` returns a transaction that applies mutations directly to the
    underlying `FsWrite` with a scope of purpose `operation`.
@@ -671,7 +671,7 @@ unless configured otherwise; a configured decision applies to every request.
 
 ## 13. Coverage table
 
-`tables/journal-coverage.toml` (format `nurt-coverage/1`) is the source
+`tables/log-coverage.toml` (format `nurt-coverage/1`) is the source
 of the coverage table. It has one row per command, or per command and action,
 of the categories change and run, and of trash commands with an effect.
 

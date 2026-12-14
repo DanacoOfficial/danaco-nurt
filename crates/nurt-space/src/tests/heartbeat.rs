@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (heartbeat).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::sync::Arc;
@@ -16,7 +16,7 @@ use std::time::Duration;
 use nurt_contracts::config::SpaceConfig;
 use nurt_contracts::env::Clock;
 use nurt_contracts::fs::{AbsPath, FsErrorKind};
-use nurt_contracts::journal::ServiceLiveness;
+use nurt_contracts::log::ServiceLiveness;
 use nurt_fs::clock::VirtualClock;
 use nurt_fs::mem::{MemFault, MemFs, VolumeSpec};
 
@@ -28,7 +28,7 @@ fn abs(path: &str) -> AbsPath {
     AbsPath::for_test(path)
 }
 
-/// File system with the journal directory `/data/nurt.trash` and a
+/// File system with the log directory `/data/nurt.trash` and a
 /// virtual clock shared with it.
 fn setup() -> (MemFs, Arc<VirtualClock>, AbsPath) {
     let clock = Arc::new(VirtualClock::default());

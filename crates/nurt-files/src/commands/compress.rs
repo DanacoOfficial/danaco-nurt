@@ -6,7 +6,7 @@
 // Responsibility:   `compress` and `decompress`: whole-file compression with gzip, zstd, xz, bzip2 or lz4.
 // Dependencies:     nurt_archive, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `compress` and `decompress`: whole-file compression with gzip, zstd, xz,
@@ -33,7 +33,7 @@ use nurt_archive::compress::{compress, compressed_name};
 use nurt_archive::decompress::{decompress, decompressed_name};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, ContentHash, Etag, FileKind, FileMeta, Follow, Fs, ReadHandle};
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetSpec};
 use nurt_contracts::record::{Change, Effect, EffectStatus};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -78,16 +78,19 @@ const PREFIX_LEN: usize = 16;
 pub(crate) struct Compress;
 
 impl StageImpl for Compress {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor(COMPRESS)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Compress {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -114,6 +117,7 @@ impl EffectStage for Compress {
         )
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -148,16 +152,19 @@ impl Decompress {
 }
 
 impl StageImpl for Decompress {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor(DECOMPRESS)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Decompress {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -187,6 +194,7 @@ impl EffectStage for Decompress {
         )
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -210,6 +218,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
     vec![Arc::new(Compress), Arc::new(Decompress::new())]
 }
 
+/// Builds the descriptor of the command.
 fn descriptor(command: &str) -> StageDescriptor {
     StageDescriptor {
         command: command.to_owned(),
@@ -248,6 +257,7 @@ struct Target {
     from_record: bool,
 }
 
+/// Returns the algorithm given in the arguments.
 fn algorithm_param(args: &BoundArgs) -> Result<Algorithm> {
     let name = match args.value(ALGORITHM) {
         None | Some(nurt_contracts::value::Value::Null) => return Ok(DEFAULT_ALGORITHM),
@@ -270,6 +280,7 @@ fn algorithm_param(args: &BoundArgs) -> Result<Algorithm> {
     })
 }
 
+/// Returns the compression level given in the arguments.
 fn level_param(args: &BoundArgs, algorithm: Algorithm) -> Result<Option<u32>> {
     let Some(level) = args.int(LEVEL)? else {
         return Ok(None);
@@ -289,6 +300,7 @@ fn level_param(args: &BoundArgs, algorithm: Algorithm) -> Result<Option<u32>> {
     }
 }
 
+/// Returns whether the source is kept.
 fn keep_param(args: &BoundArgs) -> Result<bool> {
     Ok(args.bool(KEEP)?.unwrap_or(true))
 }
@@ -517,17 +529,20 @@ fn sniff(ctx: &ExecCtx, path: &AbsPath) -> Result<Option<Algorithm>> {
     Ok(codec::detect(prefix.get(..filled).unwrap_or_default()))
 }
 
+/// Returns the name of the file of the path.
 fn file_name(path: &AbsPath) -> Result<String> {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .ok_or_else(|| empty_name(path))
 }
 
+/// Returns the path of the sibling with the name.
 fn sibling(path: &AbsPath, name: &str) -> Result<AbsPath> {
     let parent = path.parent().ok_or_else(|| empty_name(path))?;
     Ok(parent.join_name(name)?)
 }
 
+/// Builds the error of an empty name.
 fn empty_name(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -536,6 +551,7 @@ fn empty_name(path: &AbsPath) -> Error {
     .with_found(path.to_language_string())
 }
 
+/// Builds the error of an unknown extension.
 fn unknown_extension(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -547,6 +563,7 @@ fn unknown_extension(path: &AbsPath) -> Error {
     .with_found(path.to_language_string())
 }
 
+/// Builds the error of a file that is not compressed.
 fn not_compressed(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Format,
@@ -556,6 +573,7 @@ fn not_compressed(path: &AbsPath) -> Error {
     .with_found(path.to_language_string())
 }
 
+/// Builds the error of a target that already exists.
 fn exists_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Exists,
@@ -566,6 +584,7 @@ fn exists_error(path: &AbsPath) -> Error {
     .with_detail("path", serde_json::Value::from(path.to_language_string()))
 }
 
+/// Builds the error of a path that is not a file.
 fn not_a_file(path: &AbsPath, kind: FileKind, command: &str) -> Error {
     let message = if kind == FileKind::Directory {
         format!("`{path}` is a directory: give its files with `find` and `|> {command}`")
@@ -578,6 +597,7 @@ fn not_a_file(path: &AbsPath, kind: FileKind, command: &str) -> Error {
         .with_detail("path", serde_json::Value::from(path.to_language_string()))
 }
 
+/// Builds the error of an input and output failure.
 fn io_error(error: &io::Error, path: &AbsPath, command: &str) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -622,23 +642,25 @@ fn codec_error(error: &codec::Error, path: &AbsPath, command: &str) -> Error {
 
 #[cfg(test)]
 mod tests {
-    use nurt_contracts::journal::{JournalStore, TargetIndex, TargetPath};
+    use nurt_contracts::log::{LogStore, TargetIndex, TargetPath};
     use nurt_contracts::record::ChangeAction;
     use nurt_contracts::stage::{ArgValue, StageData};
     use nurt_contracts::value::Value;
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::{begin_request, racy_time_ns};
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
     use nurt_testkit::vfs::test_path;
 
     use super::*;
 
     const TEXT: &[u8] = b"Zielona \xc5\x82\xc4\x85ka\nZielona \xc5\x82\xc4\x85ka\n";
 
+    /// Parses the absolute path for the tests.
     fn abs(text: &str) -> AbsPath {
         test_path(text).unwrap()
     }
 
+    /// Creates the context with the files for the tests.
     fn with_files(files: &[(&str, &[u8])]) -> TestContext {
         let test = TestContext::new();
         for (path, content) in files {
@@ -647,6 +669,7 @@ mod tests {
         test
     }
 
+    /// Builds the arguments of the command for the tests.
     fn args(command: &str, paths: &[&str], params: &[(&str, Value)]) -> BoundArgs {
         let mut args = BoundArgs::new(command);
         if !paths.is_empty() {
@@ -662,10 +685,12 @@ mod tests {
         args
     }
 
+    /// Creates an enumeration value for the tests.
     fn choice(value: &str) -> Value {
         Value::Enum(value.to_owned())
     }
 
+    /// Creates the input of the entries for the tests.
     fn entries(paths: &[&str]) -> StageInput<'static> {
         let records = paths
             .iter()
@@ -677,6 +702,7 @@ mod tests {
         StageInput::records(RecordStream::from_records(records))
     }
 
+    /// Compresses the data with the algorithm for the tests.
     fn packed(algorithm: Algorithm, data: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
         compress(algorithm, None, data, &mut out).unwrap();
@@ -690,6 +716,7 @@ mod tests {
         effect: Effect,
     }
 
+    /// Plans and applies `stage` in a log transaction and returns the planned changes, the applied changes and the effect record.
     fn execute(
         stage: &dyn EffectStage,
         test: &TestContext,
@@ -699,7 +726,7 @@ mod tests {
         let ctx = test.ctx();
         let plan = stage.plan(args, input, &ctx)?;
         let planned = plan.changes.clone();
-        let mut tx = test.journal().begin(begin_request(args.command()));
+        let mut tx = test.log().begin(begin_request(args.command()));
         let outcome = stage.apply(args, plan, tx.as_mut(), &ctx)?;
         let StageData::Records(stream) = outcome.output.data else {
             panic!("expected an effect record");
@@ -713,32 +740,36 @@ mod tests {
         })
     }
 
+    /// Runs the compress command for the tests.
     fn compress_run(test: &TestContext, args: &BoundArgs) -> Result<Run> {
         execute(&Compress, test, args, StageInput::none())
     }
 
+    /// Runs the decompress command for the tests.
     fn decompress_run(test: &TestContext, args: &BoundArgs) -> Result<Run> {
         execute(&Decompress::new(), test, args, StageInput::none())
     }
 
+    /// Returns the targets that the transaction declared when it preserved the files.
     fn declared(test: &TestContext) -> Vec<TargetPath> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Preserve { targets, .. } => Some(targets),
+                LogCall::Preserve { targets, .. } => Some(targets),
                 _ => None,
             })
             .flatten()
             .collect()
     }
 
+    /// Returns the indexes of the targets whose change the transaction applied successfully.
     fn applied_ok(test: &TestContext) -> Vec<TargetIndex> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Apply {
+                LogCall::Apply {
                     index, ok: true, ..
                 } => Some(index),
                 _ => None,
@@ -746,6 +777,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: descriptors register effect stages.
     #[test]
     fn descriptors_register_effect_stages() {
         let registered = stages();
@@ -763,6 +795,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: compress writes gzip next to the source and keeps it.
     #[test]
     fn compress_writes_gzip_next_to_the_source_and_keeps_it() {
         let test = with_files(&[("/data/log.txt", TEXT)]);
@@ -780,6 +813,7 @@ mod tests {
         assert_eq!(run.effect.targets, Some(1));
     }
 
+    /// Covers the case: every algorithm round trips through both commands.
     #[test]
     fn every_algorithm_round_trips_through_both_commands() {
         for algorithm in codec::ALGORITHMS {
@@ -804,6 +838,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: decompress restores the name and content of every algorithm.
     #[test]
     fn decompress_restores_the_name_and_content_of_every_algorithm() {
         for algorithm in codec::ALGORITHMS {
@@ -816,6 +851,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: keep false removes the sources in the same transaction.
     #[test]
     fn keep_false_removes_the_sources_in_the_same_transaction() {
         let test = with_files(&[("/data/a.txt", TEXT), ("/data/b.txt", b"second\n")]);
@@ -842,6 +878,7 @@ mod tests {
         assert_eq!(run.effect.targets, Some(2));
     }
 
+    /// Covers the case: decompress with keep false removes the compressed file.
     #[test]
     fn decompress_with_keep_false_removes_the_compressed_file() {
         let test = with_files(&[("/data/a.txt.xz", &packed(Algorithm::Xz, TEXT))]);
@@ -855,6 +892,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&abs("/data/a.txt")).unwrap(), TEXT);
     }
 
+    /// Checks that every mutation goes through the transaction.
     #[test]
     fn every_mutation_goes_through_the_transaction() {
         let test = with_files(&[("/data/a.txt", TEXT), ("/data/b.txt", b"b\n")]);
@@ -866,7 +904,7 @@ mod tests {
         let ctx = test.ctx();
         let plan = Compress.plan(&given, StageInput::none(), &ctx).unwrap();
         assert!(plan.bulk);
-        let mut tx = test.journal().begin(begin_request(COMPRESS));
+        let mut tx = test.log().begin(begin_request(COMPRESS));
         let outcome = Compress.apply(&given, plan, tx.as_mut(), &ctx).unwrap();
         tx.commit().unwrap();
         let targets = declared(&test);
@@ -883,6 +921,7 @@ mod tests {
         assert_eq!(outcome.changes.len(), targets.len());
     }
 
+    /// Covers the case: decompress declares each target once through the transaction.
     #[test]
     fn decompress_declares_each_target_once_through_the_transaction() {
         let test = with_files(&[("/data/a.txt.gz", &packed(Algorithm::Gzip, TEXT))]);
@@ -891,6 +930,7 @@ mod tests {
         assert_eq!(applied_ok(&test), [TargetIndex(0)]);
     }
 
+    /// Checks that an existing output fails with exists before any change.
     #[test]
     fn an_existing_output_fails_with_exists_before_any_change() {
         let test = with_files(&[("/data/a.txt", TEXT), ("/data/a.txt.gz", b"older")]);
@@ -901,7 +941,7 @@ mod tests {
             test.fs().read_file(&abs("/data/a.txt.gz")).unwrap(),
             b"older"
         );
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
 
         let test = with_files(&[
             ("/data/a.txt.gz", &packed(Algorithm::Gzip, TEXT)),
@@ -912,6 +952,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&abs("/data/a.txt")).unwrap(), b"mine");
     }
 
+    /// Covers the case: two sources with the same output fail with exists.
     #[test]
     fn two_sources_with_the_same_output_fail_with_exists() {
         let test = with_files(&[
@@ -924,6 +965,7 @@ mod tests {
         assert!(!test.fs().exists(&abs("/data/a")));
     }
 
+    /// Covers the case: decompress detects the algorithm by content.
     #[test]
     fn decompress_detects_the_algorithm_by_content() {
         let test = with_files(&[("/data/a.txt.gz", &packed(Algorithm::Zstd, TEXT))]);
@@ -931,6 +973,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&abs("/data/a.txt")).unwrap(), TEXT);
     }
 
+    /// Covers the case: decompress reads every member of a multi member stream.
     #[test]
     fn decompress_reads_every_member_of_a_multi_member_stream() {
         let mut stream = packed(Algorithm::Gzip, b"first\n");
@@ -943,6 +986,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: damaged data fails with format and leaves no output.
     #[test]
     fn damaged_data_fails_with_format_and_leaves_no_output() {
         let mut data = packed(Algorithm::Zstd, &TEXT.repeat(50));
@@ -957,15 +1001,17 @@ mod tests {
         assert!(test.fs().exists(&abs("/data/a.txt.zst")));
     }
 
+    /// Checks that data without a signature fails with format in the plan.
     #[test]
     fn data_without_a_signature_fails_with_format_in_the_plan() {
         let test = with_files(&[("/data/a.txt.gz", b"plain text\n")]);
         let error = decompress_run(&test, &args(DECOMPRESS, &["/data/a.txt.gz"], &[])).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Format);
         assert_eq!(error.problem.as_deref(), Some("not_compressed"));
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
+    /// Covers the case: a name without a compression extension is rejected.
     #[test]
     fn a_name_without_a_compression_extension_is_rejected() {
         let test = with_files(&[("/data/notes.txt", &packed(Algorithm::Gzip, TEXT))]);
@@ -975,6 +1021,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some("unknown_extension"));
     }
 
+    /// Covers the case: output above the limit fails with limit and changes nothing.
     #[test]
     fn output_above_the_limit_fails_with_limit_and_changes_nothing() {
         let bomb = packed(Algorithm::Gzip, &vec![0_u8; 1 << 20]);
@@ -992,6 +1039,7 @@ mod tests {
         assert!(test.fs().exists(&abs("/data/zeros.gz")));
     }
 
+    /// Covers the case: level is applied and checked against the range of the algorithm.
     #[test]
     fn level_is_applied_and_checked_against_the_range_of_the_algorithm() {
         let test = with_files(&[("/data/a.txt", &TEXT.repeat(200))]);
@@ -1018,6 +1066,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: unknown algorithm and missing path are rejected.
     #[test]
     fn unknown_algorithm_and_missing_path_are_rejected() {
         let test = with_files(&[("/data/a.txt", TEXT)]);
@@ -1032,6 +1081,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::MissingParam);
     }
 
+    /// Covers the case: source form rejects directories and missing files.
     #[test]
     fn source_form_rejects_directories_and_missing_files() {
         let test = TestContext::new();
@@ -1055,6 +1105,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: stage form skips directories and rejects a path.
     #[test]
     fn stage_form_skips_directories_and_rejects_a_path() {
         let test = with_files(&[("/data/dir/a.txt", TEXT)]);
@@ -1079,6 +1130,7 @@ mod tests {
         assert!(plan.changes.is_empty());
     }
 
+    /// Checks that a same size rewrite that kept the modification time fails with stale.
     #[test]
     fn a_same_size_rewrite_that_kept_the_modification_time_fails_with_stale() {
         let test = with_files(&[("/data/a.txt", TEXT)]);
@@ -1092,12 +1144,13 @@ mod tests {
         rewritten[0] ^= 1;
         test.fs().write_file(&path, &rewritten).unwrap();
         test.fs().set_modified(&path, racy).unwrap();
-        let mut tx = test.journal().begin(begin_request(COMPRESS));
+        let mut tx = test.log().begin(begin_request(COMPRESS));
         let error = Compress.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert!(!test.fs().exists(&abs("/data/a.txt.gz")));
     }
 
+    /// Checks that a source changed after the plan fails with stale.
     #[test]
     fn a_source_changed_after_the_plan_fails_with_stale() {
         let test = with_files(&[("/data/a.txt", TEXT)]);
@@ -1107,16 +1160,17 @@ mod tests {
         test.fs()
             .write_file(&abs("/data/a.txt"), b"changed after the plan\n")
             .unwrap();
-        let mut tx = test.journal().begin(begin_request(COMPRESS));
+        let mut tx = test.log().begin(begin_request(COMPRESS));
         let error = Compress.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert!(!test.fs().exists(&abs("/data/a.txt.gz")));
     }
 
+    /// Checks that apply without the state of the plan fails.
     #[test]
     fn apply_without_the_state_of_the_plan_fails() {
         let test = TestContext::new();
-        let mut tx = test.journal().begin(begin_request(COMPRESS));
+        let mut tx = test.log().begin(begin_request(COMPRESS));
         let error = Compress
             .apply(
                 &args(COMPRESS, &[], &[]),
@@ -1128,6 +1182,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Internal);
     }
 
+    /// Covers the case: repeated paths are compressed once.
     #[test]
     fn repeated_paths_are_compressed_once() {
         let test = with_files(&[("/data/a.txt", TEXT)]);
@@ -1137,6 +1192,7 @@ mod tests {
         assert_eq!(declared(&test).len(), 1);
     }
 
+    /// Covers the case: an empty file round trips through both commands.
     #[test]
     fn an_empty_file_round_trips_through_both_commands() {
         let test = with_files(&[("/data/empty.txt", b"")]);
@@ -1153,6 +1209,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&abs("/data/empty.txt")).unwrap(), b"");
     }
 
+    /// Covers the case: an algorithm that is not a name is rejected.
     #[test]
     fn an_algorithm_that_is_not_a_name_is_rejected() {
         let test = with_files(&[("/data/a.txt", TEXT)]);
@@ -1163,6 +1220,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Type);
     }
 
+    /// Covers the case: io errors name the command and the path.
     #[test]
     fn io_errors_name_the_command_and_the_path() {
         let error = io_error(&io::Error::other("disk"), &abs("/data/a.txt"), COMPRESS);

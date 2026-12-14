@@ -6,7 +6,7 @@
 // Responsibility:   Names of accounts and groups.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Names of accounts and groups.
@@ -117,6 +117,7 @@ struct Table {
 }
 
 impl Table {
+    /// Parses the table of accounts from the text.
     fn parse(text: &str) -> Self {
         let mut table = Self::default();
         for line in text.lines() {
@@ -136,10 +137,12 @@ impl Table {
         table
     }
 
+    /// Returns the name of the account with the identifier.
     fn name(&self, id: u32) -> Option<&str> {
         self.names.get(&id).map(String::as_str)
     }
 
+    /// Describes the account with the identifier.
     fn describe(&self, id: u32) -> String {
         match self.name(id) {
             Some(name) => format!("{name}{ID_OPEN}{id}{ID_CLOSE}"),
@@ -147,6 +150,7 @@ impl Table {
         }
     }
 
+    /// Resolves the name or the number of the text to an identifier.
     fn resolve(&self, text: &str) -> Option<u32> {
         let text = text.trim();
         if let Ok(id) = text.parse::<u32>() {
@@ -161,6 +165,7 @@ impl Table {
     }
 }
 
+/// Reads the table of accounts from the file.
 fn read_table(fs: &dyn Fs, file: &str) -> Table {
     let Ok(path) = AbsPath::new(file) else {
         return Table::default();
@@ -185,6 +190,7 @@ mod tests {
     const PASSWD: &str = "# local accounts\nroot:x:0:0:root:/root:/bin/sh\nuser:x:1000:1000::/home/user:/bin/sh\nshadow:x:1000:1000::/:/bin/false\nbroken:x:none:1\n\n";
     const GROUP: &str = "root:x:0:\nstaff:x:50:user\n";
 
+    /// Creates the context with the account tables for the tests.
     fn with_tables() -> TestContext {
         let test = TestContext::new();
         test.fs()
@@ -196,6 +202,7 @@ mod tests {
         test
     }
 
+    /// Covers the case: tables give names and identifiers.
     #[test]
     fn tables_give_names_and_identifiers() {
         let test = with_tables();
@@ -215,6 +222,7 @@ mod tests {
         assert_eq!(accounts.resolve_group("staff"), Some(50));
     }
 
+    /// Covers the case: identifiers resolve without tables.
     #[test]
     fn identifiers_resolve_without_tables() {
         let accounts = Accounts::default();
@@ -226,6 +234,7 @@ mod tests {
         assert_eq!(accounts.user_name(0), None);
     }
 
+    /// Covers the case: windows hosts use no tables.
     #[test]
     fn windows_hosts_use_no_tables() {
         let test = with_tables();
@@ -233,6 +242,7 @@ mod tests {
         assert_eq!(accounts, Accounts::default());
     }
 
+    /// Covers the case: missing tables leave names unknown.
     #[test]
     fn missing_tables_leave_names_unknown() {
         let test = TestContext::new();

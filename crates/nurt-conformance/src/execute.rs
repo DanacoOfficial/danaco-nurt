@@ -6,7 +6,7 @@
 // Responsibility:   Execution of one case on a connection.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of one case on a connection.
@@ -129,6 +129,7 @@ pub fn execute(
     }
 }
 
+/// Converts the path to text with forward slashes.
 fn slashes(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
@@ -149,6 +150,7 @@ struct CaseRun<'a, 'c> {
 }
 
 impl Bindings for CaseRun<'_, '_> {
+    /// Returns the value of the variable.
     fn variable(&self, name: &str) -> Option<String> {
         match name {
             variable::BASE => Some(self.base_text.clone()),
@@ -158,6 +160,7 @@ impl Bindings for CaseRun<'_, '_> {
         }
     }
 
+    /// Returns the value that the step produced at the pointer.
     fn step(&self, number: usize, pointer: &str) -> Option<Value> {
         self.results
             .get(number.checked_sub(1)?)?
@@ -167,6 +170,7 @@ impl Bindings for CaseRun<'_, '_> {
 }
 
 impl CaseRun<'_, '_> {
+    /// Records a failure of the check.
     fn fail(&mut self, step: Option<usize>, check: &str, message: impl Into<String>) {
         self.failures.push(Failure {
             step,
@@ -175,6 +179,7 @@ impl CaseRun<'_, '_> {
         });
     }
 
+    /// Calls the method and records the outcome.
     fn call(
         &mut self,
         step: Option<usize>,
@@ -229,6 +234,7 @@ impl CaseRun<'_, '_> {
             })
     }
 
+    /// Runs the step.
     fn run_step(&mut self, number: usize, step: &Step) -> Result<(), Stop> {
         let work = Some(self.workspace.work);
         let second = self.workspace.second_volume;
@@ -270,6 +276,7 @@ impl CaseRun<'_, '_> {
         Ok(())
     }
 
+    /// Checks the outcome of the step.
     fn outcome(
         &mut self,
         number: usize,
@@ -315,6 +322,7 @@ impl CaseRun<'_, '_> {
         }
     }
 
+    /// Checks the result against the expectations of the step.
     fn check_result(&mut self, number: usize, step: &Step, result: &Value) {
         for expectation in &step.expectations {
             self.check_expectation(number, &step.method, expectation, result);
@@ -338,6 +346,7 @@ impl CaseRun<'_, '_> {
         }
     }
 
+    /// Returns the paths whose values vary between runs.
     fn volatile(&self, method_name: &str) -> VolatilePaths {
         let mut paths = if method_name == method::RUN || method_name == method::PAGE {
             self.context.response_volatile.clone()
@@ -348,6 +357,7 @@ impl CaseRun<'_, '_> {
         paths
     }
 
+    /// Checks one expectation against the result.
     fn check_expectation(
         &mut self,
         number: usize,
@@ -462,6 +472,7 @@ impl CaseRun<'_, '_> {
         }
     }
 
+    /// Checks the value against the schema.
     fn check_schema(&mut self, step: Option<usize>, schema: &str, at: &str, value: &Value) {
         if let Err(errors) = self.context.schemas.validate(schema, value) {
             for error in errors.into_iter().take(compare::MAX_DIFFERENCES) {
@@ -475,6 +486,7 @@ impl CaseRun<'_, '_> {
         }
     }
 
+    /// Checks the directory against its expected snapshot.
     fn check_dir(
         &mut self,
         number: usize,
@@ -507,6 +519,7 @@ impl CaseRun<'_, '_> {
         }
     }
 
+    /// Checks the golden texts.
     fn golden(&mut self, golden: &Golden) -> Result<(), Stop> {
         for (variant, text) in &golden.texts {
             self.golden_parse(golden, variant, text, "parse")?;
@@ -544,6 +557,7 @@ impl CaseRun<'_, '_> {
         Ok(())
     }
 
+    /// Parses the golden text of the variant.
     fn golden_parse(
         &mut self,
         golden: &Golden,
@@ -569,6 +583,7 @@ impl CaseRun<'_, '_> {
         Ok(())
     }
 
+    /// Checks the bound tree of the golden text.
     fn golden_check(
         &mut self,
         golden: &Golden,
@@ -620,6 +635,7 @@ impl CaseRun<'_, '_> {
         Ok(())
     }
 
+    /// Compares the tree with the expected one and records the differences.
     fn compare_tree(&mut self, check: &str, expected: &Value, actual: &Value) {
         for difference in compare::compare(expected, actual, Match::Tree) {
             self.failures.push(Failure {
@@ -679,6 +695,7 @@ fn printed_form(expected: &Value, actual: &Value) -> Value {
     }
 }
 
+/// Creates the failure of a file system difference.
 fn fs_failure(step: usize, check: &str, difference: &Difference) -> Failure {
     Failure {
         step: Some(step),
@@ -704,6 +721,7 @@ mod tests {
     }
 
     impl Connection for Scripted {
+        /// Returns the next scripted answer.
         fn call(&mut self, method: &str, params: &Value) -> Result<Value, CallError> {
             self.calls.push((method.to_owned(), params.clone()));
             self.pending = self.events.pop_front().unwrap_or_default();
@@ -712,11 +730,13 @@ mod tests {
                 .unwrap_or_else(|| Err(CallError::Transport("no answer".to_owned())))
         }
 
+        /// Takes the pending events.
         fn take_events(&mut self) -> Vec<Value> {
             std::mem::take(&mut self.pending)
         }
     }
 
+    /// Creates the scripted connection with the answers for the tests.
     fn scripted(answers: Vec<Result<Value, CallError>>) -> Scripted {
         Scripted {
             answers: answers.into(),
@@ -726,6 +746,7 @@ mod tests {
         }
     }
 
+    /// Creates a case with the plan for the tests.
     fn case(plan: Plan) -> Case {
         Case {
             id: "t".to_owned(),
@@ -746,6 +767,7 @@ mod tests {
         }
     }
 
+    /// Creates a step for the tests.
     fn step(method: &str, params: Value) -> Step {
         Step {
             method: method.to_owned(),
@@ -754,6 +776,7 @@ mod tests {
         }
     }
 
+    /// Runs the case on the connection for the tests.
     fn run_in(case: &Case, connection: &mut dyn Connection, workspace: &Workspace<'_>) -> Outcome {
         let schemas = SchemaSet::new().unwrap();
         let volatile = Context::response_volatile_paths(&schemas);
@@ -764,10 +787,12 @@ mod tests {
         execute(case, connection, workspace, &context)
     }
 
+    /// Runs the case on the scripted connection and returns the failures.
     fn run(case: &Case, connection: &mut Scripted, base: &Path) -> Vec<Failure> {
         run_in(case, connection, &Workspace::new(base)).failures
     }
 
+    /// Returns the checks of the failures for the tests.
     fn checks(failures: &[Failure]) -> Vec<(Option<usize>, Option<&str>)> {
         failures
             .iter()
@@ -775,6 +800,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: steps substitute placeholders normalize and compare.
     #[test]
     fn steps_substitute_placeholders_normalize_and_compare() {
         let base = tempfile::tempdir().unwrap();
@@ -801,6 +827,7 @@ mod tests {
         assert_eq!(connection.calls[1].1, json!({"cursor": "c9"}));
     }
 
+    /// Covers the case: differences errors and schema violations are reported.
     #[test]
     fn differences_errors_and_schema_violations_are_reported() {
         let base = tempfile::tempdir().unwrap();
@@ -863,6 +890,7 @@ mod tests {
         assert_eq!(failures[0].path.as_deref(), Some("/report/status"));
     }
 
+    /// Covers the case: absent members are reported where they exist.
     #[test]
     fn absent_members_are_reported_where_they_exist() {
         let base = tempfile::tempdir().unwrap();
@@ -895,6 +923,7 @@ mod tests {
         assert_eq!(failures[0].check.as_deref(), Some("absent"));
     }
 
+    /// Creates a step that expects events for the tests.
     fn events_step(order: EventOrder, events: Vec<Value>) -> Step {
         Step {
             events: Some(EventExpectation { events, order }),
@@ -902,6 +931,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: events are checked in order and by their members.
     #[test]
     fn events_are_checked_in_order_and_by_their_members() {
         let base = tempfile::tempdir().unwrap();
@@ -948,6 +978,7 @@ mod tests {
         assert_eq!(failures[1].message, "3 events instead of 2");
     }
 
+    /// Covers the case: missing testkit methods skip the case.
     #[test]
     fn missing_testkit_methods_skip_the_case() {
         let base = tempfile::tempdir().unwrap();
@@ -993,6 +1024,7 @@ mod tests {
         assert_eq!(connection.calls.len(), 2);
     }
 
+    /// Covers the case: the second volume and the http base are substituted normalized and checked.
     #[test]
     fn the_second_volume_and_the_http_base_are_substituted_normalized_and_checked() {
         let work = tempfile::tempdir().unwrap();
@@ -1078,12 +1110,14 @@ mod tests {
     }
 
     impl Connection for Writer<'_> {
+        /// Writes the files and returns the scripted answer.
         fn call(&mut self, method: &str, params: &Value) -> Result<Value, CallError> {
             std::fs::write(self.path, self.inner.calls.len().to_string()).unwrap();
             self.inner.call(method, params)
         }
     }
 
+    /// Covers the case: broken connections stop the case.
     #[test]
     fn broken_connections_stop_the_case() {
         let base = tempfile::tempdir().unwrap();
@@ -1098,6 +1132,7 @@ mod tests {
         assert_eq!(connection.calls.len(), 1);
     }
 
+    /// Covers the case: file system expectations are checked.
     #[test]
     fn file_system_expectations_are_checked() {
         let base = tempfile::tempdir().unwrap();
@@ -1128,11 +1163,13 @@ mod tests {
         assert!(failures[0].message.starts_with("extra effect.txt"));
     }
 
+    /// Creates the golden tree of the name for the tests.
     fn golden_tree(name: &str) -> Value {
         json!({"nurt": "1.0", "program": {"statements": [{"t": "pipeline",
             "head": {"t": "stage", "name": name, "args": [], "span": [1, 1, 1, 6]}, "stages": []}]}})
     }
 
+    /// Covers the case: golden cases compare parse check and print.
     #[test]
     fn golden_cases_compare_parse_check_and_print() {
         let base = tempfile::tempdir().unwrap();
@@ -1184,6 +1221,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a check without ast hash fails for a program text.
     #[test]
     fn a_check_without_ast_hash_fails_for_a_program_text() {
         let base = tempfile::tempdir().unwrap();
@@ -1222,6 +1260,7 @@ mod tests {
         assert!(checks.contains(&"check c ast_hash"), "{checks:?}");
     }
 
+    /// Covers the case: variant c surface trees are compared with their own tree.
     #[test]
     fn variant_c_surface_trees_are_compared_with_their_own_tree() {
         let base = tempfile::tempdir().unwrap();
@@ -1252,6 +1291,7 @@ mod tests {
         assert_eq!(connection.calls[1].1["ast"], c_ast);
     }
 
+    /// Covers the case: golden results without trees are failures.
     #[test]
     fn golden_results_without_trees_are_failures() {
         let base = tempfile::tempdir().unwrap();

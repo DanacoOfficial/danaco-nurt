@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of PowerShell literals: paths, wildcard patterns, numbers and durations.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion of PowerShell literals: paths, wildcard patterns, numbers and
@@ -137,6 +137,7 @@ fn collapse(text: &str) -> String {
     out
 }
 
+/// Returns the path text of the registry drive that the written path names.
 fn registry_path(written: &str, registry: &Registry) -> Option<PathText> {
     let (hive, rest) = match strip_prefix_ignore_case(written, &registry.provider) {
         Some(rest) => {
@@ -162,6 +163,7 @@ fn registry_path(written: &str, registry: &Registry) -> Option<PathText> {
     })
 }
 
+/// Removes the prefix of the text, ignoring case.
 fn strip_prefix_ignore_case<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
     let head = text.get(..prefix.len())?;
     head.eq_ignore_ascii_case(prefix)
@@ -263,6 +265,7 @@ pub(crate) fn duration_ms(count: f64, unit: &str) -> Option<u64> {
 mod tests {
     use super::*;
 
+    /// Builds the registry drive for the tests.
     fn registry() -> Registry {
         Registry {
             scheme: "registry:".to_owned(),
@@ -275,10 +278,12 @@ mod tests {
         }
     }
 
+    /// Returns the converted path for the tests.
     fn converted(written: &str) -> Result<String, PathProblem> {
         path(written, &registry(), None).map(|path| path.text)
     }
 
+    /// Covers the case: windows paths use forward slashes and upper case drive.
     #[test]
     fn windows_paths_use_forward_slashes_and_upper_case_drive() {
         assert_eq!(converted(r"c:\proj\src\"), Ok("C:/proj/src".to_owned()));
@@ -290,6 +295,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unc and posix paths.
     #[test]
     fn unc_and_posix_paths() {
         assert_eq!(
@@ -300,6 +306,7 @@ mod tests {
         assert_eq!(converted("/"), Ok("/".to_owned()));
     }
 
+    /// Covers the case: registry drives and provider paths.
     #[test]
     fn registry_drives_and_provider_paths() {
         assert_eq!(
@@ -313,6 +320,7 @@ mod tests {
         assert_eq!(converted("hkcu:"), Ok("registry:/HKCU".to_owned()));
     }
 
+    /// Covers the case: relative home environment and variable paths are rejected.
     #[test]
     fn relative_home_environment_and_variable_paths_are_rejected() {
         assert_eq!(converted(r".\a"), Err(PathProblem::Relative));
@@ -326,12 +334,14 @@ mod tests {
         assert_eq!(converted(r"$HOME\a"), Err(PathProblem::Variable));
     }
 
+    /// Covers the case: relative path is kept with base.
     #[test]
     fn relative_path_is_kept_with_base() {
         let converted = path(r"src\a.go", &registry(), Some("/srv/app")).map(|path| path.text);
         assert_eq!(converted, Ok("src/a.go".to_owned()));
     }
 
+    /// Covers the case: unchanged path is not reported.
     #[test]
     fn unchanged_path_is_not_reported() {
         assert_eq!(
@@ -340,6 +350,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: splits wildcard paths.
     #[test]
     fn splits_wildcard_paths() {
         assert_eq!(
@@ -351,6 +362,7 @@ mod tests {
         assert_eq!(split_wildcard("*.log"), None);
     }
 
+    /// Covers the case: wildcards become anchored regular expressions.
     #[test]
     fn wildcards_become_anchored_regular_expressions() {
         assert_eq!(wildcard_regex("*.go"), r"\.go$");
@@ -361,12 +373,14 @@ mod tests {
         assert_eq!(wildcard_regex("x.y"), r"^x\.y$");
     }
 
+    /// Covers the case: detects cased letters.
     #[test]
     fn detects_cased_letters() {
         assert!(has_cased("a.go"));
         assert!(!has_cased("123-_."));
     }
 
+    /// Covers the case: durations in milliseconds.
     #[test]
     fn durations_in_milliseconds() {
         assert_eq!(duration_ms(2.0, "d"), Some(172_800_000));

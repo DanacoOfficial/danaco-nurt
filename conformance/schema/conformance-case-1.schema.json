@@ -17,7 +17,7 @@
       }
     },
     "kind": {
-      "enum": ["golden", "bind", "error", "exec", "journal", "correction", "parity", "binding"]
+      "enum": ["golden", "bind", "error", "exec", "log", "correction", "parity", "binding"]
     },
     "class": {
       "type": "string",

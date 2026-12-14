@@ -6,7 +6,7 @@
 // Responsibility:   Refusal of the protected paths for the commands that remove, move or overwrite.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Refusal of the protected paths for the commands that remove, move or
@@ -64,6 +64,7 @@ pub(crate) fn lexical(ctx: &ExecCtx, path: &AbsPath) -> Result<()> {
     refused
 }
 
+/// Checks the path against the protected list.
 fn by_list(ctx: &ExecCtx, path: &AbsPath) -> Result<()> {
     listed(ctx, path)?;
     if let Some(fs) = ctx.fs()
@@ -89,6 +90,7 @@ pub(crate) fn is_empty_rescue_dir(fs: &dyn Fs, path: &AbsPath) -> bool {
         && holds_only_directories(fs, path, 0)
 }
 
+/// Reports whether the directory holds only directories.
 fn holds_only_directories(fs: &dyn Fs, path: &AbsPath, depth: usize) -> bool {
     if depth > RESCUE_DEPTH {
         return false;

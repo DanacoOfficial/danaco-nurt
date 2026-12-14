@@ -6,7 +6,7 @@
 // Responsibility:   Library of the `nurt` command line interface.
 // Dependencies:     app, interpreters
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Library of the `nurt` command line interface.
@@ -37,7 +37,7 @@ pub mod integrations;
 pub mod interpreters;
 pub mod login;
 #[cfg(feature = "node")]
-pub mod npm_journal;
+pub mod npm_log;
 pub mod output;
 pub mod params;
 pub mod repl;

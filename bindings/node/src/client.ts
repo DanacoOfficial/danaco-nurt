@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/node/src/client.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { readFileSync } from "node:fs";
@@ -373,6 +373,7 @@ export class Nurt extends EventEmitter {
   }
 }
 
+// Builds the envelope of the request from the program and the options.
 function requestEnvelope(program: ProgramInput, options: RunOptions): JsonObject {
   const wire: JsonObject = {};
   for (const [key, value] of Object.entries(options)) {
@@ -388,6 +389,7 @@ function requestEnvelope(program: ProgramInput, options: RunOptions): JsonObject
   return envelope;
 }
 
+// Returns the response or throws the error when it is requested.
 function finish(response: Response, raiseOnError: boolean | undefined): Response {
   const error = response.error;
   if (raiseOnError === true && error !== undefined) {
@@ -396,6 +398,7 @@ function finish(response: Response, raiseOnError: boolean | undefined): Response
   return response;
 }
 
+// Checks the result of the initialization.
 function checkInitialize(result: unknown): JsonObject {
   if (!isObject(result)) {
     throw new NurtError("NURT_E_INTERNAL", "the server returned an invalid initialize result");
@@ -407,6 +410,7 @@ function checkInitialize(result: unknown): JsonObject {
   return result;
 }
 
+// Returns the result as the object.
 function objectResult(result: unknown, method: string): JsonObject {
   if (!isObject(result)) {
     throw new NurtError("NURT_E_INTERNAL", `the server returned an invalid result for ${method}`);
@@ -447,6 +451,7 @@ function withCorrectedProgram(result: JsonObject, program: string): JsonObject {
   return { ...result, program: typeof ran === "string" ? ran : program };
 }
 
+// Returns the result as the text.
 function textResult(result: unknown, method: string): string {
   if (typeof result === "string") {
     return result;
@@ -468,10 +473,12 @@ function compact(members: { readonly [key: string]: unknown }): JsonObject {
   return result;
 }
 
+// Returns the value when it is a positive integer.
 function positiveInteger(value: unknown): number | undefined {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
+// Returns the version of the client from its manifest.
 function clientVersion(): string {
   try {
     const manifest: unknown = JSON.parse(readFileSync(join(__dirname, "..", "package.json"), "utf8"));

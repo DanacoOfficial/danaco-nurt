@@ -6,7 +6,7 @@
 // Responsibility:   Programs and volumes that the session skips because they did not answer.
 // Dependencies:     nurt_contracts, nurt_space, nurt_testkit, support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programs and volumes that the session skips because they did not answer.
@@ -69,7 +69,7 @@ fn change_on_a_skipped_volume_fails_with_a_hint_and_changes_nothing() {
 }
 
 #[test]
-fn reading_a_skipped_volume_is_not_refused_by_the_journal_rule() {
+fn reading_a_skipped_volume_is_not_refused_by_the_trash_rule() {
     let world = world_skipping("/data");
     let response = run(&world, "find /data", false);
     assert_eq!(response.report.status, ReportStatus::Ok);

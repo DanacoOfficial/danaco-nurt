@@ -6,7 +6,7 @@
 // Responsibility:   Programs whose output is a file the main program receives as an argument.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programs whose output is a file the main program receives as an argument.
@@ -33,7 +33,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::{BoundArgs, ExecCtx};
 use nurt_contracts::value::Value;
 
@@ -69,6 +69,7 @@ pub(super) struct Files {
 }
 
 impl Drop for Files {
+    /// Removes the temporary files when the value is dropped.
     fn drop(&mut self) {
         for path in &self.paths {
             std::fs::remove_file(path).ok();
@@ -403,6 +404,7 @@ pub(super) fn run_sinks(
     Ok(())
 }
 
+/// Returns the path of the temporary file with the name.
 fn temporary_path(ctx: &ExecCtx, name: &str) -> PathBuf {
     ctx.host().info().temp.join(format!(
         "nurt-subst-{}-{}-{name}",

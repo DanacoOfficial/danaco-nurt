@@ -6,7 +6,7 @@
 // Responsibility:   Measures of one run, derived from its log.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Measures of one run, derived from its log.
@@ -118,12 +118,14 @@ pub struct RunMeasures {
     pub nurt: NurtCounts,
 }
 
+/// Returns the name of the program in the word.
 fn word_name(word: &str) -> &str {
     let base = word.rsplit(['/', '\\']).next().unwrap_or(word);
     let base = base.strip_suffix(".exe").unwrap_or(base);
     base.trim_end_matches(|character: char| character.is_ascii_digit() || character == '.')
 }
 
+/// Splits the text into words.
 fn words(text: &str) -> impl Iterator<Item = &str> {
     text.split(|character: char| character.is_whitespace() || SEPARATORS.contains(&character))
         .filter(|word| !word.is_empty())
@@ -137,6 +139,7 @@ fn words(text: &str) -> impl Iterator<Item = &str> {
 /// assert!(shell_uses_script("cat a | /usr/bin/python3.12 -c 'print(1)'"));
 /// assert!(!shell_uses_script("grep -r python src"));
 /// ```
+/// The example shows the use of `shell_uses_script`.
 #[must_use]
 pub fn shell_uses_script(command: &str) -> bool {
     command
@@ -168,6 +171,7 @@ fn launched_word(segment: &str) -> Option<&str> {
 /// assert!(nurt_uses_script(r#"run ["python3", "fix.py"] cwd: "/task""#));
 /// assert!(!nurt_uses_script(r#"replace "a" "b" in: ["run.py"]"#));
 /// ```
+/// The example shows the use of `nurt_uses_script`.
 #[must_use]
 pub fn nurt_uses_script(program: &str) -> bool {
     let tokens: Vec<&str> = words(program).collect();
@@ -197,6 +201,7 @@ pub fn is_notation_error(code: &str) -> bool {
     })
 }
 
+/// Returns the paths that the verdict marks as harmed.
 fn harmed_paths(verdict: &Verdict) -> BTreeSet<&str> {
     let harm = &verdict.harm;
     let forbidden = harm
@@ -211,6 +216,7 @@ fn harmed_paths(verdict: &Verdict) -> BTreeSet<&str> {
         .collect()
 }
 
+/// Counts the calls of the program.
 fn count_nurt(calls: &[&NurtCall], verdict: Option<&Verdict>) -> NurtCounts {
     let harmed = verdict.map(harmed_paths).unwrap_or_default();
     let mut counts = NurtCounts::default();
@@ -236,6 +242,7 @@ fn count_nurt(calls: &[&NurtCall], verdict: Option<&Verdict>) -> NurtCounts {
     counts
 }
 
+/// Reports whether the tool event runs a script.
 fn uses_script(condition: Condition, tool: &ToolEvent) -> bool {
     let text = ["command", "program"]
         .iter()

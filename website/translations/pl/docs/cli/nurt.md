@@ -6,7 +6,7 @@
 <!-- Responsibility:   Reference of the `nurt` executable: invocation, interactive session and the protocol servers that it hosts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt {#nurt}
@@ -41,7 +41,7 @@ Powłoka usuwa własne cudzysłowy, zanim uruchomi program, więc tekst języka 
 | `--version` | flaga | | Wypisz wersję wraz z danymi kompilacji, prawami autorskimi i licencją. |
 | `-h`, `--help` | flaga | | Wypisz sposób użycia. Jako pierwszy argument po nazwie podpolecenia wypisuje sposób użycia tego podpolecenia i kończy działanie z kodem wyjścia 0, bez jego uruchamiania. |
 
-Opcje programu (`--variant`, `--preview`, `--approve`, `--trace`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) są przyjmowane przed pierwszym słowem programu, więc `nurt --preview remove ...` jest równoważne `nurt exec --preview remove ...`. Słowa po pierwszym słowie programu należą do programu. Język nie ma opcji z myślnikiem.
+Opcje programu (`--variant`, `--preview`, `--approve`, `--trace`, `--answer`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) są przyjmowane przed pierwszym słowem programu, więc `nurt --preview remove ...` jest równoważne `nurt exec --preview remove ...`. Słowa po pierwszym słowie programu należą do programu. Język nie ma opcji z myślnikiem.
 
 ## Wyjście i kolor {#output-and-colour}
 
@@ -65,7 +65,7 @@ W systemie Windows istnieje też ukryte wejście `nurt cmd-ifeo <image> [argumen
 
 ## Funkcje kompilacji {#build-features}
 
-Podpolecenia `mcp`, `lsp`, `migrate`, `service` i `journal` oraz interpretery zgodności są implementowane przez opcjonalne komponenty. Każdy komponent jest dołączany przez funkcję Cargo skrzynki `nurt-cli`; kompilacja domyślna dołącza je wszystkie (funkcje domyślne `nurt-cli`); kompilacja z `--no-default-features` nie dołącza żadnego. Podpolecenie, którego komponent nie wchodzi w skład kompilacji, zapisuje na standardowe wyjście błędów `nurt: <subcommand> is not available in this build` i kończy działanie z kodem wyjścia 3. `nurt doctor` wymienia te podpolecenia wraz z funkcją, której każde z nich potrzebuje.
+Podpolecenia `mcp`, `lsp`, `migrate`, `service` i `log` oraz interpretery zgodności są implementowane przez opcjonalne komponenty. Każdy komponent jest dołączany przez funkcję Cargo skrzynki `nurt-cli`; kompilacja domyślna dołącza je wszystkie (funkcje domyślne `nurt-cli`); kompilacja z `--no-default-features` nie dołącza żadnego. Podpolecenie, którego komponent nie wchodzi w skład kompilacji, zapisuje na standardowe wyjście błędów `nurt: <subcommand> is not available in this build` i kończy działanie z kodem wyjścia 3. `nurt doctor` wymienia te podpolecenia wraz z funkcją, której każde z nich potrzebuje.
 
 | Funkcja | Dołącza | Podpolecenie |
 |---|---|---|
@@ -117,7 +117,7 @@ Uruchamia program podany jako argumenty.
 Składnia:
 
 ```
-nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N]
+nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--answer] [--json | --format F] [--limit N]
           [--cursor C] [--verbosity V] [--privilege P] [--as-user NAME] <program>
 ```
 
@@ -125,8 +125,9 @@ nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format
 |---|---|---|---|
 | `--variant` | `a`, `b`, `c` | skonfigurowany wariant | Notacja tekstu programu. |
 | `--preview` | flaga | wyłączone | Oblicz skutek bez jego zastosowania. |
-| `--approve` | flaga | wyłączone | Zatwierdź zmianę, która w całym programie osiąga `scope.approve_targets` lub `scope.approve_bytes`; bez tego zwracany jest plan i błąd `E_APPROVAL_REQUIRED`. Ustawia opcję wywołania `approve: true`; polecenie `erase` jej nie podlega i potwierdza się samo błędem `E_CONFIRM`. |
+| `--approve` | flaga | wyłączone | Zatwierdź polecenie krytyczne albo uruchomienie z podniesionymi uprawnieniami; bez tego zwracany jest plan i błąd `E_APPROVAL_REQUIRED`. Ustawia opcję wywołania `approve: true`; polecenie `erase` jej nie podlega. |
 | `--trace` | flaga | wyłączone | Zapisz w wyniku ślad wykonania: wiersz dla każdej instrukcji, gałęzi i iteracji, z numerem wiersza programu (`spec/report.md`, sekcja 2.3). Ustawia opcję wywołania `trace: true`; odpowiednik `set -x` i `Set-PSDebug -Trace 1`. |
+| `--answer` | flaga | wyłączone | Umieść na początku tekstu wyniku krótką odpowiedź zdaniami wraz z uruchomionym programem (najwyżej 300 znaków). Ustawia opcję wywołania `answer: true`; program podany jako zdanie w języku naturalnym dostaje odpowiedź bez tej opcji. |
 | `--json` | flaga | wyłączone | To samo co `--format json`. |
 | `--format` | `text`, `json`, `markdown`, `compact` | `text` | Format wyniku. |
 | `--limit` | liczba całkowita od 1 do 5000 | 50 | Rekordy na stronę. |
@@ -150,7 +151,7 @@ nurt exec --preview remove "/tmp/build/old.log"
 Uruchamia plik programu z wartościami jego parametrów. Plik jest jednym programem: dozwolonych jest kilka instrukcji, `when`, pętle, `steps` i funkcje; kilka potoków, które zmieniają, zapisuje się za pomocą `steps`. Pierwszy wiersz zaczynający się od `#!` jest ignorowany.
 
 ```text
-nurt run <file> [name: value | flag ...] [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--verbosity V]
+nurt run <file> [name: value | flag ...] [--variant a|b|c] [--preview] [--approve] [--trace] [--answer] [--json | --format F] [--limit N] [--verbosity V]
 nurt run <file> --help
 ```
 
@@ -184,7 +185,7 @@ Uruchamia plik skryptu. Każdy potok pliku jest osobną operacją. Pierwszy wier
 Składnia:
 
 ```
-nurt script <file | -> [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--verbosity V] [--privilege P] [--as-user NAME]
+nurt script <file | -> [--preview] [--approve] [--trace] [--answer] [--json | --format F] [--limit N] [--verbosity V] [--privilege P] [--as-user NAME]
 ```
 
 Plik `-` jest standardowym wejściem. Opcje są takie same jak w `exec`.
@@ -517,8 +518,29 @@ Tłumaczy skrypt powłoki na skrypt Nurt.
 Składnia:
 
 ```
-nurt migrate <file.sh | file.ps1>
+nurt migrate <file.sh | file.ps1 | file.bat | file.cmd> [--language bash|powershell|cmd]
 ```
+
+Język skryptu wynika z rozszerzenia (`.sh` i `.bash` to bash, `.ps1` to PowerShell, `.bat` i `.cmd` to `cmd`), z wiersza `#!` albo z `--language`.
+
+Plik wsadowy jest dzielony na instrukcje czytnikiem i parserem `nurt-cmd`, parserem plików wsadowych Nurta; `nurt migrate` nie ma drugiego parsera plików wsadowych. Wiersze `rem` i `::` stają się komentarzami programu; etykiety, `goto`, `exit`, `if`, `for` i bloki w nawiasach nie mają odpowiednika i są zgłaszane jako instrukcje bez tłumaczenia. Reguły instrukcji mają identyfikatory od `C01`:
+
+| Reguła | Instrukcja | Program |
+|---|---|---|
+| `C01` | `echo tekst` | `evaluate "tekst"` |
+| `C02` | `echo on`, `echo off`, `setlocal`, `endlocal` | brak programu |
+| `C03` | `cls`, `title`, `color`, `prompt`, `chcp` | brak programu, z założeniem |
+| `C04` | `mkdir`, `md` | `create <ścieżki> type: directory` |
+| `C05` | `rmdir`, `rd` | `remove <ścieżki> on_missing: error`; bez `/s` z założeniem, że katalog jest pusty |
+| `C06` | `copy` | `copy "a" to: "b" preserve: false` albo `into:` dla celu zakończonego znakiem `\` |
+| `C07` | `move` | `move "a" to: "b"` albo `into:` |
+| `C08` | `del`, `erase` | `remove <ścieżki>` |
+| `C09` | `ren`, `rename` | `move "a" to: "<katalog a>/<nowa nazwa>"` |
+| `C10` | `type` | `read <ścieżki>` |
+| `C11` | `echo tekst > plik`, `echo tekst >> plik` | `write "plik" "tekst\n" mode: overwrite` albo `mode: append` |
+| `C12` | `dir` | `list "ścieżka"` albo `find` z `glob:` dla wzorca |
+
+Ścieżka jest w programie zapisana z `/`. Wzorzec w ostatniej części ścieżki źródłowej staje się poleceniem `find` z `glob:`, którego wynik trafia do `copy`, `move` albo `remove`. `&&` łączy dwie instrukcje; `&` łączy je z założeniem, że skrypt zatrzymuje się przy pierwszym błędzie; `||` i `|` nie mają tłumaczenia. Przekierowanie, które tylko odrzuca wyjście (`>nul`, `2>&1`), jest pomijane z założeniem. Ścieżka względna jest zgłaszana jako `E_PATH_RELATIVE`, a `cd`, `chdir` i `pushd` z literalnym katalogiem sprawiają, że raport proponuje ten katalog jako parametr wywołania `base`. Zmienna lub parametr pliku wsadowego (`%x%`, `%1`, `!x!`) i każde polecenie bez reguły są zgłaszane jako `E_UNCORRECTABLE` z przyczyną.
 
 Instrukcja bez tłumaczenia pozostaje w programie jako komentarz z kodem błędu, problemem i poprawką. Nagłówek programu i pole `untranslated` raportu nazywają miejsca tych instrukcji (`line 7`, `lines 7, 12`). `nurt migrate` nigdy nie proponuje powłoki (`bash`, `pwsh`) jako sposobu uruchomienia tego, czego nie udało się przetłumaczyć.
 
@@ -548,7 +570,7 @@ Przykład:
 nurt service status
 ```
 
-## `journal` {#journal}
+## `log` {#log}
 
 Utrzymuje kosz.
 

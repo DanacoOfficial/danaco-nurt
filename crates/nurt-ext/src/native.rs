@@ -6,7 +6,7 @@
 // Responsibility:   Native extension libraries (feature `native`, configuration key `ext.native`).
 // Dependencies:     libloading, nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native extension libraries (feature `native`, configuration key
@@ -75,6 +75,7 @@ pub struct NativeExtension {
 }
 
 impl fmt::Debug for NativeExtension {
+    /// Writes the debug form of the native extension.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("NativeExtension")
             .field("name", &self.name)
@@ -82,6 +83,7 @@ impl fmt::Debug for NativeExtension {
     }
 }
 
+/// Creates the error of a native library that cannot be used.
 fn unusable(name: &str, problem: impl fmt::Display) -> nurt_contracts::error::Error {
     error(
         ErrorCode::Catalog,
@@ -173,6 +175,7 @@ impl NativeExtension {
         })
     }
 
+    /// Calls the native function with the request and returns its status and response bytes.
     fn call(&self, request: &[u8]) -> (i32, Vec<u8>) {
         let mut response: *mut u8 = std::ptr::null_mut();
         let mut length: usize = 0;
@@ -202,6 +205,7 @@ impl NativeExtension {
     }
 }
 
+/// Decodes the response of a native function into the lines of output.
 fn decode(command: &str, status: i32, bytes: &[u8]) -> Result<Vec<String>> {
     let invalid = || stage_failed(command, "the library returned an invalid response");
     let parsed = serde_json::from_slice::<Json>(bytes);
@@ -226,6 +230,7 @@ fn decode(command: &str, status: i32, bytes: &[u8]) -> Result<Vec<String>> {
 }
 
 impl ExtRuntime for NativeExtension {
+    /// Runs the command of the native extension with the arguments of the call.
     fn run(&self, call: GuestCall<'_>, _ctx: &ExecCtx) -> Result<GuestOutput> {
         let parse = |text: &str| serde_json::from_str::<Json>(text).unwrap_or(Json::Null);
         let mut request = Map::new();

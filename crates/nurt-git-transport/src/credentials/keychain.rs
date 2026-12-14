@@ -6,7 +6,7 @@
 // Responsibility:   Internet passwords of the macOS keychain, as stored by `git-credential-osxkeychain`: server, account, path, port and protocol.
 // Dependencies:     security_framework
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Internet passwords of the macOS keychain, as stored by
@@ -26,6 +26,7 @@ use super::Query;
 /// Status of the Security framework for a missing item.
 const ITEM_NOT_FOUND: i32 = -25300;
 
+/// Returns the keychain protocol of the query.
 fn protocol(query: &Query) -> SecProtocolType {
     if query.protocol == "http" {
         SecProtocolType::HTTP

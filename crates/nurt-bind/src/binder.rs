@@ -6,7 +6,7 @@
 // Responsibility:   Binding of programs, statements and pipelines.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of programs, statements and pipelines.
@@ -16,10 +16,12 @@ use nurt_contracts::ast::{
 };
 use nurt_contracts::bound::{
     BoundDocument, BoundHead, BoundLet, BoundPipeline, BoundProgram, BoundRef, BoundStatement,
+    SESSION_REFS,
 };
 use nurt_contracts::error::{Error, ErrorCode, Stage as ExecStage};
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_contracts::spec::IoSpec;
+use nurt_contracts::value::Bytes;
 use nurt_correct::distance::{EXPECTED_LIMIT, NameEntry, NameIndex, NameKind, expected};
 use nurt_syntax::print::try_print;
 
@@ -128,6 +130,7 @@ pub(crate) fn bind_corrected(
     run(document, catalog, context, Some(corrector))
 }
 
+/// Binds the document against the catalog and the context.
 fn run(
     document: &AstDocument,
     catalog: &Catalog,
@@ -145,6 +148,7 @@ fn run(
     Ok((bound, binder.applied))
 }
 
+/// Checks that the version of the document is supported.
 fn check_version(version: &str) -> Result<(), BindError> {
     let major = version.split_once('.').map_or(version, |(major, _)| major);
     if major == AST_MAJOR {
@@ -172,6 +176,7 @@ impl<'a> Binder<'a> {
         Self::with_corrector(catalog, context, document, None)
     }
 
+    /// Creates the binder with the corrector.
     fn with_corrector(
         catalog: &'a Catalog,
         context: &'a BindContext,
@@ -200,6 +205,7 @@ impl<'a> Binder<'a> {
         }
     }
 
+    /// Binds the statements of the document.
     fn statements(&mut self) -> Result<Vec<BoundStatement>, BindError> {
         let document = self.document;
         if document.program.statements.is_empty() {
@@ -221,6 +227,7 @@ impl<'a> Binder<'a> {
         Ok(bound)
     }
 
+    /// Binds the statement at the index.
     pub(crate) fn statement(
         &mut self,
         index: usize,
@@ -373,7 +380,8 @@ impl<'a> Binder<'a> {
         })
     }
 
-    /// Returns the kind of the records of a named result.
+    /// Returns the kind of the records of a named result; the facts of the
+    /// session (`@last`, `@changed`, `@failed`) are known without a `let`.
     pub(crate) fn let_flow(&self, name: &str) -> Option<Flow> {
         self.lets
             .iter()
@@ -381,8 +389,10 @@ impl<'a> Binder<'a> {
             .find(|(known, _)| known == name)
             .map(|(_, flow)| flow.clone())
             .or_else(|| {
-                (!self.isolated && self.context.lets.iter().any(|known| known == name))
-                    .then(Flow::any)
+                (!self.isolated
+                    && (self.context.lets.iter().any(|known| known == name)
+                        || SESSION_REFS.contains(&name)))
+                .then(Flow::any)
             })
     }
 
@@ -436,6 +446,27 @@ impl<'a> Binder<'a> {
         })
     }
 
+    /// Returns the program with the positional argument written at `span` in
+    /// the stage being bound turned into the named argument `name`, printed in
+    /// variant A; `None` inside a sub-pipeline or when no positional argument
+    /// has that span.
+    pub(crate) fn program_naming(&self, span: Option<Span>, name: &str) -> Option<String> {
+        let span = span?;
+        self.program_edited(|stage| {
+            let Some(index) = stage
+                .args
+                .iter()
+                .position(|arg| arg.name.is_none() && arg.span == Some(span))
+            else {
+                return false;
+            };
+            let mut arg = stage.args.remove(index);
+            arg.name = Some(name.to_owned());
+            stage.args.push(arg);
+            true
+        })
+    }
+
     /// Returns the program without the named argument `param` of the stage
     /// being bound, printed in variant A; `None` inside a sub-pipeline or when
     /// the stage has no such argument.
@@ -459,22 +490,25 @@ impl<'a> Binder<'a> {
         })
     }
 
-    /// Returns the program with the bare word written at `span` in the stage
-    /// being bound replaced by a text with the same characters, printed in
-    /// variant A; `None` inside a sub-pipeline or when no argument has that
-    /// span.
+    /// Returns the program with the bare word, the integer or the boolean
+    /// written at `span` in the stage being bound replaced by a text with the
+    /// same characters, printed in variant A; `None` inside a sub-pipeline or
+    /// when no such argument has that span.
     pub(crate) fn program_quoting(&self, span: Option<Span>) -> Option<String> {
         let span = span?;
         self.program_edited(|stage| {
             stage.args.iter_mut().any(|arg| {
-                let Expr::Ident { v, span: written } = &arg.value else {
-                    return false;
+                let (text, written) = match &arg.value {
+                    Expr::Ident { v, span } => (v.clone(), *span),
+                    Expr::Int { v, span } => (v.to_string(), *span),
+                    Expr::Bool { v, span } => (v.to_string(), *span),
+                    _ => return false,
                 };
-                if *written != Some(span) {
+                if written != Some(span) {
                     return false;
                 }
                 arg.value = Expr::Text {
-                    v: v.clone(),
+                    v: text,
                     span: None,
                 };
                 true
@@ -506,6 +540,27 @@ impl<'a> Binder<'a> {
                     .args
                     .iter_mut()
                     .any(|arg| unquote(&mut arg.value, *span, value))
+            })
+        })
+    }
+
+    /// Returns the program with the text written at `span` at the top of an
+    /// argument of the stage being bound replaced by the bytes literal of the
+    /// same characters (`"ab"` as `b"ab"`), printed in variant A; `None`
+    /// inside a sub-pipeline or when no argument has a text with that span.
+    pub(crate) fn program_bytes_of(&self, span: Option<Span>, text: &str) -> Option<String> {
+        let span = span?;
+        let replacement = Expr::Bytes {
+            v: Bytes::new(text.as_bytes().to_vec()),
+            span: None,
+        };
+        self.program_edited(|stage| {
+            stage.args.iter_mut().any(|arg| match &arg.value {
+                Expr::Text { span: written, .. } if *written == Some(span) => {
+                    arg.value = replacement.clone();
+                    true
+                }
+                _ => false,
             })
         })
     }

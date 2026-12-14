@@ -1,7 +1,7 @@
 ---
 command: erase
 group: core
-summary: Permanently remove files and directory trees without keeping them in the trash, after a preview and a confirmation.
+summary: Permanently remove files and directory trees without keeping them in the trash, in one call.
 since: 0.1.5
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -9,10 +9,10 @@ since: 0.1.5
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/erase.md -->
-<!-- Responsibility:   Reference of the `erase` command: permanently remove files and directory trees without keeping them in the trash, after a preview and a confirmation. -->
+<!-- Responsibility:   Reference of the `erase` command: permanently remove files and directory trees without keeping them in the trash, in one call. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # erase
@@ -34,32 +34,27 @@ a full disk. Use `remove` for everything that should stay recoverable;
 `remove` keeps its targets in the trash, `undo` brings them back, and
 `remove` is not changed by `erase`.
 
-Because nothing can be brought back, the call has two steps and the engine
-keeps no state between them.
+The call removes the targets at once; the engine keeps nothing between calls.
+The targets are scanned and checked first, and a target that fails a check
+stops the whole call before anything is removed. The result gives what was
+removed permanently: the numbers of files, directories and links, the total
+size and the paths, and marks the operation irreversible: `undo` cannot bring
+the targets back. A call in preview mode (`preview: true`) scans and checks
+the targets and shows the same numbers without removing anything.
 
-1. **Preview.** A call without `confirm`, and every call in preview mode,
-   scans the targets, runs the checks and removes nothing. A call without
-   `confirm` fails with `E_CONFIRM`, which carries the numbers of files,
-   directories and links, the total size, the largest entries, a sample of the
-   paths, the token, `irreversible: true`, and in the `fix` the complete call
-   with `confirm`; the message says that `undo` cannot bring the targets back.
-   The
-   `fix` names the targets one by one, also for a program that gets them from
-   `find`, as long as there are at most 100 of them; the token is the same, so
-   the repeated program may be the original one with `confirm` added.
-2. **Erase.** A call with `confirm: "<token>"` scans the targets again and
-   computes the token again. The token is the first 16 hexadecimal digits of
-   the SHA-256 of the canonical list of the targets, the numbers of files,
-   directories and links, the total size, the number of entries on other file
-   systems and the newest modification time found. When the token matches, the
-   targets are removed. When the set changed in the meantime, in number, size,
-   newest modification time or targets, the call fails with `E_CONFIRM`
-   again, removes nothing and gives the new token. The scan is repeated once
-   more directly before the first removal.
+The optional `confirm` binds the call to a known set of targets. Its token is
+the first 16 hexadecimal digits of the SHA-256 of the canonical list of the
+targets, the numbers of files, directories and links, the total size, the
+number of entries on other file systems and the newest modification time
+found. A call with a token that does not match the targets as they are now
+fails with `E_CONFIRM`, removes nothing and gives the current token, the
+numbers, the largest entries and in the `fix` the call to repeat. The scan is
+repeated directly before the first removal, and a set that changed since the
+plan refuses the same way.
 
 A target that is missing is counted as `missing` with `on_missing: skip`, and
 fails with `E_NOT_FOUND` with `on_missing: error`. When no target holds
-anything to remove, the call needs no confirmation and reports
+anything to remove, the call reports
 `nothing_matched`.
 
 ### Checks
@@ -99,7 +94,7 @@ is counted as `unreadable` in the preview already, and the token covers it.
 | Content | kept in the trash | not kept |
 | `undo` | brings it back | fails with `E_LOG_NOOP` |
 | Disk space | not freed until the trash is purged | freed at once |
-| Confirmation | none | preview and token |
+| Confirmation | none | none; an optional token |
 | Protected targets | reported as notable effects | refused |
 | Records | `entry`, `line`, `match`, `item`, `node`, `job`, registry | `entry` |
 
@@ -125,7 +120,7 @@ the `problem` `not_kept_on_request`; it does not report success.
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `path` | `list<path>` | required | Absolute paths to erase in the source form; directories are erased recursively and links are erased as links. |
-| `confirm` | `text` | none | Confirmation token of the preview of the same targets; without it nothing is erased and the call returns E_CONFIRM with the token. |
+| `confirm` | `text` | none | Optional token of the same targets; a token that does not match them erases nothing and the call returns E_CONFIRM with the current token. |
 | `one_filesystem` | `bool` | `true` | Do not cross into another file system below a target; entries there are skipped and counted. |
 | `on_missing` | `enum(skip\|error)` | `skip` | Behaviour when a path does not exist. |
 
@@ -153,49 +148,42 @@ counts `erased` (units), `files`, `directories`, `links`, `bytes` (freed),
 
 ## Examples
 
-Step 1, the preview. Nothing is removed; the call fails with `E_CONFIRM`, which
-carries the numbers, the largest entries, the token and in `fix` the call to
-repeat:
+Erase a tree in one call; the result gives the numbers, the size and the
+paths that were removed permanently:
 
 ```nurt example
 erase "/home/user/build-cache"
 ```
 
-```text
-DECISION erase · E_CONFIRM · 12 400 files · 310 dirs · 2.1gib · confirm: "3f9c1a7e52b04d68"
-  sample (3) /home/user/build-cache/a.o · /home/user/build-cache/b.o · /home/user/build-cache/c.o
-```
-
-The first line carries the numbers and the token; the message of the error, the
-call to repeat (`erase "/home/user/build-cache" confirm: "3f9c1a7e52b04d68"`) and
-the largest entries are fields of the error, which the verbosity `detailed` and
-the format `json` give.
-
-Step 2, the erasure, with the token of the preview. When the set changed, the
-call fails with `E_CONFIRM` again and gives the new token; nothing is removed:
+Show what the call would remove, without removing anything:
 
 ```nurt example
-erase "/home/user/build-cache" confirm: "3f9c1a7e52b04d68"
+erase "/home/user/build-cache" preview: true
 ```
 
-Erase the files that `find` selects; the token is the one that the same `find`
-program gave without `confirm`:
+Erase the files that `find` selects:
 
 ```nurt example
-find "/home/user/scratch" glob: "*.tmp" |> erase confirm: "9a01c4d2e87b3f56"
+find "/home/user/scratch" glob: "*.tmp" |> erase
 ```
 
 Erase a tree across file systems, and fail when a path does not exist:
 
 ```nurt example
-erase "/home/user/build-cache" one_filesystem: false on_missing: error confirm: "b7720de914ac05f1"
+erase "/home/user/build-cache" one_filesystem: false on_missing: error
+```
+
+Erase only while the set is the one that a token was given for:
+
+```nurt example
+erase "/home/user/build-cache" confirm: "3f9c1a7e52b04d68"
 ```
 
 ## Errors
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_CONFIRM` | no `confirm`, or the token does not match the targets as they are now; nothing was removed | repeat the call with the token of the error, after reading the numbers |
+| `E_CONFIRM` | the token of `confirm` does not match the targets as they are now; nothing was removed | repeat the call with the token of the error, after reading the numbers, or without `confirm` |
 | `E_INVALID_VALUE` | the target is the root, a mount point, the home directory, a system path or a trash directory; `problem` names the check | name a narrower target |
 | `E_PATH_RELATIVE` | a relative path | give the absolute path |
 | `E_NOT_FOUND` | a path does not exist with `on_missing: error` | check the path or use `on_missing: skip` |

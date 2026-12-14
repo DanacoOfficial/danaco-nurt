@@ -6,7 +6,7 @@
 // Responsibility:   The builtins that declare variables: export, readonly, local, declare and unset.
 // Dependencies:     expand, shell, vars
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The builtins that declare variables: `export`, `readonly`, `local`,
@@ -54,6 +54,7 @@ struct Wanted {
 }
 
 impl Wanted {
+    /// Returns whether any attribute is requested.
     fn any_attribute(&self) -> bool {
         self.array
             || self.assoc
@@ -67,6 +68,7 @@ impl Wanted {
             || self.trace.is_some()
     }
 
+    /// Returns whether the variable matches the requested attributes.
     fn matches(&self, variable: &Variable) -> bool {
         let value = variable.value.as_ref();
         (!self.array || matches!(value, Some(Value::Indexed(_))))
@@ -82,6 +84,7 @@ impl Wanted {
     }
 }
 
+/// Parses the requested attributes and returns the remaining arguments.
 fn parse_wanted(args: &[String], mode: Mode) -> Result<(Wanted, &[String]), String> {
     let mut wanted = Wanted::default();
     let mut index = 0;
@@ -136,6 +139,7 @@ fn parse_wanted(args: &[String], mode: Mode) -> Result<(Wanted, &[String]), Stri
     Ok((wanted, args.get(index..).unwrap_or_default()))
 }
 
+/// Quotes the text with double quotes.
 fn double_quote(text: &str) -> String {
     let mut result = String::from("\"");
     for c in text.chars() {
@@ -148,6 +152,7 @@ fn double_quote(text: &str) -> String {
     result
 }
 
+/// Quotes the value of the variable for the listing.
 fn quote_value(text: &str) -> String {
     if text.chars().any(char::is_control) {
         quote_for_reuse(text)
@@ -156,6 +161,7 @@ fn quote_value(text: &str) -> String {
     }
 }
 
+/// Quotes the key of the array when it is required.
 fn quote_key(key: &str) -> String {
     if key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
         key.to_owned()
@@ -393,6 +399,7 @@ pub(crate) fn plain_quote(text: &str) -> String {
     }
 }
 
+/// Applies the requested attributes to the variable.
 fn apply_attributes(shell: &mut Shell, name: &str, wanted: &Wanted, early: bool) {
     let variable = shell.state.vars.attributes_mut(name);
     if early {
@@ -457,6 +464,7 @@ fn apply_attributes(shell: &mut Shell, name: &str, wanted: &Wanted, early: bool)
     clippy::cognitive_complexity,
     reason = "the function handles the options and the operands of the declaration builtins one after another"
 )]
+/// Runs the shared part of the declare builtins.
 fn declare_core(shell: &mut Shell, name: &str, args: &[String], mode: Mode) -> Flow<i32> {
     if mode == Mode::Local && shell.frames.is_empty() {
         shell.builtin_error(name, "can only be used in a function");
@@ -614,6 +622,7 @@ fn declare_core(shell: &mut Shell, name: &str, args: &[String], mode: Mode) -> F
     Ok(status)
 }
 
+/// Declares or lists the functions.
 fn declare_functions(
     shell: &mut Shell,
     name: &str,
@@ -692,6 +701,7 @@ pub(crate) fn declare(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i3
     clippy::cognitive_complexity,
     reason = "the function handles the cases of the syntax or of the command one after another"
 )]
+/// Runs the unset builtin.
 pub(crate) fn unset(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let mut functions = false;
     let mut namerefs = false;
@@ -849,6 +859,7 @@ mod tests {
     use crate::vars::{Value, Variable};
     use std::collections::BTreeMap;
 
+    /// Covers the case: writes declarations as declare p does.
     #[test]
     fn writes_declarations_as_declare_p_does() {
         let scalar = Variable::scalar("a b", true);
@@ -881,6 +892,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: quotes values for printing.
     #[test]
     fn quotes_values_for_printing() {
         assert_eq!(quote_value("a\"b$c"), "\"a\\\"b\\$c\"");

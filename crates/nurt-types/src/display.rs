@@ -6,7 +6,7 @@
 // Responsibility:   Short text form of any value, as shown in text reports.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Short text form of any value, as shown in text reports.
@@ -32,6 +32,7 @@ use crate::units::{display_duration, display_instant, display_size};
 /// let list = Value::List(vec![Value::Int(1), Value::Null]);
 /// assert_eq!(display_short(&list), "[1, null]");
 /// ```
+/// The example shows the use of `display_short`.
 #[must_use]
 pub fn display_short(value: &Value) -> String {
     match value {
@@ -59,6 +60,7 @@ pub fn display_short(value: &Value) -> String {
     }
 }
 
+/// Formats the fields as a list of names and values.
 fn display_fields(fields: &Fields) -> String {
     let entries: Vec<String> = fields
         .iter()

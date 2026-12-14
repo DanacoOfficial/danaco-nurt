@@ -6,7 +6,7 @@
 // Responsibility:   History of test runs and analyses in the state directory.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! History of test runs and analyses in the state directory.
@@ -54,6 +54,7 @@ fn prefix(kind: EntryKind) -> &'static str {
     }
 }
 
+/// Returns the name of the subdirectory of the kind.
 fn subdirectory(kind: EntryKind) -> &'static str {
     match kind {
         EntryKind::TestRun => "runs",
@@ -85,14 +86,17 @@ impl DirStore {
         }
     }
 
+    /// Returns the directory of the kind.
     fn directory(&self, kind: EntryKind) -> PathBuf {
         self.root.join(subdirectory(kind))
     }
 
+    /// Returns the file of the entry.
     fn file(&self, kind: EntryKind, id: &str) -> PathBuf {
         self.directory(kind).join(format!("{id}.{ENTRY_EXTENSION}"))
     }
 
+    /// Returns the reservation file of the identifier.
     fn reservation(&self, kind: EntryKind, id: &str) -> PathBuf {
         self.directory(kind)
             .join(format!("{id}.{RESERVE_EXTENSION}"))
@@ -148,6 +152,7 @@ impl DirStore {
         format!("{}{next}", prefix(kind))
     }
 
+    /// Saves the entry.
     pub(crate) fn save(&self, kind: EntryKind, entry: &StoredEntry) -> Result<()> {
         let directory = self.directory(kind);
         fs::create_dir_all(&directory).map_err(io_error)?;
@@ -223,6 +228,7 @@ impl DirStore {
         fs::remove_dir_all(reports.join(format!("{id}-coverage"))).ok();
     }
 
+    /// Loads the entry, if it exists.
     pub(crate) fn load(&self, kind: EntryKind, id: &str) -> Result<Option<StoredEntry>> {
         if !is_identifier(kind, id) {
             return Ok(None);
@@ -267,6 +273,7 @@ impl DirStore {
         Ok(listing)
     }
 
+    /// Returns the identifiers of the kind, newest first.
     pub(crate) fn ids(&self, kind: EntryKind) -> Vec<String> {
         self.numbers(kind)
             .into_iter()
@@ -306,6 +313,7 @@ fn write_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     file.sync_all()
 }
 
+/// Converts the input and output error into an error.
 fn io_error(failure: std::io::Error) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -316,6 +324,7 @@ fn io_error(failure: std::io::Error) -> Error {
 /// Store that resolves its directory and size from the execution context.
 struct ContextStore;
 
+/// Returns the directory store of the context.
 fn directory_store(ctx: &ExecCtx) -> Result<DirStore> {
     let state = ctx.state_dir().ok_or_else(|| {
         Error::new(
@@ -328,18 +337,22 @@ fn directory_store(ctx: &ExecCtx) -> Result<DirStore> {
 }
 
 impl VerifyStore for ContextStore {
+    /// Returns the next identifier of the kind.
     fn next_id(&self, ctx: &ExecCtx, kind: EntryKind) -> Result<String> {
         Ok(directory_store(ctx)?.next_id(kind))
     }
 
+    /// Saves the entry.
     fn save(&self, ctx: &ExecCtx, kind: EntryKind, entry: &StoredEntry) -> Result<()> {
         directory_store(ctx)?.save(kind, entry)
     }
 
+    /// Loads the entry, if it exists.
     fn load(&self, ctx: &ExecCtx, kind: EntryKind, id: &str) -> Result<Option<StoredEntry>> {
         directory_store(ctx)?.load(kind, id)
     }
 
+    /// Lists the entries of the kind up to the limit.
     fn list(&self, ctx: &ExecCtx, kind: EntryKind, limit: u32) -> Result<Vec<Record>> {
         let listing = directory_store(ctx)?.list(kind, limit)?;
         for skipped in listing.skipped {
@@ -355,11 +368,13 @@ impl VerifyStore for ContextStore {
         Ok(listing.headers)
     }
 
+    /// Returns the identifiers of the kind.
     fn ids(&self, ctx: &ExecCtx, kind: EntryKind) -> Result<Vec<String>> {
         Ok(directory_store(ctx)?.ids(kind))
     }
 }
 
+/// Returns the store of the verification entries.
 pub(crate) fn verify_store() -> Arc<dyn VerifyStore> {
     Arc::new(ContextStore)
 }

@@ -6,7 +6,7 @@
 // Responsibility:   Mapping of journal entries to log events.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mapping of journal entries to log events.
@@ -186,6 +186,7 @@ pub(super) fn to_event(
     event
 }
 
+/// Returns the unit of the entry.
 fn unit_of(text: &impl Fn(&str) -> Option<String>) -> Option<String> {
     let systemd_unit = text("_SYSTEMD_UNIT");
     if text("_PID").as_deref() == Some(MANAGER_PID)
@@ -203,6 +204,7 @@ fn unit_of(text: &impl Fn(&str) -> Option<String>) -> Option<String> {
     text("_SYSTEMD_USER_UNIT").or(systemd_unit)
 }
 
+/// Decodes the bytes as text and reports whether they were valid.
 fn decode(bytes: &[u8]) -> (String, bool) {
     match String::from_utf8(bytes.to_vec()) {
         Ok(text) => (text, false),

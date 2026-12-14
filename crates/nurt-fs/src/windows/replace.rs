@@ -6,7 +6,7 @@
 // Responsibility:   Outcome of a replacement with backup name (`ReplaceFileW`).
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Outcome of a replacement with backup name (`ReplaceFileW`).
@@ -91,6 +91,7 @@ impl ReplaceState {
     /// let error = os_error(1177, state.op(), None);
     /// assert_eq!(ReplaceState::of(&error), Some(ReplaceState::OldAtBackup));
     /// ```
+    /// The example shows the use of `of`.
     #[must_use]
     pub fn of(error: &FsError) -> Option<Self> {
         match error.op.as_str() {
@@ -132,6 +133,7 @@ mod tests {
     use super::*;
     use crate::windows::error::codes::{ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION};
 
+    /// Covers the case: keeps old content at target unless replacement cannot move.
     #[test]
     fn keeps_old_content_at_target_unless_replacement_cannot_move() {
         for code in [
@@ -148,6 +150,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reports old content at backup when replacement cannot move.
     #[test]
     fn reports_old_content_at_backup_when_replacement_cannot_move() {
         let state = ReplaceState::from_code(ERROR_UNABLE_TO_MOVE_REPLACEMENT_2);
@@ -158,6 +161,7 @@ mod tests {
         assert_eq!(error.os_code, Some(1177));
     }
 
+    /// Covers the case: reports locked names as in use after retries.
     #[test]
     fn reports_locked_names_as_in_use_after_retries() {
         for code in [
@@ -180,6 +184,7 @@ mod tests {
         assert_eq!(denied.op, OP_REPLACE);
     }
 
+    /// Covers the case: recognises states from errors.
     #[test]
     fn recognises_states_from_errors() {
         let unchanged = os_error(ERROR_SHARING_VIOLATION, OP_REPLACE, None);

@@ -6,7 +6,7 @@
 // Responsibility:   Interface between the migration and the translation of the bash and PowerShell habit tables.
 // Dependencies:     nurt_bind, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface between the migration and the translation of the bash and
@@ -201,6 +201,7 @@ impl TableTranslator {
         Ok(self)
     }
 
+    /// Translates the statement as Bash with the table of this translator.
     fn translate_bash(
         &self,
         statement: &str,
@@ -226,6 +227,7 @@ impl TableTranslator {
         })
     }
 
+    /// Translates the statement as PowerShell with the table of this translator.
     fn translate_powershell(
         &self,
         statement: &str,
@@ -279,6 +281,7 @@ impl TableTranslator {
 }
 
 impl fmt::Debug for TableTranslator {
+    /// Writes which custom tables and bindings the translator has.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("TableTranslator")
             .field("custom_bash_table", &self.bash.is_some())
@@ -289,6 +292,8 @@ impl fmt::Debug for TableTranslator {
 }
 
 impl Translator for TableTranslator {
+    /// Translates one statement with the habit table of the language of the
+    /// request, and reports a statement that the table does not read as an error.
     fn translate(&self, request: &TranslateRequest<'_>) -> Result<Translation, Error> {
         let names: Vec<String> = request
             .lets
@@ -306,14 +311,19 @@ impl Translator for TableTranslator {
             ScriptLanguage::PowerShell => {
                 self.translate_powershell(request.statement, &context, request.lets)
             }
+            // A batch statement is read with the parser of `nurt-cmd` and
+            // translated by the rules of the module `cmd`.
+            ScriptLanguage::Cmd => Some(crate::cmd::translate(request.statement)),
         };
         outcome.unwrap_or_else(|| Err(not_a_habit(request)))
     }
 
+    /// Prints the syntax tree as a program.
     fn print(&self, tree: &AstDocument) -> String {
         print_program(tree)
     }
 
+    /// Parses the script and checks it against the binding, if there is one.
     fn check(&self, script: &str) -> Result<(), Error> {
         let tree = parse(script, Variant::A, &ParseOptions::default()).map_err(Error::from)?;
         match &self.binding {
@@ -350,6 +360,7 @@ fn print_program(tree: &AstDocument) -> String {
     text
 }
 
+/// Returns the texts of the assumptions.
 fn assumption_texts(assumptions: Vec<Assumption>) -> Vec<String> {
     assumptions
         .into_iter()
@@ -368,6 +379,7 @@ fn not_a_habit(request: &TranslateRequest<'_>) -> Error {
     let table = match request.language {
         ScriptLanguage::Bash => "bash",
         ScriptLanguage::PowerShell => "PowerShell",
+        ScriptLanguage::Cmd => "cmd",
     };
     Error::new(ErrorCode::Uncorrectable, "no translation rule").with_problem(format!(
         "`{command}` is not a command of the {table} habit table"

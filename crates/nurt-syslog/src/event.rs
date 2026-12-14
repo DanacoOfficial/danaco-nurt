@@ -6,7 +6,7 @@
 // Responsibility:   The log event that every log reader produces and its conversion to the record log_event.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log events.
@@ -120,6 +120,7 @@ impl LogEvent {
     /// let event = LogEvent::new(Instant::from_unix_nanos(0), "app", 3, "failed", StoreKind::EventLog, cursor);
     /// assert_eq!(event.level(), LogLevel::Error);
     /// ```
+    /// The example shows the use of `new`.
     #[must_use]
     pub fn new(
         time: Instant,
@@ -183,6 +184,7 @@ impl LogEvent {
     }
 }
 
+/// Collects the fields into an ordered map.
 fn field_map(fields: &[(String, String)]) -> IndexMap<String, String> {
     let mut map = IndexMap::with_capacity(fields.len());
     let mut seen: IndexMap<&str, usize> = IndexMap::new();
@@ -209,6 +211,7 @@ fn field_map(fields: &[(String, String)]) -> IndexMap<String, String> {
 /// assert_eq!(level_of_priority(0), LogLevel::Critical);
 /// assert_eq!(level_of_priority(5), LogLevel::Info);
 /// ```
+/// The example shows the use of `level_of_priority`.
 #[must_use]
 pub const fn level_of_priority(priority: u8) -> LogLevel {
     match priority {
@@ -232,6 +235,7 @@ pub const fn level_of_priority(priority: u8) -> LogLevel {
 /// assert_eq!(max_priority(LogLevel::Error), 3);
 /// assert_eq!(max_priority(LogLevel::Info), 6);
 /// ```
+/// The example shows the use of `max_priority`.
 #[must_use]
 pub const fn max_priority(level: LogLevel) -> u8 {
     match level {
@@ -249,6 +253,7 @@ mod tests {
     use crate::cursor::Id128;
     use nurt_contracts::value::{RecordKind, Value};
 
+    /// Creates an event for the tests.
     fn sample() -> LogEvent {
         let mut event = LogEvent::new(
             Instant::from_unix_nanos(1_000),
@@ -268,6 +273,7 @@ mod tests {
         event
     }
 
+    /// Covers the case: every priority maps to a level.
     #[test]
     fn every_priority_maps_to_a_level() {
         let levels: Vec<_> = (0..=8).map(level_of_priority).collect();
@@ -287,6 +293,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: threshold admits exactly levels at or above.
     #[test]
     fn threshold_admits_exactly_levels_at_or_above() {
         for level in [
@@ -305,6 +312,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: store names match report values.
     #[test]
     fn store_names_match_report_values() {
         assert_eq!(StoreKind::Journald.as_str(), "journald");
@@ -312,6 +320,7 @@ mod tests {
         assert_eq!(StoreKind::EventLog.as_str(), "event_log");
     }
 
+    /// Covers the case: converts to record with cursor text.
     #[test]
     fn converts_to_record_with_cursor_text() {
         let record = sample().to_record();
@@ -322,6 +331,7 @@ mod tests {
         assert!(record.fields.is_none());
     }
 
+    /// Covers the case: repeated field names get numbered keys.
     #[test]
     fn repeated_field_names_get_numbered_keys() {
         let mut event = sample();
@@ -337,6 +347,7 @@ mod tests {
         assert_eq!(fields["TAG#3"], "c");
     }
 
+    /// Covers the case: dynamic record has kind log event.
     #[test]
     fn dynamic_record_has_kind_log_event() {
         let record = sample().into_record();

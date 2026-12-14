@@ -6,7 +6,7 @@
 // Responsibility:   Hast plugin of the Sätteri Markdown processor that links a command name written as inline code to the page of that command in the language of the document. A name with a group (git.status) is linked wherever it stands; a name without a group (find) is also an ordinary word, a parameter or a value, so it is linked only in running text, not in a table, and two names that mostly stand for a value or a field are left out. Code in a code block, in a link or a linked card, in a heading and on the page of the command itself stays as it is.
 // Dependencies:     satteri, node:fs, node:path, website.config.site
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { existsSync, readdirSync } from 'node:fs';
@@ -52,6 +52,7 @@ interface Origin {
   readonly command: string | undefined;
 }
 
+// Reads the origin of the document from its marker.
 function origin(source: string, fileURL: URL | undefined): Origin {
   const marker = /<!--nurt-document:(en|pl):([^>]*?)-->/.exec(source);
   if (marker) {
@@ -65,6 +66,7 @@ export const commandLinks = defineHastPlugin({
   name: 'nurt-command-links',
   element: {
     filter: ['code'],
+    // Links the command name in the code of the node.
     visit(node, ctx) {
       const name = ctx.textContent(node).trim();
       if (!commands.has(name)) {

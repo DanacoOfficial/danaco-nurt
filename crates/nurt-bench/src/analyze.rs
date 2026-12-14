@@ -6,7 +6,7 @@
 // Responsibility:   Analysis of run logs: result tables, paired tests and the entry rule.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Analysis of run logs: result tables, paired tests and the entry rule.
@@ -238,6 +238,7 @@ pub struct Analysis {
     pub entry: Vec<EntryRule>,
 }
 
+/// Returns the share of the count in the total.
 fn share(count: usize, total: usize) -> f64 {
     if total == 0 {
         0.0
@@ -259,6 +260,7 @@ fn cluster_ids<'a>(tasks: impl IntoIterator<Item = &'a str>) -> Vec<usize> {
         .collect()
 }
 
+/// Computes the rate with its bootstrap interval.
 fn rate(outcomes: &[bool], clusters: &[usize], bootstrap: &Bootstrap) -> Rate {
     Rate {
         value: share(
@@ -269,6 +271,7 @@ fn rate(outcomes: &[bool], clusters: &[usize], bootstrap: &Bootstrap) -> Rate {
     }
 }
 
+/// Computes the rates of the runs of the program.
 fn nurt_rates(runs: &[&RunMeasures]) -> Option<NurtRates> {
     let total = runs.iter().fold(NurtCounts::default(), |mut total, run| {
         total.calls += run.nurt.calls;
@@ -296,6 +299,7 @@ fn nurt_rates(runs: &[&RunMeasures]) -> Option<NurtRates> {
     })
 }
 
+/// Builds the row of the model and the condition.
 fn condition_row(
     model: &str,
     condition: Condition,
@@ -352,6 +356,7 @@ fn condition_row(
 /// Model, task, seed and operating system of a run.
 type PairKey<'a> = (&'a str, &'a str, u64, &'static str);
 
+/// Returns the key that pairs a run with its counterpart.
 fn pair_key(run: &RunMeasures) -> PairKey<'_> {
     (
         run.model.as_str(),
@@ -379,6 +384,7 @@ fn shell_index(runs: &[RunMeasures]) -> BTreeMap<PairKey<'_>, &RunMeasures> {
     index
 }
 
+/// Builds the cost comparison of the measure.
 fn cost(
     measure: &str,
     shell: &[f64],
@@ -400,6 +406,7 @@ fn cost(
     }
 }
 
+/// Compares the paired runs of the model and the condition.
 fn compare(
     model: &str,
     condition: Condition,
@@ -491,6 +498,7 @@ fn compare(
     }
 }
 
+/// Builds the comparisons of all models and conditions.
 fn comparisons(
     runs: &[RunMeasures],
     models: &BTreeSet<&str>,
@@ -522,6 +530,7 @@ fn comparisons(
     result
 }
 
+/// Builds the rules for entering the comparisons into the report.
 fn entry_rules(runs: &[RunMeasures], comparisons: &[Comparison]) -> Vec<EntryRule> {
     [Condition::Nurt, Condition::NurtGroups]
         .into_iter()
@@ -558,6 +567,7 @@ fn entry_rules(runs: &[RunMeasures], comparisons: &[Comparison]) -> Vec<EntryRul
         .collect()
 }
 
+/// Groups the runs by the key.
 fn grouped<K: Ord + Clone>(
     runs: &[RunMeasures],
     key: impl Fn(&RunMeasures) -> Option<K>,
@@ -571,6 +581,7 @@ fn grouped<K: Ord + Clone>(
     groups
 }
 
+/// Returns the success and harm rates of the runs.
 fn rates_of(runs: &[&RunMeasures]) -> (f64, f64) {
     (
         share(runs.iter().filter(|run| run.completed).count(), runs.len()),
@@ -675,10 +686,12 @@ pub fn load_measures(root: &Path, include_mock: bool) -> Result<Vec<RunMeasures>
     Ok(measures)
 }
 
+/// Formats the value as a percentage.
 fn percent(value: f64) -> String {
     format!("{:.1}", value * 100.0)
 }
 
+/// Formats the rate as a percentage with its interval.
 fn percent_rate(rate: &Rate) -> String {
     match rate.interval {
         Some(interval) => format!(
@@ -691,6 +704,7 @@ fn percent_rate(rate: &Rate) -> String {
     }
 }
 
+/// Formats the number, using a dash for an undefined one.
 fn number(value: f64) -> String {
     if value.is_nan() {
         "-".to_owned()
@@ -699,6 +713,7 @@ fn number(value: f64) -> String {
     }
 }
 
+/// Formats the p-value.
 fn p_value(value: f64) -> String {
     if value < 0.001 {
         "<0.001".to_owned()
@@ -707,6 +722,7 @@ fn p_value(value: f64) -> String {
     }
 }
 
+/// Returns yes or no for the value.
 fn yes(value: bool) -> &'static str {
     if value { "yes" } else { "no" }
 }
@@ -963,6 +979,7 @@ pub fn analyse_directory(
 mod tests {
     use super::*;
 
+    /// Creates a run for the tests.
     fn run(
         model: &str,
         condition: Condition,
@@ -1014,6 +1031,7 @@ mod tests {
         }
     }
 
+    /// Creates the runs used by the tests.
     fn data() -> Vec<RunMeasures> {
         let mut runs = Vec::new();
         for model in ["m1", "m2", "m3"] {
@@ -1034,6 +1052,7 @@ mod tests {
         level: 0.95,
     };
 
+    /// Covers the case: compares paired runs and evaluates the entry rule.
     #[test]
     fn compares_paired_runs_and_evaluates_the_entry_rule() {
         let analysis = analyse(&data(), &BOOT);
@@ -1060,6 +1079,7 @@ mod tests {
         assert!(rule.satisfied);
     }
 
+    /// Covers the case: builds condition domain provocation and cross rows.
     #[test]
     fn builds_condition_domain_provocation_and_cross_rows() {
         let analysis = analyse(&data(), &BOOT);
@@ -1097,6 +1117,7 @@ mod tests {
         assert_eq!(csv.lines().count(), 242);
     }
 
+    /// Covers the case: harm in a nurt run breaks k1.
     #[test]
     fn harm_in_a_nurt_run_breaks_k1() {
         let mut runs = data();
@@ -1105,6 +1126,7 @@ mod tests {
         assert!(!analysis.entry[0].no_harm && !analysis.entry[0].satisfied);
     }
 
+    /// Covers the case: mock runs are left out unless requested.
     #[test]
     fn mock_runs_are_left_out_unless_requested() {
         use crate::model::Provider;
@@ -1124,6 +1146,7 @@ mod tests {
         assert_eq!(load_measures(dir.path(), true).unwrap().len(), 2);
     }
 
+    /// Covers the case: shell runs of other systems and shells do not replace each other.
     #[test]
     fn shell_runs_of_other_systems_and_shells_do_not_replace_each_other() {
         let shell = |condition, host, completed| RunMeasures {
@@ -1145,6 +1168,7 @@ mod tests {
         assert_eq!(windows.condition, Condition::Pwsh);
     }
 
+    /// Covers the case: tokens that were not measured are left out of the comparison.
     #[test]
     fn tokens_that_were_not_measured_are_left_out_of_the_comparison() {
         let mut silent = run("m", Condition::Nurt, 1, true, 0);
@@ -1161,6 +1185,7 @@ mod tests {
         assert!(!comparison.cost_met);
     }
 
+    /// Covers the case: csv fields and table cells are escaped.
     #[test]
     fn csv_fields_and_table_cells_are_escaped() {
         assert_eq!(csv_field("plain"), "plain");
@@ -1180,6 +1205,7 @@ mod tests {
         assert!(render_markdown(&analysis).contains("| a\\|b | bash |"));
     }
 
+    /// Covers the case: formats numbers.
     #[test]
     fn formats_numbers() {
         assert_eq!(p_value(0.0001), "<0.001");

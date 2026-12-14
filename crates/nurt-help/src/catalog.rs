@@ -6,7 +6,7 @@
 // Responsibility:   Catalog adapter of the help crate.
 // Dependencies:     nurt_catalog, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Catalog adapter of the help crate.
@@ -42,6 +42,7 @@ pub enum CatalogError {
 }
 
 impl fmt::Display for CatalogError {
+    /// Writes the message of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Parse { source, message } => write!(f, "{source}: {message}"),
@@ -249,6 +250,7 @@ output = ["text"]
 summary = "Show the extra data."
 "#;
 
+    /// Covers the case: groups follow the order of the index.
     #[test]
     fn groups_follow_the_order_of_the_index() {
         let catalog = Catalog::from_sources(
@@ -263,6 +265,7 @@ summary = "Show the extra data."
         assert_eq!(catalog.core_commands().len(), 1);
     }
 
+    /// Covers the case: command group is resolved from the file.
     #[test]
     fn command_group_is_resolved_from_the_file() {
         let catalog = Catalog::from_sources(INDEX, &[("core.toml", CORE)], Docs::empty()).unwrap();
@@ -270,6 +273,7 @@ summary = "Show the extra data."
         assert!(catalog.command("missing").is_none());
     }
 
+    /// Covers the case: invalid toml is reported with the file name.
     #[test]
     fn invalid_toml_is_reported_with_the_file_name() {
         let error =
@@ -277,6 +281,7 @@ summary = "Show the extra data."
         assert!(matches!(&error, CatalogError::Parse { source, .. } if source == "core.toml"));
     }
 
+    /// Covers the case: count that differs from the index is rejected.
     #[test]
     fn count_that_differs_from_the_index_is_rejected() {
         let wrong = INDEX.replace("commands = 1\n\n[[file]]", "commands = 2\n\n[[file]]");

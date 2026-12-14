@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Report output. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Wyjście raportu {#report-output}
@@ -83,7 +83,7 @@ OK remove · nothing matched
 OK git.push · irreversible: remote_ref_updated
 OK remove · 18 402 files · 3.4gib freed · warn: mass_delete · undo 19
 DECISION erase · E_CONFIRM · 30 000 files · confirm: "<token>"
-DECISION git.push · E_APPROVAL_REQUIRED · external effect; irreversible effect · next: approve: true
+DECISION git.push · E_APPROVAL_REQUIRED · critical command `git.push` · next: approve: true
 DECISION replace · 7 repl · 3 files · next: preview: false
 ERROR git.review · 2 errors · 1 warning
 OK git.commit · 4a2da36 "feat: add files" · master · 2 files · lines +6 −0 · undo 5
@@ -95,8 +95,8 @@ ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
 `warn:` wymienia kody notatek o ważności `warning` i `alert`, `irreversible:`
 przyczyny bloku `irreversible`, `undo <op>` numer operacji; wynik, którego nie można
 cofnąć (zatrzymane zadanie, zmieniony zasób zdalny), go nie ma. Program odczytu
-zapisuje `matched` i `shown` oraz wywołanie, które czyta dalej (`next: cursor <c>`,
-`more: next`). Zakończone zadanie zaczyna się od `job <id>`; lista ustaleń zapisuje
+zapisuje `matched` i `shown` oraz wywołanie, które czyta dalej (`more: next`, tylko gdy kontynuacja istnieje;
+kursor strony jest polem raportu JSON). Zakończone zadanie zaczyna się od `job <id>`; lista ustaleń zapisuje
 swoje liczby błędów i ostrzeżeń; analiza, która nie przeszła bez błędu, nazywa
 kontrole, które nie zakończyły się stanem `ok`.
 
@@ -124,9 +124,11 @@ która wymienia tylko część testów, pokazuje je wszystkie.
 
 Blok `notable` nie powtarza wpisu, który pierwszy wiersz mówi w całości: wpisu bez
 ścieżki, liczby i szczegółu, którego kod wiersz nazywa po `warn:`, oraz
-`nothing_matched`, gdy wiersz mówi `nothing matched`. Przy `normal` uwaga
-`detection_scope` jest zapisywana tylko wtedy, gdy uruchomienie zmieniło pliki, które
-zaobserwowano.
+`nothing_matched`, gdy wiersz mówi `nothing matched`. Uwagi o ważności `info`,
+które tylko podają kontekst uruchomienia, `detection_scope` i `post_stages_deferred`,
+są zapisywane tylko przy `detailed`; uwaga `detection_scope`, która wymaga działania
+(wykrywanie pominięto, ważność `notice`, albo skan przerwano, ważność `warning`),
+jest zapisywana przy każdej szczegółowości.
 
 ## Ścieżki względne wobec `base` {#paths-relative-to-base}
 
@@ -201,7 +203,7 @@ grupowane spacją co trzy cyfry. Rozmiary używają jednostek binarnych (`b`, `k
 `mib`, `gib`, `tib`).
 
 ```
-OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18 · next: cursor c_5d2e
+OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18
   /srv/app/src/a.go    3 repl  1.1kib → 1.1kib    1a2b3c4d → 9f8e7d6c
 diff (3 hunks)
   /srv/app/src/a.go:12
@@ -232,7 +234,7 @@ takie parametry jako `report_default`. Wiersz jest zapisywany przy szczegółowo
 Raport JSON wymienia je w `defaulted` jako obiekty z `command`, `param` i `value`.
 
 Program odczytu zapisuje pierwszy wiersz `OK <kind> · matched N · shown N ·
-next: cursor C` oraz tabelę wierszy. Tabela rekordów `operation` (`history`), `match`
+more: next`, gdy kontynuacja istnieje, oraz tabelę wierszy. Tabela rekordów `operation` (`history`), `match`
 (`search`) i `response` (`http.request`) zawiera wyłącznie kolumny podstawowe;
 szczegółowość `detailed` lub opcja `fields` pokazuje pozostałe, a postać JSON
 zawsze zawiera wszystkie pola. Tabela `content` (`read` kilku plików) ma kolumny

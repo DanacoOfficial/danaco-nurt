@@ -6,7 +6,7 @@
 // Responsibility:   The `git.stash` command.
 // Dependencies:     gix, nurt_contracts, nurt_git, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.stash` command.
@@ -16,8 +16,8 @@
 //! `apply` and `pop` merge an entry back; `drop` and `clear` remove entries
 //! by rewriting the reflog of `refs/stash`; `list` and `show` read. Every
 //! change of the repository directory and the working tree goes through one
-//! journal transaction; new objects are added to the object store, which
-//! the journal exempts.
+//! log transaction; new objects are added to the object store, which
+//! the log exempts.
 
 pub(crate) mod apply;
 pub(crate) mod entries;
@@ -30,8 +30,10 @@ use std::str::FromStr;
 
 use gix::hash::ObjectId;
 use nurt_contracts::error::{ErrorCode, Result, Stage};
-use nurt_contracts::journal::MutationTx;
-use nurt_contracts::record::{GitConflict, GitEffect, GitEffectState, GitStash};
+use nurt_contracts::log::MutationTx;
+use nurt_contracts::record::{
+    Change as FileChange, ChangeAction, GitConflict, GitEffect, GitEffectState, GitStash,
+};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, ReadStage,
@@ -196,6 +198,8 @@ pub struct StashOutcome {
     pub excluded: usize,
     /// Working tree paths written, relative to the root.
     pub written: Vec<String>,
+    /// Working tree paths created, a part of `written`, relative to the root.
+    pub added: Vec<String>,
     /// Working tree paths removed, relative to the root.
     pub removed: Vec<String>,
     /// Unusual effects of the merge.
@@ -211,6 +215,7 @@ pub struct PlannedStash {
 }
 
 impl std::fmt::Debug for PlannedStash {
+    /// Writes the debug form of the planned stash to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PlannedStash")
             .field("targets", &self.change.target_count())
@@ -220,6 +225,7 @@ impl std::fmt::Debug for PlannedStash {
 }
 
 impl PlannedStash {
+    /// Creates the planned stash from the change and the outcome.
     fn new(repo: GitRepo, (change, outcome): (Change, StashOutcome)) -> Self {
         Self {
             repo,
@@ -228,7 +234,7 @@ impl PlannedStash {
         }
     }
 
-    /// Number of journal targets the operation declares.
+    /// Number of log targets the operation declares.
     #[must_use]
     pub fn target_count(&self) -> usize {
         self.change.target_count()
@@ -244,7 +250,7 @@ impl PlannedStash {
     ///
     /// # Errors
     ///
-    /// Fails with the errors of the journal after the transaction was rolled
+    /// Fails with the errors of the log after the transaction was rolled
     /// back: `E_STALE` when a target changed after the plan,
     /// `E_GIT_LOCKED` when a git lock file appeared and `E_IO`.
     pub fn apply(self, tx: &mut dyn MutationTx) -> Result<StashOutcome> {
@@ -276,6 +282,7 @@ pub fn show(path: &Path, entry: Option<&str>, ctx: &ExecCtx) -> Result<Vec<Stash
     entries::files(&repo, id)
 }
 
+/// Returns the token of the state of the repository.
 fn token_of(repo: &gix::Repository) -> Result<String> {
     let mut hasher = Sha256::new();
     for file in [repo.git_dir().join("HEAD"), repo.index_path()] {
@@ -309,6 +316,7 @@ pub fn state_token(path: &Path) -> Result<String> {
     token_of(&repo)
 }
 
+/// Checks that the state of the repository matches the expected token.
 fn check_state(repo: &GitRepo, expected: &str) -> Result<()> {
     if token_of(repo.gix())? == expected {
         return Ok(());
@@ -322,6 +330,7 @@ fn check_state(repo: &GitRepo, expected: &str) -> Result<()> {
     .with_fix(format!("git.stash {} action: list", root_literal(repo))))
 }
 
+/// Returns the position of the stash entry.
 fn entry_position(repo: &GitRepo, entry: Option<&str>) -> Result<usize> {
     let (position, id) = entries::resolve(repo, entry)?;
     position.ok_or_else(|| {
@@ -337,6 +346,7 @@ fn entry_position(repo: &GitRepo, entry: Option<&str>) -> Result<usize> {
     })
 }
 
+/// Builds the base outcome of the stash action.
 fn base_outcome(repo: &GitRepo, action: StashAction) -> Result<StashOutcome> {
     let head = repo::head(repo)?;
     Ok(StashOutcome {
@@ -348,6 +358,7 @@ fn base_outcome(repo: &GitRepo, action: StashAction) -> Result<StashOutcome> {
     })
 }
 
+/// Plans the drop of the stash entry.
 fn plan_drop(
     repo: &GitRepo,
     request: &StashRequest,
@@ -363,6 +374,7 @@ fn plan_drop(
     Ok((change, outcome))
 }
 
+/// Plans the removal of all stash entries.
 fn plan_clear(repo: &GitRepo, identity: &Identity) -> Result<(Change, StashOutcome)> {
     let mut change = Change::new();
     let mut refs = ref_tx(repo, &identity.committer)?;
@@ -416,6 +428,7 @@ pub fn plan(path: &Path, request: &StashRequest, ctx: &ExecCtx) -> Result<Planne
 }
 
 impl StashOutcome {
+    /// Returns the notable entries of the stash.
     fn notable(&self) -> Vec<NotableEntry> {
         let mut notable = self.notable.clone();
         if !self.conflicts.is_empty() {
@@ -434,6 +447,7 @@ impl StashOutcome {
         notable
     }
 
+    /// Builds the effect of the stash on the repository.
     fn git_effect(&self) -> GitEffect {
         let state = if !self.conflicts.is_empty() {
             GitEffectState::Conflicts
@@ -455,6 +469,7 @@ impl StashOutcome {
         }
     }
 
+    /// Builds the error for the conflicts of the stash.
     fn conflict_error(&self) -> nurt_contracts::error::Error {
         let root = nurt_git::repo::error::quote_path(&self.repo);
         let paths: Vec<String> = self.conflicts.iter().map(|c| c.path.clone()).collect();
@@ -497,6 +512,7 @@ fn stash_record(entry: &StashEntry) -> Record {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StashCommand;
 
+/// Builds the stash request from the arguments.
 fn request_of(args: &BoundArgs) -> Result<(PathBuf, StashRequest)> {
     let repo = args::path(args, "repo")?;
     let action = args::required_text(args, "action")?.parse()?;
@@ -515,6 +531,7 @@ fn request_of(args: &BoundArgs) -> Result<(PathBuf, StashRequest)> {
     Ok((repo, request))
 }
 
+/// Reads the records of the stash entries.
 fn read_records(repo: &Path, request: &StashRequest, ctx: &ExecCtx) -> Result<Vec<Record>> {
     let all = list(repo, ctx)?;
     if request.action == StashAction::List {
@@ -537,6 +554,7 @@ fn read_records(repo: &Path, request: &StashRequest, ctx: &ExecCtx) -> Result<Ve
 }
 
 impl StageImpl for StashCommand {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "git.stash".to_owned(),
@@ -545,16 +563,19 @@ impl StageImpl for StashCommand {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl ReadStage for StashCommand {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -576,7 +597,20 @@ impl ReadStage for StashCommand {
     }
 }
 
+/// File changes of a stash operation for the effect report: a path that the
+/// operation created is `create`, any other written path is `modify`.
+fn stash_changes(outcome: &StashOutcome) -> Vec<FileChange> {
+    let mut changes = file_changes(&outcome.repo, &outcome.written, &outcome.removed);
+    for (change, path) in changes.iter_mut().zip(&outcome.written) {
+        if outcome.added.contains(path) {
+            change.action = ChangeAction::Create;
+        }
+    }
+    changes
+}
+
 impl EffectStage for StashCommand {
+    /// Plans the stash operation and returns the file changes it would make.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -587,12 +621,14 @@ impl EffectStage for StashCommand {
         let planned = plan(&repo, &request, ctx)?;
         let outcome = planned.outcome();
         let mut effect = EffectPlan::new();
-        effect.changes = file_changes(&outcome.repo, &outcome.written, &outcome.removed);
+        effect.changes = stash_changes(outcome);
         effect.notable = outcome.notable();
         effect.bulk = planned.target_count() > 1;
         Ok(effect.with_state(planned))
     }
 
+    /// Applies the planned stash operation and returns its effect record, or
+    /// the conflict error when the merge of the entry stops with conflicts.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -607,7 +643,7 @@ impl EffectStage for StashCommand {
         if !outcome.conflicts.is_empty() {
             return Err(outcome.conflict_error());
         }
-        let changes = file_changes(&outcome.repo, &outcome.written, &outcome.removed);
+        let changes = stash_changes(&outcome);
         let notable = outcome.notable();
         let record = effect_record("git.stash", outcome.git_effect(), &changes, &notable);
         let mut result = EffectOutcome::new(StageOutput::records(RecordStream::once(record)));

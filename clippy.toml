@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of clippy.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:           0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 cognitive-complexity-threshold = 15
@@ -18,7 +18,7 @@ allow-dbg-in-tests = true
 allow-indexing-slicing-in-tests = true
 
 disallowed-methods = [
-  { path = "nurt_contracts::fs::TxScope::new_for_journal", reason = "Only the journal implementation creates transaction scopes." },
+  { path = "nurt_contracts::fs::interfaces::TxScope::new_for_log", reason = "Only the trash implementation creates transaction scopes." },
 ]
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

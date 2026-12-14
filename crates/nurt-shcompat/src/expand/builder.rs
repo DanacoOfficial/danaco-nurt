@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of the fields of an expanded word and word splitting.
 // Dependencies:     pattern
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of the fields of an expanded word and word splitting.
@@ -255,10 +255,12 @@ impl Builder {
 mod tests {
     use super::{Builder, split_ifs};
 
+    /// Splits the text into words by the separators.
     fn split(text: &str, ifs: &str) -> Vec<String> {
         split_ifs(text, ifs).words
     }
 
+    /// Covers the case: splits on white space.
     #[test]
     fn splits_on_white_space() {
         assert_eq!(split("  a  b ", " \t\n"), ["a", "b"]);
@@ -266,6 +268,7 @@ mod tests {
         assert_eq!(split(" ", " \t\n"), Vec::<String>::new());
     }
 
+    /// Covers the case: splits on other delimiters.
     #[test]
     fn splits_on_other_delimiters() {
         assert_eq!(split("a:b", ":"), ["a", "b"]);
@@ -275,6 +278,7 @@ mod tests {
         assert_eq!(split(":", ":"), [""]);
     }
 
+    /// Covers the case: merges white space around other delimiters.
     #[test]
     fn merges_white_space_around_other_delimiters() {
         assert_eq!(split("a : b", " :"), ["a", "b"]);
@@ -282,6 +286,7 @@ mod tests {
         assert_eq!(split("a: b", " :"), ["a", "b"]);
     }
 
+    /// Covers the case: reports leading and trailing delimiters.
     #[test]
     fn reports_leading_and_trailing_delimiters() {
         let parts = split_ifs(" a ", " \t\n");
@@ -292,6 +297,7 @@ mod tests {
         assert!(!parts.trailing);
     }
 
+    /// Covers the case: joins split text with the current field.
     #[test]
     fn joins_split_text_with_the_current_field() {
         let mut builder = Builder::new(true, " \t\n".to_owned());
@@ -303,6 +309,7 @@ mod tests {
         assert_eq!(texts, ["xa", "by"]);
     }
 
+    /// Covers the case: quoted empty text makes an empty field.
     #[test]
     fn quoted_empty_text_makes_an_empty_field() {
         let mut builder = Builder::new(true, " \t\n".to_owned());
@@ -313,6 +320,7 @@ mod tests {
         assert!(builder.finish().is_empty());
     }
 
+    /// Covers the case: quoted expansions are not split.
     #[test]
     fn quoted_expansions_are_not_split() {
         let mut builder = Builder::new(true, " \t\n".to_owned());
@@ -322,6 +330,7 @@ mod tests {
         assert_eq!(fields[0].text(), "a b");
     }
 
+    /// Covers the case: empty ifs disables splitting.
     #[test]
     fn empty_ifs_disables_splitting() {
         let mut builder = Builder::new(true, String::new());
@@ -329,6 +338,7 @@ mod tests {
         assert_eq!(builder.finish()[0].text(), "a b");
     }
 
+    /// Covers the case: builds patterns with quoted wildcards escaped.
     #[test]
     fn builds_patterns_with_quoted_wildcards_escaped() {
         let mut builder = Builder::new(true, " \t\n".to_owned());

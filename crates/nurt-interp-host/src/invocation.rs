@@ -6,7 +6,7 @@
 // Responsibility:   Record of one start of a compatibility interpreter.
 // Dependencies:     os, personality
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Record of one start of a compatibility interpreter.
@@ -112,11 +112,13 @@ impl Invocation {
     }
 }
 
+/// Returns the raw command line without its first word.
 #[cfg(windows)]
 fn shift_raw(raw: &std::ffi::OsStr) -> OsString {
     crate::command_line::strip_first_word(raw)
 }
 
+/// Returns the raw command line unchanged, because only Windows has one.
 #[cfg(not(windows))]
 fn shift_raw(raw: &std::ffi::OsStr) -> OsString {
     raw.to_owned()
@@ -128,6 +130,7 @@ fn shift_path(raw: &std::ffi::OsStr) -> OsString {
     crate::command_line::strip_first_path(raw)
 }
 
+/// Returns the raw command line unchanged, because only Windows writes the image path unquoted.
 #[cfg(not(windows))]
 fn shift_path(raw: &std::ffi::OsStr) -> OsString {
     raw.to_owned()
@@ -137,10 +140,12 @@ fn shift_path(raw: &std::ffi::OsStr) -> OsString {
 mod tests {
     use super::*;
 
+    /// Converts the words to operating system strings.
     fn os_strings(words: &[&str]) -> Vec<OsString> {
         words.iter().map(OsString::from).collect()
     }
 
+    /// Covers the case: program and arguments are kept unchanged.
     #[test]
     fn program_and_arguments_are_kept_unchanged() {
         let invocation =
@@ -151,6 +156,7 @@ mod tests {
         assert!(invocation.raw_command_line.is_none());
     }
 
+    /// Covers the case: override selects the personality of the nurt executable.
     #[test]
     fn override_selects_the_personality_of_the_nurt_executable() {
         let invocation = Invocation::from_arguments(
@@ -163,6 +169,7 @@ mod tests {
         assert_eq!(invocation.args, os_strings(&["-e", "1"]));
     }
 
+    /// Covers the case: empty override falls back to the program name.
     #[test]
     fn empty_override_falls_back_to_the_program_name() {
         let invocation = Invocation::from_arguments(
@@ -174,6 +181,7 @@ mod tests {
         assert_eq!(invocation.raw_command_line, Some(OsString::from("/c")));
     }
 
+    /// Covers the case: subcommand form selects the interpreter named by the first argument.
     #[test]
     fn subcommand_form_selects_the_interpreter_named_by_the_first_argument() {
         let invocation =
@@ -191,6 +199,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: ifeo entry selects cmd without the image path.
     #[test]
     fn ifeo_entry_selects_cmd_without_the_image_path() {
         let invocation = Invocation::from_arguments(
@@ -210,6 +219,7 @@ mod tests {
         assert_eq!(inner.args, os_strings(&["/c", "echo hi"]));
     }
 
+    /// Covers the case: ifeo entry without arguments gives an empty argument list.
     #[test]
     fn ifeo_entry_without_arguments_gives_an_empty_argument_list() {
         let invocation = Invocation::from_arguments(
@@ -222,6 +232,7 @@ mod tests {
         assert!(bare.subcommand_form().unwrap().args.is_empty());
     }
 
+    /// Covers the case: ifeo entry drops two words of the raw command line.
     #[cfg(windows)]
     #[test]
     fn ifeo_entry_drops_two_words_of_the_raw_command_line() {
@@ -241,6 +252,7 @@ mod tests {
         assert_eq!(inner.raw_command_line, Some(OsString::from("/c  dir")));
     }
 
+    /// Covers the case: subcommand form ignores other first arguments.
     #[test]
     fn subcommand_form_ignores_other_first_arguments() {
         for words in [
@@ -256,12 +268,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: subcommand form does not apply to an interpreter personality.
     #[test]
     fn subcommand_form_does_not_apply_to_an_interpreter_personality() {
         let invocation = Invocation::from_arguments(os_strings(&["sh", "bash"]), None, None);
         assert!(invocation.subcommand_form().is_none());
     }
 
+    /// Covers the case: missing program name is empty and selects nurt.
     #[test]
     fn missing_program_name_is_empty_and_selects_nurt() {
         let invocation = Invocation::from_arguments(Vec::new(), None, None);

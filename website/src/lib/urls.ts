@@ -6,7 +6,7 @@
 // Responsibility:   Addresses of the site: the logical path of a page, its address under the deployment base, its address in each language and its absolute address.
 // Dependencies:     website.config.site, website.config.i18n
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { site } from '../../config/site';
@@ -14,6 +14,7 @@ import { defaultLocale, localeSettings, locales, type Locale } from '../../confi
 import { docsPathPrefix } from '../../config/docs';
 import { translatedDocsPaths } from './docs/translated-paths';
 
+// Prefixes the path with the base of the site.
 export function withBase(path: string): string {
   const base = site.base === '/' ? '' : site.base.replace(/\/$/, '');
   const normalised = path.startsWith('/') ? path : `/${path}`;
@@ -25,6 +26,7 @@ function isEnglishOnly(path: string): boolean {
   return path.startsWith(`${docsPathPrefix}/`) && path !== `${docsPathPrefix}/` && !translatedDocsPaths.has(path.replace(/#.*$/, ''));
 }
 
+// Prefixes the path with the prefix of the locale.
 export function localisedPath(path: string, locale: Locale): string {
   const prefix = localeSettings[locale].prefix;
   const normalised = path.startsWith('/') ? path : `/${path}`;
@@ -34,10 +36,12 @@ export function localisedPath(path: string, locale: Locale): string {
   return `/${prefix}${normalised === '/' ? '/' : normalised}`;
 }
 
+// Returns the address of the path for the locale.
 export function href(path: string, locale: Locale = defaultLocale): string {
   return withBase(localisedPath(path, locale));
 }
 
+// Returns the absolute address of the path for the locale.
 export function absoluteUrl(path: string, locale: Locale = defaultLocale): string {
   return `${site.url}${href(path, locale)}`.replace(/(?<!:)\/{2,}/g, '/');
 }

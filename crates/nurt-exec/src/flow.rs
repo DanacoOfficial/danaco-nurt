@@ -6,7 +6,7 @@
 // Responsibility:   Stream plumbing shared by the executor and the pipeline runner.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stream plumbing shared by the executor and the pipeline runner:
@@ -116,6 +116,66 @@ fn is_polymorphic(registry: &Registry, command: &str) -> bool {
     registry.implementations(command).nth(1).is_some()
 }
 
+/// Selects the implementations of a command with several of them: the records (at most `limit`, within `max`) are split by the implementation that serves the kind of each, and one group alone becomes the single selection.
+///
+/// # Errors
+///
+/// Returns an error when the records cannot be read within `max`, or when no implementation serves a kind.
+fn resolve_polymorphic<'a>(
+    registry: &Registry,
+    command: &str,
+    input: StageInput<'a>,
+    limit: Option<u64>,
+    max: u64,
+) -> Result<Selection<'a>> {
+    let StageInput {
+        data,
+        header,
+        order,
+        render,
+    } = input;
+    let stream = match data {
+        StageData::Records(stream) => stream,
+        other => {
+            let input = StageInput {
+                data: other,
+                header,
+                order,
+                render,
+            };
+            return Ok(Selection::One(resolve_any(registry, command)?, input));
+        }
+    };
+    let stream = match limit.map(usize::try_from) {
+        Some(Ok(count)) => RecordStream::new(stream.take(count)),
+        _ => stream,
+    };
+    let mut groups = split_by_implementation(registry, command, stream.collect_bounded(max)?)?;
+    if groups.len() > 1 {
+        return Ok(Selection::Split(Split { groups, header }));
+    }
+    Ok(match groups.pop() {
+        Some(group) => Selection::One(
+            group.implementation,
+            StageInput {
+                data: StageData::Records(RecordStream::from_records(group.records)),
+                header,
+                order,
+                render,
+            },
+        ),
+        None => Selection::One(
+            resolve_any(registry, command)?,
+            StageInput {
+                data: StageData::Records(RecordStream::empty()),
+                header,
+                order,
+                render,
+            },
+        ),
+    })
+}
+
 /// Selects the implementation of `command` for its input.
 ///
 /// A stage without input uses the source implementation. For a record
@@ -135,6 +195,9 @@ pub(crate) fn resolve<'a>(
     limit: Option<u64>,
     max: u64,
 ) -> Result<Selection<'a>> {
+    if matches!(input.data, StageData::Records(_)) && is_polymorphic(registry, command) {
+        return resolve_polymorphic(registry, command, input, limit, max);
+    }
     let StageInput {
         data,
         header,
@@ -143,37 +206,6 @@ pub(crate) fn resolve<'a>(
     } = input;
     let (implementation, data) = match data {
         StageData::None => (registry.resolve_source(command)?, StageData::None),
-        StageData::Records(stream) if is_polymorphic(registry, command) => {
-            let stream = match limit.map(usize::try_from) {
-                Some(Ok(count)) => RecordStream::new(stream.take(count)),
-                _ => stream,
-            };
-            let mut groups =
-                split_by_implementation(registry, command, stream.collect_bounded(max)?)?;
-            if groups.len() > 1 {
-                return Ok(Selection::Split(Split { groups, header }));
-            }
-            return Ok(match groups.pop() {
-                Some(group) => Selection::One(
-                    group.implementation,
-                    StageInput {
-                        data: StageData::Records(RecordStream::from_records(group.records)),
-                        header,
-                        order,
-                        render,
-                    },
-                ),
-                None => Selection::One(
-                    resolve_any(registry, command)?,
-                    StageInput {
-                        data: StageData::Records(RecordStream::empty()),
-                        header,
-                        order,
-                        render,
-                    },
-                ),
-            });
-        }
         StageData::Records(mut stream) => match stream.next() {
             Some(Ok(first)) => {
                 let found = registry.resolve(command, first.kind)?;
@@ -199,6 +231,7 @@ pub(crate) fn resolve<'a>(
     ))
 }
 
+/// Splits the records by the implementation that handles them.
 fn split_by_implementation(
     registry: &Registry,
     command: &str,
@@ -271,6 +304,7 @@ pub(crate) fn execute_split(
     Ok(output)
 }
 
+/// Resolves the implementation of the command, whatever its kind.
 fn resolve_any(registry: &Registry, command: &str) -> Result<Arc<dyn StageImpl>> {
     let kind = registry
         .implementations(command)
@@ -323,6 +357,7 @@ pub(crate) fn guard_kinds<'a>(
     }
 }
 
+/// Returns the record when its kind is accepted by the command, otherwise an error.
 fn check_kind(record: Record, command: &str, kinds: &[RecordKind]) -> Result<Record> {
     if kinds.contains(&record.kind) {
         return Ok(record);

@@ -6,7 +6,7 @@
 // Responsibility:   Records of jobs and finished runs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Records of jobs and finished runs.
@@ -229,8 +229,11 @@ fn digest(request: &RunRequest, result: &RunResult) -> Option<String> {
         output.stdout_bytes + output.stderr_bytes,
     );
     if let Some(found) = &output.diagnostics {
+        let passed = found
+            .passed
+            .map_or_else(String::new, |passed| format!(", {passed} passed"));
         line.push_str(&format!(
-            "; {}: {} errors, {} warnings",
+            "; {}: {} errors{passed}, {} warnings",
             found.tool, found.errors, found.warnings
         ));
     }

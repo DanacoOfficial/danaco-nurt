@@ -6,7 +6,7 @@
 // Responsibility:   Process core, timers, console and event hooks that the host installs before the first script.
 // Dependencies:     host object and internalBinding of the host
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // The host evaluates this file as a function expression and calls it with
@@ -24,17 +24,20 @@
   const global = globalThis;
 
   const ObjectDefineProperty = Object.defineProperty;
+  // Defines the hidden writable property of the target.
   const hide = (target, name, value) => {
     ObjectDefineProperty(target, name, { value, writable: true, configurable: true, enumerable: false });
     return value;
   };
 
+  // Builds the error of the type with the code and the message.
   function makeError(Type, code, message) {
     const error = new Type(message);
     ObjectDefineProperty(error, 'code', { value: code, writable: true, configurable: true, enumerable: true });
     return error;
   }
 
+  // Describes the received value for the error message.
   function describeReceived(value) {
     if (value === undefined || value === null) return String(value);
     if (typeof value === 'function') return `function ${value.name}`;
@@ -47,6 +50,7 @@
     return `type ${typeof value} (${shown})`;
   }
 
+  // Builds the error for the argument of the invalid type.
   function invalidArgType(name, expected, value) {
     return makeError(TypeError, 'ERR_INVALID_ARG_TYPE',
       `The "${name}" argument must be ${expected}. Received ${describeReceived(value)}`);
@@ -74,6 +78,7 @@
     return Array.isArray(sites) && sites.length > 0 ? Object.getPrototypeOf(sites[0]) : null;
   }
 
+  // Returns the location of the call site as text.
   function callSiteLocation(site) {
     if (site.isNative()) return 'native';
     let location = site.getFileName() || '<anonymous>';
@@ -87,6 +92,7 @@
   }
 
   const callSiteMethods = {
+    // Formats the call site as a line of the stack trace.
     toString() {
       const location = callSiteLocation(this);
       const name = this.getFunctionName();
@@ -118,6 +124,7 @@
 
   const ErrorPrototypeToString = Error.prototype.toString;
 
+  // Prepares the stack trace of the error.
   function prepareStackTrace(error, trace) {
     let head;
     try {
@@ -136,6 +143,7 @@
 
   // ------------------------------------------------------------------ inspect
 
+  // Quotes the text with the suitable quotation marks.
   function quote(text) {
     const single = text.includes("'");
     const double = text.includes('"');
@@ -159,11 +167,13 @@
 
   const identifier = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
+  // Formats the key of the property.
   function formatKey(key) {
     if (typeof key === 'symbol') return `[${key.toString()}]`;
     return identifier.test(key) ? key : quote(key);
   }
 
+  // Reduces the output of the object to a single string when it fits.
   function reduceToSingleString(output, base, braces, compact, indentation) {
     const start = output.length + indentation + braces[0].length + base.length + 10;
     const total = output.reduce((sum, part) => sum + part.length + 2, start);
@@ -175,11 +185,13 @@
     return `${base ? `${base} ` : ''}${braces[0]}${pad}${output.join(`,${pad}`)}\n${' '.repeat(indentation)}${braces[1]}`;
   }
 
+  // Returns the text representation of the value.
   function inspect(value, options) {
     const settings = Object.assign({ depth: 2, compact: 3 }, options);
     return formatValue(value, settings, 0, []);
   }
 
+  // Formats the primitive value.
   function formatPrimitive(value) {
     switch (typeof value) {
       case 'string': return quote(value);
@@ -191,6 +203,7 @@
     }
   }
 
+  // Formats the value with the settings.
   function formatValue(value, settings, depth, seen) {
     if (value === null) return 'null';
     const primitive = formatPrimitive(value);
@@ -263,6 +276,7 @@
     }
   }
 
+  // Formats the body of the object.
   function formatObjectBody(value, settings, depth, seen, base, braces, keys) {
     if (depth > settings.depth) return `[${(value.constructor && value.constructor.name) || 'Object'}]`;
     seen.push(value);
@@ -283,6 +297,7 @@
     }
   }
 
+  // Formats the arguments with the format string.
   function format(...args) {
     let index = 0;
     let result = '';
@@ -338,6 +353,7 @@
     return result;
   }
 
+  // Formats the number and keeps the negative zero.
   function formatNumber(number) {
     return Object.is(number, -0) ? '-0' : String(number);
   }
@@ -352,6 +368,7 @@
   let channelFd;
   let channelMode;
 
+  // Returns the list of the listeners of the event and creates it when requested.
   function listenersOf(emitter, name, create) {
     let events = eventStore.get(emitter);
     if (events === undefined) {
@@ -367,6 +384,7 @@
     return list;
   }
 
+  // Adds the listener of the event.
   function addListener(emitter, name, listener, once, prepend) {
     if (typeof listener !== 'function') throw invalidArgType('listener', 'of type function', listener);
     if (channelPending && emitter === process && (name === 'message' || name === 'disconnect')) openIpcChannel();
@@ -380,6 +398,7 @@
     return emitter;
   }
 
+  // Removes the listener of the event.
   function removeListener(emitter, name, listener) {
     const list = listenersOf(emitter, name, false);
     if (list === undefined) return emitter;
@@ -404,6 +423,7 @@
     prependOnceListener(name, listener) { return addListener(this, name, listener, true, true); },
     off(name, listener) { return removeListener(this, name, listener); },
     removeListener(name, listener) { return removeListener(this, name, listener); },
+    // Removes all listeners of the event or of every event.
     removeAllListeners(name) {
       const events = eventStore.get(this);
       if (events === undefined) return this;
@@ -414,6 +434,7 @@
       }
       return this;
     },
+    // Calls the listeners of the event with the arguments.
     emit(name, ...args) {
       const list = listenersOf(this, name, false);
       if (list === undefined || list.length === 0) {
@@ -430,15 +451,18 @@
       }
       return true;
     },
+    // Returns the number of the listeners of the event.
     listenerCount(name) {
       const list = listenersOf(this, name, false);
       return list === undefined ? 0 : list.length;
     },
+    // Returns the listeners of the event.
     listeners(name) {
       const list = listenersOf(this, name, false);
       return list === undefined ? [] : list.map((entry) => entry.listener);
     },
     rawListeners(name) { return emitterMethods.listeners.call(this, name); },
+    // Returns the names of the events that have listeners.
     eventNames() {
       const events = eventStore.get(this);
       return events === undefined ? [] : Array.from(events.keys());
@@ -454,12 +478,14 @@
   )));
   ObjectDefineProperty(process, Symbol.toStringTag, { value: 'process', configurable: true });
 
+  // Starts watching the signal when the first listener is added.
   function signalAdded(name) {
     if (!/^SIG[A-Z0-9]+$/.test(name) || signalWatchers.has(name)) return;
     const id = host.signalWatch(name);
     if (id !== undefined) signalWatchers.set(name, id);
   }
 
+  // Stops watching the signal when the last listener is removed.
   function signalRemoved(name) {
     const id = signalWatchers.get(name);
     if (id === undefined) return;
@@ -470,10 +496,12 @@
   host.onSignal = (name) => { process.emit(name, name, host.signals[name]); };
 
   let storedExitCode;
+  // Defines the exit code property of the process.
   ObjectDefineProperty(process, 'exitCode', {
     enumerable: true,
     configurable: false,
     get() { return storedExitCode; },
+    // Validates and stores the exit code.
     set(code) {
       if (code !== undefined && code !== null) {
         if (typeof code === 'string' && /^-?\d+$/.test(code)) {
@@ -501,6 +529,7 @@
 
   const hrValues = pm.hrtimeBuffer;
   const hrBigint = new BigUint64Array(hrValues.buffer, 0, 1);
+  // Returns the high resolution time of the process.
   process.hrtime = function hrtime(previous) {
     pm.hrtime();
     let seconds = hrValues[0] * 0x100000000 + hrValues[1];
@@ -517,15 +546,18 @@
     }
     return [seconds, nanoseconds];
   };
+  // Returns the high resolution time as a bigint.
   process.hrtime.bigint = function bigint() {
     pm.hrtimeBigInt();
     return hrBigint[0];
   };
   process.cwd = pm.cwd;
+  // Changes the working directory of the process.
   process.chdir = function chdir(directory) {
     if (typeof directory !== 'string') throw invalidArgType('directory', 'of type string', directory);
     pm.chdir(directory);
   };
+  // Reads or sets the file creation mask.
   process.umask = function umask(mask) {
     if (typeof mask === 'string') {
       if (!/^[0-7]+$/.test(mask)) {
@@ -548,18 +580,21 @@
     enumerable: true,
     configurable: true,
   });
+  // Returns the memory usage of the process.
   process.memoryUsage = function memoryUsage() {
     const values = new Float64Array(5);
     pm.memoryUsage(values);
     return { rss: values[0], heapTotal: values[1], heapUsed: values[2], external: values[3], arrayBuffers: values[4] };
   };
   process.memoryUsage.rss = pm.rss;
+  // Returns the processor usage of the process.
   process.cpuUsage = function cpuUsage(previous) {
     const values = new Float64Array(2);
     pm.cpuUsage(values);
     if (previous === undefined) return { user: values[0], system: values[1] };
     return { user: values[0] - previous.user, system: values[1] - previous.system };
   };
+  // Returns the resource usage of the process.
   process.resourceUsage = function resourceUsage() {
     const v = new Float64Array(16);
     pm.resourceUsage(v);
@@ -570,6 +605,7 @@
       involuntaryContextSwitches: v[15],
     };
   };
+  // Sends the signal to the process.
   process.kill = function kill(pid, signal) {
     if (pid !== (pid | 0)) throw invalidArgType('pid', 'of type number', pid);
     let number;
@@ -589,6 +625,7 @@
   };
   process.abort = pm.abort;
   process.loadEnvFile = pm.loadEnvFile;
+  // Exits the process with the code.
   process.exit = function exit(code) {
     if (code !== undefined) process.exitCode = code;
     if (!process._exiting) {
@@ -597,6 +634,7 @@
     }
     process.reallyExit(process.exitCode || 0);
   };
+  // Emits the warning of the process.
   process.emitWarning = function emitWarning(warning, type, code) {
     let name = 'Warning';
     if (typeof type === 'object' && type !== null) { code = type.code; type = type.type; }
@@ -630,6 +668,7 @@
     const { Buffer } = require('buffer');
     const stream = new Writable({
       decodeStrings: false,
+      // Writes the chunk to the file descriptor.
       write(chunk, encoding, callback) {
         let text;
         if (typeof chunk !== 'string') {
@@ -648,6 +687,7 @@
     stream._type = 'fs';
     stream._isStdio = true;
     stream.destroySoon = stream.destroy;
+    // Destroys the stream and passes the error to the callback.
     stream._destroy = function destroy(error, callback) {
       callback(error);
       this._undestroy();
@@ -750,6 +790,7 @@
   // `disconnect` listener of `process`.
   const channelMembers = ['send', 'channel', 'connected', 'disconnect'];
 
+  // Opens the channel of the inter-process communication.
   function openIpcChannel() {
     if (!channelPending) return;
     channelPending = false;
@@ -783,6 +824,7 @@
   const counts = new Map();
   const clocks = new Map();
 
+  // Writes the text of the console to the file descriptor with the group indentation.
   function writeLine(fd, text) {
     if (groupIndent !== '') text = text.split('\n').map((line) => groupIndent + line).join('\n');
     host.write(fd, `${text}\n`);
@@ -794,6 +836,7 @@
     debug(...args) { writeLine(1, format(...args)); },
     error(...args) { writeLine(2, format(...args)); },
     warn(...args) { writeLine(2, format(...args)); },
+    // Prints the message with the stack trace.
     trace(...args) {
       const holder = {};
       if (Error.captureStackTrace) Error.captureStackTrace(holder);
@@ -801,6 +844,7 @@
       writeLine(2, `Trace${args.length ? `: ${format(...args)}` : ''}\n${String(holder.stack).split('\n').slice(1).join('\n')}`);
     },
     dir(value, options) { writeLine(1, inspect(value, options)); },
+    // Prints the failure message when the condition is false.
     assert(condition, ...args) {
       if (!condition) {
         args[0] = `Assertion failed${args.length === 0 ? '' : `: ${args[0]}`}`;
@@ -809,6 +853,7 @@
     },
     group(...args) { if (args.length > 0) console.log(...args); groupIndent += '  '; },
     groupEnd() { groupIndent = groupIndent.slice(0, Math.max(0, groupIndent.length - 2)); },
+    // Counts the calls with the label.
     count(label = 'default') {
       const next = (counts.get(label) || 0) + 1;
       counts.set(label, next);
@@ -816,6 +861,7 @@
     },
     countReset(label = 'default') { counts.delete(label); },
     time(label = 'default') { clocks.set(label, process.hrtime.bigint()); },
+    // Stops the timer of the label and prints the elapsed time.
     timeEnd(label = 'default') {
       const started = clocks.get(label);
       if (started === undefined) return;
@@ -824,6 +870,7 @@
     },
   };
   console.groupCollapsed = console.group;
+  // Prints the elapsed time of the timer of the label.
   console.timeLog = function timeLog(label = 'default') {
     const started = clocks.get(label);
     if (started !== undefined) writeLine(1, `${label}: ${(Number(process.hrtime.bigint() - started) / 1e6).toFixed(3)}ms`);
@@ -852,6 +899,7 @@
   // reference of the check handle follows the immediates of both sides.
   const library = { processTimers: null, processImmediate: null, expiry: 0, refed: false };
 
+  // Returns the next expiry of the timers.
   function nextExpiry() {
     let expiry = timerList.length > 0 ? timerList[0]._expiry : 0;
     if (library.expiry > 0 && (expiry === 0 || library.expiry < expiry)) expiry = library.expiry;
@@ -859,21 +907,26 @@
   }
 
   const libraryTimers = {
+    // Registers the callbacks of the timers.
     setupTimers(immediateCallback, timersCallback) {
       library.processImmediate = immediateCallback;
       library.processTimers = timersCallback;
     },
+    // Schedules the timer for the duration.
     scheduleTimer(duration) {
       library.expiry = timersBinding.getLibuvNow() + Math.max(duration, 1);
       reschedule();
     },
+    // Sets whether the timer keeps the loop alive.
     toggleTimerRef(value) {
       library.refed = Boolean(value);
       reschedule();
     },
+    // Sets whether the immediate keeps the loop alive.
     toggleImmediateRef(value) {
       timersBinding.toggleImmediateRef(value);
     },
+    // Returns the current time of the loop.
     getLibuvNow() {
       return timersBinding.getLibuvNow();
     },
@@ -881,10 +934,12 @@
     timeoutInfo: timersBinding.timeoutInfo,
   };
 
+  // Compares two timers by their expiry.
   function compareTimers(left, right) {
     return left._expiry !== right._expiry ? left._expiry - right._expiry : left._sequence - right._sequence;
   }
 
+  // Inserts the timer into the list of timers.
   function insertTimer(timer) {
     timer._idleStart = timersBinding.getLibuvNow();
     timer._expiry = timer._idleStart + timer._idleTimeout;
@@ -901,6 +956,7 @@
     reschedule();
   }
 
+  // Removes the timer from the list of timers.
   function removeTimer(timer) {
     if (!timer._active) return;
     const index = timerList.indexOf(timer);
@@ -910,6 +966,7 @@
     reschedule();
   }
 
+  // Reschedules the native timer for the next expiry.
   function reschedule() {
     const expiry = nextExpiry();
     if (expiry === 0) {
@@ -924,6 +981,7 @@
     timersBinding.toggleTimerRef(refedTimers > 0 || library.refed);
   }
 
+  // Runs the timers that have expired.
   function processTimers(now) {
     scheduledExpiry = -1;
     let ranAny = false;
@@ -961,6 +1019,7 @@
   }
 
   class Timeout {
+    // Creates the timer.
     constructor(callback, after, args, repeat) {
       after *= 1;
       if (!(after >= 1 && after <= TIMEOUT_MAX)) {
@@ -981,6 +1040,7 @@
       insertTimer(this);
     }
 
+    // Makes the timer keep the loop alive.
     ref() {
       if (!this._refed) {
         this._refed = true;
@@ -989,6 +1049,7 @@
       return this;
     }
 
+    // Lets the loop end while the timer is pending.
     unref() {
       if (this._refed) {
         this._refed = false;
@@ -999,6 +1060,7 @@
 
     hasRef() { return this._refed; }
 
+    // Restarts the timer.
     refresh() {
       if (!this._destroyed) {
         removeTimer(this);
@@ -1007,6 +1069,7 @@
       return this;
     }
 
+    // Cancels the timer.
     close() {
       clearTimeout(this);
       return this;
@@ -1018,20 +1081,24 @@
     }
   }
 
+  // Checks that the callback is a function.
   function requireCallback(callback) {
     if (typeof callback !== 'function') throw invalidArgType('callback', 'of type function', callback);
   }
 
+  // Schedules the callback after the delay.
   function setTimeout(callback, after, ...args) {
     requireCallback(callback);
     return new Timeout(callback, after, args, false);
   }
 
+  // Schedules the callback to repeat at the interval.
   function setInterval(callback, repeat, ...args) {
     requireCallback(callback);
     return new Timeout(callback, repeat, args, true);
   }
 
+  // Cancels the timer.
   function clearTimeout(timer) {
     if (timer && timer._onTimeout !== undefined) {
       timer._destroyed = true;
@@ -1044,6 +1111,7 @@
   }
 
   class Immediate {
+    // Creates the immediate with the callback and the arguments.
     constructor(callback, args) {
       this._onImmediate = callback;
       this._argv = args;
@@ -1055,6 +1123,7 @@
       immediateQueue.push(this);
     }
 
+    // Makes the immediate keep the loop alive.
     ref() {
       if (!this._refed) {
         this._refed = true;
@@ -1063,6 +1132,7 @@
       return this;
     }
 
+    // Lets the loop end while the immediate is pending.
     unref() {
       if (this._refed) {
         this._refed = false;
@@ -1074,11 +1144,13 @@
     hasRef() { return this._refed; }
   }
 
+  // Schedules the callback to run after the current phase.
   function setImmediate(callback, ...args) {
     requireCallback(callback);
     return new Immediate(callback, args);
   }
 
+  // Cancels the immediate.
   function clearImmediate(immediate) {
     if (!immediate || immediate._destroyed || !(immediate instanceof Immediate)) return;
     immediate._destroyed = true;
@@ -1086,6 +1158,7 @@
     if (immediate._refed && --immediateInfo[1] === 0) timersBinding.toggleImmediateRef(false);
   }
 
+  // Runs the queued immediates.
   function processImmediate() {
     const queue = immediateQueue;
     immediateQueue = [];
@@ -1115,6 +1188,7 @@
 
   timersBinding.setupTimers(processImmediate, processTimers);
 
+  // Queues the callback as a microtask.
   function queueMicrotask(callback) {
     requireCallback(callback);
     host.queueMicrotask(callback);
@@ -1172,10 +1246,12 @@
     ], false],
   ];
 
+  // Defines the global property with the value.
   function defineGlobal(name, value, enumerable) {
     ObjectDefineProperty(global, name, { value, writable: true, enumerable, configurable: true });
   }
 
+  // Returns the value of the global from the library.
   function libraryValue(requireBuiltin, id, name) {
     const exports = requireBuiltin(id);
     if (id === 'internal/url' && name === 'URL') exports.installObjectURLMethods();
@@ -1184,12 +1260,14 @@
 
   for (const [id, names, enumerable] of libraryGlobals) {
     for (const name of names) {
+      // Defines the global that loads its value from the library on first access.
       ObjectDefineProperty(global, name, {
         get() {
           const value = libraryValue(host.startLibrary(), id, name);
           defineGlobal(name, value, enumerable);
           return value;
         },
+        // Replaces the lazy global with the assigned value.
         set(value) {
           defineGlobal(name, value, enumerable);
         },
@@ -1208,6 +1286,7 @@
       internalBinding('messaging').exposeLazyDOMExceptionProperty(global);
       return global.DOMException;
     },
+    // Replaces the lazy global DOMException with the assigned value.
     set(value) {
       defineGlobal('DOMException', value, false);
     },
@@ -1225,6 +1304,7 @@
     const NativeWeakRef = global.WeakRef;
     const kept = [];
     class WeakRef extends NativeWeakRef {
+      // Creates the weak reference and keeps the target alive until the end of the turn.
       constructor(target) {
         super(target);
         if (kept.push(target) === 1) {
@@ -1232,6 +1312,7 @@
         }
       }
 
+      // Returns the target and keeps it alive until the end of the turn.
       deref() {
         const target = super.deref();
         if (target !== undefined && kept.push(target) === 1) {
@@ -1252,6 +1333,7 @@
       defineGlobal('WebAssembly', value, false);
       return value;
     },
+    // Replaces the global WebAssembly with the assigned value.
     set(value) {
       defineGlobal('WebAssembly', value, false);
     },
@@ -1268,12 +1350,14 @@
   const optionValues = internalBinding('options').getCLIOptionsValues();
   if (optionValues['--experimental-webstorage']) {
     const webstorage = () => host.startLibrary()('internal/webstorage');
+    // Defines the global Storage that loads on first access.
     ObjectDefineProperty(global, 'Storage', {
       get() {
         const value = webstorage().Storage;
         defineGlobal('Storage', value, false);
         return value;
       },
+      // Replaces the global Storage with the assigned value.
       set(value) {
         defineGlobal('Storage', value, false);
       },
@@ -1282,10 +1366,12 @@
     });
     let localStorageValue;
     let localStorageReplaced = false;
+    // Defines the global localStorage that loads on first access.
     ObjectDefineProperty(global, 'localStorage', {
       get() {
         return localStorageReplaced ? localStorageValue : webstorage().localStorage;
       },
+      // Replaces the global localStorage with the assigned value.
       set(value) {
         localStorageReplaced = true;
         localStorageValue = value;
@@ -1293,12 +1379,14 @@
       enumerable: optionValues['--localstorage-file'] !== '',
       configurable: true,
     });
+    // Defines the global sessionStorage that loads on first access.
     ObjectDefineProperty(global, 'sessionStorage', {
       get() {
         const value = webstorage().sessionStorage;
         defineGlobal('sessionStorage', value, true);
         return value;
       },
+      // Replaces the global sessionStorage with the assigned value.
       set(value) {
         defineGlobal('sessionStorage', value, true);
       },
@@ -1309,10 +1397,12 @@
 
   // ------------------------------------------------------------------ hooks
 
+  // Returns whether the value is an error.
   function isError(value) {
     return value instanceof Error;
   }
 
+  // Formats the error for printing.
   function formatError(error) {
     if (isError(error)) {
       const stack = typeof error.stack === 'string' && error.stack.length > 0
@@ -1326,6 +1416,7 @@
 
   let listenerFailure;
 
+  // Handles the fatal error of the process.
   function fatal(error, origin) {
     if (process.listenerCount('uncaughtException') > 0) {
       try {
@@ -1348,6 +1439,7 @@
     return typeof process.exitCode === 'number' ? process.exitCode : 1;
   }
 
+  // Builds the error for the unhandled rejection.
   function makeUnhandledRejection(reason) {
     const error = new Error('This error originated either by throwing inside of an async function without a catch ' +
       'block, or by rejecting a promise which was not handled with .catch(). The promise rejected with the reason ' +
@@ -1357,6 +1449,7 @@
     return error;
   }
 
+  // Handles the rejected promise according to the mode.
   function processRejection(reason, promise, mode) {
     switch (mode) {
       case 'none':
@@ -1380,6 +1473,7 @@
 
   return {
     beforeExit() { process.emit('beforeExit', process.exitCode || 0); },
+    // Runs the exit handlers of the process.
     exit() {
       if (!process._exiting) {
         process._exiting = true;

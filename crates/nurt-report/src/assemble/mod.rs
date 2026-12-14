@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of effect reports.
 // Dependencies:     builder, bulk, context, input, nurt_contracts, summary
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of effect reports.
@@ -16,7 +16,7 @@
 //! operations, notable effects and irreversibility reasons.
 //!
 //! [`ReportBuilder`] takes the changes of an operation as [`TargetChange`]
-//! values, the entries emitted by commands and the journal, and the
+//! values, the entries emitted by commands and the log, and the
 //! configuration held by a [`ReportContext`]. It derives the summary, the
 //! bulk summary and the notable effects, and returns a [`Report`] that
 //! satisfies the rules of the format.

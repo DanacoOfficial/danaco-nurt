@@ -6,7 +6,7 @@
 // Responsibility:   `disks.partition` and `disks.format`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `disks.partition` and `disks.format`.
@@ -34,6 +34,7 @@ use super::{Plan, StateChange, args};
 /// Start of the first partition when `start` is not given.
 const DEFAULT_START: u64 = 1024 * 1024;
 
+/// Plans the administration of a disk.
 pub(crate) fn plan(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
     let device = args::required(args, "device")?;
     check_device(sys.os(), &device)?;
@@ -44,6 +45,7 @@ pub(crate) fn plan(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
     }
 }
 
+/// Checks that the device is a valid device name of the system.
 fn check_device(os: Os, device: &str) -> Result<()> {
     let good = match os {
         Os::Windows => {
@@ -63,6 +65,7 @@ fn check_device(os: Os, device: &str) -> Result<()> {
     }
 }
 
+/// Reads the size argument with the name.
 fn size_arg(args: &BoundArgs, name: &str) -> Result<Option<u64>> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(None),
@@ -85,6 +88,7 @@ pub(crate) fn partition_path(device: &str, number: u32) -> String {
     }
 }
 
+/// Plans the action on a partition.
 fn partition(sys: &dyn Sys, args: &BoundArgs, device: &str) -> Result<Plan> {
     let action = args::required(args, "action")?;
     let number = args::number(args, "number", 1_000_000)?.and_then(|n| u32::try_from(n).ok());
@@ -158,6 +162,7 @@ fn partition(sys: &dyn Sys, args: &BoundArgs, device: &str) -> Result<Plan> {
     })
 }
 
+/// Returns the calls of a partition action on Linux.
 fn linux_partition(
     sys: &dyn Sys,
     device: &str,
@@ -233,6 +238,7 @@ pub(crate) fn parse_parted_start(output: &str, number: u32) -> Option<u64> {
     })
 }
 
+/// Returns the calls of a partition action on macOS.
 fn macos_partition(
     device: &str,
     action: &str,
@@ -274,6 +280,7 @@ fn macos_partition(
     Ok(call)
 }
 
+/// Returns the calls of a partition action on Windows.
 fn windows_partition(
     device: &str,
     action: &str,
@@ -313,6 +320,7 @@ fn windows_partition(
     Ok(Call::new("diskpart", Vec::<String>::new()).with_stdin(script))
 }
 
+/// Plans the formatting of the device.
 fn format(sys: &dyn Sys, args: &BoundArgs, device: &str) -> Result<Plan> {
     let fs = args::required(args, "fs")?;
     let label = args::text(args, "label")?;
@@ -359,6 +367,7 @@ fn format(sys: &dyn Sys, args: &BoundArgs, device: &str) -> Result<Plan> {
     })
 }
 
+/// Returns the call that formats the device on Linux.
 fn linux_format(device: &str, fs: &str, label: Option<&str>) -> Result<Call> {
     let (program, force, label_flag): (&str, &[&str], &str) = match fs {
         "ext4" => ("mkfs.ext4", &["-F"], "-L"),
@@ -382,6 +391,7 @@ fn linux_format(device: &str, fs: &str, label: Option<&str>) -> Result<Call> {
     Ok(call)
 }
 
+/// Returns the call that formats the device on macOS.
 fn macos_format(device: &str, fs: &str, label: Option<&str>) -> Result<Call> {
     let kind = match fs {
         "vfat" => "FAT32",
@@ -399,6 +409,7 @@ fn macos_format(device: &str, fs: &str, label: Option<&str>) -> Result<Call> {
     ))
 }
 
+/// Returns the call that formats the device on Windows.
 fn windows_format(device: &str, fs: &str, label: Option<&str>) -> Result<Call> {
     let letter = device.trim_end_matches(':');
     if device.len() != 2
@@ -436,6 +447,7 @@ fn windows_format(device: &str, fs: &str, label: Option<&str>) -> Result<Call> {
     Ok(call)
 }
 
+/// Builds the error of a path that is in use by a mount.
 fn in_use(path: &str, mount: &str) -> Error {
     Error::new(
         ErrorCode::InUse,
@@ -469,16 +481,19 @@ pub(crate) struct Layout {
 }
 
 impl Layout {
+    /// Returns the partition with the path.
     fn find(&self, path: &str) -> Option<&Part> {
         self.parts.iter().find(|part| part.path == path)
     }
 
+    /// Returns the device and the mount point of the first mounted partition.
     fn mounted(&self) -> Option<(String, String)> {
         self.parts
             .iter()
             .find_map(|part| Some((part.path.clone(), part.mountpoint.clone()?)))
     }
 
+    /// Returns the total of the used bytes of the partitions.
     fn used(&self) -> u64 {
         self.parts.iter().map(|part| part.used).sum()
     }
@@ -526,6 +541,7 @@ impl Layout {
     }
 }
 
+/// Reads the layout of the device.
 fn read_layout(sys: &dyn Sys, device: &str) -> Result<Layout> {
     let output = sys.run(&Call::new(
         "lsblk",
@@ -560,6 +576,7 @@ pub(crate) fn parse_lsblk(text: &str) -> Result<Layout> {
     Ok(Layout { parts })
 }
 
+/// Collects the partitions of the devices.
 fn collect(devices: Option<&Json>, parts: &mut Vec<Part>) {
     let Some(devices) = devices.and_then(Json::as_array) else {
         return;

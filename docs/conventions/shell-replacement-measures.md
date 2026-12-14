@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the measures M1 to M3 of the replacement of bash and PowerShell. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-04 -->
+<!-- Version:          0.1.10, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Shell replacement measures
@@ -42,6 +42,10 @@ cargo run -p nurt-bench --bin shell-replacement -- \
 
 The measure calls `nurt` as a separate program, so the same program measures any release: the baseline of the release 0.1.5 is the report of `shell-replacement` run with the executable of the release 0.1.5, and the report of a later release is the report of the same program run with the executable of that release. The measure starts about one process of `nurt` for each command and script of the corpus; `--jobs` limits the load of the machine.
 
+## Condition of the release
+
+No measure may be worse than in the previous release. The reports of `shell-replacement` (`--json`) and the runs of the benchmark of long sessions (`bench/sessions/session_bench.py run`) of a release are kept in `bench/measures/` as `NAME-<version>.json`, for example `shell-replacement-0.1.10.json` and `session-change-and-release-nurt-0.1.10.json`. `tools/release/measures_gate.py --directory bench/measures --previous 0.1.9 --current 0.1.10` pairs every file of the previous release with the file of the same name of the release and compares: the share of the commands that run without a shell (M1), the calls and the characters of Nurt in the reference tasks and their share of bash (M2), the share of the scripts translated in whole (M3), and the calls, the characters, the errors and the repeats of every run of a session. A measure that is worse, and a file of the previous release without a file of the release, fails the gate; the preflight of the release (`tools/release/release.sh`) runs it when `bench/measures/` holds a file of the release. The release 0.1.10 holds no reports, because its benchmarks were not run.
+
 ## Corpus
 
 | Directory | Content |
@@ -73,7 +77,7 @@ A statement of a script or command is classified from its item in the report of 
 | `run` | Translated and runs a program with `run` and no shell. Running a script file of the project (`run ["bash", "tools/x.sh"]`) is a `run`; it is measured by M3. |
 | `needs_base` | Depends on the current directory (`E_PATH_RELATIVE`, a lone `cd`, a program without `cwd`). The call parameter `base` supplies the directory. |
 | `requires_shell` | A shell construct without translation (loop, condition, function, block, `eval`, `source`, parameters, flow control, `||`, here-document), or a translation that runs a shell: `run ["bash", "-c", ...]`, `run ["sh", "-c", ...]`, `run ["pwsh", "-Command", ...]`, `run ["cmd", "/C", ...]` or the parameter `shell:`. |
-| `rejected` | Refused: an unknown flag, program or operand, or an unsupported form. A command of `cmd` is rejected because no translator exists. |
+| `rejected` | Refused: an unknown flag, program or operand, or an unsupported form. A command of `cmd` is translated with `nurt migrate --language cmd`, as a command of bash is with `--language bash`; one without a rule is rejected. |
 
 A command passes when its class is `native`, `run` or `needs_base`. A single-line bash command is translated as `cd /home/user/work && COMMAND`, which stands for the working directory of the tool of an agent; every other command is translated as it is. The directory applies to the first statement of the line, because `nurt migrate` applies `cd` only to the command after it in the same line; a later statement of the line, or a statement of a multi-line command, that needs a directory is `needs_base`.
 

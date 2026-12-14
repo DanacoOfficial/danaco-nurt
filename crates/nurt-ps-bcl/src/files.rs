@@ -6,14 +6,14 @@
 // Responsibility:   System.IO.File, Directory, FileInfo, DirectoryInfo and DriveInfo.
 // Dependencies:     nurt-ps-runtime, sysinfo
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system types.
 //!
 //! Reads go directly to `std::fs`. Changes go through
 //! [`CallContext::system`] as programs of the Nurt command language, so the
-//! operation journal can undo them; without a gateway they use `std::fs`.
+//! operation log can undo them; without a gateway they use `std::fs`.
 //! Relative paths are resolved against `[Environment]::CurrentDirectory`
 //! ([`CallContext::process_directory`]), as .NET does.
 //!
@@ -58,6 +58,7 @@ pub(crate) fn read_file_bytes(path: &Path) -> Result<Vec<u8>, RuntimeError> {
     fs::read(path).map_err(|e| io_error(&e, &shown, false))
 }
 
+/// Runs the program through the gateway and returns whether it succeeded.
 fn gateway_run(cx: &mut dyn CallContext, program: &str) -> Result<bool, RuntimeError> {
     match cx.system() {
         Some(gateway) => {
@@ -73,6 +74,7 @@ fn gateway_run(cx: &mut dyn CallContext, program: &str) -> Result<bool, RuntimeE
     }
 }
 
+/// Checks that the parent directory of the path exists.
 fn require_parent(path: &Path) -> Result<(), RuntimeError> {
     match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() && !parent.is_dir() => {
@@ -127,6 +129,7 @@ pub(crate) fn write_file(
     result.map_err(|e| io_error(&e, &shown, false))
 }
 
+/// Copies the entry to the destination.
 fn copy_entry(
     cx: &mut dyn CallContext,
     from: &Path,
@@ -151,6 +154,7 @@ fn copy_entry(
         .map_err(|e| io_error(&e, &t, false))
 }
 
+/// Moves the entry to the destination.
 fn move_entry(
     cx: &mut dyn CallContext,
     from: &Path,
@@ -183,6 +187,7 @@ fn move_entry(
     fs::remove_file(from).map_err(|e| io_error(&e, &f, false))
 }
 
+/// Removes the entry at the path.
 fn remove_entry(cx: &mut dyn CallContext, path: &Path) -> Result<(), RuntimeError> {
     let shown = path.to_string_lossy().into_owned();
     let program = format!("remove {} on_missing: skip", nurt_string(&shown));
@@ -200,6 +205,7 @@ fn remove_entry(cx: &mut dyn CallContext, path: &Path) -> Result<(), RuntimeErro
     result.map_err(|e| io_error(&e, &shown, false))
 }
 
+/// Creates the directory at the path.
 fn create_directory(cx: &mut dyn CallContext, path: &Path) -> Result<(), RuntimeError> {
     let shown = path.to_string_lossy().into_owned();
     if path.is_file() {
@@ -220,6 +226,7 @@ fn create_directory(cx: &mut dyn CallContext, path: &Path) -> Result<(), Runtime
     fs::create_dir_all(path).map_err(|e| io_error(&e, &shown, true))
 }
 
+/// Converts the system time into ticks.
 fn ticks_of(time: std::time::SystemTime) -> i64 {
     match time.duration_since(UNIX_EPOCH) {
         Ok(d) => {
@@ -241,6 +248,7 @@ enum Which {
     Accessed,
 }
 
+/// Returns the time of the path selected by the kind as a value.
 fn time_value(path: &Path, which: Which, utc: bool) -> Value {
     let ticks = fs::metadata(path)
         .ok()
@@ -261,6 +269,7 @@ fn time_value(path: &Path, which: Which, utc: bool) -> Value {
     }
 }
 
+/// Returns the attributes of the path as a number, or minus one when it is unavailable.
 fn attributes_of(path: &Path) -> i128 {
     let Ok(meta) = fs::metadata(path) else {
         return -1;
@@ -281,6 +290,7 @@ fn attributes_of(path: &Path) -> i128 {
     flags
 }
 
+/// Returns whether the name matches the glob pattern.
 fn glob_match(pattern: &[char], name: &[char], fold: bool) -> bool {
     let eq = |a: char, b: char| {
         if fold {
@@ -330,6 +340,7 @@ struct Entry {
     is_dir: bool,
 }
 
+/// Collects the entries below the root that match the pattern.
 fn collect(
     root: &Path,
     prefix: &str,
@@ -371,6 +382,7 @@ fn collect(
     Ok(())
 }
 
+/// Lists the entries of the path with the arguments of the call.
 fn list_entries(
     cx: &mut dyn CallContext,
     original: &str,
@@ -407,11 +419,13 @@ fn list_entries(
     Ok(out)
 }
 
+/// Returns the path to display for the relative path.
 fn display_path(rules: Rules, original: &str, relative: &str) -> String {
     let sep = rules.sep().to_string();
     combine2(rules, original, &relative.replace('/', &sep))
 }
 
+/// Returns the text of the path value for the parameter.
 fn path_text(cx: &mut dyn CallContext, value: &Value, param: &str) -> Result<String, RuntimeError> {
     if value.is_null() {
         return Err(arg_null(param));
@@ -425,6 +439,7 @@ fn path_text(cx: &mut dyn CallContext, value: &Value, param: &str) -> Result<Str
     Ok(text)
 }
 
+/// Returns the encoding given by the value, or the default encoding.
 fn encoding_or_default(
     cx: &mut dyn CallContext,
     value: Option<&Value>,
@@ -438,6 +453,7 @@ fn encoding_or_default(
     }
 }
 
+/// Splits the text into lines.
 fn split_lines(text: &str) -> Vec<String> {
     let mut lines = Vec::new();
     let mut current = String::new();
@@ -466,6 +482,7 @@ fn split_lines(text: &str) -> Vec<String> {
     lines
 }
 
+/// Encodes the text into bytes, optionally with the byte order mark.
 fn text_bytes(enc: &EncData, text: &str, include_bom: bool) -> Vec<u8> {
     let mut bytes = if include_bom {
         enc.preamble()
@@ -476,6 +493,7 @@ fn text_bytes(enc: &EncData, text: &str, include_bom: bool) -> Vec<u8> {
     bytes
 }
 
+/// Returns the lines of the value joined into text.
 fn lines_text(cx: &mut dyn CallContext, value: &Value) -> String {
     let nl = newline(cx);
     let items = value_list(cx, value);
@@ -487,6 +505,7 @@ fn lines_text(cx: &mut dyn CallContext, value: &Value) -> String {
     out
 }
 
+/// Builds the directory information value for the path.
 fn dir_info(path_text: &str) -> ValueResult {
     make(
         "System.IO.DirectoryInfo",
@@ -497,6 +516,7 @@ fn dir_info(path_text: &str) -> ValueResult {
     )
 }
 
+/// Builds the file information value for the path.
 fn file_info(path_text: &str) -> ValueResult {
     make(
         "System.IO.FileInfo",
@@ -511,6 +531,7 @@ fn file_info(path_text: &str) -> ValueResult {
 pub(crate) struct FileModule;
 
 impl Module for FileModule {
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -736,6 +757,7 @@ impl Module for FileModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -830,6 +852,7 @@ impl Module for FileModule {
 pub(crate) struct DirectoryModule;
 
 impl Module for DirectoryModule {
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -977,6 +1000,7 @@ impl Module for DirectoryModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1042,6 +1066,7 @@ pub(crate) struct InfoData {
     dir: bool,
 }
 
+/// Returns the rules and the path of the information object.
 fn info_paths(cx: &dyn CallContext, d: &InfoData) -> (Rules, PathBuf) {
     let rules = Rules::of(cx);
     let base = cx.process_directory().to_string_lossy().into_owned();
@@ -1059,6 +1084,7 @@ fn info_paths(cx: &dyn CallContext, d: &InfoData) -> (Rules, PathBuf) {
 pub(crate) struct InfoModule;
 
 impl Module for InfoModule {
+    /// Constructs the information object of the type from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [one] => {
@@ -1081,6 +1107,7 @@ impl Module for InfoModule {
         }
     }
 
+    /// Converts the value to the information object of the type.
     fn convert_from(&self, ty: &BclType, value: &Value, _cx: &mut dyn CallContext) -> MemberResult {
         match value {
             Value::String(text) => Ok(Some(if ty.entry.name == "System.IO.DirectoryInfo" {
@@ -1092,6 +1119,7 @@ impl Module for InfoModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(d) = obj.data::<InfoData>() else {
             return Ok(None);
@@ -1155,6 +1183,7 @@ impl Module for InfoModule {
         }))
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1314,12 +1343,14 @@ impl Module for InfoModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.data::<InfoData>()
             .map(|d| d.original.clone())
             .unwrap_or_default()
     }
 
+    /// Returns whether the object equals the other value.
     fn obj_equals(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> bool {
         match (obj.data::<InfoData>(), state_of::<InfoData>(other)) {
             (Some(a), Some(b)) => a.original == b.original && a.dir == b.dir,
@@ -1327,10 +1358,12 @@ impl Module for InfoModule {
         }
     }
 
+    /// Returns no static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         Vec::new()
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1408,6 +1441,7 @@ struct DriveData {
     removable: bool,
 }
 
+/// Returns the drive type number of the drive.
 fn drive_type(d: &DriveData) -> i128 {
     match d.format.to_lowercase().as_str() {
         "tmpfs" | "ramfs" => 6,
@@ -1419,6 +1453,7 @@ fn drive_type(d: &DriveData) -> i128 {
     }
 }
 
+/// Returns the data of all drives.
 fn all_drives() -> Vec<DriveData> {
     let mut drives = Vec::new();
     if let Ok(disks) = sysinfo::Disks::new_with_refreshed_list() {
@@ -1436,6 +1471,7 @@ fn all_drives() -> Vec<DriveData> {
     drives
 }
 
+/// Builds the drive information value.
 fn drive_value(d: DriveData) -> ValueResult {
     make("System.IO.DriveInfo", d)
 }
@@ -1444,6 +1480,7 @@ fn drive_value(d: DriveData) -> ValueResult {
 pub(crate) struct DriveModule;
 
 impl Module for DriveModule {
+    /// Constructs the drive information from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         let [name] = args else {
             return Err(crate::util::no_ctor("System.IO.DriveInfo"));
@@ -1470,6 +1507,7 @@ impl Module for DriveModule {
         }
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -1489,6 +1527,7 @@ impl Module for DriveModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(d) = obj.data::<DriveData>() else {
             return Ok(None);
@@ -1508,16 +1547,19 @@ impl Module for DriveModule {
         }))
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.data::<DriveData>()
             .map(|d| d.root.clone())
             .unwrap_or_default()
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(&[("GetDrives", "System.IO.DriveInfo[] GetDrives()")], true)
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[

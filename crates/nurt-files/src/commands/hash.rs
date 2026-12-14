@@ -6,13 +6,13 @@
 // Responsibility:   `hash`: digests of file contents.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `hash`: digests of file contents.
 //!
 //! The source form hashes the files given by `path` and returns one `entry`
-//! record per file. The stage form sets the `hash` field of the input
+//! record per file with the fields `path` and `hash`. The stage form sets the `hash` field of the input
 //! `entry` records and passes records of directories and other entries that
 //! are not regular files through unchanged. The digest has the form
 //! `<algorithm>:<hex>`, for example `sha256:ba78…`.
@@ -64,6 +64,7 @@ const FILES_PER_THREAD: usize = 4;
 pub(crate) struct Hash;
 
 impl StageImpl for Hash {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -72,12 +73,14 @@ impl StageImpl for Hash {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Hash {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -121,6 +124,19 @@ fn algorithm_param(args: &BoundArgs) -> Result<HashAlgorithm> {
     }
 }
 
+/// Returns the record of a hashed file with the fields `path` and `hash` only.
+fn path_and_digest(mut record: Record) -> Record {
+    let others: Vec<String> = record
+        .field_names()
+        .filter(|name| *name != PATH && *name != HASH_FIELD)
+        .map(str::to_owned)
+        .collect();
+    for name in others {
+        record.remove(&name);
+    }
+    record
+}
+
 /// One file to hash: a path of the source form or an input record.
 enum Job {
     Path(AbsPath),
@@ -136,6 +152,7 @@ struct Hashing<'a> {
 }
 
 impl Hashing<'_> {
+    /// Runs the job and returns its record.
     fn run(self, job: Job) -> Result<Record> {
         match job {
             Job::Path(path) => self.hash_path(&path),
@@ -158,7 +175,7 @@ impl Hashing<'_> {
         let digest = self.digest(path)?;
         let mut entry = entry_record(path, &meta);
         entry.hash = Some(digest.to_string());
-        Ok(entry.into())
+        Ok(path_and_digest(entry.into()))
     }
 
     /// The input record with its digest; records of entries that are not
@@ -172,6 +189,7 @@ impl Hashing<'_> {
         Ok(record.with(HASH_FIELD, Value::Text(digest.to_string())))
     }
 
+    /// Computes the digest of the file.
     fn digest(self, path: &AbsPath) -> Result<Digest> {
         let mut handle = self.fs.open_read(path)?;
         let mut hasher = Hasher::new(self.algorithm);
@@ -239,6 +257,7 @@ where
 {
     type Item = Result<Record>;
 
+    /// Returns the next record of the hashing stream.
     fn next(&mut self) -> Option<Self::Item> {
         if let Some(record) = self.ready.pop_front() {
             return Some(record);
@@ -261,6 +280,7 @@ where
     }
 }
 
+/// Hashes the jobs and returns the stream of records.
 fn hashed<'a, I>(jobs: I, hashing: Hashing<'a>) -> RecordStream<'a>
 where
     I: Iterator<Item = Result<Job>> + Send + 'a,
@@ -276,6 +296,7 @@ where
     .checked(ctx)
 }
 
+/// Builds the error of a missing path.
 fn missing_path_error() -> Error {
     Error::new(
         ErrorCode::MissingParam,
@@ -283,6 +304,7 @@ fn missing_path_error() -> Error {
     )
 }
 
+/// Builds the error of conflicting path arguments.
 fn path_conflict_error() -> Error {
     Error::new(
         ErrorCode::ParamConflict,
@@ -292,6 +314,7 @@ fn path_conflict_error() -> Error {
     )
 }
 
+/// Builds the error of a path that is not a file.
 fn not_a_file_error(path: &AbsPath, kind: FileKind) -> Error {
     let message = if kind == FileKind::Directory {
         format!("`{path}` is a directory: hash its files with `find` and `|> {COMMAND}`")
@@ -304,11 +327,13 @@ fn not_a_file_error(path: &AbsPath, kind: FileKind) -> Error {
         .with_detail("path", serde_json::Value::from(path.to_language_string()))
 }
 
+/// Builds the error of a file that cannot be read.
 fn read_error(path: &AbsPath, error: &io::Error) -> Error {
     Error::new(ErrorCode::Io, format!("reading `{path}` failed: {error}"))
         .with_detail("path", serde_json::Value::from(path.to_language_string()))
 }
 
+/// Builds the error of a hashing thread that failed.
 fn thread_error() -> Error {
     Error::new(
         ErrorCode::Internal,

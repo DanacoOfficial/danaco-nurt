@@ -6,7 +6,7 @@
 // Responsibility:   Status codes and the failure record of the calling thread.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Status codes and the failure record of the calling thread.
@@ -82,6 +82,7 @@ impl NurtStatus {
 }
 
 impl From<AbiStatus> for NurtStatus {
+    /// Converts the status of the ABI to the status of the library.
     fn from(status: AbiStatus) -> Self {
         match status {
             AbiStatus::Ok => Self::Ok,
@@ -105,6 +106,7 @@ pub(crate) struct CallError {
 }
 
 impl CallError {
+    /// Creates the failure with the status and the message.
     pub(crate) fn new(status: NurtStatus, message: impl Into<String>) -> Self {
         Self {
             status,
@@ -113,27 +115,33 @@ impl CallError {
         }
     }
 
+    /// Creates the failure of an invalid argument.
     pub(crate) fn arg(message: impl Into<String>) -> Self {
         Self::new(NurtStatus::Arg, message)
     }
 
+    /// Creates the failure of a violation of the ABI.
     pub(crate) fn abi(message: impl Into<String>) -> Self {
         Self::new(NurtStatus::Abi, message)
     }
 
+    /// Creates the internal failure.
     pub(crate) fn internal(message: impl Into<String>) -> Self {
         Self::new(NurtStatus::Internal, message)
     }
 
+    /// Adds the detail with the key and the value.
     pub(crate) fn with_detail(mut self, key: &str, value: impl Into<Value>) -> Self {
         self.detail.insert(key.to_owned(), value.into());
         self
     }
 
+    /// Returns the status of the failure.
     pub(crate) const fn status(&self) -> NurtStatus {
         self.status
     }
 
+    /// Encodes the failure of the function as JSON bytes.
     fn to_json(&self, function: &str) -> Vec<u8> {
         let mut detail = Map::new();
         detail.insert("function".to_owned(), Value::from(function));
@@ -168,6 +176,7 @@ mod tests {
     use super::{CallError, NurtStatus, last, record};
     use nurt_contracts::error::AbiStatus;
 
+    /// Covers the case: statuses match the contract.
     #[test]
     fn statuses_match_the_contract() {
         for (status, abi) in NurtStatus::ALL.iter().zip(AbiStatus::ALL) {
@@ -177,6 +186,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: record holds status code message and function.
     #[test]
     fn record_holds_status_code_message_and_function() {
         let error = CallError::arg("`program` must not be null").with_detail("argument", "program");

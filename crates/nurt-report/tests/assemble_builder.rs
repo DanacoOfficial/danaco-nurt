@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of reports: targets, summary, operation number, listing, notable effects and irreversibility.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of reports: targets, summary, operation number, listing,
@@ -130,7 +130,7 @@ fn preview_drops_the_operation_number_and_keeps_notable_effects() {
 
 #[test]
 fn a_recorded_operation_without_a_listed_target_keeps_its_number() {
-    // `git.reset` with `soft` moves a reference: the journal records an entry,
+    // `git.reset` with `soft` moves a reference: the log records an entry,
     // no file is listed, and `undo` needs the number.
     let ctx = ctx();
     let report = ReportBuilder::changing(&ctx, "git.reset", ReportStatus::Ok)
@@ -429,7 +429,7 @@ fn irreversible_is_present_only_for_irreversible_effects() {
 }
 
 #[test]
-fn operation_record_gives_number_and_journal_reasons() {
+fn operation_record_gives_number_and_log_reasons() {
     let ctx = ctx();
     let operation = Operation {
         id: 33,

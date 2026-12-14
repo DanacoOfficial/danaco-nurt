@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/node/src/framing.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { isObject, type JsonObject } from "./json.js";
@@ -138,6 +138,7 @@ export class MessageDecoder {
 /** Number of characters of an invalid line quoted in an error message. */
 const PREVIEW_LENGTH = 80;
 
+// Returns the shortened preview of the text.
 function preview(text: string): string {
   return text.length > PREVIEW_LENGTH ? `${text.slice(0, PREVIEW_LENGTH)}...` : text;
 }

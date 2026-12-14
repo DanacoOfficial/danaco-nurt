@@ -1,4 +1,4 @@
-OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18 · next: cursor c_5d2e
+OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18
   /srv/app/src/a.go    3 repl  1.1kib → 1.1kib    1a2b3c4d → 9f8e7d6c
   /srv/app/src/b.go    2 repl  8.0kib → 8.0kib    5e5e5e5e → 77aa77aa
   /srv/app/src/c/d.go  2 repl  32.1kib → 32.2kib  0badc0de → c0ffee00

@@ -6,7 +6,7 @@
 // Responsibility:   Registered format `plist` and its document handle.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registered format `plist` and its document handle.
@@ -60,18 +60,22 @@ const ENTRY_SEPARATOR: &[u8] = b";";
 pub struct PlistFormat;
 
 impl DocFormat for PlistFormat {
+    /// Returns the identifier of the property list format.
     fn id(&self) -> DocFormatId {
         DocFormatId::PLIST
     }
 
+    /// Returns the file extensions of the property list format.
     fn extensions(&self) -> &[&'static str] {
         &EXTENSIONS
     }
 
+    /// Returns the file names of the property list format.
     fn file_names(&self) -> &[&'static str] {
         &FILE_NAMES
     }
 
+    /// Returns the confidence that the content is a property list.
     fn sniff(&self, content: &[u8]) -> Confidence {
         if sniff(content).is_some() {
             Confidence::High
@@ -80,10 +84,12 @@ impl DocFormat for PlistFormat {
         }
     }
 
+    /// Returns that the input of the format is bytes.
     fn input(&self) -> InputKind {
         InputKind::Bytes
     }
 
+    /// Opens the property list document from the content.
     fn open(&self, content: Vec<u8>, _options: &DocOptions) -> Result<Box<dyn DocHandle>> {
         Ok(Box::new(PlistHandle::new(PlistDocument::parse(&content)?)))
     }
@@ -168,32 +174,39 @@ impl PlistHandle {
 }
 
 impl DocHandle for PlistHandle {
+    /// Returns the identifier of the format of the document.
     fn format(&self) -> DocFormatId {
         DocFormatId::PLIST
     }
 
+    /// Returns the source bytes of the document.
     fn text(&self) -> &[u8] {
         self.document.source()
     }
 
+    /// Returns the tree of the document.
     fn tree(&self) -> &DocTree {
         self.document.tree()
     }
 
+    /// Returns the semantics of the format.
     fn semantics(&self) -> &dyn FormatSemantics {
         &SEMANTICS
     }
 
+    /// Sets the value at the key.
     fn set(&mut self, key: &KeyPath, value: &Value, options: &SetOptions) -> Result<EditReport> {
         let planned = self.document.plan_set(key, value, options.create)?;
         self.commit(planned, key)
     }
 
+    /// Removes the key from the document.
     fn remove(&mut self, key: &KeyPath) -> Result<EditReport> {
         let planned = self.document.plan_remove(key)?;
         self.commit(planned, key)
     }
 
+    /// Converts the document to the value.
     fn to_value(&self) -> Result<Value> {
         Ok(self.document.to_value())
     }
@@ -205,6 +218,7 @@ impl DocHandle for PlistHandle {
 struct PlistReference(PlistKind);
 
 impl ReferenceParser for PlistReference {
+    /// Parses the text into the reference values.
     fn parse(&self, text: &[u8]) -> Result<Vec<Value>> {
         if self.0 == PlistKind::Ascii {
             let source = std::str::from_utf8(text).map_err(|error| {
@@ -275,6 +289,7 @@ fn without_cdata(text: &[u8]) -> Cow<'_, [u8]> {
     Cow::Owned(out)
 }
 
+/// Finds the needle in the haystack.
 fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack
         .windows(needle.len())
@@ -282,117 +297,7 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::formats::plist::BINARY_REWRITTEN;
-
-    fn key(text: &str) -> KeyPath {
-        KeyPath::parse(text).unwrap()
-    }
-
-    const XML: &[u8] = b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n\t<key>a</key>\n\t<integer>1</integer>\n\t<key>b</key>\n\t<array>\n\t\t<string>x</string>\n\t</array>\n</dict>\n</plist>\n";
-
-    #[test]
-    fn xml_changes_pass_the_guards() {
-        let mut handle = PlistHandle::new(PlistDocument::parse(XML).unwrap());
-        let report = handle
-            .set(
-                &key("a"),
-                &Value::Text("one".into()),
-                &SetOptions::default(),
-            )
-            .unwrap();
-        assert_eq!(report.replacements, 1);
-        assert!(
-            String::from_utf8_lossy(handle.text())
-                .contains("\t<string>one</string>\n\t<key>b</key>")
-        );
-        let report = handle
-            .set(&key("c.d"), &Value::Int(4), &SetOptions { create: true })
-            .unwrap();
-        assert_eq!(report.flags, [KEYS_CREATED_FLAG]);
-        handle.remove(&key("b[0]")).unwrap();
-        assert_eq!(
-            handle.to_value().unwrap(),
-            PlistReference(PlistKind::Xml).parse(handle.text()).unwrap()[0]
-        );
-        let unchanged = handle
-            .set(
-                &key("a"),
-                &Value::Text("one".into()),
-                &SetOptions::default(),
-            )
-            .unwrap();
-        assert!(unchanged.is_unchanged());
-    }
-
-    #[test]
-    fn cdata_sections_pass_the_meaning_guard() {
-        let xml = b"<plist version=\"1.0\">\n<dict>\n\t<key>expr</key>\n\t<string><![CDATA[a < b && c]]></string>\n\t<key>n</key>\n\t<integer>1</integer>\n</dict>\n</plist>\n";
-        let mut handle = PlistHandle::new(PlistDocument::parse(xml).unwrap());
-        assert_eq!(
-            PlistReference(PlistKind::Xml).parse(xml).unwrap(),
-            vec![handle.to_value().unwrap()]
-        );
-        let report = handle
-            .set(&key("n"), &Value::Int(2), &SetOptions::default())
-            .unwrap();
-        assert_eq!(report.replacements, 1);
-        assert_eq!(
-            without_cdata(b"a<![CDATA[x<y]]>b<![CDATA[open").as_ref(),
-            b"ax&lt;yb<![CDATA[open"
-        );
-    }
-
-    #[test]
-    fn binary_changes_report_the_rewrite() {
-        let mut dictionary = plist::Dictionary::new();
-        dictionary.insert("n".into(), plist::Value::Real(1.5));
-        let mut bytes = Vec::new();
-        plist::Value::Dictionary(dictionary)
-            .to_writer_binary(&mut bytes)
-            .unwrap();
-        let mut handle = PlistHandle::new(PlistDocument::parse(&bytes).unwrap());
-        let report = handle
-            .set(&key("n"), &Value::Int(2), &SetOptions::default())
-            .unwrap();
-        assert_eq!(report.flags, [BINARY_REWRITTEN]);
-        assert_eq!(
-            handle.document().read(&key("n")).unwrap()[0].value,
-            Value::Number(2.0)
-        );
-        assert!(handle.remove(&key("n")).is_ok());
-        assert_eq!(
-            handle.to_value().unwrap(),
-            Value::Map(nurt_contracts::value::Fields::new())
-        );
-    }
-
-    #[test]
-    fn ascii_changes_pass_the_guards() {
-        let mut handle = PlistHandle::new(PlistDocument::parse(b"{ a = (x, y); b = 1; }").unwrap());
-        handle
-            .set(&key("a[+]"), &Value::Int(3), &SetOptions::default())
-            .unwrap();
-        assert_eq!(handle.text(), b"{ a = (x, y, 3); b = 1; }");
-        handle.remove(&key("b")).unwrap();
-        assert_eq!(handle.text(), b"{ a = (x, y, 3); }");
-    }
-
-    #[test]
-    fn format_detects_by_content_and_name() {
-        assert_eq!(PlistFormat.sniff(b"<plist>"), Confidence::High);
-        assert_eq!(PlistFormat.sniff(b"{ a = b; }"), Confidence::None);
-        assert_eq!(PlistFormat.input(), InputKind::Bytes);
-        assert_eq!(PlistFormat.file_names(), ["info.plist"]);
-        assert!(
-            PlistFormat
-                .open(b"<plist><foo/></plist>".to_vec(), &DocOptions::default())
-                .is_err()
-        );
-        assert!(PlistReference(PlistKind::Xml).parse(b"<plist>").is_err());
-    }
-}
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of programs, arguments, environment and input of a run.
 // Dependencies:     env, internal, nurt_contracts, resolve, windows_cmd
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of programs, arguments, environment and input of a run.
@@ -101,6 +101,7 @@ impl Launch {
         clippy::too_many_arguments,
         reason = "a start request is built from its parts at one place"
     )]
+    /// Builds the spawn request from the working directory, the environment and the launch settings.
     pub(crate) fn request(
         &self,
         cwd: &Path,
@@ -284,7 +285,7 @@ pub(crate) fn check_cwd(cwd: &Path) -> Result<()> {
         Ok(_) => Err(Error::new(
             ErrorCode::Spawn,
             format!(
-                "the working directory {} is not a directory; give a directory in `cwd`",
+                "the working directory of the program (`cwd`) {} is not a directory; give a directory in `cwd`, the console has no current directory",
                 cwd.display()
             ),
         )
@@ -296,7 +297,7 @@ pub(crate) fn check_cwd(cwd: &Path) -> Result<()> {
         Err(source) => Err(Error::new(
             ErrorCode::Spawn,
             format!(
-                "the working directory {} does not exist; give an existing directory in `cwd`",
+                "the working directory of the program (`cwd`) {} does not exist; give an existing directory in `cwd`, the console has no current directory",
                 cwd.display()
             ),
         )

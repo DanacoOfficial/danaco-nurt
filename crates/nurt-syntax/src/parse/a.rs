@@ -6,7 +6,7 @@
 // Responsibility:   Stage syntax of variant A: positional and `name: value` arguments.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage syntax of variant A: positional and `name: value` arguments.
@@ -27,6 +27,7 @@ use crate::lex::{Glued, LexContext, Token, TokenKind};
 pub(crate) struct SyntaxA;
 
 impl StageSyntax for SyntaxA {
+    /// Parses a stage in the first variant.
     fn parse_stage(&self, p: &mut Parser<'_>) -> Result<Parsed<Stage>, SyntaxError> {
         let (name, first, last) = p.parse_command_name(LexContext::Value)?;
         let expressions = ExprParser::new(self);
@@ -55,10 +56,12 @@ impl StageSyntax for SyntaxA {
         })
     }
 
+    /// Reports whether the next token starts the arguments of the stage.
     fn starts_arguments(&self, last: &Token, next: &Token) -> bool {
         last.glued != Glued::LParen && starts_argument(next)
     }
 
+    /// Reports that the arguments are separated by whitespace.
     fn arguments_by_whitespace(&self) -> bool {
         true
     }
@@ -81,6 +84,7 @@ pub(crate) fn starts_argument(token: &Token) -> bool {
         TokenKind::Ident
         | TokenKind::Text
         | TokenKind::RawText
+        | TokenKind::BytesText
         | TokenKind::Regex
         | TokenKind::Int
         | TokenKind::Number
@@ -122,6 +126,7 @@ fn names_argument(token: &Token) -> bool {
         )
 }
 
+/// Parses an argument of a stage.
 fn parse_argument(
     p: &mut Parser<'_>,
     expressions: &ExprParser<'_>,
@@ -145,6 +150,7 @@ fn parse_argument(
     })
 }
 
+/// Parses a named argument of a stage.
 fn parse_named_argument(
     p: &mut Parser<'_>,
     expressions: &ExprParser<'_>,

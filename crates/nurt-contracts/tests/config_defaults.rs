@@ -6,7 +6,7 @@
 // Responsibility:   Built-in defaults, the approved schema and the reference documentation of the configuration.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in defaults, the approved schema and the reference documentation of
@@ -69,36 +69,38 @@ fn language_and_scope_defaults() {
 }
 
 #[test]
-fn journal_limit_defaults() {
-    let journal = Config::default().journal;
-    assert!(journal.enabled);
-    assert_eq!(journal.max_ops, StepLimit::Limited(30));
+fn log_limit_defaults() {
+    let config = Config::default();
+    let trash = &config.nurt_trash;
+    assert!(trash.enabled);
+    assert_eq!(config.nurt_log.max_ops, StepLimit::Limited(30));
     assert_eq!(
-        journal.max_age,
+        trash.max_age,
         AgeLimit::Limited(DurationSetting::from_secs(30 * 60))
     );
-    assert_eq!(journal.max_size, SizeLimit::Unlimited);
-    assert_eq!(journal.max_size_min, SizeSetting::from_gib(2));
-    assert_eq!(journal.max_size_max, SizeSetting::from_gib(50));
-    assert_eq!(journal.max_size_total, ByteLimit::Unlimited);
-    assert_eq!(journal.max_op_size, ByteLimit::Unlimited);
-    assert_eq!(journal.oversize, Oversize::Skip);
-    assert_eq!(journal.age_clock, AgeClock::Wall);
+    assert_eq!(trash.max_size, SizeLimit::Unlimited);
+    assert_eq!(trash.max_size_min, SizeSetting::from_gib(2));
+    assert_eq!(trash.max_size_max, SizeSetting::from_gib(50));
+    assert_eq!(trash.max_size_total, ByteLimit::Unlimited);
+    assert_eq!(trash.max_op_size, ByteLimit::Unlimited);
+    assert_eq!(trash.oversize, Oversize::Skip);
+    assert_eq!(trash.age_clock, AgeClock::Wall);
 }
 
 #[test]
-fn journal_storage_defaults() {
-    let journal = Config::default().journal;
-    assert_eq!(journal.floor.max_ops, None);
-    assert_eq!(journal.floor.max_age, None);
-    assert_eq!(journal.pin_max_age, DurationSetting::from_secs(24 * 3600));
-    assert_eq!(journal.session_idle, DurationSetting::from_secs(4 * 3600));
-    assert_eq!(journal.overwrite, OverwriteStrategy::Exchange);
-    assert_eq!(journal.history_keep, 1000);
-    assert_eq!(journal.dir_name, ".nurt");
-    assert!(!journal.volumes.network);
-    assert!(!journal.volumes.removable);
-    assert!(journal.volume.is_empty());
+fn log_storage_defaults() {
+    let config = Config::default();
+    let trash = &config.nurt_trash;
+    assert_eq!(config.nurt_log.floor.max_ops, None);
+    assert_eq!(trash.floor.max_age, None);
+    assert_eq!(trash.pin_max_age, DurationSetting::from_secs(24 * 3600));
+    assert_eq!(config.nurt_log.session_idle, DurationSetting::from_secs(4 * 3600));
+    assert_eq!(trash.overwrite, OverwriteStrategy::Exchange);
+    assert_eq!(config.nurt_log.history_keep, 1000);
+    assert_eq!(trash.dir_name, ".nurt");
+    assert!(!trash.volumes.network);
+    assert!(!trash.volumes.removable);
+    assert!(trash.volume.is_empty());
 }
 
 #[test]
@@ -214,7 +216,7 @@ fn reference_file_lists_every_key_with_its_default() {
         .unwrap()
         .into_iter()
         .filter(|key| !unset.contains(key))
-        .filter(|key| key != "journal.volume")
+        .filter(|key| key != "nurt-trash.volume")
         .filter(|key| {
             if OPEN_TABLES.contains(&key.as_str()) {
                 !resolved
@@ -317,9 +319,9 @@ fn published_schema_constant_is_the_approved_file() {
 
 #[test]
 fn volume_settings_and_signing_source_are_read() {
-    let text = "[journal.volume.\"/mnt/data\"]\nmax_size = \"10%\"\n\n[git.signing]\nopenpgp_source = \"key_file\"\n";
+    let text = "[nurt-trash.volume.\"/mnt/data\"]\nmax_size = \"10%\"\n\n[git.signing]\nopenpgp_source = \"key_file\"\n";
     let config: Config = toml::from_str(text).unwrap();
-    let volume = &config.journal.volume["/mnt/data"];
+    let volume = &config.nurt_trash.volume["/mnt/data"];
     assert_eq!(volume.max_size, Some("10%".parse().unwrap()));
     assert_eq!(
         config.git.signing.openpgp_source,

@@ -6,12 +6,12 @@
 // Responsibility:   Stamp of the last expiry review of an account.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stamp of the last expiry review of an account.
 //!
-//! The expiry review reads every entry of every journal volume, so its cost
+//! The expiry review reads every entry of every log volume, so its cost
 //! grows with the number of entries, including those of other accounts that
 //! share the volume. A program that starts often must not pay it every time.
 //! After a review the file [`REVIEW_FILE`] in the state directory records the
@@ -73,6 +73,7 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     })
 }
 
+/// Converts the serialization error into an internal error.
 fn internal(error: &serde_json::Error) -> Error {
     Error::new(
         ErrorCode::Internal,
@@ -89,7 +90,7 @@ impl ReviewStamp {
     /// operation index cannot be inspected.
     pub(crate) fn observe(store: &dyn RetentionStore) -> Result<Self> {
         let resolved = resolve_config(store)?;
-        let settings = serde_json::to_vec(&resolved.config.journal).map_err(|e| internal(&e))?;
+        let settings = serde_json::to_vec(&(&resolved.config.nurt_trash, &resolved.config.nurt_log)).map_err(|e| internal(&e))?;
         Ok(Self {
             at: store.clock(),
             index_len: store.file_len(Area::State, INDEX_FILE)?.unwrap_or(0),
@@ -167,6 +168,7 @@ mod tests {
 
     const INTERVAL: Duration = Duration::from_secs(60);
 
+    /// Builds the review stamp from the time, the index length and the settings.
     fn stamp(secs: u64, index_len: u64, settings: u64) -> ReviewStamp {
         ReviewStamp {
             at: stamp_at(secs),
@@ -175,6 +177,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a review covers the interval that follows it.
     #[test]
     fn a_review_covers_the_interval_that_follows_it() {
         let last = stamp(100, 40, 7);
@@ -184,11 +187,13 @@ mod tests {
         assert!(!last.covers(&stamp(100, 40, 7), Duration::ZERO));
     }
 
+    /// Covers the case: a review does not cover a clock that went back.
     #[test]
     fn a_review_does_not_cover_a_clock_that_went_back() {
         assert!(!stamp(100, 40, 7).covers(&stamp(99, 40, 7), INTERVAL));
     }
 
+    /// Covers the case: an operation or a changed setting makes the review due.
     #[test]
     fn an_operation_or_a_changed_setting_makes_the_review_due() {
         let last = stamp(100, 40, 7);
@@ -196,6 +201,7 @@ mod tests {
         assert!(!last.covers(&stamp(110, 40, 8), INTERVAL));
     }
 
+    /// Covers the case: a reboot makes the review due.
     #[test]
     fn a_reboot_makes_the_review_due() {
         let mut after = stamp(110, 40, 7);
@@ -203,6 +209,7 @@ mod tests {
         assert!(!stamp(100, 40, 7).covers(&after, INTERVAL));
     }
 
+    /// Covers the case: the hash of the settings is stable.
     #[test]
     fn the_hash_of_the_settings_is_stable() {
         assert_eq!(fnv1a(b""), 0xcbf2_9ce4_8422_2325);

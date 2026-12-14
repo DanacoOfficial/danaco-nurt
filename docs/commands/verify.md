@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `verify` command: check a change with a pipeline and roll the change back when the check fails. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # verify
@@ -57,7 +57,7 @@ and the file with the whole output). The text of the error writes the cause
 below the line of `E_ROLLED_BACK`, for example:
 
 ```text
-ERROR verify · E_ROLLED_BACK · stage 6 · the verification failed and the effect was rolled back
+ERROR verify · E_ROLLED_BACK · the verification failed and the effect was rolled back
   cause E_ASSERT  stage 5a  expected exit code 0, found 101
     exec cargo: 3 errors, 1 warning
     exec error src/a.rs:12:5  E0308  mismatched types

@@ -6,7 +6,7 @@
 // Responsibility:   Expressions of the PowerShell parser.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expressions: operators with the precedence of PowerShell, member access,
@@ -86,6 +86,7 @@ const MULTIPLICATIVE: &[TokenKind] = &[TokenKind::Multiply, TokenKind::Divide, T
 const FORMAT: &[TokenKind] = &[TokenKind::Format];
 const RANGE: &[TokenKind] = &[TokenKind::DotDot];
 
+/// Returns the binary operator of the token kind.
 fn binary_operator(kind: TokenKind) -> Option<BinaryOperator> {
     use BinaryOperator as B;
     use TokenKind as K;
@@ -230,6 +231,7 @@ impl<'a> Parser<'a> {
         )
     }
 
+    /// Reports the missing operand of the operator and returns an error expression.
     fn missing_operand(&mut self, operator: &Token) -> ExpressionAst {
         let next = self.peek(Mode::Expression);
         self.report_token(
@@ -243,6 +245,7 @@ impl<'a> Parser<'a> {
         self.error_expression(next.span.start)
     }
 
+    /// Parses a ternary expression.
     fn parse_ternary(&mut self) -> ExpressionAst {
         let condition = self.parse_coalesce();
         if self.peek_kind(Mode::Expression) != TokenKind::QuestionMark {
@@ -282,6 +285,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses a null coalescing expression.
     fn parse_coalesce(&mut self) -> ExpressionAst {
         let left = self.parse_logical();
         let op = self.peek(Mode::Expression);
@@ -305,6 +309,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses a binary level of the operators with the parser of the next level.
     fn binary_level(
         &mut self,
         operators: &[TokenKind],
@@ -338,30 +343,37 @@ impl<'a> Parser<'a> {
         left
     }
 
+    /// Parses a logical expression.
     fn parse_logical(&mut self) -> ExpressionAst {
         self.binary_level(LOGICAL, Parser::parse_bitwise)
     }
 
+    /// Parses a bitwise expression.
     fn parse_bitwise(&mut self) -> ExpressionAst {
         self.binary_level(BITWISE, Parser::parse_comparison)
     }
 
+    /// Parses a comparison expression.
     fn parse_comparison(&mut self) -> ExpressionAst {
         self.binary_level(COMPARISON, Parser::parse_additive)
     }
 
+    /// Parses an additive expression.
     fn parse_additive(&mut self) -> ExpressionAst {
         self.binary_level(ADDITIVE, Parser::parse_multiplicative)
     }
 
+    /// Parses a multiplicative expression.
     fn parse_multiplicative(&mut self) -> ExpressionAst {
         self.binary_level(MULTIPLICATIVE, Parser::parse_format)
     }
 
+    /// Parses a format expression.
     fn parse_format(&mut self) -> ExpressionAst {
         self.binary_level(FORMAT, Parser::parse_range)
     }
 
+    /// Parses a range expression.
     fn parse_range(&mut self) -> ExpressionAst {
         self.binary_level(RANGE, Parser::parse_array_literal)
     }
@@ -402,6 +414,7 @@ impl<'a> Parser<'a> {
         result
     }
 
+    /// Folds a negative sign into the number that follows it, if there is one.
     fn fold_negative(&mut self, minus: &Token) -> Option<ExpressionAst> {
         let number = self.peek(Mode::Expression);
         if number.kind != TokenKind::Number || number.flags.preceded_by_space {
@@ -418,6 +431,7 @@ impl<'a> Parser<'a> {
         }))
     }
 
+    /// Parses a unary expression.
     fn parse_unary_inner(&mut self) -> ExpressionAst {
         let token = self.peek(Mode::Expression);
         let operator = match token.kind {
@@ -495,6 +509,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Creates the expression of a number token.
     pub(crate) fn number_expression(&mut self, token: &Token) -> ExpressionAst {
         match &token.value {
             TokenValue::Number(value) => ExpressionAst::Constant(ConstantExpressionAst {
@@ -521,6 +536,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Creates the expression of a variable token.
     pub(crate) fn variable_expression(&mut self, token: &Token) -> ExpressionAst {
         let variable = self.variable_node(token);
         if variable.variable_path.scope == Some(ScopeQualifier::Using) {
@@ -595,6 +611,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses the parts of an expandable string.
     fn expandable_parts(
         &mut self,
         token: &Token,
@@ -651,6 +668,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses an expression in parentheses.
     pub(crate) fn parse_paren_expression(&mut self) -> ExpressionAst {
         let open = self.bump(Mode::Expression);
         let saved = std::mem::replace(&mut self.no_comma, false);
@@ -679,6 +697,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses a sub-expression.
     pub(crate) fn parse_sub_expression(&mut self) -> ExpressionAst {
         let open = self.bump(Mode::Expression);
         let saved = std::mem::replace(&mut self.no_comma, false);
@@ -695,6 +714,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses an array expression.
     pub(crate) fn parse_array_expression(&mut self) -> ExpressionAst {
         let open = self.bump(Mode::Expression);
         let saved = std::mem::replace(&mut self.no_comma, false);
@@ -711,6 +731,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses the key of a hashtable entry.
     fn parse_hash_key(&mut self) -> ExpressionAst {
         let token = self.peek(Mode::Member);
         let numeric = token.text.starts_with(|c: char| c.is_ascii_digit());
@@ -725,6 +746,7 @@ impl<'a> Parser<'a> {
         self.parse_unary()
     }
 
+    /// Parses a hashtable.
     pub(crate) fn parse_hashtable(&mut self) -> ExpressionAst {
         let open = self.bump(Mode::Expression);
         let saved = std::mem::replace(&mut self.no_comma, false);
@@ -777,6 +799,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses a script block expression.
     pub(crate) fn parse_script_block_expression(&mut self) -> ExpressionAst {
         let open = self.bump(Mode::Expression);
         let saved = std::mem::replace(&mut self.no_comma, false);
@@ -795,6 +818,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Reports whether the token can start the operand of a cast.
     fn starts_cast_operand(token: &Token) -> bool {
         match token.kind {
             TokenKind::Variable
@@ -896,6 +920,7 @@ impl<'a> Parser<'a> {
         expression
     }
 
+    /// Parses an index of the target.
     fn parse_index(&mut self, target: ExpressionAst) -> ExpressionAst {
         let open = self.bump(Mode::Expression);
         let saved = std::mem::replace(&mut self.no_comma, false);
@@ -927,6 +952,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses a member access of the target.
     fn parse_member(&mut self, target: ExpressionAst) -> ExpressionAst {
         let operator = self.bump(Mode::Expression);
         let is_static = operator.kind == TokenKind::ColonColon;

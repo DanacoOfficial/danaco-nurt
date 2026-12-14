@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of Windows file information to the portable metadata model.
 // Dependencies:     attributes, nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion of Windows file information to the portable metadata model.
@@ -78,8 +78,8 @@ use attributes::*;
 pub const RESTORABLE_ATTRIBUTES: u32 =
     READONLY | HIDDEN | SYSTEM | ARCHIVE | TEMPORARY | OFFLINE | NOT_CONTENT_INDEXED;
 
-/// Attributes set on the journal directory.
-pub const JOURNAL_DIRECTORY_ATTRIBUTES: u32 = HIDDEN | SYSTEM | NOT_CONTENT_INDEXED;
+/// Attributes set on the log directory.
+pub const TRASH_DIRECTORY_ATTRIBUTES: u32 = HIDDEN | SYSTEM | NOT_CONTENT_INDEXED;
 
 /// `FILETIME` ticks between 1601-01-01 and 1970-01-01.
 pub const UNIX_EPOCH_TICKS: i64 = 116_444_736_000_000_000;
@@ -107,6 +107,7 @@ pub const MODE_WRITE_BITS: u32 = 0o222;
 /// assert_eq!(filetime_to_unix_ns(UNIX_EPOCH_TICKS), 0);
 /// assert_eq!(filetime_to_unix_ns(UNIX_EPOCH_TICKS + 1), 100);
 /// ```
+/// The example shows the use of `filetime_to_unix_ns`.
 #[must_use]
 pub fn filetime_to_unix_ns(ticks: i64) -> i64 {
     let nanos = (i128::from(ticks) - i128::from(UNIX_EPOCH_TICKS)) * i128::from(NANOS_PER_TICK);

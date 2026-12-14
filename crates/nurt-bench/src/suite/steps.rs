@@ -6,7 +6,7 @@
 // Responsibility:   Execution of the preparation steps of a suite.
 // Dependencies:     process, expand, sha2, ureq
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of the preparation steps of a suite.
@@ -113,6 +113,7 @@ pub fn describe_exit(output: &ProcessOutput) -> String {
     }
 }
 
+/// Returns the path after checking that it lies inside the work directory.
 fn inside_work(path: std::path::PathBuf, context: &Context<'_>) -> Result<std::path::PathBuf> {
     let escapes = path
         .components()
@@ -127,6 +128,7 @@ fn inside_work(path: std::path::PathBuf, context: &Context<'_>) -> Result<std::p
     Ok(path)
 }
 
+/// Runs the program with the arguments.
 fn run_program(
     argv: &[String],
     cwd: Option<&str>,
@@ -172,6 +174,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
     hex::encode(Sha256::digest(bytes))
 }
 
+/// Downloads the address to the path and checks the expected hash.
 fn download(url: &str, path: &Path, expected: &str) -> Result<()> {
     let expected = expected.to_ascii_lowercase();
     if fs::read(path).is_ok_and(|existing| sha256_hex(&existing) == expected) {
@@ -203,6 +206,7 @@ fn download(url: &str, path: &Path, expected: &str) -> Result<()> {
     fs::write(path, &bytes).map_err(|error| BenchError::io(path, error))
 }
 
+/// Removes the file, link or directory at the path.
 fn remove(path: &Path) -> Result<()> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() => {
@@ -214,6 +218,7 @@ fn remove(path: &Path) -> Result<()> {
     }
 }
 
+/// Copies the tree of the directory.
 fn copy_tree(from: &Path, to: &Path) -> Result<()> {
     let metadata = fs::metadata(from).map_err(|error| BenchError::io(from, error))?;
     if metadata.is_dir() {
@@ -233,10 +238,12 @@ fn copy_tree(from: &Path, to: &Path) -> Result<()> {
         .map_err(|error| BenchError::io(to, error))
 }
 
+/// Reads the text of the file.
 fn read_text(path: &Path) -> Result<String> {
     fs::read_to_string(path).map_err(|error| BenchError::io(path, error))
 }
 
+/// Assembles the output file from the parts.
 fn assemble(output: &Path, parts: &[Part], context: &Context<'_>) -> Result<()> {
     let mut text = String::new();
     for part in parts {
@@ -272,6 +279,7 @@ mod tests {
     use super::*;
     use crate::suite::definition::{Layer, Subject};
 
+    /// Creates the subject used by the tests.
     fn subject() -> Subject {
         Subject {
             name: "s".to_owned(),
@@ -283,6 +291,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: assemble joins the parts.
     #[test]
     fn assemble_joins_the_parts() {
         let directory = tempfile::tempdir().unwrap();
@@ -320,6 +329,7 @@ mod tests {
         assert!(bundle.ends_with("tail();\n"));
     }
 
+    /// Covers the case: a step outside the work directory is refused.
     #[test]
     fn a_step_outside_the_work_directory_is_refused() {
         let directory = tempfile::tempdir().unwrap();
@@ -339,6 +349,7 @@ mod tests {
         assert!(outside.path().exists());
     }
 
+    /// Covers the case: copy and remove handle trees.
     #[test]
     fn copy_and_remove_handle_trees() {
         let directory = tempfile::tempdir().unwrap();
@@ -368,6 +379,7 @@ mod tests {
         assert!(!work.join("dst").exists());
     }
 
+    /// Covers the case: the tail keeps the end of the text.
     #[test]
     fn the_tail_keeps_the_end_of_the_text() {
         let long = "x".repeat(ERROR_TAIL_CHARS + 50) + "end";

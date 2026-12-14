@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of simple and compound commands, assignments and redirections.
 // Dependencies:     ast, parser, parser::word
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing of simple and compound commands, assignments and redirections.
@@ -87,6 +87,7 @@ pub(super) fn is_name(text: &str) -> bool {
 }
 
 impl Parser {
+    /// Parses the command.
     pub(super) fn parse_command(&mut self) -> Result<Command, ParseError> {
         self.skip_blanks();
         self.depth += 1;
@@ -98,6 +99,7 @@ impl Parser {
         result
     }
 
+    /// Parses the command after the blanks are skipped.
     fn parse_command_inner(&mut self) -> Result<Command, ParseError> {
         let line = self.line;
         match self.peek() {
@@ -145,6 +147,7 @@ impl Parser {
         self.parse_simple_command()
     }
 
+    /// Parses the command that starts with a parenthesis.
     fn parse_paren_command(&mut self, line: u32) -> Result<Command, ParseError> {
         if self.dialect == Dialect::Bash
             && self.peek_at(1) == Some('(')
@@ -188,6 +191,7 @@ impl Parser {
         })))
     }
 
+    /// Expects the word and consumes it.
     pub(super) fn expect_word(&mut self, word: &str) -> Result<(), ParseError> {
         self.skip_blanks();
         if self.peek_word().as_deref() == Some(word) {
@@ -198,6 +202,7 @@ impl Parser {
         }
     }
 
+    /// Parses the body that ends at one of the stop words.
     fn parse_body(&mut self, stops: &[&str]) -> Result<List, ParseError> {
         let items = self.parse_items(stops, false)?;
         if items.is_empty() {
@@ -206,6 +211,7 @@ impl Parser {
         Ok(List { items })
     }
 
+    /// Parses the group command.
     fn parse_group(&mut self) -> Result<Compound, ParseError> {
         self.advance_word();
         let body = self.parse_body(&["}"])?;
@@ -213,6 +219,7 @@ impl Parser {
         Ok(Compound::Group(body))
     }
 
+    /// Parses the if command.
     fn parse_if(&mut self) -> Result<Compound, ParseError> {
         self.advance_word();
         let mut branches = Vec::new();
@@ -246,6 +253,7 @@ impl Parser {
         }))
     }
 
+    /// Parses the while or the until loop.
     fn parse_while(&mut self, until: bool) -> Result<Compound, ParseError> {
         self.advance_word();
         let condition = self.parse_body(&["do"])?;
@@ -259,6 +267,7 @@ impl Parser {
         })
     }
 
+    /// Parses the for or the select loop.
     fn parse_for(&mut self, select: bool) -> Result<Compound, ParseError> {
         self.advance_word();
         self.skip_blanks();
@@ -325,6 +334,7 @@ impl Parser {
         Ok(body)
     }
 
+    /// Parses the arithmetic for loop.
     fn parse_arith_for(&mut self) -> Result<Compound, ParseError> {
         let start_line = self.line;
         let Some(end) = self.scan_double_paren(self.pos + 2) else {
@@ -353,6 +363,7 @@ impl Parser {
         })
     }
 
+    /// Parses the case command.
     fn parse_case(&mut self) -> Result<Compound, ParseError> {
         self.advance_word();
         self.skip_blanks();
@@ -417,12 +428,14 @@ impl Parser {
         Ok(Compound::Case { word, clauses })
     }
 
+    /// Parses the conditional command.
     fn parse_cond_compound(&mut self) -> Result<Compound, ParseError> {
         self.advance_word();
         let expression = self.parse_cond_expression()?;
         Ok(Compound::Cond(expression))
     }
 
+    /// Parses the coproc command.
     fn parse_coproc(&mut self) -> Result<Compound, ParseError> {
         self.advance_word();
         self.skip_blanks();
@@ -456,6 +469,7 @@ impl Parser {
         })
     }
 
+    /// Parses the function definition that starts with the function keyword.
     fn parse_function_keyword(&mut self, line: u32) -> Result<Command, ParseError> {
         self.advance_word();
         self.skip_blanks();
@@ -480,6 +494,7 @@ impl Parser {
         self.finish_function(name, line)
     }
 
+    /// Tries to parse the function definition with the parentheses.
     fn try_function_definition(&mut self, line: u32) -> Result<Option<Command>, ParseError> {
         let mut i = self.pos;
         let mut name = String::new();
@@ -520,6 +535,7 @@ impl Parser {
         self.finish_function(name, line).map(Some)
     }
 
+    /// Finishes the function definition after its name.
     fn finish_function(&mut self, name: String, line: u32) -> Result<Command, ParseError> {
         self.skip_blanks();
         let start = self.pos;
@@ -536,6 +552,7 @@ impl Parser {
         }))
     }
 
+    /// Parses the simple command.
     fn parse_simple_command(&mut self) -> Result<Command, ParseError> {
         let mut command = SimpleCommand {
             line: self.line,
@@ -602,12 +619,14 @@ impl Parser {
         Ok(Command::Simple(command))
     }
 
+    /// Returns whether a process substitution starts at the position.
     fn process_substitution_ahead(&self) -> bool {
         self.dialect == Dialect::Bash
             && matches!(self.peek(), Some('<' | '>'))
             && self.peek_at(1) == Some('(')
     }
 
+    /// Returns the head of the assignment at the position.
     fn assignment_head(&self) -> Option<AssignHead> {
         let mut i = self.pos;
         let first = *self.src.get(i)?;
@@ -664,6 +683,7 @@ impl Parser {
         })
     }
 
+    /// Tries to parse the assignment.
     fn try_parse_assignment(&mut self) -> Result<Option<Assignment>, ParseError> {
         let Some(head) = self.assignment_head() else {
             return Ok(None);
@@ -694,6 +714,7 @@ impl Parser {
         }))
     }
 
+    /// Tries to parse the array argument of a declaration command.
     fn try_parse_array_argument(&mut self) -> Result<Option<Word>, ParseError> {
         if self.dialect != Dialect::Bash {
             return Ok(None);
@@ -715,6 +736,7 @@ impl Parser {
         Ok(Some(word.with_raw(self.raw_text(start))))
     }
 
+    /// Parses the elements of the array.
     fn parse_array_elements(&mut self) -> Result<Vec<ArrayElement>, ParseError> {
         let mut elements = Vec::new();
         loop {
@@ -748,6 +770,7 @@ impl Parser {
         Ok(elements)
     }
 
+    /// Finds the end of the key of the array element.
     fn find_element_key_end(&self) -> Option<usize> {
         let mut depth = 0_i32;
         let mut quote: Option<char> = None;
@@ -773,6 +796,7 @@ impl Parser {
         None
     }
 
+    /// Tries to expand the alias at the position.
     fn try_expand_alias(&mut self) -> bool {
         if self.aliases.is_empty() {
             return false;
@@ -813,6 +837,7 @@ impl Parser {
         true
     }
 
+    /// Parses the redirections that follow the command.
     pub(super) fn parse_trailing_redirects(&mut self) -> Result<Vec<Redirect>, ParseError> {
         let mut redirects = Vec::new();
         while let Some(redirect) = self.parse_redirect_opt()? {
@@ -827,6 +852,7 @@ impl Parser {
         clippy::cognitive_complexity,
         reason = "the function reads the prefix, the operator and the operand of one redirection in order"
     )]
+    /// Parses the redirection when one starts at the position.
     pub(super) fn parse_redirect_opt(&mut self) -> Result<Option<Redirect>, ParseError> {
         self.skip_blanks();
         let start = (self.pos, self.line);
@@ -910,6 +936,7 @@ impl Parser {
         Ok(Some(Redirect { fd, kind }))
     }
 
+    /// Reads the target of the redirection.
     fn read_redirect_target(&mut self, operator: RedirOp) -> Result<RedirKind, ParseError> {
         self.skip_blanks();
         let word = self.parse_word()?;
@@ -978,11 +1005,13 @@ mod tests {
     use crate::parser::{Parser, parse};
     use std::collections::HashMap;
 
+    /// Parses the text and returns its first command for the tests.
     fn first_command(text: &str) -> Command {
         let program = parse(text, Dialect::Bash).unwrap();
         program.items[0].and_or.first.commands[0].clone()
     }
 
+    /// Covers the case: validates names.
     #[test]
     fn validates_names() {
         assert!(is_name("_a1"));
@@ -990,12 +1019,14 @@ mod tests {
         assert!(!is_name(""));
     }
 
+    /// Covers the case: splits arithmetic for sections.
     #[test]
     fn splits_arithmetic_for_sections() {
         assert_eq!(split_arith_for("i=0; i<3; i++"), ["i=0", " i<3", " i++"]);
         assert_eq!(split_arith_for("; ;"), ["", " ", ""]);
     }
 
+    /// Covers the case: reads assignments and arrays.
     #[test]
     fn reads_assignments_and_arrays() {
         match first_command("a=1 b+=2 c=(x [3]=y) cmd arg") {
@@ -1011,6 +1042,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reads redirections with descriptors.
     #[test]
     fn reads_redirections_with_descriptors() {
         match first_command("cmd 2>&1 >out {fd}<in &>all") {
@@ -1028,6 +1060,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reads function definitions.
     #[test]
     fn reads_function_definitions() {
         assert!(matches!(first_command("f() { :; }"), Command::Function(_)));
@@ -1041,6 +1074,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: reads case with all terminators.
     #[test]
     fn reads_case_with_all_terminators() {
         match first_command("case $x in a|b) one;; (c) two;& d) three;;& *) four\nesac") {
@@ -1055,6 +1089,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reads loops and arithmetic.
     #[test]
     fn reads_loops_and_arithmetic() {
         assert!(parse("for i in 1 2 3; do echo $i; done", Dialect::Sh).is_ok());
@@ -1064,6 +1099,7 @@ mod tests {
         assert!(parse("[[ -f a && ( b == c* || ! -z d ) ]]", Dialect::Bash).is_ok());
     }
 
+    /// Covers the case: expands aliases at command position.
     #[test]
     fn expands_aliases_at_command_position() {
         let mut parser = Parser::new("ll -a\n", Dialect::Bash);

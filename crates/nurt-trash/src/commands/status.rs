@@ -3,22 +3,22 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::status
-// Responsibility:   Stage of the `log.status` command: one `log_state` record per journal volume with the effective limits and their sources.
+// Responsibility:   Stage of the `log.status` command: one `log_state` record per log volume with the effective limits and their sources.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `log.status` command: one `log_state` record per
-//! journal volume with the effective limits and their sources.
+//! log volume with the effective limits and their sources.
 
-use nurt_contracts::config::{AgeLimit, ConfigLevel, JournalFloor, SizeLimit, StepLimit};
+use nurt_contracts::config::{AgeLimit, ConfigLevel, LogFloor, SizeLimit, StepLimit};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
-    EffectiveRetention, JournalScope, JournalState, JournalStore, Sourced, StatusRequest,
+use nurt_contracts::log::{
+    EffectiveRetention, LogScope, LogState, LogStore, Sourced, StatusRequest,
 };
-use nurt_contracts::record::{JournalLimit, JournalState as StateRecord};
+use nurt_contracts::record::{LogLimit, LogState as StateRecord};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, ExecCtx, ReadStage, RecordStream, StageDescriptor, StageImpl, StageInput,
     StageOutput, StaticInfo,
@@ -32,18 +32,18 @@ const NAME: &str = "log.status";
 /// Arguments of `log.status`.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct StatusArgs {
-    /// Path on the volume; `None` selects every journal volume.
+    /// Path on the volume; `None` selects every log volume.
     volume: Option<String>,
     /// Whose entries the counts include.
-    scope: JournalScope,
+    scope: LogScope,
 }
 
 /// Reads the arguments of `log.status`.
 pub(super) fn parse(args: &BoundArgs) -> Result<StatusArgs> {
     let params = Params::new(args);
     let scope = match params.value("scope")? {
-        None => JournalScope::Account,
-        Some(Value::Enum(word) | Value::Text(word)) => JournalScope::from_word(word)
+        None => LogScope::Account,
+        Some(Value::Enum(word) | Value::Text(word)) => LogScope::from_word(word)
             .ok_or_else(|| params.invalid("`scope` is `session`, `account` or `all_accounts`"))?,
         Some(_) => return Err(params.type_error("scope", "session, account or all_accounts")),
     };
@@ -57,10 +57,10 @@ pub(super) fn parse(args: &BoundArgs) -> Result<StatusArgs> {
 /// entries that other accounts made on the shared volume, so it needs the
 /// privilege `elevated`, as the same scope of `trash.purge` does.
 fn request(parsed: &StatusArgs, ctx: &ExecCtx) -> Result<StatusRequest> {
-    if parsed.scope == JournalScope::AllAccounts && !super::is_elevated(ctx) {
+    if parsed.scope == LogScope::AllAccounts && !super::is_elevated(ctx) {
         return Err(Error::new(
             ErrorCode::Privilege,
-            "`scope: all_accounts` counts the journal entries of other accounts and needs the \
+            "`scope: all_accounts` counts the log entries of other accounts and needs the \
              privilege `elevated`; give `privilege: elevated` in the call, or use `scope: account` \
              for the entries of your account",
         )
@@ -74,10 +74,10 @@ fn request(parsed: &StatusArgs, ctx: &ExecCtx) -> Result<StatusRequest> {
     })
 }
 
-/// `log_state` records of the journal volumes, or of the volume that
+/// `log_state` records of the log volumes, or of the volume that
 /// contains `volume`, over the entries of the account of the call.
 pub(super) fn state_records(
-    store: &dyn JournalStore,
+    store: &dyn LogStore,
     volume: Option<&AbsPath>,
 ) -> Result<Vec<Record>> {
     state_records_for(store, &StatusRequest::account(volume.cloned()))
@@ -85,7 +85,7 @@ pub(super) fn state_records(
 
 /// `log_state` records of the volumes that `request` selects.
 pub(super) fn state_records_for(
-    store: &dyn JournalStore,
+    store: &dyn LogStore,
     request: &StatusRequest,
 ) -> Result<Vec<Record>> {
     Ok(store
@@ -95,7 +95,8 @@ pub(super) fn state_records_for(
         .collect())
 }
 
-fn state_record(state: &JournalState) -> StateRecord {
+/// Converts the state of a log volume into the record of the status command.
+fn state_record(state: &LogState) -> StateRecord {
     StateRecord {
         active: state.inactive.is_none(),
         entries: state.entries_available,
@@ -108,7 +109,7 @@ fn state_record(state: &JournalState) -> StateRecord {
             .ok()
             .and_then(|secs| secs.checked_mul(1000))
             .map(value::Duration::from_millis),
-        limits: journal_limits(
+        limits: log_limits(
             &state.limits,
             state.floor.as_ref().map(|floor| &floor.value),
         ),
@@ -124,24 +125,24 @@ fn state_record(state: &JournalState) -> StateRecord {
 }
 
 /// The step, age and size limits with the level that set each of them.
-pub(super) fn journal_limits(
+pub(super) fn log_limits(
     limits: &EffectiveRetention,
-    floor: Option<&JournalFloor>,
-) -> Vec<JournalLimit> {
+    floor: Option<&LogFloor>,
+) -> Vec<LogLimit> {
     vec![
-        journal_limit(
+        log_limit(
             "steps",
             step_value(limits.max_ops.value),
             &limits.max_ops,
             floor.and_then(|floor| floor.max_ops).map(step_value),
         ),
-        journal_limit(
+        log_limit(
             "age",
             age_value(limits.max_age.value),
             &limits.max_age,
             floor.and_then(|floor| floor.max_age).map(age_value),
         ),
-        journal_limit(
+        log_limit(
             "size",
             size_value(limits.max_size.value),
             &limits.max_size,
@@ -150,12 +151,13 @@ pub(super) fn journal_limits(
     ]
 }
 
-fn journal_limit<T>(
+/// Builds one limit record of `name` with its value, the level that set it and, when given, its floor.
+fn log_limit<T>(
     name: &str,
     value: Value,
     sourced: &Sourced<T>,
     floor: Option<Value>,
-) -> JournalLimit {
+) -> LogLimit {
     let source = if sourced.raised_to_floor {
         "floor"
     } else {
@@ -165,7 +167,7 @@ fn journal_limit<T>(
             level => level.as_str(),
         }
     };
-    JournalLimit {
+    LogLimit {
         name: name.to_owned(),
         value,
         source: source.to_owned(),
@@ -175,6 +177,7 @@ fn journal_limit<T>(
     }
 }
 
+/// Converts the step limit into a value.
 fn step_value(limit: StepLimit) -> Value {
     match limit {
         StepLimit::Limited(steps) => Value::Int(i64::from(steps)),
@@ -182,6 +185,7 @@ fn step_value(limit: StepLimit) -> Value {
     }
 }
 
+/// Converts the age limit into a value.
 fn age_value(limit: AgeLimit) -> Value {
     match limit {
         AgeLimit::Limited(age) => Value::Duration(value::Duration::from_millis(
@@ -191,6 +195,7 @@ fn age_value(limit: AgeLimit) -> Value {
     }
 }
 
+/// Converts the size limit into a value.
 fn size_value(limit: SizeLimit) -> Value {
     match limit {
         SizeLimit::Bytes(size) => Value::Size(Size::from_bytes(size.bytes())),
@@ -203,22 +208,26 @@ fn size_value(limit: SizeLimit) -> Value {
 pub(super) struct Status;
 
 impl StageImpl for Status {
+    /// Returns the descriptor of the status stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         Ok(super::static_info(
             parse(args)?.volume.into_iter().collect(),
         ))
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Status {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

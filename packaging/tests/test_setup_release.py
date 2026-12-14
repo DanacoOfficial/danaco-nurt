@@ -6,7 +6,7 @@
 # Responsibility:   Tests of the setup wizard step of tools/release/build-release.sh: arguments, modes, version check, signing order and checksums.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-04
+# Version:          0.1.10, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the Windows setup wizard step of tools/release/build-release.sh.
@@ -189,7 +189,7 @@ class ScriptTextTest(unittest.TestCase):
     def test_the_usage_names_the_new_options(self):
         done = subprocess.run(["bash", str(SCRIPT), "--help"], capture_output=True, text=True, check=False)
         self.assertEqual(done.returncode, 2)
-        for text in ("--codesign", "--no-setup", "--no-windows", "<p12-file>", "<password-file>"):
+        for text in ("--codesign", "--release", "--no-setup", "--no-windows", "--keep-output", "<p12-file>", "<password-file>"):
             self.assertIn(text, done.stderr)
 
     def test_the_setup_files_are_listed_in_the_checksums_before_the_signature(self):
@@ -232,6 +232,47 @@ class ArgumentTest(unittest.TestCase):
         return subprocess.run(
             ["bash", str(SCRIPT), *arguments], capture_output=True, text=True, check=False, env=env
         )
+
+    def release_with(self, text, *arguments):
+        """Run the script with --release and a signing configuration with the given text; None means no file."""
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "release-signing.conf"
+            if text is not None:
+                config.write_text(text, encoding="utf-8")
+            env = {"PATH": os.environ["PATH"], "HOME": directory, "NURT_RELEASE_SIGNING_CONFIG": str(config)}
+            return self.run_script("1.2.3", str(Path(directory) / "out"), "--release", *arguments, env=env)
+
+    def test_release_without_a_configuration_names_the_file_to_create(self):
+        done = self.release_with(None)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("no signing configuration", done.stderr)
+        self.assertIn("CODESIGN_P12", done.stderr)
+
+    def test_release_refuses_an_unknown_key_of_the_configuration(self):
+        done = self.release_with("PASSWORD=secret\n")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("unknown key PASSWORD", done.stderr)
+        self.assertNotIn("secret", done.stderr)
+
+    def test_release_refuses_a_pair_with_one_key_and_a_file_without_a_key(self):
+        for text, message in (("GNUPGHOME=/gnupg\n", "needs both GNUPGHOME and SIGNING_KEY_ID"), ("CODESIGN_P12=/key.p12\n", "needs both CODESIGN_P12"), ("# nothing\n", "names no key")):
+            with self.subTest(text=text):
+                done = self.release_with(text)
+                self.assertEqual(done.returncode, 1)
+                self.assertIn(message, done.stderr)
+
+    def test_release_takes_the_certificate_from_the_configuration(self):
+        done = self.release_with("# the account of the release\nCODESIGN_P12=/nonexistent/key.p12\nCODESIGN_PASSWORD_FILE=/nonexistent/pass.txt\n")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("the PKCS#12 file of --codesign does not exist: /nonexistent/key.p12", done.stderr)
+
+    def test_the_options_replace_the_pair_of_the_configuration(self):
+        done = self.release_with(
+            "CODESIGN_P12=/nonexistent/from-file.p12\nCODESIGN_PASSWORD_FILE=/nonexistent/pass.txt\n",
+            "--codesign", "/nonexistent/from-option.p12", "/nonexistent/option-pass.txt",
+        )
+        self.assertIn("/nonexistent/from-option.p12", done.stderr)
+        self.assertNotIn("from-file", done.stderr)
 
     def test_codesign_requires_two_values(self):
         for arguments in (("--codesign",), ("--codesign", "key.p12")):
@@ -325,6 +366,7 @@ class PipelineTest(unittest.TestCase):
             "SOURCE_DATE_EPOCH": "1700000000",
             "NURT_RELEASE_MUSL": "0",
             "NURT_RELEASE_AARCH64": "0",
+            "NURT_RELEASE_PARALLEL": "0",
             "NURT_MSVC_CLANG": str(self.stubs / "clang"),
             "STUB_LOG": str(self.log),
             "STUB_DIR": str(self.stubs),
@@ -344,7 +386,7 @@ class PipelineTest(unittest.TestCase):
             else:
                 env[key] = str(value)
         return subprocess.run(
-            ["bash", str(SCRIPT), self.version, str(self.out), *arguments],
+            ["bash", str(SCRIPT), self.version, str(self.out), "--keep-output", *arguments],
             capture_output=True,
             text=True,
             check=False,
@@ -400,6 +442,32 @@ class PipelineTest(unittest.TestCase):
         for command in commands:
             self.assertIn("--release --locked", command)
             self.assertIn(str(ROOT / "packaging" / "windows-installer" / "Cargo.toml"), command)
+
+    def test_the_targets_are_built_in_parallel_and_then_packed_in_order(self):
+        done = self.build(NURT_RELEASE_PARALLEL="1")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("build the targets in parallel", done.stderr)
+        builds = [line for line in self.lines() if line.startswith("cargo build --release --locked --target x86_64-unknown-linux-gnu")]
+        self.assertGreaterEqual(len(builds), 1)
+        for target in WINDOWS_TARGETS:
+            self.assertTrue((self.out / self.archive_name(target)).is_file())
+
+    def test_a_failed_parallel_build_prints_the_end_of_its_log(self):
+        done = self.build(NURT_RELEASE_PARALLEL="1", STUB_CARGO_FAIL="1")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("the last lines of its log", done.stderr)
+
+    def test_an_invalid_parallel_mode_is_refused(self):
+        done = self.build(NURT_RELEASE_PARALLEL="maybe")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("NURT_RELEASE_PARALLEL must be", done.stderr)
+
+    def test_the_preflight_checks_and_ends_without_a_build_or_an_output_directory(self):
+        done = self.build("--preflight")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("the preflight passed", done.stderr)
+        self.assertFalse([line for line in self.lines() if line.startswith("cargo build") or line.startswith("cargo xwin")])
+        self.assertFalse(self.out.exists())
 
     def test_no_setup_builds_the_archives_only(self):
         done = self.build("--no-setup")

@@ -3,7 +3,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 # A step limit of zero is ambiguous and is not accepted; "unlimited" is
 # written as a word.
-# Rejected key: journal.max_ops
+# Rejected key: nurt-log.max_ops
 
-[journal]
+[nurt-log]
 max_ops = 0

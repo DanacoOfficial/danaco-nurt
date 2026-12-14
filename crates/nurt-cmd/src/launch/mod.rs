@@ -6,7 +6,7 @@
 // Responsibility:   Programs and batch files: resolution through PATH and PATHEXT, process creation, pipes, Ctrl+C and start.
 // Dependencies:     interp, os, reader, builtins::core
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programs and batch files.
@@ -88,12 +88,14 @@ impl ProcessLauncher {
 }
 
 impl Default for ProcessLauncher {
+    /// Creates the default launcher.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl CommandLauncher for ProcessLauncher {
+    /// Launches the program of the request.
     fn launch(&self, interpreter: &mut Interpreter, request: &LaunchRequest<'_>) -> LaunchOutcome {
         let name = words::program_name(request.name);
         if let Some(outcome) = native::try_run(interpreter, request, &name) {

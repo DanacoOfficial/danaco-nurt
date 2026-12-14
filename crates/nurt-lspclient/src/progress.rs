@@ -6,7 +6,7 @@
 // Responsibility:   Work in progress reported by a language server.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Work in progress reported by a language server.
@@ -58,6 +58,7 @@ pub struct ProgressTracker {
 }
 
 impl Default for ProgressTracker {
+    /// Creates the tracker with `new`.
     fn default() -> Self {
         Self::new()
     }
@@ -76,6 +77,7 @@ impl ProgressTracker {
         }
     }
 
+    /// Locks the state and recovers it when another thread panicked while holding the lock.
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -180,6 +182,7 @@ impl ProgressTracker {
     }
 }
 
+/// Builds the note of the progress from the members of the value.
 fn progress_note(value: &Value) -> Option<String> {
     let mut parts = Vec::new();
     for key in ["title", "message"] {
@@ -201,10 +204,12 @@ mod tests {
 
     use super::*;
 
+    /// Builds the notification that begins the progress with the token.
     fn begin(token: Value) -> Value {
         json!({"token": token, "value": {"kind": "begin", "title": "Za\u{17c}\u{f3}\u{142}\u{107}", "percentage": 5}})
     }
 
+    /// Covers the case: numeric tokens are tracked and ended by the same token.
     #[test]
     fn numeric_tokens_are_tracked_and_ended_by_the_same_token() {
         let tracker = ProgressTracker::new();
@@ -215,6 +220,7 @@ mod tests {
         assert_eq!(tracker.loads(), 1);
     }
 
+    /// Covers the case: the latest note joins title message and percentage.
     #[test]
     fn the_latest_note_joins_title_message_and_percentage() {
         let tracker = ProgressTracker::new();
@@ -226,6 +232,7 @@ mod tests {
         assert_eq!(tracker.last_note().as_deref(), Some("50 files 50%"));
     }
 
+    /// Covers the case: server status without a flag counts as quiescent.
     #[test]
     fn server_status_without_a_flag_counts_as_quiescent() {
         let tracker = ProgressTracker::new();
@@ -237,6 +244,7 @@ mod tests {
         assert_eq!(tracker.loads(), 1);
     }
 
+    /// Covers the case: closing ends the work and the waits.
     #[test]
     fn closing_ends_the_work_and_the_waits() {
         let tracker = ProgressTracker::new();
@@ -246,6 +254,7 @@ mod tests {
         assert!(tracker.wait_settled(Duration::ZERO, &CancelToken::new()));
     }
 
+    /// Covers the case: wait settled fails at the limit and on cancellation.
     #[test]
     fn wait_settled_fails_at_the_limit_and_on_cancellation() {
         let tracker = ProgressTracker::new();

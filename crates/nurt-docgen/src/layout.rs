@@ -6,7 +6,7 @@
 // Responsibility:   Layout of the repository as seen by the generator.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Layout of the repository as seen by the generator.
@@ -93,6 +93,7 @@ impl Layout {
 mod tests {
     use super::*;
 
+    /// Covers the case: directories are derived from the root.
     #[test]
     fn directories_are_derived_from_the_root() {
         let root = Path::new("repo");

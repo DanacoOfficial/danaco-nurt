@@ -6,7 +6,7 @@
 // Responsibility:   The init file of the line editor and the lines that `bind` takes.
 // Dependencies:     keys, readline
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The init file of the line editor (`~/.inputrc`) and the lines that `bind`
@@ -171,6 +171,7 @@ mod tests {
     use super::{Context, apply_line, apply_text};
     use crate::runtime::readline::{Action, MapId, Readline};
 
+    /// Covers the case: binds keys and sets variables.
     #[test]
     fn binds_keys_and_sets_variables() {
         let mut readline = Readline::default();
@@ -183,6 +184,7 @@ mod tests {
         assert!(apply_line(&mut readline, MapId::Emacs, "nosuch").is_err());
     }
 
+    /// Covers the case: follows conditionals.
     #[test]
     fn follows_conditionals() {
         let mut readline = Readline::default();

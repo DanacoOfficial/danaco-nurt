@@ -6,7 +6,7 @@
 // Responsibility:   Examples of the reference page of `read` for PDF documents, images, hexadecimal dumps and compressed files, run on a virtual file system.
 // Dependencies:     nurt_archive, nurt_contracts, nurt_testkit, read_binary_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of the reference page of `read` for PDF documents, images,

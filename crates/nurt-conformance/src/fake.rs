@@ -6,7 +6,7 @@
 // Responsibility:   Fake server that answers `nurt-rpc/1` from the cases.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fake server that answers `nurt-rpc/1` from the cases.
@@ -150,6 +150,7 @@ struct Answer {
 }
 
 impl Answer {
+    /// Creates the answer with the result.
     fn result(value: Value) -> Self {
         Self {
             result: Ok(value),
@@ -246,6 +247,7 @@ impl FakeServer {
         ))
     }
 
+    /// Prepares the answers of the fake server for the suite and the bindings.
     fn prepare(
         schemas: SchemaSet,
         suite: &Suite,
@@ -307,12 +309,14 @@ impl FakeServer {
         self.answers.is_empty()
     }
 
+    /// Adds the answer for the method and the parameters.
     fn add(&mut self, method_name: &str, params: &Value, answer: Answer) {
         self.answers
             .entry(key(method_name, params))
             .or_insert(answer);
     }
 
+    /// Adds the features that the class and the requirements need.
     fn add_features(&mut self, class: &Class, requires: &[Condition]) {
         if let Class::Optional(feature) = class {
             self.features.insert(feature.clone());
@@ -324,6 +328,7 @@ impl FakeServer {
         }
     }
 
+    /// Adds the answers of the case.
     fn add_case(&mut self, case: &Case) {
         self.add_features(&case.class, &case.requires);
         match &case.plan {
@@ -342,6 +347,7 @@ impl FakeServer {
         }
     }
 
+    /// Adds the answers of the golden texts.
     fn add_golden(&mut self, golden: &Golden) {
         let checked = golden.bound.as_ref().map(|bound| {
             let hash = golden
@@ -380,6 +386,7 @@ impl FakeServer {
         }
     }
 
+    /// Adds the answers of the binding case.
     fn add_binding_case(&mut self, case: &BindingCase) {
         let class = Class::parse(&case.class).unwrap_or(Class::Mandatory);
         let requires: Vec<Condition> = case
@@ -460,6 +467,7 @@ impl FakeServer {
         }
     }
 
+    /// Advances the clock of the fake server.
     fn advance_clock(&mut self, id: &Value, params: &Value) -> Reply {
         if self.deviation == Some(Break::NoClock) {
             let error =
@@ -489,6 +497,7 @@ impl FakeServer {
         self.reply(vec![message])
     }
 
+    /// Builds the reply from the messages.
     fn reply(&self, mut messages: Vec<Value>) -> Reply {
         if self.deviation == Some(Break::Protocol) {
             for message in &mut messages {
@@ -503,6 +512,7 @@ impl FakeServer {
         }
     }
 
+    /// Returns the information about the fake server.
     fn info(&self) -> Value {
         json!({
             "version": env!("CARGO_PKG_VERSION"),
@@ -517,6 +527,7 @@ impl FakeServer {
         })
     }
 
+    /// Answers the initialisation request.
     fn initialize(&mut self, id: &Value, params: &Value) -> Reply {
         self.events = params
             .pointer("/capabilities/events")
@@ -543,6 +554,7 @@ impl FakeServer {
         reply
     }
 
+    /// Answers the request for a schema.
     fn schema(&self, id: &Value, params: &Value) -> Reply {
         if self.deviation == Some(Break::Schema) {
             return self.reply(vec![protocol::response(id, json!({"type": 12}))]);
@@ -563,6 +575,7 @@ impl FakeServer {
         self.reply(vec![message])
     }
 
+    /// Answers the cancellation request.
     fn cancel(&mut self, id: &Value, params: &Value) -> Reply {
         let target = params
             .get(member::REQUEST_ID)
@@ -581,6 +594,7 @@ impl FakeServer {
         self.reply(messages)
     }
 
+    /// Answers the request of the method.
     fn answer(&mut self, id: &Value, method_name: &str, params: &Value) -> Reply {
         let base = params
             .pointer(&format!("/{}/{}", member::OPTIONS, member::BASE))
@@ -662,6 +676,7 @@ impl FakeServer {
         protocol::notification(method::EVENT, event)
     }
 
+    /// Applies the file effects of the answer.
     fn apply_effects(&self, method_name: &str, answer: &Answer, base: &Path) {
         if let Some(snapshot) = &answer.effect {
             apply_snapshot(snapshot, base);
@@ -673,6 +688,7 @@ impl FakeServer {
         }
     }
 
+    /// Breaks the result of the method as the deviation requires.
     fn deviate(&self, method_name: &str, mut result: Value) -> Value {
         match (self.deviation, method_name) {
             (Some(Break::Tree), method::PARSE) => {
@@ -754,10 +770,12 @@ fn placeholder(name: &str) -> String {
 struct Recorded(Vec<Value>);
 
 impl Bindings for Recorded {
+    /// Returns the placeholder of the variable.
     fn variable(&self, name: &str) -> Option<String> {
         Some(placeholder(name))
     }
 
+    /// Returns the value of the earlier step at the pointer.
     fn step(&self, number: usize, pointer: &str) -> Option<Value> {
         self.0
             .get(number.checked_sub(1)?)?
@@ -772,10 +790,12 @@ impl Bindings for Recorded {
 struct BindingFields<'a>(&'a BindingCase);
 
 impl Bindings for BindingFields<'_> {
+    /// Returns the placeholder of the variable.
     fn variable(&self, name: &str) -> Option<String> {
         Some(placeholder(name))
     }
 
+    /// Returns the value of the step at the pointer.
     fn step(&self, number: usize, pointer: &str) -> Option<Value> {
         let step = self.0.steps.get(number.checked_sub(1)?)?;
         step.expect.fields.get(pointer).cloned().or_else(|| {
@@ -812,6 +832,7 @@ fn key(method_name: &str, params: &Value) -> String {
     format!("{method_name} {canonical}")
 }
 
+/// Returns the answer of the step.
 fn step_answer(step: &Step) -> Answer {
     let snapshot_of = |expectation: Option<&FsExpectation>| match expectation {
         Some(FsExpectation::Snapshot(snapshot)) => Some(snapshot.clone()),
@@ -871,6 +892,7 @@ fn apply_snapshot(snapshot: &Snapshot, dir: &Path) {
     snapshot.materialize(dir).ok();
 }
 
+/// Completes the response with the values of the request.
 fn complete_response(result: &mut Value, params: &Value) {
     let kind = params
         .get(member::PROGRAM)
@@ -885,6 +907,7 @@ fn complete_response(result: &mut Value, params: &Value) {
     *result = completed;
 }
 
+/// Converts the binding answer into an answer.
 fn binding_answer(answer: BindingAnswer) -> Answer {
     match answer {
         BindingAnswer::Result(value) => Answer::result(value),
@@ -895,6 +918,7 @@ fn binding_answer(answer: BindingAnswer) -> Answer {
     }
 }
 
+/// Returns the default response of the call in the view.
 fn default_response(call: &str, view: View) -> BindingAnswer {
     let expect = binding::BindingExpect {
         outcome: binding::Outcome::Ok,
@@ -907,6 +931,7 @@ fn default_response(call: &str, view: View) -> BindingAnswer {
     expect.answer(call, view)
 }
 
+/// Removes the content of the directory.
 fn clear_directory(dir: &Path) -> std::io::Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let path = entry?.path();
@@ -919,6 +944,7 @@ fn clear_directory(dir: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Finds the first object that passes the test.
 fn find_object<'a>(
     value: &'a mut Value,
     test: &dyn Fn(&Map<String, Value>) -> bool,
@@ -933,6 +959,7 @@ fn find_object<'a>(
     }
 }
 
+/// Renames the first stage of the tree.
 fn rename_first_stage(tree: &mut Value) {
     let is_stage =
         |m: &Map<String, Value>| m.get("t") == Some(&json!("stage")) && m.contains_key("name");
@@ -969,6 +996,7 @@ fn replace_base(value: &mut Value, base: &str, placeholder: &str) {
     }
 }
 
+/// Changes the first argument of the tree.
 fn change_first_argument(tree: &mut Value) {
     let has_args = |m: &Map<String, Value>| {
         m.get("args")
@@ -986,6 +1014,7 @@ fn change_first_argument(tree: &mut Value) {
     rename_first_stage(tree);
 }
 
+/// Replaces the error codes in the value.
 fn replace_error_codes(value: &mut Value) {
     match value {
         Value::Object(members) => {
@@ -1014,6 +1043,7 @@ mod tests {
     use crate::case::{Expectation, Kind};
     use crate::compare::Match;
 
+    /// Creates a case with the plan for the tests.
     fn case(id: &str, plan: Plan) -> Case {
         Case {
             id: id.to_owned(),
@@ -1034,6 +1064,7 @@ mod tests {
         }
     }
 
+    /// Creates a step for the tests.
     fn step(method_name: &str, params: Value, expect: Option<Value>) -> Step {
         Step {
             method: method_name.to_owned(),
@@ -1050,6 +1081,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the clock moves only when advanced.
     #[test]
     fn the_clock_moves_only_when_advanced() {
         let run = Step {
@@ -1059,7 +1091,7 @@ mod tests {
             }),
             ..step("run", json!({"nurt": "1.0", "program": "count"}), None)
         };
-        let mut fake = server(vec![case("journal/clock", Plan::Steps(vec![run]))], None);
+        let mut fake = server(vec![case("log/clock", Plan::Steps(vec![run]))], None);
         fake.handle(&request(
             1,
             "initialize",
@@ -1084,6 +1116,7 @@ mod tests {
         assert_eq!(missing.messages[0]["error"]["code"], code::METHOD_NOT_FOUND);
     }
 
+    /// Covers the case: expected events are sent before the response.
     #[test]
     fn expected_events_are_sent_before_the_response() {
         let started = json!({"t": "exec.started", "request": "r"});
@@ -1136,6 +1169,7 @@ mod tests {
         assert_eq!(reply.messages[0]["params"]["t"], "exec.started");
     }
 
+    /// Covers the case: absent members are left out of the answers.
     #[test]
     fn absent_members_are_left_out_of_the_answers() {
         let run = Step {
@@ -1161,6 +1195,7 @@ mod tests {
         assert_eq!(report["changes"], json!([{"path": "a"}]));
     }
 
+    /// Covers the case: fixture addresses are matched and the second volume receives effects.
     #[test]
     fn fixture_addresses_are_matched_and_the_second_volume_receives_effects() {
         let mut run = step(
@@ -1193,6 +1228,7 @@ mod tests {
         assert!(!volume.path().join("old").exists());
     }
 
+    /// Creates a suite of the cases for the tests.
     fn suite(cases: Vec<Case>) -> Suite {
         Suite {
             root: ".".into(),
@@ -1202,18 +1238,22 @@ mod tests {
         }
     }
 
+    /// Creates the text of a request for the tests.
     fn request(id: u64, method_name: &str, params: Value) -> String {
         protocol::request(id, method_name, &params).to_string()
     }
 
+    /// Creates the fake server with the deviation for the tests.
     fn server(cases: Vec<Case>, deviation: Option<Break>) -> FakeServer {
         FakeServer::new(&suite(cases), &[], None, deviation).unwrap()
     }
 
+    /// Returns the result of the last message of the reply.
     fn result_of(reply: &Reply) -> &Value {
         &reply.messages.last().unwrap()["result"]
     }
 
+    /// Covers the case: break names round trip.
     #[test]
     fn break_names_round_trip() {
         for deviation in Break::ALL {
@@ -1222,6 +1262,7 @@ mod tests {
         assert_eq!(Break::from_name("none"), None);
     }
 
+    /// Covers the case: native answers follow the protocol schema.
     #[test]
     fn native_answers_follow_the_protocol_schema() {
         let schemas = SchemaSet::shared().unwrap();
@@ -1246,6 +1287,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the default language does not tell requests apart.
     #[test]
     fn the_default_language_does_not_tell_requests_apart() {
         let plain = key("describe", &json!({"subject": "core"}));
@@ -1263,6 +1305,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: native methods answer without cases.
     #[test]
     fn native_methods_answer_without_cases() {
         let mut fake = server(Vec::new(), None);
@@ -1305,6 +1348,7 @@ mod tests {
         assert!(shutdown.exit);
     }
 
+    /// Covers the case: steps are answered from expectations with placeholders and base.
     #[test]
     fn steps_are_answered_from_expectations_with_placeholders_and_base() {
         let first = step(
@@ -1346,6 +1390,7 @@ mod tests {
         assert_eq!(check.messages[0]["error"]["code"], -32602);
     }
 
+    /// Covers the case: deviations change the answers.
     #[test]
     fn deviations_change_the_answers() {
         let tree = json!({"nurt": "1.0", "program": {"statements": [{"t": "pipeline",
@@ -1431,6 +1476,7 @@ mod tests {
         assert!(base.path().join(EFFECT_FILE).exists());
     }
 
+    /// Covers the case: helpers cover trees without arguments.
     #[test]
     fn helpers_cover_trees_without_arguments() {
         let mut tree = json!({"t": "stage", "name": "count", "args": []});
@@ -1445,6 +1491,7 @@ mod tests {
     const RESPONSE_SCHEMA: &str =
         include_str!("../../../spec/golden/request/schema/response.generated.json");
 
+    /// Covers the case: answers with the report members of the contracts are valid responses.
     #[test]
     fn answers_with_the_report_members_of_the_contracts_are_valid_responses() {
         let report = json!({
@@ -1512,6 +1559,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a server for one case loads and answers only that case.
     #[test]
     fn a_server_for_one_case_loads_and_answers_only_that_case() {
         let root = tempfile::tempdir().unwrap();
@@ -1563,6 +1611,7 @@ mod tests {
         assert_eq!(FakeServer::load(r, None, None).unwrap().len(), 2);
     }
 
+    /// Covers the case: file system effects and serving lines.
     #[test]
     fn file_system_effects_and_serving_lines() {
         let snapshot = Snapshot::from_json(
@@ -1594,6 +1643,7 @@ mod tests {
         assert!(!base.path().join("old").exists());
     }
 
+    /// Covers the case: binding cases answer correct like the engine and pass required members on.
     #[test]
     fn binding_cases_answer_correct_like_the_engine_and_pass_required_members_on() {
         let file: BindingFile = serde_json::from_value(json!({
@@ -1629,6 +1679,7 @@ mod tests {
         assert!(result.get("program").is_none());
     }
 
+    /// Covers the case: binding cases start hold cancel and emit events.
     #[test]
     fn binding_cases_start_hold_cancel_and_emit_events() {
         let file: BindingFile = serde_json::from_value(json!({

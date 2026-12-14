@@ -7,10 +7,10 @@ order: 7
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/site/trash.md -->
-<!-- Responsibility:   Documents Journal and undo. -->
+<!-- Responsibility:   Documents Log and undo. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Kosz i cofanie {#trash-and-undo}
 
@@ -54,9 +54,9 @@ undo 18 on_conflict: include_later
 
 ## Retencja {#retention}
 
-Wartości domyślne zachowują ostatnie 30 operacji oraz operacje z ostatnich 30 minut. Klucze `journal.max_ops`, `journal.max_age` i `journal.max_size` zmieniają limity; zobacz [Konfiguracja](configuration.md). Operacja, której poprzednia zawartość nie została zachowana, jest zgłaszana jako `irreversible` wraz z przyczyną.
+Wartości domyślne zachowują ostatnie 30 operacji oraz operacje z ostatnich 30 minut. Klucze `nurt-log.max_ops`, `nurt-trash.max_age` i `nurt-trash.max_size` zmieniają limity; zobacz [Konfiguracja](configuration.md). Operacja, której poprzednia zawartość nie została zachowana, jest zgłaszana jako `irreversible` wraz z przyczyną.
 
-Limity kroków i wieku dotyczą operacji sesji, która się zakończyła. Sesja się zakończyła, gdy przez `journal.session_idle` (domyślnie 4 godziny) nie wykonała żadnej operacji; do tego czasu wszystkie jej operacje pozostają możliwe do cofnięcia, niezależnie od liczby i wieku. Budżet rozmiaru i potrzeba wolnego miejsca dotyczą każdej operacji: gdy wolumin potrzebuje miejsca, kosz zwalnia zawartość jak dotąd, nigdy nie odrzuca operacji i zgłasza ją jako `irreversible`.
+Limity kroków i wieku dotyczą operacji sesji, która się zakończyła. Sesja się zakończyła, gdy przez `nurt-log.session_idle` (domyślnie 4 godziny) nie wykonała żadnej operacji; do tego czasu wszystkie jej operacje pozostają możliwe do cofnięcia, niezależnie od liczby i wieku. Budżet rozmiaru i potrzeba wolnego miejsca dotyczą każdej operacji: gdy wolumin potrzebuje miejsca, kosz zwalnia zawartość jak dotąd, nigdy nie odrzuca operacji i zgłasza ją jako `irreversible`.
 
 Przebieg wygaszania, który działa przy uruchomieniu programu, odczytuje każdy wpis kosza, także wpisy innych kont współdzielących wolumin, więc nie jest powtarzany przez 60 sekund po poprzednim przebiegu. Jest powtarzany wcześniej, gdy maszynę uruchomiono ponownie, gdy konto wykonało operację albo gdy zmieniły się ustawienia retencji. `trash.limits`, `trash.pin`, `trash.purge` i usługa miejsca nie czekają na ten odstęp. Operacja może więc przeżyć swój limit wieku nawet o 60 sekund, a wpisy dodawane przez inne konta mogą w tym czasie przekraczać budżet rozmiaru.
 
@@ -76,7 +76,7 @@ session.changes since: "refactor-config" diff: true
 undo since: "refactor-config" preview: true
 ```
 
-## Gdy kosz nie może zachować poprzedniej zawartości {#when-the-journal-cannot-keep-the-previous-content}
+## Gdy kosz nie może zachować poprzedniej zawartości {#when-the-trash-cannot-keep-the-previous-content}
 
 Awaria kosza nigdy nie odrzuca ani nie przerywa operacji. Zanim operacja zmieni cel, Nurt zachowuje poprzednią zawartość w pierwszym z tych miejsc, które ją przyjmie:
 

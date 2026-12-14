@@ -6,7 +6,7 @@
 // Responsibility:   Operations on jobs used by the commands `jobs`, `stop`, `suspend`, `resume`, `retry` and `remove`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operations on jobs used by the commands `jobs`, `stop`, `suspend`,
@@ -79,6 +79,7 @@ struct Watch {
 }
 
 impl Watch {
+    /// Returns whether the job is still live.
     fn live(&self) -> bool {
         self.file
             .as_ref()
@@ -544,6 +545,7 @@ impl<'a> JobStore<'a> {
         Ok(request)
     }
 
+    /// Removes the files of the job from the spool.
     fn remove_files(&self, id: &str) -> Result<()> {
         if let Err(error) = self.components.spool.remove(self.ctx, id)
             && error.code != ErrorCode::NotFound
@@ -554,12 +556,14 @@ impl<'a> JobStore<'a> {
     }
 }
 
+/// Returns the exit code recorded in the job file.
 fn exit_code(file: &JobFile) -> Option<i32> {
     file.record
         .exit_code
         .and_then(|code| i32::try_from(code).ok())
 }
 
+/// Returns the job with the rendered output attached.
 pub(super) fn with_output(mut job: Job, output: &RenderedOutput) -> Job {
     job.stdout = Some(output.stdout.clone());
     job.stderr = Some(output.stderr.clone());

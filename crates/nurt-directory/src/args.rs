@@ -6,7 +6,7 @@
 // Responsibility:   The parameters of the directory commands: reading bound arguments into requests.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The parameters of the directory commands: reading bound arguments into
@@ -103,6 +103,7 @@ fn attributes(args: &BoundArgs, name: &str) -> Result<Vec<(String, Vec<String>)>
     }
 }
 
+/// Creates the error of an invalid value with the message.
 fn invalid(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
 }
@@ -127,6 +128,7 @@ fn kind(args: &BoundArgs, default: Kind, allowed: &[Kind]) -> Result<Kind> {
     }
 }
 
+/// Returns the required text argument or an error when it is missing.
 fn required(args: &BoundArgs, name: &str) -> Result<String> {
     args.require(name)?;
     text(args, name)?.ok_or_else(|| {
@@ -406,6 +408,7 @@ mod tests {
     use nurt_contracts::stage::ArgValue;
     use nurt_contracts::value::Fields;
 
+    /// Builds the arguments of the command from the values for the tests.
     fn args(command: &str, values: &[(&str, Value)]) -> BoundArgs {
         values
             .iter()
@@ -414,14 +417,17 @@ mod tests {
             })
     }
 
+    /// Creates a text value for the tests.
     fn word(text: &str) -> Value {
         Value::Text(text.to_owned())
     }
 
+    /// Returns no environment variable for the tests.
     fn no_env(_: &str) -> Option<String> {
         None
     }
 
+    /// Covers the case: find reads every parameter.
     #[test]
     fn find_reads_every_parameter() {
         let given = args(
@@ -446,6 +452,7 @@ mod tests {
         assert!(request.recursive);
     }
 
+    /// Covers the case: find rejects a bad filter and a bad number.
     #[test]
     fn find_rejects_a_bad_filter_and_a_bad_number() {
         let bad_filter = args("directory.find", &[("filter", word("(mail="))]);
@@ -460,6 +467,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: create needs a kind and a name and reads attributes.
     #[test]
     fn create_needs_a_kind_and_a_name_and_reads_attributes() {
         let missing = args("directory.create", &[("name", word("alice"))]);
@@ -497,6 +505,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: modify needs something to change.
     #[test]
     fn modify_needs_something_to_change() {
         let nothing = args("directory.modify", &[("name", word("alice"))]);
@@ -514,6 +523,7 @@ mod tests {
         assert_eq!(request.set, [("title".to_owned(), Vec::<String>::new())]);
     }
 
+    /// Covers the case: member defaults to add and takes a single text.
     #[test]
     fn member_defaults_to_add_and_takes_a_single_text() {
         let given = args(
@@ -525,6 +535,7 @@ mod tests {
         assert_eq!(request.members, ["alice"]);
     }
 
+    /// Covers the case: settings come from the call and then from the environment.
     #[test]
     fn settings_come_from_the_call_and_then_from_the_environment() {
         let given = args("directory.find", &[("verify_tls", Value::Bool(false))]);
@@ -544,6 +555,7 @@ mod tests {
         assert_eq!(settings(&given, &windows).unwrap().server, "corp.example");
     }
 
+    /// Covers the case: a url chooses the transport unless the call does.
     #[test]
     fn a_url_chooses_the_transport_unless_the_call_does() {
         let plain = args("directory.find", &[("server", word("ldap://dc1"))]);

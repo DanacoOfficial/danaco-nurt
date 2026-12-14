@@ -6,7 +6,7 @@
 // Responsibility:   Test repositories built in temporary directories without the `git` program.
 // Dependencies:     gix
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test repositories built in temporary directories without the `git`
@@ -62,14 +62,17 @@ impl Fixture {
         std::fs::remove_file(self.full(path)).expect("remove");
     }
 
+    /// Returns the full path of the relative path in the fixture.
     fn full(&self, path: &str) -> PathBuf {
         self.root().join(path)
     }
 
+    /// Returns the identifier of the tree of the head.
     fn head_tree(&self, repo: &gix::Repository) -> ObjectId {
         repo.head_tree_id_or_empty().expect("head tree").detach()
     }
 
+    /// Builds a tree from the base tree with the given changes.
     fn tree_with(
         &self,
         repo: &gix::Repository,
@@ -84,13 +87,14 @@ impl Fixture {
         editor.write().expect("tree").detach()
     }
 
+    /// Writes the tree into the index of the repository.
     fn write_index(&self, repo: &gix::Repository, tree: ObjectId) {
         let mut index = repo.index_from_tree(&tree).expect("index");
         self.save_index(&mut index);
     }
 
     /// Writes `index` to its file.
-    // Test repositories are prepared outside a journal transaction.
+    // Test repositories are prepared outside a log transaction.
     #[allow(clippy::disallowed_methods)]
     pub(crate) fn save_index(&self, index: &mut gix::index::File) {
         index

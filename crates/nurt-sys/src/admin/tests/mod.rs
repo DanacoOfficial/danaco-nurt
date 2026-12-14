@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the administration commands on the in-memory system: the plan, the programs, the recorded states and the undo of every command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the administration commands on the in-memory system: the plan,
@@ -21,7 +21,7 @@
 
 use nurt_contracts::env::Os;
 use nurt_contracts::error::ErrorCode;
-use nurt_contracts::journal::Mutation;
+use nurt_contracts::log::Mutation;
 use nurt_contracts::stage::{ArgValue, BoundArgs};
 use nurt_contracts::value::{Duration, Value};
 
@@ -45,7 +45,7 @@ fn bound(command: &str, params: &[(&str, Value)]) -> BoundArgs {
 }
 
 /// Runs the plan of `args`: the programs, then the file edits, as the stage
-/// does; the journal is emulated by the caller through snapshots.
+/// does; the log is emulated by the caller through snapshots.
 fn execute(sys: &FakeSys, args: &BoundArgs) -> Plan {
     let planned = plan(sys, args).unwrap_or_else(|error| panic!("{}: {error}", args.command()));
     run_plan(sys, &planned);
@@ -62,7 +62,7 @@ fn run_plan(sys: &FakeSys, planned: &Plan) {
         assert!(output.ok(), "{} failed: {}", call.line(), output.stderr);
     }
     for op in &planned.files {
-        let nurt_contracts::journal::TargetPath::Fs(path) = &op.target.path else {
+        let nurt_contracts::log::TargetPath::Fs(path) = &op.target.path else {
             panic!("file target expected");
         };
         let key = path.as_path().to_string_lossy().replace('\\', "/");
@@ -345,7 +345,7 @@ fn remove_is_undone_by_create_with_the_recorded_identity() {
 }
 
 #[test]
-fn the_home_directory_is_removed_through_the_journal_unless_it_is_kept() {
+fn the_home_directory_is_removed_through_the_trash_unless_it_is_kept() {
     let sys = FakeSys::linux();
     let home = tempfile::tempdir().unwrap();
     let path = home.path().to_string_lossy().into_owned();
@@ -592,7 +592,7 @@ fn mount_states_are_checked_before_any_change() {
 }
 
 #[test]
-fn a_persistent_mount_edits_fstab_and_the_edit_is_a_journaled_file() {
+fn a_persistent_mount_edits_fstab_and_the_edit_is_a_logged_file() {
     let sys = FakeSys::linux();
     sys.set_file("/etc/fstab", "# comment\nUUID=1 / ext4 defaults 0 1\n");
     let mount = bound(
@@ -1217,7 +1217,7 @@ mod system {
             assert!(output.ok(), "{} failed: {}", call.line(), output.stderr);
         }
         for op in &planned.files {
-            let nurt_contracts::journal::TargetPath::Fs(path) = &op.target.path else {
+            let nurt_contracts::log::TargetPath::Fs(path) = &op.target.path else {
                 continue;
             };
             match &op.mutation {

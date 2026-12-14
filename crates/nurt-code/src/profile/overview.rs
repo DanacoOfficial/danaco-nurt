@@ -6,7 +6,7 @@
 // Responsibility:   Languages, modules, manifests and instruction files of the tree.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Languages, modules, manifests and instruction files of the tree.
@@ -70,6 +70,7 @@ pub(crate) fn languages(files: &[String], registry: &Registry) -> Vec<Entry> {
     entries
 }
 
+/// Returns the percentage of the part in the total.
 fn percent(part: usize, total: usize) -> usize {
     const HUNDRED: usize = 100;
     (part * HUNDRED + total / 2)
@@ -140,6 +141,7 @@ pub(crate) fn instructions(source: &Source<'_>) -> Vec<Entry> {
         .collect()
 }
 
+/// Returns whether the path is an instruction file.
 fn is_instruction_file(path: &str) -> bool {
     if INSTRUCTION_FILES.contains(&path) {
         return true;
@@ -165,6 +167,7 @@ fn first_heading(text: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// Covers the case: first heading skips text before it.
     #[test]
     fn first_heading_skips_text_before_it() {
         assert_eq!(
@@ -174,6 +177,7 @@ mod tests {
         assert_eq!(first_heading("#hashtag\nplain"), None);
     }
 
+    /// Covers the case: instruction files include top level docs only.
     #[test]
     fn instruction_files_include_top_level_docs_only() {
         assert!(is_instruction_file("README.md"));
@@ -182,6 +186,7 @@ mod tests {
         assert!(!is_instruction_file("src/README.md"));
     }
 
+    /// Covers the case: percentages are rounded.
     #[test]
     fn percentages_are_rounded() {
         assert_eq!(percent(1, 3), 33);
@@ -189,10 +194,12 @@ mod tests {
         assert_eq!(percent(0, 0), 0);
     }
 
+    /// Converts the paths to owned strings.
     fn listed(paths: &[&str]) -> Vec<String> {
         paths.iter().map(|path| (*path).to_owned()).collect()
     }
 
+    /// Covers the case: languages list code by share before data formats.
     #[test]
     fn languages_list_code_by_share_before_data_formats() {
         let files = listed(&["a.rs", "src/b.rs", "tool.py", "data.json", "notes.txt"]);
@@ -212,6 +219,7 @@ mod tests {
         assert!(languages(&[], Registry::builtin()).is_empty());
     }
 
+    /// Covers the case: languages with equal counts are ordered by name.
     #[test]
     fn languages_with_equal_counts_are_ordered_by_name() {
         let files = listed(&["x.rs", "y.go", "z.py"]);

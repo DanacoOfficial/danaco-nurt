@@ -6,7 +6,7 @@
 // Responsibility:   Subset of the OpenSSH client configuration (`ssh_config(5)`).
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Subset of the OpenSSH client configuration (`ssh_config(5)`).
@@ -63,6 +63,7 @@ pub(crate) struct ConfigSources {
 }
 
 impl ConfigSources {
+    /// Returns the SSH directory of the user.
     fn user_dir(&self) -> PathBuf {
         self.home.join(".ssh")
     }
@@ -226,6 +227,7 @@ pub(crate) fn resolve(sources: &ConfigSources, query: &Query<'_>) -> Result<Host
     build(sources, query, walker.collected)
 }
 
+/// Builds the error for the unsupported proxy command.
 fn proxy_command_error(host: &str, command: &str) -> Error {
     Error::new(
         ErrorCode::GitUnsupported,
@@ -244,6 +246,7 @@ struct Collected {
 }
 
 impl Collected {
+    /// Sets the value of the keyword.
     fn set(&mut self, keyword: String, args: Vec<String>) {
         if keyword == "identityfile" {
             self.identity_files.extend(args.into_iter().take(1));
@@ -252,6 +255,7 @@ impl Collected {
         }
     }
 
+    /// Returns the arguments of the keyword.
     fn get(&self, keyword: &str) -> Option<&[String]> {
         self.values
             .iter()
@@ -259,6 +263,7 @@ impl Collected {
             .map(|(_, args)| args.as_slice())
     }
 
+    /// Returns the first argument of the keyword.
     fn first(&self, keyword: &str) -> Option<&str> {
         self.get(keyword)
             .and_then(|args| args.first())
@@ -273,6 +278,7 @@ struct Walker<'a> {
 }
 
 impl Walker<'_> {
+    /// Reads the configuration file and its included files.
     fn file(&mut self, path: &Path, base: &Path, depth: usize) -> Result<()> {
         let text = match std::fs::read(path) {
             Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
@@ -310,6 +316,7 @@ impl Walker<'_> {
         Ok(())
     }
 
+    /// Returns whether the match criteria apply to the connection.
     fn matches(&mut self, args: &[String], location: Location) -> bool {
         let mut result = true;
         let mut index = 0;
@@ -337,6 +344,7 @@ impl Walker<'_> {
         result
     }
 
+    /// Returns whether the criterion matches the value.
     fn criterion(&self, criterion: &str, value: &str) -> bool {
         let patterns = || value.split(',');
         match criterion {
@@ -361,6 +369,7 @@ impl Walker<'_> {
         }
     }
 
+    /// Returns the files that the include pattern selects.
     fn include_files(&self, pattern: &str, base: &Path) -> Vec<PathBuf> {
         let path = expand_tilde(pattern, &self.sources.home);
         let path = if path.is_absolute() {
@@ -410,6 +419,7 @@ fn tokenize(line: &str) -> Option<(String, Vec<String>)> {
     Some((keyword, split_args(rest)))
 }
 
+/// Splits the text into arguments.
 fn split_args(text: &str) -> Vec<String> {
     let mut args = Vec::new();
     let mut current = String::new();
@@ -442,6 +452,7 @@ fn split_args(text: &str) -> Vec<String> {
     args
 }
 
+/// Builds the configuration of the host from the sources.
 fn build(sources: &ConfigSources, query: &Query<'_>, collected: Collected) -> Result<HostConfig> {
     let original_host = query.host.to_owned();
     let host_name = collected.first("hostname").map_or_else(
@@ -540,6 +551,7 @@ impl Tokens<'_> {
         expand_tilde(&out, &self.sources.home)
     }
 
+    /// Expands the token of the pattern into the output.
     fn token(&self, token: char, out: &mut String) {
         let local_host = self.sources.local_host.as_str();
         match token {
@@ -561,6 +573,7 @@ impl Tokens<'_> {
     }
 }
 
+/// Expands the leading tilde to the home directory.
 fn expand_tilde(value: &str, home: &Path) -> PathBuf {
     match value.strip_prefix('~') {
         Some("") => home.to_path_buf(),
@@ -569,6 +582,7 @@ fn expand_tilde(value: &str, home: &Path) -> PathBuf {
     }
 }
 
+/// Returns the identity files of the host.
 fn identity_files(
     sources: &ConfigSources,
     collected: &Collected,
@@ -589,6 +603,7 @@ fn identity_files(
     files
 }
 
+/// Returns the agent setting of the value.
 fn agent_setting(value: Option<&str>, tokens: &Tokens<'_>) -> AgentSetting {
     match value {
         None => AgentSetting::Default,
@@ -598,6 +613,7 @@ fn agent_setting(value: Option<&str>, tokens: &Tokens<'_>) -> AgentSetting {
     }
 }
 
+/// Returns the known hosts files of the host.
 fn known_hosts_files(
     value: Option<&[String]>,
     tokens: &Tokens<'_>,
@@ -610,12 +626,14 @@ fn known_hosts_files(
     }
 }
 
+/// Returns whether the option value is enabled.
 fn flag(value: Option<&str>) -> bool {
     value.is_some_and(|value| {
         value.eq_ignore_ascii_case("yes") || value.eq_ignore_ascii_case("true")
     })
 }
 
+/// Returns the strict host key checking mode of the value.
 fn strict_mode(value: &str) -> Option<StrictMode> {
     match value.to_ascii_lowercase().as_str() {
         "yes" | "ask" | "true" => Some(StrictMode::Yes),
@@ -625,6 +643,7 @@ fn strict_mode(value: &str) -> Option<StrictMode> {
     }
 }
 
+/// Parses the value as a number of seconds.
 fn seconds(value: Option<&str>) -> Option<Duration> {
     value
         .and_then(|value| value.parse::<u64>().ok())
@@ -632,6 +651,7 @@ fn seconds(value: Option<&str>) -> Option<Duration> {
         .map(Duration::from_secs)
 }
 
+/// Parses the jump hosts of the value.
 fn proxy_jump(value: Option<&str>) -> Result<Vec<Jump>> {
     match value {
         None => Ok(Vec::new()),
@@ -640,6 +660,7 @@ fn proxy_jump(value: Option<&str>) -> Result<Vec<Jump>> {
     }
 }
 
+/// Parses the specification of a jump host.
 fn parse_jump(spec: &str) -> Result<Jump> {
     let invalid = || {
         Error::new(
@@ -719,6 +740,7 @@ mod tests {
         sources: ConfigSources,
     }
 
+    /// Builds the fixture with the user and the system configuration.
     fn fixture(user_config: &str, system_config: Option<&str>) -> Fixture {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().join("home");
@@ -740,6 +762,7 @@ mod tests {
         Fixture { _dir: dir, sources }
     }
 
+    /// Builds the query for the host.
     fn query(host: &str) -> Query<'_> {
         Query {
             host,
@@ -748,6 +771,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: applies host block with alias.
     #[test]
     fn applies_host_block_with_alias() {
         let f = fixture(
@@ -761,6 +785,7 @@ mod tests {
         assert_eq!(config.known_hosts_name(), "[github.com]:2222");
     }
 
+    /// Covers the case: first value wins and url overrides config.
     #[test]
     fn first_value_wins_and_url_overrides_config() {
         let f = fixture(
@@ -783,6 +808,7 @@ mod tests {
         assert_eq!(config.known_hosts_name(), "example.com");
     }
 
+    /// Covers the case: defaults use local account and standard files.
     #[test]
     fn defaults_use_local_account_and_standard_files() {
         let f = fixture("", None);
@@ -800,6 +826,7 @@ mod tests {
         assert_eq!(config.global_known_hosts.len(), 2);
     }
 
+    /// Covers the case: identity files accumulate and expand tokens.
     #[test]
     fn identity_files_accumulate_and_expand_tokens() {
         let f = fixture(
@@ -818,6 +845,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: negated host pattern skips block.
     #[test]
     fn negated_host_pattern_skips_block() {
         let f = fixture("Host *.example.com !build.example.com\n  User team\n", None);
@@ -833,6 +861,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: match criteria combine with and.
     #[test]
     fn match_criteria_combine_with_and() {
         let f = fixture(
@@ -852,6 +881,7 @@ mod tests {
         assert!(resolve(&f.sources, &query("gh")).unwrap().identities_only);
     }
 
+    /// Covers the case: match host uses host name set earlier.
     #[test]
     fn match_host_uses_host_name_set_earlier() {
         let f = fixture(
@@ -861,6 +891,7 @@ mod tests {
         assert_eq!(resolve(&f.sources, &query("gh")).unwrap().user, "git");
     }
 
+    /// Covers the case: match exec is not run and is reported.
     #[test]
     fn match_exec_is_not_run_and_is_reported() {
         let f = fixture(
@@ -873,6 +904,7 @@ mod tests {
         assert_eq!(config.match_exec[0].line, 1);
     }
 
+    /// Covers the case: include reads relative glob in order.
     #[test]
     fn include_reads_relative_glob_in_order() {
         let f = fixture("Include conf.d/*.conf\n", None);
@@ -887,6 +919,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: include inside inactive block is skipped.
     #[test]
     fn include_inside_inactive_block_is_skipped() {
         let f = fixture("Host other\n  Include extra\n", None);
@@ -901,6 +934,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: system file is read after user file.
     #[test]
     fn system_file_is_read_after_user_file() {
         let f = fixture(
@@ -912,6 +946,7 @@ mod tests {
         assert_eq!(config.port, 2022);
     }
 
+    /// Covers the case: reads equals sign and case insensitive keywords.
     #[test]
     fn reads_equals_sign_and_case_insensitive_keywords() {
         let f = fixture(
@@ -923,6 +958,7 @@ mod tests {
         assert_eq!(config.strict, Some(StrictMode::AcceptNew));
     }
 
+    /// Covers the case: known hosts alias and files.
     #[test]
     fn known_hosts_alias_and_files() {
         let f = fixture(
@@ -936,6 +972,7 @@ mod tests {
         assert_eq!(config.agent, AgentSetting::Disabled);
     }
 
+    /// Covers the case: route lists jump hosts before target.
     #[test]
     fn route_lists_jump_hosts_before_target() {
         let f = fixture(
@@ -951,6 +988,7 @@ mod tests {
         assert_eq!(hops[2].original_host, "target");
     }
 
+    /// Covers the case: proxy command is refused.
     #[test]
     fn proxy_command_is_refused() {
         let f = fixture("Host target\n  ProxyCommand nc %h %p\n", None);
@@ -959,6 +997,7 @@ mod tests {
         assert!(error.to_string().contains("ProxyJump"));
     }
 
+    /// Covers the case: proxy command of a jump host is refused.
     #[test]
     fn proxy_command_of_a_jump_host_is_refused() {
         let f = fixture(
@@ -969,6 +1008,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::GitUnsupported);
     }
 
+    /// Covers the case: trailing comment does not become an argument.
     #[test]
     fn trailing_comment_does_not_become_an_argument() {
         let f = fixture(
@@ -980,6 +1020,7 @@ mod tests {
         assert_eq!(config.port, 2200);
     }
 
+    /// Covers the case: match canonical never matches and final does.
     #[test]
     fn match_canonical_never_matches_and_final_does() {
         let f = fixture(
@@ -991,6 +1032,7 @@ mod tests {
         assert_eq!(config.port, 2201);
     }
 
+    /// Covers the case: malformed proxy jump is an argument error.
     #[test]
     fn malformed_proxy_jump_is_an_argument_error() {
         let f = fixture("Host target\n  ProxyJump host:notaport\n", None);
@@ -1000,6 +1042,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: parses jump forms.
     #[test]
     fn parses_jump_forms() {
         assert_eq!(
@@ -1013,6 +1056,7 @@ mod tests {
         assert_eq!(parse_jump("bastion").unwrap().port, None);
     }
 
+    /// Covers the case: reads timeouts and algorithms.
     #[test]
     fn reads_timeouts_and_algorithms() {
         let f = fixture(
@@ -1027,6 +1071,7 @@ mod tests {
         assert_eq!(config.pubkey_algorithms.as_deref(), Some("+ssh-rsa"));
     }
 
+    /// Covers the case: missing files are not errors.
     #[test]
     fn missing_files_are_not_errors() {
         let mut f = fixture("", None);

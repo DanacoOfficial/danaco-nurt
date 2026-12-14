@@ -6,7 +6,7 @@
 // Responsibility:   Homebrew API cache (`api/formula.jws.json`, `api/cask.jws.json`).
 // Dependencies:     nurt_programs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Homebrew API cache (`api/formula.jws.json`, `api/cask.jws.json`).
@@ -26,6 +26,7 @@ const CASK_FILE: &str = "cask.jws.json";
 const FORMULA_SOURCE: &str = "homebrew/core";
 const CASK_SOURCE: &str = "homebrew/cask";
 
+/// Reads the index of the Homebrew packages.
 pub(super) fn read(env: &HostEnv, sink: EntrySink<'_>, report: &mut IndexReport) {
     let Some(cache) = cache_dir(env) else {
         report.warn("no_index", "the Homebrew cache directory is unknown");
@@ -54,6 +55,7 @@ pub(super) fn read(env: &HostEnv, sink: EntrySink<'_>, report: &mut IndexReport)
     }
 }
 
+/// Reads the payload of the index file.
 fn read_payload(path: &std::path::Path) -> Result<Vec<Value>, String> {
     let file = File::open(path).map_err(|error| error.to_string())?;
     let document: Value =
@@ -69,6 +71,7 @@ fn read_payload(path: &std::path::Path) -> Result<Vec<Value>, String> {
     }
 }
 
+/// Builds the entry of a formula or a cask.
 fn entry(item: &Value, source: &str, is_cask: bool) -> Option<IndexEntry> {
     let text = |value: Option<&Value>| value.and_then(Value::as_str).map(str::to_owned);
     if is_cask {

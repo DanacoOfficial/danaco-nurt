@@ -6,7 +6,7 @@
 // Responsibility:   Clock and host of the operating system for an embedded engine.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Clock and host of the operating system for an embedded engine.
@@ -36,6 +36,7 @@ pub(super) struct SystemClock {
 }
 
 impl SystemClock {
+    /// Creates the clock that starts now.
     pub(super) fn new() -> Self {
         Self {
             origin: Instant::now(),
@@ -44,6 +45,7 @@ impl SystemClock {
 }
 
 impl Clock for SystemClock {
+    /// Returns the wall time.
     fn now(&self) -> WallTime {
         let nanos = match SystemTime::now().duration_since(UNIX_EPOCH) {
             Ok(after) => i128::try_from(after.as_nanos()).unwrap_or(i128::MAX),
@@ -52,10 +54,12 @@ impl Clock for SystemClock {
         WallTime::from_unix_nanos(nanos)
     }
 
+    /// Returns the time elapsed since the clock was created.
     fn monotonic(&self) -> Duration {
         self.origin.elapsed()
     }
 
+    /// Returns the stamp with the wall time and the boot identifier.
     fn stamp(&self) -> ClockStamp {
         let elapsed = self.monotonic();
         ClockStamp {
@@ -66,6 +70,7 @@ impl Clock for SystemClock {
         }
     }
 
+    /// Waits for the duration or until the token is cancelled.
     fn sleep(&self, duration: Duration, cancel: &CancelToken) -> Result<(), CancelReason> {
         match cancel.wait_timeout(duration) {
             Some(reason) => Err(reason),
@@ -81,6 +86,7 @@ pub(super) struct SystemHost {
 }
 
 impl SystemHost {
+    /// Detects the information on the host from the environment.
     pub(super) fn detect() -> Self {
         let temp = std::env::temp_dir();
         let home = var("HOME")
@@ -120,23 +126,28 @@ impl SystemHost {
 }
 
 impl Host for SystemHost {
+    /// Returns the information on the host.
     fn info(&self) -> &HostInfo {
         &self.info
     }
 
+    /// Returns the environment variable of the process.
     fn env_var(&self, name: &str) -> Option<OsString> {
         std::env::var_os(name)
     }
 
+    /// Returns all environment variables of the process.
     fn env_vars(&self) -> Vec<(OsString, OsString)> {
         std::env::vars_os().collect()
     }
 }
 
+/// Returns the environment variable when it is not empty.
 fn var(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|value| !value.is_empty())
 }
 
+/// Reads the file and returns its trimmed text unless it is empty.
 fn read_trimmed(path: &str) -> Option<String> {
     let text = fs::read_to_string(path).ok()?;
     let text = text.trim();
@@ -147,6 +158,7 @@ fn read_trimmed(path: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// Covers the case: monotonic time does not decrease.
     #[test]
     fn monotonic_time_does_not_decrease() {
         let clock = SystemClock::new();
@@ -154,11 +166,13 @@ mod tests {
         assert!(clock.monotonic() >= first);
     }
 
+    /// Covers the case: wall time is after the unix epoch.
     #[test]
     fn wall_time_is_after_the_unix_epoch() {
         assert!(SystemClock::new().now() > WallTime::UNIX_EPOCH);
     }
 
+    /// Covers the case: sleep ends early when cancelled.
     #[test]
     fn sleep_ends_early_when_cancelled() {
         let clock = SystemClock::new();
@@ -168,6 +182,7 @@ mod tests {
         assert_eq!(result, Err(CancelReason::Requested));
     }
 
+    /// Covers the case: sleep completes without cancellation.
     #[test]
     fn sleep_completes_without_cancellation() {
         let clock = SystemClock::new();
@@ -175,6 +190,7 @@ mod tests {
         assert_eq!(result, Ok(()));
     }
 
+    /// Covers the case: host reports processors and paths.
     #[test]
     fn host_reports_processors_and_paths() {
         let host = SystemHost::detect();
@@ -184,6 +200,7 @@ mod tests {
         assert!(!info.architecture.is_empty());
     }
 
+    /// Covers the case: host reads the environment of the process.
     #[test]
     fn host_reads_the_environment_of_the_process() {
         let host = SystemHost::detect();

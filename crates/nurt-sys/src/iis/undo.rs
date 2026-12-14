@@ -6,14 +6,14 @@
 // Responsibility:   Inverse programs of the changing IIS commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Inverse programs of the changing IIS commands.
 //!
 //! | Command | Recorded target | Undo |
 //! |---|---|---|
-//! | `iis.site`, `iis.pool`, `iis.binding`, `iis.app` | `iis:<kind>:<name>` with the state before and after | none: the journal restores `applicationHost.config` |
+//! | `iis.site`, `iis.pool`, `iis.binding`, `iis.app` | `iis:<kind>:<name>` with the state before and after | none: the log restores `applicationHost.config` |
 //! | `iis.state` `start`, `stop` | `iis:site:<name>` or `iis:pool:<name>` from `started` to `stopped` or back | `iis.state` with the opposite action |
 //! | `iis.state` `recycle` | `iis:pool:<name>` from `started` to `recycled` | irreversible |
 
@@ -31,13 +31,14 @@ use crate::admin::undo::Undo;
 /// assert!(handles("iis.state"));
 /// assert!(!handles("iis.list"));
 /// ```
+/// The example shows the use of `handles`.
 #[must_use]
 pub fn handles(kind: &str) -> bool {
     kind.starts_with("iis.") && kind != "iis.list"
 }
 
 /// Programs that undo `kind`, or `None` when `kind` is not handled here. An
-/// empty list of programs means that the journal restores the file.
+/// empty list of programs means that the log restores the file.
 #[must_use]
 pub fn derive(kind: &str, changes: &[Change]) -> Option<Undo> {
     if !handles(kind) {
@@ -83,6 +84,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds a change for the tests.
     fn change(path: &str, before: Option<&str>, after: Option<&str>) -> Change {
         let mut change = Change::new(path.to_owned(), ChangeAction::State);
         change.before = before.map(str::to_owned);
@@ -90,6 +92,7 @@ mod tests {
         change
     }
 
+    /// Covers the case: a start and a stop are undone by the opposite.
     #[test]
     fn a_start_and_a_stop_are_undone_by_the_opposite() {
         let stopped = [change(
@@ -112,6 +115,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a recycle is irreversible.
     #[test]
     fn a_recycle_is_irreversible() {
         let recycled = [change("iis:pool:App", Some("started"), Some("recycled"))];
@@ -121,8 +125,9 @@ mod tests {
         ));
     }
 
+    /// Checks that a change of the configuration is left to the log.
     #[test]
-    fn a_change_of_the_configuration_is_left_to_the_journal() {
+    fn a_change_of_the_configuration_is_left_to_the_log() {
         let site = [change("iis:site:Shop", None, Some("id 2"))];
         assert_eq!(derive("iis.site", &site), Some(Undo::Programs(Vec::new())));
         assert_eq!(derive("iis.list", &site), None);

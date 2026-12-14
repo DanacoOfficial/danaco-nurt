@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents replace.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # replace
@@ -31,7 +31,7 @@ line|content |> replace <pattern> <with> [name: value]...
 
 Wzorzec tekstowy jest dosłowny. Jest dopasowywany z tolerancją wskazaną przez `whitespace`: z `normalize`, wartością domyślną, tolerowane są różnice wcięć, białych znaków na końcu wiersza, zakończeń wierszy i ciągów białych znaków, dokładne wystąpienie zawsze ma pierwszeństwo, a zastępnik przejmuje wcięcie, jednostkę wcięcia i zakończenia wierszy miejsca, które zastępuje. Wyrażenie regularne `/…/` jest dopasowywane dokładnie. `^` i `$` dopasowują się na granicach wierszy, a dopasowanie nie obejmuje wielu wierszy, chyba że ustawiono `multiline`, co pozwala też, aby `.` dopasowywało koniec wiersza. Wyrażenie regularne, które nazywa zakończenie wiersza (`\n` lub `\r` poza zanegowaną klasą znaków), może obejmować wiele wierszy bez `multiline`; tylko `multiline` pozwala, aby `.` dopasowywało koniec wiersza. Wyrażenie regularne z wyszukiwaniem w przód lub wstecz albo z odwołaniami wstecznymi jest obliczane przez silnik z nawrotami.
 
-Dla wyrażeń regularnych i dopasowań wejściowych `with` jest szablonem: `$1` i `${1}` wstawiają grupę numerowaną, `${name}` grupę nazwaną, `$0` całe dopasowanie, a `$$` znak `$`. Każdy inny `$` jest błędem. Z `template: false` tekst jest wstawiany tak, jak zapisano. Dla dopasowań wejściowych `$n` to `groups[n]` rekordu (`groups[0]` to całe dopasowanie, tak jak zapisuje je `search`), a grupy nazwane to jego mapa `named`. Wzorzec dosłowny zawsze wstawia `with` tak, jak zapisano.
+Dla wyrażeń regularnych i dopasowań wejściowych `with` jest szablonem: `$1` i `${1}` wstawiają grupę numerowaną, `${name}` grupę nazwaną, `$0` całe dopasowanie, a `$$` znak `$`. Każdy inny `$` jest błędem, z wyjątkiem wzorca bez grup, w którym jest dosłownym znakiem `$` (np. `${HOME}`). Z `template: false` tekst jest wstawiany tak, jak zapisano. Dla dopasowań wejściowych `$n` to `groups[n]` rekordu (`groups[0]` to całe dopasowanie, tak jak zapisuje je `search`), a grupy nazwane to jego mapa `named`. Wzorzec dosłowny zawsze wstawia `with` tak, jak zapisano.
 
 Bez `expect` i `occurrence` `replace` zastępuje każde dopasowanie. Liczba zastąpień jest częścią wyniku: `replacements` w podsumowaniu i w zmianie każdego pliku. Gdy zastępowane jest więcej niż jedno dopasowanie, a `expect` nie zostało podane, wynik zawiera godny uwagi skutek `many_per_file` z liczbą zastąpień i wskazówką, aby ustawić `expect`. Użyj `edit`, gdy zastąpienie ma trafić dokładnie w jedno miejsce.
 

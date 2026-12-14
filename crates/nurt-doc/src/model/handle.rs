@@ -6,7 +6,7 @@
 // Responsibility:   Handle of an open document and the options of its changes.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::fmt;
@@ -92,6 +92,7 @@ pub trait DocHandle: Send {
 }
 
 impl fmt::Debug for dyn DocHandle {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("DocHandle")
             .field("format", &self.format())

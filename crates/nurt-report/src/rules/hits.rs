@@ -6,7 +6,7 @@
 // Responsibility:   Collection of the targets that meet one rule, with a bounded number of entries per rule.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Collection of the targets that meet one rule, with a bounded number of
@@ -130,6 +130,7 @@ pub(crate) fn many_targets(total: u64) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: lists targets up to the bound.
     #[test]
     fn lists_targets_up_to_the_bound() {
         let mut hits = Hits::default();
@@ -142,6 +143,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: aggregates targets beyond the bound.
     #[test]
     fn aggregates_targets_beyond_the_bound() {
         let mut hits = Hits::default();
@@ -162,6 +164,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: empty collection reports nothing.
     #[test]
     fn empty_collection_reports_nothing() {
         let hits = Hits::default();

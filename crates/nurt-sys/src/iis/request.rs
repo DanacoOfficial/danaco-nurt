@@ -6,7 +6,7 @@
 // Responsibility:   The arguments of the IIS commands, their plans and the records of `iis.list`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The arguments of the IIS commands, their plans and the records of
@@ -19,7 +19,7 @@
 
 use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::FileOp;
+use nurt_contracts::log::FileOp;
 use nurt_contracts::stage::BoundArgs;
 use nurt_contracts::value::{Record, RecordKind, Value};
 
@@ -64,6 +64,7 @@ pub(crate) enum ListKind {
 }
 
 impl ListKind {
+    /// Parses the word as a kind of object.
     fn parse(word: &str) -> Option<Self> {
         match word {
             "site" => Some(Self::Site),
@@ -84,6 +85,7 @@ pub(crate) enum StateKind {
 }
 
 impl StateKind {
+    /// Returns the word of the kind.
     fn word(self) -> &'static str {
         match self {
             Self::Site => "site",
@@ -91,6 +93,7 @@ impl StateKind {
         }
     }
 
+    /// Returns the name of the object of the command line tool.
     fn appcmd_object(self) -> &'static str {
         match self {
             Self::Site => "site",
@@ -177,14 +180,17 @@ pub(crate) enum Request {
     },
 }
 
+/// Builds the error of an invalid argument.
 fn invalid(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
 }
 
+/// Returns the word argument with the name.
 fn word(args: &BoundArgs, name: &str) -> Result<Option<String>> {
     arg::text(args, name)
 }
 
+/// Returns the word argument, which must be one of the allowed words.
 fn one_of(args: &BoundArgs, name: &str, allowed: &[&str]) -> Result<String> {
     let given = arg::required(args, name)?;
     if allowed.contains(&given.as_str()) {
@@ -198,22 +204,26 @@ fn one_of(args: &BoundArgs, name: &str, allowed: &[&str]) -> Result<String> {
     }
 }
 
+/// Converts the path to the Windows form.
 fn windows_path(path: &str) -> String {
     path.replace('/', "\\")
 }
 
+/// Returns the physical path of the argument.
 fn physical(args: &BoundArgs, name: &str) -> Result<String> {
     let given = arg::required(args, name)?;
     check_physical(&given)?;
     Ok(windows_path(&given))
 }
 
+/// Returns the name of the site of the argument.
 fn site_name(args: &BoundArgs, name: &str) -> Result<String> {
     let given = arg::required(args, name)?;
     check_name("a site", &given)?;
     Ok(given)
 }
 
+/// Returns the path of the site of the argument.
 fn site_path(args: &BoundArgs, name: &str, default: Option<&str>) -> Result<String> {
     match word(args, name)? {
         Some(path) => normalize_path(&path),
@@ -226,6 +236,7 @@ fn site_path(args: &BoundArgs, name: &str, default: Option<&str>) -> Result<Stri
     }
 }
 
+/// Reports whether the host name is valid.
 fn host_ok(host: &str) -> bool {
     host.len() <= 253
         && host
@@ -233,6 +244,7 @@ fn host_ok(host: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '*'))
 }
 
+/// Builds the binding from the arguments.
 fn binding_of(args: &BoundArgs) -> Result<Binding> {
     let protocol = word(args, "protocol")?.unwrap_or_else(|| "http".to_owned());
     if !matches!(protocol.as_str(), "http" | "https") {
@@ -268,6 +280,7 @@ fn binding_of(args: &BoundArgs) -> Result<Binding> {
     Ok(Binding::new(&protocol, &address, port, &host))
 }
 
+/// Returns the runtime version of the arguments.
 fn runtime_of(args: &BoundArgs) -> Result<String> {
     let given = word(args, "runtime")?.unwrap_or_else(|| "v4.0".to_owned());
     if given.is_empty() || given.eq_ignore_ascii_case("none") {
@@ -290,6 +303,7 @@ fn runtime_of(args: &BoundArgs) -> Result<String> {
     }
 }
 
+/// Returns the configuration path of the arguments.
 fn config_of(args: &BoundArgs) -> Result<Option<String>> {
     let given = word(args, "config")?;
     if let Some(path) = &given
@@ -300,6 +314,7 @@ fn config_of(args: &BoundArgs) -> Result<Option<String>> {
     Ok(given)
 }
 
+/// Returns the pool of the arguments.
 fn pool_of(args: &BoundArgs) -> Result<Option<String>> {
     let given = word(args, "pool")?;
     if let Some(pool) = &given {
@@ -467,6 +482,7 @@ pub(crate) fn request(args: &BoundArgs) -> Result<Request> {
     }
 }
 
+/// Returns the path of the configuration file.
 fn config_path(sys: &dyn Sys, given: Option<&str>) -> Result<String> {
     if let Some(path) = given {
         return Ok(path.to_owned());
@@ -481,6 +497,7 @@ fn config_path(sys: &dyn Sys, given: Option<&str>) -> Result<String> {
     Ok(CONFIG_FILE.to_owned())
 }
 
+/// Reads the configuration file and returns its path and text.
 fn read_config(sys: &dyn Sys, given: Option<&str>) -> Result<(String, String)> {
     let path = config_path(sys, given)?;
     let text = sys.read_file(&path)?.ok_or_else(|| {
@@ -493,6 +510,7 @@ fn read_config(sys: &dyn Sys, given: Option<&str>) -> Result<(String, String)> {
     Ok((path, text))
 }
 
+/// Plans the edit of the file from the old text to the new text.
 fn edit(path: &str, before: &str, after: String) -> Result<Plan> {
     let mut plan = Plan::default();
     if before != after {
@@ -502,10 +520,12 @@ fn edit(path: &str, before: &str, after: String) -> Result<Plan> {
     Ok(plan)
 }
 
+/// Builds the state change of the target.
 fn state(target: String, before: Option<&str>, after: Option<&str>) -> StateChange {
     StateChange::new(target, before.map(str::to_owned), after.map(str::to_owned))
 }
 
+/// Returns the target of the binding of the site.
 fn binding_target(site: &str, binding: &Binding) -> String {
     format!("iis:binding:{site}/{}", binding.text())
 }
@@ -690,6 +710,7 @@ fn join_root(application: &str) -> &str {
     if application == "/" { "" } else { application }
 }
 
+/// Returns the description of the site.
 fn describe(site: &Site) -> String {
     let bindings: Vec<String> = site.bindings.iter().map(Binding::text).collect();
     format!(
@@ -699,6 +720,7 @@ fn describe(site: &Site) -> String {
     )
 }
 
+/// Returns the description of the pool.
 fn describe_pool(pool: &Pool) -> String {
     let runtime = match pool.runtime.as_deref() {
         Some("") => "no managed code",
@@ -714,6 +736,7 @@ fn describe_pool(pool: &Pool) -> String {
     )
 }
 
+/// Reads the state of the site or the pool.
 fn read_state(sys: &dyn Sys, kind: StateKind, name: &str) -> Result<String> {
     let call = Call::new(APPCMD, ["list", kind.appcmd_object(), name, "/text:state"]);
     let output = sys.run(&call)?;
@@ -732,6 +755,7 @@ fn read_state(sys: &dyn Sys, kind: StateKind, name: &str) -> Result<String> {
     Ok(output.stdout.trim().to_lowercase())
 }
 
+/// Plans the change of the state of the site or the pool.
 fn plan_state(sys: &dyn Sys, action: StateAction, kind: StateKind, name: &str) -> Result<Plan> {
     if sys.os() != Os::Windows {
         return Err(Error::new(
@@ -772,10 +796,12 @@ fn plan_state(sys: &dyn Sys, action: StateAction, kind: StateKind, name: &str) -
     })
 }
 
+/// Reports whether the name matches the optional pattern.
 fn matches_name(pattern: Option<&str>, name: &str) -> bool {
     pattern.is_none_or(|pattern| glob(pattern.as_bytes(), name.as_bytes()))
 }
 
+/// Reports whether the text matches the glob pattern.
 fn glob(pattern: &[u8], text: &[u8]) -> bool {
     match pattern.split_first() {
         None => text.is_empty(),
@@ -789,10 +815,12 @@ fn glob(pattern: &[u8], text: &[u8]) -> bool {
     }
 }
 
+/// Builds a text value.
 fn text(value: &str) -> Value {
     Value::Text(value.to_owned())
 }
 
+/// Builds an integer value.
 fn int(value: u64) -> Value {
     Value::Int(i64::try_from(value).unwrap_or(i64::MAX))
 }
@@ -806,6 +834,7 @@ fn int(value: u64) -> Value {
     clippy::cognitive_complexity,
     reason = "the function handles the cases of the syntax or of the command one after another"
 )]
+/// Lists the sites or the pools.
 pub(crate) fn list(
     sys: &dyn Sys,
     kind: ListKind,
@@ -907,6 +936,7 @@ pub(crate) fn list(
     Ok(records)
 }
 
+/// Builds the record of the site.
 fn site_record(sys: &dyn Sys, site: &Site, with_state: bool) -> Result<Record> {
     let root = site
         .applications
@@ -949,7 +979,7 @@ mod tests {
     use std::collections::BTreeMap;
     use std::sync::Mutex;
 
-    use nurt_contracts::journal::Mutation;
+    use nurt_contracts::log::Mutation;
 
     use super::*;
     use crate::admin::sys::Output;
@@ -966,6 +996,7 @@ mod tests {
     }
 
     impl Fake {
+        /// Builds the fake system for the tests.
         fn new(os: Os) -> Self {
             let fake = Self {
                 os,
@@ -992,16 +1023,19 @@ mod tests {
             fake
         }
 
+        /// Returns the calls that the fake system recorded.
         fn calls(&self) -> Vec<String> {
             self.log.lock().unwrap().clone()
         }
     }
 
     impl Sys for Fake {
+        /// Returns the operating system of the fake system.
         fn os(&self) -> Os {
             self.os
         }
 
+        /// Records the call and returns the prepared output.
         fn run(&self, call: &Call) -> Result<Output> {
             self.log.lock().unwrap().push(call.line());
             let args = &call.args;
@@ -1035,15 +1069,18 @@ mod tests {
             }
         }
 
+        /// Reads the text of the file of the fake system.
         fn read_file(&self, path: &str) -> Result<Option<String>> {
             Ok(self.files.lock().unwrap().get(path).cloned())
         }
 
+        /// Returns the fixed time in nanoseconds.
         fn now_nanos(&self) -> i128 {
             0
         }
     }
 
+    /// Returns the text that the plan writes.
     fn written(plan: &Plan) -> String {
         match &plan.files[0].mutation {
             Mutation::WriteBytes(bytes) => String::from_utf8(bytes.clone()).unwrap(),
@@ -1051,6 +1088,7 @@ mod tests {
         }
     }
 
+    /// Builds the arguments that name a site for the tests.
     fn site_args(name: &str) -> BoundArgs {
         args(
             SITE,
@@ -1065,6 +1103,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: reads the arguments of a site and its binding.
     #[test]
     fn reads_the_arguments_of_a_site_and_its_binding() {
         let Request::SiteCreate { site, .. } = request(&site_args("Shop")).unwrap() else {
@@ -1087,6 +1126,7 @@ mod tests {
         assert_eq!(binding.text(), "https/*:443:");
     }
 
+    /// Covers the case: rejects arguments that are not valid.
     #[test]
     fn rejects_arguments_that_are_not_valid() {
         let bad_port = args(
@@ -1125,6 +1165,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: plans a site as one edit of the file and one state.
     #[test]
     fn plans_a_site_as_one_edit_of_the_file_and_one_state() {
         let fake = Fake::new(Os::Linux);
@@ -1143,6 +1184,7 @@ mod tests {
         assert!(plan.calls.is_empty());
     }
 
+    /// Covers the case: needs windows without a named file.
     #[test]
     fn needs_windows_without_a_named_file() {
         let fake = Fake::new(Os::Linux);
@@ -1155,6 +1197,7 @@ mod tests {
         assert_eq!(config_path(&windows, Some(FILE)).unwrap(), FILE);
     }
 
+    /// Covers the case: plans removals and keeps what was there in the state.
     #[test]
     fn plans_removals_and_keeps_what_was_there_in_the_state() {
         let fake = Fake::new(Os::Linux);
@@ -1188,6 +1231,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: plans pools bindings applications and directories.
     #[test]
     fn plans_pools_bindings_applications_and_directories() {
         let fake = Fake::new(Os::Linux);
@@ -1247,6 +1291,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: plans start stop and recycle through appcmd.
     #[test]
     fn plans_start_stop_and_recycle_through_appcmd() {
         let fake = Fake::new(Os::Windows);
@@ -1290,6 +1335,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: lists sites pools bindings applications and directories.
     #[test]
     fn lists_sites_pools_bindings_applications_and_directories() {
         let fake = Fake::new(Os::Linux);
@@ -1323,6 +1369,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: lists the state with appcmd when asked.
     #[test]
     fn lists_the_state_with_appcmd_when_asked() {
         let fake = Fake::new(Os::Windows);
@@ -1334,6 +1381,7 @@ mod tests {
         assert_eq!(fake.calls().len(), 1);
     }
 
+    /// Covers the case: matches names with wildcards without regard to case.
     #[test]
     fn matches_names_with_wildcards_without_regard_to_case() {
         assert!(glob(b"def*site", b"Default Web Site"));

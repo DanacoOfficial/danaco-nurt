@@ -6,14 +6,14 @@
 // Responsibility:   Data types of a working tree update plan and of its execution report.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Data types of a working tree update plan and of its execution report.
 
 use bstr::BString;
 use gix::ObjectId;
-use nurt_contracts::journal::Expect;
+use nurt_contracts::log::Expect;
 
 /// Change of one working tree entry, in the vocabulary of the report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

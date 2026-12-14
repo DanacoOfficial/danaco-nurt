@@ -6,7 +6,7 @@
 // Responsibility:   Request addresses: validation and normalization.
 // Dependencies:     nurt_contracts, url
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Request addresses: validation and normalization.
@@ -141,6 +141,7 @@ impl Target {
         Ok(target)
     }
 
+    /// Validates the scheme of the address.
     fn validate(&self) -> Result<()> {
         if !matches!(self.url.scheme(), "http" | "https") {
             return Err(arg_error(format!(
@@ -287,6 +288,7 @@ impl Target {
 /// Default port of HTTPS, used when the scheme gives no port.
 const DEFAULT_HTTPS_PORT: u16 = 443;
 
+/// Returns whether the text has a scheme.
 fn has_scheme(text: &str) -> bool {
     let Some((scheme, _)) = text.split_once("://") else {
         return false;
@@ -298,6 +300,7 @@ fn has_scheme(text: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
 }
 
+/// Builds the error for the invalid argument.
 fn arg_error(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::Arg, message)
 }

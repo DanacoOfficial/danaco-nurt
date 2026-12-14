@@ -6,7 +6,7 @@
 // Responsibility:   Bound syntax tree `nurt-bound/1`.
 // Dependencies:     flow, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Bound syntax tree `nurt-bound/1`.
@@ -28,7 +28,7 @@
 //!   values or record fields;
 //! * short source forms expanded to their single canonical pipeline.
 //!
-//! The journal and the report store the bound tree, so a later change of a
+//! The log and the report store the bound tree, so a later change of a
 //! default value never changes the meaning of a recorded program. Value nodes
 //! of the bound tree carry no source range.
 //!
@@ -435,6 +435,19 @@ pub struct BoundRef {
     pub fields: Vec<String>,
 }
 
+/// Name of the reference to the records of the last result of the session.
+pub const SESSION_LAST: &str = "last";
+
+/// Name of the reference to the files changed in the session.
+pub const SESSION_CHANGED: &str = "changed";
+
+/// Name of the reference to the calls of the session that failed.
+pub const SESSION_FAILED: &str = "failed";
+
+/// Names that a program reads as `@name` without defining them: the facts of
+/// the session, which the engine gives to the program as lists of records.
+pub const SESSION_REFS: [&str; 3] = [SESSION_LAST, SESSION_CHANGED, SESSION_FAILED];
+
 /// A typed value or expression of a bound tree.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "t", rename_all = "snake_case", deny_unknown_fields)]
@@ -461,6 +474,11 @@ pub enum BoundExpr {
     Text {
         /// Value.
         v: String,
+    },
+    /// Bytes. The JSON form is standard base64.
+    Bytes {
+        /// Byte value.
+        v: crate::value::Bytes,
     },
     /// Absolute path in canonical form.
     Path {
@@ -585,6 +603,7 @@ pub struct BoundMapEntry {
     pub v: BoundExpr,
 }
 
+/// Reports whether the value is false.
 fn is_false(value: &bool) -> bool {
     !*value
 }
@@ -621,6 +640,7 @@ mod tagged {
         Stage(BoundStage),
     }
 
+    /// Serializes the bound pipeline.
     pub(super) fn serialize_pipeline<S: Serializer>(
         pipeline: &BoundPipeline,
         serializer: S,
@@ -635,6 +655,7 @@ mod tagged {
         Ok(pipeline)
     }
 
+    /// Serializes the bound stages.
     pub(super) fn serialize_stages<S: Serializer>(
         stages: &[BoundStage],
         serializer: S,
@@ -652,6 +673,7 @@ mod tagged {
             .collect())
     }
 
+    /// Serializes the optional bound stage.
     pub(super) fn serialize_optional_stage<S: Serializer>(
         stage: &Option<BoundStage>,
         serializer: S,

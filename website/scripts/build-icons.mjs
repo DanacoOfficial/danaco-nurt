@@ -6,7 +6,7 @@
 // Responsibility:   Writes the icon data module of the site from the Lucide icon set (ISC license) for the icons named in config/icons.ts.
 // Dependencies:     node:fs, the Iconify JSON file of the Lucide set (path given as the first argument or in ICON_SOURCE).
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';

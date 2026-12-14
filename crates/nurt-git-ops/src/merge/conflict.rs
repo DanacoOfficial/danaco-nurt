@@ -6,7 +6,7 @@
 // Responsibility:   Conflicts left by a merge, derived from the stages of the result index.
 // Dependencies:     bstr, gix_hash, gix_index, gix_merge, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conflicts left by a merge, derived from the stages of the result index.
@@ -122,6 +122,7 @@ struct Detail {
     markers: bool,
 }
 
+/// Collects the conflicts of the index.
 pub(super) fn collect(index: &gix_index::State, conflicts: &[Conflict]) -> Vec<MergeConflict> {
     let details = details(conflicts);
     let mut out: Vec<MergeConflict> = Vec::new();
@@ -155,6 +156,7 @@ pub(super) fn collect(index: &gix_index::State, conflicts: &[Conflict]) -> Vec<M
     out
 }
 
+/// Refines the conflict with the details.
 fn refine(item: &mut MergeConflict, detail: Option<&Detail>) {
     item.kind = kind_from_stages(
         item.base.is_some(),
@@ -176,6 +178,7 @@ fn refine(item: &mut MergeConflict, detail: Option<&Detail>) {
     }
 }
 
+/// Returns the details of the conflicts by path.
 fn details(conflicts: &[Conflict]) -> HashMap<&BStr, Detail> {
     let mut out: HashMap<&BStr, Detail> = HashMap::new();
     for conflict in conflicts
@@ -203,6 +206,7 @@ fn details(conflicts: &[Conflict]) -> HashMap<&BStr, Detail> {
     out
 }
 
+/// Returns the kind of the failed conflict.
 fn failure_kind(conflict: &Conflict) -> Option<GitConflictKind> {
     let failure = match &conflict.resolution {
         Err(failure) => failure,
@@ -234,6 +238,7 @@ fn failure_kind(conflict: &Conflict) -> Option<GitConflictKind> {
     }
 }
 
+/// Returns the additional location of the conflict.
 fn extra_location(conflict: &Conflict) -> Option<&BStr> {
     match &conflict.resolution {
         Err(
@@ -262,6 +267,7 @@ fn extra_location(conflict: &Conflict) -> Option<&BStr> {
 mod tests {
     use super::*;
 
+    /// Covers the case: maps stage sets to status kinds.
     #[test]
     fn maps_stage_sets_to_status_kinds() {
         assert_eq!(
@@ -294,6 +300,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: converts conflict to record with hex identifiers.
     #[test]
     fn converts_conflict_to_record_with_hex_identifiers() {
         let id = ObjectId::empty_blob(gix_hash::Kind::Sha1);

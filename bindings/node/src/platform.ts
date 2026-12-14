@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/node/src/platform.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { readdirSync } from "node:fs";
@@ -90,6 +90,7 @@ const LOADER_DIRECTORY = "/lib";
 /** File name prefix of the dynamic loader of musl. */
 const MUSL_LOADER_PREFIX = "ld-musl-";
 
+// Detects the C library of the platform.
 function detectLibc(): Libc {
   try {
     return readdirSync(LOADER_DIRECTORY).some((name) => name.startsWith(MUSL_LOADER_PREFIX)) ? "musl" : "glibc";

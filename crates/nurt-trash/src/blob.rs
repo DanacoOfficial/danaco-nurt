@@ -6,7 +6,7 @@
 // Responsibility:   Preserved content and metadata files.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Preserved content and metadata files.
@@ -14,7 +14,7 @@
 //! A clone or copy of previous content is created under a temporary name in
 //! the `tmp/` directory of the entry, flushed and only then renamed to its
 //! final name in `blobs/`: an existing blob is always complete. Content moved
-//! or exchanged into the journal keeps its file identity, so it is recognised
+//! or exchanged into the trash keeps its file identity, so it is recognised
 //! by the identity recorded in the manifest.
 
 use std::collections::HashSet;
@@ -24,7 +24,7 @@ use nurt_contracts::fs::{
     AbsPath, Durability, ExtendedMeta, FileId, FileKind, Follow, FsError, FsErrorKind, FsResult,
     FsWrite, LinkKind, MetaChange, RenameMode, TxScope,
 };
-use nurt_contracts::journal::PreserveMode;
+use nurt_contracts::log::PreserveMode;
 
 use crate::manifest;
 
@@ -148,6 +148,7 @@ pub(crate) fn sync_tree(fs: &dyn FsWrite, scope: &TxScope, path: &AbsPath) -> Fs
     sync_parents(fs, scope, &[path])
 }
 
+/// Copies the source into the scope of the transaction.
 fn copy_into(
     fs: &dyn FsWrite,
     scope: &TxScope,
@@ -340,7 +341,7 @@ pub(crate) fn stream_copy(
 ///
 /// Moved, exchanged, hard-linked, cloned and copied content counts with its
 /// logical size; content that keeps its file identity counts once per
-/// identity; content that still has names outside the journal counts zero.
+/// identity; content that still has names outside the trash counts zero.
 #[derive(Debug, Default)]
 pub(crate) struct HeldBytes {
     seen: HashSet<FileId>,

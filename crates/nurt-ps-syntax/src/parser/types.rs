@@ -6,7 +6,7 @@
 // Responsibility:   Type names, attributes, parameters, classes, enums and using statements of the PowerShell parser.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Type names, attributes, parameter lists, `class` and `enum` definitions
@@ -65,6 +65,7 @@ fn split_arguments(text: &str) -> Vec<&str> {
     parts
 }
 
+/// Parses the text of a type name.
 fn parse_core(text: &str, span: Span) -> TypeName {
     let text = text.trim();
     if text.ends_with(']') {
@@ -139,6 +140,7 @@ pub(crate) fn parse_type_name_text(text: &str, span: Span) -> TypeName {
     }
 }
 
+/// Reports whether the token is a word of a type name.
 fn is_word(token: &Token) -> bool {
     token.kind == TokenKind::Generic || token.kind.is_keyword()
 }
@@ -189,6 +191,7 @@ impl<'a> Parser<'a> {
         }))
     }
 
+    /// Parses the arguments of an attribute.
     fn parse_attribute_arguments(
         &mut self,
     ) -> (Vec<ExpressionAst>, Vec<NamedAttributeArgumentAst>) {
@@ -285,6 +288,7 @@ impl<'a> Parser<'a> {
         parameters
     }
 
+    /// Parses a parameter.
     fn parse_parameter(&mut self) -> ParameterAst {
         let first = self.peek(Mode::Expression);
         let mut attributes = Vec::new();
@@ -542,6 +546,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses the members of an enum.
     fn parse_enum_members(&mut self, members: &mut Vec<MemberAst>) {
         loop {
             self.skip_separators();
@@ -591,6 +596,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses the members of a class.
     fn parse_class_members(&mut self, class_name: &str, members: &mut Vec<MemberAst>) {
         loop {
             self.skip_separators();
@@ -612,6 +618,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses a member of a class.
     fn parse_class_member(&mut self, class_name: &str) -> Option<MemberAst> {
         let start = self.peek(Mode::Statement).span.start;
         let mut attributes = Vec::new();

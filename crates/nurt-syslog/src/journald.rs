@@ -6,7 +6,7 @@
 // Responsibility:   Reader of systemd journal files.
 // Dependencies:     store
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reader of systemd journal files.
@@ -71,6 +71,7 @@ impl Fault {
 }
 
 impl From<std::io::Error> for Fault {
+    /// Converts the input and output error into a fault.
     fn from(error: std::io::Error) -> Self {
         if error.kind() == std::io::ErrorKind::UnexpectedEof {
             Self::Truncated

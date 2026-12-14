@@ -6,7 +6,7 @@
 // Responsibility:   Java property files.
 // Dependencies:     escape, format, nurt_contracts, parse
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Java property files.
@@ -136,6 +136,7 @@ impl PropertiesDocument {
         Self::from_text(text, encoding, bom)
     }
 
+    /// Creates the document from the text and the encoding.
     fn from_text(text: String, encoding: PropertiesEncoding, bom: bool) -> Result<Self, Error> {
         let parsed = parse(&text)?;
         let tree = flat_tree(parsed.entries.iter().map(|e| e.key.as_str()));
@@ -299,6 +300,7 @@ impl PropertiesDocument {
         self.commit(plan)
     }
 
+    /// Returns the value of the node.
     fn node_value(&self, node: &Node) -> Value {
         match node {
             Node::Leaf(id) => Value::Text(self.parsed.entry(*id).value.clone()),
@@ -312,6 +314,7 @@ impl PropertiesDocument {
         }
     }
 
+    /// Converts the offset into the offset in the file.
     fn file_offset(&self, offset: usize) -> u64 {
         let bytes = match self.encoding {
             PropertiesEncoding::Latin1 => self.text[..offset].chars().count(),
@@ -320,10 +323,12 @@ impl PropertiesDocument {
         u64::try_from(bytes).unwrap_or(u64::MAX)
     }
 
+    /// Reports whether the document is encoded as Latin-1.
     fn latin1(&self) -> bool {
         self.encoding == PropertiesEncoding::Latin1
     }
 
+    /// Creates an empty plan of changes.
     fn plan(&self) -> Plan {
         Plan {
             splices: Vec::new(),
@@ -337,6 +342,7 @@ impl PropertiesDocument {
         }
     }
 
+    /// Plans the change of the value of the entry.
     fn plan_value(&self, plan: &mut Plan, id: usize, value: &str) {
         plan.count += 1;
         let entry = self.parsed.entry(id);
@@ -422,6 +428,7 @@ impl PropertiesDocument {
             .join(&format!("\\{newline}{indent}"))
     }
 
+    /// Plans the addition of a new entry.
     fn plan_new(&self, plan: &mut Plan, name: &str, value: &str) {
         plan.count += 1;
         plan.expected.push((name.to_owned(), value.to_owned()));
@@ -436,6 +443,7 @@ impl PropertiesDocument {
         plan.splices.push(Splice::insert(self.text.len(), line));
     }
 
+    /// Applies the plan and returns the number of changes.
     fn commit(&mut self, plan: Plan) -> Result<usize, Error> {
         let splices: Vec<Splice> = plan
             .splices
@@ -517,10 +525,12 @@ fn split_like(value: &str, parts: &[&str]) -> Vec<String> {
 mod tests {
     use super::*;
 
+    /// Parses the key path for the tests.
     fn key(text: &str) -> KeyPath {
         KeyPath::parse(text).unwrap()
     }
 
+    /// Covers the case: breaks a continued value after the same delimiter.
     #[test]
     fn breaks_a_continued_value_after_the_same_delimiter() {
         let mut doc = PropertiesDocument::parse(b"list = a,\\\n       b\nx=1\n").unwrap();
@@ -529,6 +539,7 @@ mod tests {
         assert_eq!(doc.text(), "list = p,\\\n       q,\\\n       r\nx=1\n");
     }
 
+    /// Covers the case: breaks a continued value at the old width.
     #[test]
     fn breaks_a_continued_value_at_the_old_width() {
         let mut doc = PropertiesDocument::parse(b"t = abc\\\n  de\n").unwrap();
@@ -541,6 +552,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: writes characters outside latin1 as unicode escapes.
     #[test]
     fn writes_characters_outside_latin1_as_unicode_escapes() {
         let mut doc = PropertiesDocument::parse(b"name=caf\xe9\n").unwrap();
@@ -550,6 +562,7 @@ mod tests {
         assert_eq!(doc.bytes(), b"name=\\u03BB\xf6d\\u20AC \xe9\n");
     }
 
+    /// Covers the case: sets a value on a key without separator.
     #[test]
     fn sets_a_value_on_a_key_without_separator() {
         let mut doc = PropertiesDocument::parse(b"debug\nport: 1\n").unwrap();
@@ -561,6 +574,7 @@ mod tests {
         assert_eq!(last.text(), "port=1\r\ndebug=2");
     }
 
+    /// Covers the case: creates keys with the separator of the file.
     #[test]
     fn creates_keys_with_the_separator_of_the_file() {
         let mut doc = PropertiesDocument::parse(b"a: 1").unwrap();
@@ -569,6 +583,7 @@ mod tests {
         assert!(doc.set(&key("other"), &Value::Int(2), false).is_err());
     }
 
+    /// Covers the case: removes every occurrence with its comment.
     #[test]
     fn removes_every_occurrence_with_its_comment() {
         let mut doc = PropertiesDocument::parse(b"# a\na=1\nb=2\na=3\n").unwrap();
@@ -580,6 +595,7 @@ mod tests {
         assert_eq!(doc.text(), "b=2\n");
     }
 
+    /// Covers the case: same value changes no byte and nested values fail.
     #[test]
     fn same_value_changes_no_byte_and_nested_values_fail() {
         let original = b"\xef\xbb\xbfk = v\n";

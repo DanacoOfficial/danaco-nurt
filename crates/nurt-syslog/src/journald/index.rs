@@ -6,7 +6,7 @@
 // Responsibility:   Lists of entries: the global index and the entries of a DATA object.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lists of entries: the global index and the entries of a DATA object.
@@ -51,6 +51,7 @@ impl EntryIndex {
         Self::build(file, inline, data.entry_array_offset, bound)
     }
 
+    /// Builds the index of the file.
     fn build(
         file: &mut JournalFile,
         inline: Option<u64>,

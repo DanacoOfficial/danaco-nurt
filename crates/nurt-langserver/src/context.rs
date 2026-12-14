@@ -6,7 +6,7 @@
 // Responsibility:   Place of the cursor in the tokens of a program text.
 // Dependencies:     nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Place of the cursor in the tokens of a program text.
@@ -418,6 +418,7 @@ fn segment(text: &str, tokens: &[Token], end: usize, variant: Variant) -> Option
     Some(starting(text, tokens, 0, end))
 }
 
+/// Builds the segment that starts at the token.
 fn starting(text: &str, tokens: &[Token], first: usize, end: usize) -> Segment {
     Segment {
         start: first,
@@ -568,14 +569,17 @@ fn let_names(text: &str, tokens: &[Token]) -> Vec<String> {
     names
 }
 
+/// Reports whether the two tokens touch.
 pub(crate) fn adjacent(left: &Token, right: &Token) -> bool {
     left.range.end == right.range.start
 }
 
+/// Reports whether the token is a label.
 pub(crate) fn is_label(token: &Token) -> bool {
     token.kind == TokenKind::Ident && matches!(token.glued, Glued::Colon | Glued::Equals)
 }
 
+/// Reports whether the kind of the token is a word.
 fn is_word(kind: &TokenKind) -> bool {
     matches!(
         kind,
@@ -620,6 +624,7 @@ fn is_operator(kind: &TokenKind) -> bool {
     )
 }
 
+/// Returns the part of the text in the range.
 fn slice(text: &str, range: &Range<usize>) -> String {
     text.get(range.clone()).unwrap_or_default().to_owned()
 }
@@ -636,26 +641,31 @@ mod tests {
         (text, offset)
     }
 
+    /// Returns the place at the marked position of the text for the tests.
     fn place_at(marked: &str, variant: Variant) -> Place {
         let (text, offset) = unmark(marked);
         place(&text, &tokens(&text, variant), offset, variant)
     }
 
+    /// Returns the target at the marked position of the text for the tests.
     fn target_at(marked: &str, variant: Variant) -> Option<Target> {
         let (text, offset) = unmark(marked);
         target(&text, &tokens(&text, variant), offset, variant)
     }
 
+    /// Returns the upstream commands at the marked position of the text for the tests.
     fn upstream_at(marked: &str, variant: Variant) -> Vec<String> {
         let (text, offset) = unmark(marked);
         upstream(&text, &tokens(&text, variant), offset, variant)
     }
 
+    /// Returns the call at the marked position of the text for the tests.
     fn call_at(marked: &str, variant: Variant) -> Option<Call> {
         let (text, offset) = unmark(marked);
         call(&text, &tokens(&text, variant), offset, variant)
     }
 
+    /// Builds the place of a parameter for the tests.
     fn parameter(command: &str, used: &[&str], replace: Range<usize>) -> Place {
         Place::Parameter {
             command: command.to_owned(),
@@ -664,6 +674,7 @@ mod tests {
         }
     }
 
+    /// Builds the call with the active parameter for the tests.
     fn active(command: &str, active: Active) -> Option<Call> {
         Some(Call {
             command: command.to_owned(),
@@ -671,6 +682,7 @@ mod tests {
         })
     }
 
+    /// Covers the case: completes command at start of text and after pipe.
     #[test]
     fn completes_command_at_start_of_text_and_after_pipe() {
         assert_eq!(place_at("|", Variant::A), Place::Command { replace: 0..0 });
@@ -692,6 +704,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: completes dotted command names as one word.
     #[test]
     fn completes_dotted_command_names_as_one_word() {
         assert_eq!(
@@ -704,6 +717,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: completes parameters after a space.
     #[test]
     fn completes_parameters_after_a_space() {
         assert_eq!(
@@ -717,6 +731,7 @@ mod tests {
         assert_eq!(place_at("find \"/srv\"|", Variant::A), Place::Other);
     }
 
+    /// Covers the case: completes parameters of named and call notations.
     #[test]
     fn completes_parameters_of_named_and_call_notations() {
         assert_eq!(
@@ -733,6 +748,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: completes values after a label.
     #[test]
     fn completes_values_after_a_label() {
         let value = |replace| Place::Value {
@@ -746,6 +762,7 @@ mod tests {
         assert_eq!(place_at("sort(size, order: |", Variant::B), value(18..18));
     }
 
+    /// Covers the case: completes fields after logical operators.
     #[test]
     fn completes_fields_after_logical_operators() {
         let field = |replace| Place::Field {
@@ -763,6 +780,7 @@ mod tests {
         assert_eq!(place_at("filter(not |", Variant::B), field(11..11));
     }
 
+    /// Covers the case: completes references bound earlier.
     #[test]
     fn completes_references_bound_earlier() {
         let text = "let big = find \"/srv\"\nlet small = count\n@|";
@@ -776,6 +794,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: completes nothing in literals comments and expressions.
     #[test]
     fn completes_nothing_in_literals_comments_and_expressions() {
         assert_eq!(place_at("find \"/s|rv\"", Variant::A), Place::Other);
@@ -789,6 +808,7 @@ mod tests {
         assert_eq!(place_at("set [1, |", Variant::A), Place::Other);
     }
 
+    /// Covers the case: finds command and parameter under the cursor.
     #[test]
     fn finds_command_and_parameter_under_the_cursor() {
         let command = |name: &str, range| {
@@ -825,6 +845,7 @@ mod tests {
         assert_eq!(target_at("sort si|ze", Variant::A), None);
     }
 
+    /// Covers the case: lists the commands that feed a stage.
     #[test]
     fn lists_the_commands_that_feed_a_stage() {
         assert_eq!(
@@ -848,6 +869,7 @@ mod tests {
         assert!(upstream_at("set [1, |", Variant::A).is_empty());
     }
 
+    /// Covers the case: finds the positional argument at the cursor.
     #[test]
     fn finds_the_positional_argument_at_the_cursor() {
         let positional = |index| active("sort", Active::Positional(index));
@@ -869,6 +891,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: finds the labelled argument at the cursor.
     #[test]
     fn finds_the_labelled_argument_at_the_cursor() {
         let named = || active("sort", Active::Named("order".to_owned()));
@@ -878,6 +901,7 @@ mod tests {
         assert_eq!(call_at("sort by=size order=d|", Variant::C), named());
     }
 
+    /// Covers the case: finds no call outside arguments.
     #[test]
     fn finds_no_call_outside_arguments() {
         assert_eq!(call_at("so|rt size", Variant::A), None);
@@ -888,6 +912,7 @@ mod tests {
         assert_eq!(call_at("set [1, |", Variant::A), None);
     }
 
+    /// Covers the case: keeps tokens before a lexical error.
     #[test]
     fn keeps_tokens_before_a_lexical_error() {
         let text = "find \"/srv\" |> count \"abc";

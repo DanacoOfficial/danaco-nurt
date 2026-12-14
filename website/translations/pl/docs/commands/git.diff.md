@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.diff.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.diff
@@ -88,6 +88,10 @@ wiersz `Binary files a/path and b/path differ`; zmiana trybu to wiersze
 względne. Identyfikator i odcisk fragmentu nie są zapisywane; rekordy ze
 wszystkimi polami dają szczegółowość `detailed`, parametr `fields` i widok
 JSON. W Markdown różnica jest blokiem oznaczonym jako `diff`.
+
+Pierwszy wiersz wyniku, który zawiera wszystkie zmiany, kończy się wnioskiem w jednym
+zdaniu: `3 files changed: 1 new, 2 modified, +35 −3 lines`. Wynik ucięty przez `limit`
+go nie ma.
 
 ## Parametry {#parameters}
 

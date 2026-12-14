@@ -6,7 +6,7 @@
 // Responsibility:   Arguments of the tool, derived from the request schema `nurt-request/1`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Arguments of the tool, derived from the request schema `nurt-request/1`.
@@ -103,6 +103,7 @@ impl Source {
         Ok(source)
     }
 
+    /// Collects the properties of the value into `into`.
     fn collect_properties(
         &mut self,
         value: &Value,
@@ -142,6 +143,7 @@ impl Source {
     }
 }
 
+/// Checks that the value lists only the fields that the host sets.
 fn check_host_only(keyword: &str, value: &Value) -> Result<(), ToolDefError> {
     let host_only = match value {
         Value::Array(items) => items.iter().all(|item| {
@@ -206,6 +208,7 @@ fn resolve(value: &Value, defs: &Map<String, Value>, depth: usize) -> Result<Val
     }
 }
 
+/// Builds the source schema error with the reason.
 fn unsupported(reason: String) -> ToolDefError {
     ToolDefError::SourceSchema { reason }
 }

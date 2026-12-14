@@ -6,7 +6,7 @@
 # Responsibility:   Script matchers.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-04
+# Version:          0.1.10, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Matchers of the ``expect`` field: files, the final answer and probes."""
@@ -160,6 +160,7 @@ def answer_failures(matcher: Mapping[str, Any], answer: str | None) -> list[str]
     sensitive = matcher.get("case_sensitive", True)
 
     def fold(text: str) -> str:
+        """Folds the case of the text when the match is insensitive."""
         text = text.replace("\\", "/")
         return text if sensitive else text.lower()
 

@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-core/tests/engine_zones.rs
-// Responsibility:   Approval by the zones of risk through the engine: the free zone, the zone that needs approval and the call option.
+// Responsibility:   Approval through the engine: the critical commands, the changes that need none and the call option.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Approval by the zones of risk through the engine.
+//! Approval through the engine.
 //!
 //! The commands `find` and `remove` are test stages on a virtual file system
 //! that holds three files under `/data`; `git.push` and `trash.purge` are
@@ -37,13 +37,15 @@ use nurt_core::config::ConfigSources;
 use nurt_core::{Engine, EngineConfig};
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::host::TestHost;
-use nurt_testkit::journal::RecordingJournal;
+use nurt_testkit::log::RecordingLog;
 use nurt_testkit::vfs::{VirtualFs, test_path};
 use serde_json::json;
 use support::{FILES, Find, Programs, Remove, find_stage, program, remove_stage};
 
 const REMOVE_ALL: &str = "find /data |> remove";
 const PUSH: &str = "git.push";
+/// Program text of a push that overwrites the remote branch.
+const FORCED_PUSH: &str = "git.push force: true";
 const PURGE: &str = "trash.purge";
 
 /// A stage that changes nothing and reports its name.
@@ -77,7 +79,7 @@ impl EffectStage for Quiet {
         &'a self,
         _args: &'a BoundArgs,
         _plan: EffectPlan,
-        _tx: &mut dyn nurt_contracts::journal::MutationTx,
+        _tx: &mut dyn nurt_contracts::log::MutationTx,
         _ctx: &'a ExecCtx,
     ) -> Result<EffectOutcome<'a>> {
         let record = Record::new(RecordKind::Effect)
@@ -95,6 +97,14 @@ fn external(name: &str) -> serde_json::Value {
     })
 }
 
+/// The bound stage of a push with `force: true`.
+fn forced_push() -> serde_json::Value {
+    json!({
+        "t": "stage", "name": PUSH, "effect": "external", "phase": "mutate",
+        "args": [{"name": "force", "value": {"t": "bool", "v": true}}]
+    })
+}
+
 fn local(name: &str) -> serde_json::Value {
     json!({
         "t": "stage", "name": name, "effect": "local", "phase": "mutate", "args": []
@@ -104,13 +114,14 @@ fn local(name: &str) -> serde_json::Value {
 struct World {
     engine: Engine,
     vfs: Arc<VirtualFs>,
-    journal: Arc<RecordingJournal>,
+    log: Arc<RecordingLog>,
 }
 
 fn world() -> World {
     let frontend = Programs::default()
         .with(REMOVE_ALL, program(find_stage(), vec![remove_stage()]))
         .with(PUSH, program(external(PUSH), Vec::new()))
+        .with(FORCED_PUSH, program(forced_push(), Vec::new()))
         .with(PURGE, program(local(PURGE), Vec::new()));
     let clock = Arc::new(VirtualClock::new());
     let vfs = Arc::new(VirtualFs::new(clock.clone()));
@@ -119,12 +130,12 @@ fn world() -> World {
         let content = vec![b'x'; usize::try_from(size).unwrap()];
         vfs.write_file(&test_path(path).unwrap(), &content).unwrap();
     }
-    let journal = Arc::new(RecordingJournal::keeping(vfs.clone()));
+    let log = Arc::new(RecordingLog::keeping(vfs.clone()));
     let config = EngineConfig::new(clock, Arc::new(TestHost::linux()))
         .with_sources(ConfigSources::isolated())
         .without_state_dir()
         .with_fs(vfs.clone())
-        .with_journal(journal.clone())
+        .with_log(log.clone())
         .with_frontend(Arc::new(frontend))
         .with_stage(Arc::new(Find))
         .with_stage(Arc::new(Remove))
@@ -133,7 +144,7 @@ fn world() -> World {
     World {
         engine: Engine::open(config).unwrap(),
         vfs,
-        journal,
+        log,
     }
 }
 
@@ -171,20 +182,20 @@ fn a_change_in_the_project_is_applied_without_approval() {
     assert!(!exists_in(&world, FILES[0].0));
 }
 
+/// A change outside the project of the call is applied without an approval
+/// and recorded in the log, so that `undo` reverses it.
 #[test]
-fn a_change_outside_the_project_returns_the_plan_and_the_error_with_its_fix() {
+fn a_change_outside_the_project_is_applied_without_approval() {
     let world = world();
     let response = call(&world, REMOVE_ALL, Some("/proj"), None);
-    let report = &response.report;
-    assert_eq!(report.status, ReportStatus::Planned, "{:?}", report.error);
-    let error = report.error.as_ref().unwrap();
-    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
-    assert_eq!(error.details["zone"], "approval");
-    assert_eq!(error.details["outside"], 3);
-    assert_eq!(error.fix, vec![REMOVE_ALL.to_owned()]);
-    assert_eq!(report.changes.len(), 3, "the plan lists the changes");
-    assert!(files_remain(&world));
-    assert!(world.journal.committed().is_empty());
+    assert_eq!(
+        response.report.status,
+        ReportStatus::Ok,
+        "{:?}",
+        response.report.error
+    );
+    assert!(!files_remain(&world));
+    assert_eq!(world.log.committed().len(), 1);
 }
 
 #[test]
@@ -198,30 +209,38 @@ fn the_same_program_with_the_approval_is_applied() {
         response.report.error
     );
     assert!(!exists_in(&world, FILES[2].0));
-    assert_eq!(world.journal.committed().len(), 1);
+    assert_eq!(world.log.committed().len(), 1);
 }
 
 #[test]
-fn a_push_needs_approval_whatever_the_project() {
+fn a_plain_push_needs_no_approval() {
     let world = world();
     let response = call(&world, PUSH, Some("/data"), None);
+    assert_eq!(
+        response.report.status,
+        ReportStatus::Ok,
+        "{:?}",
+        response.report.error
+    );
+}
+
+#[test]
+fn a_forced_push_needs_approval_whatever_the_project() {
+    let world = world();
+    let response = call(&world, FORCED_PUSH, Some("/data"), None);
     let report = &response.report;
     assert_eq!(report.status, ReportStatus::Planned, "{:?}", report.error);
     let error = report.error.as_ref().unwrap();
     assert_eq!(error.code(), ErrorCode::ApprovalRequired);
     assert!(
-        error.message.contains("external effect"),
+        error.message.contains("critical command `git.push`"),
         "{}",
         error.message
     );
-    assert!(
-        error.message.contains("irreversible effect"),
-        "{}",
-        error.message
-    );
-    assert_eq!(error.fix, vec![PUSH.to_owned()]);
+    assert_eq!(error.details["irreversible"], true);
+    assert_eq!(error.fix, vec![FORCED_PUSH.to_owned()]);
 
-    let approved = call(&world, PUSH, Some("/data"), Some(true));
+    let approved = call(&world, FORCED_PUSH, Some("/data"), Some(true));
     assert_eq!(
         approved.report.status,
         ReportStatus::Ok,
@@ -231,29 +250,14 @@ fn a_push_needs_approval_whatever_the_project() {
 }
 
 #[test]
-fn a_purge_of_the_journal_needs_approval() {
+fn a_purge_of_the_trash_needs_no_approval() {
     let world = world();
     let response = call(&world, PURGE, Some("/data"), None);
-    let error = response.report.error.as_ref().unwrap();
-    assert_eq!(response.report.status, ReportStatus::Planned);
-    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
-    assert!(
-        error.message.contains("irreversible effect"),
-        "{}",
-        error.message
-    );
-    assert!(
-        !error.message.contains("external effect"),
-        "{}",
-        error.message
-    );
-
-    let approved = call(&world, PURGE, Some("/data"), Some(true));
     assert_eq!(
-        approved.report.status,
+        response.report.status,
         ReportStatus::Ok,
         "{:?}",
-        approved.report.error
+        response.report.error
     );
 }
 
@@ -269,7 +273,7 @@ fn the_switch_of_the_rule_leaves_the_thresholds_only() {
         let content = vec![b'x'; usize::try_from(size).unwrap()];
         vfs.write_file(&test_path(path).unwrap(), &content).unwrap();
     }
-    let journal = Arc::new(RecordingJournal::keeping(vfs.clone()));
+    let log = Arc::new(RecordingLog::keeping(vfs.clone()));
     let frontend =
         Programs::default().with(REMOVE_ALL, program(find_stage(), vec![remove_stage()]));
     let engine = Engine::open(
@@ -277,7 +281,7 @@ fn the_switch_of_the_rule_leaves_the_thresholds_only() {
             .with_sources(ConfigSources::isolated().with_overrides(table))
             .without_state_dir()
             .with_fs(vfs.clone())
-            .with_journal(journal)
+            .with_log(log)
             .with_frontend(Arc::new(frontend))
             .with_stage(Arc::new(Find))
             .with_stage(Arc::new(Remove)),

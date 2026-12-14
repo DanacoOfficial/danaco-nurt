@@ -6,7 +6,7 @@
 // Responsibility:   Cache of file content seen by earlier reads.
 // Dependencies:     nurt_contracts, nurt_testkit, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cache of file content seen by earlier reads.
@@ -62,11 +62,13 @@ struct Lru {
 }
 
 impl Lru {
+    /// Returns the next tick of the usage counter.
     fn next_tick(&mut self) -> u64 {
         self.tick += 1;
         self.tick
     }
 
+    /// Removes the entry of the key.
     fn remove(&mut self, key: &Key) -> Option<Entry> {
         let entry = self.entries.remove(key)?;
         self.order.remove(&entry.tick);
@@ -74,6 +76,7 @@ impl Lru {
         Some(entry)
     }
 
+    /// Marks the entry as used and returns its data.
     fn touch(&mut self, key: &Key) -> Option<Arc<[u8]>> {
         let tick = self.next_tick();
         let entry = self.entries.get_mut(key)?;
@@ -83,6 +86,7 @@ impl Lru {
         Some(Arc::clone(&entry.data))
     }
 
+    /// Inserts the data under the key.
     fn insert(&mut self, key: Key, data: Arc<[u8]>, stored: WallTime) {
         self.remove(&key);
         let tick = self.next_tick();
@@ -91,6 +95,7 @@ impl Lru {
         self.entries.insert(key, Entry { data, stored, tick });
     }
 
+    /// Evicts the least recently used entries down to the capacity.
     fn evict_to(&mut self, capacity: u64) -> Vec<Key> {
         let mut evicted = Vec::new();
         while self.bytes > capacity {
@@ -106,6 +111,7 @@ impl Lru {
     }
 }
 
+/// Returns the length of the data in bytes.
 fn byte_len(data: &[u8]) -> u64 {
     u64::try_from(data.len()).unwrap_or(u64::MAX)
 }
@@ -145,6 +151,7 @@ pub struct ReadCache {
 }
 
 impl std::fmt::Debug for ReadCache {
+    /// Writes the debug description of the cache.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ReadCache")
             .field("capacity", &self.capacity)
@@ -259,14 +266,17 @@ impl ReadCache {
         self.lock().bytes
     }
 
+    /// Locks the cache of recently used entries.
     fn lock(&self) -> MutexGuard<'_, Lru> {
         self.lru.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Reports whether the entry stored at the time is still fresh.
     fn is_fresh(&self, stored: WallTime, now: WallTime) -> bool {
         now.saturating_since(stored) < self.ttl
     }
 
+    /// Inserts the data into memory and onto the disk.
     fn insert(&self, key: Key, data: Arc<[u8]>, stored: WallTime) {
         let mut lru = self.lock();
         lru.insert(key, data, stored);
@@ -275,6 +285,7 @@ impl ReadCache {
         }
     }
 
+    /// Returns the path stem of the files of the key.
     fn file_stem(&self, key: &Key) -> Option<PathBuf> {
         let dir = self.dir.as_ref()?;
         let mut seed = key.0.as_os_str().as_encoded_bytes().to_vec();
@@ -282,6 +293,7 @@ impl ReadCache {
         Some(dir.join(&sha256_hex(&seed)[..FILE_NAME_DIGITS]))
     }
 
+    /// Writes the data of the key to the disk.
     fn write_disk(&self, key: &Key, data: &[u8], stored: WallTime) {
         let Some(stem) = self.file_stem(key) else {
             return;
@@ -299,6 +311,7 @@ impl ReadCache {
         }
     }
 
+    /// Reads the data of the key from the disk.
     fn read_disk(&self, key: &Key) -> Option<(Arc<[u8]>, WallTime)> {
         let stem = self.file_stem(key)?;
         let meta = read_optional(&stem.with_extension(META_EXTENSION)).ok()??;
@@ -310,6 +323,7 @@ impl ReadCache {
         Some((Arc::from(data), meta.stored))
     }
 
+    /// Removes the files of the key.
     fn remove_files(&self, key: &Key) {
         if let Some(stem) = self.file_stem(key) {
             fs::remove_file(stem.with_extension(META_EXTENSION)).ok();

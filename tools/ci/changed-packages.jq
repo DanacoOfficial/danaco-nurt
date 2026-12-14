@@ -6,7 +6,7 @@
 # Responsibility:   Program of jq that selects the workspace packages touched by a change and the packages that depend on them.
 # Dependencies:     jq
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Input: the output of `cargo metadata --format-version 1`. Variables: $root,

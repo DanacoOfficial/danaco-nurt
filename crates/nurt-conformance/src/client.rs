@@ -6,7 +6,7 @@
 // Responsibility:   Connection to a server that speaks `nurt-rpc/1`.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connection to a server that speaks `nurt-rpc/1`.
@@ -46,6 +46,7 @@ pub enum CallError {
 }
 
 impl std::fmt::Display for CallError {
+    /// Writes the message of the error.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Rpc { code, message, .. } => write!(f, "error {code}: {message}"),
@@ -102,6 +103,7 @@ impl CommandLine {
     /// assert_eq!(command.words(), ["nurt", "serve", "--config", "/home/user/my config.toml"]);
     /// # Ok::<(), nurt_conformance::Error>(())
     /// ```
+    /// The example shows the use of `parse`.
     pub fn parse(text: &str) -> Result<Self, Error> {
         let mut words = Vec::new();
         let mut current: Option<String> = None;
@@ -156,6 +158,7 @@ impl CommandLine {
     }
 }
 
+/// Returns the file names under which the program may exist.
 fn executable_names(program: &Path) -> impl Iterator<Item = PathBuf> + '_ {
     let mut names = vec![program.to_path_buf()];
     if cfg!(windows) && program.extension().is_none() {
@@ -164,6 +167,7 @@ fn executable_names(program: &Path) -> impl Iterator<Item = PathBuf> + '_ {
     names.into_iter()
 }
 
+/// Reads the characters up to the end character.
 fn take_until(chars: &mut std::str::Chars<'_>, end: char, escapes: bool) -> Option<String> {
     let mut out = String::new();
     while let Some(c) = chars.next() {
@@ -299,6 +303,7 @@ impl ProcessConnection {
         let _ = self.wait_for_exit();
     }
 
+    /// Waits for the process to exit.
     fn wait_for_exit(&mut self) -> Option<std::process::ExitStatus> {
         while Instant::now() < self.deadline {
             if let Ok(Some(status)) = self.child.try_wait() {
@@ -309,6 +314,7 @@ impl ProcessConnection {
         None
     }
 
+    /// Receives the message that answers the request.
     fn receive(&mut self, id: u64) -> Result<Value, CallError> {
         loop {
             let remaining = self.deadline.saturating_duration_since(Instant::now());
@@ -350,6 +356,7 @@ pub const INHERITED_VARIABLES: [&str; 5] = ["PATH", "HOME", "TMPDIR", "TMP", "SY
 /// Interval of checks whether the server process has ended.
 const EXIT_POLL: std::time::Duration = std::time::Duration::from_millis(10);
 
+/// Converts the message into the answer of the request.
 fn answer(message: &Value, id: u64) -> Result<Value, CallError> {
     if message.get("id").and_then(Value::as_u64) != Some(id) {
         return Err(CallError::Protocol(format!(
@@ -377,6 +384,7 @@ fn answer(message: &Value, id: u64) -> Result<Value, CallError> {
 }
 
 impl Connection for ProcessConnection {
+    /// Sends the request and returns the result.
     fn call(&mut self, method: &str, params: &Value) -> Result<Value, CallError> {
         let id = self.next_id;
         self.next_id += 1;
@@ -401,12 +409,14 @@ impl Connection for ProcessConnection {
         self.receive(id)
     }
 
+    /// Takes the events that were received.
     fn take_events(&mut self) -> Vec<Value> {
         std::mem::take(&mut self.events)
     }
 }
 
 impl Drop for ProcessConnection {
+    /// Stops the process when the connection is dropped.
     fn drop(&mut self) {
         // The process may already have ended; both results are irrelevant.
         self.child.kill().ok();
@@ -419,6 +429,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// Covers the case: command lines split on white space and quotes.
     #[test]
     fn command_lines_split_on_white_space_and_quotes() {
         let command = CommandLine::parse(r#"  a 'b c'  "d \"e\" \\ \x" f\ g h''  "#).unwrap();
@@ -429,6 +440,7 @@ mod tests {
         assert!(CommandLine::parse("a \"b\\").is_err());
     }
 
+    /// Covers the case: executables are found by path or in the search path.
     #[test]
     fn executables_are_found_by_path_or_in_the_search_path() {
         let dir = tempfile::tempdir().unwrap();
@@ -440,6 +452,7 @@ mod tests {
         assert_eq!(missing.executable(), None);
     }
 
+    /// Covers the case: answers are checked against the request.
     #[test]
     fn answers_are_checked_against_the_request() {
         assert_eq!(answer(&json!({"id": 1, "result": 5}), 1), Ok(json!(5)));
@@ -465,6 +478,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: call errors are described.
     #[test]
     fn call_errors_are_described() {
         let rpc = CallError::Rpc {
@@ -486,6 +500,7 @@ mod tests {
         assert_eq!(CallError::Timeout.to_string(), "time limit reached");
     }
 
+    /// Covers the case: the server gets a clean environment.
     #[cfg(unix)]
     #[test]
     fn the_server_gets_a_clean_environment() {
@@ -504,6 +519,7 @@ mod tests {
         assert_eq!(result, json!({"host": "unset", "suite": "set"}));
     }
 
+    /// Covers the case: a server that does not read its input ends in a timeout.
     #[cfg(unix)]
     #[test]
     fn a_server_that_does_not_read_its_input_ends_in_a_timeout() {
@@ -514,6 +530,7 @@ mod tests {
         assert_eq!(connection.call("check", &params), Err(CallError::Timeout));
     }
 
+    /// Covers the case: missing programs fail to start.
     #[test]
     fn missing_programs_fail_to_start() {
         let command = CommandLine::parse("no-such-program-of-the-suite").unwrap();

@@ -6,7 +6,7 @@
 // Responsibility:   The commands `iis.list`, `iis.site`, `iis.pool`, `iis.binding`, `iis.app` and `iis.state`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `iis.list`, `iis.site`, `iis.pool`, `iis.binding`, `iis.app`
@@ -16,7 +16,7 @@
 //! The configuration of IIS is the file `applicationHost.config`. The
 //! commands that change sites, application pools, bindings, applications and
 //! virtual directories edit that file at the place of the change, keep the
-//! rest of the text as it is and write it through the journal, so that
+//! rest of the text as it is and write it through the log, so that
 //! `undo` restores the file; IIS reads it again when it changes. Starting,
 //! stopping and recycling run `appcmd.exe`, because the state of a site or of
 //! a pool lives in the service and not in the file.
@@ -24,7 +24,7 @@
 //! | Command | Effect | Undo |
 //! |---|---|---|
 //! | `iis.list` | reads sites, pools, bindings, applications and virtual directories, with the state when asked | none, read only |
-//! | `iis.site`, `iis.pool`, `iis.binding`, `iis.app` | edit the configuration | the journal restores the file |
+//! | `iis.site`, `iis.pool`, `iis.binding`, `iis.app` | edit the configuration | the log restores the file |
 //! | `iis.state` | `start`, `stop`, `recycle` | the opposite; a recycle is irreversible |
 //!
 //! Every command takes `config` to name another file than
@@ -47,6 +47,7 @@ use nurt_contracts::stage::StageImpl;
 /// let stages = nurt_sys::iis::stages();
 /// assert_eq!(stages.len(), 6);
 /// ```
+/// The example shows the use of `stages`.
 #[must_use]
 pub fn stages() -> Vec<Arc<dyn StageImpl>> {
     stage::stages()

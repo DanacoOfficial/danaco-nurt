@@ -6,7 +6,7 @@
 // Responsibility:   Routing of requests that ask for elevated rights.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Routing of requests that ask for elevated rights.
@@ -107,6 +107,7 @@ impl Engine {
         self.route_early(request, cancel, events, None)
     }
 
+    /// Routes the request to the elevated service when it needs one.
     fn route_early(
         &self,
         request: &Request,
@@ -177,8 +178,8 @@ impl Engine {
     /// The process must be the administrator, or the account named by
     /// `as_user`; otherwise the response reports `E_PRIVILEGE`. The request
     /// runs in this process, whatever its `privilege`; its entry goes to the
-    /// journal that this engine was opened with (the journal of the account
-    /// that sent the request, see [`EngineConfig::with_account_journal`](crate::EngineConfig::with_account_journal)).
+    /// log that this engine was opened with (the log of the account
+    /// that sent the request, see [`EngineConfig::with_account_log`](crate::EngineConfig::with_account_log)).
     /// `backend` names the backend that started the process.
     #[must_use]
     pub fn elevated_exec(&self, request: &Request, backend: Option<&str>) -> Response {
@@ -216,6 +217,86 @@ impl Engine {
         }
     }
 
+    /// The backends that may run the request, in the order to try them, and the account that it runs as.
+    ///
+    /// # Errors
+    ///
+    /// Returns `E_UNSUPPORTED` for `as_user` on Windows, or the error of the configuration of the backends.
+    fn elevation_backends(
+        &self,
+        prepared: &Prepared,
+        route: Route,
+    ) -> Result<(Vec<Backend>, Option<String>), Error> {
+        let system = system_of(self.inner.host.info().os);
+        let as_user = prepared.options.as_user.clone();
+        if as_user.is_some() && system == System::Windows {
+            return Err(as_user_unsupported());
+        }
+        let backends = choose_backends(
+            backends_of(&prepared.config.config().privilege, system)?,
+            route.only,
+        )?;
+        Ok((backends, as_user))
+    }
+
+    /// Sends the request to the process that a backend starts and reads its response; the inner error is the refusal of the backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the executable of the program cannot be found.
+    fn ask_backend(
+        &self,
+        backend: Backend,
+        elevated: &Request,
+        as_user: Option<&str>,
+        limit: Duration,
+    ) -> Result<Result<Response, Refusal>, Error> {
+        let setup = &self.inner.elevation;
+        let bytes = self.envelope_bytes(elevated, backend, as_user.is_none());
+        let executable = setup.executable()?;
+        Ok(run_backend(
+            backend,
+            &executable,
+            &bytes,
+            as_user,
+            setup.search_path.as_deref(),
+            limit,
+        )
+        .and_then(|output| parse_response(&output)))
+    }
+
+    /// Why the own process cannot run an elevated request: the account cannot be switched in the own process, or the process is not the administrator; `None` when it can.
+    fn self_refusal(&self, as_user: Option<&str>) -> Option<Refusal> {
+        if as_user.is_some() {
+            Some(Refusal::CannotSwitchUser)
+        } else if self.inner.elevation.is_administrator() {
+            None
+        } else {
+            Some(Refusal::NotAdministrator)
+        }
+    }
+
+    /// Answers a request whose program cannot be sent to an elevated process: the program of an accepted candidate is an error, any other request runs in this process.
+    ///
+    /// # Errors
+    ///
+    /// Returns an internal error for the program of an accepted candidate.
+    fn unsent_payload(
+        &self,
+        request: &Request,
+        cancel: &CancelToken,
+        events: Option<Arc<dyn EventSink>>,
+        early: Option<Early>,
+    ) -> Result<Response, Error> {
+        if matches!(request.input(), Ok(RequestInput::Accept(_))) {
+            return Err(Error::new(
+                ErrorCode::Internal,
+                "the program of the accepted candidate cannot be sent to the elevated process",
+            ));
+        }
+        Ok(self.execute_local(request, cancel, events, None, early))
+    }
+
     /// Runs the request through the backends in order.
     ///
     /// # Errors
@@ -231,80 +312,49 @@ impl Engine {
         events: Option<Arc<dyn EventSink>>,
         early: Option<Early>,
     ) -> Result<Response, Error> {
-        let system = system_of(self.inner.host.info().os);
-        let as_user = prepared.options.as_user.clone();
-        if as_user.is_some() && system == System::Windows {
-            return Err(as_user_unsupported());
-        }
-        let backends = choose_backends(
-            backends_of(&prepared.config.config().privilege, system)?,
-            route.only,
-        )?;
+        let (backends, as_user) = self.elevation_backends(prepared, route)?;
         let reason = route.reason;
-        let setup = &self.inner.elevation;
         let mut attempts: Vec<(Backend, Refusal)> = Vec::new();
         let mut payload: Option<(Request, Vec<Correction>, Option<String>)> = None;
         for backend in backends {
             if backend == Backend::SelfProcess {
-                if as_user.is_some() {
-                    attempts.push((backend, Refusal::CannotSwitchUser));
-                } else if setup.is_administrator() {
-                    let mark = Mark {
-                        backend,
-                        as_user: None,
-                        reason,
-                    };
-                    return Ok(self.execute_local(request, cancel, events, Some(mark), early));
-                } else {
-                    attempts.push((backend, Refusal::NotAdministrator));
+                match self.self_refusal(as_user.as_deref()) {
+                    Some(refusal) => attempts.push((backend, refusal)),
+                    None => {
+                        let mark = Mark {
+                            backend,
+                            as_user: None,
+                            reason,
+                        };
+                        return Ok(self.execute_local(request, cancel, events, Some(mark), early));
+                    }
                 }
                 continue;
             }
             if payload.is_none() {
                 match self.elevated_payload(request, prepared, early.as_ref()) {
                     Some(built) => payload = Some(built),
-                    None if matches!(request.input(), Ok(RequestInput::Accept(_))) => {
-                        return Err(Error::new(
-                            ErrorCode::Internal,
-                            "the program of the accepted candidate cannot be sent to the elevated process",
-                        ));
-                    }
-                    None => return Ok(self.execute_local(request, cancel, events, None, early)),
+                    None => return self.unsent_payload(request, cancel, events, early),
                 }
             }
             let Some((elevated, corrections, ran)) = &payload else {
                 continue;
             };
-            let bytes = self.envelope_bytes(elevated, backend, as_user.is_none());
-            let executable = setup.executable()?;
             let limit = prepared.timeout.saturating_add(BACKEND_GRACE);
-            match run_backend(
-                backend,
-                &executable,
-                &bytes,
-                as_user.as_deref(),
-                setup.search_path.as_deref(),
-                limit,
-            ) {
-                Ok(output) => match serde_json::from_slice::<Response>(&output) {
-                    Ok(response) => {
-                        let mark = Mark {
-                            backend,
-                            as_user: as_user.clone(),
-                            reason,
-                        };
-                        return Ok(self.finish_elevated(
-                            response,
-                            &mark,
-                            (corrections, ran),
-                            &prepared.options,
-                        ));
-                    }
-                    Err(error) => attempts.push((
+            match self.ask_backend(backend, elevated, as_user.as_deref(), limit)? {
+                Ok(response) => {
+                    let mark = Mark {
                         backend,
-                        Refusal::Failed(format!("the response is not valid: {error}")),
-                    )),
-                },
+                        as_user: as_user.clone(),
+                        reason,
+                    };
+                    return Ok(self.finish_elevated(
+                        response,
+                        &mark,
+                        (corrections, ran),
+                        &prepared.options,
+                    ));
+                }
                 Err(refusal) => attempts.push((backend, refusal)),
             }
         }
@@ -382,10 +432,10 @@ impl Engine {
     }
 
     /// What the elevated process reads: the request and, for a process that
-    /// keeps the journal of this account, the owner. A process that runs as
-    /// another account (`as_user`) keeps the journal of that account.
-    fn envelope_bytes(&self, request: &Request, backend: Backend, own_journal: bool) -> Vec<u8> {
-        let owner = if own_journal {
+    /// keeps the log of this account, the owner. A process that runs as
+    /// another account (`as_user`) keeps the log of that account.
+    fn envelope_bytes(&self, request: &Request, backend: Backend, own_log: bool) -> Vec<u8> {
+        let owner = if own_log {
             self.account_owner(backend)
         } else {
             None
@@ -398,7 +448,7 @@ impl Engine {
         serde_json::to_vec(&envelope).unwrap_or_default()
     }
 
-    /// The journal of this account, as an owner for the elevated process.
+    /// The log of this account, as an owner for the elevated process.
     #[cfg(unix)]
     fn account_owner(&self, backend: Backend) -> Option<ElevatedOwner> {
         let state = self.inner.state.as_ref()?;
@@ -411,8 +461,8 @@ impl Engine {
         })
     }
 
-    /// Windows runs the backend `self` with the same account, so the journal of
-    /// the elevated process is the journal of the account.
+    /// Windows runs the backend `self` with the same account, so the log of
+    /// the elevated process is the log of the account.
     #[cfg(not(unix))]
     fn account_owner(&self, _backend: Backend) -> Option<ElevatedOwner> {
         None
@@ -426,9 +476,9 @@ impl Engine {
             return false;
         };
         let record = |id: u64| {
-            self.history(&nurt_contracts::journal::HistoryQuery {
-                id: Some(nurt_contracts::journal::OpId(id)),
-                ..nurt_contracts::journal::HistoryQuery::default()
+            self.history(&nurt_contracts::log::HistoryQuery {
+                id: Some(nurt_contracts::log::OpId(id)),
+                ..nurt_contracts::log::HistoryQuery::default()
             })
             .ok()
             .and_then(|found| found.into_iter().next())
@@ -454,9 +504,9 @@ impl Engine {
         let compiled = self.compile_early(request, prepared)?.ok()?;
         let id = entry_id(&compiled.bound)?;
         let record = |id: u64| {
-            self.history(&nurt_contracts::journal::HistoryQuery {
-                id: Some(nurt_contracts::journal::OpId(id)),
-                ..nurt_contracts::journal::HistoryQuery::default()
+            self.history(&nurt_contracts::log::HistoryQuery {
+                id: Some(nurt_contracts::log::OpId(id)),
+                ..nurt_contracts::log::HistoryQuery::default()
             })
             .ok()
             .and_then(|found| found.into_iter().next())
@@ -477,7 +527,7 @@ impl Engine {
     /// The entry that a bare `undo` or `redo` (without a number or another
     /// selector) would restore, when an elevated operation wrote it.
     ///
-    /// The choice is the one of the journal: for `undo` the newest available
+    /// The choice is the one of the log: for `undo` the newest available
     /// entry of the session that is not an undo, for `redo` the newest
     /// available undo entry of the session. An entry that is itself elevated,
     /// or an undo of an elevated entry, is the case this returns.
@@ -488,7 +538,7 @@ impl Engine {
     ) -> Option<(&'static str, u64)> {
         let name = bare_stage(bound)?;
         let records = self
-            .history(&nurt_contracts::journal::HistoryQuery::default())
+            .history(&nurt_contracts::log::HistoryQuery::default())
             .ok()?;
         let by_id = |id: u64| records.iter().find(|record| record.id == id);
         let elevated = |action: &Option<String>| {
@@ -506,7 +556,7 @@ impl Engine {
     }
 
     /// The entry that a bare `undo` (without a number or another selector)
-    /// restores, by the choice of the journal; `None` for every other
+    /// restores, by the choice of the log; `None` for every other
     /// program.
     pub(crate) fn bare_undo_target(
         &self,
@@ -517,7 +567,7 @@ impl Engine {
             return None;
         }
         let records = self
-            .history(&nurt_contracts::journal::HistoryQuery::default())
+            .history(&nurt_contracts::log::HistoryQuery::default())
             .ok()?;
         bare_choice(&records, "undo", session).map(|record| record.id)
     }
@@ -655,10 +705,10 @@ fn refusal(request: &Request, prepared: &Prepared, error: Error) -> Response {
 /// `name` restores: for `undo` the newest available entry of the session that
 /// is not an undo, for `redo` the newest available undo entry of the session.
 fn bare_choice<'r>(
-    records: &'r [nurt_contracts::journal::OperationRecord],
+    records: &'r [nurt_contracts::log::OperationRecord],
     name: &str,
     session: Option<&crate::session::SessionId>,
-) -> Option<&'r nurt_contracts::journal::OperationRecord> {
+) -> Option<&'r nurt_contracts::log::OperationRecord> {
     records.iter().find(|record| {
         let available = matches!(
             record.state,
@@ -742,12 +792,14 @@ mod tests {
     use nurt_contracts::record::{Change, ChangeAction};
     use nurt_contracts::report::Report;
 
+    /// Builds the response that denies the request.
     fn denied_response() -> Response {
         let mut report = Report::new(ReportStatus::Failed, "write");
         report.error = Some(Error::new(ErrorCode::Permission, "denied"));
         Response::new(report)
     }
 
+    /// Covers the case: an entry is restored through the backend that wrote it.
     #[test]
     fn an_entry_is_restored_through_the_backend_that_wrote_it() {
         let configured = vec![Backend::Doas, Backend::Sudo, Backend::Run0];
@@ -761,6 +813,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a backend that the configuration does not allow is named in the refusal.
     #[test]
     fn a_backend_that_the_configuration_does_not_allow_is_named_in_the_refusal() {
         let error = choose_backends(vec![Backend::Doas], Some(Backend::Sudo)).unwrap_err();
@@ -780,6 +833,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the action of an entry names its backend.
     #[test]
     fn the_action_of_an_entry_names_its_backend() {
         assert_eq!(backend_of_action("elevated:sudo"), Some(Backend::Sudo));
@@ -791,11 +845,13 @@ mod tests {
         assert_eq!(backend_of_action("sudo"), None);
     }
 
+    /// Covers the case: a denial without a change may be repeated.
     #[test]
     fn a_denial_without_a_change_may_be_repeated() {
         assert!(denied(&denied_response()));
     }
 
+    /// Covers the case: a denial after a change is never repeated.
     #[test]
     fn a_denial_after_a_change_is_never_repeated() {
         let mut response = denied_response();
@@ -811,12 +867,19 @@ mod tests {
         assert!(!denied(&other));
     }
 
+    /// Covers the case: a denial with an entry is never repeated.
     #[test]
     fn a_denial_with_an_entry_is_never_repeated() {
         let mut response = denied_response();
         response.report.op = Some(2);
         assert!(!denied(&response));
     }
+}
+
+/// Reads the response that a backend printed; text that is not a response is a refusal of the backend.
+fn parse_response(output: &[u8]) -> Result<Response, Refusal> {
+    serde_json::from_slice::<Response>(output)
+        .map_err(|error| Refusal::Failed(format!("the response is not valid: {error}")))
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

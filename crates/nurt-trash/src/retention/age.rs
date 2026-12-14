@@ -6,13 +6,13 @@
 // Responsibility:   Entry age evaluation.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entry age evaluation.
 //!
 //! The age of an entry is measured by the clock selected by
-//! `journal.age_clock`:
+//! `nurt-trash.age_clock`:
 //!
 //! * `wall`: real elapsed time, including suspend, hibernation and
 //!   power-off. The effective wall time never moves backwards: it is the
@@ -141,11 +141,12 @@ impl AgeState {
         serde_json::from_slice(bytes).map_err(|error| {
             Error::new(
                 ErrorCode::Io,
-                format!("journal age state is not valid and is reset: {error}"),
+                format!("log age state is not valid and is reset: {error}"),
             )
         })
     }
 
+    /// Returns whether the clock stamp belongs to the same boot as the stored state.
     fn same_boot(&self, now: &ClockStamp) -> bool {
         self.last_boot.as_ref() == Some(&now.boot)
     }
@@ -195,7 +196,7 @@ impl<'a> AgeEvaluator<'a> {
 /// An entry records the stamp of its commit as the basis of its age. With the
 /// raw wall time, an entry committed after the wall clock was moved backwards
 /// would start from a basis earlier than the effective wall time of the
-/// journal and appear older than it is. Stamps of this clock never fall below
+/// log and appear older than it is. Stamps of this clock never fall below
 /// the effective wall time, so the basis of every entry is monotonic.
 pub(crate) struct EffectiveClock {
     inner: Arc<dyn Clock>,
@@ -213,6 +214,7 @@ impl EffectiveClock {
         }
     }
 
+    /// Reads the age state from the state file when it exists.
     fn state(&self) -> Option<AgeState> {
         let file = self.state_file.as_ref()?;
         let content = manifest::read_bytes(self.fs.as_ref(), file).ok()?;
@@ -221,14 +223,17 @@ impl EffectiveClock {
 }
 
 impl Clock for EffectiveClock {
+    /// Returns the current time of the inner clock.
     fn now(&self) -> WallTime {
         self.inner.now()
     }
 
+    /// Returns the monotonic time of the inner clock.
     fn monotonic(&self) -> Duration {
         self.inner.monotonic()
     }
 
+    /// Returns the stamp of the inner clock adjusted by the stored age state.
     fn stamp(&self) -> ClockStamp {
         let mut stamp = self.inner.stamp();
         if let Some(state) = self.state() {
@@ -237,6 +242,7 @@ impl Clock for EffectiveClock {
         stamp
     }
 
+    /// Waits for the duration, honouring the cancellation token.
     fn sleep(
         &self,
         duration: Duration,

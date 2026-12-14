@@ -6,7 +6,7 @@
 // Responsibility:   Construction of the errors reported by `git.rebase`.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Construction of the errors reported by `git.rebase`.
@@ -16,6 +16,7 @@ use std::fmt::Display;
 use bstr::BString;
 use nurt_contracts::error::{Error, ErrorCode, Stage};
 
+use crate::hint::rebase_program;
 use crate::state::quote;
 
 /// Failure to read or write repository data.
@@ -46,25 +47,28 @@ pub(super) fn revision(repo: &str, spec: &str, cause: impl Display) -> Error {
     .with_fix(format!("git.log {} count: 20", quote(repo)))
 }
 
-/// `start` without the revision to rebase onto.
-pub(super) fn missing_onto(repo: &str) -> Error {
+/// `start` without the revision to rebase onto. The `fix` rebases onto
+/// `branch`, a branch of the repository, or lists the branches when there is
+/// none.
+pub(super) fn missing_onto(repo: &str, branch: Option<&str>) -> Error {
     Error::new(
         ErrorCode::MissingParam,
         "a rebase needs the revision to rebase onto; give onto: \"<revision>\"",
     )
     .with_problem("onto")
-    .with_fix(format!("git.rebase {} onto: \"main\"", quote(repo)))
+    .with_fix(rebase_program(repo, branch))
 }
 
-/// `continue`, `skip` or `abort` while no rebase is in progress.
-pub(super) fn no_rebase(repo: &str, action: &str) -> Error {
+/// `continue`, `skip` or `abort` while no rebase is in progress. The `fix`
+/// starts a rebase onto `branch`, a branch of the repository.
+pub(super) fn no_rebase(repo: &str, action: &str, branch: Option<&str>) -> Error {
     Error::new(
         ErrorCode::GitInProgress,
         format!("there is no rebase to {action}; start one with onto: \"<revision>\""),
     )
     .with_problem("no_rebase_in_progress")
     .with_stage(Stage::Plan)
-    .with_fix(format!("git.rebase {} onto: \"main\"", quote(repo)))
+    .with_fix(rebase_program(repo, branch))
     .with_next_step(format!("git.status {}", quote(repo)))
 }
 
@@ -177,6 +181,7 @@ fn path_list(paths: &[BString]) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: dirty errors name the problem and offer a stash.
     #[test]
     fn dirty_errors_name_the_problem_and_offer_a_stash() {
         let error = dirty("/r", "staged_changes", &[BString::from("a.txt")]);
@@ -191,6 +196,7 @@ mod tests {
         assert!(error.data().message.contains("working tree"));
     }
 
+    /// Covers the case: unmerged error stages the listed paths.
     #[test]
     fn unmerged_error_stages_the_listed_paths() {
         let error = unmerged("/r", &[BString::from("a"), BString::from("b c")]);
@@ -204,10 +210,18 @@ mod tests {
         assert!(!error.data().effect_applied);
     }
 
+    /// The errors of the plan have their codes, and the programs of the refusals name a branch or list the branches.
     #[test]
     fn plan_errors_carry_their_codes() {
-        assert_eq!(missing_onto("/r").code(), ErrorCode::MissingParam);
-        assert_eq!(no_rebase("/r", "skip").code(), ErrorCode::GitInProgress);
+        assert_eq!(
+            missing_onto("/r", Some("main")).fix,
+            ["git.rebase \"/r\" onto: \"main\""]
+        );
+        assert_eq!(missing_onto("/r", None).fix, ["git.branch \"/r\""]);
+        assert_eq!(
+            no_rebase("/r", "skip", Some("dev")).code(),
+            ErrorCode::GitInProgress
+        );
         assert_eq!(unborn("/r").code(), ErrorCode::GitRef);
         assert_eq!(
             revision("/r", "x", "missing").code(),

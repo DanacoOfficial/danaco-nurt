@@ -6,7 +6,7 @@
 // Responsibility:   The `code.languages` stage.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.languages` stage.
@@ -57,6 +57,7 @@ impl CodeLanguages {
         Self { semantic }
     }
 
+    /// Returns the languages that are available.
     fn records(&self, ctx: &ExecCtx) -> Vec<Language> {
         let grammars = ctx.code().map(|code| code.languages()).unwrap_or_default();
         let statuses: BTreeMap<String, ServerStatus> = self
@@ -91,6 +92,7 @@ impl CodeLanguages {
 }
 
 impl StageImpl for CodeLanguages {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -99,12 +101,14 @@ impl StageImpl for CodeLanguages {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CodeLanguages {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         _args: &'a BoundArgs,

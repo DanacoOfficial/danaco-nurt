@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of transport and library failures into contract errors.
 // Dependencies:     gix_transport, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion of transport and library failures into contract errors.
@@ -117,6 +117,7 @@ pub(crate) fn stream_error(error: &std::io::Error) -> Error {
 mod tests {
     use super::*;
 
+    /// Covers the case: removes credentials and control characters from error text.
     #[test]
     fn removes_credentials_and_control_characters_from_error_text() {
         let io = gix_transport::client::Error::Io(std::io::Error::other(
@@ -132,6 +133,7 @@ mod tests {
         assert!(error.message.contains("denied"));
     }
 
+    /// Covers the case: maps stream errors by kind.
     #[test]
     fn maps_stream_errors_by_kind() {
         let broken = std::io::Error::new(std::io::ErrorKind::BrokenPipe, "closed");
@@ -142,6 +144,7 @@ mod tests {
         assert!(error.message.contains("access denied"));
     }
 
+    /// Covers the case: maps transport errors.
     #[test]
     fn maps_transport_errors() {
         let refused = gix_transport::client::Error::AuthenticationUnsupported;
@@ -151,6 +154,7 @@ mod tests {
         assert_eq!(library_error("pack", &"broken").code(), ErrorCode::Internal);
     }
 
+    /// Covers the case: maps refused http requests to authentication errors.
     #[test]
     fn maps_refused_http_requests_to_authentication_errors() {
         let unauthorized = gix_transport::client::Error::Io(std::io::Error::new(

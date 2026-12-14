@@ -5,7 +5,7 @@ section: product
 order: 8
 eyebrow: Produkt
 lead: "Edycja wielu plików, refaktoryzacja, Git, administracja, dokumenty, zadania cykliczne i wyszukiwanie: każdy scenariusz z gotowym, zweryfikowanym programem."
-updated: 2026-11-28
+updated: 2026-12-10
 related: [product/commands, product/trash-and-undo, product/effect-reports, product/migration]
 keywords: [książka kucharska, przewodniki, refaktoryzacja, git, administracja, harmonogramy, wyszukiwanie]
 ---
@@ -104,6 +104,65 @@ find "/srv/app" |> sort size order: desc |> first 10
 ```
 
 Powyższe programy wyłącznie odczytują dane. Odczyt kolejnej strony nigdy nie powoduje ponownego wykonania programu modyfikującego. Dodatkowe programy zawiera [książka kucharska: wyszukiwanie i odczyt](/pl/docs/cookbook/search-and-read/).
+
+## Gotowe programy
+
+Katalog [`examples/nurt`](https://github.com/DanacoOfficial/danaco-nurt/tree/main/examples/nurt) repozytorium zawiera kompletne programy do skopiowania i dostosowania. Każdy zaczyna się od `params { … }`, więc wartości podaje się w wierszu poleceń, na przykład `nurt run clean-old-logs.nurt dir: "/var/log/app" days: 30 dry`; testy każdej budowy sprawdzają poprawność każdego programu.
+
+Usunięcie plików logów starszych niż podana liczba dni; z `dry` wynik tylko je wymienia, a usunięte pliki zostają w koszu:
+
+```nurt
+params {
+    dir: path
+    days: int = 14
+    dry: bool = false
+}
+find @dir glob: "**/*.log" |> filter modified < ago(@days * 1d) |> remove preview: @dry
+```
+
+Kompresja starych plików logów jednego katalogu:
+
+```nurt
+params {
+    dir: path
+    days: int = 7
+}
+find @dir glob: "*.log" depth: 1 |> filter modified < ago(@days * 1d) |> compress
+```
+
+Zamiana tekstu we wszystkich plikach Go projektu z zachowaniem zmiany tylko wtedy, gdy budowa się powiedzie:
+
+```nurt
+params {
+    project: path
+    old: text
+    new: text
+}
+search @old @project glob: "**/*.go" mode: literal
+|> replace @new
+|> verify (run ["go", "build", "./..."] cwd: @project |> assert exit_code: 0)
+```
+
+Lista największych plików drzewa katalogów; program wyłącznie odczytuje dane:
+
+```nurt
+params {
+    dir: path
+    min: size = 100mb
+    count: int = 20
+}
+find @dir glob: "**" type: file |> filter size > @min |> sort size order: desc |> first @count |> select path size modified
+```
+
+Spakowanie katalogu `src` projektu do archiwum tar Zstandard:
+
+```nurt
+params {
+    project: path
+    archive: path
+}
+find @project glob: "src/**" type: file |> archive.create @archive format: tar_zst base: @project
+```
 
 <CardGrid columns={2}>
   <Card title="Kosz i wycofywanie zmian" icon="undo-2" href="/pl/product/trash-and-undo/">

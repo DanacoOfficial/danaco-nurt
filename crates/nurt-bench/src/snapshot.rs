@@ -6,7 +6,7 @@
 // Responsibility:   File trees in the format `nurt-fs-snapshot/1`.
 // Dependencies:     base64, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File trees in the format `nurt-fs-snapshot/1`.
@@ -125,6 +125,7 @@ pub fn check_path(path: &str) -> std::result::Result<(), String> {
     }
 }
 
+/// Parses the octal mode from the text.
 fn parse_mode(text: &str) -> std::result::Result<u32, String> {
     let digits = text.strip_prefix('0').unwrap_or(text);
     let octal = digits.bytes().all(|byte| (b'0'..=b'7').contains(&byte));
@@ -251,6 +252,7 @@ impl Snapshot {
     }
 }
 
+/// Reports whether the path has children in the tree.
 fn has_children(tree: &Tree, path: &str) -> bool {
     let prefix = format!("{path}/");
     tree.range(prefix.clone()..)
@@ -258,6 +260,7 @@ fn has_children(tree: &Tree, path: &str) -> bool {
         .is_some_and(|(next, _)| next.starts_with(&prefix))
 }
 
+/// Creates a node of a directory.
 fn directory_node() -> Node {
     Node {
         kind: EntryKind::Dir,
@@ -416,11 +419,13 @@ pub fn capture(root: &Path) -> Result<Tree> {
     Ok(tree)
 }
 
+/// Creates a symbolic link to the target.
 #[cfg(unix)]
 fn create_symlink(target: &str, link: &Path) -> std::io::Result<()> {
     std::os::unix::fs::symlink(target, link)
 }
 
+/// Creates a symbolic link to the target, reporting an error when it is not permitted.
 #[cfg(windows)]
 fn create_symlink(target: &str, link: &Path) -> std::io::Result<()> {
     let resolved = link
@@ -433,23 +438,27 @@ fn create_symlink(target: &str, link: &Path) -> std::io::Result<()> {
     }
 }
 
+/// Sets the mode of the path.
 #[cfg(unix)]
 fn set_mode(path: &Path, mode: u32) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt as _;
     fs::set_permissions(path, fs::Permissions::from_mode(mode))
 }
 
+/// Ignores the mode, because the platform has no modes.
 #[cfg(not(unix))]
 fn set_mode(_path: &Path, _mode: u32) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Returns the mode of the file.
 #[cfg(unix)]
 fn mode_of(meta: &fs::Metadata) -> Option<u32> {
     use std::os::unix::fs::PermissionsExt as _;
     Some(meta.permissions().mode() & 0o7777)
 }
 
+/// Returns no mode, because the platform has no modes.
 #[cfg(not(unix))]
 fn mode_of(_meta: &fs::Metadata) -> Option<u32> {
     None
@@ -460,6 +469,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// Creates the sample snapshot document for the tests.
     fn sample() -> Value {
         json!({
             "format": "nurt-fs-snapshot/1",
@@ -473,6 +483,7 @@ mod tests {
         })
     }
 
+    /// Covers the case: decodes entries and adds parent directories.
     #[test]
     fn decodes_entries_and_adds_parent_directories() {
         let tree = Snapshot::from_value(&sample()).unwrap().to_tree().unwrap();
@@ -482,6 +493,7 @@ mod tests {
         assert_eq!(tree["latest"].target.as_deref(), Some("src"));
     }
 
+    /// Covers the case: rejects invalid paths.
     #[test]
     fn rejects_invalid_paths() {
         for path in ["", "/abs", "a/../b", "a//b", "a\\b", "./a"] {
@@ -490,6 +502,7 @@ mod tests {
         assert!(check_path("a/b.txt").is_ok());
     }
 
+    /// Covers the case: rejects file with two contents and directory with content.
     #[test]
     fn rejects_file_with_two_contents_and_directory_with_content() {
         let both = json!({"entries": [
@@ -502,6 +515,7 @@ mod tests {
         assert!(Snapshot::from_value(&link).unwrap().to_tree().is_err());
     }
 
+    /// Covers the case: rejects bad mode duplicates and foreign format.
     #[test]
     fn rejects_bad_mode_duplicates_and_foreign_format() {
         let mode = json!({"entries": [{"path": "a", "type": "dir", "mode": "755"}]});
@@ -514,6 +528,7 @@ mod tests {
         assert!(Snapshot::from_value(&foreign).is_err());
     }
 
+    /// Covers the case: capture returns the materialized tree.
     #[cfg(unix)]
     #[test]
     fn capture_returns_the_materialized_tree() {
@@ -531,6 +546,7 @@ mod tests {
         assert_eq!(captured["latest"].target.as_deref(), Some("src"));
     }
 
+    /// Covers the case: modes with signs or non octal digits are rejected.
     #[test]
     fn modes_with_signs_or_non_octal_digits_are_rejected() {
         for mode in ["0+64", "0-44", "0 64", "0789", "00 6"] {
@@ -545,6 +561,7 @@ mod tests {
         assert_eq!(tree["a"].mode, Some(0o1777));
     }
 
+    /// Covers the case: capture skips named pipes instead of blocking on them.
     #[cfg(unix)]
     #[test]
     fn capture_skips_named_pipes_instead_of_blocking_on_them() {
@@ -560,6 +577,7 @@ mod tests {
         assert_eq!(captured.keys().collect::<Vec<_>>(), ["a.txt"]);
     }
 
+    /// Covers the case: captured snapshot lists only leaves.
     #[test]
     fn captured_snapshot_lists_only_leaves() {
         let tree = Snapshot::from_value(&sample()).unwrap().to_tree().unwrap();
@@ -579,6 +597,7 @@ mod tests {
         assert_eq!(Snapshot::from_tree(&snapshot.to_tree().unwrap()), snapshot);
     }
 
+    /// Covers the case: resolves fixture with overlay.
     #[test]
     fn resolves_fixture_with_overlay() {
         let dir = tempfile::tempdir().unwrap();

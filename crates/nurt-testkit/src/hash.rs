@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-testkit::hash
-// Responsibility:   SHA-256 of content, as used by entity tags and journal records.
+// Responsibility:   SHA-256 of content, as used by entity tags and log records.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! SHA-256 of content, as used by entity tags and journal records.
+//! SHA-256 of content, as used by entity tags and log records.
 //!
 //! The virtual file system computes [`ContentHash`] values itself so that the
 //! crate needs no hashing dependency. The implementation follows FIPS 180-4
@@ -105,6 +105,7 @@ const INITIAL_STATE: [u32; 8] = [
 ///     "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
 /// );
 /// ```
+/// The example shows the use of `sha256`.
 #[must_use]
 pub fn sha256(bytes: &[u8]) -> ContentHash {
     let mut state = INITIAL_STATE;
@@ -140,6 +141,7 @@ pub fn sha256(bytes: &[u8]) -> ContentHash {
     ContentHash(digest)
 }
 
+/// Processes one block of the SHA-256 state.
 fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
     let mut schedule = [0_u32; 64];
     for (word, chunk) in schedule.iter_mut().zip(block.as_chunks::<4>().0) {
@@ -189,6 +191,7 @@ fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
 mod tests {
     use super::sha256;
 
+    /// Covers the case: standard vectors.
     #[test]
     fn standard_vectors() {
         let cases: [(&[u8], &str); 4] = [
@@ -214,6 +217,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: long input spans many blocks.
     #[test]
     fn long_input_spans_many_blocks() {
         let input = vec![b'a'; 1_000_000];

@@ -6,7 +6,7 @@
 // Responsibility:   Merging of ordered event streams.
 // Dependencies:     nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Merging of ordered event streams.
@@ -53,16 +53,19 @@ pub trait MergeItem {
 impl MergeItem for LogEvent {
     type Key = Cursor;
 
+    /// Compares the time of the heads.
     fn newer(&self, other: &Self) -> Ordering {
         self.time
             .cmp(&other.time)
             .then_with(|| self.cursor.cmp(&other.cursor))
     }
 
+    /// Returns the time of the item.
     fn time(&self) -> Instant {
         self.time
     }
 
+    /// Returns the cursor of the item.
     fn key(&self) -> Option<Cursor> {
         Some(self.cursor.clone())
     }
@@ -104,6 +107,7 @@ impl<'a, T> Source<'a, T> {
 }
 
 impl<T> fmt::Debug for Source<'_, T> {
+    /// Writes the debug form of the source.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Source")
             .field("bound", &self.bound)
@@ -173,6 +177,7 @@ impl<'a, T: MergeItem> Merge<'a, T> {
         self.pending.len()
     }
 
+    /// Opens the sources that are due.
     fn open_due(&mut self) -> Result<(), Error> {
         while let Some((_, source)) = self.pending.last() {
             let due = match (self.heads.first(), source.bound) {
@@ -201,6 +206,7 @@ impl<'a, T: MergeItem> Merge<'a, T> {
         Ok(())
     }
 
+    /// Reports whether the left head comes before the right one.
     fn first_before(&self, left: usize, right: usize) -> bool {
         match (self.heads.get(left), self.heads.get(right)) {
             (Some(left), Some(right)) => match left.item.newer(&right.item) {
@@ -212,6 +218,7 @@ impl<'a, T: MergeItem> Merge<'a, T> {
         }
     }
 
+    /// Adds the head to the heap.
     fn push(&mut self, head: Head<'a, T>) {
         self.heads.push(head);
         let mut index = self.heads.len() - 1;
@@ -225,6 +232,7 @@ impl<'a, T: MergeItem> Merge<'a, T> {
         }
     }
 
+    /// Removes and returns the first head.
     fn pop(&mut self) -> Option<Head<'a, T>> {
         if self.heads.is_empty() {
             return None;
@@ -250,6 +258,7 @@ impl<'a, T: MergeItem> Merge<'a, T> {
         Some(head)
     }
 
+    /// Returns the next item or a deferred error.
     fn next_item(&mut self) -> Option<Result<T, Error>> {
         if let Some(error) = self.deferred.take() {
             return Some(Err(error));
@@ -278,6 +287,7 @@ impl<'a, T: MergeItem> Merge<'a, T> {
 impl<T: MergeItem> Iterator for Merge<'_, T> {
     type Item = Result<T, Error>;
 
+    /// Returns the next merged item.
     fn next(&mut self) -> Option<Self::Item> {
         loop {
             let item = match self.next_item()? {
@@ -295,6 +305,7 @@ impl<T: MergeItem> Iterator for Merge<'_, T> {
 }
 
 impl<T: MergeItem> fmt::Debug for Merge<'_, T> {
+    /// Writes the debug form of the merge.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Merge")
             .field("open", &self.heads.len())

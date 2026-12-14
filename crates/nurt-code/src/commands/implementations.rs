@@ -6,7 +6,7 @@
 // Responsibility:   The `code.implementations` stage.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.implementations` stage.
@@ -56,6 +56,7 @@ impl CodeImplementations {
         Self { semantic }
     }
 
+    /// Builds the records of the implementations for the arguments.
     fn records(&self, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Record>> {
         let files = Files::new(ctx);
         let source = Source::from_args(args)?;
@@ -90,6 +91,7 @@ impl CodeImplementations {
 /// assert!(pattern.is_match("impl Repo for Sql"));
 /// assert!(!pattern.is_match("class Repository {"));
 /// ```
+/// The example shows the use of `derives_pattern`.
 #[must_use]
 pub fn derives_pattern(name: &str) -> Option<Regex> {
     let name = regex::escape(name);
@@ -99,6 +101,7 @@ pub fn derives_pattern(name: &str) -> Option<Regex> {
     .ok()
 }
 
+/// Returns the implementations found by the local analysis.
 fn local_implementations(ctx: &ExecCtx, files: &Files<'_>, target: &Target) -> Result<Vec<Record>> {
     let (Some(word), Some(code), Some(language)) =
         (target.word.as_deref(), ctx.code(), target.language.as_ref())
@@ -138,6 +141,7 @@ fn local_implementations(ctx: &ExecCtx, files: &Files<'_>, target: &Target) -> R
 }
 
 impl StageImpl for CodeImplementations {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -146,12 +150,14 @@ impl StageImpl for CodeImplementations {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CodeImplementations {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

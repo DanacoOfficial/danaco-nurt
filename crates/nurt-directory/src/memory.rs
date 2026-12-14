@@ -6,7 +6,7 @@
 // Responsibility:   In-memory directory for the tests of the planning of the directory commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! In-memory directory for the tests of the planning of the directory
@@ -36,18 +36,22 @@ pub(crate) struct MemoryDirectory {
     pub(crate) log: Vec<String>,
 }
 
+/// Reports whether the two distinguished names denote the same object.
 fn same_dn(left: &str, right: &str) -> bool {
     is_within(left, right) && is_within(right, left)
 }
 
+/// Reports whether the two values are equal, ignoring case.
 fn same_value(left: &[u8], right: &[u8]) -> bool {
     left.eq_ignore_ascii_case(right)
 }
 
+/// Parses the bytes as an integer.
 fn number(bytes: &[u8]) -> Option<i64> {
     std::str::from_utf8(bytes).ok()?.trim().parse().ok()
 }
 
+/// Compares the values numerically when both are numbers, otherwise as text.
 fn compare(left: &[u8], right: &[u8]) -> Ordering {
     match (number(left), number(right)) {
         (Some(a), Some(b)) => a.cmp(&b),
@@ -57,6 +61,7 @@ fn compare(left: &[u8], right: &[u8]) -> Ordering {
     }
 }
 
+/// Reports whether the value matches the segments of a substring filter.
 fn substring(value: &[u8], segments: &[Vec<u8>]) -> bool {
     let text = String::from_utf8_lossy(value).to_lowercase();
     let parts: Vec<String> = segments
@@ -104,10 +109,12 @@ impl MemoryDirectory {
         self.entries.iter().find(|entry| same_dn(&entry.dn, dn))
     }
 
+    /// Returns the position of the entry with the distinguished name.
     fn position(&self, dn: &str) -> Option<usize> {
         self.entries.iter().position(|entry| same_dn(&entry.dn, dn))
     }
 
+    /// Returns the groups that the object belongs to, optionally nested.
     fn groups_of(&self, dn: &str, recursive: bool) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         let mut queue = vec![dn.to_owned()];
@@ -129,6 +136,7 @@ impl MemoryDirectory {
         found
     }
 
+    /// Returns the values of the attribute of the entry, including computed ones.
     fn values_of(&self, entry: &Entry, attribute: &str) -> Vec<Vec<u8>> {
         match attribute.to_ascii_lowercase().as_str() {
             "distinguishedname" => vec![entry.dn.clone().into_bytes()],
@@ -169,6 +177,7 @@ impl MemoryDirectory {
         }
     }
 
+    /// Evaluates the filter node against the entry.
     fn evaluate(&self, entry: &Entry, node: &Node) -> bool {
         let any = |attribute: &str, test: &dyn Fn(&[u8]) -> bool| {
             self.values_of(entry, attribute)
@@ -222,6 +231,7 @@ impl MemoryDirectory {
         }
     }
 
+    /// Returns the entry reduced to the requested attributes.
     fn project(&self, entry: &Entry, attributes: &[String]) -> Entry {
         if attributes.is_empty() || attributes.iter().any(|name| name == "*") {
             return entry.clone();
@@ -236,16 +246,19 @@ impl MemoryDirectory {
         shown
     }
 
+    /// Creates the error of an object that does not exist.
     fn not_found(dn: &str) -> Error {
         Error::new(ErrorCode::NotFound, format!("no object `{dn}`")).with_found(dn)
     }
 }
 
 impl Directory for MemoryDirectory {
+    /// Returns the naming context of the directory.
     fn naming_context(&mut self) -> Result<String> {
         Ok(self.base.clone())
     }
 
+    /// Searches the directory with the request.
     fn search(&mut self, request: &SearchRequest) -> Result<Vec<Entry>> {
         if !request.base.is_empty() && self.position(&request.base).is_none() {
             return Err(Self::not_found(&request.base));
@@ -273,6 +286,7 @@ impl Directory for MemoryDirectory {
         Ok(found)
     }
 
+    /// Adds the object with the attributes.
     fn add(&mut self, dn: &str, attributes: &[(String, Vec<Vec<u8>>)]) -> Result<()> {
         if self.position(dn).is_some() {
             return Err(Error::new(ErrorCode::Exists, format!("`{dn}` exists")).with_found(dn));
@@ -290,6 +304,7 @@ impl Directory for MemoryDirectory {
         Ok(())
     }
 
+    /// Modifies the object with the changes.
     fn modify(&mut self, dn: &str, changes: &[Modification]) -> Result<()> {
         let Some(index) = self.position(dn) else {
             return Err(Self::not_found(dn));
@@ -358,6 +373,7 @@ impl Directory for MemoryDirectory {
         Ok(())
     }
 
+    /// Renames or moves the object.
     fn rename(&mut self, dn: &str, new_rdn: &str, new_parent: Option<&str>) -> Result<()> {
         let Some(index) = self.position(dn) else {
             return Err(Self::not_found(dn));
@@ -393,6 +409,7 @@ impl Directory for MemoryDirectory {
         Ok(())
     }
 
+    /// Deletes the object, with its subtree when requested.
     fn delete(&mut self, dn: &str, subtree: bool) -> Result<()> {
         if self.position(dn).is_none() {
             return Err(Self::not_found(dn));
@@ -423,6 +440,7 @@ impl Directory for MemoryDirectory {
 mod tests {
     use super::*;
 
+    /// Creates the directory used by the tests.
     fn directory() -> MemoryDirectory {
         let mut directory = MemoryDirectory::new("DC=corp,DC=example");
         directory.insert(
@@ -456,6 +474,7 @@ mod tests {
         directory
     }
 
+    /// Returns the distinguished names found by the filter.
     fn found(directory: &mut MemoryDirectory, filter: &str) -> Vec<String> {
         let request = SearchRequest::subtree("DC=corp,DC=example", filter, &["sAMAccountName"]);
         directory
@@ -466,6 +485,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: filters select by kind attribute flag and membership.
     #[test]
     fn filters_select_by_kind_attribute_flag_and_membership() {
         let mut dir = directory();
@@ -484,6 +504,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: nested membership follows groups of groups.
     #[test]
     fn nested_membership_follows_groups_of_groups() {
         let mut dir = directory();
@@ -501,6 +522,7 @@ mod tests {
         assert_eq!(nested.len(), 2);
     }
 
+    /// Covers the case: the server refuses what a real server refuses.
     #[test]
     fn the_server_refuses_what_a_real_server_refuses() {
         let mut dir = directory();
@@ -520,6 +542,7 @@ mod tests {
         assert!(dir.get("CN=Alice,OU=Staff,DC=corp,DC=example").is_none());
     }
 
+    /// Covers the case: a rename moves the subtree and the membership links.
     #[test]
     fn a_rename_moves_the_subtree_and_the_membership_links() {
         let mut dir = directory();
@@ -533,6 +556,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: modifications apply all or none.
     #[test]
     fn modifications_apply_all_or_none() {
         let mut dir = directory();

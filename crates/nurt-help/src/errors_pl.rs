@@ -6,7 +6,7 @@
 // Responsibility:   Polish meanings and fixes of the error codes.
 // Dependencies:     nurt_contracts, errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Polish meanings and fixes of the error codes, in the order of the codes,
@@ -341,8 +341,8 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
     ),
     note(
         ErrorCode::ApprovalRequired,
-        "zmiana sięga scope.approve_targets albo scope.approve_bytes w całym programie, a wywołanie jej nie zatwierdza; zwrócono plan i nic nie zmieniono",
-        "przeczytaj liczby, a potem powtórz ten sam program z opcją wywołania approve: true (wiersz poleceń: --approve)",
+        "polecenie krytyczne albo uruchomienie z podniesionymi uprawnieniami nie jest zatwierdzone przez wywołanie; zwrócono plan i nic nie zmieniono",
+        "przeczytaj powód, a potem powtórz ten sam program z opcją wywołania approve: true (wiersz poleceń: --approve)",
     ),
     note(
         ErrorCode::StageFailed,
@@ -360,27 +360,27 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
         "postępuj zgodnie z instrukcjami w błędzie",
     ),
     note(
-        ErrorCode::JournalNoop,
+        ErrorCode::LogNoop,
         "w logu nie ma takiej operacji albo nie ma czego cofnąć lub ponowić",
         "sprawdź identyfikator poleceniem history",
     ),
     note(
-        ErrorCode::JournalExpired,
+        ErrorCode::TrashExpired,
         "wpis kosza wygasł; nic się nie zmieniło",
         "odtwórz treść z innego źródła",
     ),
     note(
-        ErrorCode::JournalConflict,
+        ErrorCode::LogConflict,
         "bieżący stan różni się od stanu po operacji; nic się nie zmieniło",
         "wybierz wartość on_conflict spośród wypisanych możliwości",
     ),
     note(
-        ErrorCode::JournalPartial,
+        ErrorCode::LogPartial,
         "wpis jest częściowy: część pozycji została zwolniona",
         "cofnij wybrane pliki przez paths: albo podaj on_conflict: partial",
     ),
     note(
-        ErrorCode::JournalCorrupt,
+        ErrorCode::TrashCorrupt,
         "wpis kosza nie przeszedł kontroli integralności",
         "zachowaj dane i zgłoś ten wpis",
     ),

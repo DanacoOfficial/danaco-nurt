@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('v8') binding: heap statistics buffers, version tag and the profiling stubs.
 // Dependencies:     nurt_js, crate::bindings::process_methods, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `v8` binding.
@@ -195,6 +195,7 @@ fn write_element(scope: &mut dyn Scope, array: Value, index: usize, value: f64) 
     });
 }
 
+/// Updates the heap statistics in the shared buffer.
 fn update_heap_statistics(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let heap = heap_bytes(scope);
     if let Some(handle) = stats_handle(scope)
@@ -208,30 +209,36 @@ fn update_heap_statistics(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResu
     Ok(scope.undefined())
 }
 
+/// Updates the heap space statistics in the shared buffer.
 fn update_heap_space_statistics(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     // No heap spaces are reported, so there is nothing to fill.
     Ok(scope.undefined())
 }
 
+/// Updates the heap code statistics in the shared buffer.
 fn update_heap_code_statistics(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     // Every code figure is zero.
     Ok(scope.undefined())
 }
 
+/// Accepts the call and returns undefined without any effect.
 fn ignore(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Returns whether the string given as the first argument is stored in one byte per character.
 fn is_string_one_byte(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let value = call.arg(scope, 0);
     let fits = scope.as_latin1(value).is_some();
     Ok(scope.boolean(fits))
 }
 
+/// Returns the statistics of the native heap.
 fn get_cpp_heap_statistics(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     scope.new_object()
 }
 
+/// Reports that profiling is unavailable.
 fn profiling_unavailable(_scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Err(errors::feature_unavailable_on_platform("v8 profiling"))
 }

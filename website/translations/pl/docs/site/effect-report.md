@@ -10,7 +10,7 @@ order: 6
 <!-- Responsibility:   Documents Effect report. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Raport skutków {#effect-report}
 
@@ -47,9 +47,9 @@ Operacja z 200 lub większą liczbą celów jest operacją masową. Opis pokazuj
 
 ## Duże zmiany wymagają zatwierdzenia {#large-changes-need-approval}
 
-Program, który tylko czyta, zwraca swój wynik. Zmiana, która pozostaje poniżej progów, jest stosowana i zgłaszana. Zmiany, które razem osiągają `scope.approve_targets` celów (domyślnie 5000) lub `scope.approve_bytes` bajtów (domyślnie `10gib`) w jednym programie lub skrypcie, nie są stosowane: skutek, który doprowadza sumę do progu, zostaje zatrzymany, a raport ma stan `planned`, wymienia zaplanowane zmiany tego skutku tak jak podgląd i zawiera błąd `E_APPROVAL_REQUIRED` z problemem `approval_required`. Ten skutek niczego nie zmienia, a kosz nie otrzymuje dla niego wpisu. Aby go zastosować, powtórz ten sam program z opcją wywołania `approve: true` (wiersz poleceń `--approve`); `erase` nie podlega tej kontroli i prosi o własne potwierdzenie błędem `E_CONFIRM`.
+Program, który tylko czyta, zwraca swój wynik. Zmiana, która pozostaje poniżej progów, jest stosowana i zgłaszana. Zmiany, które razem osiągają `scope.approve_targets` celów (domyślnie 5000) lub `scope.approve_bytes` bajtów (domyślnie `10gib`) w jednym programie lub skrypcie, również są stosowane; raport skutku, który doprowadza sumę do progu, otrzymuje wpis `target_count_high` z liczbą celów i opisem podającym sumę i próg. `erase` nie jest liczone i podaje, co usunęło trwale.
 
-Rozmiar nie jest jedyną przyczyną zatwierdzenia. Nurt utrzymuje strefę wolną: projekt (`base` wywołania, katalog pliku `.nurt.toml`, `scope.project_roots` użytkownika), katalogi z `scope.free_dirs` i katalog tymczasowy hosta. Wewnątrz niej program działa bez zatwierdzenia poniżej progów. Zapis, usunięcie lub przeniesienie poza nią (katalog systemowy, katalog domowy poza projektem, inny wolumin), polecenie, któremu katalog przypisuje skutek zewnętrzny lub nieodwracalny (`git.push`, `trash.purge`, `package.install`), oraz operacja z `privilege: elevated` wymagają zatwierdzenia niezależnie od rozmiaru. Wymaga go także połączenie `http.request` lub `http.download` z adresem lokalnym (pętla zwrotna, prywatny, link-local lub unikalny lokalny), oceniane po adresie, z którym klient się łączy, po rozwiązaniu nazwy i przy każdym przekierowaniu (przyczyna `local address`). Błąd `E_APPROVAL_REQUIRED` podaje strefę i przyczynę w jednym wierszu, na przykład `needs approval (zone: approval): external effect; irreversible effect`, a jego `fix` powtarza ten sam program. `scope.zones = false` pozostawia tylko progi; plik projektu nie może zmienić `scope.zones` ani `scope.free_dirs`.
+Rozmiar nigdy nie jest przyczyną zatwierdzenia. Miejsce zmiany nie ma znaczenia: zapis, usunięcie lub przeniesienie poza projektem, w katalogu domowym albo w katalogu systemowym działa bez zatwierdzenia, jest zapisane w logu i cofane przez `undo`. Polecenie krytyczne (`git.push` z `force` albo `delete`, `disks.format`, `disks.partition`, `directory.remove`, `power.shutdown`), oraz operacja z `privilege: elevated` wymagają zatwierdzenia niezależnie od rozmiaru; nic poza nimi go nie wymaga. Błąd `E_APPROVAL_REQUIRED` podaje strefę i przyczynę w jednym wierszu, na przykład `` needs approval (zone: approval): critical command `git.push`; the change cannot be undone ``, a jego `fix` powtarza ten sam program. Inne polecenie ze skutkiem zewnętrznym lub nieodwracalnym (`git.push` bez `force`, `trash.purge`, `package.install`) działa bez zatwierdzenia, a jego raport oznacza to, czego nie można cofnąć. `scope.zones = false` wyłącza zatwierdzanie; plik projektu nie może zmienić `scope.zones`.
 
 Błąd mówi, jak powtórzyć program z zatwierdzeniem: ustaw dla wywołania zmienną środowiskową `NURT_APPROVE` na `1`. `0` dla któregokolwiek progu wyłącza tę kontrolę, a progi nie są kluczami pliku projektu, więc projekt nie może ich obniżyć. Wywołanie z `preview: true` nigdy nie jest zatrzymywane.
 
@@ -67,7 +67,7 @@ Niektóre ścieżki nigdy nie są usuwane, przenoszone ani nadpisywane w całoś
 | `root` | Korzeń systemu plików: `/` oraz korzeń każdego dysku w Windows. |
 | `home` | Katalog domowy konta i każdy jego katalog nadrzędny; katalog domowy każdego konta (`/root`, `/home/NAME`, `/Users/NAME`, `C:\Users\NAME`). |
 | `system_path` | Katalog systemowy oraz, dla katalogów, które zawierają tylko inne katalogi, jego bezpośrednie dzieci. Unix: `/bin /boot /dev /etc /lib /lib32 /lib64 /libx32 /opt /proc /run /sbin /srv /sys /usr /var /home /mnt /media /snap`. macOS dodaje `/System /Library /Applications /Users /private /Volumes`. Windows: `C:\Windows`, `C:\Program Files`, `C:\Program Files (x86)`, `C:\ProgramData`, `C:\Users`. |
-| `journal` | Katalog stanu produktu i każdy jego katalog nadrzędny, to, co w nim leży, oraz katalog o nazwie `.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash` lub `.nurt-rescue`. |
+| `log` | Katalog stanu produktu i każdy jego katalog nadrzędny, to, co w nim leży, oraz katalog o nazwie `.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash` lub `.nurt-rescue`. |
 | `mount_point` | Korzeń punktu montowania. |
 
 Ochrona obejmuje sam katalog, nie pliki w nim: plik taki jak `/etc/hosts` podlega zwykłym regułom zatwierdzenia opisanym wyżej. `erase`, którego nie można cofnąć, odmawia też wszystkiego, co leży w katalogu systemowym.

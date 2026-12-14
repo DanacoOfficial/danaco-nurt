@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `group` command: group records by a field or expression and count each group. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # group
@@ -34,6 +34,14 @@ Groups are ordered by their key, so the output does not depend on the order
 of the input; the output declares this order. `group` reads the whole input;
 the number of groups, and with `keep_items` the number of held records, is
 bounded by the record limit of the request. An empty input gives no groups.
+
+`by: directory` groups records that have a `path` by the directory of the path, also
+records that have no field `directory` of their own, such as the matches of `search`.
+The derived field is read by every stage that reads a field (`filter`, `sort`, `select`).
+
+The first line of a result that holds all its groups ends with a conclusion in one
+sentence: `3 groups hold 12 records; the largest is src (7)`. A result cut by `limit` has
+none.
 
 ## Parameters
 

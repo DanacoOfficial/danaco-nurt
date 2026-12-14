@@ -6,7 +6,7 @@
 // Responsibility:   Node-API functions of node_api.h that involve the event loop: asynchronous work, threadsafe functions, async contexts, cleanup hooks, versions and the libuv loop.
 // Dependencies:     std, nurt_js, nurt_node_bindings, crate::env, crate::types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The functions of Node-API that involve the event loop.
@@ -207,6 +207,7 @@ unsafe impl<T> Send for LoopOnly<T> {}
 unsafe impl<T> Sync for LoopOnly<T> {}
 
 impl Tsfn {
+    /// Locks the queue of the function and recovers it when another thread panicked while holding the lock.
     fn lock(&self) -> MutexGuard<'_, TsfnQueue> {
         self.queue
             .lock()
@@ -268,6 +269,7 @@ impl Tsfn {
         Ok(())
     }
 
+    /// Calls the add-on callback for one queued item, or the JavaScript function when the add-on gave no callback, and returns the pending exception.
     fn call_one(&self, scope: &mut dyn Scope, data: usize) -> JsResult<()> {
         let (env_address, function, call_js) = {
             let side = self.loop_side.0.borrow();
@@ -301,6 +303,7 @@ impl Tsfn {
         }
     }
 
+    /// Finalizes the function when all threads released it or it was aborted and the queue is empty.
     fn finalize_if_done(self: &Arc<Tsfn>, scope: &mut dyn Scope) {
         {
             let mut queue = self.lock();
@@ -484,6 +487,7 @@ pub extern "C" fn napi_release_threadsafe_function(
     status::OK
 }
 
+/// Runs `body` on the loop side of the thread-safe function, failing with `invalid argument` for an unknown handle.
 fn with_loop_side(
     env: napi_env,
     function: napi_threadsafe_function,

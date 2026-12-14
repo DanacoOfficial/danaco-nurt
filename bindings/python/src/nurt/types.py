@@ -6,7 +6,7 @@
 # Responsibility:   Script types.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-05
+# Version:          0.1.10, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Types of the JSON formats ``nurt-request/1``, ``nurt-response/1`` and ``nurt-report/1``.
@@ -450,6 +450,7 @@ NotableCode = Literal[
     "low_space",
     "native_fallback",
     "deprecated_shell",
+    "session_conclusion",
 ]
 
 
@@ -855,6 +856,7 @@ _RequestOptionsOptional = TypedDict(
         "trace": bool,
         "privilege": Literal["account", "elevated", "auto"],
         "as_user": str,
+        "answer": bool,
     },
     total=False,
 )
@@ -950,6 +952,7 @@ REQUEST_OPTIONS: Tuple[str, ...] = (
     "trace",
     "privilege",
     "as_user",
+    "answer",
 )
 """Names of the options of ``nurt-request/1``."""
 

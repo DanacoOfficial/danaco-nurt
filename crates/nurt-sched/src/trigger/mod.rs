@@ -6,7 +6,7 @@
 // Responsibility:   Triggers of schedules: cron expressions, intervals and single times.
 // Dependencies:     jiff, nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Triggers of schedules: cron expressions, intervals and single times.
@@ -264,6 +264,7 @@ impl Trigger {
     }
 }
 
+/// Returns the later of the two instants.
 fn later(a: Instant, b: Instant) -> Instant {
     if a.as_unix_nanos() >= b.as_unix_nanos() {
         a
@@ -282,6 +283,8 @@ fn later(a: Instant, b: Instant) -> Instant {
 /// assert_eq!(format_duration(Duration::from_secs(5400)), "1h30m");
 /// assert_eq!(format_duration(Duration::from_millis(250)), "250ms");
 /// ```
+///
+/// A duration of less than one second is written in milliseconds.
 #[must_use]
 pub fn format_duration(duration: Duration) -> String {
     let mut seconds = duration.as_secs();
@@ -300,6 +303,7 @@ pub fn format_duration(duration: Duration) -> String {
     text
 }
 
+/// Parses the text of a duration into units.
 fn parse_duration(text: &str) -> Option<Duration> {
     let mut total = Duration::ZERO;
     let mut rest = text;

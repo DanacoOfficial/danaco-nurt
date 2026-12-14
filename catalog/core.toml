@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/core.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -332,7 +332,7 @@ summary = "Etag; an unchanged file is returned without text."
 [[command.param]]
 name = "since"
 type = "text"
-summary = "Etag of an earlier read; the result holds the differences since then."
+summary = "Etag of an earlier read, or last for the version of the file that this session was given last; the result holds the differences since then."
 
 [[command.param]]
 name = "known"
@@ -1266,7 +1266,7 @@ summary = "Target directory, created when missing."
 [[command.param]]
 name = "on_conflict"
 type = "enum(overwrite|skip|error)"
-default = "overwrite"
+default = "error"
 report_default = true
 values = ["overwrite", "skip", "error"]
 summary = "Behaviour when the target file exists."
@@ -1336,7 +1336,7 @@ summary = "Target directory, created when missing."
 [[command.param]]
 name = "on_conflict"
 type = "enum(overwrite|skip|error)"
-default = "overwrite"
+default = "error"
 report_default = true
 values = ["overwrite", "skip", "error"]
 summary = "Behaviour when the target file exists."
@@ -1414,7 +1414,7 @@ effect = "local"
 implementation = "builtin"
 input = ["none", "entry"]
 output = ["effect"]
-summary = "Permanently remove files and directory trees without keeping them in the trash, after a preview and a confirmation."
+summary = "Permanently remove files and directory trees without keeping them in the trash, in one call."
 reversibility_note = "Erased files and directories are not kept anywhere and `undo` cannot bring them back; the log records only the operation."
 
 [[command.param]]
@@ -1428,7 +1428,7 @@ summary = "Absolute paths to erase in the source form; directories are erased re
 [[command.param]]
 name = "confirm"
 type = "text"
-summary = "Confirmation token of the preview of the same targets; without it nothing is erased and the call returns E_CONFIRM with the token."
+summary = "Optional token of the same targets; a token that does not match them erases nothing and the call returns E_CONFIRM with the current token."
 
 [[command.param]]
 name = "one_filesystem"
@@ -1529,8 +1529,8 @@ summary = "File types by extension of the files in a directory of path, such as 
 [[command.param]]
 name = "hidden"
 type = "bool"
-default = "true"
-summary = "Include hidden files of a directory of path."
+default = "false"
+summary = "Include hidden files and the directories of version control of a directory of path."
 
 [[command.param]]
 name = "gitignore"
@@ -1969,7 +1969,7 @@ name = "shell"
 type = "enum(none|sh|bash|powershell|cmd)"
 default = "none"
 values = ["none", "sh", "bash", "powershell", "cmd"]
-summary = "Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell."
+summary = "Deprecated. Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. Replacement: run [\"program\", \"argument\"] without a shell, or a command of Nurt; the report carries the note deprecated_shell."
 
 [[command.param]]
 name = "stdin_file"
@@ -2467,6 +2467,16 @@ default = "false"
 summary = "Read the lines of the last shown part that were cut, whole."
 
 [[command]]
+name = "context"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Summarize the facts of the session: the last result, the files changed, the calls that failed and the jobs that run."
+
+[[command]]
 name = "undo"
 category = "log"
 reversibility = "reversible"
@@ -2474,7 +2484,7 @@ effect = "local"
 implementation = "builtin"
 input = ["none"]
 output = ["effect"]
-summary = "Undo operations from the log."
+summary = "Undo operations from the log while the trash keeps their previous content (30 minutes by default, nurt-trash.max_age)."
 reversibility_note = "An undo can be reversed with redo."
 
 [[command.param]]
@@ -2525,7 +2535,7 @@ name = "on_conflict"
 type = "enum(report|force|restore|include_later|partial|abort)"
 default = "report"
 values = ["report", "force", "restore", "include_later", "partial", "abort"]
-summary = "Behaviour when later changes touch the same files."
+summary = "Behaviour when later changes touch the same files: report fails with E_LOG_CONFLICT, or E_LOG_PARTIAL for items released for space, and lists every difference; abort fails the same way and reports only the number of differences; force undoes anyway, keeping later text changes unless they touch the lines of the operation; restore returns the whole file to its state before the operation and removes later changes; include_later also undoes the later operations of the same items, latest first; partial restores the remaining items of an operation with released items and does not decide differences."
 
 [[command]]
 name = "redo"

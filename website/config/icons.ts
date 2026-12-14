@@ -6,7 +6,7 @@
 // Responsibility:   List of the icons used by the site, taken from the Lucide set (ISC license) by scripts/build-icons.mjs.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 export const iconSet = 'lucide';

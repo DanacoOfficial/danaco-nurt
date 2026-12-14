@@ -6,7 +6,7 @@
 // Responsibility:   Runner of scenarios: preparation, the two sides, comparison, undo and the summary of a run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runner of scenarios: preparation, the two sides, comparison, undo and the
@@ -14,8 +14,8 @@
 //!
 //! A case directory holds `base` (the prepared repository with its
 //! siblings), the copies `a` (the `git` side) and `b` (the Nurt side),
-//! `home` (the empty global configuration of both sides) and `journal` (the
-//! previous content kept by the journal). The placeholder `$SERVER` in setup
+//! `home` (the empty global configuration of both sides) and `log` (the
+//! previous content kept by the log). The placeholder `$SERVER` in setup
 //! steps, `git` arguments and Nurt parameters is the address of the case
 //! directory of the side through the transport of the scenario: a
 //! `file://` address, `http://127.0.0.1:<port>/<side>` for the HTTP test
@@ -38,7 +38,7 @@ use crate::corpus::{self, Corpus, REPO_DIR};
 use crate::error::{DifftestError, Result, io_error, scenario_error};
 use crate::fsutil::{self, Entry};
 use crate::git::{GLOBAL_CONFIG, GitEnv, GitProgram, expect_exit, join_args};
-use crate::journal::{self, RecordingJournal, UndoResult};
+use crate::log::{self, RecordingLog, UndoResult};
 use crate::normalize::{Normalizer, RepoState, SERVER_PLACEHOLDER};
 use crate::process::ScenarioProcessHost;
 use crate::scenario::{
@@ -130,6 +130,7 @@ struct CaseDirs {
 }
 
 impl CaseDirs {
+    /// Creates the directories of the run.
     fn create(root: &Path) -> Result<Self> {
         let dirs = Self {
             root: root.to_path_buf(),
@@ -137,7 +138,7 @@ impl CaseDirs {
             base: root.join("base"),
             a: root.join("a"),
             b: root.join("b"),
-            store: root.join("journal"),
+            store: root.join("log"),
         };
         for dir in [&dirs.home, &dirs.base, &dirs.store] {
             std::fs::create_dir_all(dir).map_err(io_error("create directory", dir))?;
@@ -189,6 +190,7 @@ fn with_address(args: &[String], address: &str) -> Vec<String> {
 
 /// `table` with `$SERVER` replaced by `address` in every text value.
 fn params_with_address(table: &toml::Table, address: &str) -> toml::Table {
+    /// Returns the value at the address.
     fn value(item: &toml::Value, address: &str) -> toml::Value {
         match item {
             toml::Value::String(text) => {
@@ -247,6 +249,7 @@ struct Findings {
 }
 
 impl Findings {
+    /// Records a failure.
     fn fail(&mut self, message: impl Into<String>) {
         self.failures.push(message.into());
     }
@@ -260,6 +263,7 @@ enum TestServer {
 }
 
 impl TestServer {
+    /// Returns the base URL of the fixture.
     fn base_url(&self) -> String {
         match self {
             Self::Http(server) => server.base_url(),
@@ -378,6 +382,7 @@ impl Runner {
         }
     }
 
+    /// Returns the reason to skip the scenario, if any.
     fn skip_reason(&self, scenario: &Scenario) -> Option<String> {
         let platform = Platform::current();
         if !scenario.runs_on(platform) {
@@ -436,7 +441,7 @@ impl Runner {
             }
             return Ok(true);
         };
-        let journal = RecordingJournal::new(dirs.store.clone());
+        let log = RecordingLog::new(dirs.store.clone());
         let address_b = prepared.addresses.side(&dirs.b);
         let result = self.run_nurt_side(
             scenario,
@@ -444,7 +449,7 @@ impl Runner {
             &dirs,
             env,
             &address_b,
-            &journal,
+            &log,
             findings,
         )?;
         check_output(scenario, git_output.as_deref(), &result, &dirs.b, findings);
@@ -482,7 +487,7 @@ impl Runner {
         if result.code.is_some() && result.committed.is_none() {
             check_initial("the refused operation changed the repository", findings)?;
         } else if scenario.compare.undo && result.committed.is_some() {
-            match journal.undo_last() {
+            match log.undo_last() {
                 Ok(UndoResult::Undone(_)) => {
                     check_initial("undo did not restore the initial state", findings)?
                 }
@@ -578,6 +583,7 @@ impl Runner {
         Ok(Some(spec.git_lines(&output.stdout, side)))
     }
 
+    /// Runs the scenario against git.
     fn run_git_side(
         &self,
         scenario: &Scenario,
@@ -604,6 +610,11 @@ impl Runner {
         Ok(())
     }
 
+    /// Runs the scenario on the side of Nurt: binds the command, executes the stage in a fixed context against the recording log, and reports writes outside the transaction, protocol violations and mismatches with the expectation of the scenario.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the command cannot be bound, has parameters missing from the catalog, is unknown to the catalog or when the directory snapshot fails.
     #[allow(clippy::too_many_arguments)] // The case parts are borrowed separately from the runner state.
     fn run_nurt_side(
         &self,
@@ -612,7 +623,7 @@ impl Runner {
         dirs: &CaseDirs,
         env: &GitEnv,
         address: &str,
-        journal: &RecordingJournal,
+        log: &RecordingLog,
         findings: &mut Findings,
     ) -> Result<StageResult> {
         let repo = dirs.b.join(REPO_DIR);
@@ -642,11 +653,11 @@ impl Runner {
         let ctx = ExecCtx::builder(Arc::new(FixedClock::new(scenario.clock)), Arc::new(host))
             .services(Arc::new(services))
             .build();
-        let before = journal::snapshot(&dirs.b)?;
-        let result = run_stage(stage, spec, &binding.args, &ctx, journal);
-        let after = journal::snapshot(&dirs.b)?;
+        let before = log::snapshot(&dirs.b)?;
+        let result = run_stage(stage, spec, &binding.args, &ctx, log);
+        let after = log::snapshot(&dirs.b)?;
         let served = (scenario.transport != Transport::File).then(|| dirs.b.join(SERVED_DIR));
-        let undeclared = journal::undeclared_changes(&before, &after, &journal.declared());
+        let undeclared = log::undeclared_changes(&before, &after, &log.declared());
         for path in undeclared
             .into_iter()
             .filter(|path| served.as_ref().is_none_or(|dir| !path.starts_with(dir)))
@@ -656,8 +667,8 @@ impl Runner {
                 fsutil::relative_key(&dirs.b, &path)
             ));
         }
-        for violation in journal.violations() {
-            findings.fail(format!("journal protocol violation: {violation}"));
+        for violation in log.violations() {
+            findings.fail(format!("log protocol violation: {violation}"));
         }
         check_expectation(scenario.nurt.expect, &result, findings);
         check_records(&scenario.nurt, &result, &dirs.b, findings);
@@ -698,6 +709,7 @@ fn check_output(
     }
 }
 
+/// Checks the consistency state of the repository.
 fn check_fsck(state: &RepoState, fsck: &StateSelector, side: &str, findings: &mut Findings) {
     let selectors = std::iter::once(fsck).chain(
         state
@@ -723,6 +735,7 @@ fn check_fsck(state: &RepoState, fsck: &StateSelector, side: &str, findings: &mu
     }
 }
 
+/// Checks the expectation against the result.
 fn check_expectation(expect: Expectation, result: &StageResult, findings: &mut Findings) {
     let actual = match result.code {
         None => Expectation::Ok,
@@ -820,6 +833,7 @@ impl Summary<'_> {
 }
 
 impl fmt::Display for Summary<'_> {
+    /// Writes the invalid messages.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for message in self.invalid {
             writeln!(f, "invalid scenario {message}")?;
@@ -856,6 +870,7 @@ mod tests {
     use nurt_contracts::error::ErrorCode;
     use nurt_contracts::value::{Record, RecordKind, Value};
 
+    /// Creates an outcome for the tests.
     fn outcome(id: &str, status: Status) -> Outcome {
         Outcome {
             id: id.into(),
@@ -864,6 +879,7 @@ mod tests {
         }
     }
 
+    /// Creates a result for the tests.
     fn result(code: Option<ErrorCode>, records: Vec<Record>) -> StageResult {
         StageResult {
             code,
@@ -875,6 +891,7 @@ mod tests {
         }
     }
 
+    /// Creates a scenario with the extra text for the tests.
     fn scenario(extra: &str) -> Scenario {
         let text = format!(
             "id = \"x/y\"\ndescription = \"d.\"\ncorpus = \"empty\"\n[git]\nargs = [\"status\"]\n[nurt]\ncommand = \"git.review\"\n{extra}"
@@ -882,6 +899,7 @@ mod tests {
         Scenario::parse(&text, Path::new("x/y.toml"), "x/y").unwrap()
     }
 
+    /// Covers the case: summary counts statuses and lists failures.
     #[test]
     fn summary_counts_statuses_and_lists_failures() {
         let outcomes = [
@@ -907,6 +925,7 @@ mod tests {
         assert!(passing.success());
     }
 
+    /// Creates a consistency state for the tests.
     fn fsck_state(selector: &StateSelector, pairs: &[(&str, &str)]) -> RepoState {
         let mut state = RepoState::default();
         state.insert(
@@ -919,6 +938,7 @@ mod tests {
         state
     }
 
+    /// Covers the case: fsck must report ok for every fsck section.
     #[test]
     fn fsck_must_report_ok_for_every_fsck_section() {
         let main = StateSelector::main(Section::Fsck);
@@ -950,6 +970,7 @@ mod tests {
         assert!(findings.failures[0].contains("fsck@../upstream"));
     }
 
+    /// Covers the case: fsck of a missing repository is a failure.
     #[test]
     fn fsck_of_a_missing_repository_is_a_failure() {
         let main = StateSelector::main(Section::Fsck);
@@ -965,6 +986,7 @@ mod tests {
         assert!(findings.failures[0].contains("did not run on the nurt side"));
     }
 
+    /// Covers the case: expectation mismatch is a failure.
     #[test]
     fn expectation_mismatch_is_a_failure() {
         let mut findings = Findings::default();
@@ -977,6 +999,7 @@ mod tests {
         assert!(findings.failures[0].contains("E_GIT_DIRTY"));
     }
 
+    /// Covers the case: each record pattern needs its own record.
     #[test]
     fn each_record_pattern_needs_its_own_record() {
         let scenario = scenario(
@@ -1003,6 +1026,7 @@ mod tests {
         assert!(findings.failures[1].contains("no record matching finding"));
     }
 
+    /// Covers the case: replaces the server placeholder.
     #[test]
     fn replaces_the_server_placeholder() {
         let args = vec!["fetch".to_owned(), "$SERVER/up.git".to_owned()];
@@ -1018,6 +1042,7 @@ mod tests {
         assert_eq!(replaced["n"].as_integer(), Some(1));
     }
 
+    /// Covers the case: addresses name the side directory.
     #[test]
     fn addresses_name_the_side_directory() {
         let http = Addresses {
@@ -1029,6 +1054,7 @@ mod tests {
         assert_eq!(file_url(Path::new("C:\\w\\b")), "file:///C:/w/b");
     }
 
+    /// Covers the case: moves addresses in configuration files only.
     #[test]
     fn moves_addresses_in_configuration_files_only() {
         let dir = tempfile::tempdir().unwrap();
@@ -1058,6 +1084,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: moves the location of linked working trees.
     #[test]
     fn moves_the_location_of_linked_working_trees() {
         let dir = tempfile::tempdir().unwrap();
@@ -1088,6 +1115,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: validation rejects unknown corpus repositories.
     #[test]
     fn validation_rejects_unknown_corpus_repositories() {
         let text = "id = \"x/y\"\ndescription = \"d.\"\ncorpus = \"nowhere\"\n[git]\nargs = [\"status\"]\n[nurt]\ncommand = \"git.status\"\n";

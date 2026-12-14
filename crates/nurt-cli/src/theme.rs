@@ -6,7 +6,7 @@
 // Responsibility:   Colours of the identity in the terminal.
 // Dependencies:     reedline
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Colours of the identity in the terminal.
@@ -86,6 +86,7 @@ impl Theme {
         self.escape(GOLD, GOLD_INDEX)
     }
 
+    /// Returns the color for the true color value or the indexed value.
     fn colour(self, rgb: (u8, u8, u8), index: u8) -> Color {
         if self.truecolor {
             Color::Rgb(rgb.0, rgb.1, rgb.2)
@@ -94,6 +95,7 @@ impl Theme {
         }
     }
 
+    /// Returns the escape sequence for the true color value or the indexed value.
     fn escape(self, rgb: (u8, u8, u8), index: u8) -> String {
         if self.truecolor {
             format!("\x1b[38;2;{};{};{}m", rgb.0, rgb.1, rgb.2)
@@ -134,6 +136,7 @@ mod tests {
         (level(cube / 36), level(cube / 6 % 6), level(cube % 6))
     }
 
+    /// Covers the case: palette indexes are the nearest entries to the brand colours.
     #[test]
     fn palette_indexes_are_the_nearest_entries_to_the_brand_colours() {
         for (rgb, index) in [
@@ -151,6 +154,7 @@ mod tests {
         }
     }
 
+    /// Builds an environment lookup from the pairs.
     fn environment<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
         move |name| {
             pairs
@@ -160,6 +164,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: truecolor is reported by colorterm by windows terminal and by known programs.
     #[test]
     fn truecolor_is_reported_by_colorterm_by_windows_terminal_and_by_known_programs() {
         assert!(reports_truecolor(&environment(&[(
@@ -179,6 +184,7 @@ mod tests {
         assert!(!reports_truecolor(&environment(&[])));
     }
 
+    /// Covers the case: theme of an environment follows the variables.
     #[test]
     fn theme_of_an_environment_follows_the_variables() {
         let truecolor =
@@ -192,6 +198,7 @@ mod tests {
         assert_eq!(unknown, Theme::new(cfg!(windows)));
     }
 
+    /// Covers the case: colorterm is compared without regard to case and exactly.
     #[test]
     fn colorterm_is_compared_without_regard_to_case_and_exactly() {
         let with = |value: &str| {
@@ -204,6 +211,7 @@ mod tests {
         assert!(!reports_truecolor(&with("")));
     }
 
+    /// Covers the case: every known program reports truecolor.
     #[test]
     fn every_known_program_reports_truecolor() {
         for program in TRUECOLOR_PROGRAMS {
@@ -218,6 +226,7 @@ mod tests {
         )])));
     }
 
+    /// Covers the case: silver and cyan have exact and palette forms.
     #[test]
     fn silver_and_cyan_have_exact_and_palette_forms() {
         assert_eq!(Theme::new(true).cyan(), Color::Rgb(0x4F, 0xD1, 0xF5));
@@ -225,6 +234,7 @@ mod tests {
         assert_eq!(Theme::new(false).silver_escape(), "\x1b[38;5;254m");
     }
 
+    /// Covers the case: truecolor theme uses the exact colours of the mark.
     #[test]
     fn truecolor_theme_uses_the_exact_colours_of_the_mark() {
         let theme = Theme::new(true);
@@ -234,6 +244,7 @@ mod tests {
         assert_eq!(theme.silver_escape(), "\x1b[38;2;221;225;230m");
     }
 
+    /// Covers the case: other terminals get the nearest colours of the 256 palette.
     #[test]
     fn other_terminals_get_the_nearest_colours_of_the_256_palette() {
         let theme = Theme::new(false);

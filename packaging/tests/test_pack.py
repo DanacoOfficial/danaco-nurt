@@ -6,7 +6,7 @@
 # Responsibility:   Script test_pack.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-04
+# Version:          0.1.10, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of packaging/release/pack.py."""
@@ -45,7 +45,7 @@ class PackTest(unittest.TestCase):
         self.man = self.root / "man"
         self.man.mkdir()
         (self.man / "nurt.1").write_text(".TH NURT 1\n")
-        (self.man / "nurt-journal.1").write_text(".TH NURT-JOURNAL 1\n")
+        (self.man / "nurt-trash.1").write_text(".TH NURT-TRASH 1\n")
         self.completions = self.root / "completions"
         self.completions.mkdir()
         (self.completions / "nurt.bash").write_text("complete -F _nurt nurt\n")
@@ -85,7 +85,7 @@ class PackTest(unittest.TestCase):
             self.assertEqual(archive.getmember(f"{top}/nurt").uid, 0)
         expected = {
             "nurt", "nurt-compat", "LICENSE", "NOTICE", "README.md",
-            "CHANGELOG.md", "man/man1/nurt.1", "man/man1/nurt-journal.1",
+            "CHANGELOG.md", "man/man1/nurt.1", "man/man1/nurt-trash.1",
             "completions/nurt.bash", "completions/_nurt.ps1", "doc/index.html",
             "doc/commands/find.html",
         }

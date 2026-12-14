@@ -1,0 +1,86 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/release-prepare.yml
+# Responsibility:   Prepares the change of version of a release on GitHub Actions: bump_version.py and the regeneration of the patterns that record the version, given back as a patch.
+# Dependencies:     tools/release/bump_version.py, tools/release/release.sh
+# Author:           Danaco Official
+# Version:          0.1.10, 2026-12-14
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+
+name: Prepare the release version
+
+# Raises the version of the workspace from the version of Cargo.toml to the input
+# version with tools/release/bump_version.py and regenerates the patterns that record
+# the version (the commands of the step patterns of tests/run-all.sh). The change is
+# kept as the artifact release-version-patch (release-version.patch, made by git diff
+# --binary). The release command (tools/release/release.sh) downloads it, commits it
+# with the signature of the account and merges it into the release branch by a pull
+# request; this workflow writes nothing to the repository. The compilation of the
+# patterns runs here, not on the server of the project.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: New release version, for example 1.0.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-prepare-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VERSION: ${{ inputs.version }}
+  CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: "10"
+  RUSTUP_MAX_RETRIES: "10"
+
+jobs:
+  prepare:
+    name: Raise the version and regenerate the patterns
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Validate the release version
+        run: |
+          printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "invalid version: $VERSION" >&2; exit 1; }
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install the toolchain
+        run: rustup toolchain install && rustup show active-toolchain
+      - name: Raise the version
+        run: |
+          old="$(python3 -I -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["workspace"]["package"]["version"])' Cargo.toml)"
+          [ "$old" != "$VERSION" ] || { echo "the version is $VERSION already" >&2; exit 1; }
+          python3 -I tools/release/bump_version.py "$old" "$VERSION"
+      - name: Regenerate the patterns that record the version
+        run: |
+          NURT_BLESS=1 cargo test --locked -p nurt-contracts
+          NURT_REGENERATE_GOLDEN=1 cargo test --locked -p nurt-bind --test bind_golden
+          NURT_REGENERATE_CORPUS=1 cargo test --locked -p nurt-correct
+          NURT_BLESS=1 cargo test --locked -p nurt-syntax --test hash_golden
+          NURT_BLESS=1 cargo test --locked -p nurt-tooldef
+      - name: Write the patch
+        run: |
+          git add -A
+          git diff --cached --binary > "$RUNNER_TEMP/release-version.patch"
+          git diff --cached --stat | tail -n 1
+          [ -s "$RUNNER_TEMP/release-version.patch" ] || { echo "the change of version is empty" >&2; exit 1; }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-version-patch
+          path: ${{ runner.temp }}/release-version.patch
+          retention-days: 7
+          if-no-files-found: error
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

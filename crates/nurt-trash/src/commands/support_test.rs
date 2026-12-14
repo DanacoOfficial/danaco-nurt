@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::testing
-// Responsibility:   Journal on in-memory volumes, execution contexts and catalog signatures for the tests of the journal stages.
+// Responsibility:   Log on in-memory volumes, execution contexts and catalog signatures for the tests of the log stages.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journal on in-memory volumes, execution contexts and catalog signatures
-//! for the tests of the journal stages.
+//! Log on in-memory volumes, execution contexts and catalog signatures
+//! for the tests of the log stages.
 //!
 //! The file system has the volumes `/` and `/home`; only `/home` has a
-//! journal, and the account state directory lies on it. Every context has the
+//! log, and the account state directory lies on it. Every context has the
 //! session [`SESSION`] and a bound program.
 
 use std::collections::BTreeMap;
@@ -28,8 +28,8 @@ use nurt_contracts::env::{Host, HostInfo, Os, PathStyle};
 use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, VolumeInfo};
-use nurt_contracts::journal::{
-    BeginRequest, FileOp, HistoryQuery, InactiveReason, JournalStore, MutationTx, OpId, OpKind,
+use nurt_contracts::log::{
+    BeginRequest, FileOp, HistoryQuery, InactiveReason, LogStore, MutationTx, OpId, OpKind,
     SessionId, VolumeSpace, apply_ops,
 };
 use nurt_contracts::record::Change;
@@ -45,10 +45,10 @@ use nurt_contracts::value::{self, Record, Size, Value};
 use nurt_fs::clock::VirtualClock;
 use nurt_fs::mem::{MemFs, VolumeSpec};
 
-use crate::layout::JournalLayout;
+use crate::layout::TrashLayout;
 use crate::store::test_support::TestAdmission;
-use crate::store::{JournalLocation, SpaceReporter, VolumeJournals};
-use crate::{ConfiguredLimits, Journal, JournalBuilder};
+use crate::store::{TrashLocation, SpaceReporter, VolumeTrashes};
+use crate::{ConfiguredLimits, Log, LogBuilder};
 
 const HOME: &str = "/home";
 const DOCS: &str = "/home/user/docs";
@@ -61,6 +61,7 @@ const LOCK_TIMEOUT: Duration = Duration::from_millis(20);
 const DATA: &str = "/mnt/data";
 const GIB: u64 = 1 << 30;
 
+/// Builds the absolute path for the test from the text.
 pub(super) fn path(text: &str) -> AbsPath {
     AbsPath::for_test(text)
 }
@@ -70,32 +71,36 @@ pub(super) fn sample_path() -> Value {
     Value::Path(format!("{DOCS}/notes.txt"))
 }
 
-fn journal_root() -> AbsPath {
+/// Returns the trash directory of the volume `/home`.
+fn trash_root() -> AbsPath {
     path(HOME).join_name("nurt.trash").unwrap()
 }
 
-/// Journal directory of the volume `/home` only.
-struct HomeJournal;
+/// Trash directory of the volume `/home` only.
+struct HomeTrash;
 
-impl VolumeJournals for HomeJournal {
-    fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
+impl VolumeTrashes for HomeTrash {
+    /// Returns the trash directory of the volume `/home` as active and marks every other volume as having no anchor.
+    fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
         if volume.mount == path(HOME) {
-            JournalLocation::Active(journal_root())
+            TrashLocation::Active(trash_root())
         } else {
-            JournalLocation::Inactive(InactiveReason::NoAnchor)
+            TrashLocation::Inactive(InactiveReason::NoAnchor)
         }
     }
 
+    /// Returns the active trash directories, which are the one of the volume `/home`.
     fn active(&self) -> Vec<AbsPath> {
-        vec![journal_root()]
+        vec![trash_root()]
     }
 }
 
-/// Space service with the volumes `/home` (journal active, 100 GiB) and
-/// `/mnt/data` (no journal).
+/// Space service with the volumes `/home` (log active, 100 GiB) and
+/// `/mnt/data` (no log).
 struct FixedSpace;
 
 impl FixedSpace {
+    /// Builds the volume space with the mount point and the optional inactive reason.
     fn volume(mount: &str, inactive: Option<InactiveReason>) -> VolumeSpace {
         VolumeSpace {
             mount: path(mount),
@@ -114,6 +119,7 @@ impl FixedSpace {
 }
 
 impl SpaceReporter for FixedSpace {
+    /// Returns the space of the volume, or of all volumes.
     fn space(&self, volume: Option<&AbsPath>) -> Result<Vec<VolumeSpace>> {
         let all = vec![
             Self::volume(HOME, None),
@@ -142,6 +148,7 @@ pub(super) struct TestHost {
 }
 
 impl TestHost {
+    /// Creates the test host.
     pub(super) fn new() -> Self {
         Self {
             info: HostInfo {
@@ -162,19 +169,23 @@ impl TestHost {
 }
 
 impl Host for TestHost {
+    /// Returns the information about the host.
     fn info(&self) -> &HostInfo {
         &self.info
     }
 
+    /// Returns no value because the test host has no environment.
     fn env_var(&self, _name: &str) -> Option<OsString> {
         None
     }
 
+    /// Returns no variables because the test host has no environment.
     fn env_vars(&self) -> Vec<(OsString, OsString)> {
         Vec::new()
     }
 }
 
+/// Builds the bound document of the test program.
 fn program() -> BoundDocument {
     BoundDocument::new(
         "catalog",
@@ -185,6 +196,7 @@ fn program() -> BoundDocument {
     )
 }
 
+/// Builds the begin request for the command and the optional session.
 fn begin(command: &str, session: Option<&str>) -> BeginRequest {
     BeginRequest {
         kind: OpKind::command(command),
@@ -197,7 +209,7 @@ fn begin(command: &str, session: Option<&str>) -> BeginRequest {
     }
 }
 
-/// Context of `command` without a journal store and a bound program.
+/// Context of `command` without a log store and a bound program.
 pub(super) fn bare_ctx(command: &str) -> ExecCtx {
     ExecCtx::builder(Arc::new(VirtualClock::default()), Arc::new(TestHost::new()))
         .frame(StageFrame {
@@ -207,11 +219,11 @@ pub(super) fn bare_ctx(command: &str) -> ExecCtx {
         .build()
 }
 
-/// In-memory volumes, a virtual clock and a journal with built-in limits.
+/// In-memory volumes, a virtual clock and a log with built-in limits.
 pub(super) struct Env {
     fs: Arc<MemFs>,
     clock: Arc<VirtualClock>,
-    journal: Arc<Journal>,
+    log: Arc<Log>,
 }
 
 impl Env {
@@ -225,6 +237,7 @@ impl Env {
         Self::build(Some(Arc::new(FixedSpace)))
     }
 
+    /// Builds the environment over a memory file system with the log of the `/home` volume, using `space` as the space reporter when one is given.
     fn build(space: Option<Arc<dyn SpaceReporter>>) -> Self {
         let clock = Arc::new(VirtualClock::default());
         let fs = MemFs::builder()
@@ -233,7 +246,7 @@ impl Env {
             .volume(VolumeSpec::posix(path(HOME)))
             .build()
             .unwrap();
-        for dir in JournalLayout::new(journal_root()).structure().unwrap() {
+        for dir in TrashLayout::new(trash_root()).structure().unwrap() {
             fs.seed_dir(&dir).unwrap();
         }
         fs.seed_dir(&path(STATE_DIR)).unwrap();
@@ -245,11 +258,11 @@ impl Env {
             serde_json::Map::new(),
         )];
         let limits = ConfiguredLimits::new(&layers, false, fs.clone(), &path(STATE_DIR)).unwrap();
-        let mut builder = JournalBuilder::new(
+        let mut builder = LogBuilder::new(
             fs.clone(),
             Arc::new(TestAdmission::default()),
             clock.clone(),
-            Arc::new(HomeJournal),
+            Arc::new(HomeTrash),
             Arc::new(limits),
             path(STATE_DIR),
         )
@@ -260,7 +273,7 @@ impl Env {
         Self {
             fs,
             clock,
-            journal: Arc::new(builder.build().unwrap()),
+            log: Arc::new(builder.build().unwrap()),
         }
     }
 
@@ -271,11 +284,12 @@ impl Env {
         target
     }
 
+    /// Returns the content of the target.
     pub(super) fn read(&self, target: &AbsPath) -> Vec<u8> {
         crate::manifest::read_bytes(self.fs.as_ref(), target).unwrap()
     }
 
-    /// Replaces the content of `target` as one journal operation of the
+    /// Replaces the content of `target` as one log operation of the
     /// session.
     pub(super) fn write(&self, target: &AbsPath, content: &[u8]) -> OpId {
         self.write_in(Some(SESSION), target, content)
@@ -283,7 +297,7 @@ impl Env {
 
     /// As [`Env::write`], recorded for `session`.
     pub(super) fn write_in(&self, session: Option<&str>, target: &AbsPath, content: &[u8]) -> OpId {
-        let mut tx = self.journal.begin(begin("write", session));
+        let mut tx = self.log.begin(begin("write", session));
         apply_ops(
             tx.as_mut(),
             vec![FileOp::write(target.clone(), content.to_vec())],
@@ -298,8 +312,9 @@ impl Env {
         path(&format!("{DOCS}/{name}"))
     }
 
+    /// Runs the file operations `ops` of the command `command` as one logged operation of `session` and returns its id.
     fn run_in(&self, session: Option<&str>, command: &str, ops: Vec<FileOp>) -> OpId {
-        let mut tx = self.journal.begin(begin(command, session));
+        let mut tx = self.log.begin(begin(command, session));
         apply_ops(tx.as_mut(), ops).unwrap();
         tx.commit().unwrap().op.unwrap()
     }
@@ -331,7 +346,7 @@ impl Env {
         )
     }
 
-    /// Replaces the content of `target` without a journal operation, as a
+    /// Replaces the content of `target` without a log operation, as a
     /// program outside the console does.
     pub(super) fn change_outside(&self, target: &AbsPath, content: &[u8]) {
         let scope = crate::store::scope(OpId(0), nurt_contracts::fs::ScopePurpose::Maintenance);
@@ -347,18 +362,18 @@ impl Env {
         let home = nurt_contracts::fs::Fs::volume(self.fs.as_ref(), &path(HOME))
             .unwrap()
             .id;
-        let items = self.journal.held_items(&home, OpId(op)).unwrap();
+        let items = self.log.held_items(&home, OpId(op)).unwrap();
         let indexes: Vec<u32> = items.iter().map(|item| item.index).collect();
-        self.journal
+        self.log
             .mark_released(&home, OpId(op), &indexes)
             .unwrap();
-        self.journal.finish_release(&home, OpId(op)).unwrap();
+        self.log.finish_release(&home, OpId(op)).unwrap();
     }
 
     /// Sets the mark `name` of the session.
     pub(super) fn mark(&self, session: &str, name: &str) {
-        self.journal
-            .mark_session(&nurt_contracts::journal::MarkRequest {
+        self.log
+            .mark_session(&nurt_contracts::log::MarkRequest {
                 session: SessionId(session.to_owned()),
                 name: name.to_owned(),
                 remove: false,
@@ -381,7 +396,7 @@ impl Env {
 
     /// Number of operations that can still be undone.
     pub(super) fn available(&self) -> u64 {
-        self.journal.status(None).unwrap()[0].entries_available
+        self.log.status(None).unwrap()[0].entries_available
     }
 
     /// Whether operation `op` exists and is pinned; an operation that the
@@ -391,14 +406,14 @@ impl Env {
             id: Some(OpId(op)),
             ..HistoryQuery::default()
         };
-        self.journal
+        self.log
             .history(&query)
             .unwrap()
             .first()
             .is_some_and(|entry| entry.pinned)
     }
 
-    /// Context of `command` with the journal, the session and the program.
+    /// Context of `command` with the log, the session and the program.
     pub(super) fn ctx(&self, command: &str) -> ExecCtx {
         self.ctx_with(command, |_| {})
     }
@@ -417,7 +432,7 @@ impl Env {
         let mut extensions = Extensions::new();
         extensions.insert::<BoundDocument>(Arc::new(program()));
         ExecCtx::builder(self.clock.clone(), Arc::new(TestHost::new()))
-            .journal(self.journal.clone())
+            .log(self.log.clone())
             .options(Arc::new(options))
             .extensions(extensions)
             .frame(StageFrame {
@@ -428,6 +443,7 @@ impl Env {
     }
 }
 
+/// Collects the records of the stage output.
 fn collect(output: StageOutput<'_>) -> Result<Vec<Record>> {
     match output.data {
         StageData::Records(stream) => stream.collect(),
@@ -472,7 +488,7 @@ pub(super) fn apply(
     let effect = stage.as_effect().unwrap();
     let planned = effect.plan(args, StageInput::none(), ctx)?;
     let mut tx: Box<dyn MutationTx + '_> = env
-        .journal
+        .log
         .begin(begin(&ctx.frame().command, Some(SESSION)));
     let outcome = effect.apply(args, planned, tx.as_mut(), ctx)?;
     let done = Done {
@@ -484,6 +500,7 @@ pub(super) fn apply(
     Ok(done)
 }
 
+/// Converts the table into a JSON value.
 fn table_json(table: &toml_edit::Table) -> serde_json::Value {
     serde_json::Value::Object(
         table
@@ -493,6 +510,7 @@ fn table_json(table: &toml_edit::Table) -> serde_json::Value {
     )
 }
 
+/// Converts the item into a JSON value.
 fn item_json(item: &toml_edit::Item) -> serde_json::Value {
     match item {
         toml_edit::Item::Value(value) => value_json(value),
@@ -504,6 +522,7 @@ fn item_json(item: &toml_edit::Item) -> serde_json::Value {
     }
 }
 
+/// Converts the value into a JSON value.
 fn value_json(value: &toml_edit::Value) -> serde_json::Value {
     match value {
         toml_edit::Value::String(text) => serde_json::Value::from(text.value().as_str()),
@@ -604,6 +623,7 @@ pub(super) fn absent(spec: &StageSpec) -> BoundArgs {
     args
 }
 
+/// Returns a sample value of the scalar type.
 fn scalar_sample(scalar: ScalarType) -> Value {
     match scalar {
         ScalarType::Int => Value::Int(1),

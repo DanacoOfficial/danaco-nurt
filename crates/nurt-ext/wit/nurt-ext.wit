@@ -52,7 +52,7 @@ interface host {
     ///
     /// Available to commands declared with `writes = true`. The file is not
     /// changed during the call: the host shows the planned change in a
-    /// preview and applies it through the journal after the command
+    /// preview and applies it through the log after the command
     /// returns, so the change can be undone.
     write-file: func(path: string, content: list<u8>) -> result<_, failure>;
 

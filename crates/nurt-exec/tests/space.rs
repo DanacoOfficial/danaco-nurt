@@ -6,7 +6,7 @@
 // Responsibility:   Refusal of a write that does not fit on its volume, before the first change.
 // Dependencies:     nurt_contracts, nurt_exec, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Refusal of a write that does not fit on its volume, before the first
@@ -140,8 +140,8 @@ fn a_write_that_does_not_fit_is_refused_before_the_first_change() {
     for file in &files {
         assert_eq!(world.content(file), ORIGINAL, "{file}");
     }
-    assert_eq!(world.begins(), 0, "the journal was not asked to begin");
-    assert!(world.journal.committed().is_empty());
+    assert_eq!(world.begins(), 0, "the log was not asked to begin");
+    assert!(world.log.committed().is_empty());
 }
 
 #[test]

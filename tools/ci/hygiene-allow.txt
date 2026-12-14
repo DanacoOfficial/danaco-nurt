@@ -50,7 +50,7 @@ process-id crates/nurt-node-bindings/src/tls/certificate.rs
 # Entries below were derived from the findings of the check on the first release.
 
 # Corpora of third parties kept verbatim.
-boilerplate tests/d5/third_party/*
+boilerplate tests/documents/third_party/*
 
 # Test input of Unicode handling (emoji outside the basic plane, surrogate pairs,
 # wide-character strings) in unit tests inside source files and in test
@@ -75,10 +75,10 @@ tool-mention docs/site/command-line.md
 emoji crates/nurt-lspclient/tests/*
 emoji crates/nurt-net/src/html/dom.rs
 emoji crates/nurt-verify/tests/*
-emoji tests/d5/corpus/*
-emoji tests/d5/data/*
-emoji tests/d5/differential/*
-emoji tests/d5/third_party/*
+emoji tests/documents/corpus/*
+emoji tests/documents/data/*
+emoji tests/documents/differential/*
+emoji tests/documents/third_party/*
 
 # Polish text that is product content (the Polish help) or test input for Unicode handling.
 polish-text bindings/java/nurt/src/test/java/pl/danacogroup/nurt/internal/JsonTest.java
@@ -89,9 +89,9 @@ polish-text crates/nurt-doc/tests/*
 polish-text crates/nurt-help/*
 polish-text crates/nurt-sys/src/admin/tool.rs
 polish-text crates/nurt-syntax/tests/*
-polish-text tests/d5/corpus/*
-polish-text tests/d5/data/*
-polish-text tests/d5/differential/*
+polish-text tests/documents/corpus/*
+polish-text tests/documents/data/*
+polish-text tests/documents/differential/*
 
 # Directories of test code and test data: Polish words are input and expected
 # output of tests of Unicode handling (names, paths, patterns, encodings), not
@@ -168,19 +168,19 @@ private-address crates/nurt-net/src/client/local.rs
 private-address crates/nurt-net/tests/*
 private-address crates/nurt-sys/src/ports/tests/mod.rs
 private-address docs/commands/network.ping.md
-private-address tests/d5/corpus/*
-private-address tests/d5/differential/*
-private-address tests/d5/third_party/*
+private-address tests/documents/corpus/*
+private-address tests/documents/differential/*
+private-address tests/documents/third_party/*
 
 # Test inputs, generated scenario recipes and ignore files are consumed byte for byte and carry no header.
-producer-header tests/d5/*.gitattributes
+producer-header tests/documents/*.gitattributes
 producer-header tests/*.gitignore
 producer-header conformance/correction/generated/*
 producer-header crates/nurt-git-difftest/scenarios/*
 producer-header crates/nurt-syslog/fuzz/*
-producer-header tests/d1/corpus/migrate/*
-producer-header tests/d5/.gitattributes
-producer-header tests/d5/corpus/code/*
+producer-header tests/language/corpus/migrate/*
+producer-header tests/documents/.gitattributes
+producer-header tests/documents/corpus/code/*
 
 # Files in which a comment is impossible or would damage the content; each entry
 # is justified by one word.
@@ -226,13 +226,13 @@ promotional-word crates/nurt-service/src/ipc/windows.rs
 promotional-word crates/nurt-syntax/tests/*
 promotional-word crates/nurt-sys/src/host/versions/elf.rs
 promotional-word crates/nurt-syslog/src/filter.rs
-promotional-word tests/d2/property/*
-promotional-word tests/d5/corpus/*
-promotional-word tests/d5/differential/*
-promotional-word tests/d5/third_party/*
+promotional-word tests/log/property/*
+promotional-word tests/documents/corpus/*
+promotional-word tests/documents/differential/*
+promotional-word tests/documents/third_party/*
 
 # Corpora of third parties kept verbatim.
-reader-address tests/d5/third_party/*
+reader-address tests/documents/third_party/*
 
 # The documentation and the examples of the integrations name the frameworks and protocols that the product connects to.
 tool-mention bench/data/DATASHEET.md
@@ -257,11 +257,11 @@ user-path crates/nurt-syntax/tests/*
 user-path crates/nurt-verify/src/stage/test/support.rs
 user-path docs/commands/package.list.md
 user-path docs/guides/windows.md
-user-path tests/d1/correction/*
-user-path tests/d1/corpus/migrate/*
-user-path tests/d5/corpus/*
-user-path tests/d5/differential/*
-user-path tests/d5/third_party/*
+user-path tests/language/correction/*
+user-path tests/language/corpus/migrate/*
+user-path tests/documents/corpus/*
+user-path tests/documents/differential/*
+user-path tests/documents/third_party/*
 
 # Test input that contains the words of the check as data.
 work-marker conformance/correction/bash.cases.toml
@@ -275,7 +275,7 @@ work-marker conformance/tools/parity_files.py
 work-marker crates/nurt-help/*
 work-marker crates/nurt-verify/src/test/tests/mod.rs
 work-marker crates/nurt-verify/tests/*
-work-marker tests/d1/correction/*
+work-marker tests/language/correction/*
 
 # Test input: a command line that searches for an unfinished-work marker is the
 # input of a test of the translation of shell habits; the marker is data, not
@@ -283,7 +283,7 @@ work-marker tests/d1/correction/*
 work-marker crates/nurt-correct/src/bash/detect.rs
 
 # Test input: Rust source text that contains the attribute as data.
-allow-attribute crates/nurt-sys/tests/d7_static.rs
+allow-attribute crates/nurt-sys/tests/static_checks.rs
 
 # Test input: a line of Rust source text with an inner lint attribute, checked
 # as data by the comment recogniser of the hover command.
@@ -437,3 +437,31 @@ user-path tests/acceptance/linux/undo_admin.py
 polish-text tools/standard/*
 polish-text tools/verify/*
 process-word tools/standard/polish-members.txt
+
+# The former name of the operation log and the trash stays in files that name
+# something outside Nurt or keep a history: the change log and the published
+# release notes, the reader of the systemd journal and its pages, the SQLite
+# pages, the tables of bash habits, the search synonyms, corpora of external commands, the generated
+# training packs and types, the exception lists and this check.
+former-term CHANGELOG.md
+former-term website/src/content/pages/*/project/releases.mdx
+former-term website/training/*
+former-term crates/nurt-syslog/*
+former-term docs/commands/logs.md
+former-term website/translations/pl/docs/commands/logs.md
+former-term docs/commands/sql.md
+former-term website/translations/pl/docs/commands/sql.md
+former-term docs/groups/system.md
+former-term website/translations/pl/docs/groups/system.md
+former-term crates/nurt-correct/tables/*
+former-term crates/nurt-programs/data/synonyms.toml
+former-term tests/corpus/*
+former-term tests/language/corpus/*
+former-term tests/language/correction/*
+former-term tests/system/platforms/matrix.toml
+former-term bindings/node/src/generated/*
+former-term bindings/node/dist/*
+former-term .github/standard-exceptions.tsv
+former-term .github/verify-exceptions.tsv
+former-term tools/ci/repo-hygiene.sh
+former-term tools/ci/hygiene-allow.txt

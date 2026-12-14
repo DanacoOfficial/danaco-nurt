@@ -6,7 +6,7 @@
 // Responsibility:   Translation of commands written in PowerShell notation into Nurt programs.
 // Dependencies:     lex, nurt_contracts, table
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of commands written in PowerShell notation into Nurt
@@ -119,6 +119,7 @@ impl Translation {
     /// let translation = nurt_correct::powershell::translate("Get-Process").expect("a PowerShell habit");
     /// assert_eq!(translation.text(), "processes");
     /// ```
+    /// The example shows the use of `text`.
     #[must_use]
     pub fn text(&self) -> String {
         program_text(&self.tree)
@@ -138,6 +139,7 @@ impl Translation {
 /// assert!(!detect("ls -la /srv"));
 /// assert!(!detect("find \"/srv\" glob: \"*.go\""));
 /// ```
+/// The example shows the use of `detect`.
 #[must_use]
 pub fn detect(input: &str) -> bool {
     let Ok(table) = PowerShellTable::embedded() else {
@@ -161,6 +163,7 @@ pub fn detect(input: &str) -> bool {
 /// let translation = nurt_correct::powershell::translate("Get-Service -Name sshd").expect("a PowerShell habit");
 /// assert_eq!(translation.text(), "services name: \"sshd\"");
 /// ```
+/// The example shows the use of `translate`.
 #[must_use]
 pub fn translate(input: &str) -> Option<Translation> {
     translate_with(input, &TranslateContext::default()).and_then(Result::ok)
@@ -192,6 +195,7 @@ pub fn translate(input: &str) -> Option<Translation> {
 /// assert_eq!(error.code, ErrorCode::Uncorrectable);
 /// assert_eq!(error.problem.as_deref(), Some("no_current_directory"));
 /// ```
+/// The example shows the use of `translate_with`.
 #[must_use]
 pub fn translate_with(
     input: &str,
@@ -252,6 +256,7 @@ pub fn translate_with_table(
 ///     .expect("a translation");
 /// assert_eq!(second.text(), "@logs |> filter size > 1mib");
 /// ```
+/// The example shows the use of `translate_with_lets`.
 #[must_use]
 pub fn translate_with_lets(
     input: &str,
@@ -293,6 +298,7 @@ pub fn translate_with_lets(
     Some(translate_script(input, context, table, &script, known))
 }
 
+/// Builds the syntax error of the range of the input.
 fn syntax_error(input: &str, start: usize, end: usize, message: &str) -> Error {
     let positions = Positions::new(input);
     let (line, column) = positions.at(input, start);
@@ -307,6 +313,7 @@ fn syntax_error(input: &str, start: usize, end: usize, message: &str) -> Error {
     .with_help(HELP_CORRECTIONS)
 }
 
+/// Translates a script.
 fn translate_script(
     input: &str,
     context: &TranslateContext<'_>,
@@ -436,6 +443,7 @@ fn check_one_pipeline(input: &str, statements: &[TranslatedStatement]) -> Result
     Err(error)
 }
 
+/// Returns the location that covers the whole input.
 fn whole_input(input: &str) -> At {
     At::new(
         1,
@@ -489,6 +497,7 @@ fn alternative_documents(
         .collect()
 }
 
+/// Replaces the stage of the tree with the alternative.
 fn replace_stage(tree: &AstDocument, alternative: &AlternativeStage) -> Option<AstDocument> {
     let mut document = tree.clone();
     let pipeline = match document.program.statements.get_mut(alternative.statement)? {

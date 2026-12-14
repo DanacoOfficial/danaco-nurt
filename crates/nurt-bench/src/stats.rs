@@ -6,7 +6,7 @@
 // Responsibility:   Statistical tests of the analysis: exact McNemar test, Wilcoxon signed-rank test and percentile bootstrap.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Statistical tests of the analysis: exact McNemar test, Wilcoxon
@@ -49,6 +49,7 @@ pub fn ln_gamma(x: f64) -> f64 {
     0.5 * (2.0 * std::f64::consts::PI).ln() + (x + 0.5) * t.ln() - t + sum.ln()
 }
 
+/// Returns the natural logarithm of the binomial coefficient.
 fn ln_choose(n: u64, k: u64) -> f64 {
     ln_gamma(n as f64 + 1.0) - ln_gamma(k as f64 + 1.0) - ln_gamma((n - k) as f64 + 1.0)
 }
@@ -75,6 +76,7 @@ pub fn binomial_half_cdf(k: u64, n: u64) -> f64 {
 /// assert!((mcnemar_exact(10, 2) - 158.0 / 4096.0).abs() < 1e-12);
 /// assert_eq!(mcnemar_exact(0, 0), 1.0);
 /// ```
+/// The example shows the use of `mcnemar_exact`.
 #[must_use]
 pub fn mcnemar_exact(b: u64, c: u64) -> f64 {
     let n = b + c;
@@ -503,10 +505,12 @@ impl Bootstrap {
 mod tests {
     use super::*;
 
+    /// Reports whether the two numbers differ by no more than the tolerance.
     fn close(a: f64, b: f64, tolerance: f64) -> bool {
         (a - b).abs() <= tolerance
     }
 
+    /// Covers the case: gamma matches factorials.
     #[test]
     fn gamma_matches_factorials() {
         assert!(close(ln_gamma(1.0), 0.0, 1e-12));
@@ -519,6 +523,7 @@ mod tests {
         assert!(close(ln_gamma(101.0), 363.739_375_555_563_5, 1e-8));
     }
 
+    /// Covers the case: exact mcnemar matches binomial tail.
     #[test]
     fn exact_mcnemar_matches_binomial_tail() {
         assert!(close(mcnemar_exact(10, 2), 0.038_574_218_75, 1e-12));
@@ -529,6 +534,7 @@ mod tests {
         assert!(close(mcnemar_exact(40, 60), 0.056_887_933_640_980_79, 1e-9));
     }
 
+    /// Covers the case: normal distribution function.
     #[test]
     fn normal_distribution_function() {
         assert!(close(normal_cdf(0.0), 0.5, 1e-7));
@@ -542,6 +548,7 @@ mod tests {
         clippy::approx_constant,
         reason = "3.14 is a measurement of the reference data set, not an approximation of pi"
     )]
+    /// Covers the case: the exact Wilcoxon test matches the reference example.
     fn exact_wilcoxon_matches_the_reference_example() {
         let x = [1.83, 0.50, 1.62, 2.48, 1.68, 1.88, 1.55, 3.06, 1.30];
         let y = [0.878, 0.647, 0.598, 2.05, 1.06, 1.29, 1.06, 3.14, 1.29];
@@ -552,6 +559,7 @@ mod tests {
         assert!(close(result.p_value, 0.039_062_5, 1e-12));
     }
 
+    /// Covers the case: exact wilcoxon of all positive differences.
     #[test]
     fn exact_wilcoxon_of_all_positive_differences() {
         let x: Vec<f64> = (1..=10).map(f64::from).collect();
@@ -562,6 +570,7 @@ mod tests {
         assert_eq!((same.n, same.p_value), (0, 1.0));
     }
 
+    /// Covers the case: normal wilcoxon with ties.
     #[test]
     fn normal_wilcoxon_with_ties() {
         let x = [1.0, 1.0, 1.0, 1.0, -1.0];
@@ -584,6 +593,7 @@ mod tests {
         assert!(wilcoxon_signed_rank(&balanced, &[0.0; 60]).p_value > 0.5);
     }
 
+    /// Covers the case: medians.
     #[test]
     fn medians() {
         assert!(median(&[3.0, 1.0, 2.0]).total_cmp(&2.0).is_eq());
@@ -591,6 +601,7 @@ mod tests {
         assert!(median(&[]).is_nan());
     }
 
+    /// Covers the case: generator is reproducible and uniform.
     #[test]
     fn generator_is_reproducible_and_uniform() {
         let mut a = SplitMix64::new(1);
@@ -611,6 +622,7 @@ mod tests {
         level: 0.95,
     };
 
+    /// Covers the case: bootstrap interval of a proportion.
     #[test]
     fn bootstrap_interval_of_a_proportion() {
         let outcomes: Vec<bool> = (0..100).map(|i| i % 2 == 0).collect();
@@ -623,6 +635,7 @@ mod tests {
         assert_eq!((constant.low, constant.high), (1.0, 1.0));
     }
 
+    /// Covers the case: bootstrap intervals of paired differences.
     #[test]
     fn bootstrap_intervals_of_paired_differences() {
         let a: Vec<bool> = (0..200).map(|i| i % 10 < 8).collect();
@@ -637,6 +650,7 @@ mod tests {
         assert_eq!(nothing, None);
     }
 
+    /// Covers the case: clusters stay together in a resample.
     #[test]
     fn clusters_stay_together_in_a_resample() {
         // Two tasks with three runs each, all passed or all failed: a

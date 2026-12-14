@@ -6,7 +6,7 @@
 // Responsibility:   Title of the merge commit created by a pull, built from the descriptions of the fetched heads in `FETCH_HEAD` the way `git fmt-merge-msg` builds it.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Title of the merge commit created by a pull, built from the descriptions
@@ -55,6 +55,7 @@ impl MergeSource {
     /// assert_eq!(source.name, "'v1.0'");
     /// assert_eq!(source.origin, "../upstream");
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(description: &str) -> Self {
         const PREFIXES: [(&str, SourceKind); 3] = [
@@ -87,6 +88,7 @@ impl MergeSource {
     }
 }
 
+/// Joins the names with the singular or the plural label.
 fn joined(singular: &str, plural: &str, names: &[&str]) -> String {
     match names {
         [] => String::new(),
@@ -95,6 +97,7 @@ fn joined(singular: &str, plural: &str, names: &[&str]) -> String {
     }
 }
 
+/// Returns the origin part of the merge message.
 fn origin_part(origin: &str, sources: &[&MergeSource]) -> String {
     if sources
         .iter()
@@ -203,6 +206,7 @@ fn suppressed(branch: &str, suppress_dest: Option<&[String]>) -> bool {
 ///     "Merge branch 'main' of ../upstream into topic"
 /// );
 /// ```
+/// The example shows the use of `merge_message`.
 #[must_use]
 pub fn merge_message(
     descriptions: &[String],
@@ -242,10 +246,12 @@ pub fn merge_message(
 mod tests {
     use super::*;
 
+    /// Converts the descriptions to owned strings.
     fn heads(descriptions: &[&str]) -> Vec<String> {
         descriptions.iter().map(|text| (*text).to_owned()).collect()
     }
 
+    /// Covers the case: titles a branch of a remote.
     #[test]
     fn titles_a_branch_of_a_remote() {
         let fetched = heads(&["branch 'main' of /srv/up"]);
@@ -263,6 +269,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: leaves out the origin of the repository itself.
     #[test]
     fn leaves_out_the_origin_of_the_repository_itself() {
         let fetched = heads(&["branch 'main' of ."]);
@@ -272,6 +279,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: joins several heads like git.
     #[test]
     fn joins_several_heads_like_git() {
         let fetched = heads(&[
@@ -294,6 +302,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: titles whole remotes and other references.
     #[test]
     fn titles_whole_remotes_and_other_references() {
         assert_eq!(
@@ -310,6 +319,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: names a detached head as destination.
     #[test]
     fn names_a_detached_head_as_destination() {
         let fetched = heads(&["branch 'dev' of /srv/up"]);
@@ -319,6 +329,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: follows merge suppress dest.
     #[test]
     fn follows_merge_suppress_dest() {
         let fetched = heads(&["branch 'dev' of /srv/up"]);
@@ -337,6 +348,7 @@ mod tests {
         assert!(!suppressed("toppic", Some(&cleared)));
     }
 
+    /// Covers the case: matches wildcards.
     #[test]
     fn matches_wildcards() {
         assert!(glob_matches(b"*", b""));
@@ -348,6 +360,7 @@ mod tests {
         assert!(!glob_matches(b"a?", b"a"));
     }
 
+    /// Covers the case: wildcard matching terminates on many stars.
     #[test]
     fn wildcard_matching_terminates_on_many_stars() {
         let name = "a".repeat(60);

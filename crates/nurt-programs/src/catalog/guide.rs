@@ -6,7 +6,7 @@
 // Responsibility:   Guides of a catalog: front matter, sections of the body and material.
 // Dependencies:     sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Guides of a catalog: front matter, sections of the body and material.
@@ -69,6 +69,7 @@ pub struct FrontMatterError {
 }
 
 impl fmt::Display for FrontMatterError {
+    /// Writes the description of the value.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "line {}: {}", self.line, self.message)
     }
@@ -107,6 +108,7 @@ pub struct SplitGuide<'a> {
 /// assert_eq!(guide.front, "name: tar\n");
 /// assert_eq!(guide.body, "## Create\n");
 /// ```
+/// The example shows the use of `split_guide`.
 pub fn split_guide(text: &str, limit: usize) -> Result<SplitGuide<'_>, FrontMatterError> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let missing = || FrontMatterError {
@@ -138,6 +140,7 @@ pub fn split_guide(text: &str, limit: usize) -> Result<SplitGuide<'_>, FrontMatt
     })
 }
 
+/// Trims the line ending and the blanks at the end of the line.
 fn trim_line(line: &str) -> &str {
     line.trim_end_matches(['\r', ' ', '\t'])
 }
@@ -162,6 +165,7 @@ fn trim_line(line: &str) -> &str {
 ///     FrontValue::List(vec!["tar".to_owned(), "zstd".to_owned()])
 /// );
 /// ```
+/// The example shows the use of `parse_front_matter`.
 pub fn parse_front_matter(
     front: &str,
     first_line: u64,
@@ -195,6 +199,7 @@ struct FrontParser<'a> {
 }
 
 impl<'a> FrontParser<'a> {
+    /// Builds the front matter error at the line.
     fn error_at(&self, index: usize, message: impl Into<String>) -> FrontMatterError {
         FrontMatterError {
             line: self.first_line + u64::try_from(index).unwrap_or(u64::MAX - self.first_line),
@@ -202,6 +207,7 @@ impl<'a> FrontParser<'a> {
         }
     }
 
+    /// Reads the next entry of the front matter.
     fn next_entry(&mut self) -> Result<Option<(String, FrontValue)>, FrontMatterError> {
         while let Some(line) = self.lines.get(self.index) {
             let at = self.index;
@@ -222,6 +228,7 @@ impl<'a> FrontParser<'a> {
         Ok(None)
     }
 
+    /// Reads the value of an entry.
     fn value(&mut self, at: usize, rest: &str) -> Result<FrontValue, FrontMatterError> {
         if rest.is_empty() {
             return self.nested();
@@ -257,6 +264,7 @@ impl<'a> FrontParser<'a> {
         out
     }
 
+    /// Reads a nested value.
     fn nested(&mut self) -> Result<FrontValue, FrontMatterError> {
         let start = self.index;
         let lines = self.indented_lines();
@@ -298,6 +306,7 @@ impl<'a> FrontParser<'a> {
         Ok(FrontValue::Map(map))
     }
 
+    /// Reads the block scalar of the style.
     fn block_scalar(&mut self, style: BlockStyle) -> String {
         let mut raw: Vec<&str> = Vec::new();
         while let Some(line) = self.lines.get(self.index) {
@@ -336,6 +345,7 @@ enum Chomp {
 }
 
 impl BlockStyle {
+    /// Parses the block style from its indicator.
     fn parse(indicator: &str) -> Option<Self> {
         let indicator = strip_comment(indicator);
         let mut chars = indicator.chars();
@@ -373,6 +383,7 @@ impl BlockStyle {
     }
 }
 
+/// Folds the lines into a single text.
 fn fold_lines(lines: &[&str]) -> String {
     let mut text = String::new();
     let mut previous_blank = false;
@@ -391,6 +402,7 @@ fn fold_lines(lines: &[&str]) -> String {
     text
 }
 
+/// Splits the line into the key and the rest.
 fn split_key(line: &str) -> Option<(&str, &str)> {
     let (key, rest) = line.split_once(':')?;
     let valid_key = !key.is_empty()
@@ -429,6 +441,7 @@ fn parse_scalar(text: &str) -> Result<String, String> {
     Ok(strip_comment(text))
 }
 
+/// Finishes a quoted value after checking the text that follows it.
 fn finish_quoted(value: String, after: &str) -> Result<String, String> {
     let after = after.trim();
     if after.is_empty() || after.starts_with('#') {
@@ -438,6 +451,7 @@ fn finish_quoted(value: String, after: &str) -> Result<String, String> {
     }
 }
 
+/// Parses a double quoted value.
 fn parse_double_quoted(text: &str) -> Result<(String, &str), String> {
     let mut value = String::new();
     let mut chars = text.char_indices();
@@ -470,6 +484,7 @@ fn parse_double_quoted(text: &str) -> Result<(String, &str), String> {
     Err(unterminated())
 }
 
+/// Parses a single quoted value.
 fn parse_single_quoted(text: &str) -> Result<(String, &str), String> {
     let mut value = String::new();
     let mut rest = text;
@@ -486,10 +501,12 @@ fn parse_single_quoted(text: &str) -> Result<(String, &str), String> {
     }
 }
 
+/// Returns the message of a quoted value that is not closed.
 fn unterminated() -> String {
     "quoted value is not closed on the same line; add the closing quote".to_owned()
 }
 
+/// Parses a flow sequence.
 fn parse_flow_sequence(text: &str) -> Result<Vec<String>, String> {
     let mut rest = text
         .strip_prefix('[')
@@ -582,6 +599,7 @@ impl FrontMatter {
         (front, faults)
     }
 
+    /// Sets the key of the front matter to the value.
     fn set(&mut self, key: &str, value: FrontValue) -> Result<(), String> {
         match (key, value) {
             ("name", FrontValue::Text(name)) if is_valid_name(&name) => self.name = Some(name),
@@ -616,6 +634,7 @@ impl FrontMatter {
     }
 }
 
+/// Checks the text against the length limit.
 fn checked_text(text: &str, max: usize) -> Result<String, String> {
     let text = text.trim();
     let count = text.chars().count();
@@ -628,6 +647,7 @@ fn checked_text(text: &str, max: usize) -> Result<String, String> {
     }
 }
 
+/// Checks the list of program names.
 fn checked_programs(names: Vec<String>) -> Result<Vec<String>, String> {
     if names.len() > MAX_PROGRAMS {
         return Err(format!("lists more than {MAX_PROGRAMS} programs"));
@@ -666,6 +686,7 @@ pub struct GuideSection<'a> {
 /// let titles: Vec<&str> = sections(body).iter().map(|s| s.title).collect();
 /// assert_eq!(titles, ["Create", "Extract"]);
 /// ```
+/// The example shows the use of `sections`.
 #[must_use]
 pub fn sections(body: &str) -> Vec<GuideSection<'_>> {
     let starts = heading_starts(body);
@@ -694,6 +715,7 @@ pub fn introduction(body: &str) -> &str {
     &body[..end]
 }
 
+/// Returns the offsets at which headings start.
 fn heading_starts(body: &str) -> Vec<usize> {
     let mut starts = Vec::new();
     let mut fence: Option<(char, usize)> = None;
@@ -747,6 +769,7 @@ fn fence_of(line: &str) -> Option<(char, usize, &str)> {
 /// assert_eq!(find_section(body, "create").unwrap().title, "Create archives");
 /// assert!(find_section(body, "missing").is_none());
 /// ```
+/// The example shows the use of `find_section`.
 #[must_use]
 pub fn find_section<'a>(body: &'a str, wanted: &str) -> Option<GuideSection<'a>> {
     let wanted = fold(wanted.trim_start_matches('#').trim());
@@ -776,6 +799,7 @@ pub fn find_section<'a>(body: &'a str, wanted: &str) -> Option<GuideSection<'a>>
 /// let found: Vec<&str> = search_sections(body, "create", 3).iter().map(|s| s.title).collect();
 /// assert_eq!(found, ["Create", "Extract"]);
 /// ```
+/// The example shows the use of `search_sections`.
 #[must_use]
 pub fn search_sections<'a>(body: &'a str, query: &str, limit: usize) -> Vec<GuideSection<'a>> {
     let words = query_words(query, true);
@@ -871,6 +895,7 @@ pub(crate) fn read_full(path: &Path, limits: &Limits) -> Result<GuideFile, Strin
     })
 }
 
+/// Parses the head of the guide within the limit.
 fn parse_head(text: &str, limit: usize) -> Result<(FrontMatter, Vec<FrontFault>), String> {
     let split = split_guide(text, limit).map_err(|error| error.to_string())?;
     let entries =
@@ -891,10 +916,12 @@ fn utf8_prefix(bytes: &[u8]) -> Result<&str, String> {
     }
 }
 
+/// Returns the message of a guide that is not UTF-8.
 fn not_utf8() -> String {
     "guide is not valid UTF-8; save it as UTF-8".to_owned()
 }
 
+/// Returns the message of a guide that is too large.
 fn too_large(limit: u64) -> String {
     format!("guide is larger than {limit} bytes; split it into several guides")
 }
@@ -959,6 +986,7 @@ fn collect_material(
 ///
 /// assert_eq!(etag(b""), "e3b0c442");
 /// ```
+/// The example shows the use of `etag`.
 #[must_use]
 pub fn etag(bytes: &[u8]) -> String {
     let mut digest = hex::encode(Sha256::digest(bytes));

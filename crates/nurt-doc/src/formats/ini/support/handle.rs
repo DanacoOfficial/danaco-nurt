@@ -6,7 +6,7 @@
 // Responsibility:   Document handle shared by the TOML, INI, property and environment formats.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Document handle shared by the TOML, INI, property and environment
@@ -82,6 +82,7 @@ pub(crate) trait Backend: Clone + Send + Sync + 'static {
 struct Reference<'a, B>(&'a B);
 
 impl<B: Backend> ReferenceParser for Reference<'_, B> {
+    /// Parses the text into the values it contains.
     fn parse(&self, text: &[u8]) -> Result<Vec<Value>> {
         self.0.reference(text)
     }
@@ -107,6 +108,7 @@ impl<B: Backend> KeyValueHandle<B> {
         }
     }
 
+    /// Builds the expectation of the document.
     fn expectation(&self) -> Expectation<'static> {
         let semantics = self.document.semantics();
         Expectation::new(tree_values(&self.tree, semantics), semantics)
@@ -145,6 +147,7 @@ impl<B: Backend> KeyValueHandle<B> {
         lines_of(&self.bytes, span)
     }
 
+    /// Returns the node nearest to the key.
     fn nearest(&self, key: &KeyPath) -> Option<NodeId> {
         let segments = key.segments();
         (0..segments.len()).rev().find_map(|length| {
@@ -198,22 +201,27 @@ impl<B: Backend> KeyValueHandle<B> {
 }
 
 impl<B: Backend + std::fmt::Debug> DocHandle for KeyValueHandle<B> {
+    /// Returns the format of the document.
     fn format(&self) -> DocFormatId {
         self.document.format()
     }
 
+    /// Returns the text of the document.
     fn text(&self) -> &[u8] {
         &self.bytes
     }
 
+    /// Returns the tree of the document.
     fn tree(&self) -> &DocTree {
         &self.tree
     }
 
+    /// Returns the semantics of the format.
     fn semantics(&self) -> &dyn FormatSemantics {
         self.document.semantics()
     }
 
+    /// Sets the value at the key.
     fn set(&mut self, key: &KeyPath, value: &Value, options: &SetOptions) -> Result<EditReport> {
         let keys = self.concrete(key, options.create)?;
         let semantics = self.document.semantics();
@@ -251,6 +259,7 @@ impl<B: Backend + std::fmt::Debug> DocHandle for KeyValueHandle<B> {
         self.commit(changed, targets, count, &expectation, report)
     }
 
+    /// Removes the value at the key.
     fn remove(&mut self, key: &KeyPath) -> Result<EditReport> {
         let mut selected: Vec<(KeyPath, NodeId)> = self
             .concrete(key, false)?
@@ -400,6 +409,7 @@ pub(crate) fn build_tree(
     builder.finish()
 }
 
+/// Adds the node to the tree.
 fn add_node(
     builder: &mut TreeBuilder<'_>,
     parent: Option<NodeId>,
@@ -445,6 +455,7 @@ fn add_node(
     }
 }
 
+/// Converts the position to a signed index.
 fn to_index(position: usize) -> i64 {
     i64::try_from(position).unwrap_or(i64::MAX)
 }
@@ -470,6 +481,7 @@ pub(crate) fn lines_of(text: &[u8], span: Span) -> Span {
 mod tests {
     use super::*;
 
+    /// Covers the case: widens spans to whole lines.
     #[test]
     fn widens_spans_to_whole_lines() {
         let text = b"a = 1\nb = 2\nc = 3";
@@ -477,6 +489,7 @@ mod tests {
         assert_eq!(lines_of(text, Span::new(14, 15)), Span::new(12, 17));
     }
 
+    /// Covers the case: compares values by their text.
     #[test]
     fn compares_values_by_their_text() {
         assert!(same_text(&Value::Text("1".into()), &Value::Int(1)));
@@ -493,6 +506,7 @@ mod tests {
         assert!(!same_text(&list, &Value::Text("true".into())));
     }
 
+    /// Covers the case: direct keys have only names indexes and append.
     #[test]
     fn direct_keys_have_only_names_indexes_and_append() {
         assert!(is_direct(&KeyPath::parse("a.b[0][+]").unwrap()));

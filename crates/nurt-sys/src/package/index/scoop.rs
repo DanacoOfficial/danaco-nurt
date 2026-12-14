@@ -6,7 +6,7 @@
 // Responsibility:   Scoop bucket manifests (`buckets/<bucket>/bucket/*.json`).
 // Dependencies:     nurt_programs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Scoop bucket manifests (`buckets/<bucket>/bucket/*.json`).
@@ -27,6 +27,7 @@ const MANIFEST_EXTENSION: &str = "json";
 /// Byte order mark that editors of Windows put at the start of a manifest.
 const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
 
+/// Reads the index of the Scoop packages.
 pub(super) fn read(env: &HostEnv, sink: EntrySink<'_>, report: &mut IndexReport) {
     let mut skipped = 0_usize;
     for root in roots(env) {
@@ -64,6 +65,7 @@ pub(super) fn read(env: &HostEnv, sink: EntrySink<'_>, report: &mut IndexReport)
     }
 }
 
+/// Returns the sorted entries of the directory.
 fn sorted_entries(directory: &Path) -> Vec<PathBuf> {
     let mut paths: Vec<PathBuf> = std::fs::read_dir(directory)
         .map(|entries| entries.flatten().map(|entry| entry.path()).collect())
@@ -72,6 +74,7 @@ fn sorted_entries(directory: &Path) -> Vec<PathBuf> {
     paths
 }
 
+/// Builds the entry of the manifest.
 fn manifest(path: &Path, bucket: &str) -> Option<IndexEntry> {
     let bytes = std::fs::read(path).ok()?;
     let json = bytes.strip_prefix(BYTE_ORDER_MARK).unwrap_or(&bytes);

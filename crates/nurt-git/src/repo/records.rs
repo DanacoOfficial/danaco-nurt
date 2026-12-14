@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of repository objects into records of the language.
 // Dependencies:     bstr, indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion of repository objects into records of the language.
@@ -169,6 +169,7 @@ pub fn branch(repo: &GitRepo, name: &str, current: bool) -> Result<Branch, Error
     Ok(record)
 }
 
+/// Fills the upstream information of the branch record.
 fn fill_upstream(repo: &GitRepo, branch: &str, id: gix::ObjectId, record: &mut Branch) {
     let Some(tracking) = upstream_tracking_ref(repo, branch) else {
         return;
@@ -216,6 +217,7 @@ pub fn upstream_tracking_ref(repo: &GitRepo, branch: &str) -> Option<String> {
     Some(format!("{REMOTES}{remote}/{merge_short}"))
 }
 
+/// Maps the destination of the reference specification to the name, when it applies.
 fn map_refspec(source: &str, destination: &str, name: &str) -> Option<String> {
     match (source.split_once('*'), destination.split_once('*')) {
         (Some((src_pre, src_post)), Some((dst_pre, dst_post))) => {

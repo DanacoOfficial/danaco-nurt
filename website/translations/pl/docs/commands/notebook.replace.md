@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents notebook.replace.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # notebook.replace
@@ -34,7 +34,9 @@ wskazanej komórki albo, bez `index` i `id`, w źródłach wszystkich komórek.
 `whole_word` dopasowuje tylko tam, gdzie tekst nie jest poprzedzony ani
 następowany literą, cyfrą ani `_`, więc `df` nie pasuje wewnątrz `df2`. Przy
 wyrażeniu regularnym `with` jest szablonem: `$1` lub `${1}` wstawia grupę
-przechwytującą według numeru, `$0` całe dopasowanie, a `$$` znak `$`. Z
+przechwytującą według numeru, `$0` całe dopasowanie, a `$$` znak `$`. Każdy inny `$` jest
+błędem, z wyjątkiem wzorca bez grup, w którym jest dosłownym znakiem `$` (np.
+`${HOME}`). Z
 `reset_outputs` komórki, w których zastąpiono tekst, tracą swoje wyniki.
 Wymagane jest co najmniej jedno dopasowanie.
 

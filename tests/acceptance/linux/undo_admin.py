@@ -7,7 +7,7 @@
 # Responsibility:   Checks that undo and redo restore the changes of the system commands: services, kernel parameters, accounts, groups, mounts, schedule, packages and the power schedule.
 # Dependencies:     python3, systemd, the nurt executable under test
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 #
 # Usage: sudo python3 -I undo_admin.py NURT [--results DIR]

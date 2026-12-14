@@ -21,7 +21,7 @@ namespace Danaco.Nurt;
 /// </summary>
 /// <remarks>
 /// Disposing an execution that is still running cancels it. Changes already committed stay
-/// in the journal and can be undone.
+/// in the log and can be undone.
 /// </remarks>
 public sealed class Execution : IDisposable, IAsyncDisposable
 {

@@ -6,7 +6,7 @@
 // Responsibility:   Fields of the typed record kinds, with their types.
 // Dependencies:     nurt_contracts, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fields of the typed record kinds, with their types.
@@ -105,6 +105,7 @@ pub(crate) fn flow_field_types(flow: &Flow) -> FieldTypes {
 mod tests {
     use super::*;
 
+    /// Creates the flow of records of the kinds.
     fn records(kinds: &[&str]) -> Flow {
         Flow::Records(
             kinds
@@ -114,6 +115,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: reads the fields of an entry.
     #[test]
     fn reads_the_fields_of_an_entry() {
         let fields = record_fields("entry").unwrap();
@@ -122,6 +124,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reads the fields of processes and jobs.
     #[test]
     fn reads_the_fields_of_processes_and_jobs() {
         let has = |kind: &str, name: &str| {
@@ -134,11 +137,13 @@ mod tests {
         assert!(has("job", "exit_code"));
     }
 
+    /// Covers the case: has no fields for an unknown kind.
     #[test]
     fn has_no_fields_for_an_unknown_kind() {
         assert!(record_fields("nothing").is_none());
     }
 
+    /// Covers the case: joins the fields of a flow.
     #[test]
     fn joins_the_fields_of_a_flow() {
         let fields = flow_fields(&records(&["line", "entry"])).unwrap();
@@ -148,6 +153,7 @@ mod tests {
         assert!(flow_fields(&Flow::Start).is_none());
     }
 
+    /// Covers the case: reads the types of the fields of a flow.
     #[test]
     fn reads_the_types_of_the_fields_of_a_flow() {
         let types = flow_field_types(&records(&["entry"]));
@@ -157,6 +163,7 @@ mod tests {
         assert_eq!(types["name"], ValueType::Text);
     }
 
+    /// Covers the case: omits the fields whose type differs between kinds.
     #[test]
     fn omits_the_fields_whose_type_differs_between_kinds() {
         let entry = flow_field_types(&records(&["entry"]));
@@ -170,6 +177,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: has no checked fields for rows whose cells are named by the data.
     #[test]
     fn has_no_checked_fields_for_rows_whose_cells_are_named_by_the_data() {
         assert!(flow_fields(&records(&["row"])).is_none());
@@ -177,6 +185,7 @@ mod tests {
         assert!(flow_fields(&records(&["line"])).is_some());
     }
 
+    /// Covers the case: has no types without known kinds.
     #[test]
     fn has_no_types_without_known_kinds() {
         assert!(flow_field_types(&Flow::any()).is_empty());

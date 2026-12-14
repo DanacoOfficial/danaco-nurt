@@ -6,7 +6,7 @@
 // Responsibility:   Execution contexts assembled from the doubles of this crate.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution contexts assembled from the doubles of this crate.
@@ -22,7 +22,7 @@ use nurt_contracts::stage::{
 
 use crate::clock::VirtualClock;
 use crate::host::TestHost;
-use crate::journal::RecordingJournal;
+use crate::log::RecordingLog;
 use crate::services::{ScriptedProcessHost, test_services};
 use crate::vfs::VirtualFs;
 
@@ -33,6 +33,7 @@ pub struct RecordingEvents {
 }
 
 impl RecordingEvents {
+    /// Locks the list of events.
     fn lock(&self) -> MutexGuard<'_, Vec<Event>> {
         self.events.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -51,13 +52,14 @@ impl RecordingEvents {
 }
 
 impl EventSink for RecordingEvents {
+    /// Stores the event in the list.
     fn emit(&self, event: Event) {
         self.lock().push(event);
     }
 }
 
 /// Doubles of one test: a virtual clock, a host, a virtual file system on
-/// that clock, a recording journal over that file system, a recording event
+/// that clock, a recording log over that file system, a recording event
 /// sink and the service doubles of [`test_services`].
 ///
 /// [`TestContext::builder`] returns an [`ExecCtxBuilder`] with all of them
@@ -89,7 +91,7 @@ pub struct TestContext {
     clock: Arc<VirtualClock>,
     host: Arc<TestHost>,
     fs: Arc<VirtualFs>,
-    journal: Arc<RecordingJournal>,
+    log: Arc<RecordingLog>,
     events: Arc<RecordingEvents>,
     services: Arc<Services>,
     evaluator: Option<Arc<dyn ExprEvaluator>>,
@@ -108,12 +110,12 @@ impl TestContext {
     pub fn with_host(host: TestHost) -> Self {
         let clock = Arc::new(VirtualClock::new());
         let fs = Arc::new(VirtualFs::new(clock.clone()));
-        let journal = Arc::new(RecordingJournal::new(fs.clone()));
+        let log = Arc::new(RecordingLog::new(fs.clone()));
         Self {
             clock,
             host: Arc::new(host),
             fs,
-            journal,
+            log,
             events: Arc::new(RecordingEvents::default()),
             services: Arc::new(test_services()),
             evaluator: None,
@@ -121,12 +123,12 @@ impl TestContext {
         }
     }
 
-    /// Replaces the journal by a [`RecordingJournal::keeping`] journal over
+    /// Replaces the log by a [`RecordingLog::keeping`] log over
     /// the same file system, for tests of rollback and of
     /// `E_ROLLBACK_FAILED`.
     #[must_use]
     pub fn keeping(mut self) -> Self {
-        self.journal = Arc::new(RecordingJournal::keeping(self.fs.clone()));
+        self.log = Arc::new(RecordingLog::keeping(self.fs.clone()));
         self
     }
 
@@ -185,10 +187,10 @@ impl TestContext {
         &self.fs
     }
 
-    /// Journal of the context.
+    /// Log of the context.
     #[must_use]
-    pub fn journal(&self) -> &Arc<RecordingJournal> {
-        &self.journal
+    pub fn log(&self) -> &Arc<RecordingLog> {
+        &self.log
     }
 
     /// Event sink of the context.
@@ -208,7 +210,7 @@ impl TestContext {
     pub fn builder(&self) -> ExecCtxBuilder {
         let mut builder = ExecCtx::builder(self.clock.clone(), self.host.clone())
             .fs(self.fs.clone())
-            .journal(self.journal.clone())
+            .log(self.log.clone())
             .events(self.events.clone())
             .services(self.services.clone());
         if let Some(evaluator) = &self.evaluator {
@@ -235,17 +237,19 @@ impl TestContext {
 }
 
 impl Default for TestContext {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl fmt::Debug for TestContext {
+    /// Formats the test context for debugging: the clock, the file system, the log, the services and whether an evaluator and a pipeline runner are set.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("TestContext")
             .field("clock", &self.clock)
             .field("fs", &self.fs)
-            .field("journal", &self.journal)
+            .field("log", &self.log)
             .field("services", &self.services)
             .field("evaluator", &self.evaluator.is_some())
             .field("pipelines", &self.pipelines.is_some())
@@ -271,6 +275,7 @@ mod tests {
     struct Constant;
 
     impl ExprEvaluator for Constant {
+        /// Reports an error, because the stub cannot evaluate expressions.
         fn eval(
             &self,
             _expr: &BoundExpr,
@@ -281,12 +286,13 @@ mod tests {
         }
     }
 
+    /// Checks that context carries every double.
     #[test]
     fn context_carries_every_double() {
         let test = TestContext::new();
         let ctx = test.ctx();
         assert!(ctx.fs().is_some());
-        assert!(ctx.journal().is_some());
+        assert!(ctx.log().is_some());
         assert!(ctx.doc().is_some());
         assert!(ctx.code().is_some());
         assert!(ctx.process().is_some());
@@ -295,6 +301,7 @@ mod tests {
         assert!(ctx.pipelines().is_err());
     }
 
+    /// Covers the case: events are recorded in order.
     #[test]
     fn events_are_recorded_in_order() {
         let test = TestContext::new();
@@ -311,6 +318,7 @@ mod tests {
         assert!(test.events().events().is_empty());
     }
 
+    /// Covers the case: notes of derived contexts are collected.
     #[test]
     fn notes_of_derived_contexts_are_collected() {
         let test = TestContext::new();
@@ -322,6 +330,7 @@ mod tests {
         assert!(test.notes(&ctx).is_empty());
     }
 
+    /// Covers the case: supplied evaluator reaches the context.
     #[test]
     fn supplied_evaluator_reaches_the_context() {
         let test = TestContext::new().with_evaluator(Arc::new(Constant));
@@ -330,6 +339,7 @@ mod tests {
         assert!(format!("{test:?}").contains("evaluator: true"));
     }
 
+    /// Covers the case: scripted processes run on the context clock.
     #[test]
     fn scripted_processes_run_on_the_context_clock() {
         let test = TestContext::new();

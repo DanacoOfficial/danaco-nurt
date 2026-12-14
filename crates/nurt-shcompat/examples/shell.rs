@@ -6,7 +6,7 @@
 // Responsibility:   A small program that runs the interpreter, for the tests and for the conformance runs.
 // Dependencies:     nurt_shcompat
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A small program that runs the interpreter as `sh` or as `bash`.
@@ -32,6 +32,7 @@ fn dialect_of(name: &str) -> Dialect {
     }
 }
 
+/// Runs the shell example with the script and the arguments from the command line.
 fn main() -> ExitCode {
     let mut arguments: Vec<String> = std::env::args().skip(1).collect();
     let invoked = std::env::args().next().unwrap_or_default();

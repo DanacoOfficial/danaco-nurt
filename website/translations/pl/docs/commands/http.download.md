@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents http.download.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # http.download
@@ -28,9 +28,7 @@ http.download <url> <to> [name: value]...
 `http.download` wysyła żądanie `GET` pod adres `url` i zapisuje treść odpowiedzi
 w pliku `to`. Treść jest zapisywana tak, jak została odebrana: żądanie prosi o
 `Accept-Encoding: identity`, a przekierowania są wykonywane. Połączenie z
-adresem lokalnym (pętla zwrotna, prywatny, link-local lub unikalny lokalny),
-także takim, na który rozwiązuje się nazwa lub prowadzi przekierowanie, wymaga
-zatwierdzenia (`E_APPROVAL_REQUIRED`, przyczyna `local address`); zob. `http.request`.
+adresem lokalnym nie wymaga zatwierdzenia; zob. `http.request`.
 
 Treść jest najpierw zapisywana w pliku częściowym `<to>.part` w katalogu celu.
 Plik `<to>.part.meta` zapisuje adres i walidator odpowiedzi: silny `ETag`, a w

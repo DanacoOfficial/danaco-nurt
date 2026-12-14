@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Documents recipe.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # recipe
@@ -52,7 +52,9 @@ wyszukiwana najpierw w projekcie, a potem na koncie; `scope:` ogranicza każde
 działanie poza `save` do jednego z nich, a z `save` wybiera plik (domyślnie
 projekt). Receptura projektu jest danymi, które przychodzą z repozytorium: działa
 pod tymi samymi kontrolami co program napisany przez wywołującego, a `show`
-wypisuje ją, zanim zostanie uruchomiona.
+wypisuje ją, zanim zostanie uruchomiona. Tekst wyniku `save` i `remove` podaje
+plik receptur ze ścieżką bezwzględną, także gdy plik leży w katalogu bazowym
+wywołania; inne polecenia zapisują ścieżkę pod `base` względem niego.
 
 Pliki są dokumentami TOML w formacie `nurt-recipes/1`, zapisywanymi w całości przez
 polecenie, z recepturami w kolejności ich nazw. `save` i `remove` zmieniają jeden
@@ -73,6 +75,13 @@ raportem programu i nie ma takiego wiersza. Receptura, która już się nie wią
 przykład dlatego, że zmieniono nazwę parametru, kończy się zwykłym błędem wiązania,
 który nazywa recepturę i jej plik oraz podaje pozycję w programie, który wypisuje
 `show`.
+
+Ścieżka względna w programie receptury jest rozwiązywana względem parametru
+wywołania `base` wywołania, które jej używa: `save` kompiluje program z `base`
+własnego wywołania i odrzuca ścieżkę względną, gdy wywołanie go nie ma
+(`E_PATH_RELATIVE`), a `run` rozwiązuje ścieżkę względem `base` wywołania
+`run`. `base` jest opcją wywołania, a nie parametrem `recipe`: zapisane w
+programie jako `base: "/srv/app"` daje `E_UNKNOWN_PARAM`; podaj je wywołaniu.
 
 `run` jest całym programem swojego wywołania. Nie stoi po innych etapach ani przed
 nimi i nie stoi wewnątrz `when`, `each` ani `steps`; etapów receptury używa się w

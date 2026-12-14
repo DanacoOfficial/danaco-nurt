@@ -4,14 +4,18 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           .githooks/pre-push
-# Responsibility:   Pre-push hook: no push to main, gitleaks on the pushed range, pre-push level of the local verification.
+# Responsibility:   Pre-push hook: no push to main, gitleaks on the pushed range and the report of the area config.
 # Dependencies:     tools/verify/verify.py, gitleaks
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-# Pre-push hook: forbids pushing directly to main and deleting main, runs gitleaks on the pushed range and the tests.
-# Changes reach main through a pull request and the merge queue.
+# Pre-push hook: forbids pushing directly to main and deleting main, runs gitleaks on the pushed range and
+# reports the findings of the area config of danaco-git-test (constant values instead of settings) in the
+# changed files. The report does not stop the push: the area finds values in the test data that are not
+# settings. The other checks of the code run once per stage: the static checks of the changed files at the
+# commit, the check of the pull request at the pull request. Changes reach main through a pull request and
+# the merge queue.
 set -euo pipefail
 
 zero=0000000000000000000000000000000000000000
@@ -39,4 +43,4 @@ while read -r _ local_sha remote_ref remote_sha; do
   fi
 done
 
-python3 -I tools/verify/verify.py --root "$root" --level pre-push --only static,tests,standard
+python3 -I tools/verify/verify.py --root "$root" --level pre-push --only config --mode report

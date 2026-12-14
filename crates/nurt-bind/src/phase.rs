@@ -6,7 +6,7 @@
 // Responsibility:   Effect kinds, execution phases, waiting and the rule of one effect.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Effect kinds, execution phases, waiting and the rule of one effect.
@@ -31,9 +31,9 @@ use crate::literal::duration_ms;
 use crate::signature::Bound;
 
 /// Commands admitted after the effect stage, on the records it produced.
-pub(crate) const AFTER_STAGES: [&str; 12] = [
+pub(crate) const AFTER_STAGES: [&str; 13] = [
     "assert", "filter", "select", "first", "last", "skip", "count", "sort", "group", "lines",
-    "parse", "split",
+    "parse", "split", "join",
 ];
 
 /// Command that checks the effect and rolls it back on failure.
@@ -103,6 +103,7 @@ fn sql_effect(spec: &StageSpec, args: &[BoundArg]) -> EffectKind {
     }
 }
 
+/// Reports whether the action applies to the input.
 fn applies(action: &str, args: &[BoundArg], input: &IoSpec) -> bool {
     let input_kind = matches!(input, IoSpec::Record(kind) if kind == action);
     let enum_value = args
@@ -114,6 +115,7 @@ fn applies(action: &str, args: &[BoundArg], input: &IoSpec) -> bool {
     input_kind || enum_value || parameter
 }
 
+/// Reports whether the value is set.
 fn is_set(value: &BoundExpr) -> bool {
     !matches!(value, BoundExpr::Null | BoundExpr::Bool { v: false })
 }
@@ -130,6 +132,7 @@ pub(crate) fn waits_of(spec: &StageSpec, args: &[BoundArg]) -> bool {
         })
 }
 
+/// Returns the threshold of the wait parameter.
 fn wait_threshold(param: &ParamSpec) -> u64 {
     param
         .default
@@ -138,6 +141,7 @@ fn wait_threshold(param: &ParamSpec) -> u64 {
         .unwrap_or(DEFAULT_WAIT_THRESHOLD_MS)
 }
 
+/// Reports whether the value exceeds the threshold.
 fn exceeds(value: &BoundExpr, threshold: u64) -> bool {
     match value {
         BoundExpr::Enum { v } => v == FOREVER,
@@ -226,6 +230,7 @@ impl<'p> Walk<'p> {
         Ok(())
     }
 
+    /// Determines the phase of an effect stage.
     fn effect_phase(
         &mut self,
         stage: &BoundStage,
@@ -247,6 +252,7 @@ impl<'p> Walk<'p> {
         })
     }
 
+    /// Returns the surface stage at the index.
     fn surface_stage(&self, index: usize) -> Option<&'p Stage> {
         match index {
             0 => match &self.pipeline.head {
@@ -257,6 +263,7 @@ impl<'p> Walk<'p> {
         }
     }
 
+    /// Returns the name of the first effect.
     fn effect_name(&self) -> String {
         self.first_effect
             .and_then(|index| self.surface_stage(index))
@@ -266,10 +273,12 @@ impl<'p> Walk<'p> {
             )
     }
 
+    /// Creates the error of a second effect in the pipeline.
     fn second_effect(&self, stage: &Stage, index: usize) -> BindError {
         self.second_effect_named(&stage.name, Some(stage), index)
     }
 
+    /// Creates the error of a second effect with the name.
     fn second_effect_named(&self, name: &str, surface: Option<&Stage>, index: usize) -> BindError {
         let first = self.first_effect.unwrap_or(0);
         let total = self.pipeline.stages.len() + 1;
@@ -293,10 +302,12 @@ impl<'p> Walk<'p> {
         )
     }
 
+    /// Creates the error of a stage that cannot follow the effect.
     fn not_after(&self, stage: &Stage, index: usize) -> BindError {
         self.not_after_named(&stage.name, Some(stage), index)
     }
 
+    /// Creates the error of the named stage that cannot follow the effect.
     fn not_after_named(&self, name: &str, surface: Option<&Stage>, index: usize) -> BindError {
         let error = BindError::new(
             ErrorCode::OneEffect,
@@ -313,10 +324,12 @@ impl<'p> Walk<'p> {
         self.with_steps(error, [assemble(self.pipeline, 0..index)])
     }
 
+    /// Creates the error of a stage after the verification.
     fn after_verify(&self, stage: &Stage, index: usize) -> BindError {
         self.after_verify_named(Some(stage), index)
     }
 
+    /// Creates the error of the named stage after the verification.
     fn after_verify_named(&self, surface: Option<&Stage>, index: usize) -> BindError {
         let error = BindError::new(
             ErrorCode::OneEffect,
@@ -327,6 +340,7 @@ impl<'p> Walk<'p> {
         self.with_steps(error, [assemble(self.pipeline, 0..index)])
     }
 
+    /// Creates the error of an effect inside a let binding.
     fn effect_in_let(&self, let_name: &str, name: &str, surface: Option<&Stage>) -> BindError {
         let error = BindError::new(
             ErrorCode::OneEffect,
@@ -347,6 +361,7 @@ impl<'p> Walk<'p> {
         }
     }
 
+    /// Attaches the steps to the error.
     fn with_steps<const N: usize>(
         &self,
         error: BindError,
@@ -360,6 +375,7 @@ impl<'p> Walk<'p> {
     }
 }
 
+/// Returns the names of the stages that may follow.
 fn after_names() -> Vec<String> {
     AFTER_STAGES
         .iter()
@@ -400,6 +416,7 @@ mod tests {
     use nurt_contracts::kinds::{Implementation, Reversibility};
     use nurt_contracts::spec::{ActionEffect, DefaultValue, ParamType};
 
+    /// Creates the specification of a stage with the effect for the tests.
     fn spec(effect: EffectKind) -> StageSpec {
         StageSpec {
             name: "request".to_owned(),
@@ -423,6 +440,7 @@ mod tests {
         }
     }
 
+    /// Creates an action with the effect for the tests.
     fn action(name: &str, effect: EffectKind) -> ActionEffect {
         ActionEffect {
             action: name.to_owned(),
@@ -432,6 +450,7 @@ mod tests {
         }
     }
 
+    /// Creates the wait parameter for the tests.
     fn wait_param(default: Option<&str>) -> ParamSpec {
         ParamSpec {
             name: "wait".to_owned(),
@@ -454,6 +473,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: takes the effect of an enumeration action.
     #[test]
     fn takes_the_effect_of_an_enumeration_action() {
         let mut request = spec(EffectKind::Read);
@@ -477,6 +497,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: takes the effect of a written parameter or an input kind.
     #[test]
     fn takes_the_effect_of_a_written_parameter_or_an_input_kind() {
         let mut command = spec(EffectKind::Read);
@@ -493,6 +514,7 @@ mod tests {
         assert_eq!(effect_of(&command, &unset, &job), EffectKind::Local);
     }
 
+    /// Covers the case: waits above the default or forever.
     #[test]
     fn waits_above_the_default_or_forever() {
         let mut run = spec(EffectKind::Process);
@@ -509,6 +531,7 @@ mod tests {
         assert!(!waits_of(&run, &wait(BoundExpr::Null)));
     }
 
+    /// Covers the case: waits above the threshold without a default.
     #[test]
     fn waits_above_the_threshold_without_a_default() {
         let mut retry = spec(EffectKind::Process);
@@ -520,6 +543,7 @@ mod tests {
         assert!(waits_of(&sleep, &[]));
     }
 
+    /// Creates the specification of the sql stage for the tests.
     fn sql_spec() -> StageSpec {
         let mut command = spec(EffectKind::Local);
         command.name = "sql".to_owned();
@@ -527,10 +551,12 @@ mod tests {
         command
     }
 
+    /// Creates the query argument for the tests.
     fn query(text: &str) -> BoundArg {
         BoundArg::given("query", BoundExpr::Text { v: text.to_owned() })
     }
 
+    /// Covers the case: sql is a read when its statements only read.
     #[test]
     fn sql_is_a_read_when_its_statements_only_read() {
         let command = sql_spec();
@@ -547,6 +573,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: sql is a change when a statement changes something.
     #[test]
     fn sql_is_a_change_when_a_statement_changes_something() {
         let command = sql_spec();
@@ -567,6 +594,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: sql with a query that is not a literal is a change.
     #[test]
     fn sql_with_a_query_that_is_not_a_literal_is_a_change() {
         let command = sql_spec();
@@ -582,6 +610,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: an explicit write decides the effect of sql.
     #[test]
     fn an_explicit_write_decides_the_effect_of_sql() {
         let command = sql_spec();

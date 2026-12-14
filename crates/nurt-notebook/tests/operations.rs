@@ -6,7 +6,7 @@
 // Responsibility:   Operations of the command group `notebook` on generated notebooks.
 // Dependencies:     nurt_contracts, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operations of the command group `notebook` on generated notebooks.
@@ -233,6 +233,22 @@ fn insert_without_ids_before_nbformat_4_5() {
     assert_eq!(inserted.id, None);
     let mut expected = original;
     cells_of(&mut expected).push(markdown(None, &["b"]));
+    assert_renders(&notebook, &expected);
+}
+
+#[test]
+fn insert_gives_the_existing_cells_without_an_id_one() {
+    let original = notebook(5, vec![code(None, &["a"], json!([]))]);
+    let mut notebook = open(&original);
+    let inserted = notebook
+        .insert(&Position::End, CellType::Markdown, "b")
+        .unwrap();
+    assert_eq!(inserted.id.as_deref(), Some("00000002"));
+    let mut expected = original;
+    let cells = cells_of(&mut expected);
+    cells.clear();
+    cells.push(code(Some("00000001"), &["a"], json!([])));
+    cells.push(markdown(Some("00000002"), &["b"]));
     assert_renders(&notebook, &expected);
 }
 

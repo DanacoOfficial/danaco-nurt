@@ -6,7 +6,7 @@
 // Responsibility:   Expansion of the backslash escapes of prompt strings.
 // Dependencies:     state
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expansion of the backslash escapes of prompt strings.
@@ -61,6 +61,7 @@ const MONTH_NAMES: [&str; 12] = [
     "December",
 ];
 
+/// Converts the seconds since the epoch to the calendar moment.
 fn moment(seconds: i64) -> Moment {
     let days = seconds.div_euclid(SECONDS_PER_DAY);
     let rest = seconds.rem_euclid(SECONDS_PER_DAY);
@@ -100,6 +101,7 @@ fn moment(seconds: i64) -> Moment {
     }
 }
 
+/// Converts the hour to the twelve hour clock.
 fn twelve_hour(hour: u32) -> u32 {
     match hour % 12 {
         0 => 12,
@@ -107,6 +109,7 @@ fn twelve_hour(hour: u32) -> u32 {
     }
 }
 
+/// Formats the moment with the strftime format.
 fn strftime(format: &str, at: &Moment) -> String {
     let mut out = String::new();
     let mut chars = format.chars();
@@ -194,6 +197,7 @@ pub(crate) fn format_seconds(format: &str, seconds: i64) -> String {
     strftime(format, &moment(seconds))
 }
 
+/// Returns the name of the current user.
 fn user_name(state: &State) -> String {
     state
         .vars
@@ -213,6 +217,7 @@ fn user_name(state: &State) -> String {
         .unwrap_or_else(|| "user".to_owned())
 }
 
+/// Returns the working directory for the prompt.
 fn working_directory(state: &State, base_only: bool) -> String {
     let pwd = state.vars.get_scalar("PWD").unwrap_or_default();
     if base_only {
@@ -265,6 +270,7 @@ fn trim_directories(path: &str, keep: usize) -> String {
     }
 }
 
+/// Returns the name of the terminal.
 fn terminal_name() -> String {
     if !crate::runtime::sys::isatty(0) {
         return "tty".to_owned();

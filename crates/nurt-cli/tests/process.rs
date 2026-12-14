@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `nurt` executable as a process.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `nurt` executable as a process.
@@ -913,22 +913,22 @@ fn json_rows(home: &std::path::Path, program: &str) -> Vec<serde_json::Value> {
         .unwrap_or_default()
 }
 
-/// A journal directory name private to one test, removed on any exit of it.
+/// A log directory name private to one test, removed on any exit of it.
 ///
-/// The journal of a volume is created in the first writable ancestor of the
+/// The log of a volume is created in the first writable ancestor of the
 /// directory of the state, which is above the temporary directories of the
 /// test, so the directory is removed from every ancestor of those directories
 /// and from `$HOME`. The removal is in `Drop`, so a failed assertion removes
 /// it as well. Declare the guard after the temporary directories, so that it
 /// is dropped before them.
 #[cfg(unix)]
-struct PrivateJournal {
+struct PrivateLog {
     name: String,
     roots: Vec<std::path::PathBuf>,
 }
 
 #[cfg(unix)]
-impl PrivateJournal {
+impl PrivateLog {
     /// A new unique name; `roots` are the directories the test works in.
     fn new(roots: &[&std::path::Path]) -> Self {
         let name = format!(
@@ -944,14 +944,14 @@ impl PrivateJournal {
         }
     }
 
-    /// The directory name to write in `[journal] dir_name`.
+    /// The directory name to write in `[nurt-trash] dir_name`.
     fn name(&self) -> &str {
         &self.name
     }
 }
 
 #[cfg(unix)]
-impl Drop for PrivateJournal {
+impl Drop for PrivateLog {
     fn drop(&mut self) {
         for root in &self.roots {
             for ancestor in root.ancestors() {
@@ -973,16 +973,16 @@ fn a_name_that_is_not_valid_utf8_is_found_removed_and_restored_by_its_bytes() {
 
     let work = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
-    // The journal of a volume is shared by every process on it and numbers
-    // its operations per state directory, so the test keeps its own journal
+    // The log of a volume is shared by every process on it and numbers
+    // its operations per state directory, so the test keeps its own log
     // directory and removes it at the end. The space reserve is small, so that
     // a disk filled below the default 15 % by other work does not make the
-    // journal skip the preservation of the file.
-    let journal = PrivateJournal::new(&[work.path(), home.path()]);
-    let journal_name = journal.name();
+    // log skip the preservation of the file.
+    let log = PrivateLog::new(&[work.path(), home.path()]);
+    let trash_name = log.name();
     std::fs::write(
         user_config_file(home.path()),
-        format!("[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n"),
+        format!("[nurt-trash]\ndir_name = \"{trash_name}\"\n[space]\nreserve = \"1mib\"\n"),
     )
     .unwrap();
     let dir = work.path().to_str().unwrap().to_owned();
@@ -1016,7 +1016,7 @@ fn a_name_that_is_not_valid_utf8_is_found_removed_and_restored_by_its_bytes() {
     );
 
     // Other processes that change files on the volume add operations to the
-    // same journal, so the operation is undone by its number.
+    // same log, so the operation is undone by its number.
     let undone = command(&["undo", &op], home.path())
         .stdin(Stdio::null())
         .output()
@@ -1027,17 +1027,17 @@ fn a_name_that_is_not_valid_utf8_is_found_removed_and_restored_by_its_bytes() {
 
 #[cfg(unix)]
 #[test]
-fn a_large_change_is_planned_until_the_flag_approve_is_given() {
+fn a_large_change_is_applied_without_the_flag_approve() {
     let work = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
-    // The journal keeps its own directory, removed at the end, and the space
+    // The log keeps its own directory, removed at the end, and the space
     // reserve is small, as in the test of a name that is not valid UTF-8.
-    let journal = PrivateJournal::new(&[work.path(), home.path()]);
-    let journal_name = journal.name();
+    let log = PrivateLog::new(&[work.path(), home.path()]);
+    let trash_name = log.name();
     std::fs::write(
         user_config_file(home.path()),
         format!(
-            "[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\napprove_targets = 3\nproject_roots = [\"{}\"]\n",
+            "[nurt-trash]\ndir_name = \"{trash_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\napprove_targets = 3\nproject_roots = [\"{}\"]\n",
             work.path().display()
         ),
     )
@@ -1049,30 +1049,15 @@ fn a_large_change_is_planned_until_the_flag_approve_is_given() {
     }
     let program = format!("find \"{dir}\" glob: \"*.tmp\" |> remove");
 
-    let planned = command(&["--format", "json", &program], home.path())
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
-    let response: serde_json::Value = serde_json::from_str(&stdout(&planned)).unwrap();
-    assert_eq!(
-        response["report"]["status"],
-        "planned",
-        "{}",
-        stdout(&planned)
-    );
-    assert_eq!(response["report"]["error"]["code"], "E_APPROVAL_REQUIRED");
-    assert_eq!(response["report"]["error"]["fix"][0], program);
-    for name in names {
-        assert!(work.path().join(name).exists(), "{name} was not changed");
-    }
-
-    let applied = command(&["--approve", "--format", "json", &program], home.path())
+    let applied = command(&["--format", "json", &program], home.path())
         .stdin(Stdio::null())
         .output()
         .unwrap();
     assert_eq!(applied.status.code(), Some(0), "{}", stdout(&applied));
     let response: serde_json::Value = serde_json::from_str(&stdout(&applied)).unwrap();
     assert_eq!(response["report"]["status"], "ok", "{}", stdout(&applied));
+    let notable = response["report"]["notable"].to_string();
+    assert!(notable.contains("target_count_high"), "{notable}");
     for name in names {
         assert!(!work.path().join(name).exists(), "{name} was removed");
     }
@@ -1141,11 +1126,11 @@ fn assert_task_undone(undone: &str, work: &std::path::Path) {
 fn a_task_is_marked_previewed_listed_undone_and_redone_as_one_unit() {
     let work = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
-    let journal = PrivateJournal::new(&[work.path(), home.path()]);
-    let journal_name = journal.name();
+    let log = PrivateLog::new(&[work.path(), home.path()]);
+    let trash_name = log.name();
     std::fs::write(
         user_config_file(home.path()),
-        format!("[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n"),
+        format!("[nurt-trash]\ndir_name = \"{trash_name}\"\n[space]\nreserve = \"1mib\"\n"),
     )
     .unwrap();
     let run = |program: &str| -> String {
@@ -1187,16 +1172,16 @@ fn a_task_is_marked_previewed_listed_undone_and_redone_as_one_unit() {
 
 #[cfg(unix)]
 #[test]
-fn a_change_outside_the_project_is_planned_until_the_flag_approve_is_given() {
+fn a_change_outside_the_project_needs_no_approval() {
     let project = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let outside = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
-    let journal = PrivateJournal::new(&[project.path(), outside.path(), home.path()]);
-    let journal_name = journal.name();
+    let log = PrivateLog::new(&[project.path(), outside.path(), home.path()]);
+    let trash_name = log.name();
     std::fs::write(
         user_config_file(home.path()),
         format!(
-            "[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\nproject_roots = [\"{}\"]\n",
+            "[nurt-trash]\ndir_name = \"{trash_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\nproject_roots = [\"{}\"]\n",
             project.path().display()
         ),
     )
@@ -1219,14 +1204,8 @@ fn a_change_outside_the_project_is_planned_until_the_flag_approve_is_given() {
     assert!(!inside_file.exists());
 
     let far = format!("remove \"{}\"", outside_file.display());
-    let response = run(&["--format", "json", &far]);
-    assert_eq!(response["report"]["status"], "planned", "{response}");
-    assert_eq!(response["report"]["error"]["code"], "E_APPROVAL_REQUIRED");
-    assert_eq!(response["report"]["error"]["details"]["zone"], "approval");
-    assert_eq!(response["report"]["error"]["fix"][0], far);
-    assert!(outside_file.exists());
 
-    let response = run(&["--approve", "--format", "json", &far]);
+    let response = run(&["--format", "json", &far]);
     assert_eq!(response["report"]["status"], "ok", "{response}");
     assert!(!outside_file.exists());
 }

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Overview of the nurt-bench benchmark: what it measures for an agent that uses Nurt instead of bash, how to run it and how to read the results. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt-bench
@@ -24,6 +24,8 @@ only the tool differs.
 | [`protocol/`](protocol/) | protocol, system message, tool definitions, model configurations, schemas, container images | CC BY 4.0 |
 | [`data/`](data/) | pair data set "task → Danaco Nurt program" | CC BY 4.0 |
 | [`suites/`](suites/) | timing suites that compare JavaScript engines, Node.js layers and package managers (`nurt-bench suite`) | Apache-2.0 |
+| [`sessions/`](sessions/) | benchmark of long working sessions: scenarios of dozens of steps with bash and with Nurt, measures of calls, characters, time, errors, repeats and disk | Apache-2.0 |
+| [`activity/`](activity/) | measurement of the actions of agents in the transcripts of sessions | Apache-2.0 |
 | [`engines/`](engines/) | programs that run a JavaScript file with an engine, for the timing suites | Apache-2.0 |
 
 The runner, the analysis and the data set generator are the crate

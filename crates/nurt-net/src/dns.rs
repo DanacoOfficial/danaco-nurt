@@ -6,7 +6,7 @@
 // Responsibility:   The command network.resolve: DNS queries over UDP and TCP and resolution of host names to addresses.
 // Dependencies:     hickory_resolver, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Name resolution.
@@ -123,6 +123,7 @@ impl QueryType {
         }
     }
 
+    /// Returns the record types of the query type.
     fn record_types(self) -> &'static [RecordType] {
         match self {
             Self::A => &[RecordType::A],
@@ -207,6 +208,7 @@ impl ResolverConfig {
     /// assert_eq!(config.timeout, Duration::from_secs(2));
     /// assert_eq!(config.attempts, 3);
     /// ```
+    /// The example shows the use of `from_resolv_conf`.
     #[must_use]
     pub fn from_resolv_conf(text: &str) -> Self {
         let mut config = Self {
@@ -241,6 +243,7 @@ impl ResolverConfig {
         config
     }
 
+    /// Applies the option of the resolver configuration.
     fn apply_option(&mut self, option: &str) {
         if let Some(seconds) = option
             .strip_prefix("timeout:")
@@ -267,11 +270,13 @@ impl ResolverConfig {
     /// cannot be read.
     ///
     /// [`from_resolv_conf`]: ResolverConfig::from_resolv_conf
+    /// The example shows the use of `system`.
     pub fn system(root: &SysRoot) -> Result<Self> {
         system_config(root)
     }
 }
 
+/// Reads the resolver configuration of the system.
 #[cfg(unix)]
 fn system_config(root: &SysRoot) -> Result<ResolverConfig> {
     let path = root.path("/etc/resolv.conf");
@@ -288,6 +293,7 @@ fn system_config(root: &SysRoot) -> Result<ResolverConfig> {
     }
 }
 
+/// Returns the resolver configuration of the system on this platform.
 #[cfg(windows)]
 fn system_config(_root: &SysRoot) -> Result<ResolverConfig> {
     let (config, options) = hickory_resolver::system_conf::read_system_conf().map_err(|error| {
@@ -332,6 +338,7 @@ fn system_config(_root: &SysRoot) -> Result<ResolverConfig> {
 /// assert_eq!(parse_server("192.0.2.53").unwrap().port(), 53);
 /// assert_eq!(parse_server("[2001:db8::53]:5353").unwrap().port(), 5353);
 /// ```
+/// The example shows the use of `parse_server`.
 pub fn parse_server(text: &str) -> Result<SocketAddr> {
     if let Ok(address) = text.parse::<SocketAddr>() {
         return Ok(address);
@@ -375,6 +382,7 @@ pub fn parse_server(text: &str) -> Result<SocketAddr> {
 /// let addresses = resolve_host("127.0.0.1").unwrap();
 /// assert_eq!(addresses, vec![IpAddr::V4(Ipv4Addr::LOCALHOST)]);
 /// ```
+/// The example shows the use of `resolve_host`.
 pub fn resolve_host(host: &str) -> Result<Vec<IpAddr>> {
     let literal = host.trim_start_matches('[').trim_end_matches(']');
     if let Ok(ip) = literal.parse::<IpAddr>() {
@@ -432,6 +440,7 @@ pub fn resolve_host(host: &str) -> Result<Vec<IpAddr>> {
 /// # Ok(())
 /// # }
 /// ```
+/// The example shows the use of `lookup`.
 pub fn lookup(
     config: &ResolverConfig,
     name: &str,
@@ -464,6 +473,7 @@ pub fn lookup(
     Ok(records)
 }
 
+/// Parses the domain name.
 fn domain_name(name: &str) -> Result<Name> {
     let invalid = || {
         Error::new(
@@ -480,6 +490,7 @@ fn domain_name(name: &str) -> Result<Name> {
     Ok(parsed)
 }
 
+/// Builds the record of the answer.
 fn answer_record(answer: &Answer, server: SocketAddr) -> DnsRecord {
     let record_type = answer.record_type();
     let mut value = answer.data.to_string();
@@ -508,12 +519,14 @@ fn server_label(server: SocketAddr) -> String {
     }
 }
 
+/// Builds the network error for the server.
 fn network_error(message: String, server: SocketAddr) -> Error {
     Error::new(ErrorCode::Network, message)
         .with_problem("dns")
         .with_detail("server", serde_json::Value::from(server_label(server)))
 }
 
+/// Returns whether the error is an interruption.
 fn is_interruption(error: &Error) -> bool {
     matches!(
         error.code(),
@@ -521,6 +534,7 @@ fn is_interruption(error: &Error) -> bool {
     )
 }
 
+/// Asks the servers of the configuration for the record type.
 fn ask(
     config: &ResolverConfig,
     name: &Name,
@@ -557,6 +571,7 @@ fn ask(
     }))
 }
 
+/// Exchanges the query with the server.
 fn exchange(
     server: SocketAddr,
     name: &Name,
@@ -589,6 +604,7 @@ struct Question<'a> {
     record_type: RecordType,
 }
 
+/// Exchanges the query with the server over UDP.
 fn udp_exchange(
     server: SocketAddr,
     query: &[u8],
@@ -646,6 +662,7 @@ fn udp_exchange(
     }
 }
 
+/// Exchanges the query with the server over TCP.
 fn tcp_exchange(
     server: SocketAddr,
     query: &[u8],
@@ -699,6 +716,7 @@ fn is_answer_to(message: &Message, id: u16, question: &Question<'_>) -> bool {
         )
 }
 
+/// Returns the query type of the arguments.
 fn query_type(args: &BoundArgs) -> Result<QueryType> {
     match args.value(PARAM_TYPE) {
         None | Some(Value::Null) => Ok(QueryType::A),
@@ -713,6 +731,7 @@ fn query_type(args: &BoundArgs) -> Result<QueryType> {
     }
 }
 
+/// Returns the required text argument.
 fn required_text<'a>(args: &'a BoundArgs, name: &str) -> Result<&'a str> {
     args.require(name)?;
     args.text(name)?.ok_or_else(|| {
@@ -751,6 +770,7 @@ impl Resolve {
 }
 
 impl StageImpl for Resolve {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -759,6 +779,7 @@ impl StageImpl for Resolve {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         query_type(args)?;
         let mut info = StaticInfo::default();
@@ -784,12 +805,14 @@ impl StageImpl for Resolve {
         Ok(info)
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Resolve {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -817,10 +840,12 @@ mod tests {
 
     use super::*;
 
+    /// Builds the answer of the name with the data for the tests.
     fn answer(name: &str, data: RData) -> Answer {
         Answer::from_rdata(Name::from_ascii(name).unwrap(), 300, data)
     }
 
+    /// Builds the response with the questions for the tests.
     fn response(id: u16, questions: &[(&str, RecordType)]) -> Message {
         let mut message = Message::query();
         message.metadata.id = id;
@@ -831,6 +856,7 @@ mod tests {
         message
     }
 
+    /// Covers the case: an answer must repeat the question of the query.
     #[test]
     fn an_answer_must_repeat_the_question_of_the_query() {
         let name = Name::from_ascii("example.test.").unwrap();
@@ -858,6 +884,7 @@ mod tests {
         assert!(!is_answer_to(&other_id, 7, &question));
     }
 
+    /// Covers the case: query type parsing ignores case.
     #[test]
     fn query_type_parsing_ignores_case() {
         assert_eq!("MX".parse::<QueryType>().unwrap(), QueryType::Mx);
@@ -866,6 +893,7 @@ mod tests {
         assert_eq!(error.found.as_deref(), Some("srv"));
     }
 
+    /// Covers the case: resolv conf keeps three servers and clamps options.
     #[test]
     fn resolv_conf_keeps_three_servers_and_clamps_options() {
         let config = ResolverConfig::from_resolv_conf(
@@ -878,6 +906,7 @@ mod tests {
         assert_eq!(config.attempts, 1);
     }
 
+    /// Covers the case: resolv conf without servers uses localhost.
     #[test]
     fn resolv_conf_without_servers_uses_localhost() {
         let config = ResolverConfig::from_resolv_conf("search example.org\n");
@@ -885,6 +914,7 @@ mod tests {
         assert_eq!(config.attempts, DEFAULT_ATTEMPTS);
     }
 
+    /// Covers the case: missing resolv conf gives defaults.
     #[test]
     fn missing_resolv_conf_gives_defaults() {
         let dir = tempfile::tempdir().unwrap();
@@ -898,6 +928,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: server parsing accepts addresses with and without port.
     #[test]
     fn server_parsing_accepts_addresses_with_and_without_port() {
         assert_eq!(
@@ -916,6 +947,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: answers are formatted without trailing dots.
     #[test]
     fn answers_are_formatted_without_trailing_dots() {
         let server: SocketAddr = "192.0.2.53:53".parse().unwrap();
@@ -942,6 +974,7 @@ mod tests {
         assert_eq!(record.server.as_deref(), Some("127.0.0.1:5353"));
     }
 
+    /// Covers the case: invalid domain names are rejected.
     #[test]
     fn invalid_domain_names_are_rejected() {
         assert_eq!(
@@ -955,6 +988,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: host literals are not resolved.
     #[test]
     fn host_literals_are_not_resolved() {
         assert_eq!(

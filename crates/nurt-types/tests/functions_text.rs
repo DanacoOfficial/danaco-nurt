@@ -6,7 +6,7 @@
 // Responsibility:   Text functions: slices, prefixes and suffixes, splitting, joining, padding, searching, defaults, `to_text` and `format`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text functions: slices, prefixes and suffixes, splitting, joining,

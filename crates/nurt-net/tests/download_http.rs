@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-net/tests/download_http.rs
-// Responsibility:   `http.download` against a server on the loopback interface: ranges, entity tags, digests, status errors, cancellation and the journal.
+// Responsibility:   `http.download` against a server on the loopback interface: ranges, entity tags, digests, status errors, cancellation and the log.
 // Dependencies:     http_server, nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `http.download` against a server on the loopback interface: ranges,
-//! entity tags, digests, status errors, cancellation and the journal.
+//! entity tags, digests, status errors, cancellation and the log.
 
 #![allow(
     clippy::indexing_slicing,
@@ -36,7 +36,7 @@ use http_server::{Reply, Request, TestServer, requested_range};
 use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{JournalStore, RollbackReason};
+use nurt_contracts::log::{LogStore, RollbackReason};
 use nurt_contracts::record::{ChangeAction, Effect};
 use nurt_contracts::stage::{
     ArgValue, BoundArgs, CancelReason, CancelToken, ExecCtx, StageData, StageImpl, StageInput,
@@ -45,7 +45,7 @@ use nurt_contracts::value::{Duration as ValueDuration, Size, Value};
 use nurt_net::http::download::{COMMAND, Download};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use sha2::{Digest, Sha256, Sha512};
 
 /// Length of the served file; larger than one read step of the command.
@@ -133,7 +133,7 @@ fn serve(resource: &Arc<Resource>) -> TestServer {
 }
 
 /// Temporary directory present both on disk, for the partial file, and in
-/// the virtual file system of the journal, for the target.
+/// the virtual file system of the log, for the target.
 struct Place {
     dir: tempfile::TempDir,
     context: TestContext,
@@ -200,7 +200,7 @@ impl Place {
         let stage = Download::new();
         let effect = stage.as_effect().unwrap();
         let plan = effect.plan(args, StageInput::none(), ctx)?;
-        let mut tx = self.context.journal().begin(begin_request(COMMAND));
+        let mut tx = self.context.log().begin(begin_request(COMMAND));
         match effect.apply(args, plan, tx.as_mut(), ctx) {
             Ok(outcome) => {
                 let StageData::Records(stream) = outcome.output.data else {
@@ -466,7 +466,7 @@ fn download_follows_redirect() {
 }
 
 #[test]
-fn download_atomic_replace_journaled() {
+fn download_atomic_replace_logged() {
     let resource = Resource::new(content(2), "\"v1\"");
     let server = serve(&resource);
     let place = Place::new();
@@ -476,7 +476,7 @@ fn download_atomic_replace_journaled() {
         .fs()
         .write_file(&place.target_abs(), &previous)
         .unwrap();
-    place.context.journal().clear();
+    place.context.log().clear();
 
     let effect = place.run(&place.args(&server.url("/file"), &[])).unwrap();
     assert_eq!(place.written(), Some(content(2)));
@@ -486,12 +486,12 @@ fn download_atomic_replace_journaled() {
         change.size_before,
         Some(Size::from_bytes(previous.len() as u64))
     );
-    let calls = place.context.journal().calls();
-    let position = |wanted: fn(&JournalCall) -> bool| calls.iter().position(wanted);
-    let preserve = position(|call| matches!(call, JournalCall::Preserve { .. })).unwrap();
-    let stage = position(|call| matches!(call, JournalCall::Stage { .. })).unwrap();
-    let apply = position(|call| matches!(call, JournalCall::Apply { ok: true, .. })).unwrap();
-    let commit = position(|call| matches!(call, JournalCall::Commit { .. })).unwrap();
+    let calls = place.context.log().calls();
+    let position = |wanted: fn(&LogCall) -> bool| calls.iter().position(wanted);
+    let preserve = position(|call| matches!(call, LogCall::Preserve { .. })).unwrap();
+    let stage = position(|call| matches!(call, LogCall::Stage { .. })).unwrap();
+    let apply = position(|call| matches!(call, LogCall::Apply { ok: true, .. })).unwrap();
+    let commit = position(|call| matches!(call, LogCall::Commit { .. })).unwrap();
     assert!(
         preserve < stage && stage < apply && apply < commit,
         "{calls:?}"
@@ -551,7 +551,7 @@ fn download_creates_the_missing_directories_by_default() {
     let place = Place::new();
     let deep = place.dir.path().join("new").join("sub").join("file.bin");
     // The command creates the directories on the disk, where the partial file
-    // is written; the journal of the test keeps the target in its virtual file
+    // is written; the log of the test keeps the target in its virtual file
     // system, which gets the same directories, as one disk would have them.
     let sub = AbsPath::new(place.dir.path().join("new").join("sub")).unwrap();
     place.context.fs().create_dir_all(&sub).unwrap();

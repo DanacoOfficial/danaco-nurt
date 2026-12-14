@@ -6,7 +6,7 @@
 // Responsibility:   Reader of the format `nurt-program-catalog/1`: index, guides and localized overlays.
 // Dependencies:     diag, guide, index, paths, types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reader of the format `nurt-program-catalog/1`: index, guides and localized overlays.
@@ -62,6 +62,7 @@ impl Catalog {
             .unwrap_or_default()
     }
 
+    /// Opens the root of the catalog.
     fn open_root(&self) -> Result<Root, String> {
         Root::open(&self.root)
             .map_err(|error| format!("catalog directory cannot be opened: {error}"))

@@ -6,7 +6,7 @@
 // Responsibility:   History expansion: events, word designators and modifiers.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! History expansion as the history library of bash does it: the events `!!`,
@@ -28,6 +28,7 @@ pub(crate) struct Characters {
 }
 
 impl Default for Characters {
+    /// Returns the default characters of the history expansion.
     fn default() -> Self {
         Self {
             event: '!',
@@ -752,14 +753,17 @@ fn parse_designator(
 mod tests {
     use super::{Characters, Outcome, expand, tokenize};
 
+    /// Converts the lines to the past history for the tests.
     fn past(lines: &[&str]) -> Vec<String> {
         lines.iter().map(|line| (*line).to_owned()).collect()
     }
 
+    /// Expands the line against the past lines for the tests.
     fn run(line: &str, lines: &[&str]) -> Outcome {
         expand(line, &past(lines), 1, Characters::default())
     }
 
+    /// Covers the case: tokenizes like the history library.
     #[test]
     fn tokenizes_like_the_history_library() {
         assert_eq!(tokenize("a b;c"), ["a", "b", ";", "c"]);
@@ -767,6 +771,7 @@ mod tests {
         assert_eq!(tokenize("x >> y && z"), ["x", ">>", "y", "&&", "z"]);
     }
 
+    /// Covers the case: expands events.
     #[test]
     fn expands_events() {
         let lines = ["ls -l /tmp", "echo one two", "make all"];
@@ -805,6 +810,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: applies modifiers.
     #[test]
     fn applies_modifiers() {
         let lines = ["echo a/b.txt"];
@@ -830,6 +836,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: leaves quoted and plain marks.
     #[test]
     fn leaves_quoted_and_plain_marks() {
         let lines = ["ls"];

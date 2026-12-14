@@ -6,7 +6,7 @@
 // Responsibility:   Cells of a notebook read as file content.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cells of a notebook read as file content.
@@ -45,6 +45,8 @@ pub struct NotebookContent {
 /// assert_eq!(content.cells[0].outputs_summary.as_deref(), Some("no outputs"));
 /// # Ok::<(), nurt_notebook::NotebookError>(())
 /// ```
+///
+/// The summary of the outputs is `no outputs` for a cell without outputs.
 pub fn cells_as_content(bytes: &[u8]) -> Result<NotebookContent, NotebookError> {
     let notebook = Notebook::parse(bytes)?;
     let (nbformat, nbformat_minor) = notebook.nbformat();

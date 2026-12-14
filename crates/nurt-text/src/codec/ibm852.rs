@@ -6,7 +6,7 @@
 // Responsibility:   IBM code page 852, the DOS Central European code page.
 // Dependencies:     oem_cp
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! IBM code page 852, the DOS Central European code page.
@@ -22,10 +22,12 @@ use super::Unmappable;
 
 const UPPER_HALF: u8 = 0x80;
 
+/// Decodes the bytes in IBM 852 to text.
 pub(super) fn decode(bytes: &[u8]) -> String {
     bytes.iter().map(|&byte| decode_byte(byte)).collect()
 }
 
+/// Returns the character of the byte: the ASCII character for the lower half, otherwise the one from the decoding table.
 fn decode_byte(byte: u8) -> char {
     match byte.checked_sub(UPPER_HALF) {
         Some(index) => DECODING_TABLE_CP852
@@ -36,6 +38,11 @@ fn decode_byte(byte: u8) -> char {
     }
 }
 
+/// Appends the IBM 852 bytes of the text to `out`.
+///
+/// # Errors
+///
+/// Returns [`Unmappable`] for a character that IBM 852 cannot represent.
 pub(super) fn encode(text: &str, out: &mut Vec<u8>) -> Result<(), Unmappable> {
     out.reserve(text.len());
     for (offset, character) in text.char_indices() {

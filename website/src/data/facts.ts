@@ -6,7 +6,7 @@
 // Responsibility:   The numbers the site quotes: counted from the repository at build time or measured in a recorded run, each with a short label (for a measurement the version, the platform and the date). Pages use the Fact component, so that a number is written in one place only.
 // Dependencies:     node:fs, website.config.site
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -40,6 +40,7 @@ export interface Fact {
 // The build runs in the website directory, so the repository is its parent; a module URL points into the bundle and cannot be used.
 const repositoryRoot = path.resolve(process.cwd(), '..');
 
+// Counts the entries of the directory that satisfy the predicate.
 function countEntries(directory: string, predicate: (name: string) => boolean): number {
   const location = path.join(repositoryRoot, directory);
   if (!existsSync(location)) {
@@ -52,6 +53,7 @@ const commandPages = countEntries('docs/commands', (name) => name.endsWith('.md'
 const crateDirectories = countEntries('crates', (name) => !name.startsWith('.'));
 const specificationFiles = countEntries('spec', (name) => name.endsWith('.md'));
 
+// Reads the JSON file of the repository.
 function readJson(file: string): Record<string, unknown> {
   const location = path.join(repositoryRoot, file);
   if (!existsSync(location)) {

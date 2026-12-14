@@ -6,7 +6,7 @@
 // Responsibility:   Encodes and decodes the JSON-RPC 2.0 requests, responses and notifications that the client exchanges with a language server.
 // Dependencies:     serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! JSON-RPC 2.0 messages.
@@ -51,6 +51,7 @@ pub enum RequestId {
 }
 
 impl fmt::Display for RequestId {
+    /// Writes the identifier of the request.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Number(number) => write!(f, "{number}"),
@@ -84,6 +85,7 @@ impl RpcError {
 }
 
 impl fmt::Display for RpcError {
+    /// Writes the message and the code of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} (code {})", self.message, self.code)
     }
@@ -125,6 +127,7 @@ pub struct MessageError {
 }
 
 impl MessageError {
+    /// Creates the error with the reason.
     const fn new(reason: &'static str) -> Self {
         Self { reason }
     }
@@ -190,6 +193,7 @@ impl Message {
         }
     }
 
+    /// Builds the response message from the identifier and the object.
     fn response_from(
         id: Option<RequestId>,
         mut object: Map<String, Value>,

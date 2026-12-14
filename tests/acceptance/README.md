@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the clean-machine acceptance of the compatibility interpreters. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-07 -->
+<!-- Version:          0.1.10, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Clean-machine acceptance

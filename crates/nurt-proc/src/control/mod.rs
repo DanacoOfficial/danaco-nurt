@@ -6,7 +6,7 @@
 // Responsibility:   Process groups, job objects, limits, signals and suspension.
 // Dependencies:     nurt_contracts, process
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process groups, job objects, limits, signals and suspension.
@@ -47,6 +47,7 @@ mod tests;
 struct SystemControl;
 
 impl ProcessControl for SystemControl {
+    /// Starts the process described by the request and sends its output to the sink.
     fn spawn(
         &self,
         request: SpawnRequest,

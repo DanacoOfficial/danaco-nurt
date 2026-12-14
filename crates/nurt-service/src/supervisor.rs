@@ -6,7 +6,7 @@
 // Responsibility:   Supervision of one hosted module: start on a dedicated thread, health polling, restart with a growing delay and a restart rate limit.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Supervision of one hosted module: start on a dedicated thread, health
@@ -51,6 +51,7 @@ pub(crate) struct RestartPolicy {
 }
 
 impl Default for RestartPolicy {
+    /// Returns the default restart policy.
     fn default() -> Self {
         Self {
             initial_delay: Duration::from_secs(1),
@@ -84,6 +85,7 @@ pub(crate) struct Shared {
 }
 
 impl Shared {
+    /// Returns the configuration of the module.
     pub(crate) fn config(&self) -> Arc<Config> {
         Arc::clone(&self.config.lock().unwrap_or_else(PoisonError::into_inner))
     }
@@ -111,6 +113,7 @@ enum Outcome {
 }
 
 impl Supervisor {
+    /// Creates the supervisor of the module.
     pub(crate) fn new(module: Arc<dyn ServiceModule>) -> Self {
         Self {
             name: module.name().to_owned(),
@@ -124,14 +127,17 @@ impl Supervisor {
         }
     }
 
+    /// Returns the name of the module.
     pub(crate) fn name(&self) -> &str {
         &self.name
     }
 
+    /// Locks the status of the module.
     fn status(&self) -> MutexGuard<'_, Status> {
         self.status.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Sets the state of the module with the reason.
     fn set(&self, state: ModuleState, reason: Option<String>) {
         let mut status = self.status();
         status.state = state;
@@ -144,6 +150,7 @@ impl Supervisor {
         self.set(ModuleState::Failed, Some(reason));
     }
 
+    /// Returns the state of the module.
     pub(crate) fn state(&self) -> ModuleState {
         self.status().state
     }
@@ -172,6 +179,7 @@ impl Supervisor {
             .spawn(move || supervisor.supervise(&shared, &stop, &receiver))
     }
 
+    /// Runs the module and restarts it according to the policy.
     fn supervise(&self, shared: &Shared, stop: &CancelToken, reset: &mpsc::Receiver<()>) {
         let mut attempt = 0_u32;
         let mut recent: VecDeque<Duration> = VecDeque::new();
@@ -264,6 +272,7 @@ impl Supervisor {
         }
     }
 
+    /// Watches the module until it finishes or is stopped.
     fn monitor(
         &self,
         finished: &mpsc::Receiver<Result<ContractResult<()>, String>>,
@@ -328,11 +337,13 @@ impl Supervisor {
         }
     }
 
+    /// Informs the module that the client has closed.
     pub(crate) fn client_closed(&self, client: &str) {
         self.module.client_closed(client);
     }
 }
 
+/// Waits for a reset or the stop and reports whether a reset came.
 fn wait_for_reset(reset: &mpsc::Receiver<()>, stop: &CancelToken) -> bool {
     loop {
         match reset.recv_timeout(PARKED_POLL) {
@@ -344,6 +355,7 @@ fn wait_for_reset(reset: &mpsc::Receiver<()>, stop: &CancelToken) -> bool {
     }
 }
 
+/// Returns the message of the panic payload.
 fn panic_message(payload: &(dyn Any + Send)) -> String {
     payload
         .downcast_ref::<&str>()

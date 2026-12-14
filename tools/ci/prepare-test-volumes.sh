@@ -7,12 +7,14 @@
 # Responsibility:   Prepares the file-backed volumes that the ignored volume tests of the repository mount.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-11-28
+# Version:          0.1.10, 2026-11-28
 # License:          see the LICENSE file or https://www.danaco-group.pl
+
+set -euo pipefail
 
 #
 # Prepares the file-backed volumes that the ignored volume tests of the
-# repository mount (tests/d2/volumes, tests/d2/retention and the volume tests
+# repository mount (tests/log/volumes, tests/log/retention and the volume tests
 # of crates/nurt-fs) and writes a file of "export" lines naming them.
 #
 # Volumes, one image file each unless stated otherwise:
@@ -45,8 +47,6 @@
 # mkfs.btrfs, losetup, mount with overlayfs, setquota (package "quota").
 #
 # Exit status: 0 success, 1 failure, 2 usage error.
-
-set -eu
 
 readonly MIB=1048576
 

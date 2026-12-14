@@ -6,7 +6,7 @@
 // Responsibility:   The object behind process.env: string values, optional case folding of names, Node error for non-data descriptors.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // The script is one function expression. The host calls it with an object
@@ -21,6 +21,7 @@
   const index = new Map();
   const fold = caseInsensitive ? (name) => name.toUpperCase() : (name) => name;
 
+  // Stores the variable under the folded name.
   function store(name, value) {
     const folded = fold(name);
     const previous = index.get(folded);
@@ -36,11 +37,13 @@
     store(names[i], initial[names[i]]);
   }
 
+  // Rejects the symbol used as the name of the variable.
   function rejectSymbol() {
     throw new TypeError('Cannot convert a Symbol value to a string');
   }
 
   return new Proxy(target, {
+    // Reads the variable of the environment.
     get(object, name, receiver) {
       if (typeof name === 'symbol') {
         return Reflect.get(object, name, receiver);
@@ -51,6 +54,7 @@
       }
       return object[actual];
     },
+    // Writes the variable of the environment.
     set(object, name, value) {
       if (typeof name === 'symbol') {
         rejectSymbol();
@@ -58,12 +62,14 @@
       store(name, `${value}`);
       return true;
     },
+    // Returns whether the variable exists.
     has(object, name) {
       if (typeof name === 'symbol') {
         return Reflect.has(object, name);
       }
       return index.has(fold(name)) || Reflect.has(object, name);
     },
+    // Deletes the variable of the environment.
     deleteProperty(object, name) {
       if (typeof name === 'symbol') {
         return Reflect.deleteProperty(object, name);
@@ -76,6 +82,7 @@
       }
       return true;
     },
+    // Returns the descriptor of the variable.
     getOwnPropertyDescriptor(object, name) {
       if (typeof name === 'symbol') {
         return Reflect.getOwnPropertyDescriptor(object, name);
@@ -91,6 +98,7 @@
         configurable: true,
       };
     },
+    // Defines the variable of the environment.
     defineProperty(object, name, descriptor) {
       if (typeof name === 'symbol') {
         rejectSymbol();

@@ -6,7 +6,7 @@
 // Responsibility:   Get-Date, Set-Date, New-TimeSpan and Start-Sleep.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Get-Date`, `Set-Date`, `New-TimeSpan` and `Start-Sleep`.
@@ -104,12 +104,14 @@ fn register_new_timespan(registry: &mut CommandRegistry, platform: Platform) {
     .add(registry, platform, || Flow::boxed((), sleep_step, nothing));
 }
 
+/// Builds the error for the value out of range.
 fn out_of_range(message: &str) -> RuntimeError {
     RuntimeError::new("System.ArgumentOutOfRangeException", message)
         .with_id("ArgumentOutOfRangeException")
         .with_category(ErrorCategory::InvalidArgument)
 }
 
+/// Returns the date of the value.
 fn date_value(value: Option<Value>) -> Option<PsDateTime> {
     match value {
         Some(Value::DateTime(date)) => Some(date),
@@ -117,6 +119,7 @@ fn date_value(value: Option<Value>) -> Option<PsDateTime> {
     }
 }
 
+/// Implements the Get-Date cmdlet.
 fn get_date_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let mut base = match date_value(args.value("Date")) {
         Some(date) => date,
@@ -183,6 +186,7 @@ fn get_date_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Ru
     cx.write_object(Value::DateTime(base))
 }
 
+/// Implements the Set-Date cmdlet.
 fn set_date_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let target = if let Some(Value::TimeSpan(span)) = args.value("Adjust") {
         PsDateTime::new(now_utc().ticks + span.ticks, DateTimeKind::Utc)
@@ -207,6 +211,7 @@ fn set_date_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Ru
     Ok(())
 }
 
+/// Implements the New-TimeSpan cmdlet.
 fn new_timespan_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if args.has("Start") || args.has("End") {
         let start = date_value(args.value("Start")).unwrap_or_else(|| to_local(now_utc()));
@@ -222,6 +227,7 @@ fn new_timespan_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -
     cx.write_object(Value::TimeSpan(PsTimeSpan::from_ticks(ticks)))
 }
 
+/// Implements the Start-Sleep cmdlet.
 fn sleep_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let mut milliseconds: f64 = 0.0;
     if let Some(seconds) = args.float("Seconds") {

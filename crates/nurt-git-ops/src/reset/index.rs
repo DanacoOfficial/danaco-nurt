@@ -6,7 +6,7 @@
 // Responsibility:   Index states built from trees and the file status data of a new index.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Index states built from trees and the file status data of a new index.
@@ -121,6 +121,7 @@ pub(crate) fn with_stats(
 mod tests {
     use super::*;
 
+    /// Builds the index state with the paths for the tests.
     fn state_with(paths: &[&str]) -> State {
         let hash = gix::hash::Kind::Sha1;
         let mut state = State::new(hash);
@@ -140,6 +141,7 @@ mod tests {
         state
     }
 
+    /// Covers the case: stat data of unchanged entries is kept and written entries are cleared.
     #[test]
     fn stat_data_of_unchanged_entries_is_kept_and_written_entries_are_cleared() {
         let old = state_with(&["a", "b"]);
@@ -158,6 +160,7 @@ mod tests {
         assert_eq!(sizes, vec![3, 0]);
     }
 
+    /// Covers the case: entry kinds follow the modes.
     #[test]
     fn entry_kinds_follow_the_modes() {
         assert_eq!(entry_kind(Mode::FILE), EntryKind::Blob);

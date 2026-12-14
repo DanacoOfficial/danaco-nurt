@@ -6,7 +6,7 @@
 // Responsibility:   Parser of `cargo clippy --message-format=json` output.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parser of `cargo clippy --message-format=json` output.
@@ -70,6 +70,7 @@ pub(crate) fn parse(output: &ToolOutput, dir: &Path) -> Vec<Finding> {
         .collect()
 }
 
+/// Converts the diagnostic into a finding.
 fn convert(diagnostic: Diagnostic, dir: &Path) -> Option<Finding> {
     let severity = match diagnostic.level.as_str() {
         "error" | "error: internal compiler error" => FindingSeverity::Error,

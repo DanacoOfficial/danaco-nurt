@@ -6,7 +6,7 @@
 // Responsibility:   Signatures inside commit and tag objects.
 // Dependencies:     bstr, gix_object, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Signatures inside commit and tag objects.
@@ -101,6 +101,7 @@ pub fn sign_tag(
 /// assert_eq!(result.status, SignatureStatus::None);
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `verify_commit`.
 pub fn verify_commit(
     data: &[u8],
     hash_kind: gix_hash::Kind,
@@ -143,6 +144,7 @@ pub fn verify_commit(
 /// assert_eq!(result.status, SignatureStatus::None);
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `verify_tag`.
 pub fn verify_tag(
     data: &[u8],
     hash_kind: gix_hash::Kind,
@@ -164,6 +166,7 @@ pub fn verify_tag(
     signer.verify(&signed.to_bstring(), &with_newline(signature.data), &config)
 }
 
+/// Serializes the object of the kind to bytes.
 fn serialize(object: &impl WriteTo, kind: &str) -> Result<Vec<u8>> {
     let mut out = Vec::new();
     object.write_to(&mut out).map_err(|error| {
@@ -177,6 +180,7 @@ fn serialize(object: &impl WriteTo, kind: &str) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// Builds the error for the malformed object.
 fn malformed(kind: &str, detail: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -184,6 +188,7 @@ fn malformed(kind: &str, detail: &str) -> Error {
     )
 }
 
+/// Returns the signature that ends with a newline.
 fn with_newline(signature: &[u8]) -> Vec<u8> {
     let mut armored = signature.to_vec();
     if !armored.ends_with(b"\n") {
@@ -192,6 +197,7 @@ fn with_newline(signature: &[u8]) -> Vec<u8> {
     armored
 }
 
+/// Builds the result for an object without a signature.
 fn unsigned() -> CommitSignature {
     CommitSignature {
         status: SignatureStatus::None,

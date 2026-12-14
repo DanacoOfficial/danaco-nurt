@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Error codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Kody błędów {#error-codes}
@@ -32,7 +32,7 @@ Błąd jest składnikiem `error` raportu skutku. Składniki inne niż `code` i `
 | `expected` | dowolny | Co było oczekiwane: nazwy, typy, liczby lub skróty; do ośmiu najbliższych nazw dla nieznanych nazw. |
 | `actual` | dowolny | Co znaleziono zamiast tego. |
 | `sample` | lista tekstów | Próbka dotyczących rekordów lub ścieżek. |
-| `candidates` | lista obiektów | Uszeregowane gotowe programy: `rank`, `ref` (identyfikator dla `accept`), `program`, `why`. |
+| `candidates` | lista obiektów | Uszeregowane gotowe programy: `rank`, `ref` (identyfikator dla `accept`), `program`, `why`. Nieznana wartość, nieznany parametr albo nieznane pole oraz nieprawidłowa wartość (`E_UNKNOWN_VALUE`, `E_UNKNOWN_PARAM`, `E_UNKNOWN_FIELD`, `E_INVALID_VALUE`) zachowują swój kod i podają programy, które w miejscu `found` wpisują jedną wartość z `expected` i się kompilują: jeden taki program jest poprawką `fix`, kilka tworzy `candidates`. Błąd składni (`E_SYNTAX`) podaje w ten sam sposób programy, które przed `found` wpisują jeden token z `expected`. |
 | `next_steps` | lista tekstów | Dalsze wywołania kończące zadanie, na przykład części podzielonego programu. |
 | `effect_applied` | bool | Skutek programu jest w świecie mimo błędu, jak po nieudanej asercji w etapie `5a` lub scaleniu z konfliktami; nieobecne, gdy fałsz. |
 | `details` | obiekt | Dane właściwe dla kodu, na przykład `path`, `os_error`, `holders` używanego pliku, `partial_read` nieudanego etapu, `released` elementy częściowego wpisu kosza. Błąd dotyczący postaci wywołania polecenia (`E_UNKNOWN_PARAM`, `E_UNKNOWN_VALUE`, `E_MISSING_PARAM`, `E_PARAM_CONFLICT`, `E_TYPE`, `E_ARITY`, `E_INVALID_VALUE`), którego `help` nazywa polecenie, zawiera `usage`: sygnaturę polecenia w jednym wierszu, z parametrami pozycyjnymi i każdym parametrem nazwanym. Parametry nazwane mają swoje wartości domyślne lub wartości (`order:asc|desc`), gdy wiersz ma co najwyżej 300 znaków, w przeciwnym razie same nazwy (`glob: mode:`). |
@@ -44,7 +44,7 @@ Błąd jest składnikiem `error` raportu skutku. Składniki inne niż `code` i `
 |---|---|---|
 | `command` | lista tekstów | Argumenty uruchomienia. |
 | `exit_code` | int lub null | Kod zakończenia uruchomienia; null dla uruchomienia zakończonego sygnałem lub limitem. |
-| `diagnostics` | obiekt | Tylko gdy wyjście pochodziło ze znanego narzędzia: `tool`, `errors`, `warnings` (liczby wszystkich) oraz `first`, pierwsze najwyżej 10 różnych błędów (`file`, `line`, `col`, `code`, `message`, `severity`, `count`). |
+| `diagnostics` | obiekt | Tylko gdy wyjście pochodziło ze znanego narzędzia: `tool`, `errors`, `warnings` (liczby wszystkich), `distinct_errors` (liczba odrębnych przyczyn, gdy jest większa niż liczba wymienionych) oraz `first`, pierwsze najwyżej 10 różnych błędów (`file`, `line`, `col`, `code`, `message`, `severity`, `count`). |
 | `tail` | lista tekstów | Ostatnie najwyżej 10 wierszy wyjścia (standardowe wyjście, a potem standardowe wyjście błędów), każdy najwyżej 200 znaków. |
 | `output_file` | tekst | Plik z całym wyjściem; nieobecny, gdy uruchomienie niczego nie zachowało. |
 
@@ -82,7 +82,7 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_AST_VERSION` | 0 | `NURT_E_ARG` | Wersja drzewa składni jest nowsza, niż obsługuje instancja; nieznane węzły są wymienione. |
 | `E_AST_SCHEMA` | 0 | `NURT_E_ARG` | Drzewo składni nie jest zgodne ze swoim schematem. |
 | `E_UNKNOWN_COMMAND` | 1 | `NURT_E_ARG` | Nieznane polecenie; `expected` wymienia do ośmiu najbliższych nazw. |
-| `E_UNKNOWN_PARAM` | 1 | `NURT_E_ARG` | Nieznany parametr polecenia; `expected` wymienia do ośmiu najbliższych nazw. |
+| `E_UNKNOWN_PARAM` | 1 | `NURT_E_ARG` | Nieznany parametr polecenia; `expected` wymienia każdy parametr, który przyjmuje postać polecenia, od najbliższego, tak jak `usage`. |
 | `E_UNKNOWN_NAME` | 1 | `NURT_E_ARG` | Nieznana nazwa `@name` wyniku `let`. |
 | `E_UNKNOWN_FIELD` | 1, 2 | `NURT_E_ARG` | Nieznane pole rekordu; `expected` wymienia pola. |
 | `E_UNKNOWN_VALUE` | 1 | `NURT_E_ARG` | Nieznana wartość wyliczenia; `expected` wymienia wartości. |
@@ -135,8 +135,8 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_TIMEOUT` | 2, 5 | `NURT_E_TIMEOUT` | Osiągnięto limit czasu. |
 | `E_CANCELLED` | 2, 5 | `NURT_E_CANCELLED` | Wykonanie zostało anulowane. |
 | `E_LIMIT` | 2, 5 | `NURT_OK` | Osiągnięto limit zasobów. |
-| `E_CONFIRM` | 4 | `NURT_OK` | Trwałe usunięcie wymaga potwierdzenia ze swojego podglądu: wywołanie nie miało `confirm` albo żeton nie pasuje już do celów, bo zbiór wpisów się zmienił; nic nie zostało usunięte. `fix` zawiera wywołanie z bieżącym żetonem. |
-| `E_APPROVAL_REQUIRED` | 4 | `NURT_OK` | Zmiany programu osiągają `scope.approve_targets` celów lub `scope.approve_bytes` bajtów, liczone po wszystkich skutkach programu lub skryptu, albo skutek zatrzymuje reguła stref ryzyka (`scope.zones`: zmiana poza strefą swobodną, polecenie o skutku zewnętrznym lub nieodwracalnym, podwyższone uprawnienia), a wywołanie go nie zatwierdza: status to `planned`, plan jest wypisany, a skutek, który osiągnął próg, niczego nie zmienił. `fix` zawiera ten sam program, który powtarza się z opcją wywołania `approve: true` (wiersz poleceń `--approve`); `details.approve` wskazuje opcję, flagę i zmienną hosta. Polecenie `erase` nie używa tego błędu: ma własne potwierdzenie, `E_CONFIRM`. |
+| `E_CONFIRM` | 4 | `NURT_OK` | Trwałe usunięcie z `confirm`, którego token nie pasuje już do celów, bo zbiór wpisów się zmienił albo token należy do innych celów; nic nie zostało usunięte. `fix` zawiera wywołanie z bieżącym żetonem. |
+| `E_APPROVAL_REQUIRED` | 4 | `NURT_OK` | Skutek zatrzymuje reguła stref ryzyka (`scope.zones`: polecenie krytyczne, podwyższone uprawnienia), a wywołanie go nie zatwierdza: status to `planned`, plan jest wypisany, a ten skutek niczego nie zmienił. Progi `scope.approve_targets` i `scope.approve_bytes` nie dają tego błędu. `fix` zawiera ten sam program, który powtarza się z opcją wywołania `approve: true` (wiersz poleceń `--approve`); `details.approve` wskazuje opcję, flagę i zmienną hosta. Polecenie `erase` nie używa tego błędu. |
 | `E_STAGE_FAILED` | 2, 5, 6 | `NURT_OK` | Etap zakończył się niepowodzeniem; `partial_read` w `details` może zawierać to, co odczytano. |
 | `E_ROLLED_BACK` | 2, 5, 6 | `NURT_OK` | Weryfikacja się nie powiodła, a skutek został wycofany. |
 | `E_ROLLBACK_FAILED` | 2, 5, 6 | `NURT_OK` | Wycofanie nie mogło przywrócić wszystkiego; pliki są wymienione wraz z instrukcjami. |

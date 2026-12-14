@@ -6,7 +6,7 @@
 // Responsibility:   The examples of the `archive.extract` page of the command documentation and the transaction checks of the command, run on the virtual file system.
 // Dependencies:     archive_support, nurt_archive, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The examples of the `archive.extract` page of the command documentation
@@ -27,7 +27,7 @@ use nurt_archive::create::Input;
 use nurt_archive::list::Format;
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{Follow, Fs};
-use nurt_contracts::journal::{JournalStore, TargetPath};
+use nurt_contracts::log::{LogStore, TargetPath};
 use nurt_contracts::record::ChangeAction;
 use nurt_contracts::stage::StageInput;
 use nurt_contracts::value::Value;
@@ -290,7 +290,7 @@ fn an_archive_changed_after_the_plan_fails_with_stale_before_any_change() {
         )
         .expect("the archive is replaced");
 
-    let mut tx = test.journal().begin(begin_request("archive.extract"));
+    let mut tx = test.log().begin(begin_request("archive.extract"));
     let error = effect
         .apply(&args, plan, tx.as_mut(), &ctx)
         .expect_err("the archive changed");
@@ -322,7 +322,7 @@ fn a_target_changed_after_the_plan_fails_with_stale_and_is_kept() {
         .write_file(&abs("/out/a.txt"), b"written meanwhile")
         .expect("another program writes the file");
 
-    let mut tx = test.journal().begin(begin_request("archive.extract"));
+    let mut tx = test.log().begin(begin_request("archive.extract"));
     let error = effect
         .apply(&args, plan, tx.as_mut(), &ctx)
         .expect_err("the target appeared");

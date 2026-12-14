@@ -6,7 +6,7 @@
 // Responsibility:   Classification of canonical paths: system directories, configuration in the home directory and project roots.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classification of canonical paths: system directories, configuration in
@@ -66,6 +66,7 @@ pub struct PathContext {
 }
 
 impl Default for PathContext {
+    /// Creates the default path context for Linux.
     fn default() -> Self {
         Self::new(Os::Linux)
     }
@@ -174,6 +175,7 @@ impl PathContext {
             .any(|entry| matches_pattern(relative, entry, false, fold))
     }
 
+    /// Returns the system directories of the operating system.
     fn system_directories(&self) -> &'static [&'static str] {
         match self.os {
             Os::Windows => WINDOWS_SYSTEM,
@@ -182,6 +184,7 @@ impl PathContext {
         }
     }
 
+    /// Returns the additional configuration entries of the home directory of the operating system.
     fn home_config_extra(&self) -> &'static [&'static str] {
         match self.os {
             Os::Windows => WINDOWS_HOME_CONFIG,
@@ -253,6 +256,7 @@ pub(crate) fn reportable_ancestor(prefix: String) -> Option<String> {
     meaningful.then_some(prefix)
 }
 
+/// Reports whether the path begins with a drive letter.
 fn is_drive(path: &str) -> bool {
     matches!(path.as_bytes(), [drive, b':', ..] if drive.is_ascii_alphabetic())
 }
@@ -295,6 +299,7 @@ fn matches_pattern(path: &str, pattern: &str, wildcard: bool, fold: bool) -> boo
     true
 }
 
+/// Compares the texts, optionally ignoring case.
 fn equal(left: &str, right: &str, fold: bool) -> bool {
     if fold {
         left.chars()
@@ -305,6 +310,7 @@ fn equal(left: &str, right: &str, fold: bool) -> bool {
     }
 }
 
+/// Reports whether the text starts with the stem, optionally ignoring case.
 fn starts_with(text: &str, stem: &str, fold: bool) -> bool {
     if !fold {
         return text.starts_with(stem);
@@ -319,6 +325,7 @@ fn starts_with(text: &str, stem: &str, fold: bool) -> bool {
 mod tests {
     use super::*;
 
+    /// Returns the common prefix of the paths, if any.
     fn common(paths: &[&str]) -> Option<String> {
         let mut prefix = paths[0].to_owned();
         for path in &paths[1..] {
@@ -327,6 +334,7 @@ mod tests {
         reportable_ancestor(prefix)
     }
 
+    /// Covers the case: common ancestor stops at component boundaries.
     #[test]
     fn common_ancestor_stops_at_component_boundaries() {
         assert_eq!(
@@ -356,6 +364,7 @@ mod tests {
         assert_eq!(common(&["/srv/app/one"]), Some("/srv/app/one".to_owned()));
     }
 
+    /// Covers the case: parent of canonical paths.
     #[test]
     fn parent_of_canonical_paths() {
         assert_eq!(parent("/srv/app/a.go"), Some("/srv/app"));
@@ -365,6 +374,7 @@ mod tests {
         assert_eq!(parent("/srv/app/"), None);
     }
 
+    /// Covers the case: normalize root converts separators and trims.
     #[test]
     fn normalize_root_converts_separators_and_trims() {
         assert_eq!(
@@ -375,6 +385,7 @@ mod tests {
         assert_eq!(normalize_root(""), None);
     }
 
+    /// Covers the case: root pattern contains every absolute path.
     #[test]
     fn root_pattern_contains_every_absolute_path() {
         let linux = PathContext::new(Os::Linux);

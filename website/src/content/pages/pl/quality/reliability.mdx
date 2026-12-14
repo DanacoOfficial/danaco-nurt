@@ -32,11 +32,11 @@ Operacja na wielu celach to jeden wpis, więc awaria zostawia wszystko wykonane 
 
 Moduł `nurt-crashfs` to uprząż testowa, a nie część dostarczanego programu. Symuluje utratę zasilania na dowolnej implementacji systemu plików, która zmienia dane. Trzyma w pamięci obraz bieżący i obraz trwały każdego woluminu, wybiera ziarnem operacje, które przetrwają awarię, tworzy zapisy urwane w połowie i udostępnia sześć profili trwałości: `posix_worst_case`, `ext4_ordered`, `xfs`, `btrfs`, `ntfs` i `apfs`. Wstrzykuje też błędy wywołań systemowych, generuje punkty awarii z ziarna i zabija proces potomny na prawdziwym systemie plików. Po odtworzeniu weryfikator sprawdza, że poprzednia zawartość każdego celu istnieje, że drzewo jest równe stanowi sprzed albo po operacji i nigdy ich mieszaninie, że nie zostały wpisy tymczasowe i że drugie odtworzenie niczego nie zmienia.
 
-Zestawy kosza w `tests/d2` działają na tej uprzęży. Cel `crash` zawiera punkty awarii, wstrzykiwanie błędów, pojemność, odzyskiwanie miejsca, cofanie i przypadki skali. Cel `coverage` sprawdza tabelę `tables/trash-coverage.toml` względem katalogu poleceń i uruchamia pełny cykl cofnięcia i ponowienia dla każdego wiersza. Cel `property` uruchamia losowe sekwencje operacji, cofnięć, zmian limitów, kroków zegara i restartów względem modelu odniesienia. Cel `retention` obejmuje limity kroków, wieku i rozmiaru oraz rezerwę miejsca, a cel `volumes` działa na przygotowanych woluminach opartych na plikach i montowaniach overlay. Długie korpusy awarii liczą po 100 000 punktów awarii.
+Zestawy kosza w `tests/log` działają na tej uprzęży. Cel `crash` zawiera punkty awarii, wstrzykiwanie błędów, pojemność, odzyskiwanie miejsca, cofanie i przypadki skali. Cel `coverage` sprawdza tabelę `tables/trash-coverage.toml` względem katalogu poleceń i uruchamia pełny cykl cofnięcia i ponowienia dla każdego wiersza. Cel `property` uruchamia losowe sekwencje operacji, cofnięć, zmian limitów, kroków zegara i restartów względem modelu odniesienia. Cel `retention` obejmuje limity kroków, wieku i rozmiaru oraz rezerwę miejsca, a cel `volumes` działa na przygotowanych woluminach opartych na plikach i montowaniach overlay. Długie korpusy awarii liczą po 100 000 punktów awarii.
 
 <Stats>
   <Stat value="320" label="wierszy tabeli pokrycia" source="tables/trash-coverage.toml, wersja 0.1.8" />
-  <Stat value="362" label="przypadki pokrycia, po jednym na funkcję testową" source="tests/d2/coverage, wersja 0.1.8" />
+  <Stat value="362" label="przypadki pokrycia, po jednym na funkcję testową" source="tests/log/coverage, wersja 0.1.8" />
 </Stats>
 
 Z 319 wierszy 137 jest oznaczonych `full`, a 102 `no_effect`, dla poleceń bez wprowadzania zmian w systemie plików.

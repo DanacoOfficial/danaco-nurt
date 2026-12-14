@@ -6,7 +6,7 @@
 // Responsibility:   Checks the built site the way a search engine reads it: every page has one title of at most 60 characters and one description of 70 to 160 characters that is not cut with an ellipsis, no two pages of one language share a title, every page open to indexing is in the sitemap with its canonical address, and the sitemap holds no page closed to indexing or missing from the build. The search pages and the error pages are left out. An argument names another directory than dist.
 // Dependencies:     node:fs, node:path
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';

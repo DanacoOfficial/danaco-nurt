@@ -6,7 +6,7 @@
 /* Responsibility:   The diagram: a framed figure with an inline SVG whose boxes, lines and text take the colours of the theme of the page. The rules of the classes dg-* repeat the style element that scripts/diagrams/lib.mjs writes into each SVG file for the use of the file on its own. */
 /* Dependencies:     website.src.styles.tokens */
 /* Author:           Danaco Official */
-/* Version:          0.1.9, 2026-12-09 */
+/* Version:          0.1.10, 2026-12-09 */
 /* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 .diagram {

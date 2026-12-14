@@ -6,7 +6,7 @@
 // Responsibility:   Engines behind the server and the delivery of their events.
 // Dependencies:     nurt_contracts, nurt_core, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Engines behind the server and the delivery of their events.
@@ -20,7 +20,7 @@ use nurt_contracts::ast::AstDocument;
 use nurt_contracts::envelope::{Request, RequestOptions};
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::HistoryQuery;
+use nurt_contracts::log::HistoryQuery;
 use nurt_contracts::report::ReportStatus;
 use nurt_contracts::stage::{CancelToken, DeliveredEvent, Event, ExecFinished};
 use nurt_contracts::value::Instant;
@@ -32,9 +32,9 @@ use super::call::{
 };
 use super::protocol::{self, EVENT_METHOD, RpcError};
 
-/// Feature of an engine whose changes are recorded in the journal and can be
+/// Feature of an engine whose changes are recorded in the log and can be
 /// undone.
-const JOURNAL_FEATURE: &str = "journal";
+const LOG_FEATURE: &str = "log";
 
 /// Interval at which a running request checks whether it was cancelled.
 const CANCEL_POLL: Duration = Duration::from_millis(10);
@@ -110,6 +110,7 @@ impl Events {
         }
     }
 
+    /// Sends the notification to the client.
     fn send_json(&self, params: Value) {
         if let Some(sender) = &self.sender {
             // The receiver is gone only when the output of the server failed.
@@ -121,6 +122,7 @@ impl Events {
 }
 
 impl EventListener for Events {
+    /// Delivers the event of the engine to the client.
     fn deliver(&self, delivered: nurt_core::DeliveredEvent) {
         if self.sender.is_none() {
             return;
@@ -167,10 +169,12 @@ pub(crate) struct EngineBackend {
 }
 
 impl EngineBackend {
+    /// Creates the backend over the engine.
     pub(crate) fn new(engine: Engine) -> Self {
         Self { engine }
     }
 
+    /// Runs the request.
     fn run(&self, request: &Request, context: &CallContext<'_>) -> Result<Value, RpcError> {
         let listener: Arc<dyn EventListener> = Arc::clone(context.events) as Arc<dyn EventListener>;
         let handle = self.engine.start(request, listener);
@@ -185,6 +189,7 @@ impl EngineBackend {
         }
     }
 
+    /// Checks the program of the request.
     fn check(&self, request: &Request) -> Result<Value, RpcError> {
         match self.engine.check(request) {
             Ok(report) => Ok(call::merge(call::to_json(&report)?, no_diagnostics())),
@@ -192,6 +197,7 @@ impl EngineBackend {
         }
     }
 
+    /// Prints the syntax tree as text.
     fn print(&self, params: PrintParams) -> Result<Value, RpcError> {
         let ast: AstDocument = serde_json::from_value(params.ast).map_err(|error| {
             RpcError::invalid_params(format!("`ast` is not a syntax tree nurt-ast/1: {error}"))
@@ -203,6 +209,7 @@ impl EngineBackend {
         )
     }
 
+    /// Returns the page of the output.
     fn page(&self, params: &PageParams, session: Option<&str>) -> Result<Value, RpcError> {
         let options = RequestOptions {
             limit: params.limit.filter(|limit| *limit > 0),
@@ -212,11 +219,13 @@ impl EngineBackend {
         call::to_json(&self.engine.page(&params.cursor, &options))
     }
 
+    /// Returns the catalog of the selection.
     fn catalog(&self, what: &Value) -> Result<Value, RpcError> {
         let selection = CatalogSelection::from_value(what)?;
         call::answer("catalog", self.engine.catalog_query(&selection.query()))
     }
 
+    /// Returns the history for the query.
     fn history(&self, query: Value) -> Result<Value, RpcError> {
         let query: HistoryQuery = if query.is_null() {
             HistoryQuery::default()
@@ -235,6 +244,7 @@ impl EngineBackend {
         )
     }
 
+    /// Returns the space information of the volume.
     fn space(&self, params: SpaceParams) -> Result<Value, RpcError> {
         let volume = match params.volume {
             None => None,
@@ -262,11 +272,13 @@ impl EngineBackend {
 }
 
 impl Backend for EngineBackend {
+    /// Summary of the engine: version, features (with the log feature
+    /// when `nurt-trash.enabled` is set) and service groups.
     fn summary(&self) -> Summary {
         let info = self.engine.info();
         let mut features = info.features;
-        if self.engine.config().journal.enabled {
-            features.push(JOURNAL_FEATURE.to_owned());
+        if self.engine.config().nurt_trash.enabled {
+            features.push(LOG_FEATURE.to_owned());
         }
         Summary {
             version: info.version,
@@ -276,6 +288,7 @@ impl Backend for EngineBackend {
         }
     }
 
+    /// Handles the call of the client.
     fn call(&self, call: Call, context: &CallContext<'_>) -> Result<Value, RpcError> {
         let kind = call.method();
         match call {
@@ -337,6 +350,7 @@ impl InvalidConfigBackend {
 }
 
 impl Backend for InvalidConfigBackend {
+    /// Returns the summary of the server.
     fn summary(&self) -> Summary {
         Summary {
             version: env!("CARGO_PKG_VERSION").to_owned(),
@@ -346,6 +360,7 @@ impl Backend for InvalidConfigBackend {
         }
     }
 
+    /// Handles the call with the limited backend.
     fn call(&self, call: Call, _context: &CallContext<'_>) -> Result<Value, RpcError> {
         match call {
             Call::Schema(params) => call::schema(&params.name),

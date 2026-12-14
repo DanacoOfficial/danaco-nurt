@@ -6,7 +6,7 @@
 // Responsibility:   User and group databases on Linux and macOS.
 // Dependencies:     libc
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! User and group databases on Linux and macOS.
@@ -86,6 +86,7 @@ pub(crate) fn current_gids() -> Vec<u32> {
     gids
 }
 
+/// Returns the identifiers of the supplementary groups of the process.
 fn supplementary_gids() -> Vec<u32> {
     // SAFETY: with a size of 0 `getgroups` only returns the number of groups
     // and does not write through the null pointer.
@@ -100,6 +101,7 @@ fn supplementary_gids() -> Vec<u32> {
     gids
 }
 
+/// Returns the users of the system database.
 fn system_users() -> Vec<PasswdEntry> {
     let _guard = DATABASE.lock().unwrap_or_else(PoisonError::into_inner);
     let mut users = Vec::new();
@@ -129,6 +131,7 @@ fn system_users() -> Vec<PasswdEntry> {
     users
 }
 
+/// Returns the groups of the system database.
 fn system_groups() -> Vec<GroupEntry> {
     let _guard = DATABASE.lock().unwrap_or_else(PoisonError::into_inner);
     let mut groups = Vec::new();
@@ -155,6 +158,7 @@ fn system_groups() -> Vec<GroupEntry> {
     groups
 }
 
+/// Returns the names of the members of a group.
 fn members(mut list: *mut *mut c_char) -> Vec<String> {
     let mut names = Vec::new();
     if list.is_null() {
@@ -176,6 +180,7 @@ fn members(mut list: *mut *mut c_char) -> Vec<String> {
     names
 }
 
+/// Returns the text of the C string, or an empty text for a null pointer.
 fn text(pointer: *const c_char) -> String {
     if pointer.is_null() {
         return String::new();

@@ -6,7 +6,7 @@
 // Responsibility:   Precedence of the seven configuration levels, project trust and the environment layer.
 // Dependencies:     ConfigLevel, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Precedence of the seven configuration levels, project trust and the
@@ -20,8 +20,8 @@
 )]
 
 use nurt_contracts::config::{
-    AgeLimit, ConfigLayer, ConfigLevel, ConfigNoteKind, DurationSetting, KeyAccess, SizeLimit,
-    SizeSetting, StepLimit, allowed_at, env_layer, resolve, trusted_projects,
+    AgeLimit, ConfigLayer, ConfigLevel, ConfigNoteKind, DurationSetting, LogFloor, KeyAccess,
+    SizeLimit, SizeSetting, StepLimit, allowed_at, env_layer, resolve, trusted_projects,
 };
 use serde_json::{Map, Value};
 
@@ -34,7 +34,7 @@ fn retention_layer(level: ConfigLevel, value: u32) -> ConfigLayer {
     layer(
         level,
         &format!(
-            "[journal]\nmax_ops = {value}\nmax_age = \"{value}m\"\nmax_size = \"{value}gib\"\n"
+            "[nurt-trash]\nmax_age = \"{value}m\"\nmax_size = \"{value}gib\"\n\n[nurt-log]\nmax_ops = {value}\n"
         ),
     )
 }
@@ -50,23 +50,23 @@ fn level_value(level: ConfigLevel) -> u32 {
 fn expect_retention(layers: &[ConfigLayer], trusted: bool, level: ConfigLevel) -> bool {
     let resolved = resolve(layers, trusted).unwrap();
     let value = level_value(level);
-    let journal = &resolved.config.journal;
+    let trash = &resolved.config.nurt_trash;
     assert_eq!(
-        journal.max_ops,
+        resolved.config.nurt_log.max_ops,
         StepLimit::Limited(value),
         "max_ops, top {level}"
     );
     assert_eq!(
-        journal.max_age,
+        trash.max_age,
         AgeLimit::Limited(DurationSetting::from_secs(u64::from(value) * 60)),
         "max_age, top {level}"
     );
     assert_eq!(
-        journal.max_size,
+        trash.max_size,
         SizeLimit::Bytes(SizeSetting::from_gib(u64::from(value))),
         "max_size, top {level}"
     );
-    for key in ["journal.max_ops", "journal.max_age", "journal.max_size"] {
+    for key in ["nurt-log.max_ops", "nurt-trash.max_age", "nurt-trash.max_size"] {
         assert_eq!(resolved.source(key), level, "{key}");
     }
     true
@@ -87,7 +87,7 @@ fn each_level_overrides_all_lower_levels_in_three_dimensions() {
 }
 
 #[test]
-fn untrusted_project_level_is_skipped_for_journal_keys() {
+fn untrusted_project_level_is_skipped_for_log_keys() {
     let layers: Vec<ConfigLayer> = [ConfigLevel::System, ConfigLevel::User, ConfigLevel::Project]
         .iter()
         .map(|level| retention_layer(*level, level_value(*level)))
@@ -139,15 +139,15 @@ fn tables_merge_and_arrays_replace() {
 fn volume_keys_are_quoted_in_sources() {
     let user = layer(
         ConfigLevel::User,
-        "[journal.volume.\"/mnt/data.disk\"]\nmax_ops = 40\n",
+        "[nurt-trash.volume.\"/mnt/data.disk\"]\nmax_ops = 40\n",
     );
     let resolved = resolve(&[user], false).unwrap();
     assert_eq!(
-        resolved.config.journal.volume["/mnt/data.disk"].max_ops,
+        resolved.config.nurt_trash.volume["/mnt/data.disk"].max_ops,
         Some(StepLimit::Limited(40))
     );
     assert_eq!(
-        resolved.source("journal.volume.\"/mnt/data.disk\".max_ops"),
+        resolved.source("nurt-trash.volume.\"/mnt/data.disk\".max_ops"),
         ConfigLevel::User
     );
 }
@@ -241,10 +241,10 @@ fn allowed_at_table() {
         (Project, "service.mode", trust),
         (Project, "report.notable.mass_files", allowed),
         (Project, "run.env_defaults.GOFLAGS", allowed),
-        (Project, "journal.max_ops", KeyAccess::TrustedProjectOnly),
+        (Project, "nurt-log.max_ops", KeyAccess::TrustedProjectOnly),
         (
             Project,
-            "journal.floor.max_ops",
+            "nurt-log.floor.max_ops",
             KeyAccess::TrustedProjectOnly,
         ),
         (Project, "syntax.variant", project),
@@ -252,7 +252,7 @@ fn allowed_at_table() {
         (Project, "ext.native", project),
         (Runtime, "scope.trusted_projects", trust),
         (Runtime, "service.mode", allowed),
-        (Runtime, "journal.max_ops", allowed),
+        (Runtime, "nurt-log.max_ops", allowed),
         (Builtin, "scope.trusted_projects", allowed),
         (System, "scope.trusted_projects", allowed),
         (User, "scope.trusted_projects", allowed),
@@ -274,7 +274,7 @@ fn allowed_at_table() {
 fn unknown_keys_are_noted_and_skipped() {
     let user = layer(
         ConfigLevel::User,
-        "[journal]\nmax_opps = 5\n[nonexistent]\nkey = 1\n",
+        "[nurt-trash]\nmax_opps = 5\n[nonexistent]\nkey = 1\n",
     );
     let resolved = resolve(&[user], false).unwrap();
     let keys: Vec<&str> = resolved
@@ -282,7 +282,7 @@ fn unknown_keys_are_noted_and_skipped() {
         .iter()
         .map(|note| note.key.as_str())
         .collect();
-    assert_eq!(keys, ["journal.max_opps", "nonexistent.key"]);
+    assert_eq!(keys, ["nonexistent.key", "nurt-trash.max_opps"]);
     assert!(
         resolved
             .notes
@@ -294,27 +294,27 @@ fn unknown_keys_are_noted_and_skipped() {
 
 #[test]
 fn invalid_values_name_key_level_and_origin() {
-    let user = layer(ConfigLevel::User, "[journal]\nmax_ops = 0\n");
+    let user = layer(ConfigLevel::User, "[nurt-log]\nmax_ops = 0\n");
     let error = resolve(&[user], false).unwrap_err();
-    assert_eq!(error.key.as_deref(), Some("journal.max_ops"));
+    assert_eq!(error.key.as_deref(), Some("nurt-log.max_ops"));
     assert_eq!(error.level, Some(ConfigLevel::User));
     assert_eq!(error.origin.as_deref(), Some("user.toml"));
     assert!(
         error
             .to_string()
-            .starts_with("user.toml: journal.max_ops: ")
+            .starts_with("user.toml: nurt-log.max_ops: ")
     );
 
-    let table_expected = layer(ConfigLevel::User, "[journal]\nfloor = 10\n");
+    let table_expected = layer(ConfigLevel::User, "[nurt-trash]\nfloor = 10\n");
     let error = resolve(&[table_expected], false).unwrap_err();
-    assert_eq!(error.key.as_deref(), Some("journal.floor"));
+    assert_eq!(error.key.as_deref(), Some("nurt-trash.floor"));
 }
 
 #[test]
 fn environment_layer_converts_values() {
     let vars = [
-        ("NURT_JOURNAL_MAX_OPS", "unlimited"),
-        ("NURT_JOURNAL", "off"),
+        ("NURT_LOG_MAX_OPS", "unlimited"),
+        ("NURT_TRASH", "off"),
         ("NURT_PROJECT_ROOTS", "/home/user/a::/home/user/b"),
         ("NURT_THREADS", "8"),
         ("NURT_SESSION", "session-1"),
@@ -325,22 +325,22 @@ fn environment_layer_converts_values() {
     assert_eq!(environment.level, ConfigLevel::Environment);
     let user = layer(
         ConfigLevel::User,
-        "[journal]\nmax_ops = 70\nenabled = true\n",
+        "[nurt-trash]\nenabled = true\n\n[nurt-log]\nmax_ops = 70\n",
     );
     let resolved = resolve(&[environment, user], false).unwrap();
     let config = &resolved.config;
-    assert_eq!(config.journal.max_ops, StepLimit::Unlimited);
-    assert!(!config.journal.enabled);
+    assert_eq!(config.nurt_log.max_ops, StepLimit::Unlimited);
+    assert!(!config.nurt_trash.enabled);
     assert_eq!(config.scope.project_roots, ["/home/user/a", "/home/user/b"]);
     assert_eq!(config.limits.threads, Some(8));
     assert_eq!(config.session.id.as_deref(), Some("session-1"));
-    assert_eq!(resolved.source("journal.max_ops"), ConfigLevel::Environment);
+    assert_eq!(resolved.source("nurt-log.max_ops"), ConfigLevel::Environment);
 }
 
 #[test]
 fn environment_layer_rejects_invalid_booleans_and_numbers() {
-    let error = env_layer([("NURT_JOURNAL", "maybe")], ':').unwrap_err();
-    assert_eq!(error.key.as_deref(), Some("journal.enabled"));
+    let error = env_layer([("NURT_TRASH", "maybe")], ':').unwrap_err();
+    assert_eq!(error.key.as_deref(), Some("nurt-trash.enabled"));
     assert_eq!(error.level, Some(ConfigLevel::Environment));
 
     let environment = env_layer([("NURT_THREADS", "many")], ':').unwrap();
@@ -360,7 +360,7 @@ fn a_higher_level_cannot_lower_a_floor() {
     let floor = |level: ConfigLevel, ops: &str, age: &str| {
         layer(
             level,
-            &format!("[journal.floor]\nmax_ops = {ops}\nmax_age = \"{age}\"\n"),
+            &format!("[nurt-trash.floor]\nmax_age = \"{age}\"\n\n[nurt-log.floor]\nmax_ops = {ops}\n"),
         )
     };
 
@@ -369,18 +369,18 @@ fn a_higher_level_cannot_lower_a_floor() {
         floor(ConfigLevel::User, "20", "5m"),
     ];
     let resolved = resolve(&layers, false).unwrap();
-    let kept = &resolved.config.journal.floor;
+    let kept = LogFloor::of(&resolved.config.nurt_trash, &resolved.config.nurt_log);
     assert_eq!(kept.max_ops, Some(StepLimit::Limited(200)));
     assert_eq!(
         kept.max_age,
         Some(AgeLimit::Limited(DurationSetting::from_secs(3600)))
     );
     assert_eq!(
-        resolved.source("journal.floor.max_ops"),
+        resolved.source("nurt-log.floor.max_ops"),
         ConfigLevel::System
     );
     assert_eq!(
-        resolved.source("journal.floor.max_age"),
+        resolved.source("nurt-trash.floor.max_age"),
         ConfigLevel::System
     );
 
@@ -389,13 +389,13 @@ fn a_higher_level_cannot_lower_a_floor() {
         floor(ConfigLevel::User, "300", "2h"),
     ];
     let resolved = resolve(&layers, false).unwrap();
-    let raised = &resolved.config.journal.floor;
+    let raised = LogFloor::of(&resolved.config.nurt_trash, &resolved.config.nurt_log);
     assert_eq!(raised.max_ops, Some(StepLimit::Limited(300)));
     assert_eq!(
         raised.max_age,
         Some(AgeLimit::Limited(DurationSetting::from_secs(7200)))
     );
-    assert_eq!(resolved.source("journal.floor.max_ops"), ConfigLevel::User);
+    assert_eq!(resolved.source("nurt-log.floor.max_ops"), ConfigLevel::User);
 
     let layers = [
         floor(ConfigLevel::System, "\"unlimited\"", "unlimited"),
@@ -403,18 +403,18 @@ fn a_higher_level_cannot_lower_a_floor() {
     ];
     let resolved = resolve(&layers, false).unwrap();
     assert_eq!(
-        resolved.config.journal.floor.max_ops,
+        resolved.config.nurt_log.floor.max_ops,
         Some(StepLimit::Unlimited)
     );
     assert_eq!(
-        resolved.config.journal.floor.max_age,
+        resolved.config.nurt_trash.floor.max_age,
         Some(AgeLimit::Unlimited)
     );
 
-    let layers = [layer(ConfigLevel::User, "[journal.floor]\nmax_ops = 20\n")];
+    let layers = [layer(ConfigLevel::User, "[nurt-log.floor]\nmax_ops = 20\n")];
     let resolved = resolve(&layers, false).unwrap();
     assert_eq!(
-        resolved.config.journal.floor.max_ops,
+        resolved.config.nurt_log.floor.max_ops,
         Some(StepLimit::Limited(20))
     );
 }
@@ -423,7 +423,7 @@ fn a_higher_level_cannot_lower_a_floor() {
 fn unknown_fields_of_open_table_entries_are_noted_and_skipped() {
     let user = layer(
         ConfigLevel::User,
-        "[journal.volume.\"/mnt\"]\nmax_ops = 40\nbogus = 1\n\
+        "[nurt-trash.volume.\"/mnt\"]\nmax_ops = 40\nbogus = 1\n\
          [code.servers.lua]\ncommand = [\"lua-ls\"]\nbogus = true\n\
          [code.servers.lua.init]\nany = { depth = 2 }\n\
          [run.env_defaults]\nANY_NAME = \"x\"\n",
@@ -436,7 +436,7 @@ fn unknown_fields_of_open_table_entries_are_noted_and_skipped() {
         .collect();
     assert_eq!(
         keys,
-        ["code.servers.lua.bogus", "journal.volume.\"/mnt\".bogus"]
+        ["code.servers.lua.bogus", "nurt-trash.volume.\"/mnt\".bogus"]
     );
     assert!(
         resolved
@@ -444,7 +444,7 @@ fn unknown_fields_of_open_table_entries_are_noted_and_skipped() {
             .iter()
             .all(|note| note.kind == ConfigNoteKind::UnknownKey)
     );
-    let volume = &resolved.config.journal.volume["/mnt"];
+    let volume = &resolved.config.nurt_trash.volume["/mnt"];
     assert_eq!(volume.max_ops, Some(StepLimit::Limited(40)));
     assert_eq!(
         resolved.config.code.servers["lua"].command,

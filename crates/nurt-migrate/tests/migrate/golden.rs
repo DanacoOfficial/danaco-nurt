@@ -6,7 +6,7 @@
 // Responsibility:   Mixed scripts compared byte for byte with the expected program file and reports.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mixed scripts compared byte for byte with the expected program file and
@@ -27,7 +27,7 @@ use crate::mock::MockTranslator;
 const REGENERATE_VARIABLE: &str = "NURT_REGENERATE_MIGRATE";
 
 /// Directory of the migration test data, relative to the crate.
-const DATA_DIRECTORY: &str = "../../tests/d1/corpus/migrate";
+const DATA_DIRECTORY: &str = "../../tests/language/corpus/migrate";
 
 pub(crate) fn data_directory() -> PathBuf {
     Path::new(

@@ -6,7 +6,7 @@
 // Responsibility:   Run host, job table, supervisor and job events.
 // Dependencies:     nurt_contracts, record, state, store
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Run host, job table, supervisor and job events.
@@ -25,7 +25,7 @@ use crate::iface::{Components, RunHost};
 mod control;
 mod events;
 mod host;
-mod journal;
+mod log;
 mod record;
 mod runner;
 mod state;
@@ -85,7 +85,7 @@ pub struct SupervisorCommand {
 /// no job has run and no run has been requested for a minute. Returns at
 /// once when another supervisor serves the directory.
 ///
-/// The context provides the state directory, the configuration, the journal
+/// The context provides the state directory, the configuration, the log
 /// store and the job finishers of tool runs.
 ///
 /// # Errors

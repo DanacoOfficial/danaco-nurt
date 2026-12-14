@@ -6,7 +6,7 @@
 // Responsibility:   Fixtures that the runner provides to cases.
 // Dependencies:     axum, base64, serde_json, tokio
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixtures that the runner provides to cases.
@@ -166,6 +166,7 @@ impl HttpFixture {
 }
 
 impl Drop for HttpFixture {
+    /// Stops the server thread when the fixture is dropped.
     fn drop(&mut self) {
         // The server thread may already have ended; both results are
         // irrelevant once the fixture is no longer used.
@@ -178,6 +179,7 @@ impl Drop for HttpFixture {
     }
 }
 
+/// Returns the files that the fixture serves.
 fn served_files(snapshot: Option<&Snapshot>) -> Result<Files, Error> {
     let mut files = Files::new();
     for entry in snapshot.iter().flat_map(|s| &s.entries) {
@@ -191,6 +193,7 @@ fn served_files(snapshot: Option<&Snapshot>) -> Result<Files, Error> {
     Ok(files)
 }
 
+/// Creates the router of the fixture.
 fn router(files: Arc<Files>) -> Router {
     Router::new()
         .route("/echo", any(echo))
@@ -202,6 +205,7 @@ fn router(files: Arc<Files>) -> Router {
         .with_state(files)
 }
 
+/// Creates a text response with the status.
 fn text(status: StatusCode, body: impl Into<String>) -> Response {
     (status, [(header::CONTENT_TYPE, TEXT_PLAIN)], body.into()).into_response()
 }
@@ -244,6 +248,7 @@ async fn echo(method: Method, uri: Uri, headers: HeaderMap, body: Bytes) -> Resp
         .into_response()
 }
 
+/// Answers with the requested status code.
 async fn status(UrlPath(code): UrlPath<u16>) -> Response {
     match StatusCode::from_u16(code) {
         Ok(status) if (MIN_STATUS..=MAX_STATUS).contains(&code) => status.into_response(),
@@ -254,6 +259,7 @@ async fn status(UrlPath(code): UrlPath<u16>) -> Response {
     }
 }
 
+/// Answers with the requested number of bytes.
 async fn bytes(UrlPath(count): UrlPath<u64>) -> Response {
     let Some(length) = usize::try_from(count)
         .ok()
@@ -268,6 +274,7 @@ async fn bytes(UrlPath(count): UrlPath<u64>) -> Response {
     (StatusCode::OK, [(header::CONTENT_TYPE, OCTET_STREAM)], body).into_response()
 }
 
+/// Answers with a redirect that counts down.
 async fn redirect(UrlPath(count): UrlPath<u32>) -> Response {
     match count.checked_sub(1) {
         None => text(StatusCode::OK, REDIRECT_TARGET_BODY),
@@ -279,6 +286,7 @@ async fn redirect(UrlPath(count): UrlPath<u32>) -> Response {
     }
 }
 
+/// Answers with the content of the file.
 async fn file(State(files): State<Arc<Files>>, UrlPath(path): UrlPath<String>) -> Response {
     let Some(content) = files.get(&path) else {
         return text(StatusCode::NOT_FOUND, format!("no file {path}\n"));
@@ -364,6 +372,7 @@ mod platform {
     /// Number of octal digits of an escaped character of the table.
     const ESCAPE_DIGITS: usize = 3;
 
+    /// Returns the mount point of the path.
     pub(super) fn mount_point(path: &Path) -> Option<String> {
         std::fs::read_to_string(MOUNT_INFO)
             .ok()
@@ -427,6 +436,7 @@ mod platform {
 mod platform {
     use std::path::{Component, Path, Prefix};
 
+    /// Returns the mount point of the path.
     pub(super) fn mount_point(path: &Path) -> Option<String> {
         let Component::Prefix(prefix) = path.components().next()? else {
             return None;
@@ -449,6 +459,7 @@ mod platform {
 mod platform {
     use std::path::Path;
 
+    /// Returns no mount point because the platform has none.
     pub(super) fn mount_point(_path: &Path) -> Option<String> {
         None
     }
@@ -486,6 +497,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: fixture names round trip.
     #[test]
     fn fixture_names_round_trip() {
         for fixture in Fixture::ALL {
@@ -494,6 +506,7 @@ mod tests {
         assert_eq!(Fixture::from_name("dns"), None);
     }
 
+    /// Starts the fixture for the tests.
     fn started() -> HttpFixture {
         let files = Snapshot::from_json(&json!({"entries": [
             {"path": "a.txt", "type": "file", "content_utf8": "alpha\n"},
@@ -504,6 +517,7 @@ mod tests {
         HttpFixture::start(Some(&files)).unwrap()
     }
 
+    /// Covers the case: the http fixture serves files.
     #[test]
     fn the_http_fixture_serves_files() {
         let fixture = started();
@@ -524,6 +538,7 @@ mod tests {
         assert!(status.contains(" 404 "), "{status}");
     }
 
+    /// Covers the case: the http fixture echoes requests.
     #[test]
     fn the_http_fixture_echoes_requests() {
         let fixture = started();
@@ -543,6 +558,7 @@ mod tests {
         assert_eq!(echo["query"], Value::Null);
     }
 
+    /// Covers the case: the http fixture serves status bytes and redirects.
     #[test]
     fn the_http_fixture_serves_status_bytes_and_redirects() {
         let fixture = started();
@@ -570,6 +586,7 @@ mod tests {
         assert!(TcpStream::connect(base.trim_start_matches("http://")).is_err());
     }
 
+    /// Covers the case: invalid served files are errors.
     #[test]
     fn invalid_served_files_are_errors() {
         let mut files = Snapshot::from_json(
@@ -582,6 +599,7 @@ mod tests {
         assert!(HttpFixture::start(None).is_ok());
     }
 
+    /// Covers the case: mount points contain their paths.
     #[test]
     fn mount_points_contain_their_paths() {
         let dir = tempfile::tempdir().unwrap();
@@ -601,6 +619,7 @@ mod tests {
         assert!(mount_point(&dir.path().join("none")).is_err());
     }
 
+    /// Covers the case: the temporary directory is not a second volume.
     #[test]
     fn the_temporary_directory_is_not_a_second_volume() {
         let dir = tempfile::tempdir().unwrap();
@@ -616,6 +635,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the longest mount of the table is chosen.
     #[cfg(unix)]
     #[test]
     fn the_longest_mount_of_the_table_is_chosen() {

@@ -6,7 +6,7 @@
 // Responsibility:   The commands assoc and ftype in their read-only form.
 // Dependencies:     interp, os
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `assoc` and `ftype`, which read the file associations of the
@@ -151,6 +151,7 @@ pub(crate) fn ftype(interpreter: &mut Interpreter, invocation: &Invocation<'_>) 
 mod tests {
     use super::*;
 
+    /// Returns the registry value of the key for the tests.
     fn registry(key: &str) -> Option<String> {
         match key {
             ".txt" => Some("txtfile".to_owned()),
@@ -162,6 +163,7 @@ mod tests {
         }
     }
 
+    /// Returns the classes of the fake registry for the tests.
     fn classes() -> Vec<String> {
         [".bat", ".none", ".txt", "batfile", "txtfile", "nocommand"]
             .iter()
@@ -169,6 +171,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: one extension is written as name equals type.
     #[test]
     fn one_extension_is_written_as_name_equals_type() {
         assert_eq!(
@@ -177,6 +180,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unknown extension is a failure with the message of cmd.
     #[test]
     fn unknown_extension_is_a_failure_with_the_message_of_cmd() {
         assert_eq!(
@@ -185,6 +189,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: listing has only extensions with a type.
     #[test]
     fn listing_has_only_extensions_with_a_type() {
         assert_eq!(
@@ -193,6 +198,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: assigning is denied.
     #[test]
     fn assigning_is_denied() {
         let denied = Answer::Failure(ACCESS_DENIED.to_owned());
@@ -200,6 +206,7 @@ mod tests {
         assert_eq!(ftype_answer("t=c", &[], &registry), denied);
     }
 
+    /// Covers the case: one type is written with its open command.
     #[test]
     fn one_type_is_written_with_its_open_command() {
         assert_eq!(
@@ -208,6 +215,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unknown type is a failure with the message of cmd.
     #[test]
     fn unknown_type_is_a_failure_with_the_message_of_cmd() {
         assert_eq!(
@@ -218,6 +226,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: type listing skips extensions and types without a command.
     #[test]
     fn type_listing_skips_extensions_and_types_without_a_command() {
         assert_eq!(

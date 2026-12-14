@@ -6,7 +6,7 @@
 // Responsibility:   JSON form of records and arguments passed to extensions.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! JSON form of records and arguments passed to extensions.
@@ -109,6 +109,7 @@ mod tests {
 
     use super::{args_to_json, record_from_json, record_to_json};
 
+    /// Covers the case: records survive the json form.
     #[test]
     fn records_survive_the_json_form() {
         let record = Record::new(RecordKind::Finding)
@@ -120,6 +121,7 @@ mod tests {
         assert!(bare.is_empty());
     }
 
+    /// Covers the case: malformed records are described.
     #[test]
     fn malformed_records_are_described() {
         let cases = [
@@ -136,6 +138,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: arguments become one object.
     #[test]
     fn arguments_become_one_object() {
         let context = TestContext::new();

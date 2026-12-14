@@ -6,7 +6,7 @@
 // Responsibility:   Progress of a project check: the step that runs and the program of a step that runs as a job.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Progress of a project check: the step that runs and the program of a step
@@ -104,12 +104,14 @@ struct CheckReader {
 }
 
 impl ToolProgress for CheckReader {
+    /// Observes the lines of the output of the check.
     fn observe(&mut self, stream: OutputStream, lines: &[String]) {
         if let Some(tests) = self.tests.as_mut() {
             tests.observe(stream, lines);
         }
     }
 
+    /// Returns the progress report of the check.
     fn report(&self, _elapsed: Duration) -> Option<ToolProgressReport> {
         let tests = self.tests.as_ref().map(TestReader::progress);
         Some(ToolProgressReport {
@@ -144,6 +146,7 @@ mod tests {
     use crate::stage::test::support::ctx_with_events;
     use crate::test::Framework;
 
+    /// Creates the specification of the check for the tests.
     fn spec() -> CheckSpec {
         let step = |name: &str| PlannedStep {
             name: name.to_owned(),
@@ -170,6 +173,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a step that starts is announced with its place in the plan.
     #[test]
     fn a_step_that_starts_is_announced_with_its_place_in_the_plan() {
         let dir = tempfile::tempdir().unwrap();
@@ -181,6 +185,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the estimate of a check comes from the checks that passed.
     #[test]
     fn the_estimate_of_a_check_comes_from_the_checks_that_passed() {
         let dir = tempfile::tempdir().unwrap();
@@ -194,6 +199,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a test step adds the counts of the tests.
     #[test]
     fn a_test_step_adds_the_counts_of_the_tests() {
         let dir = tempfile::tempdir().unwrap();

@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (args).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -73,6 +73,17 @@ fn trace_is_an_option_without_a_value() {
     assert_eq!(rest, words("find"));
     assert!(parse_flags(&words("--trace=yes"), EXEC_FLAGS, false).is_err());
     assert!(parse_flags(&words("--trace"), FMT_FLAGS, false).is_err());
+}
+
+/// The option `--answer` takes no value and is accepted by the commands that run a program.
+#[test]
+fn answer_is_an_option_without_a_value() {
+    let (flags, rest) = parse_flags(&words("--answer find"), EXEC_FLAGS, false).unwrap();
+    assert!(flags.answer);
+    assert_eq!(rest, words("find"));
+    assert!(parse_flags(&words("--answer=yes"), EXEC_FLAGS, false).is_err());
+    assert!(parse_flags(&words("--answer"), SCRIPT_FLAGS, false).is_ok());
+    assert!(parse_flags(&words("--answer"), FMT_FLAGS, false).is_err());
 }
 
 #[test]

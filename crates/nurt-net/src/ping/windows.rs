@@ -6,7 +6,7 @@
 // Responsibility:   Echo requests on Windows through the ICMP helper functions `IcmpSendEcho` (IPv4) and `Icmp6SendEcho2` (IPv6), which need no privilege.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Echo requests on Windows through the ICMP helper functions
@@ -67,6 +67,7 @@ impl IcmpEcho {
 }
 
 impl Drop for IcmpEcho {
+    /// Closes the handle when the channel is dropped.
     fn drop(&mut self) {
         // SAFETY: the handle was returned by `IcmpCreateFile` or
         // `Icmp6CreateFile` and is closed once.
@@ -75,6 +76,7 @@ impl Drop for IcmpEcho {
 }
 
 impl Echo for IcmpEcho {
+    /// Sends the echo request and waits for the reply within the timeout.
     fn echo(
         &mut self,
         _sequence: u16,

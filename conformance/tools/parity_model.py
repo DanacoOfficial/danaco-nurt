@@ -6,7 +6,7 @@
 # Responsibility:   Script parity_model.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-11-27
+# Version:          0.1.10, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Building blocks of the parity scenarios: snapshots, typed record values and cases.
@@ -189,7 +189,7 @@ REMOVED = _Removed()
 
 @dataclass
 class Collection:
-    """Cases of one collection file: parity scenarios by tool and topic, or journal cases by topic."""
+    """Cases of one collection file: parity scenarios by tool and topic, or log cases by topic."""
 
     tool: str
     topic: str | None

@@ -6,7 +6,7 @@
 // Responsibility:   Invariants of syntax tree documents beyond the Rust types.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Invariants of syntax tree documents beyond the Rust types.
@@ -82,6 +82,7 @@ enum NormalizedDefault {
 }
 
 impl NormalizedDefault {
+    /// Reports whether the value matches the rule.
     fn matches(self, value: &Value) -> bool {
         match self {
             Self::EmptyArray => value.as_array().is_some_and(Vec::is_empty),
@@ -109,6 +110,7 @@ struct Place {
 }
 
 impl Place {
+    /// Creates the place of the root.
     fn root() -> Self {
         Self {
             pointer: String::new(),
@@ -116,6 +118,7 @@ impl Place {
         }
     }
 
+    /// Returns the place of the member.
     fn member(&self, name: &str) -> Self {
         Self {
             pointer: format!("{}/{name}", self.pointer),
@@ -123,6 +126,7 @@ impl Place {
         }
     }
 
+    /// Returns the place of the item at the index.
     fn index(&self, index: usize) -> Self {
         Self {
             pointer: format!("{}/{index}", self.pointer),
@@ -130,10 +134,12 @@ impl Place {
         }
     }
 
+    /// Builds the error at the place.
     fn fail(&self, message: impl Into<String>) -> SyntaxError {
         violation(&self.pointer, message)
     }
 
+    /// Returns success when the condition holds, otherwise an error.
     fn ensure(&self, condition: bool, message: &str) -> Checked {
         if condition {
             Ok(())
@@ -171,6 +177,7 @@ impl Place {
 /// assert!(validate_surface(&document).is_err());
 /// # Ok::<(), serde_json::Error>(())
 /// ```
+/// The example shows the use of `validate_surface`.
 pub fn validate_surface(document: &AstDocument) -> Result<(), SyntaxError> {
     let root = Place::root();
     version(&root.member("nurt"), &document.nurt)?;
@@ -206,6 +213,7 @@ pub(crate) fn first_statement_too_deep(document: &AstDocument) -> Option<usize> 
         })
 }
 
+/// Checks a statement of the surface form.
 fn surface_statement(place: &Place, statement: &Statement) -> Checked {
     match statement {
         Statement::Let(binding) => {
@@ -365,6 +373,7 @@ fn surface_statement(place: &Place, statement: &Statement) -> Checked {
     }
 }
 
+/// Checks a block of the surface form.
 fn surface_block(place: &Place, body: &[Statement]) -> Checked {
     place.ensure(
         !body.is_empty(),
@@ -376,6 +385,7 @@ fn surface_block(place: &Place, body: &[Statement]) -> Checked {
     Ok(())
 }
 
+/// Checks the options of the surface form.
 fn surface_options(place: &Place, options: &[Arg]) -> Checked {
     for (index, option) in options.iter().enumerate() {
         let at = place.index(index);
@@ -389,6 +399,7 @@ fn surface_options(place: &Place, options: &[Arg]) -> Checked {
     Ok(())
 }
 
+/// Checks the parameters of the surface form.
 fn surface_params(place: &Place, params: &[Param]) -> Checked {
     let mut seen = HashSet::new();
     for (index, param) in params.iter().enumerate() {
@@ -408,6 +419,7 @@ fn surface_params(place: &Place, params: &[Param]) -> Checked {
     Ok(())
 }
 
+/// Checks a pipeline of the surface form.
 fn surface_pipeline(place: &Place, pipeline: &Pipeline) -> Checked {
     place.object(pipeline.span.as_ref())?;
     let head = place.member("head");
@@ -423,6 +435,7 @@ fn surface_pipeline(place: &Place, pipeline: &Pipeline) -> Checked {
     Ok(())
 }
 
+/// Checks a stage of the surface form.
 fn surface_stage(place: &Place, stage: &Stage) -> Checked {
     place.object(stage.span.as_ref())?;
     surface_command_name(&place.member("name"), &stage.name)?;
@@ -438,17 +451,20 @@ fn surface_stage(place: &Place, stage: &Stage) -> Checked {
     Ok(())
 }
 
+/// Checks a reference of the surface form.
 fn surface_ref(place: &Place, reference: &Ref) -> Checked {
     place.object(reference.span.as_ref())?;
     reference_names(place, &reference.name, &reference.fields)
 }
 
+/// Checks an expression of the surface tree at `place` and returns the first node that the tree of its layer does not allow.
 fn surface_expr(place: &Place, expr: &Expr, list_item: bool) -> Checked {
     match expr {
         Expr::Ref(reference) => surface_ref(place, reference),
-        Expr::Text { span, .. } | Expr::Bool { span, .. } | Expr::Null { span } => {
-            place.object(span.as_ref())
-        }
+        Expr::Text { span, .. }
+        | Expr::Bytes { span, .. }
+        | Expr::Bool { span, .. }
+        | Expr::Null { span } => place.object(span.as_ref()),
         Expr::Ident { v, span } => {
             place.object(span.as_ref())?;
             name(&place.member("v"), v)
@@ -479,6 +495,7 @@ fn surface_expr(place: &Place, expr: &Expr, list_item: bool) -> Checked {
     }
 }
 
+/// Checks a composite expression of the surface form.
 fn surface_composite(place: &Place, expr: &Expr, list_item: bool) -> Checked {
     match expr {
         Expr::List { items, span } => {
@@ -519,6 +536,7 @@ fn surface_composite(place: &Place, expr: &Expr, list_item: bool) -> Checked {
     }
 }
 
+/// Checks an operation of the surface form.
 fn surface_operation(place: &Place, expr: &Expr) -> Checked {
     match expr {
         Expr::Field { name, of, span } => {
@@ -570,6 +588,7 @@ fn surface_operation(place: &Place, expr: &Expr) -> Checked {
     }
 }
 
+/// Checks a key of the surface form.
 fn surface_key(place: &Place, segs: &[KeySeg], span: Option<&Span>) -> Checked {
     place.object(span)?;
     let segs_place = place.member("segs");
@@ -631,6 +650,7 @@ pub fn validate_bound(document: &BoundDocument) -> Result<(), SyntaxError> {
     Ok(())
 }
 
+/// Checks a statement of the bound form.
 fn bound_statement(place: &Place, statement: &BoundStatement) -> Checked {
     bound_statement_in(place, statement, false)
 }
@@ -824,6 +844,7 @@ fn bound_statement_in(place: &Place, statement: &BoundStatement, nested: bool) -
     }
 }
 
+/// Checks a block of the bound form.
 fn bound_block(place: &Place, body: &[BoundStatement]) -> Checked {
     place.ensure(
         !body.is_empty(),
@@ -835,6 +856,7 @@ fn bound_block(place: &Place, body: &[BoundStatement]) -> Checked {
     Ok(())
 }
 
+/// Checks the parameters of the bound form.
 fn bound_params(place: &Place, params: &[BoundParam]) -> Checked {
     let mut seen = HashSet::new();
     for (index, param) in params.iter().enumerate() {
@@ -856,6 +878,7 @@ fn bound_params(place: &Place, params: &[BoundParam]) -> Checked {
     Ok(())
 }
 
+/// Checks the arguments of the bound form.
 fn bound_args(place: &Place, args: &[BoundArg]) -> Checked {
     let mut names = HashSet::new();
     for (index, arg) in args.iter().enumerate() {
@@ -881,6 +904,7 @@ enum Position {
     Verified,
 }
 
+/// Checks a pipeline of the bound form and returns its position.
 fn bound_pipeline(place: &Place, pipeline: &BoundPipeline) -> Result<Position, SyntaxError> {
     place.object(pipeline.span.as_ref())?;
     let head = place.member("head");
@@ -919,6 +943,7 @@ fn bound_pipeline(place: &Place, pipeline: &BoundPipeline) -> Result<Position, S
     Ok(position)
 }
 
+/// Returns the position after the phase.
 fn next_position(place: &Place, position: Position, phase: Phase) -> Result<Position, SyntaxError> {
     match (position, phase) {
         (Position::BeforeEffect, Phase::Transform | Phase::Check) => Ok(Position::BeforeEffect),
@@ -932,6 +957,7 @@ fn next_position(place: &Place, position: Position, phase: Phase) -> Result<Posi
     }
 }
 
+/// Reports whether the effect of the stage matches its phase.
 fn effect_matches_phase(stage: &BoundStage) -> bool {
     if stage.phase.is_effect() {
         stage.effect != EffectKind::Read
@@ -940,6 +966,7 @@ fn effect_matches_phase(stage: &BoundStage) -> bool {
     }
 }
 
+/// Checks a stage of the bound form.
 fn bound_stage(place: &Place, stage: &BoundStage) -> Checked {
     place.object(stage.span.as_ref())?;
     bound_command_name(&place.member("name"), &stage.name)?;
@@ -965,16 +992,19 @@ fn bound_stage(place: &Place, stage: &BoundStage) -> Checked {
     Ok(())
 }
 
+/// Checks a reference of the bound form.
 fn bound_ref(place: &Place, reference: &BoundRef) -> Checked {
     reference_names(place, &reference.name, &reference.fields)
 }
 
+/// Checks an expression of the bound tree at `place` and returns the first node that the tree of its layer does not allow.
 fn bound_expr(place: &Place, expr: &BoundExpr, list_item: bool) -> Checked {
     place.object(None)?;
     match expr {
         BoundExpr::Null
         | BoundExpr::Bool { .. }
         | BoundExpr::Text { .. }
+        | BoundExpr::Bytes { .. }
         | BoundExpr::Enum { .. } => Ok(()),
         BoundExpr::Glob { v } => non_empty(&place.member("v"), v, EMPTY_GLOB_MESSAGE),
         BoundExpr::Key { v } => non_empty(&place.member("v"), v, EMPTY_KEY_MESSAGE),
@@ -999,6 +1029,7 @@ fn bound_expr(place: &Place, expr: &BoundExpr, list_item: bool) -> Checked {
     }
 }
 
+/// Checks a composite expression of the bound form.
 fn bound_composite(place: &Place, expr: &BoundExpr, list_item: bool) -> Checked {
     match expr {
         BoundExpr::List { items } => {
@@ -1033,6 +1064,7 @@ fn bound_composite(place: &Place, expr: &BoundExpr, list_item: bool) -> Checked 
     }
 }
 
+/// Checks an operation of the bound form.
 fn bound_operation(place: &Place, expr: &BoundExpr) -> Checked {
     match expr {
         BoundExpr::Field { name, of } => {
@@ -1066,10 +1098,12 @@ const EMPTY_GLOB_MESSAGE: &str = "a glob must not be empty";
 
 const EMPTY_KEY_MESSAGE: &str = "a key must not be empty";
 
+/// Checks that the text is not empty.
 fn non_empty(place: &Place, text: &str, message: &str) -> Checked {
     place.ensure(!text.is_empty(), message)
 }
 
+/// Checks the names of the reference and its fields.
 fn reference_names(place: &Place, reference: &str, fields: &[String]) -> Checked {
     name(&place.member("name"), reference)?;
     let fields_place = place.member("fields");
@@ -1079,6 +1113,7 @@ fn reference_names(place: &Place, reference: &str, fields: &[String]) -> Checked
     Ok(())
 }
 
+/// Checks the version text.
 fn version(place: &Place, text: &str) -> Checked {
     let supported = text.strip_prefix(MAJOR_PREFIX).is_some_and(|minor| {
         minor == "0"
@@ -1092,6 +1127,7 @@ fn version(place: &Place, text: &str) -> Checked {
     )
 }
 
+/// Checks the free-form values of the metadata.
 fn free_form(place: &Place, meta: &Meta) -> Checked {
     let mut pending: Vec<(&Value, usize)> = meta
         .values()
@@ -1143,6 +1179,7 @@ pub fn is_reserved_word(text: &str) -> bool {
     KEYWORDS.contains(&text)
 }
 
+/// Checks that the text is an identifier.
 fn identifier(place: &Place, text: &str) -> Checked {
     place.ensure(
         is_identifier(text),
@@ -1150,6 +1187,7 @@ fn identifier(place: &Place, text: &str) -> Checked {
     )
 }
 
+/// Checks that the text is a valid name.
 fn name(place: &Place, text: &str) -> Checked {
     identifier(place, text)?;
     place.ensure(
@@ -1158,6 +1196,7 @@ fn name(place: &Place, text: &str) -> Checked {
     )
 }
 
+/// Checks a command name of the surface form.
 fn surface_command_name(place: &Place, name: &str) -> Checked {
     place.ensure(
         name.len() <= MAX_COMMAND_NAME_LEN && name.split('.').all(is_identifier),
@@ -1165,6 +1204,7 @@ fn surface_command_name(place: &Place, name: &str) -> Checked {
     )
 }
 
+/// Checks a command name of the bound form.
 fn bound_command_name(place: &Place, name: &str) -> Checked {
     place.ensure(
         name.len() <= MAX_COMMAND_NAME_LEN
@@ -1174,6 +1214,7 @@ fn bound_command_name(place: &Place, name: &str) -> Checked {
     )
 }
 
+/// Checks the flags of a regular expression.
 fn regex_flags(place: &Place, flags: &str) -> Checked {
     let mut remaining = REGEX_FLAGS;
     let canonical = flags.chars().all(|flag| match remaining.find(flag) {
@@ -1189,6 +1230,7 @@ fn regex_flags(place: &Place, flags: &str) -> Checked {
     )
 }
 
+/// Checks that the integer is not below the minimum.
 fn integer(place: &Place, value: i64, min: i64) -> Checked {
     place.ensure(
         (min..=MAX_SAFE_INTEGER).contains(&value),
@@ -1200,6 +1242,7 @@ fn integer(place: &Place, value: i64, min: i64) -> Checked {
     )
 }
 
+/// Checks that the unsigned value fits in a signed integer.
 fn unsigned(place: &Place, value: u64) -> Checked {
     place.ensure(
         i64::try_from(value).is_ok_and(|value| value <= MAX_SAFE_INTEGER),
@@ -1207,6 +1250,7 @@ fn unsigned(place: &Place, value: u64) -> Checked {
     )
 }
 
+/// Checks that the number is finite.
 fn finite(place: &Place, value: f64) -> Checked {
     place.ensure(
         value.is_finite(),
@@ -1224,6 +1268,7 @@ fn non_negative(place: &Place, value: f64) -> Checked {
     )
 }
 
+/// Checks the bounds of a range.
 fn range(place: &Place, lo: Option<i64>, hi: Option<i64>, min: i64) -> Checked {
     if let Some(lo) = lo {
         integer(&place.member("lo"), lo, min)?;
@@ -1234,6 +1279,7 @@ fn range(place: &Place, lo: Option<i64>, hi: Option<i64>, min: i64) -> Checked {
     Ok(())
 }
 
+/// Checks that the key was not seen before.
 fn unique<'a>(place: &Place, seen: &mut HashSet<&'a str>, key: &'a str, message: &str) -> Checked {
     place.ensure(seen.insert(key), message)
 }
@@ -1255,6 +1301,7 @@ fn unique<'a>(place: &Place, seen: &mut HashSet<&'a str>, key: &'a str, message:
 /// assert!(!is_canonical_path("src/app"));
 /// assert!(!is_canonical_path("/srv/../etc"));
 /// ```
+/// The example shows the use of `is_canonical_path`.
 #[must_use]
 pub fn is_canonical_path(path: &str) -> bool {
     if path.contains(['\\', '\0']) {
@@ -1309,6 +1356,7 @@ const MINUTES: u32 = 60;
 /// Largest second of a minute; RFC 3339 admits the leap second 60.
 const MAX_SECOND: u32 = 60;
 
+/// Reports whether the text follows the layout.
 fn layout_matches(text: &str, layout: &[u8]) -> bool {
     text.len() == layout.len()
         && text
@@ -1320,12 +1368,14 @@ fn layout_matches(text: &str, layout: &[u8]) -> bool {
             })
 }
 
+/// Parses the number in the range of the text.
 fn number(text: &str, range: std::ops::Range<usize>) -> u32 {
     text.get(range)
         .and_then(|digits| digits.parse().ok())
         .unwrap_or_default()
 }
 
+/// Returns the number of days in the month of the year.
 fn days_in_month(year: u32, month: u32) -> u32 {
     const DAYS: [u32; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     let leap = (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400);
@@ -1351,6 +1401,7 @@ fn days_in_month(year: u32, month: u32) -> u32 {
 /// assert!(!is_rfc3339("2026-02-29T00:00:00Z"));
 /// assert!(!is_rfc3339("2026-01-01 00:00:00Z"));
 /// ```
+/// The example shows the use of `is_rfc3339`.
 #[must_use]
 pub fn is_rfc3339(text: &str) -> bool {
     let Some((date_time, rest)) = text.split_at_checked(INSTANT_LAYOUT.len()) else {
@@ -1439,6 +1490,7 @@ pub fn is_canonical_instant(text: &str) -> bool {
 /// assert!(check_members(&extended, &typed).is_err());
 /// # Ok::<(), serde_json::Error>(())
 /// ```
+/// The example shows the use of `check_members`.
 pub fn check_members(received: &Value, typed: &Value) -> Result<(), SyntaxError> {
     let mut pending = vec![(received, typed, String::new())];
     while let Some((received, typed, pointer)) = pending.pop() {
@@ -1469,6 +1521,7 @@ pub fn check_members(received: &Value, typed: &Value) -> Result<(), SyntaxError>
     Ok(())
 }
 
+/// Reports whether the value is the normalized default of the member.
 fn is_normalized_default(name: &str, value: &Value) -> bool {
     NORMALIZED_MEMBERS
         .iter()

@@ -6,7 +6,7 @@
 // Responsibility:   Request envelope `nurt-request/1` and its options.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Request envelope `nurt-request/1` and its options.
@@ -177,6 +177,7 @@ pub struct Request {
 }
 
 impl Request {
+    /// Creates the request with the input and no options.
     fn with_input(input: Input) -> Self {
         Self {
             input,
@@ -218,6 +219,7 @@ impl Request {
         self
     }
 
+    /// Sets the option of the request.
     fn option(mut self, name: &str, value: impl Into<Value>) -> Self {
         self.options.insert(name.to_owned(), value.into());
         self
@@ -360,6 +362,7 @@ impl Request {
     }
 }
 
+/// Formats the duration as text in seconds.
 fn duration_text(duration: Duration) -> String {
     if duration.subsec_nanos() == 0 {
         format!("{}s", duration.as_secs())

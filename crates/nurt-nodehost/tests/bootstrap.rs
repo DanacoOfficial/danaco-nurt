@@ -6,7 +6,7 @@
 // Responsibility:   Bootstrap stages that need no binding beyond builtins: per-context scripts, process object, process.env, loaders.
 // Dependencies:     nurt_js, nurt_node_bindings, nurt_nodehost
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Bootstrap stages that need no binding beyond `builtins`: the per-context

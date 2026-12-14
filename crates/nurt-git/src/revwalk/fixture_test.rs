@@ -6,7 +6,7 @@
 // Responsibility:   Repositories with exact histories for tests, written object by object without an external program, and an execution context of test doubles.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repositories with exact histories for tests, written object by object
@@ -222,11 +222,13 @@ impl Fixture {
         self.messages[&id].clone()
     }
 
+    /// Returns the commit that the head points to.
     fn head_commit(&self) -> Option<ObjectId> {
         let repo = crate::testutil::open_isolated(self.dir.path()).ok()?;
         repo.head_id().ok().map(gix::Id::detach)
     }
 
+    /// Moves the current branch to the commit.
     fn move_current(&mut self, id: ObjectId) {
         let head = std::fs::read_to_string(self.dir.path().join(".git/HEAD")).unwrap();
         match head.strip_prefix("ref: ") {
@@ -235,6 +237,7 @@ impl Fixture {
         }
     }
 
+    /// Sets the reference with the name to the commit.
     fn set_ref(&mut self, name: &str, id: ObjectId) {
         write_bytes(
             &self.dir.path().join(".git").join(name),
@@ -242,10 +245,12 @@ impl Fixture {
         );
     }
 
+    /// Returns the identifier of the empty tree.
     fn empty_tree(&self) -> ObjectId {
         ObjectId::empty_tree(self.repo.object_hash())
     }
 
+    /// Returns the identifier of the tree of the commit.
     fn tree(&self, commit: ObjectId) -> ObjectId {
         self.repo
             .find_commit(commit)
@@ -255,6 +260,7 @@ impl Fixture {
             .detach()
     }
 
+    /// Advances the clock and returns the time before the advance.
     fn tick(&mut self) -> i64 {
         let time = self.clock;
         if !self.frozen {
@@ -263,6 +269,7 @@ impl Fixture {
         time
     }
 
+    /// Writes a commit with the given parents and author.
     fn write_commit(
         &mut self,
         parents: &[ObjectId],
@@ -290,6 +297,7 @@ impl Fixture {
         self.write_raw_commit(tree, parents, author, message, signature)
     }
 
+    /// Writes the raw commit with the given tree and parents.
     fn write_raw_commit(
         &mut self,
         tree: ObjectId,
@@ -328,6 +336,7 @@ impl Fixture {
     }
 }
 
+/// Writes the bytes to the path, creating the parent directory.
 fn write_bytes(path: &Path, bytes: &[u8]) {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).unwrap();
@@ -338,14 +347,17 @@ fn write_bytes(path: &Path, bytes: &[u8]) {
 struct FixedClock;
 
 impl Clock for FixedClock {
+    /// Returns the fixed time of the test clock.
     fn now(&self) -> WallTime {
         WallTime::from_unix_nanos(1_800_000_000_000_000_000)
     }
 
+    /// Returns zero elapsed monotonic time.
     fn monotonic(&self) -> Duration {
         Duration::ZERO
     }
 
+    /// Returns the stamp of the test clock.
     fn stamp(&self) -> ClockStamp {
         ClockStamp {
             wall: self.now(),
@@ -355,6 +367,7 @@ impl Clock for FixedClock {
         }
     }
 
+    /// Returns without waiting, honouring the cancellation token.
     fn sleep(
         &self,
         _duration: Duration,
@@ -369,14 +382,17 @@ struct TestHost {
 }
 
 impl Host for TestHost {
+    /// Returns the information about the host.
     fn info(&self) -> &HostInfo {
         &self.info
     }
 
+    /// Returns no value because the test host has no environment.
     fn env_var(&self, _name: &str) -> Option<OsString> {
         None
     }
 
+    /// Returns no variables because the test host has no environment.
     fn env_vars(&self) -> Vec<(OsString, OsString)> {
         Vec::new()
     }
@@ -431,6 +447,7 @@ pub(crate) fn run(stage: &dyn ReadStage, args: &BoundArgs, ctx: &ExecCtx) -> Res
 /// a line, ending at the next line that is `}`.
 pub(crate) struct LineCode;
 
+/// Returns the error that reports an unsupported language.
 fn unsupported<T>() -> Result<T> {
     Err(Error::new(
         ErrorCode::UnsupportedLanguage,
@@ -438,25 +455,30 @@ fn unsupported<T>() -> Result<T> {
     ))
 }
 
+/// Returns the identifier of the Rust language.
 fn rust() -> LanguageId {
     LanguageId::new("rust").unwrap()
 }
 
 impl CodeService for LineCode {
+    /// Returns no languages.
     fn languages(&self) -> Vec<LanguageInfo> {
         Vec::new()
     }
 
+    /// Returns the language of the path and the bytes when it is known.
     fn language_of(&self, path: Option<&Path>, _bytes: &[u8]) -> Option<LanguageId> {
         path.and_then(Path::extension)
             .is_some_and(|ext| ext == "rs")
             .then(rust)
     }
 
+    /// Reports that outlining is not supported.
     fn outline(&self, _: &[u8], _: &LanguageId, _: Option<u32>) -> Result<Vec<SymbolInfo>> {
         unsupported()
     }
 
+    /// Reports that symbol search is not supported.
     fn find_symbol(&self, bytes: &[u8], _: &LanguageId, name: &str) -> Result<Vec<SymbolInfo>> {
         let text = String::from_utf8_lossy(bytes);
         let lines: Vec<&str> = text.lines().collect();
@@ -495,38 +517,47 @@ impl CodeService for LineCode {
         Ok(found)
     }
 
+    /// Reports that finding the enclosing symbol is not supported.
     fn enclosing(&self, _: &[u8], _: &LanguageId, _: u64) -> Result<Option<SymbolInfo>> {
         unsupported()
     }
 
+    /// Reports that span classification is not supported.
     fn classify_spans(&self, _: &[u8], _: &LanguageId) -> Result<Vec<ClassifiedSpan>> {
         unsupported()
     }
 
+    /// Reports that syntax checking is not supported.
     fn check_syntax(&self, _: &[u8], _: &LanguageId) -> Result<Vec<SyntaxIssue>> {
         unsupported()
     }
 
+    /// Reports that pattern compilation is not supported.
     fn compile_pattern(&self, _: &str, _: &LanguageId) -> Result<Box<dyn SyntaxPattern>> {
         unsupported()
     }
 
+    /// Reports that syntax search is not supported.
     fn syntax_search(&self, _: &[u8], _: &dyn SyntaxPattern) -> Result<Vec<SyntaxMatch>> {
         unsupported()
     }
 
+    /// Reports that template rendering is not supported.
     fn render_template(&self, _: &SyntaxMatch, _: &str) -> Result<String> {
         unsupported()
     }
 
+    /// Reports that reference search is not supported.
     fn references(&self, _: &[u8], _: &LanguageId, _: &str) -> Result<Vec<SymbolReference>> {
         unsupported()
     }
 
+    /// Reports that function metrics are not supported.
     fn function_metrics(&self, _: &[u8], _: &LanguageId) -> Result<Vec<FunctionMetrics>> {
         unsupported()
     }
 
+    /// Reports that tokenization is not supported.
     fn tokens(&self, _: &[u8], _: &LanguageId) -> Result<Vec<SyntaxToken>> {
         unsupported()
     }

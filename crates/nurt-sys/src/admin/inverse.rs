@@ -6,7 +6,7 @@
 // Responsibility:   The programs that undo an administration command, derived from the states that its report recorded.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The programs that undo an administration command, derived from the
@@ -98,10 +98,12 @@ enum Derived {
     Irreversible(String),
 }
 
+/// Returns the derivation of an effect that cannot be written.
 fn unwritable(what: &str) -> Derived {
     Derived::Irreversible(format!("`{what}` cannot be written in a program"))
 }
 
+/// Returns the derivation that runs the programs.
 fn programs(items: impl IntoIterator<Item = Option<String>>, what: &str) -> Derived {
     let mut out = Vec::new();
     for item in items {
@@ -113,6 +115,7 @@ fn programs(items: impl IntoIterator<Item = Option<String>>, what: &str) -> Deri
     Derived::Programs(out)
 }
 
+/// Derives the inverse of a change of an account.
 fn account(kind: &str, name: &str, before: Option<&str>, after: Option<&str>) -> Derived {
     match (before, after) {
         (None, Some(_)) => programs(
@@ -183,6 +186,7 @@ fn account(kind: &str, name: &str, before: Option<&str>, after: Option<&str>) ->
     }
 }
 
+/// Derives the inverse of a change of a group.
 fn group(kind: &str, name: &str, before: Option<&str>, after: Option<&str>) -> Derived {
     match (before, after) {
         (None, Some(_)) => programs(
@@ -239,6 +243,7 @@ fn group(kind: &str, name: &str, before: Option<&str>, after: Option<&str>) -> D
     }
 }
 
+/// Derives the inverse of a change of a mount.
 fn mount(target: &str, before: Option<&str>, after: Option<&str>) -> Derived {
     match (before, after) {
         (None, Some(_)) => programs(
@@ -264,6 +269,7 @@ fn mount(target: &str, before: Option<&str>, after: Option<&str>) -> Derived {
     }
 }
 
+/// Derives the inverse of a change of a kernel parameter.
 fn sysctl(key: &str, before: Option<&str>, after: Option<&str>) -> Derived {
     match (before, after) {
         (Some(before), Some(after)) if before != after => programs(
@@ -277,6 +283,7 @@ fn sysctl(key: &str, before: Option<&str>, after: Option<&str>) -> Derived {
     }
 }
 
+/// Derives the inverse of a change of a kernel module.
 fn module(name: &str, before: Option<&str>, after: Option<&str>) -> Derived {
     let command = match (before, after) {
         (Some(UNLOADED), Some(LOADED)) => "modules.unload",
@@ -286,6 +293,7 @@ fn module(name: &str, before: Option<&str>, after: Option<&str>) -> Derived {
     programs([Program::new(command).text("name", name).finish()], name)
 }
 
+/// Derives the inverse of a power action.
 fn power(target: &str, before: Option<&str>) -> Derived {
     if target == NOW {
         return Derived::Irreversible(

@@ -7,7 +7,7 @@
 # Responsibility:   Measures the start and the run of typical scripts of the interpreter against bash.
 # Dependencies:     /usr/bin/bash, hyperfine, examples/shell
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Measures the interpreter against bash on typical scripts.

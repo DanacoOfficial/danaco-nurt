@@ -6,7 +6,7 @@
 // Responsibility:   Client of the `nurt serve` process.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Client of the `nurt serve` process.
@@ -112,6 +112,7 @@ impl Transport {
 }
 
 impl fmt::Debug for Transport {
+    /// Writes the transport for debugging.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Transport")
             .field("child", &self.child.as_ref().map(Child::id))
@@ -175,6 +176,7 @@ impl Supervisor {
         Ok(connection)
     }
 
+    /// Sends the `initialize` call and checks the answer.
     fn initialize(&self, connection: &Connection) -> Result<(), Error> {
         let result = connection.call(
             "initialize",

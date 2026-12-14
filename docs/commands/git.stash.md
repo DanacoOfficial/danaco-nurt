@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.stash. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.stash
@@ -40,7 +40,9 @@ changes.
 `apply` merges an entry into the working tree with the parent of its working
 tree commit as the base; `pop` does the same and removes the entry when the
 merge is clean. Changes are applied unstaged, except that files new in the
-entry stay added. Untracked files of the entry are written back. When
+entry stay added. Untracked files of the entry are written back. The result
+reports a file that the operation creates as `create` and any other written
+file as `modify`. When
 the merge leaves conflicts, the files contain conflict markers labelled
 `Updated upstream` and `Stashed changes`, the index holds the conflict
 stages, `pop` keeps the entry and the command fails with `E_GIT_CONFLICT`

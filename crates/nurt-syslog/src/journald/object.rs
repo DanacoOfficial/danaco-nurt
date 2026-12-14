@@ -6,7 +6,7 @@
 // Responsibility:   Objects of a journal file and decompression of field payloads.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Objects of a journal file and decompression of field payloads.
@@ -296,12 +296,14 @@ pub(super) fn decompress(flags: u8, stored: Vec<u8>, max: u64) -> Result<Payload
     }
 }
 
+/// Cuts the bytes to the limit.
 fn cut(mut bytes: Vec<u8>, limit: usize) -> Payload {
     let truncated = bytes.len() > limit;
     bytes.truncate(limit);
     Payload { bytes, truncated }
 }
 
+/// Reads at most the limit of bytes.
 fn read_limited(reader: impl Read, limit: usize) -> Result<Payload, Fault> {
     let mut bytes = Vec::new();
     let take = u64::try_from(limit).unwrap_or(u64::MAX).saturating_add(1);
@@ -339,6 +341,7 @@ fn decompress_lz4(stored: &[u8], limit: usize) -> Result<Payload, Fault> {
     })
 }
 
+/// Reads a little-endian 64-bit number.
 fn le_u64(bytes: &[u8], offset: usize) -> Result<u64, Fault> {
     let slice = bytes.get(offset..offset + 8).ok_or(Fault::Truncated)?;
     Ok(u64::from_le_bytes(
@@ -346,6 +349,7 @@ fn le_u64(bytes: &[u8], offset: usize) -> Result<u64, Fault> {
     ))
 }
 
+/// Reads a little-endian 32-bit number.
 fn le_u32(bytes: &[u8], offset: usize) -> Result<u32, Fault> {
     let slice = bytes.get(offset..offset + 4).ok_or(Fault::Truncated)?;
     Ok(u32::from_le_bytes(

@@ -6,7 +6,7 @@
 // Responsibility:   Notebooks generated for tests and their reference serialization.
 // Dependencies:     serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Notebooks generated for tests and their reference serialization.

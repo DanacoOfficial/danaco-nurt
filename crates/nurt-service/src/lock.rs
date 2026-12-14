@@ -6,7 +6,7 @@
 // Responsibility:   Single-instance lock of the service.
 // Dependencies:     fs4
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Single-instance lock of the service.
@@ -81,6 +81,7 @@ mod imp {
     const OWNER_ONLY_DIR: u32 = 0o700;
     const GROUP_AND_OTHERS: u32 = 0o077;
 
+    /// Creates the directory that only the owner can use.
     pub(super) fn create_private_dir(dir: &Path) -> io::Result<()> {
         match fs::metadata(dir) {
             Ok(metadata) if metadata.is_dir() => {
@@ -119,6 +120,7 @@ mod imp {
     use std::io;
     use std::path::Path;
 
+    /// Creates the directory.
     pub(super) fn create_private_dir(dir: &Path) -> io::Result<()> {
         if dir.is_dir() {
             return Ok(());
@@ -134,6 +136,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: lock is exclusive until released.
     #[test]
     fn lock_is_exclusive_until_released() {
         let dir = tempfile::tempdir().unwrap();
@@ -152,6 +155,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: existing directory with open permissions is tightened.
     #[cfg(unix)]
     #[test]
     fn existing_directory_with_open_permissions_is_tightened() {
@@ -166,6 +170,7 @@ mod tests {
         create_private_dir(&state).unwrap();
     }
 
+    /// Covers the case: nested directories are created private and a file is refused.
     #[cfg(unix)]
     #[test]
     fn nested_directories_are_created_private_and_a_file_is_refused() {
@@ -182,6 +187,7 @@ mod tests {
         assert!(create_private_dir(&file).is_err());
     }
 
+    /// Covers the case: state dir is private.
     #[cfg(unix)]
     #[test]
     fn state_dir_is_private() {

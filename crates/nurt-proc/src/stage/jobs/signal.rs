@@ -6,7 +6,7 @@
 // Responsibility:   The `signal` command on job records and the `signals` command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `signal` command on job records and the `signals` command.
@@ -21,7 +21,7 @@
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus, Job};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_contracts::stage::{
@@ -80,12 +80,14 @@ pub(crate) struct JobSignal {
 }
 
 impl JobSignal {
+    /// Creates the signal stage.
     pub(crate) fn new(components: Components) -> Self {
         Self { components }
     }
 }
 
 impl StageImpl for JobSignal {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: SIGNAL.to_owned(),
@@ -94,18 +96,21 @@ impl StageImpl for JobSignal {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         spec_of(args)?;
         flag(args, "group")?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for JobSignal {
+    /// Plans the sending of the signal for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -138,6 +143,7 @@ impl EffectStage for JobSignal {
         Ok(plan.with_state(ids))
     }
 
+    /// Applies the planned sending of the signal.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -189,6 +195,7 @@ fn effect(spec: SignalSpec, job: Job, before: &str, entry: IrreversibleEntry) ->
 pub(crate) struct Signals;
 
 impl StageImpl for Signals {
+    /// Returns the descriptor of the signals stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: SIGNALS.to_owned(),
@@ -197,17 +204,20 @@ impl StageImpl for Signals {
         }
     }
 
+    /// Checks the arguments of the signals stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         selected(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Signals {
+    /// Executes the stage and returns the list of signals.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -272,6 +282,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the bound arguments of the stage from the optional value.
     fn bound(value: Option<Value>) -> BoundArgs {
         let mut args = BoundArgs::new(SIGNAL);
         if let Some(value) = value {
@@ -280,6 +291,7 @@ mod tests {
         args
     }
 
+    /// Covers the case: the signal is read from a name or a number.
     #[test]
     fn the_signal_is_read_from_a_name_or_a_number() {
         let usr1 = SignalSpec::parse("USR1").unwrap();
@@ -297,6 +309,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a missing signal and a wrong type are errors with their codes.
     #[test]
     fn a_missing_signal_and_a_wrong_type_are_errors_with_their_codes() {
         let missing = spec_of(&bound(None)).unwrap_err();
@@ -307,6 +320,7 @@ mod tests {
         assert_eq!(unknown.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: the marker names the signal and its target.
     #[test]
     fn the_marker_names_the_signal_and_its_target() {
         let entry = marker(SignalSpec::parse("HUP").unwrap(), "job j7");
@@ -314,6 +328,7 @@ mod tests {
         assert_eq!(entry.reason, Irreversible::ProcessStateChanged);
     }
 
+    /// Covers the case: a record of signals has the name the number and the windows equivalent.
     #[test]
     fn a_record_of_signals_has_the_name_the_number_and_the_windows_equivalent() {
         let table = signals::table();

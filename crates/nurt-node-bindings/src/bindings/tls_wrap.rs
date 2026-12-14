@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('tls_wrap') binding: the TLSWrap stream that runs TLS over another stream with the rustls engine.
 // Dependencies:     nurt_js, crate::environment, crate::tls::engine, crate::bindings::stream_wrap
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `tls_wrap` binding.
@@ -27,9 +27,14 @@
 //! transport; no thread is added.
 //!
 //! Not implemented: TLS session resumption and tickets (`getSession` returns
-//! `undefined`), OCSP stapling, renegotiation, pre-shared keys, key logging and
-//! `ALPNCallback`. Constructing `TLSWrap` directly fails with
+//! `undefined`), OCSP stapling, renegotiation and pre-shared keys.
+//! The key log (`enableKeylogCallback`) gives every line of the NSS key log
+//! format to `onkeylog`, from which the `tls` module emits the event `keylog`. Constructing `TLSWrap` directly fails with
 //! `ERR_ILLEGAL_CONSTRUCTOR`.
+//! The `ALPNCallback` of a server (`enableALPNCb`) stops the handshake at a
+//! ClientHello that offers protocols, calls `ALPNCallback` with the offered
+//! protocols in the wire form and accepts the protocol at the offset it
+//! returns; `undefined` rejects them all with the alert `no_application_protocol`.
 
 use nurt_js::{JsResult, Scope, ScopeExt, ScriptOptions, Value};
 
@@ -70,6 +75,7 @@ class TLSWrap {
       throw error;
     }
     this._engine = new Engine(context, isServer);
+    this._isServer = !!isServer;
     this._source = source;
     this._queue = [];
     this._eofCode = UV_EOF;
@@ -83,6 +89,7 @@ class TLSWrap {
     this.bytesRead = 0;
     this.bytesWritten = 0;
     this.sni_context = undefined;
+    this._alpnCallback = false;
     source.onread = (buffer) => this._onSourceRead(buffer);
   }
 
@@ -176,6 +183,7 @@ class TLSWrap {
     const engine = this._engine;
     if (engine === null) return;
     this._send();
+    this._emitKeylog();
     if ((flags & FLAG_HELLO) !== 0) {
       this._clientHello();
       if (this._engine === null) return;
@@ -198,7 +206,28 @@ class TLSWrap {
     }
   }
 
+  // The lines of the key log to the handler that the tls module sets.
+  _emitKeylog() {
+    const lines = this._engine.keylog();
+    if (lines === null || typeof this.onkeylog !== 'function') return;
+    for (const line of lines) this.onkeylog(line);
+  }
+
+  // The `ALPNCallback` of the server chooses among the protocols of the
+  // ClientHello: it returns the offset of the chosen protocol in the wire form
+  // of the list, or `undefined` to reject them all.
+  _chooseAlpn() {
+    const offered = this._engine.clientAlpn();
+    if (offered === null || typeof this.ALPNCallback !== 'function') return;
+    const offset = this.ALPNCallback(offered);
+    if (this._engine !== null) this._engine.selectAlpn(offset === undefined ? -1 : offset);
+  }
+
   _clientHello() {
+    if (this._alpnCallback) {
+      this._chooseAlpn();
+      if (this._engine === null) return;
+    }
     const name = this._engine.servername();
     if (typeof this.oncertcb === 'function') {
       this.oncertcb({ servername: name === null ? undefined : name, OCSPRequest: undefined });
@@ -346,9 +375,14 @@ class TLSWrap {
   }
 
   enableTrace() {}
-  enableKeylogCallback() {}
+  enableKeylogCallback() {
+    if (this._engine !== null) this._engine.enableKeylog();
+  }
   enableSessionCallbacks() {}
-  enableALPNCb() {}
+  enableALPNCb() {
+    this._alpnCallback = true;
+    if (this._engine !== null) this._engine.enableAlpnCb();
+  }
   loadSession() {}
   newSessionDone() {}
   setOCSPResponse() {}
@@ -360,12 +394,24 @@ class TLSWrap {
     return 0;
   }
 
+  // The TLS library of the host never renegotiates, as OpenSSL does not for
+  // TLS 1.3 or when the peer does not allow it.
   renegotiate() {
-    throw notImplemented('TLSWrap.renegotiate');
+    throw makeError({
+      message: 'error:0A000153:SSL routines::no renegotiation',
+      code: 'ERR_SSL_NO_RENEGOTIATION',
+      reason: 'no renegotiation',
+    });
   }
 
-  exportKeyingMaterial() {
-    throw notImplemented('TLSWrap.exportKeyingMaterial');
+  exportKeyingMaterial(length, label, context) {
+    const material = this._engine.exportKeyingMaterial(length, label, context);
+    if (material === null) {
+      const error = new Error('TLS socket connection must be securely established');
+      error.code = 'ERR_TLS_INVALID_STATE';
+      throw error;
+    }
+    return material;
   }
 
   getALPNNegotiatedProtocol() {
@@ -380,8 +426,10 @@ class TLSWrap {
     return this._engine === null ? null : this._engine.cipher();
   }
 
+  // Node.js describes the ephemeral key on a client socket only.
   getEphemeralKeyInfo() {
-    return {};
+    if (this._engine === null || this._isServer) return null;
+    return this._engine.ephemeralKeyInfo();
   }
 
   getSharedSigalgs() {
@@ -470,7 +518,9 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     )?;
     let receiver = scope.undefined();
     let eof = scope.number(f64::from(crate::uv::UV_EOF));
-    let badf = scope.number(f64::from(crate::uv::code_of_name("EBADF").unwrap_or(crate::uv::UV_UNKNOWN)));
+    let badf = scope.number(f64::from(
+        crate::uv::code_of_name("EBADF").unwrap_or(crate::uv::UV_UNKNOWN),
+    ));
     let handshake = scope.get_named(engine_exports, "TLS_HANDSHAKE_DONE")?;
     let closed = scope.get_named(engine_exports, "TLS_PEER_CLOSED")?;
     let hello = scope.get_named(engine_exports, "TLS_CLIENT_HELLO")?;
@@ -478,7 +528,16 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     let members = scope.call(
         factory,
         receiver,
-        &[engine_class, state, eof, badf, handshake, closed, hello, failed],
+        &[
+            engine_class,
+            state,
+            eof,
+            badf,
+            handshake,
+            closed,
+            hello,
+            failed,
+        ],
     )?;
     let class = scope.get_named(members, "TLSWrap")?;
     let wrap = scope.get_named(members, "wrap")?;

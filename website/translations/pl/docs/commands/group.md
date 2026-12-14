@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents group.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # group
@@ -34,6 +34,14 @@ Grupy są uporządkowane według klucza, więc wynik nie zależy od kolejności
 wejścia; wyjście deklaruje ten porządek. `group` odczytuje całe wejście; liczba
 grup, a przy `keep_items` liczba przechowywanych rekordów, jest ograniczona
 limitem rekordów żądania. Puste wejście nie daje żadnych grup.
+
+`by: directory` grupuje rekordy, które mają `path`, według katalogu tej ścieżki, także
+rekordy bez własnego pola `directory`, takie jak trafienia `search`. Pole pochodne czyta
+każdy etap, który czyta pole (`filter`, `sort`, `select`).
+
+Pierwszy wiersz wyniku, który zawiera wszystkie jego grupy, kończy się wnioskiem w jednym
+zdaniu: `3 groups hold 12 records; the largest is src (7)`. Wynik ucięty przez `limit` go
+nie ma.
 
 ## Parametry {#parameters}
 

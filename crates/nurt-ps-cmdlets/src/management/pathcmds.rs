@@ -6,7 +6,7 @@
 // Responsibility:   Resolve-Path, Convert-Path, Split-Path, Join-Path and Get-PSProvider.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Resolve-Path`, `Convert-Path`, `Split-Path`, `Join-Path` and
@@ -278,6 +278,7 @@ pub(crate) fn relative_to(platform: Platform, base: &str, path: &str) -> String 
     }
 }
 
+/// Returns the provider drive of the path.
 fn provider_drive(platform: Platform, path: &str) -> String {
     if platform == Platform::Windows {
         let root = path_root(path);
@@ -289,6 +290,7 @@ fn provider_drive(platform: Platform, path: &str) -> String {
     }
 }
 
+/// Implements the Resolve-Path cmdlet.
 fn resolve_path_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let platform = cx.platform();
     let base = match args.text(cx, "RelativeBasePath") {
@@ -330,6 +332,7 @@ fn resolve_path_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -
     Ok(())
 }
 
+/// Implements the Convert-Path cmdlet.
 fn convert_path_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let platform = cx.platform();
     for target in resolve_targets(cx, args, false, true)? {
@@ -338,6 +341,7 @@ fn convert_path_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -
     Ok(())
 }
 
+/// Implements the Split-Path cmdlet.
 fn split_path_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let platform = cx.platform();
     let literal = args.texts(cx, "LiteralPath");
@@ -370,6 +374,7 @@ fn split_path_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> 
     Ok(())
 }
 
+/// Returns the requested part of the path.
 fn split_part(
     cx: &mut dyn CmdletContext,
     args: &Args,
@@ -413,6 +418,7 @@ fn split_part(
     Ok(Some(Value::from(parent_text(text))))
 }
 
+/// Implements the Join-Path cmdlet.
 fn join_path_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let platform = cx.platform();
     let child = args.text(cx, "ChildPath").unwrap_or_default();
@@ -444,6 +450,7 @@ fn join_path_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> R
     Ok(())
 }
 
+/// Implements the Get-PSProvider cmdlet.
 fn get_provider_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let wanted = args.texts(cx, "PSProvider");
     let platform = cx.platform();
@@ -513,6 +520,7 @@ mod tests {
         relative_to,
     };
 
+    /// Covers the case: parents.
     #[test]
     fn parents() {
         assert_eq!(parent_text("/tmp/a.txt"), "/tmp");
@@ -524,6 +532,7 @@ mod tests {
         assert_eq!(parent_text("/tmp/"), "/");
     }
 
+    /// Covers the case: leaves and extensions.
     #[test]
     fn leaves_and_extensions() {
         assert_eq!(leaf_text("/tmp/a.tar.gz"), "a.tar.gz");
@@ -534,6 +543,7 @@ mod tests {
         assert_eq!(extension_of("noext"), "");
     }
 
+    /// Covers the case: qualifiers.
     #[test]
     fn qualifiers() {
         assert_eq!(qualifier_of("C:\\a"), ("C:".to_owned(), "\\a"));
@@ -541,6 +551,7 @@ mod tests {
         assert_eq!(qualifier_of("Env:PATH"), ("Env:".to_owned(), "PATH"));
     }
 
+    /// Covers the case: absolute paths.
     #[test]
     fn absolute_paths() {
         assert!(is_absolute_path(Platform::Linux, "/tmp"));
@@ -550,6 +561,7 @@ mod tests {
         assert!(!is_absolute_path(Platform::Windows, "tmp"));
     }
 
+    /// Covers the case: joins.
     #[test]
     fn joins() {
         assert_eq!(join_parts(Platform::Linux, "/tmp", "a"), "/tmp/a");
@@ -560,6 +572,7 @@ mod tests {
         assert_eq!(join_parts(Platform::Windows, "C:/t", "a/b"), "C:\\t\\a\\b");
     }
 
+    /// Covers the case: relative paths.
     #[test]
     fn relative_paths() {
         assert_eq!(relative_to(Platform::Linux, "/work", "/work/a/b"), "./a/b");

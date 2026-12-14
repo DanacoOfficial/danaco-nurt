@@ -6,7 +6,7 @@
 # Responsibility:   Script abi_test.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-11-27
+# Version:          0.1.10, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Interface test of libnurt through ctypes, against the engine of the cargo

@@ -6,7 +6,7 @@
 // Responsibility:   Rendered definitions against their approved snapshots.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rendered definitions against their approved snapshots.
@@ -19,7 +19,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 // Each test crate uses a different part of the shared helpers.
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "each test file uses a different part of the shared helpers"
+)]
 mod common;
 
 use std::fs;

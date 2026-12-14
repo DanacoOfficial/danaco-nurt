@@ -6,7 +6,7 @@
 // Responsibility:   The `set` stage and the removal of document keys.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `set` stage and the removal of document keys.
@@ -38,8 +38,8 @@ use std::path::{Path as FsPath, PathBuf};
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Location, Result, Stage};
-use nurt_contracts::fs::{AbsPath, Etag, EtagExpectation, FileId, Follow};
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::fs::{AbsPath, ContentHash, Etag, EtagExpectation, FileId, Follow};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::keypath::{KeyPath, KeySegment};
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::report::{Change, ChangeAction, Notable, NotableEntry};
@@ -52,6 +52,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, RecordKind, Size, Value};
 
 use super::query::read_file;
+use super::set_diff::text_diff;
 use crate::edit::EditReport;
 use crate::model::{NodeKind, SetOptions, key_not_found};
 use crate::registry::{DocOptions, OpenDocument, Registry, open_with_path};
@@ -102,6 +103,7 @@ enum Op {
 }
 
 impl Op {
+    /// Returns the key of the operation.
     fn key(&self) -> &KeyPath {
         match self {
             Self::Set(key, _) | Self::Remove(key) => key,
@@ -162,6 +164,7 @@ impl SetStage {
 }
 
 impl StageImpl for SetStage {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -185,12 +188,14 @@ impl StageImpl for SetStage {
         Ok(info)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for SetStage {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -218,6 +223,7 @@ impl EffectStage for SetStage {
         plan_requests(&self.registry, requests, options, ctx)
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -260,6 +266,7 @@ impl RemoveItemsStage {
 }
 
 impl StageImpl for RemoveItemsStage {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: REMOVE_COMMAND.to_owned(),
@@ -268,12 +275,14 @@ impl StageImpl for RemoveItemsStage {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for RemoveItemsStage {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -288,6 +297,7 @@ impl EffectStage for RemoveItemsStage {
         plan_requests(&self.registry, requests, options, ctx)
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -299,6 +309,7 @@ impl EffectStage for RemoveItemsStage {
     }
 }
 
+/// Returns the validation mode given in the arguments.
 fn validate_mode(args: &BoundArgs) -> Result<Validate> {
     match args.value(VALIDATE).and_then(Value::as_str) {
         None | Some("reject") => Ok(Validate::Reject),
@@ -312,10 +323,12 @@ fn validate_mode(args: &BoundArgs) -> Result<Validate> {
     }
 }
 
+/// Returns the entity tag expectation given in the arguments.
 fn if_match(args: &BoundArgs) -> Result<Option<EtagExpectation>> {
     args.text(IF_MATCH)?.map(parse_etag).transpose()
 }
 
+/// Parses the entity tag expectation.
 fn parse_etag(text: &str) -> Result<EtagExpectation> {
     EtagExpectation::parse(text).ok_or_else(|| {
         Error::new(
@@ -326,6 +339,7 @@ fn parse_etag(text: &str) -> Result<EtagExpectation> {
     })
 }
 
+/// Parses the key path.
 fn parse_key(text: &str) -> Result<KeyPath> {
     Ok(KeyPath::parse(text)?)
 }
@@ -369,6 +383,7 @@ fn source_ops(args: &BoundArgs) -> Result<Vec<Op>> {
     Ok(ops)
 }
 
+/// Builds the file request from the arguments.
 fn source_request(args: &BoundArgs) -> Result<FileRequest> {
     let path = args.value(PATH).and_then(Value::as_str).ok_or_else(|| {
         Error::new(
@@ -389,6 +404,7 @@ fn source_request(args: &BoundArgs) -> Result<FileRequest> {
     })
 }
 
+/// Returns the text of the field of the record.
 fn text_field<'r>(record: &'r Record, name: &str) -> Option<&'r str> {
     record.get(name).and_then(Value::as_str)
 }
@@ -494,6 +510,7 @@ fn check_disjoint(path: &str, ops: &[Op]) -> Result<()> {
     Ok(())
 }
 
+/// Returns the two keys when one is nested in the other.
 fn nested<'k>(a: &'k KeyPath, b: &'k KeyPath) -> Option<(&'k KeyPath, &'k KeyPath)> {
     if a.document() != b.document() || appends(a) || appends(b) {
         return None;
@@ -508,10 +525,12 @@ fn nested<'k>(a: &'k KeyPath, b: &'k KeyPath) -> Option<(&'k KeyPath, &'k KeyPat
         .then_some((short, long))
 }
 
+/// Reports whether the key appends to a list.
 fn appends(key: &KeyPath) -> bool {
     key.ends_with_append()
 }
 
+/// Plans the requests against the registry.
 fn plan_requests(
     registry: &Registry,
     requests: Vec<FileRequest>,
@@ -559,21 +578,24 @@ enum Planned {
     Write(Box<PlannedFile>),
 }
 
-fn plan_file(
-    registry: &Registry,
-    request: FileRequest,
+/// Content of the file of a request before the change, and its hash; `None`
+/// content when the file is to be created.
+///
+/// # Errors
+///
+/// Fails with `E_STALE` when the file does not have the expected tag and with
+/// `E_NOT_FOUND` when the file does not exist and cannot be created.
+fn read_before(
+    request: &FileRequest,
     options: Options,
     ctx: &ExecCtx,
-) -> Result<Planned> {
-    check_disjoint(&request.path, &request.ops)?;
-    let abs = AbsPath::new(request.path.as_str())?;
+) -> Result<(Option<Vec<u8>>, Option<ContentHash>)> {
     let existing = match read_file(ctx, &request.path) {
         Ok(content) => Some(content),
         Err(error) if error.code == ErrorCode::NotFound => None,
         Err(error) => return Err(error),
     };
     let actual = existing.as_ref().map(|content| content.tag.clone());
-    let current = actual.as_ref().and_then(|tag| tag.hash);
     if let Some(expected) = &request.expect
         && !actual
             .as_ref()
@@ -581,8 +603,9 @@ fn plan_file(
     {
         return Err(stale(&request.path, expected, actual.as_ref()));
     }
-    let creating = existing.is_none();
-    if creating && !(options.create && request.ops.iter().all(|op| matches!(op, Op::Set(..)))) {
+    if existing.is_none()
+        && !(options.create && request.ops.iter().all(|op| matches!(op, Op::Set(..))))
+    {
         return Err(Error::new(
             ErrorCode::NotFound,
             format!(
@@ -591,7 +614,92 @@ fn plan_file(
             ),
         ));
     }
-    let before = existing.map(|content| content.bytes);
+    let current = actual.as_ref().and_then(|tag| tag.hash);
+    Ok((existing.map(|content| content.bytes), current))
+}
+
+/// Flags of the change of a document, with the flag of a new syntax error when
+/// `validate` is `warn`.
+///
+/// # Errors
+///
+/// Fails when `validate` is `reject` and the change adds a syntax error.
+fn validated_flags(
+    registry: &Registry,
+    format: &DocFormatId,
+    sides: (&[u8], &[u8]),
+    request: &FileRequest,
+    options: Options,
+    ctx: &ExecCtx,
+) -> Result<Vec<String>> {
+    let mut flags = Vec::new();
+    if options.validate == Validate::Off {
+        return Ok(flags);
+    }
+    let doc_options = DocOptions::from_config(&ctx.config().documents);
+    let issues_before = syntax_issues(registry, format, sides.0, &doc_options);
+    let issues_after = syntax_issues(registry, format, sides.1, &doc_options);
+    if let Some(issue) = new_error(&issues_before, &issues_after) {
+        if options.validate == Validate::Reject {
+            return Err(validate_error(&request.path, issue));
+        }
+        ctx.emit(Event::Log(LogEvent {
+            level: LogLevel::Warn,
+            message: format!(
+                "{}: the change introduces a syntax error: {}",
+                request.path, issue.message
+            ),
+            source: Some(COMMAND.to_owned()),
+        }));
+        flags.push(VALIDATE_WARNING_FLAG.to_owned());
+    }
+    Ok(flags)
+}
+
+/// The `change` record of a file from its content before and after: the
+/// action, the sizes and the difference of the text.
+fn planned_change(
+    request: &FileRequest,
+    creating: bool,
+    sides: (&[u8], &[u8]),
+    ctx: &ExecCtx,
+) -> Change {
+    let max_hunks = usize::try_from(ctx.config().report.diff_max_hunks).unwrap_or(usize::MAX);
+    let difference = text_diff(&request.path, sides.0, sides.1, max_hunks);
+    Change {
+        size_before: (!creating).then(|| byte_count(sides.0)),
+        size_after: Some(byte_count(sides.1)),
+        added: difference.as_ref().map(|found| found.added),
+        removed: difference.as_ref().map(|found| found.removed),
+        diff: difference.map(|found| found.hunks),
+        ..Change::new(
+            request.path.clone(),
+            if creating {
+                ChangeAction::Create
+            } else {
+                ChangeAction::Modify
+            },
+        )
+    }
+}
+
+/// Plans the change of one file: reads it, applies the operations to its
+/// document and describes the change, with its difference.
+///
+/// # Errors
+///
+/// Fails as [`read_before`] and [`validated_flags`], and with the errors of the
+/// document when an operation cannot be applied.
+fn plan_file(
+    registry: &Registry,
+    request: FileRequest,
+    options: Options,
+    ctx: &ExecCtx,
+) -> Result<Planned> {
+    check_disjoint(&request.path, &request.ops)?;
+    let abs = AbsPath::new(request.path.as_str())?;
+    let (before, current) = read_before(&request, options, ctx)?;
+    let creating = before.is_none();
     let format = registry.resolve_format(
         request.format.as_deref(),
         Some(FsPath::new(&request.path)),
@@ -612,38 +720,20 @@ fn plan_file(
         return Ok(Planned::Unchanged);
     }
     let mut flags = report.flags.clone();
-    if options.validate != Validate::Off {
-        let issues_before = syntax_issues(registry, &format, &initial, &doc_options);
-        let issues_after = syntax_issues(registry, &format, &after, &doc_options);
-        if let Some(issue) = new_error(&issues_before, &issues_after) {
-            if options.validate == Validate::Reject {
-                return Err(validate_error(&request.path, issue));
-            }
-            ctx.emit(Event::Log(LogEvent {
-                level: LogLevel::Warn,
-                message: format!(
-                    "{}: the change introduces a syntax error: {}",
-                    request.path, issue.message
-                ),
-                source: Some(COMMAND.to_owned()),
-            }));
-            flags.push(VALIDATE_WARNING_FLAG.to_owned());
-        }
-    }
+    flags.extend(validated_flags(
+        registry,
+        &format,
+        (&initial, &after),
+        &request,
+        options,
+        ctx,
+    )?);
+    let sides = (initial.as_slice(), after.as_slice());
     let change = Change {
-        size_before: (!creating).then(|| byte_count(&initial)),
-        size_after: Some(byte_count(&after)),
         hash_before: current.as_ref().map(ToString::to_string),
         replacements: Some(report.replacements),
         flags: (!flags.is_empty()).then_some(flags),
-        ..Change::new(
-            request.path.clone(),
-            if creating {
-                ChangeAction::Create
-            } else {
-                ChangeAction::Modify
-            },
-        )
+        ..planned_change(&request, creating, sides, ctx)
     };
     let notable = report
         .notable
@@ -670,10 +760,12 @@ fn plan_file(
     })))
 }
 
+/// Returns the length of the bytes as a size.
 fn byte_count(bytes: &[u8]) -> Size {
     Size::from_bytes(u64::try_from(bytes.len()).unwrap_or(u64::MAX))
 }
 
+/// Builds the error of a document that changed since it was read.
 fn stale(path: &str, expected: &EtagExpectation, actual: Option<&Etag>) -> Error {
     let message = match actual {
         Some(_) => format!("{path} changed since it was read: read it again and use the new etag"),
@@ -686,6 +778,7 @@ fn stale(path: &str, expected: &EtagExpectation, actual: Option<&Etag>) -> Error
         }))
 }
 
+/// Adds the path to the error as its location.
 fn locate(error: Error, path: &str) -> Error {
     if error.location.is_some() {
         return error;
@@ -759,6 +852,7 @@ fn initial_contents(format: &DocFormatId, ops: &[Op]) -> Vec<Vec<u8>> {
     contents
 }
 
+/// Applies the operations to the document.
 fn apply_ops(document: &mut OpenDocument, ops: &[Op], options: Options) -> Result<EditReport> {
     let set_options = SetOptions {
         create: options.create,
@@ -835,6 +929,7 @@ fn distance(from: &str, to: &str) -> usize {
     row.last().copied().unwrap_or(0)
 }
 
+/// Returns the syntax issues of the bytes in the format.
 fn syntax_issues(
     registry: &Registry,
     format: &DocFormatId,
@@ -863,6 +958,7 @@ fn new_error<'i>(before: &[SyntaxIssue], after: &'i [SyntaxIssue]) -> Option<&'i
         .find(|issue| count(after, &issue.kind) > count(before, &issue.kind))
 }
 
+/// Builds the error of a validation failure.
 fn validate_error(path: &str, issue: &SyntaxIssue) -> Error {
     Error::new(
         ErrorCode::DocParse,
@@ -905,8 +1001,9 @@ fn apply_plan<'a>(
         })
         .collect();
     let preserved = tx.preserve(&specs)?;
-    for (write, preserved) in writes.into_iter().zip(preserved) {
-        tx.apply(preserved.index, Mutation::WriteBytes(write.bytes))?;
+    for ((write, preserved), change) in writes.into_iter().zip(preserved).zip(&mut plan.changes) {
+        let applied = tx.apply(preserved.index, Mutation::WriteBytes(write.bytes))?;
+        change.hash_after = applied.after.hash.map(|hash| hash.to_string());
     }
     let effect = Effect {
         status: EffectStatus::Ok,
@@ -925,10 +1022,12 @@ fn apply_plan<'a>(
     Ok(outcome)
 }
 
+/// Converts the count to an unsigned number, saturating at the maximum.
 fn byte_count_of(count: usize) -> u64 {
     u64::try_from(count).unwrap_or(u64::MAX)
 }
 
+/// Returns the code of the notable entry as text.
 fn notable_code(entry: &NotableEntry) -> String {
     serde_json::to_value(entry.code)
         .ok()
@@ -943,10 +1042,12 @@ mod tests {
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::paths::abs;
 
+    /// Parses the key path for the tests.
     fn key(text: &str) -> KeyPath {
         KeyPath::parse(text).unwrap()
     }
 
+    /// Creates the syntax issue of the kind and the severity for the tests.
     fn issue(kind: &str, severity: IssueSeverity) -> SyntaxIssue {
         let position = TextPosition { line: 1, column: 1 };
         SyntaxIssue {
@@ -961,6 +1062,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: paths of one file share a group key.
     #[test]
     fn paths_of_one_file_share_a_group_key() {
         let test = TestContext::new();
@@ -983,6 +1085,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: names of one existing file share a group key whatever the link.
     #[test]
     fn names_of_one_existing_file_share_a_group_key_whatever_the_link() {
         let test = TestContext::new();
@@ -1004,6 +1107,7 @@ mod tests {
         assert_ne!(direct, group_key(&ctx, &abs("/d/b.json")));
     }
 
+    /// Covers the case: nested keys conflict.
     #[test]
     fn nested_keys_conflict() {
         let ops = [
@@ -1017,6 +1121,7 @@ mod tests {
         assert!(check_disjoint("/data/c.json", &same).is_err());
     }
 
+    /// Covers the case: sibling and appended keys do not conflict.
     #[test]
     fn sibling_and_appended_keys_do_not_conflict() {
         let ops = [
@@ -1029,6 +1134,7 @@ mod tests {
         assert!(check_disjoint("/data/c.yaml", &ops).is_ok());
     }
 
+    /// Covers the case: only new errors count.
     #[test]
     fn only_new_errors_count() {
         let before = [issue("unexpected", IssueSeverity::Error)];
@@ -1049,6 +1155,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: validate error points into the file.
     #[test]
     fn validate_error_points_into_the_file() {
         let error = validate_error("/data/c.json", &issue("missing", IssueSeverity::Error));
@@ -1063,6 +1170,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: new documents start from the smallest root.
     #[test]
     fn new_documents_start_from_the_smallest_root() {
         let xml = initial_contents(
@@ -1078,6 +1186,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: etags are record etags or content hashes.
     #[test]
     fn etags_are_record_etags_or_content_hashes() {
         let error = parse_etag("W/\"abc\"").unwrap_err();
@@ -1090,6 +1199,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: edit distance counts character changes.
     #[test]
     fn edit_distance_counts_character_changes() {
         assert_eq!(distance("prot", "port"), 2);
@@ -1098,6 +1208,7 @@ mod tests {
         assert_eq!(distance("name", "names"), 1);
     }
 
+    /// Covers the case: notable codes use report names.
     #[test]
     fn notable_codes_use_report_names() {
         assert_eq!(

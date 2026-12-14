@@ -6,7 +6,7 @@
 // Responsibility:   Source file editors/tree-sitter-nurt/scripts/generate-corpus.js.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 'use strict';
@@ -64,10 +64,12 @@ const TARGETS = [
   },
 ];
 
+// Normalizes the line endings of the text.
 function normalize(text) {
   return text.replace(/\r\n/g, '\n').replace(/\n+$/, '');
 }
 
+// Returns the programs of the target.
 function programsOf(target) {
   const programs = [];
   for (const source of target.sources) {
@@ -94,11 +96,13 @@ function programsOf(target) {
   return programs;
 }
 
+// Renders the corpus case of the program.
 function renderCase(program) {
   const rule = '='.repeat(Math.max(program.name.length, RULE_MIN_WIDTH));
   return `${rule}\n${program.name}\n${rule}\n\n${program.text}\n\n---\n\n${PLACEHOLDER_TREE}\n`;
 }
 
+// Reads the cases of the corpus directory.
 function readCases(corpusDir) {
   const cases = new Map();
   if (!fs.existsSync(corpusDir)) {
@@ -114,6 +118,7 @@ function readCases(corpusDir) {
   return cases;
 }
 
+// Writes the corpus files of the target.
 function write(target) {
   const groups = new Map();
   for (const program of programsOf(target)) {
@@ -131,6 +136,7 @@ function write(target) {
   return [...groups.values()].reduce((sum, programs) => sum + programs.length, 0);
 }
 
+// Checks that the corpus files of the target are current.
 function check(target) {
   const problems = [];
   const programs = programsOf(target);
@@ -156,6 +162,7 @@ function check(target) {
   return { count: programs.length, problems };
 }
 
+// Runs the generator for the arguments of the command line.
 function main(argv) {
   const checking = argv.includes('--check');
   let failed = false;

@@ -6,7 +6,7 @@
 // Responsibility:   Session of the language server: initialization, message loop and dispatch.
 // Dependencies:     lsp_server, lsp_types, nurt_bind, nurt_contracts, nurt_correct, nurt_help, nurt_syntax, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Session of the language server: initialization, message loop and
@@ -80,6 +80,7 @@ pub enum ServerError {
 }
 
 impl fmt::Display for ServerError {
+    /// Writes the description of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Protocol(error) => write!(f, "language server protocol error: {error}"),
@@ -93,6 +94,7 @@ impl fmt::Display for ServerError {
 }
 
 impl std::error::Error for ServerError {
+    /// Returns the underlying error.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Encode(error) => Some(error),
@@ -103,6 +105,7 @@ impl std::error::Error for ServerError {
 }
 
 impl From<ProtocolError> for ServerError {
+    /// Wraps the protocol error.
     fn from(error: ProtocolError) -> Self {
         Self::Protocol(error)
     }
@@ -156,6 +159,8 @@ pub fn run_stdio(options: &Options) -> Result<(), ServerError> {
 /// assert!(session.join().is_ok_and(|ended| ended.is_ok()));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+///
+/// The session ends after the `exit` notification.
 pub fn serve(connection: Connection, options: &Options) -> Result<(), ServerError> {
     let (id, params) = connection.initialize_start()?;
     let params: InitializeParams = match serde_json::from_value(params) {
@@ -212,6 +217,7 @@ pub fn serve(connection: Connection, options: &Options) -> Result<(), ServerErro
     session.run()
 }
 
+/// Builds the answer to `initialize` with the capabilities of the server.
 fn initialize_result(encoding: Encoding) -> InitializeResult {
     let completion = CompletionOptions {
         trigger_characters: Some(strings(&TRIGGER_CHARACTERS)),
@@ -251,6 +257,7 @@ fn initialize_result(encoding: Encoding) -> InitializeResult {
     }
 }
 
+/// Converts the characters to strings.
 fn strings(characters: &[&str]) -> Vec<String> {
     characters
         .iter()
@@ -258,6 +265,7 @@ fn strings(characters: &[&str]) -> Vec<String> {
         .collect()
 }
 
+/// Sends the message to the client.
 fn send(connection: &Connection, message: Message) -> Result<(), ServerError> {
     connection
         .sender
@@ -273,6 +281,7 @@ struct Failure {
 }
 
 impl Failure {
+    /// Creates the failure with the code and the message.
     fn new(code: ErrorCode, message: String) -> Self {
         Self { code, message }
     }
@@ -295,6 +304,7 @@ struct Session<'a> {
 }
 
 impl Session<'_> {
+    /// Handles the messages of the client until the connection ends.
     fn run(&mut self) -> Result<(), ServerError> {
         let connection = self.connection;
         for message in &connection.receiver {
@@ -316,6 +326,7 @@ impl Session<'_> {
         Err(ServerError::Disconnected)
     }
 
+    /// Answers the request.
     fn respond(&self, request: Request) -> Response {
         let Request { id, method, params } = request;
         let result = match method.as_str() {
@@ -380,6 +391,7 @@ impl Session<'_> {
         }
     }
 
+    /// Returns the request of assistance for the document.
     fn assist(&self, uri: &Uri) -> Option<assist::Request<'_>> {
         let document = self.documents.get(uri)?;
         let diagnostics = self
@@ -396,6 +408,7 @@ impl Session<'_> {
         })
     }
 
+    /// Returns the formatting of the document.
     fn formatting(&self, uri: &Uri) -> Result<Value, Failure> {
         let Some(document) = self.documents.get(uri) else {
             return Ok(Value::Null);
@@ -405,6 +418,7 @@ impl Session<'_> {
         encode(serde_json::to_value(edits))
     }
 
+    /// Handles the notification of the client.
     fn handle(&mut self, notification: Notification) -> Result<(), ServerError> {
         let Notification { method, params } = notification;
         match method.as_str() {
@@ -496,6 +510,7 @@ impl Session<'_> {
         }
     }
 
+    /// Sends the notification to the client.
     fn notify_client<N>(&self, params: N::Params) -> Result<(), ServerError>
     where
         N: lsp_types::notification::Notification,
@@ -507,6 +522,7 @@ impl Session<'_> {
     }
 }
 
+/// Reads the parameters of the request.
 fn request_params<R>(params: Value) -> Result<R::Params, Failure>
 where
     R: lsp_types::request::Request,
@@ -519,6 +535,7 @@ where
     })
 }
 
+/// Converts the result of serialization to a value or a failure.
 fn encode(result: serde_json::Result<Value>) -> Result<Value, Failure> {
     result.map_err(|error| Failure::new(ErrorCode::InternalError, error.to_string()))
 }
@@ -532,6 +549,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: errors name their cause.
     #[test]
     fn errors_name_their_cause() {
         let invalid = serde_json::from_str::<Value>("{").unwrap_err();
@@ -558,6 +576,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: only errors that wrap another error have a source.
     #[test]
     fn only_errors_that_wrap_another_error_have_a_source() {
         let invalid = serde_json::from_str::<Value>("{").unwrap_err();
@@ -572,6 +591,7 @@ mod tests {
         assert!(ServerError::ExitWithoutShutdown.source().is_none());
     }
 
+    /// Covers the case: the capabilities follow the negotiated encoding.
     #[test]
     fn the_capabilities_follow_the_negotiated_encoding() {
         for (encoding, kind) in [
@@ -583,6 +603,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the server offers the documented features.
     #[test]
     fn the_server_offers_the_documented_features() {
         let result = serde_json::to_value(initialize_result(Encoding::Utf16)).unwrap();
@@ -611,6 +632,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: strings copies every character.
     #[test]
     fn strings_copies_every_character() {
         assert_eq!(
@@ -620,6 +642,7 @@ mod tests {
         assert!(strings(&[]).is_empty());
     }
 
+    /// Covers the case: invalid request parameters are an invalid params failure.
     #[test]
     fn invalid_request_parameters_are_an_invalid_params_failure() {
         let failure = request_params::<HoverRequest>(json!({"position": 1})).unwrap_err();
@@ -640,6 +663,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: an encoding error is an internal error.
     #[test]
     fn an_encoding_error_is_an_internal_error() {
         let invalid = serde_json::from_str::<Value>("{").unwrap_err();
@@ -648,6 +672,7 @@ mod tests {
         assert_eq!(encode(Ok(json!(1))).unwrap(), json!(1));
     }
 
+    /// Covers the case: sending to a closed connection is a disconnection.
     #[test]
     fn sending_to_a_closed_connection_is_a_disconnection() {
         let (server, client) = Connection::memory();

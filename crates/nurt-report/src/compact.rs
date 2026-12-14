@@ -6,7 +6,7 @@
 // Responsibility:   Renderer of the compact format: one record per line, no headings.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Renderer of the compact format: one record per line, no headings.
@@ -51,6 +51,13 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
             .map(|summary| object_line("summary", &summary)),
     );
     body(&mut lines, shaped, options);
+    lines.extend(closing_lines(report, options));
+    lines.join("\n")
+}
+
+/// The lines that follow the records of a report: the notable and the irreversible notes, the error, the cursor or the continuation, the file of the result and the timing.
+fn closing_lines(report: &nurt_contracts::report::Report, options: &RenderOptions) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
     for entry in &report.notable {
         lines.push(object_line("notable", entry));
     }
@@ -93,9 +100,10 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
             .map(|path| format!("result {}", pair("file", path))),
     );
     lines.extend(report.timing.map(|timing| object_line("timing", &timing)));
-    lines.join("\n")
+    lines
 }
 
+/// Appends the body lines of the compact report.
 fn body(lines: &mut Vec<String>, shaped: &Shaped, options: &RenderOptions) {
     let report = &shaped.report;
     let trim = options.verbosity != Verbosity::Detailed;
@@ -177,6 +185,9 @@ fn result_lines(record: &Record, trim: bool) -> Vec<String> {
         if more > 0 {
             head.push_str(&format!(" more={more}"));
         }
+        if let Some(distinct) = found.distinct {
+            head.push_str(&format!(" distinct={distinct}"));
+        }
         lines.push(head);
         for entry in found.first.iter().take(listed) {
             let mut parts = vec!["diagnostic".to_owned()];
@@ -196,6 +207,7 @@ fn result_lines(record: &Record, trim: bool) -> Vec<String> {
     lines
 }
 
+/// Returns the compact line of the change.
 fn change_line(change: &nurt_contracts::record::Change) -> String {
     let mut parts = vec![
         "change".to_owned(),
@@ -236,6 +248,7 @@ fn change_line(change: &nurt_contracts::record::Change) -> String {
     parts.join(" ")
 }
 
+/// Returns the compact line of the record.
 fn record_line(record: &Record) -> String {
     let mut parts = vec![record.kind.to_string()];
     parts.extend(
@@ -247,6 +260,7 @@ fn record_line(record: &Record) -> String {
     parts.join(" ")
 }
 
+/// Appends the compact block of the error with the label.
 fn error_block(lines: &mut Vec<String>, error: &Error, label: &str) {
     let mut parts = vec![label.to_owned(), pair("code", error.code.as_str())];
     if let Some(stage) = error.stage() {
@@ -277,6 +291,7 @@ fn object_line<T: Serialize>(tag: &str, value: &T) -> String {
     parts.join(" ")
 }
 
+/// Flattens the JSON value into a single text.
 fn flatten(value: &serde_json::Value) -> String {
     match value {
         serde_json::Value::Array(items) => items.iter().map(flatten).collect::<Vec<_>>().join(","),
@@ -289,6 +304,7 @@ fn flatten(value: &serde_json::Value) -> String {
     }
 }
 
+/// Returns the key and the quoted value as a pair.
 fn pair(key: &str, value: &str) -> String {
     format!("{key}={}", token(value))
 }
@@ -314,6 +330,7 @@ fn token(value: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: quotes values with spaces quotes or equals signs.
     #[test]
     fn quotes_values_with_spaces_quotes_or_equals_signs() {
         assert_eq!(token("plain"), "plain");
@@ -323,6 +340,7 @@ mod tests {
         assert_eq!(token("a\u{1}b"), "\"a\\u0001b\"");
     }
 
+    /// Covers the case: flattens nested values.
     #[test]
     fn flattens_nested_values() {
         let value = serde_json::json!({"a": [1, 2], "b": "x"});

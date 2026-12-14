@@ -47,7 +47,7 @@ shell_only = [
   "killall", "pkill", "ulimit", "umask", "nice", "ionice", "coproc", ":", "disown",
   "service", "apt", "apt-get", "brew",
   "cut", "tr", "seq", "ssh", "scp", "rsync", "jq", "yq", "watch", "yes", "nl", "column",
-  "paste", "join", "comm", "fold", "rev", "shuf", "tac", "base64", "xxd", "od", "hexdump",
+  "paste", "comm", "fold", "rev", "shuf", "tac", "base64", "xxd", "od", "hexdump",
   "bc", "expr", "realpath", "readlink", "mktemp", "install", "sync", "flock", "envsubst",
   "getent", "groups", "who", "w", "free", "vmstat", "lscpu", "lsblk", "findmnt", "journalctl",
   "dmesg", "nc", "traceroute", "zstd", "xz", "bzip2", "fd", "fzf", "make", "cmake", "npm",

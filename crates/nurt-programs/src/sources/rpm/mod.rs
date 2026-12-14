@@ -6,7 +6,7 @@
 // Responsibility:   RPM package databases.
 // Dependencies:     header, rusqlite
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! RPM package databases.
@@ -107,24 +107,29 @@ impl RpmSource {
 }
 
 impl Default for RpmSource {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl ProgramSource for RpmSource {
+    /// Returns the identifier of the source.
     fn id(&self) -> &SourceId {
         &self.id
     }
 
+    /// Returns the kind of the source.
     fn kind(&self) -> SourceKind {
         SourceKind::Package
     }
 
+    /// Reports whether the source is available in the environment.
     fn detect(&self, env: &HostEnv) -> bool {
         locate(env).is_some()
     }
 
+    /// Returns the fingerprint of the data of the source.
     fn fingerprint(&self, env: &HostEnv) -> Result<Fingerprint, SourceError> {
         let mut builder = FingerprintBuilder::new(env);
         if let Some(file) = locate(env) {
@@ -134,6 +139,7 @@ impl ProgramSource for RpmSource {
         Ok(builder.finish())
     }
 
+    /// Loads the data of the source before the deadline.
     fn load(&self, env: &HostEnv, deadline: &Deadline<'_>) -> Result<SourceData, SourceError> {
         read_with_deadline(env, deadline, &self.id)
     }
@@ -150,6 +156,7 @@ pub fn read_packages(env: &HostEnv) -> Result<SourceData, SourceError> {
     read_with_deadline(env, &Deadline::none(), &SourceId::new(SourceId::RPM))
 }
 
+/// Reads the database within the deadline.
 fn read_with_deadline(
     env: &HostEnv,
     deadline: &Deadline<'_>,
@@ -219,6 +226,7 @@ fn read_sqlite(
     }
 }
 
+/// Reads the header blobs from the database.
 fn query(connection: &Connection) -> rusqlite::Result<Vec<Vec<u8>>> {
     let mut statement = connection.prepare(PACKAGES_QUERY)?;
     let rows = statement.query_map([], |row| row.get::<_, Vec<u8>>(1))?;
@@ -273,6 +281,7 @@ pub fn package_from_header(header: &Header) -> Option<RawPackage> {
     })
 }
 
+/// Adds the package of the header to the data.
 fn add_package(data: &mut SourceData, header: &Header, id: &SourceId) {
     let Some(package) = package_from_header(header) else {
         data.warnings.push(SourceWarning::new(
@@ -310,6 +319,7 @@ fn add_package(data: &mut SourceData, header: &Header, id: &SourceId) {
 mod tests {
     use super::*;
 
+    /// Covers the case: uri path escapes reserved characters.
     #[test]
     fn uri_path_escapes_reserved_characters() {
         assert_eq!(uri_path(Path::new("/a b/c?d#e%f")), "/a b/c%3fd%23e%25f");

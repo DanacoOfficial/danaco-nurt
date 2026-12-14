@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents host.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # host
@@ -40,7 +40,7 @@ zaczynają się od litery dysku, na przykład `C:/Users/user`.
 | `uid`, `groups` | identyfikatory użytkownika i grup procesu | jak w systemie Linux | identyfikator zabezpieczeń, grupy lokalne |
 | `locale` | `LC_ALL`, `LC_MESSAGES`, `LANG` | jak w systemie Linux | ustawienia regionalne użytkownika |
 
-`features` wymienia możliwości dostępne dla konsoli: `journal`, `service`,
+`features` wymienia możliwości dostępne dla konsoli: `log`, `service`,
 `reflink`, `hardlink`, `exchange`, `xattr`, `acl` i `case_sensitive`.
 
 `service` to stan usługi działającej w tle dla danej instancji. Ma wartość

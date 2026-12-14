@@ -2087,6 +2087,19 @@ ran = 'compress "/home/user/app/a.log" keep: true'
 corrections = [{ rule = 'L03', class = 'C', from = 'Keep', to = 'keep' }]
 
 [[case]]
+id = 'correction/generated/conventions/context/upper'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The command name context in upper case.'
+method = "correct"
+program = 'CONTEXT'
+
+[case.expect]
+ran = 'context'
+corrections = [{ rule = 'L03', class = 'C', from = 'CONTEXT', to = 'context' }]
+
+[[case]]
 id = 'correction/generated/conventions/convert/upper'
 kind = "correction"
 class = "mandatory"
@@ -2119,10 +2132,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The parameter on_conflict of copy in camel case.'
 method = "correct"
-program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" onConflict: overwrite'
+program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" onConflict: error'
 
 [case.expect]
-ran = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
+ran = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: error'
 corrections = [{ rule = 'L04', class = 'C', from = 'onConflict', to = 'on_conflict' }]
 
 [[case]]
@@ -2132,10 +2145,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The parameter on_conflict of copy in kebab case.'
 method = "correct"
-program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on-conflict: overwrite'
+program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on-conflict: error'
 
 [case.expect]
-ran = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
+ran = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: error'
 corrections = [{ rule = 'L04', class = 'C', from = 'on-conflict', to = 'on_conflict' }]
 
 [[case]]
@@ -2145,10 +2158,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The parameter on_conflict of copy in pascal case.'
 method = "correct"
-program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" OnConflict: overwrite'
+program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" OnConflict: error'
 
 [case.expect]
-ran = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
+ran = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: error'
 corrections = [{ rule = 'L04', class = 'C', from = 'OnConflict', to = 'on_conflict' }]
 
 [[case]]
@@ -2468,6 +2481,58 @@ program = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" IgnoreWhitespace: 
 [case.expect]
 ran = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" ignore_whitespace: false'
 corrections = [{ rule = 'L04', class = 'C', from = 'IgnoreWhitespace', to = 'ignore_whitespace' }]
+
+[[case]]
+id = 'correction/generated/conventions/diff/param-stat-capital'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter stat of diff with a capital letter.'
+method = "correct"
+program = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" Stat: false'
+
+[case.expect]
+ran = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" stat: false'
+corrections = [{ rule = 'L03', class = 'C', from = 'Stat', to = 'stat' }]
+
+[[case]]
+id = 'correction/generated/conventions/diff/param-ignore-moved-camel'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter ignore_moved of diff in camel case.'
+method = "correct"
+program = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" ignoreMoved: false'
+
+[case.expect]
+ran = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" ignore_moved: false'
+corrections = [{ rule = 'L04', class = 'C', from = 'ignoreMoved', to = 'ignore_moved' }]
+
+[[case]]
+id = 'correction/generated/conventions/diff/param-ignore-moved-kebab'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter ignore_moved of diff in kebab case.'
+method = "correct"
+program = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" ignore-moved: false'
+
+[case.expect]
+ran = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" ignore_moved: false'
+corrections = [{ rule = 'L04', class = 'C', from = 'ignore-moved', to = 'ignore_moved' }]
+
+[[case]]
+id = 'correction/generated/conventions/diff/param-ignore-moved-pascal'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter ignore_moved of diff in pascal case.'
+method = "correct"
+program = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" IgnoreMoved: false'
+
+[case.expect]
+ran = 'diff "/home/user/app/a.txt" "/home/user/app/b.txt" ignore_moved: false'
+corrections = [{ rule = 'L04', class = 'C', from = 'IgnoreMoved', to = 'ignore_moved' }]
 
 [[case]]
 id = 'correction/generated/conventions/directory-account/upper'
@@ -7945,6 +8010,45 @@ ran = 'jobs all_sessions: false'
 corrections = [{ rule = 'L04', class = 'C', from = 'AllSessions', to = 'all_sessions' }]
 
 [[case]]
+id = 'correction/generated/conventions/join/upper'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The command name join in upper case.'
+method = "correct"
+program = 'find "/home/user/app" |> JOIN (search "TODO" "/home/user/app") on: path'
+
+[case.expect]
+ran = "find \"/home/user/app\"\n|> join (search \"TODO\" \"/home/user/app\") on: path"
+corrections = [{ rule = 'L03', class = 'C', from = 'JOIN', to = 'join' }]
+
+[[case]]
+id = 'correction/generated/conventions/join/param-into-capital'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter into of join with a capital letter.'
+method = "correct"
+program = 'find "/home/user/app" |> join (search "TODO" "/home/user/app") on: path Into: "right"'
+
+[case.expect]
+ran = "find \"/home/user/app\"\n|> join (search \"TODO\" \"/home/user/app\") on: path into: \"right\""
+corrections = [{ rule = 'L03', class = 'C', from = 'Into', to = 'into' }]
+
+[[case]]
+id = 'correction/generated/conventions/join/param-kind-capital'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter kind of join with a capital letter.'
+method = "correct"
+program = 'find "/home/user/app" |> join (search "TODO" "/home/user/app") on: path Kind: inner'
+
+[case.expect]
+ran = "find \"/home/user/app\"\n|> join (search \"TODO\" \"/home/user/app\") on: path kind: inner"
+corrections = [{ rule = 'L03', class = 'C', from = 'Kind', to = 'kind' }]
+
+[[case]]
 id = 'correction/generated/conventions/last/upper'
 kind = "correction"
 class = "mandatory"
@@ -8213,10 +8317,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The parameter on_conflict of move in camel case.'
 method = "correct"
-program = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" onConflict: overwrite'
+program = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" onConflict: error'
 
 [case.expect]
-ran = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
+ran = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: error'
 corrections = [{ rule = 'L04', class = 'C', from = 'onConflict', to = 'on_conflict' }]
 
 [[case]]
@@ -8226,10 +8330,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The parameter on_conflict of move in kebab case.'
 method = "correct"
-program = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on-conflict: overwrite'
+program = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on-conflict: error'
 
 [case.expect]
-ran = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
+ran = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: error'
 corrections = [{ rule = 'L04', class = 'C', from = 'on-conflict', to = 'on_conflict' }]
 
 [[case]]
@@ -8239,10 +8343,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The parameter on_conflict of move in pascal case.'
 method = "correct"
-program = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" OnConflict: overwrite'
+program = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" OnConflict: error'
 
 [case.expect]
-ran = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
+ran = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: error'
 corrections = [{ rule = 'L04', class = 'C', from = 'OnConflict', to = 'on_conflict' }]
 
 [[case]]
@@ -10359,10 +10463,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The parameter hidden of rename with a capital letter.'
 method = "correct"
-program = 'rename path: "/home/user/app/a.txt" to: "b.txt" Hidden: true'
+program = 'rename path: "/home/user/app/a.txt" to: "b.txt" Hidden: false'
 
 [case.expect]
-ran = 'rename path: "/home/user/app/a.txt" to: "b.txt" hidden: true'
+ran = 'rename path: "/home/user/app/a.txt" to: "b.txt" hidden: false'
 corrections = [{ rule = 'L03', class = 'C', from = 'Hidden', to = 'hidden' }]
 
 [[case]]
@@ -12797,6 +12901,45 @@ program = 'test.run "/home/user/app" Coverage: false'
 [case.expect]
 ran = 'test.run "/home/user/app" coverage: false'
 corrections = [{ rule = 'L03', class = 'C', from = 'Coverage', to = 'coverage' }]
+
+[[case]]
+id = 'correction/generated/conventions/test-run/param-affected-capital'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter affected of test.run with a capital letter.'
+method = "correct"
+program = 'test.run "/home/user/app" Affected: false'
+
+[case.expect]
+ran = 'test.run "/home/user/app" affected: false'
+corrections = [{ rule = 'L03', class = 'C', from = 'Affected', to = 'affected' }]
+
+[[case]]
+id = 'correction/generated/conventions/test-run/param-repetitions-capital'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter repetitions of test.run with a capital letter.'
+method = "correct"
+program = 'test.run "/home/user/app" Repetitions: 1'
+
+[case.expect]
+ran = 'test.run "/home/user/app" repetitions: 1'
+corrections = [{ rule = 'L03', class = 'C', from = 'Repetitions', to = 'repetitions' }]
+
+[[case]]
+id = 'correction/generated/conventions/test-run/param-cache-capital'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter cache of test.run with a capital letter.'
+method = "correct"
+program = 'test.run "/home/user/app" Cache: false'
+
+[case.expect]
+ran = 'test.run "/home/user/app" cache: false'
+corrections = [{ rule = 'L03', class = 'C', from = 'Cache', to = 'cache' }]
 
 [[case]]
 id = 'correction/generated/conventions/test-run/param-timeout-capital'

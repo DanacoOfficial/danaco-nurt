@@ -6,7 +6,7 @@
 // Responsibility:   Volumes of Linux, read from `/proc/self/mountinfo`, `statvfs`, `/sys` and `/dev/disk/by-label`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Volumes of Linux, read from `/proc/self/mountinfo`, `statvfs`, `/sys`
@@ -48,6 +48,7 @@ pub(crate) struct MountTable {
 }
 
 impl MountTable {
+    /// Creates the table of mounts of the live system.
     #[cfg(target_os = "linux")]
     pub(crate) fn live() -> Self {
         Self {
@@ -55,11 +56,13 @@ impl MountTable {
         }
     }
 
+    /// Creates the table of mounts of the root.
     #[cfg(test)]
     pub(crate) fn new(root: SysRoot) -> Self {
         Self { root }
     }
 
+    /// Returns the space of the file system at the mount point.
     fn space(&self, mount_point: &str) -> Option<Space> {
         let stat = rustix::fs::statvfs(self.root.path(mount_point)).ok()?;
         let block = stat.f_frsize.max(1);
@@ -72,6 +75,7 @@ impl MountTable {
         })
     }
 
+    /// Reports whether the device is removable.
     fn removable(&self, device_number: &str) -> bool {
         let base = self.root.path(format!("/sys/dev/block/{device_number}"));
         [base.join("removable"), base.join("../removable")]
@@ -96,6 +100,7 @@ impl MountTable {
             .collect()
     }
 
+    /// Builds the volume of the mount.
     fn volume(&self, mount: Mount, labels: &HashMap<String, String>) -> Option<Volume> {
         let space = self.space(&mount.mount_point)?;
         let kind = classify(&mount.fs_type, self.removable(&mount.device_number));
@@ -149,6 +154,7 @@ pub(crate) fn decode_label(name: &str) -> String {
 }
 
 impl VolumeSource for MountTable {
+    /// Returns the volumes of the mount table.
     fn volumes(&self) -> Result<VolumeList> {
         let text = self
             .root

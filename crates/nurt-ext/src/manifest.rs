@@ -6,7 +6,7 @@
 // Responsibility:   Extension manifest `nurt-ext.toml`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Extension manifest `nurt-ext.toml`.
@@ -135,6 +135,7 @@ impl ApiVersion {
 }
 
 impl fmt::Display for ApiVersion {
+    /// Writes the name and version of the extension interface.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{API_NAME}@{}.{}", self.major, self.minor)
     }
@@ -451,6 +452,7 @@ pub enum ManifestError {
 }
 
 impl fmt::Display for ManifestError {
+    /// Writes the name of the extension kind.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Syntax { message } => write!(f, "invalid {MANIFEST_FILE}: {message}"),
@@ -476,6 +478,7 @@ impl fmt::Display for ManifestError {
 
 impl std::error::Error for ManifestError {}
 
+/// Reports whether the text is a valid extension name.
 fn valid_name(name: &str) -> bool {
     let bytes = name.as_bytes();
     !bytes.is_empty()
@@ -486,6 +489,7 @@ fn valid_name(name: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'_' || *b == b'-')
 }
 
+/// Checks that the field holds a valid extension name.
 fn check_name(field: &'static str, name: &str) -> Result<(), ManifestError> {
     if valid_name(name) {
         Ok(())
@@ -499,6 +503,7 @@ fn check_name(field: &'static str, name: &str) -> Result<(), ManifestError> {
     }
 }
 
+/// Checks that the field holds a valid identifier.
 fn check_identifier(field: &'static str, name: &str) -> Result<(), ManifestError> {
     if name.len() <= MAX_NAME_LEN && is_identifier(name) {
         Ok(())
@@ -512,6 +517,7 @@ fn check_identifier(field: &'static str, name: &str) -> Result<(), ManifestError
     }
 }
 
+/// Checks that every entry of the field is a known kind.
 fn check_kinds(field: &'static str, kinds: &[String]) -> Result<(), ManifestError> {
     match kinds
         .iter()
@@ -527,6 +533,7 @@ fn check_kinds(field: &'static str, kinds: &[String]) -> Result<(), ManifestErro
     }
 }
 
+/// Checks that the field holds a plain relative file name.
 fn check_file(field: &'static str, file: &str) -> Result<(), ManifestError> {
     let path = Path::new(file);
     let inside = !file.is_empty()
@@ -546,6 +553,7 @@ fn check_file(field: &'static str, file: &str) -> Result<(), ManifestError> {
 /// Longest symbol of a bound function, in bytes.
 const MAX_SYMBOL_LEN: usize = 128;
 
+/// Checks that the text is a valid symbol of a native call.
 fn check_call_symbol(symbol: &str) -> Result<(), ManifestError> {
     let bytes = symbol.as_bytes();
     let valid = !bytes.is_empty()
@@ -568,6 +576,7 @@ fn check_call_symbol(symbol: &str) -> Result<(), ManifestError> {
     }
 }
 
+/// Checks that the text is a valid name of a system library.
 fn check_system_library(name: &str) -> Result<(), ManifestError> {
     let valid = !name.is_empty()
         && name.len() <= MAX_SYMBOL_LEN
@@ -586,6 +595,7 @@ fn check_system_library(name: &str) -> Result<(), ManifestError> {
     }
 }
 
+/// Checks that the field holds a valid permission path.
 fn check_permission_path(field: &'static str, path: &str) -> Result<(), ManifestError> {
     let rest = PATH_PLACEHOLDERS
         .iter()
@@ -672,6 +682,7 @@ impl Manifest {
         self.check_permissions()
     }
 
+    /// Checks that the artifact matches the kind of the extension.
     fn check_artifact(&self) -> Result<(), ManifestError> {
         if self.ext.kind == ExtKind::Wasm && self.ext.system_library.is_some() {
             return Err(ManifestError::InvalidField {
@@ -760,6 +771,7 @@ impl Manifest {
         Ok(())
     }
 
+    /// Checks that the entries are valid and their names are unique.
     fn check_entries(&self) -> Result<(), ManifestError> {
         let mut seen = BTreeSet::new();
         for stage in &self.stage {
@@ -804,6 +816,7 @@ impl Manifest {
         Ok(())
     }
 
+    /// Checks that every permission path of the manifest is valid.
     fn check_permissions(&self) -> Result<(), ManifestError> {
         for path in &self.permissions.read {
             check_permission_path("permissions.read", path)?;
@@ -869,6 +882,7 @@ read = ["${project}"]
 write = ["${project}/out", "/var/acme"]
 "#;
 
+    /// Returns the names of the core commands used by the tests.
     fn core() -> BTreeSet<String> {
         ["git", "code", "find"]
             .into_iter()
@@ -876,12 +890,14 @@ write = ["${project}/out", "/var/acme"]
             .collect()
     }
 
+    /// Returns the error of parsing the text, failing the test when it is accepted.
     fn rejected(text: &str) -> ManifestError {
         Manifest::parse(text)
             .and_then(|manifest| manifest.validate(HOST_API, &core()))
             .unwrap_err()
     }
 
+    /// Covers the case: valid manifest is accepted.
     #[test]
     fn valid_manifest_is_accepted() {
         let manifest = Manifest::parse(VALID).unwrap();
@@ -890,6 +906,7 @@ write = ["${project}/out", "/var/acme"]
         assert_eq!(manifest.api().unwrap().to_string(), "nurt:ext@1.0");
     }
 
+    /// Covers the case: api versions follow major and minor rules.
     #[test]
     fn api_versions_follow_major_and_minor_rules() {
         assert_eq!(
@@ -911,6 +928,7 @@ write = ["${project}/out", "/var/acme"]
         assert!(!host.accepts(ApiVersion { major: 0, minor: 9 }));
     }
 
+    /// Covers the case: another major version is rejected.
     #[test]
     fn another_major_version_is_rejected() {
         let error = rejected(&VALID.replace("nurt:ext@1.0", "nurt:ext@2.0"));
@@ -918,6 +936,7 @@ write = ["${project}/out", "/var/acme"]
         assert!(error.to_string().contains("nurt:ext@2.0"));
     }
 
+    /// Covers the case: core names are rejected.
     #[test]
     fn core_names_are_rejected() {
         let error = rejected(&VALID.replace("name = \"acme\"", "name = \"git\""));
@@ -929,6 +948,7 @@ write = ["${project}/out", "/var/acme"]
         );
     }
 
+    /// Covers the case: stages without permissions are rejected.
     #[test]
     fn stages_without_permissions_are_rejected() {
         let error = rejected(&VALID.replace("write = [\"${project}/out\", \"/var/acme\"]", ""));
@@ -949,6 +969,7 @@ write = ["${project}/out", "/var/acme"]
         ));
     }
 
+    /// Covers the case: permission paths with backslash parent components are rejected.
     #[test]
     fn permission_paths_with_backslash_parent_components_are_rejected() {
         let text = VALID.replace(
@@ -972,6 +993,7 @@ write = ["${project}/out", "/var/acme"]
             .unwrap();
     }
 
+    /// Covers the case: names of extensions and files use ascii and multibyte text is refused.
     #[test]
     fn names_of_extensions_and_files_use_ascii_and_multibyte_text_is_refused() {
         for text in [
@@ -993,6 +1015,7 @@ write = ["${project}/out", "/var/acme"]
         assert!(Manifest::parse("").is_err());
     }
 
+    /// Covers the case: malformed fields are rejected.
     #[test]
     fn malformed_fields_are_rejected() {
         let cases = [
@@ -1060,6 +1083,7 @@ args = ["f64", "f64"]
 returns = "f64"
 "#;
 
+    /// Returns the name of the field that the error refers to.
     fn field_of(error: &ManifestError) -> &'static str {
         match error {
             ManifestError::InvalidField { field, .. } => field,
@@ -1067,6 +1091,7 @@ returns = "f64"
         }
     }
 
+    /// Covers the case: a manifest that binds commands to functions is accepted.
     #[test]
     fn a_manifest_that_binds_commands_to_functions_is_accepted() {
         let manifest = Manifest::parse(CALLS).unwrap();
@@ -1077,6 +1102,7 @@ returns = "f64"
         assert_eq!(call.class(), Ok(CallClass::Float));
     }
 
+    /// Covers the case: a call needs a native extension with only bound commands.
     #[test]
     fn a_call_needs_a_native_extension_with_only_bound_commands() {
         let wasm = CALLS
@@ -1087,6 +1113,7 @@ returns = "f64"
         assert_eq!(field_of(&rejected(&unbound)), "stage.call");
     }
 
+    /// Covers the case: the library is given once and without a path.
     #[test]
     fn the_library_is_given_once_and_without_a_path() {
         let both = CALLS.replace(
@@ -1102,6 +1129,7 @@ returns = "f64"
         assert_eq!(field_of(&rejected(&wasm)), "ext.system_library");
     }
 
+    /// Covers the case: a signature that cannot be called is rejected.
     #[test]
     fn a_signature_that_cannot_be_called_is_rejected() {
         let mixed = CALLS.replace("args = [\"f64\", \"f64\"]", "args = [\"f64\", \"i32\"]");
@@ -1118,6 +1146,7 @@ returns = "f64"
         assert!(matches!(rejected(&unknown), ManifestError::Syntax { .. }));
     }
 
+    /// Covers the case: the classes of signatures count machine words.
     #[test]
     fn the_classes_of_signatures_count_machine_words() {
         let call = |args: &[CParam], returns| CallEntry {

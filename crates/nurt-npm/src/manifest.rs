@@ -6,7 +6,7 @@
 // Responsibility:   Reading and writing package.json with the order of its keys kept.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The file `package.json`.
@@ -49,6 +49,7 @@ pub fn to_json(value: &Value, indent: &str) -> String {
     text
 }
 
+/// Returns the indentation of the first indented line of the JSON text.
 fn detect_indent(text: &str) -> String {
     text.lines()
         .skip(1)
@@ -228,6 +229,7 @@ pub fn find_project(start: &Path) -> Option<PathBuf> {
 mod tests {
     use super::*;
 
+    /// Covers the case: a write keeps keys order and indentation.
     #[test]
     fn a_write_keeps_keys_order_and_indentation() {
         let directory = tempfile::tempdir().unwrap();
@@ -246,6 +248,7 @@ mod tests {
         assert!(text.ends_with("}\n"));
     }
 
+    /// Covers the case: bins come from a string or an object.
     #[test]
     fn bins_come_from_a_string_or_an_object() {
         let data: Map<String, Value> =

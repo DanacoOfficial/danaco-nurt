@@ -6,7 +6,7 @@
 // Responsibility:   Rename and copy detection.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rename and copy detection.
@@ -55,6 +55,7 @@ pub struct RenameOptions {
 }
 
 impl Default for RenameOptions {
+    /// Returns the default rename options.
     fn default() -> Self {
         Self {
             copies: false,
@@ -131,10 +132,12 @@ pub fn detect_renames(
     Ok(apply_matches(pairs, &sources, &destinations, &matches))
 }
 
+/// Returns whether the entry can take part in rename detection.
 fn eligible(entry: &Entry) -> bool {
     entry.mode != MODE_GITLINK
 }
 
+/// Loads the contents of the listed entries of one side.
 fn load_all(
     pairs: &[FilePair],
     list: &[(usize, bool, Entry)],
@@ -184,6 +187,7 @@ fn mark_taken(taken: &mut [bool], index: usize, value: bool) {
     }
 }
 
+/// Pairs the sources with the destinations according to their similarity.
 fn pair_up(
     sources: &[(Candidate, bool)],
     destinations: &[(Candidate, bool)],
@@ -267,10 +271,12 @@ fn pair_up(
     matches
 }
 
+/// Returns whether the source and the destination are of the same kind.
 fn compatible(source: &Entry, destination: &Entry) -> bool {
     source.is_link() == destination.is_link()
 }
 
+/// Returns the last component of the path.
 fn base_name(path: &BString) -> &[u8] {
     path.rsplit_str("/").next().unwrap_or(path.as_slice())
 }
@@ -328,6 +334,7 @@ fn similarity(
     u32::try_from(common * FULL / largest).unwrap_or(0)
 }
 
+/// Applies the matched pairs to the file pairs.
 fn apply_matches(
     pairs: Vec<FilePair>,
     sources: &[(Candidate, bool)],

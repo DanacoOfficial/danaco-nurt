@@ -6,7 +6,7 @@
 // Responsibility:   Syntax variants B and C of the reference programs, generated from the syntax tree of variant A by `nurt serve` (`parse` and `print`).
 // Dependencies:     serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Syntax variants B and C of the reference programs, generated from the
@@ -48,6 +48,7 @@ pub struct VariantRecord {
     pub error: Option<String>,
 }
 
+/// Returns the language error contained in the result, if any.
 fn language_error(result: &Value) -> Option<String> {
     let error = result.get("error")?;
     Some(format!(
@@ -57,6 +58,7 @@ fn language_error(result: &Value) -> Option<String> {
     ))
 }
 
+/// Parses the program in the language through the client.
 fn parse(
     client: &mut RpcClient,
     program: &str,
@@ -76,6 +78,7 @@ fn parse(
         .ok_or_else(|| "parse returned no tree".to_owned()))
 }
 
+/// Prints the program in the language through the client.
 fn print(
     client: &mut RpcClient,
     ast: &Value,
@@ -96,6 +99,7 @@ fn print(
         .ok_or_else(|| "print returned no text".to_owned()))
 }
 
+/// Builds the variant of the task for the language.
 fn variant(
     client: &mut RpcClient,
     ast: &Value,
@@ -231,12 +235,14 @@ pub(crate) mod tests {
         })
     }
 
+    /// Creates the task file for the program for the tests.
     fn task(program: &str) -> TaskFile {
         let mut document = task_document("edit-001");
         document["oracle_program"] = json!(program);
         TaskFile::from_document(&PathBuf::from("t.json"), document).unwrap()
     }
 
+    /// Covers the case: generates variants that parse back to the same tree.
     #[test]
     fn generates_variants_that_parse_back_to_the_same_tree() {
         let mut client = connect(variant_server());
@@ -246,6 +252,7 @@ pub(crate) mod tests {
         assert!(record.error.is_none());
     }
 
+    /// Covers the case: records language errors and lossy printing.
     #[test]
     fn records_language_errors_and_lossy_printing() {
         let mut client = connect(variant_server());
@@ -255,6 +262,7 @@ pub(crate) mod tests {
         assert!(lossy.error.unwrap().contains("different tree"));
     }
 
+    /// Covers the case: writes one record per task.
     #[test]
     fn writes_one_record_per_task() {
         let dir = tempfile::tempdir().unwrap();

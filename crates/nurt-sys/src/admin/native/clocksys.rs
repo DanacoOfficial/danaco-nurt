@@ -6,7 +6,7 @@
 // Responsibility:   Sets the realtime clock through clock_settime(2).
 // Dependencies:     libc, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sets the realtime clock through `clock_settime(2)`.
@@ -60,6 +60,7 @@ pub(super) fn set(instant: &str) -> NativeResult<()> {
 mod tests {
     use super::*;
 
+    /// Covers the case: instants become unix seconds.
     #[test]
     fn instants_become_unix_seconds() {
         assert_eq!(unix_seconds("1970-01-01T00:00:00Z"), Some(0));
@@ -67,6 +68,7 @@ mod tests {
         assert_eq!(unix_seconds("nonsense"), None);
     }
 
+    /// Covers the case: a text that is not an instant is refused before the call.
     #[test]
     fn a_text_that_is_not_an_instant_is_refused_before_the_call() {
         let error = set("tomorrow").expect_err("an error");

@@ -6,7 +6,7 @@
 // Responsibility:   Command signatures of the catalog and their descriptions.
 // Dependencies:     nurt_contracts, nurt_syntax, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command signatures of the catalog and their descriptions.
@@ -291,6 +291,7 @@ summary = "Count the input records."
         Commands::new(file.commands)
     }
 
+    /// Covers the case: orders commands by name and finds them.
     #[test]
     fn orders_commands_by_name_and_finds_them() {
         let commands = sample();
@@ -303,6 +304,7 @@ summary = "Count the input records."
         assert!(commands.get("remove").is_none());
     }
 
+    /// Covers the case: keeps the first of two commands with one name.
     #[test]
     fn keeps_the_first_of_two_commands_with_one_name() {
         let commands = sample();
@@ -318,6 +320,7 @@ summary = "Count the input records."
         );
     }
 
+    /// Covers the case: renders signatures of each variant.
     #[test]
     fn renders_signatures_of_each_variant() {
         let commands = sample();
@@ -331,6 +334,7 @@ summary = "Count the input records."
         );
     }
 
+    /// Covers the case: renders full signatures with parameter ranges.
     #[test]
     fn renders_full_signatures_with_parameter_ranges() {
         let commands = sample();
@@ -356,6 +360,7 @@ summary = "Count the input records."
         assert_eq!(full_signature(count, Variant::A).label, "count");
     }
 
+    /// Covers the case: describes commands and parameters.
     #[test]
     fn describes_commands_and_parameters() {
         let commands = sample();

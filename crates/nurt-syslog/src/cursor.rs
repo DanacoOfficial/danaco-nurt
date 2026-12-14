@@ -6,7 +6,7 @@
 // Responsibility:   Opaque positions in log stores.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Opaque positions in log stores.
@@ -69,6 +69,7 @@ impl Id128 {
 }
 
 impl fmt::Display for Id128 {
+    /// Writes the identifier as hexadecimal digits.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for byte in self.0 {
             write!(f, "{byte:02x}")?;
@@ -80,6 +81,7 @@ impl fmt::Display for Id128 {
 impl FromStr for Id128 {
     type Err = CursorError;
 
+    /// Parses the identifier from hexadecimal digits.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         if text.len() != ID_HEX_DIGITS || !text.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return Err(CursorError::new(text));
@@ -154,6 +156,7 @@ impl Cursor {
     /// };
     /// assert_eq!(cursor.time().unwrap().as_unix_nanos(), 1_500_000);
     /// ```
+    /// The example shows the use of `time`.
     #[must_use]
     pub fn time(&self) -> Option<Instant> {
         match self {
@@ -184,6 +187,7 @@ impl Cursor {
     /// assert_eq!(cursor.admits_journal(&space, 10, 100), None);
     /// assert_eq!(cursor.admits_journal(&Id128::default(), 1, 499), Some(Resume::Approximate));
     /// ```
+    /// The example shows the use of `admits_journal`.
     #[must_use]
     pub fn admits_journal(&self, seqnum_id: &Id128, seqnum: u64, realtime: u64) -> Option<Resume> {
         let Self::Journal {
@@ -226,6 +230,7 @@ pub enum Resume {
 }
 
 impl fmt::Display for Cursor {
+    /// Writes the cursor as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Journal {
@@ -250,6 +255,7 @@ impl fmt::Display for Cursor {
 impl FromStr for Cursor {
     type Err = CursorError;
 
+    /// Parses the cursor from text.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let invalid = || CursorError::new(text);
         let rest = text
@@ -266,6 +272,7 @@ impl FromStr for Cursor {
     }
 }
 
+/// Parses the body of a journal cursor.
 fn parse_journal(body: &str) -> Option<Cursor> {
     let mut parts = body.split(':');
     let file_id = parts.next()?.parse().ok()?;
@@ -283,6 +290,7 @@ fn parse_journal(body: &str) -> Option<Cursor> {
     })
 }
 
+/// Parses the body of an event log cursor.
 fn parse_event_log(body: &str) -> Option<Cursor> {
     let (channel, record) = body.rsplit_once(':')?;
     if channel.is_empty() {
@@ -294,6 +302,7 @@ fn parse_event_log(body: &str) -> Option<Cursor> {
     })
 }
 
+/// Parses the body of a unified log cursor.
 fn parse_unified(body: &str) -> Option<Cursor> {
     let mut parts = body.split(':');
     let nanos_text = parts.next()?;
@@ -321,6 +330,7 @@ fn parse_unified(body: &str) -> Option<Cursor> {
     })
 }
 
+/// Parses the text as a decimal number.
 fn parse_decimal(text: &str) -> Option<u64> {
     if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
@@ -336,6 +346,7 @@ pub struct CursorError {
 }
 
 impl CursorError {
+    /// Creates the error of a cursor that cannot be parsed.
     fn new(text: &str) -> Self {
         Self {
             text: text.to_owned(),

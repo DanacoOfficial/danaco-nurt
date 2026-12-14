@@ -6,7 +6,7 @@
 // Responsibility:   Approximate call hierarchy: the calls written in the body of each function.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Approximate call hierarchy: the calls written in the body of each
@@ -34,6 +34,7 @@ pub struct CallSite {
     pub caller: Option<usize>,
 }
 
+/// Collects the call sites of the source.
 pub(super) fn collect(parsed: &ParsedSource<'_>, symbols: &[SymbolInfo]) -> Vec<CallSite> {
     let callers = Callers::new(symbols);
     let mut cursor = parsed.tree.root_node().walk();
@@ -75,6 +76,7 @@ struct Callers<'s> {
 }
 
 impl<'s> Callers<'s> {
+    /// Creates the resolver of the calls for the symbols.
     fn new(symbols: &'s [SymbolInfo]) -> Self {
         let callable: Vec<usize> = symbols
             .iter()
@@ -163,6 +165,7 @@ impl LocalAnalysis<'_> {
     /// assert_eq!(callees, ["read", "parse"]);
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
+    /// The example shows the use of `outgoing`.
     #[must_use]
     pub fn outgoing(&self, symbol: usize) -> Vec<&CallSite> {
         self.calls()
@@ -189,6 +192,7 @@ mod tests {
     use crate::local::analyze;
     use crate::registry::Registry;
 
+    /// Covers the case: calls are attributed to the innermost function.
     #[test]
     fn calls_are_attributed_to_the_innermost_function() {
         let source = "fn outer() { inner(); fn nested() { leaf(); } }\nfn inner() {}\n";
@@ -221,6 +225,7 @@ mod tests {
         assert_eq!(callers, [Some(outer)]);
     }
 
+    /// Covers the case: caller search agrees with a scan of every function.
     #[test]
     fn caller_search_agrees_with_a_scan_of_every_function() {
         let source = "fn a() { fn b() { fn c() {} c(); } b(); }\nfn d() { a(); }\nstruct S;\nimpl S { fn e(&self) { d(); } fn f(&self) { self.e(); } }\nfn g() {}\n";
@@ -249,6 +254,7 @@ mod tests {
         assert_eq!(callers.of(source.len() as u64), None);
     }
 
+    /// Covers the case: method calls use the method name.
     #[test]
     fn method_calls_use_the_method_name() {
         let source =

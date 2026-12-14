@@ -6,7 +6,7 @@
 // Responsibility:   Document node tree with byte spans, positions, comments and style.
 // Dependencies:     errors, handle, nurt_contracts, position, resolve, semantics, span, tree
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Document node tree with byte spans, positions, comments and style.

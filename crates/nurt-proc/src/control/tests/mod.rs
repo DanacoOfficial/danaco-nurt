@@ -6,7 +6,7 @@
 // Responsibility:   Tests of process control with the `proc_fixture` test program.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of process control with the `proc_fixture` test program.
@@ -327,8 +327,12 @@ fn missing_working_directory_is_a_spawn_error() {
         Some(ErrorCode::Spawn)
     );
     assert!(
-        error.is_some_and(|error| error.data().message.contains("working directory")),
-        "the message names the working directory"
+        error.is_some_and(|error| {
+            let message = &error.data().message;
+            message.contains("working directory of the program (`cwd`)")
+                && message.contains("the console has no current directory")
+        }),
+        "the message names the working directory as `cwd` and says that there is no current directory"
     );
 }
 

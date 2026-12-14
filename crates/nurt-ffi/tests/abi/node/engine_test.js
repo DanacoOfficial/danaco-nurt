@@ -6,7 +6,7 @@
 // Responsibility:   Source file crates/nurt-ffi/tests/abi/node/engine_test.js.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Interface test of libnurt through a Node-API module, against the engine of
@@ -14,8 +14,9 @@
 //
 // Usage: node engine_test.js <path of the compiled module>
 //
-// The engine of this crate has no language front end, so programs end with
-// language errors in the JSON results. Every status returned by the engine
+// The engine has the language front end of the executable and no file system,
+// so a program that reads files ends with the language error E_UNSUPPORTED in
+// the JSON results. Every status returned by the engine
 // is checked against the status table of nurt.h. The state directory of the
 // engine is placed under $HOME. The script prints one line per failure and
 // exits with status 1 when a check fails.
@@ -31,7 +32,7 @@ const VARIANT_A = 1;
 
 const READ = JSON.stringify({ nurt: '1.0', program: 'find "/srv/app"' });
 const TWO_INPUTS = JSON.stringify({ nurt: '1.0', program: 'find "/srv/app"', cursor: 'c_91fe' });
-const AST = JSON.stringify({ nurt: '1.0', program: { statements: [] } });
+const AST = JSON.stringify({"nurt":"1.2","program":{"statements":[{"t":"pipeline","head":{"t":"stage","name":"find","args":[{"value":{"t":"text","v":"/srv/app","span":[1,6,1,16]},"span":[1,6,1,16]}],"span":[1,1,1,16]},"stages":[],"span":[1,1,1,16]}]}});
 
 const USUAL = [OK, ARG, INTERNAL];
 const MATRIX = {
@@ -129,10 +130,13 @@ function testResults() {
   check(invalid.status === ARG && invalid.out[0] === null, 'invalid JSON');
   check(lastError().detail.function === 'nurt_run_json', 'last error record');
   const parsed = nurt.call('nurt_parse', e, 'find "/srv/app"', VARIANT_A);
-  check(parsed.status === OK && parsed.out[0] === 'null', 'no syntax tree');
-  check(JSON.parse(parsed.out[1]).error.code === 'E_UNSUPPORTED', 'language error in the diagnostics');
-  check(nurt.call('nurt_help', e, 'find', 0).status === ARG, 'help without a front end');
-  check(lastError().detail.error.code === 'E_UNSUPPORTED', 'language error in the last error');
+  check(parsed.status === OK && JSON.parse(parsed.out[0]).program.statements[0].head.name === 'find', 'syntax tree');
+  check(JSON.parse(parsed.out[1]).diagnostics.length === 0, 'no diagnostics');
+  const printed = nurt.call('nurt_print', e, parsed.out[0], VARIANT_A);
+  check(printed.status === OK && printed.out[0] === 'find "/srv/app"\n', 'printed program');
+  const help = nurt.call('nurt_help', e, 'find', 0);
+  check(help.status === OK && help.out[0].startsWith('find'), 'help of a command');
+  check(nurt.call('nurt_print', e, '[1]', VARIANT_A).status === ARG, 'print of a document that is no syntax tree');
   nurt.engineClose(e);
 }
 

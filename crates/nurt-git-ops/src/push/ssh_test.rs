@@ -6,7 +6,7 @@
 // Responsibility:   Pushes over SSH to a loopback `russh` server that runs `git receive-pack`.
 // Dependencies:     nurt_contracts, nurt_git_transport, russh, tokio
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pushes over SSH to a loopback `russh` server that runs `git receive-pack`.
@@ -49,14 +49,17 @@ const OPERATION_TIMEOUT: Duration = Duration::from_secs(60);
 /// Account name expected by the server.
 const SSH_USER: &str = "git";
 
+/// Builds the private key of the seed for the tests.
 fn key(seed: u8) -> PrivateKey {
     PrivateKey::from(Ed25519Keypair::from_seed(&[seed; 32]))
 }
 
+/// Locks the mutex and recovers from poisoning.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Builds the identity of the pusher for the tests.
 fn identity() -> Identity {
     Identity {
         name: "Pusher".into(),
@@ -140,6 +143,7 @@ impl Handler {
 impl server::Handler for Handler {
     type Error = russh::Error;
 
+    /// Accepts the public key of the user.
     async fn auth_publickey(
         &mut self,
         user: &str,
@@ -151,6 +155,7 @@ impl server::Handler for Handler {
         Ok(Auth::Accept)
     }
 
+    /// Accepts the request to open the session channel.
     async fn channel_open_session(
         &mut self,
         channel: Channel<Msg>,
@@ -162,6 +167,7 @@ impl server::Handler for Handler {
         Ok(())
     }
 
+    /// Accepts the environment variable of the channel.
     async fn env_request(
         &mut self,
         channel: ChannelId,
@@ -175,6 +181,7 @@ impl server::Handler for Handler {
         Ok(())
     }
 
+    /// Accepts the request to execute the command of the channel.
     async fn exec_request(
         &mut self,
         channel: ChannelId,
@@ -205,6 +212,7 @@ enum Output {
     Exit(u32),
 }
 
+/// Reads the pipe and sends the output to the channel.
 fn drain(
     pipe: Option<impl Read>,
     output: &mpsc::UnboundedSender<Output>,
@@ -221,6 +229,7 @@ fn drain(
     }
 }
 
+/// Feeds the input to the standard input of the process.
 fn feed(stdin: Option<ChildStdin>, input: &std::sync::mpsc::Receiver<Vec<u8>>) {
     let Some(mut stdin) = stdin else {
         return;
@@ -296,6 +305,7 @@ struct GitServer {
 }
 
 impl GitServer {
+    /// Starts the test SSH server with the authorized key.
     fn start(home: &Path, authorized: PublicKey) -> Self {
         let host_key = key(HOST_SEED);
         let public = host_key.public_key().clone();
@@ -321,12 +331,14 @@ impl GitServer {
         }
     }
 
+    /// Returns the commands that the server received.
     fn commands(&self) -> Vec<String> {
         lock(&self.commands).clone()
     }
 }
 
 impl Drop for GitServer {
+    /// Stops the server when it is dropped.
     fn drop(&mut self) {
         if let Some(stop) = self.stop.take() {
             stop.send(()).ok();
@@ -337,6 +349,7 @@ impl Drop for GitServer {
     }
 }
 
+/// Serves the connections of the test SSH server.
 async fn serve(
     host_key: PrivateKey,
     authorized: PublicKey,
@@ -388,6 +401,7 @@ struct Environment {
 }
 
 impl Environment {
+    /// Creates the fixture with the home directory and the SSH directory.
     fn new() -> Self {
         let home = tempfile::tempdir().unwrap();
         let ssh_dir = home.path().join(".ssh");
@@ -432,6 +446,7 @@ impl Environment {
         }
     }
 
+    /// Returns the SSH URL of the remote fixture.
     fn url(&self, remote: &Fixture) -> String {
         format!(
             "ssh://{SSH_USER}@127.0.0.1:{}{}",
@@ -441,6 +456,7 @@ impl Environment {
     }
 }
 
+/// Builds the fixture linked to the URL.
 fn linked(url: &str) -> Fixture {
     let local = Fixture::new();
     local.config(&format!(
@@ -450,6 +466,7 @@ fn linked(url: &str) -> Fixture {
     local
 }
 
+/// Pushes the request from the fixture.
 fn push(
     local: &Fixture,
     request: &PushRequest,
@@ -467,6 +484,7 @@ fn push(
     (outcome, tx)
 }
 
+/// Covers the case: pushes a new branch over ssh and updates the tracking ref.
 #[test]
 #[ignore = "needs the git program"]
 fn pushes_a_new_branch_over_ssh_and_updates_the_tracking_ref() {
@@ -489,6 +507,7 @@ fn pushes_a_new_branch_over_ssh_and_updates_the_tracking_ref() {
     );
 }
 
+/// Covers the case: records a host key accepted as new in the transaction.
 #[test]
 #[ignore = "needs the git program"]
 fn records_a_host_key_accepted_as_new_in_the_transaction() {
@@ -506,6 +525,7 @@ fn records_a_host_key_accepted_as_new_in_the_transaction() {
     assert!(recorded.starts_with(&format!("[127.0.0.1]:{} ", environment.server.port)));
 }
 
+/// Covers the case: fast forwards over ssh and rejects a diverged branch.
 #[test]
 #[ignore = "needs the git program"]
 fn fast_forwards_over_ssh_and_rejects_a_diverged_branch() {
@@ -540,6 +560,7 @@ fn fast_forwards_over_ssh_and_rejects_a_diverged_branch() {
     assert_eq!(remote.ref_value("refs/heads/main"), Some(diverged));
 }
 
+/// Covers the case: deletes a branch over ssh.
 #[test]
 #[ignore = "needs the git program"]
 fn deletes_a_branch_over_ssh() {
@@ -560,6 +581,7 @@ fn deletes_a_branch_over_ssh() {
     assert_eq!(local.ref_value("refs/remotes/origin/topic"), None);
 }
 
+/// Covers the case: refuses an unknown ssh account without changing the remote.
 #[test]
 #[ignore = "needs the git program"]
 fn refuses_an_unknown_ssh_account_without_changing_the_remote() {

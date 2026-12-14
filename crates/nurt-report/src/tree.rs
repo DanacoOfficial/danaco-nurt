@@ -6,7 +6,7 @@
 // Responsibility:   Drawing of the tree view of records of kind `entry` that carry a depth.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Drawing of the tree view of records of kind `entry` that carry a depth.
@@ -42,6 +42,7 @@ pub(crate) fn is_tree(rows: &[Record]) -> bool {
     !rows.is_empty() && rows.iter().all(|row| depth_of(row).is_some())
 }
 
+/// Returns the label of the row of the tree.
 fn label(row: &Record) -> String {
     let name = field_str(row, NAME_FIELD)
         .or_else(|| field_str(row, PATH_FIELD))
@@ -140,6 +141,7 @@ struct Place {
 }
 
 impl Place {
+    /// Creates the node of the tree for the path at the depth.
     fn new(path: String, depth: usize) -> Self {
         Self {
             path,
@@ -224,6 +226,7 @@ pub(crate) fn passed_through(rows: &[Record]) -> usize {
     draw(rows).len().saturating_sub(rows.len())
 }
 
+/// Reports whether the row is the last sibling at its depth.
 fn is_last_sibling(rows: &[Record], index: usize, depth: usize) -> bool {
     rows.get(index + 1..)
         .unwrap_or_default()

@@ -6,7 +6,7 @@
 // Responsibility:   Canonical notation of text and regular expression literals.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Canonical notation of text and regular expression literals.
@@ -78,12 +78,14 @@ pub(crate) fn regex_literal(pattern: &str, flags: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: plain text is quoted.
     #[test]
     fn plain_text_is_quoted() {
         assert_eq!(text_literal("*.go"), "\"*.go\"");
         assert_eq!(text_literal("a\u{1}b"), "\"a\\u{1}b\"");
     }
 
+    /// Covers the case: text with backslash or quote is raw.
     #[test]
     fn text_with_backslash_or_quote_is_raw() {
         assert_eq!(text_literal(r"C:\proj"), r#"r"C:\proj""#);
@@ -91,11 +93,13 @@ mod tests {
         assert_eq!(text_literal("a\"#b"), "r##\"a\"#b\"##");
     }
 
+    /// Covers the case: text with control characters keeps escapes.
     #[test]
     fn text_with_control_characters_keeps_escapes() {
         assert_eq!(text_literal("a\"\rb"), "\"a\\\"\\rb\"");
     }
 
+    /// Covers the case: regex escapes slashes and orders flags.
     #[test]
     fn regex_escapes_slashes_and_orders_flags() {
         assert_eq!(regex_literal("a/b", "xi"), "/a\\/b/ix");

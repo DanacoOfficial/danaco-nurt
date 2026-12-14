@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::redo
-// Responsibility:   Stage of the `redo` command: applies again the changes reversed by an undo entry, as a new journal entry.
+// Responsibility:   Stage of the `redo` command: applies again the changes reversed by an undo entry, as a new log entry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `redo` command: applies again the changes reversed by an
-//! undo entry, as a new journal entry.
+//! undo entry, as a new log entry.
 
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::{MutationTx, OpId, RedoRequest};
+use nurt_contracts::log::{MutationTx, OpId, RedoRequest};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, StageDescriptor,
     StageImpl, StageInput, StaticInfo,
@@ -37,6 +37,7 @@ pub(super) fn parse(args: &BoundArgs) -> Result<RedoArgs> {
     })
 }
 
+/// Builds the redo request from the parsed arguments.
 fn request(parsed: &RedoArgs, ctx: &ExecCtx) -> Result<RedoRequest> {
     Ok(RedoRequest {
         undo_entry: parsed.undo,
@@ -49,15 +50,18 @@ fn request(parsed: &RedoArgs, ctx: &ExecCtx) -> Result<RedoRequest> {
 pub(super) struct Redo;
 
 impl StageImpl for Redo {
+    /// Returns the descriptor of the redo stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         parse(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -84,6 +88,7 @@ impl EffectStage for Redo {
         Ok(plan)
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -108,6 +113,7 @@ mod tests {
     use super::super::undo::Undo;
     use super::*;
 
+    /// Covers the case: applies the latest undo again.
     #[test]
     fn applies_the_latest_undo_again() {
         let env = Env::new();
@@ -128,6 +134,7 @@ mod tests {
         assert_eq!(sources, Some(&Value::List(vec![Value::Int(2)])));
     }
 
+    /// Covers the case: reads an optional undo entry number.
     #[test]
     fn reads_an_optional_undo_entry_number() {
         assert_eq!(parse(&call(NAME, &[])).unwrap().undo, None);
@@ -146,6 +153,7 @@ mod tests {
         }
     }
 
+    /// Checks that the plan without an entry announces the effect and an unknown entry is refused.
     #[test]
     fn the_plan_without_an_entry_announces_the_effect_and_an_unknown_entry_is_refused() {
         let env = Env::new();
@@ -155,9 +163,10 @@ mod tests {
         assert!(planned.changes.is_empty());
         let unknown = call(NAME, &[("id", Value::Int(9))]);
         let error = plan(&Redo, &unknown, &ctx).err().unwrap();
-        assert_eq!(error.code, ErrorCode::JournalNoop);
+        assert_eq!(error.code, ErrorCode::LogNoop);
     }
 
+    /// Checks that fails when nothing was undone.
     #[test]
     fn fails_when_nothing_was_undone() {
         let env = Env::new();
@@ -165,7 +174,7 @@ mod tests {
         env.write(&notes, b"final");
         let ctx = env.ctx(NAME);
         let error = apply(&env, &Redo, &call(NAME, &[]), &ctx).err().unwrap();
-        assert_eq!(error.code, ErrorCode::JournalNoop);
+        assert_eq!(error.code, ErrorCode::LogNoop);
         assert_eq!(env.read(&notes), b"final");
     }
 }

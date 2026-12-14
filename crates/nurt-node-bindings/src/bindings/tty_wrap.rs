@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('tty_wrap') binding: terminal stream handles, window size and raw mode.
 // Dependencies:     nurt_js, libc, windows-sys, crate::bindings::stream_wrap
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `tty_wrap` binding.
@@ -54,6 +54,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_named(exports, "TTY", class)
 }
 
+/// Constructs a terminal handle for the file descriptor given as the first argument.
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let fd = call.arg(scope, 0);
     let fd = num_traits::AsPrimitive::<i32>::as_(scope.to_number(fd)?);
@@ -78,6 +79,7 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(call.this)
 }
 
+/// Fills the output array with the width and the height of the terminal window.
 fn get_window_size(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
     match window_size(state.fd.get()) {
@@ -93,6 +95,7 @@ fn get_window_size(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
     }
 }
 
+/// Switches the raw mode of the terminal on or off.
 fn set_raw_mode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
     let mode = call.arg(scope, 0);
@@ -107,12 +110,14 @@ fn set_raw_mode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(f64::from(code)))
 }
 
+/// Returns whether the descriptor refers to a terminal.
 #[cfg(unix)]
 fn is_terminal(fd: i32) -> bool {
     // SAFETY: `isatty` reads the state of a descriptor.
     fd >= 0 && unsafe { libc::isatty(fd) } == 1
 }
 
+/// Returns the number of columns and rows of the terminal window of the descriptor.
 #[cfg(unix)]
 fn window_size(fd: i32) -> Option<(u16, u16)> {
     // SAFETY: `winsize` holds only integers, for which all-zero bytes are a valid value;
@@ -131,6 +136,7 @@ fn saved_modes() -> &'static std::sync::Mutex<std::collections::HashMap<i32, lib
     SAVED.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
 }
 
+/// Applies the terminal mode to the descriptor.
 #[cfg(unix)]
 fn apply_mode(fd: i32, mode: i32, state: &StreamState) -> std::io::Result<()> {
     // SAFETY: `termios` holds only integers and integer arrays, for which all-zero bytes
@@ -161,6 +167,7 @@ fn apply_mode(fd: i32, mode: i32, state: &StreamState) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Returns the console handle of the descriptor when it exists.
 #[cfg(windows)]
 fn console_handle(fd: i32) -> Option<windows_sys::Win32::Foundation::HANDLE> {
     use windows_sys::Win32::System::Console::{GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE};
@@ -175,6 +182,7 @@ fn console_handle(fd: i32) -> Option<windows_sys::Win32::Foundation::HANDLE> {
     (!handle.is_null()).then_some(handle)
 }
 
+/// Returns whether the descriptor refers to a console.
 #[cfg(windows)]
 fn is_terminal(fd: i32) -> bool {
     use windows_sys::Win32::System::Console::GetConsoleMode;
@@ -186,6 +194,7 @@ fn is_terminal(fd: i32) -> bool {
     unsafe { GetConsoleMode(handle, &mut mode) != 0 }
 }
 
+/// Returns the number of columns and rows of the console window of the descriptor.
 #[cfg(windows)]
 fn window_size(fd: i32) -> Option<(u16, u16)> {
     use windows_sys::Win32::System::Console::{CONSOLE_SCREEN_BUFFER_INFO, GetConsoleScreenBufferInfo};
@@ -202,6 +211,7 @@ fn window_size(fd: i32) -> Option<(u16, u16)> {
     Some((columns, rows))
 }
 
+/// Applies the console mode to the descriptor.
 #[cfg(windows)]
 fn apply_mode(fd: i32, mode: i32, state: &StreamState) -> std::io::Result<()> {
     use windows_sys::Win32::System::Console::{
@@ -230,16 +240,19 @@ fn apply_mode(fd: i32, mode: i32, state: &StreamState) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Returns false because the platform has no terminal support.
 #[cfg(not(any(unix, windows)))]
 fn is_terminal(_fd: i32) -> bool {
     false
 }
 
+/// Returns no window size because the platform has no terminal support.
 #[cfg(not(any(unix, windows)))]
 fn window_size(_fd: i32) -> Option<(u16, u16)> {
     None
 }
 
+/// Returns an error because the platform has no terminal support.
 #[cfg(not(any(unix, windows)))]
 fn apply_mode(_fd: i32, _mode: i32, _state: &StreamState) -> std::io::Result<()> {
     Err(std::io::Error::from(std::io::ErrorKind::Unsupported))

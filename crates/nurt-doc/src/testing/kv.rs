@@ -6,7 +6,7 @@
 // Responsibility:   Minimal format of `name = value` lines with `#` comments, for tests of the shared layers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
@@ -62,14 +62,17 @@ impl KeyValueFormat {
 }
 
 impl DocFormat for KeyValueFormat {
+    /// Returns the identifier of the format.
     fn id(&self) -> DocFormatId {
         self.id.clone()
     }
 
+    /// Returns the file extensions of the format.
     fn extensions(&self) -> &[&'static str] {
         &["kv"]
     }
 
+    /// Returns the confidence that the content is of the format.
     fn sniff(&self, content: &[u8]) -> Confidence {
         let text = String::from_utf8_lossy(content);
         let mut entries = text
@@ -84,6 +87,7 @@ impl DocFormat for KeyValueFormat {
         }
     }
 
+    /// Opens the content as a document of the format.
     fn open(&self, content: Vec<u8>, _options: &DocOptions) -> Result<Box<dyn DocHandle>> {
         let tree = parse(&self.id, &content)?;
         Ok(Box::new(KeyValueDocument {
@@ -125,6 +129,7 @@ fn lines(text: &[u8]) -> impl Iterator<Item = (usize, usize, usize)> + '_ {
     })
 }
 
+/// Returns the span without the surrounding blanks.
 fn trimmed(text: &[u8], span: Span) -> Span {
     let mut start = span.start;
     let mut end = span.end;
@@ -137,6 +142,7 @@ fn trimmed(text: &[u8], span: Span) -> Span {
     Span::new(start, end)
 }
 
+/// Parses the text into the tree of the format.
 fn parse(id: &DocFormatId, text: &[u8]) -> Result<DocTree> {
     let source = std::str::from_utf8(text)
         .map_err(|error| doc_parse(id, text, Some(error.valid_up_to()), "invalid UTF-8"))?;
@@ -192,6 +198,7 @@ fn parse(id: &DocFormatId, text: &[u8]) -> Result<DocTree> {
 pub struct KeyValueReference;
 
 impl ReferenceParser for KeyValueReference {
+    /// Parses the text with a reference parser into values.
     fn parse(&self, text: &[u8]) -> Result<Vec<Value>> {
         let text = std::str::from_utf8(text)
             .map_err(|_| Error::new(ErrorCode::DocParse, "the document is not valid UTF-8"))?;
@@ -216,6 +223,7 @@ struct KeyValueDocument {
 }
 
 impl KeyValueDocument {
+    /// Returns the text of the entry for the key and the value.
     fn render(key: &KeyPath, value: &Value) -> Result<String> {
         match to_document_value(value.clone()) {
             Value::Text(text) if !text.contains(['\n', '\r']) && text.trim() == text => Ok(text),
@@ -240,6 +248,7 @@ impl KeyValueDocument {
         }
     }
 
+    /// Returns the name of the entry for the key.
     fn name_of(key: &KeyPath) -> Result<String> {
         let names: Option<Vec<&str>> = key
             .segments()
@@ -259,6 +268,7 @@ impl KeyValueDocument {
         }
     }
 
+    /// Returns the expectation of the document.
     fn expectation(&self) -> Expectation<'static> {
         let value = self
             .tree
@@ -292,6 +302,7 @@ impl KeyValueDocument {
         }
     }
 
+    /// Returns the span of the line with its line break.
     fn line_with_break(&self, span: Span) -> Span {
         let probe = StyleProbe::new(&self.text);
         let line = probe.line_at(span.start);
@@ -304,22 +315,27 @@ impl KeyValueDocument {
 }
 
 impl DocHandle for KeyValueDocument {
+    /// Returns the format of the document.
     fn format(&self) -> DocFormatId {
         self.id.clone()
     }
 
+    /// Returns the text of the document as bytes.
     fn text(&self) -> &[u8] {
         &self.text
     }
 
+    /// Returns the tree of the document.
     fn tree(&self) -> &DocTree {
         &self.tree
     }
 
+    /// Returns the semantics of the format.
     fn semantics(&self) -> &dyn FormatSemantics {
         &FlatSemantics
     }
 
+    /// Sets the value at the key and returns the report of the edit.
     fn set(&mut self, key: &KeyPath, value: &Value, options: &SetOptions) -> Result<EditReport> {
         let found = self.get(key)?;
         let rendered = Self::render(key, value)?;
@@ -374,6 +390,7 @@ impl DocHandle for KeyValueDocument {
         self.accept(plan, expectation)
     }
 
+    /// Removes the value at the key and returns the report of the edit.
     fn remove(&mut self, key: &KeyPath) -> Result<EditReport> {
         let found = self.get(key)?;
         if found.is_empty() {

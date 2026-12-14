@@ -6,12 +6,12 @@
 // Responsibility:   The cycle of one run, executed by a job thread.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cycle of one run, executed by a job thread.
 //!
-//! Every run is a job from its start. Its thread opens the journal
+//! Every run is a job from its start. Its thread opens the log
 //! transaction, prepares change detection, starts the program, supervises it
 //! until it ends, records its changes, commits and writes the final record.
 //! The thread alone decides when the run moves to the background: when the
@@ -25,13 +25,13 @@ use std::time::{Duration, Instant};
 
 use nurt_contracts::bound::BoundDocument;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{MutationTx, RollbackReason};
+use nurt_contracts::log::{MutationTx, RollbackReason};
 use nurt_contracts::record::{Job, JobState, KilledBy, Signal};
 use nurt_contracts::stage::{CancelReason, CancelToken, Event, ExecCtx, LogEvent, LogLevel};
 
 use super::control::{self, ControlAction};
 use super::events::{self, OutputEvents};
-use super::journal::{begin, bound_program};
+use super::log::{begin, bound_program};
 use super::record::{external_effect, finish_job, started_job, tool_result, with_elapsed};
 use super::state::{Action, DISOWNED_SESSION, check_action};
 use super::table::{JobFile, JobTable, PROTOCOL, io_error};
@@ -79,6 +79,7 @@ impl Launch {
     }
 }
 
+/// Returns the default command name of the kind of run.
 fn default_command(kind: RunKind) -> &'static str {
     match kind {
         RunKind::Run => "run",
@@ -102,15 +103,18 @@ pub(crate) struct Waiter {
 }
 
 impl Waiter {
+    /// Locks the wait state and recovers from poisoning.
     fn lock(&self) -> MutexGuard<'_, WaitState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Records that the job has started and wakes the waiters.
     fn started(&self, job: Job) {
         self.lock().started = Some(job);
         self.changed.notify_all();
     }
 
+    /// Stores the outcome of the run and wakes the waiters.
     fn settle(&self, outcome: Result<RunWait>) {
         let mut state = self.lock();
         if state.outcome.is_none() {
@@ -163,6 +167,7 @@ impl Waiter {
     }
 }
 
+/// Builds the error for a job thread that ended too early.
 fn thread_ended() -> Error {
     Error::new(
         ErrorCode::StageFailed,
@@ -175,6 +180,7 @@ fn thread_ended() -> Error {
 struct SettleOnExit(Arc<Waiter>);
 
 impl Drop for SettleOnExit {
+    /// Settles the wait with an error when the thread ends without an outcome.
     fn drop(&mut self) {
         self.0.settle(Err(thread_ended()));
     }
@@ -226,6 +232,7 @@ struct Supervised {
 }
 
 impl JobRun {
+    /// Executes the job on the thread and settles the wait.
     fn execute(self) {
         let _settle = SettleOnExit(Arc::clone(&self.waiter));
         if let Err(error) = self.run() {
@@ -233,6 +240,7 @@ impl JobRun {
         }
     }
 
+    /// Runs the process of the job and records the result.
     fn run(&self) -> Result<()> {
         let ctx = &self.ctx;
         let request = &self.launch.request;
@@ -314,6 +322,7 @@ impl JobRun {
         Ok(())
     }
 
+    /// Builds the record of the job file for the started process.
     fn started_file(&self, process: &dyn RunningProcess) -> JobFile {
         let mut request = self.launch.request.clone();
         request.spawn.env = Arc::from([]);
@@ -331,6 +340,7 @@ impl JobRun {
         }
     }
 
+    /// Records the start of the process in the job file.
     fn record_start(&self, file: &JobFile) -> Result<()> {
         let spawn = &self.launch.request.spawn;
         self.table.write_input(
@@ -343,6 +353,7 @@ impl JobRun {
         self.table.write(file)
     }
 
+    /// Supervises the process until it ends.
     fn supervise(
         &self,
         job: &mut Supervised,
@@ -424,6 +435,7 @@ impl JobRun {
         }
     }
 
+    /// Checks whether the wait of the caller is satisfied.
     fn check_wait(&self, job: &mut Supervised, store: &dyn OutputStore, output: &OutputEvents) {
         if job.file.detached
             || !self
@@ -493,6 +505,7 @@ impl JobRun {
             .settle(Ok(RunWait::Background(Box::new(record))));
     }
 
+    /// Handles the control actions that were posted to the job.
     fn control(
         &self,
         job: &mut Supervised,
@@ -566,12 +579,14 @@ impl JobRun {
         Ok(with_elapsed(&job.file.record, self.ctx.clock().now()))
     }
 
+    /// Changes the state of the job and records it.
     fn set_state(&self, job: &mut Supervised, state: JobState) -> Result<Job> {
         job.file.record.state = state;
         self.table.write(&job.file)?;
         Ok(with_elapsed(&job.file.record, self.ctx.clock().now()))
     }
 
+    /// Builds the end of the process with an unknown result.
     fn unknown_end(&self) -> ProcessEnd {
         ProcessEnd {
             exit_code: None,
@@ -587,6 +602,41 @@ impl JobRun {
         }
     }
 
+    /// Commits the transaction of the detected changes and returns the number
+    /// of the operation that holds them, or `None` when nothing was recorded.
+    fn commit_changes(&self, tx: Box<dyn MutationTx + '_>) -> Option<u64> {
+        match tx.commit() {
+            Ok(handle) => handle.op.map(|op| op.0),
+            Err(error) => {
+                self.log(&format!(
+                    "changes of job `{}` were not recorded in the trash: {}",
+                    self.id, error.message
+                ));
+                None
+            }
+        }
+    }
+
+    /// Renders the captured output of the finished job for its record; an
+    /// output that cannot be read is logged and yields an empty rendering.
+    fn render_output(
+        &self,
+        store: &dyn OutputStore,
+        exit_code: Option<i32>,
+    ) -> crate::iface::RenderedOutput {
+        store
+            .render(&self.launch.request.view, exit_code)
+            .unwrap_or_else(|error| {
+                self.log(&format!(
+                    "output of job `{}` cannot be read: {}",
+                    self.id, error.message
+                ));
+                crate::iface::RenderedOutput::default()
+            })
+    }
+
+    /// Completes the job after its program ended: records the changes and the
+    /// output, stores the result, announces the end and settles the waiters.
     fn finish(
         &self,
         job: Supervised,
@@ -605,25 +655,8 @@ impl JobRun {
             ));
             TrackOutcome::default()
         });
-        let op = match tx.commit() {
-            Ok(handle) => handle.op.map(|op| op.0),
-            Err(error) => {
-                self.log(&format!(
-                    "changes of job `{}` were not recorded in the trash: {}",
-                    self.id, error.message
-                ));
-                None
-            }
-        };
-        let output = store
-            .render(&request.view, end.exit_code)
-            .unwrap_or_else(|error| {
-                self.log(&format!(
-                    "output of job `{}` cannot be read: {}",
-                    self.id, error.message
-                ));
-                crate::iface::RenderedOutput::default()
-            });
+        let op = self.commit_changes(tx);
+        let output = self.render_output(store, end.exit_code);
         let Supervised {
             mut file,
             stop_requests,
@@ -646,7 +679,7 @@ impl JobRun {
         if let Err(error) = self.table.write(&file) {
             self.log(&error.message);
         }
-        ctx.emit(events::finished(&file.record));
+        ctx.emit(events::finished(&file.record, Some(store)));
         for name in stop_requests {
             control::reply(&self.table, &self.id, &name, Ok(file.record.clone()));
         }
@@ -654,6 +687,7 @@ impl JobRun {
         self.waiter.settle(Ok(RunWait::Finished(Box::new(result))));
     }
 
+    /// Builds the final record of the run result.
     fn final_record(&self, result: &RunResult) -> Option<nurt_contracts::value::Record> {
         let request = &self.launch.request;
         let kind = match request.kind {
@@ -675,6 +709,7 @@ impl JobRun {
         }
     }
 
+    /// Emits the warning to the log of the session.
     fn log(&self, message: &str) {
         self.ctx.emit(Event::Log(LogEvent {
             level: LogLevel::Warn,
@@ -725,8 +760,9 @@ pub(crate) fn settle_late_requests(table: &JobTable, id: &str, record: &Job) {
     }
 }
 
+/// Rolls the transaction back and returns the error.
 fn rolled_back(tx: Box<dyn MutationTx + '_>, error: Error) -> Error {
-    // The journal records why the entry was undone: a run that did not start
+    // The log records why the entry was undone: a run that did not start
     // because its call was cancelled is `cancelled`, not a failed target.
     let reason = if error.code() == ErrorCode::Cancelled {
         RollbackReason::Cancelled

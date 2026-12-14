@@ -6,7 +6,7 @@
 // Responsibility:   Calls of the nurt executable that translate scripts and check programs without running them.
 // Dependencies:     corpus, error
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Calls of the `nurt` executable that translate scripts and check programs
@@ -15,7 +15,7 @@
 //! The measures call `nurt migrate FILE --format json`, which translates a
 //! script and never runs it, and `nurt check -e PROGRAM`, which binds a
 //! program and never runs it. Every call uses its own state directory, so a
-//! measure leaves no journal or cursor in the state of the user.
+//! measure leaves no log or cursor in the state of the user.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -202,6 +202,7 @@ where
 mod tests {
     use super::*;
 
+    /// Covers the case: parallel map keeps the order of the items.
     #[test]
     fn parallel_map_keeps_the_order_of_the_items() -> Result<()> {
         let items: Vec<usize> = (0..200).collect();
@@ -213,6 +214,7 @@ mod tests {
         Ok(())
     }
 
+    /// Covers the case: parallel map accepts an empty list and zero jobs.
     #[test]
     fn parallel_map_accepts_an_empty_list_and_zero_jobs() -> Result<()> {
         let none: Vec<u8> = Vec::new();

@@ -6,7 +6,7 @@
 // Responsibility:   Conformance checks run against every file system back end.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conformance checks run against every file system back end.
@@ -104,6 +104,7 @@ impl Report {
 }
 
 impl fmt::Display for Report {
+    /// Formats the results of the checks as a report.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for result in &self.results {
             match &result.outcome {
@@ -172,6 +173,7 @@ pub fn run(fs: &dyn FsWrite, root: &AbsPath, scope: &TxScope) -> Report {
 /// | `fs-conf-cross-device` | `CrossDevice` towards the second volume of [`Options`] |
 /// | `fs-conf-streams` | alternate data streams, also through `copy_file` |
 /// | `fs-conf-real-path` | links resolved |
+/// The example shows the use of `run_with`.
 #[must_use]
 pub fn run_with(fs: &dyn FsWrite, root: &AbsPath, scope: &TxScope, options: &Options) -> Report {
     let features = match fs.volume(root) {
@@ -195,6 +197,7 @@ pub fn run_with(fs: &dyn FsWrite, root: &AbsPath, scope: &TxScope, options: &Opt
     Report { results }
 }
 
+/// Runs the check on the file system in a new directory below the root.
 fn run_check(
     fs: &dyn FsWrite,
     root: &AbsPath,
@@ -284,17 +287,20 @@ enum Problem {
 type Check = Result<(), Problem>;
 
 impl From<FsError> for Problem {
+    /// Converts the file system error into a failed check.
     fn from(error: FsError) -> Self {
         Self::Fail(format!("unexpected error: {error}"))
     }
 }
 
 impl From<io::Error> for Problem {
+    /// Converts the input and output error into a failed check.
     fn from(error: io::Error) -> Self {
         Self::Fail(format!("unexpected input/output error: {error}"))
     }
 }
 
+/// Returns a failed check with the reason when the condition does not hold.
 fn ensure(condition: bool, reason: &str) -> Check {
     if condition {
         Ok(())
@@ -303,6 +309,7 @@ fn ensure(condition: bool, reason: &str) -> Check {
     }
 }
 
+/// Checks that the result failed with the error of the kind.
 fn expect_kind<T>(result: FsResult<T>, kind: FsErrorKind, what: &str) -> Check {
     match result {
         Err(error) if error.kind == kind => Ok(()),
@@ -342,16 +349,19 @@ fn link_created(result: FsResult<()>) -> Check {
 }
 
 impl Ctx<'_> {
+    /// Returns the path of the name in the directory of the check.
     fn path(&self, name: &str) -> Result<AbsPath, Problem> {
         Ok(self.dir.join_name(name)?)
     }
 
+    /// Creates the file with the content and returns its path.
     fn file(&self, name: &str, content: &[u8]) -> Result<AbsPath, Problem> {
         let path = self.path(name)?;
         self.write_new(&path, content)?;
         Ok(path)
     }
 
+    /// Writes the content to a new file at the path.
     fn write_new(&self, path: &AbsPath, content: &[u8]) -> Check {
         let mut handle = self.fs.create_new(self.scope, path)?;
         handle.write_all(content)?;
@@ -359,18 +369,21 @@ impl Ctx<'_> {
         Ok(())
     }
 
+    /// Creates the directory and returns its path.
     fn dir(&self, name: &str) -> Result<AbsPath, Problem> {
         let path = self.path(name)?;
         self.fs.create_dir(self.scope, &path, DIR_MODE)?;
         Ok(path)
     }
 
+    /// Reads the whole content of the file.
     fn read(&self, path: &AbsPath) -> Result<Vec<u8>, Problem> {
         let mut out = Vec::new();
         self.fs.open_read(path)?.read_to_end(&mut out)?;
         Ok(out)
     }
 
+    /// Overwrites the file with the content.
     fn overwrite(&self, path: &AbsPath, content: &[u8]) -> Check {
         let mut handle = self.fs.open_in_place(self.scope, path)?;
         handle.set_length(0)?;
@@ -379,6 +392,7 @@ impl Ctx<'_> {
         Ok(())
     }
 
+    /// Checks that the content of the file equals the expected bytes.
     fn content_is(&self, path: &AbsPath, expected: &[u8], what: &str) -> Check {
         let actual = self.read(path)?;
         if actual == expected {
@@ -392,6 +406,7 @@ impl Ctx<'_> {
         }
     }
 
+    /// Checks that the path does not exist.
     fn absent(&self, path: &AbsPath, what: &str) -> Check {
         expect_kind(
             self.fs.metadata(path, Follow::NoFollow),
@@ -400,6 +415,7 @@ impl Ctx<'_> {
         )
     }
 
+    /// Creates a link of the kind to the target and returns its path.
     fn link(&self, target: &Path, name: &str, kind: LinkKind) -> Result<AbsPath, Problem> {
         let path = self.path(name)?;
         link_created(self.fs.create_link(self.scope, target, &path, kind))?;
@@ -407,6 +423,7 @@ impl Ctx<'_> {
     }
 }
 
+/// Checks the creation of temporary files.
 fn check_create_temp_in(ctx: &Ctx<'_>) -> Check {
     let first = ctx.fs.create_temp_in(ctx.scope, &ctx.dir, "temp")?;
     let second = ctx.fs.create_temp_in(ctx.scope, &ctx.dir, "temp")?;
@@ -435,6 +452,7 @@ fn check_create_temp_in(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the creation of new files.
 fn check_create_new(ctx: &Ctx<'_>) -> Check {
     let path = ctx.file("new", b"content")?;
     ctx.content_is(&path, b"content", "created file")?;
@@ -445,6 +463,7 @@ fn check_create_new(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks that renaming replaces an existing target.
 fn check_rename_replace(ctx: &Ctx<'_>) -> Check {
     let source = ctx.file("source", b"one")?;
     let target = ctx.file("target", b"two")?;
@@ -457,6 +476,7 @@ fn check_rename_replace(ctx: &Ctx<'_>) -> Check {
     ctx.absent(&source, "rename source")
 }
 
+/// Checks that renaming without replacement keeps an existing target.
 fn check_rename_noreplace(ctx: &Ctx<'_>) -> Check {
     let source = ctx.file("source", b"one")?;
     let target = ctx.file("target", b"two")?;
@@ -479,6 +499,7 @@ fn check_rename_noreplace(ctx: &Ctx<'_>) -> Check {
     ctx.content_is(&free, b"one", "rename to a free name")
 }
 
+/// Checks the exchange of two paths.
 fn check_exchange(ctx: &Ctx<'_>) -> Check {
     let first = ctx.file("first", b"one")?;
     let second = ctx.file("second", b"two")?;
@@ -488,6 +509,7 @@ fn check_exchange(ctx: &Ctx<'_>) -> Check {
     ctx.content_is(&second, b"one", "second name after exchange")
 }
 
+/// Checks the replacement of a file with a backup.
 fn check_replace_with_backup(ctx: &Ctx<'_>) -> Check {
     let target = ctx.file("target", b"old")?;
     let replacement = ctx.file("replacement", b"new")?;
@@ -505,6 +527,7 @@ fn check_replace_with_backup(ctx: &Ctx<'_>) -> Check {
     ctx.absent(&replacement, "consumed replacement")
 }
 
+/// Checks the creation of hard links.
 fn check_hard_link(ctx: &Ctx<'_>) -> Check {
     let first = ctx.file("first", b"shared")?;
     let second = ctx.path("second")?;
@@ -524,6 +547,7 @@ fn check_hard_link(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks opening of files for writing in place.
 fn check_open_in_place(ctx: &Ctx<'_>) -> Check {
     let first = ctx.file("first", b"previous content")?;
     let second = ctx.path("second")?;
@@ -556,6 +580,7 @@ fn check_open_in_place(ctx: &Ctx<'_>) -> Check {
     ctx.content_is(&first, b"next", "target of a refused write through a link")
 }
 
+/// Checks that an open handle follows the inode after a rename.
 fn check_handle_follows_inode(ctx: &Ctx<'_>) -> Check {
     let original = ctx.file("original", b"before")?;
     let moved = ctx.path("moved")?;
@@ -584,6 +609,7 @@ fn check_handle_follows_inode(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the cloning of files.
 fn check_clone_file(ctx: &Ctx<'_>) -> Check {
     let source = ctx.file("source", b"data")?;
     let clone = ctx.path("clone")?;
@@ -597,6 +623,7 @@ fn check_clone_file(ctx: &Ctx<'_>) -> Check {
     ctx.content_is(&source, b"data", "source after the clone was modified")
 }
 
+/// Checks the copying of files.
 fn check_copy_file(ctx: &Ctx<'_>) -> Check {
     let source = ctx.file("source", b"payload")?;
     let copy = ctx.path("copy")?;
@@ -610,6 +637,7 @@ fn check_copy_file(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the removal of files.
 fn check_remove_file(ctx: &Ctx<'_>) -> Check {
     let file = ctx.file("file", b"x")?;
     ctx.fs.remove_file(ctx.scope, &file)?;
@@ -627,6 +655,7 @@ fn check_remove_file(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the removal of directories.
 fn check_remove_dir(ctx: &Ctx<'_>) -> Check {
     let dir = ctx.dir("dir")?;
     let inner = dir.join_name("inner")?;
@@ -647,6 +676,7 @@ fn check_remove_dir(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the removal of trees.
 fn check_remove_tree(ctx: &Ctx<'_>) -> Check {
     let outside = ctx.dir("outside")?;
     let kept = outside.join_name("kept")?;
@@ -685,6 +715,7 @@ fn check_remove_tree(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the creation of directories.
 fn check_create_dir(ctx: &Ctx<'_>) -> Check {
     let dir = ctx.path("dir")?;
     ctx.fs.create_dir(ctx.scope, &dir, CHECK_DIR_MODE)?;
@@ -712,6 +743,7 @@ fn check_create_dir(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the creation of links.
 fn check_create_link(ctx: &Ctx<'_>) -> Check {
     let file = ctx.file("file", b"x")?;
     let dir = ctx.dir("dir")?;
@@ -752,6 +784,7 @@ fn check_create_link(ctx: &Ctx<'_>) -> Check {
     }
 }
 
+/// Checks the reading of links.
 fn check_read_link(ctx: &Ctx<'_>) -> Check {
     let target = PathBuf::from("relative-target");
     let link = ctx.link(&target, "link", LinkKind::SymlinkFile)?;
@@ -772,6 +805,7 @@ fn check_read_link(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks that the metadata follows or does not follow links.
 fn check_metadata_follow(ctx: &Ctx<'_>) -> Check {
     let file = ctx.file("file", b"12345")?;
     let link = ctx.link(file.as_path(), "link", LinkKind::SymlinkFile)?;
@@ -796,6 +830,7 @@ fn check_metadata_follow(ctx: &Ctx<'_>) -> Check {
     Ok(())
 }
 
+/// Checks the extended metadata.
 fn check_extended_metadata(ctx: &Ctx<'_>) -> Check {
     let file = ctx.file("file", b"abc")?;
     let extended = ctx.fs.extended_metadata(&file, Follow::NoFollow)?;
@@ -819,6 +854,7 @@ fn check_extended_metadata(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Builds the metadata change that shifts the mode and optionally the extended attribute.
 fn shifted_change(before: &ExtendedMeta, mode: u32, xattr: bool) -> MetaChange {
     MetaChange {
         mode: Some(mode),
@@ -835,6 +871,7 @@ fn shifted_change(before: &ExtendedMeta, mode: u32, xattr: bool) -> MetaChange {
     }
 }
 
+/// Compares the restored metadata with the metadata before the change.
 fn compare_restored(
     before: &ExtendedMeta,
     after: &ExtendedMeta,
@@ -880,6 +917,7 @@ fn compare_restored(
     }
 }
 
+/// Checks that the metadata survives a change and a restore.
 fn check_meta_round_trip(ctx: &Ctx<'_>) -> Check {
     let file = ctx.file("file", b"x")?;
     let before = ctx.fs.extended_metadata(&file, Follow::NoFollow)?;
@@ -901,6 +939,7 @@ fn check_meta_round_trip(ctx: &Ctx<'_>) -> Check {
     compare_restored(&before, &after, &report)
 }
 
+/// Checks the application of metadata from one handle to another.
 fn check_apply_meta(ctx: &Ctx<'_>) -> Check {
     let source = ctx.file("source", b"x")?;
     let before = ctx.fs.extended_metadata(&source, Follow::NoFollow)?;
@@ -929,6 +968,7 @@ fn check_apply_meta(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the truncation of files.
 fn check_truncate(ctx: &Ctx<'_>) -> Check {
     let file = ctx.file("file", b"0123456789")?;
     ctx.fs.truncate(ctx.scope, &file, 4)?;
@@ -942,6 +982,7 @@ fn check_truncate(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the synchronization of handles.
 fn check_sync(ctx: &Ctx<'_>) -> Check {
     let path = ctx.path("file")?;
     let mut handle = ctx.fs.create_new(ctx.scope, &path)?;
@@ -953,6 +994,7 @@ fn check_sync(ctx: &Ctx<'_>) -> Check {
     ctx.content_is(&path, b"data", "flushed file")
 }
 
+/// Checks the exclusive locks.
 fn check_lock_exclusive(ctx: &Ctx<'_>) -> Check {
     let path = ctx.path("lock")?;
     let first = ctx.fs.lock_exclusive(&path, LOCK_TIMEOUT)?;
@@ -976,6 +1018,7 @@ fn check_lock_exclusive(ctx: &Ctx<'_>) -> Check {
     Ok(())
 }
 
+/// Checks that paths can be marked as hidden.
 fn check_mark_hidden(ctx: &Ctx<'_>) -> Check {
     let dir = ctx.dir("hidden")?;
     ctx.fs.mark_hidden(ctx.scope, &dir)?;
@@ -987,6 +1030,7 @@ fn check_mark_hidden(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the listing of directories.
 fn check_read_dir(ctx: &Ctx<'_>) -> Check {
     for name in ["b", "a", "c"] {
         ctx.file(name, name.as_bytes())?;
@@ -1023,6 +1067,7 @@ fn check_read_dir(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the content hashes.
 fn check_content_hash(ctx: &Ctx<'_>) -> Check {
     let empty = ctx.file("empty", b"")?;
     let abc = ctx.file("abc", b"abc")?;
@@ -1042,6 +1087,7 @@ fn check_content_hash(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the information about volumes.
 fn check_volume(ctx: &Ctx<'_>) -> Check {
     let volume = ctx.fs.volume(&ctx.dir)?;
     ensure(
@@ -1055,6 +1101,7 @@ fn check_volume(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the information about the space of volumes.
 fn check_space(ctx: &Ctx<'_>) -> Check {
     let volume = ctx.fs.volume(&ctx.dir)?;
     let space = ctx.fs.space(&volume.id)?;
@@ -1071,6 +1118,7 @@ fn check_space(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the keys of paths.
 fn check_path_key(ctx: &Ctx<'_>) -> Check {
     let mixed = ctx.fs.path_key(&ctx.path("Name\u{e9}")?)?;
     let upper = ctx.fs.path_key(&ctx.path("NAME\u{c9}")?)?;
@@ -1089,6 +1137,7 @@ fn check_path_key(ctx: &Ctx<'_>) -> Check {
     Ok(())
 }
 
+/// Checks the holders of files.
 fn check_holders(ctx: &Ctx<'_>) -> Check {
     let file = ctx.file("file", b"x")?;
     ctx.fs.holders(&file)?;
@@ -1099,6 +1148,7 @@ fn check_holders(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the writability of directories.
 fn check_can_write_dir(ctx: &Ctx<'_>) -> Check {
     ensure(
         ctx.fs.can_write_dir(&ctx.dir)?,
@@ -1117,6 +1167,7 @@ fn check_can_write_dir(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the kinds of the errors.
 fn check_error_kinds(ctx: &Ctx<'_>) -> Check {
     let missing = ctx.path("missing")?;
     expect_kind(
@@ -1144,6 +1195,7 @@ fn check_error_kinds(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the operations across devices.
 fn check_cross_device(ctx: &Ctx<'_>) -> Check {
     let Some(other) = ctx.other else {
         return Err(Problem::Skip("no second volume configured".to_owned()));
@@ -1170,6 +1222,7 @@ fn check_cross_device(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the streams of files.
 fn check_streams(ctx: &Ctx<'_>) -> Check {
     let file = ctx.file("file", b"1")?;
     let result = ctx.fs.open_stream_write(ctx.scope, &file, "extra");
@@ -1199,6 +1252,7 @@ fn check_streams(ctx: &Ctx<'_>) -> Check {
     )
 }
 
+/// Checks the real paths.
 fn check_real_path(ctx: &Ctx<'_>) -> Check {
     let dir = ctx.dir("Dir")?;
     let file = dir.join_name("file")?;
@@ -1220,16 +1274,18 @@ fn check_real_path(ctx: &Ctx<'_>) -> Check {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::fs::{Fs, ScopePurpose};
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
 
     use super::*;
     use crate::mem::{MemFault, MemFs, VolumeSpec};
 
-    #[allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
+    /// Returns the transaction scope of operation 1 with the operation purpose, which the tests of this module use.
+    #[allow(clippy::disallowed_methods, reason = "tests stand in for the log")]
     fn scope() -> TxScope {
-        TxScope::new_for_journal(OpId(1), ScopePurpose::Operation)
+        TxScope::new_for_log(OpId(1), ScopePurpose::Operation)
     }
 
+    /// Builds the absolute path for the test from the text.
     fn p(text: &str) -> AbsPath {
         AbsPath::for_test(text)
     }
@@ -1246,6 +1302,7 @@ mod tests {
         fs
     }
 
+    /// Runs the conformance checks on the in-memory file system.
     fn run_memory(fs: &MemFs) -> Report {
         let options = Options {
             other_volume: Some(p("/other")),
@@ -1253,6 +1310,7 @@ mod tests {
         run_with(fs, &p("/conformance"), &scope(), &options)
     }
 
+    /// Returns the identifiers of the failed checks.
     fn failed_ids(report: &Report) -> Vec<&'static str> {
         report.failures().map(|result| result.id).collect()
     }
@@ -1266,6 +1324,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: failing call inside a check fails only that check.
     #[test]
     fn failing_call_inside_a_check_fails_only_that_check() {
         let cases = [
@@ -1302,6 +1361,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: missing link privilege skips link checks and keeps tree check.
     #[test]
     fn missing_link_privilege_skips_link_checks_and_keeps_tree_check() {
         let fs = memory_fs();
@@ -1328,6 +1388,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unreadable volume of the test root is the only result.
     #[test]
     fn unreadable_volume_of_the_test_root_is_the_only_result() {
         let fs = memory_fs();
@@ -1341,6 +1402,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: missing test root fails every check.
     #[test]
     fn missing_test_root_fails_every_check() {
         let fs = memory_fs();
@@ -1352,6 +1414,7 @@ mod tests {
         )));
     }
 
+    /// Covers the case: report finds outcomes and formats one line per check.
     #[test]
     fn report_finds_outcomes_and_formats_one_line_per_check() {
         let report = Report {
@@ -1384,6 +1447,7 @@ mod tests {
         assert!(Report::default().passed());
     }
 
+    /// Covers the case: helpers classify results and errors.
     #[test]
     fn helpers_classify_results_and_errors() {
         let not_found = || FsError::new(FsErrorKind::NotFound, "metadata", None);
@@ -1444,6 +1508,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: restored metadata differences are listed unless reported.
     #[test]
     fn restored_metadata_differences_are_listed_unless_reported() {
         let fs = memory_fs();
@@ -1488,6 +1553,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: content mismatch names both contents.
     #[test]
     fn content_mismatch_names_both_contents() {
         let fs = memory_fs();

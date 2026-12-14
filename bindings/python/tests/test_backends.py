@@ -6,7 +6,7 @@
 # Responsibility:   Script test_backends.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-05
+# Version:          0.1.10, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Behaviour of the API, run on both backends against the mocks."""
@@ -169,7 +169,7 @@ class BackendContract:
         self.assertEqual(result.error["code"], "E_SYNTAX")
 
     def test_text_queries(self) -> None:
-        self.assertEqual(self.nurt.help("journal"), "help journal")
+        self.assertEqual(self.nurt.help("log"), "help log")
         self.assertEqual(self.nurt.help(), "help index")
         description = self.nurt.describe("group", name="documents", language="pl")
         self.assertTrue(description.startswith("description "))

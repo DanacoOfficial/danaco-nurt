@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('contextify') binding: script and function compilation, vm contexts and syntax detection.
 // Dependencies:     nurt_js, crate::environment, crate::errors, crate::bindings::builtins
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `contextify` binding.
@@ -210,10 +210,12 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_named(exports, "ContextifyScript", class)
 }
 
+/// Answers false.
 fn answer_false(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(false))
 }
 
+/// Starts the watchdog of the run time.
 fn start_watchdog(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
@@ -320,6 +322,7 @@ struct Watchdog {
 }
 
 impl Watchdog {
+    /// Starts the watchdog that sets the flag after the milliseconds.
     fn start(flag: Arc<AtomicBool>, millis: u64) -> Watchdog {
         let (cancel, receiver) = mpsc::channel::<()>();
         let fired = Arc::new(AtomicBool::new(false));
@@ -398,6 +401,7 @@ fn neutralize_hashbang(source: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
+/// Returns the string argument at the index.
 fn string_argument(
     scope: &mut dyn Scope,
     call: &CallInfo<'_>,
@@ -411,12 +415,14 @@ fn string_argument(
     scope.to_rust_string(value)
 }
 
+/// Returns the line offset argument at the index.
 fn line_offset(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize) -> u32 {
     let value = call.arg(scope, index);
     let offset = scope.as_number(value).unwrap_or(0.0);
     num_traits::AsPrimitive::<u32>::as_(offset.max(0.0)).saturating_add(1)
 }
 
+/// Sets the properties of the comment of the source.
 fn set_comment_properties(scope: &mut dyn Scope, target: Value, source: &str) -> JsResult<()> {
     for (name, marker) in [
         ("sourceMapURL", "sourceMappingURL"),
@@ -431,6 +437,7 @@ fn set_comment_properties(scope: &mut dyn Scope, target: Value, source: &str) ->
     Ok(())
 }
 
+/// Constructs a script.
 fn script_constructor(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     if !call.is_construct_call() {
         return Err(errors::invalid_this("ContextifyScript"));
@@ -457,6 +464,7 @@ fn script_constructor(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
     Ok(call.this)
 }
 
+/// Runs the script in the context.
 fn run_in_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = scope
         .wrapped(call.this)?
@@ -478,6 +486,7 @@ fn run_in_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     })
 }
 
+/// Creates the cached data of the script.
 fn create_cached_data(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let global = scope.global();
     let buffer = scope.get_named(global, "Buffer")?;
@@ -490,6 +499,7 @@ fn create_cached_data(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<V
     scope.new_typed_array(nurt_js::TypedArrayKind::Uint8, array, 0, 0)
 }
 
+/// Compiles a function from the source.
 fn compile_function(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let code = string_argument(scope, call, 0, "code")?;
     let filename = string_argument(scope, call, 1, "filename")?;
@@ -582,6 +592,7 @@ fn parses_only_as_module(scope: &mut dyn Scope, content: &str, filename: &str) -
     }
 }
 
+/// Compiles a function for the loader of CommonJS modules.
 fn compile_function_for_cjs_loader(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let content = string_argument(scope, call, 0, "content")?;
     let filename = string_argument(scope, call, 1, "filename")?;
@@ -618,6 +629,7 @@ fn compile_function_for_cjs_loader(scope: &mut dyn Scope, call: &CallInfo<'_>) -
     }
 }
 
+/// Reports whether the source contains the syntax of a module.
 fn contains_module_syntax(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let code = string_argument(scope, call, 0, "code")?;
     let filename = call.arg(scope, 1);

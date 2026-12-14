@@ -6,7 +6,7 @@
 // Responsibility:   The stages `group`, `summarize` and `distinct`.
 // Dependencies:     nurt_contracts, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stages `group`, `summarize` and `distinct`.
@@ -45,6 +45,7 @@ fn key_order(field: &str) -> StreamOrder {
     }
 }
 
+/// Returns the grouping keys of the arguments.
 fn group_keys(args: &BoundArgs) -> Result<Vec<Key>> {
     let keys = keys(args, BY)?;
     if keys.is_empty() {
@@ -73,22 +74,26 @@ struct Members {
 pub struct Group;
 
 impl StageImpl for Group {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor("group", InputKinds::Any)
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         group_keys(args)?;
         flag(args, KEEP_ITEMS)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Group {
+    /// Runs the stage over the input records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -155,6 +160,7 @@ enum Sum {
 }
 
 impl Sum {
+    /// Adds the value to the sum.
     fn add(self, value: &Value) -> Self {
         match (self, value) {
             (Self::Empty, Value::Int(number)) => Self::Int(i128::from(*number)),
@@ -179,6 +185,7 @@ impl Sum {
         }
     }
 
+    /// Returns the total of the sum as a value.
     fn total(self) -> Value {
         match self {
             Self::Int(sum) => i64::try_from(sum).map_or(Value::Number(sum as f64), Value::Int),
@@ -275,6 +282,7 @@ fn numeric_texts(field: &str) -> Error {
 }
 
 impl Stats {
+    /// Adds the value of the field to the aggregate.
     fn add(&mut self, value: Value, field: &str) -> Result<()> {
         if value.is_null() {
             return Ok(());
@@ -304,6 +312,7 @@ impl Stats {
         Ok(())
     }
 
+    /// Writes the aggregate into the field of the record.
     fn fill(self, record: &mut Record, field: &str) -> Result<()> {
         if self.count > 0 && self.numeric_texts == self.count {
             return Err(numeric_texts(field));
@@ -324,6 +333,7 @@ struct GroupStats {
     fields: Vec<Stats>,
 }
 
+/// Returns the label of the key at the index.
 fn label(key: &Key, index: usize) -> String {
     key.field_name()
         .unwrap_or_else(|| format!("expression_{}", index + 1))
@@ -348,22 +358,26 @@ fn label(key: &Key, index: usize) -> String {
 pub struct Summarize;
 
 impl StageImpl for Summarize {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor("summarize", InputKinds::Any)
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         keys(args, FIELDS)?;
         keys(args, BY)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Summarize {
+    /// Runs the stage over the input records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -420,6 +434,7 @@ impl ReadStage for Summarize {
     }
 }
 
+/// Builds the summary records of the groups.
 fn summaries(
     groups: BTreeMap<OrderedValue, GroupStats>,
     fields: &[Key],
@@ -457,21 +472,25 @@ fn summaries(
 pub struct Distinct;
 
 impl StageImpl for Distinct {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor("distinct", InputKinds::Any)
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         keys(args, BY)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Distinct {
+    /// Runs the stage over the input records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

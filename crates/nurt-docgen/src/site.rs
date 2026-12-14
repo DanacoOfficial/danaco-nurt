@@ -6,7 +6,7 @@
 // Responsibility:   Static documentation site.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Static documentation site.
@@ -71,10 +71,12 @@ pub struct SiteReport {
     pub unresolved_links: Vec<String>,
 }
 
+/// Returns the directory of the path.
 fn directory_of(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(dir, _)| dir)
 }
 
+/// Normalises the path by resolving the current and parent segments.
 fn normalize(path: &str) -> String {
     let mut parts: Vec<&str> = Vec::new();
     for part in path.split('/') {
@@ -98,6 +100,7 @@ fn normalize(path: &str) -> String {
 /// assert_eq!(nurt_docgen::site::relative_path("", "commands/find.html"), "commands/find.html");
 /// assert_eq!(nurt_docgen::site::relative_path("cookbook", "cookbook/a.html"), "a.html");
 /// ```
+/// The example shows the use of `relative_path`.
 #[must_use]
 pub fn relative_path(from_dir: &str, to: &str) -> String {
     let from: Vec<&str> = from_dir.split('/').filter(|p| !p.is_empty()).collect();
@@ -145,6 +148,7 @@ struct Resolver<'a> {
 }
 
 impl Resolver<'_> {
+    /// Rewrites the URL of a link in the source page to the output page.
     fn rewrite(&self, source: &str, output: &str, url: &str) -> String {
         if url.is_empty() || url.starts_with('#') || url.contains(':') {
             return url.to_string();
@@ -168,6 +172,7 @@ impl Resolver<'_> {
     }
 }
 
+/// Returns the value of the key in the front matter.
 fn front_value(front: &str, key: &str) -> Option<String> {
     front
         .lines()
@@ -176,6 +181,7 @@ fn front_value(front: &str, key: &str) -> Option<String> {
         .map(|(_, value)| value.trim().to_string())
 }
 
+/// Returns the first heading of the markdown.
 fn first_heading(markdown: &str) -> Option<String> {
     parse(markdown).blocks.iter().find_map(|block| match block {
         Block::Heading { level: 1, content } => Some(plain_text(content)),
@@ -183,6 +189,7 @@ fn first_heading(markdown: &str) -> Option<String> {
     })
 }
 
+/// Builds the pages of the guides.
 fn guide_pages(layout: &Layout) -> Result<Vec<SourcePage>> {
     let mut pages = Vec::new();
     for path in list_files(&layout.site(), "md")? {
@@ -219,6 +226,7 @@ fn guide_pages(layout: &Layout) -> Result<Vec<SourcePage>> {
     Ok(pages)
 }
 
+/// Builds the pages of the commands.
 fn command_pages(layout: &Layout, catalog: &Catalog) -> Result<Vec<SourcePage>> {
     let mut pages = Vec::new();
     for spec in catalog.commands() {
@@ -269,6 +277,7 @@ fn command_pages(layout: &Layout, catalog: &Catalog) -> Result<Vec<SourcePage>> 
     Ok(pages)
 }
 
+/// Builds the pages of the cookbook.
 fn cookbook_pages(layout: &Layout, categories: &[Category]) -> Result<Vec<SourcePage>> {
     let mut pages = Vec::new();
     let mut index = String::from(
@@ -315,6 +324,7 @@ fn cookbook_pages(layout: &Layout, categories: &[Category]) -> Result<Vec<Source
     Ok(pages)
 }
 
+/// Builds the pages of the cheat sheets.
 fn cheatsheet_pages(layout: &Layout) -> Result<Vec<SourcePage>> {
     let mut pages = Vec::new();
     for path in list_files(&layout.cheatsheets(), "md")? {
@@ -344,6 +354,7 @@ fn cheatsheet_pages(layout: &Layout) -> Result<Vec<SourcePage>> {
     Ok(pages)
 }
 
+/// Builds the pages of the specification.
 fn spec_pages(layout: &Layout) -> Result<Vec<SourcePage>> {
     let mut pages = Vec::new();
     let mut index = String::from(
@@ -414,6 +425,7 @@ pub fn fill(template: &str, values: &[(&str, &str)]) -> String {
     out
 }
 
+/// Renders a link to the target.
 fn link(root: &str, target: &str, text: &str, current: bool) -> String {
     let marker = if current {
         " aria-current=\"page\""
@@ -428,6 +440,7 @@ fn link(root: &str, target: &str, text: &str, current: bool) -> String {
     )
 }
 
+/// Renders the main navigation.
 fn main_nav(pages: &[SourcePage], root: &str, current: &SourcePage) -> String {
     let mut items = String::new();
     for section in SECTIONS {
@@ -451,6 +464,7 @@ fn main_nav(pages: &[SourcePage], root: &str, current: &SourcePage) -> String {
     format!("<nav aria-label=\"Sections\">\n<ul>\n{items}</ul>\n</nav>")
 }
 
+/// Renders the sidebar.
 fn sidebar(pages: &[SourcePage], root: &str, current: &SourcePage) -> String {
     let mut items = String::new();
     for page in pages
@@ -473,6 +487,7 @@ fn sidebar(pages: &[SourcePage], root: &str, current: &SourcePage) -> String {
     )
 }
 
+/// Renders the table of contents.
 fn table_of_contents(rendered: &Rendered) -> String {
     let entries: Vec<_> = rendered.headings.iter().filter(|h| h.level == 2).collect();
     if entries.len() < 3 {
@@ -490,6 +505,7 @@ fn table_of_contents(rendered: &Rendered) -> String {
     out
 }
 
+/// Returns the summary of the markdown.
 fn summary_of(markdown: &str) -> String {
     let document = parse(markdown);
     let text = document
@@ -590,6 +606,7 @@ pub fn build(layout: &Layout, catalog: &Catalog, out: &Path, version: &str) -> R
 mod tests {
     use super::*;
 
+    /// Covers the case: computes relative paths.
     #[test]
     fn computes_relative_paths() {
         assert_eq!(relative_path("commands", "index.html"), "../index.html");
@@ -604,6 +621,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: decodes percent escapes of link targets.
     #[test]
     fn decodes_percent_escapes_of_link_targets() {
         assert_eq!(percent_decode("my%20page.md"), "my page.md");
@@ -616,6 +634,7 @@ mod tests {
         assert_eq!(percent_decode("%"), "%");
     }
 
+    /// Covers the case: resolves a link that percent encodes the name of the page.
     #[test]
     fn resolves_a_link_that_percent_encodes_the_name_of_the_page() {
         let root = tempfile::tempdir().unwrap();
@@ -632,6 +651,7 @@ mod tests {
         assert!(resolver.unresolved.borrow().is_empty());
     }
 
+    /// Covers the case: normalizes dot segments.
     #[test]
     fn normalizes_dot_segments() {
         assert_eq!(
@@ -640,17 +660,20 @@ mod tests {
         );
     }
 
+    /// Covers the case: fills placeholders once.
     #[test]
     fn fills_placeholders_once() {
         let out = fill("<{{a}}>{{b}}{{c}}", &[("a", "{{b}}"), ("b", "x")]);
         assert_eq!(out, "<{{b}}>x{{c}}");
     }
 
+    /// Covers the case: fills template without placeholders and unclosed braces.
     #[test]
     fn fills_template_without_placeholders_and_unclosed_braces() {
         assert_eq!(fill("plain {{open", &[]), "plain {{open");
     }
 
+    /// Covers the case: resolver maps pages and repository files.
     #[test]
     fn resolver_maps_pages_and_repository_files() {
         let layout = Layout::new(Path::new("."));
@@ -678,6 +701,7 @@ mod tests {
         assert_eq!(resolver.unresolved.borrow().len(), 1);
     }
 
+    /// Covers the case: link escapes the target and the text.
     #[test]
     fn link_escapes_the_target_and_the_text() {
         assert_eq!(
@@ -686,6 +710,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: fill inserts values literally and keeps multi byte text.
     #[test]
     fn fill_inserts_values_literally_and_keeps_multi_byte_text() {
         assert_eq!(
@@ -697,6 +722,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: relative path handles equal directories and deep sources.
     #[test]
     fn relative_path_handles_equal_directories_and_deep_sources() {
         assert_eq!(relative_path("a/b", "a/b/c.html"), "c.html");
@@ -704,12 +730,14 @@ mod tests {
         assert_eq!(relative_path("", "index.html"), "index.html");
     }
 
+    /// Covers the case: normalize does not climb above the root.
     #[test]
     fn normalize_does_not_climb_above_the_root() {
         assert_eq!(normalize("../../etc/passwd"), "etc/passwd");
         assert_eq!(normalize(""), "");
     }
 
+    /// Covers the case: reads front matter values.
     #[test]
     fn reads_front_matter_values() {
         let front = "title: Name: with colon\norder: 7";
@@ -721,6 +749,7 @@ mod tests {
         assert_eq!(front_value(front, "missing"), None);
     }
 
+    /// Covers the case: extracts summary from first paragraph.
     #[test]
     fn extracts_summary_from_first_paragraph() {
         assert_eq!(

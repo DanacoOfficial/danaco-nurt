@@ -3,18 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-core/tests/engine_approval.rs
-// Responsibility:   Approval of large changes through the engine: the plan is returned, nothing changes, the approved call applies.
+// Responsibility:   Thresholds of a large change through the engine: the change is applied and the report shows the threshold.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Approval of large changes through the engine.
+//! Thresholds of a large change through the engine.
 //!
 //! The configuration of the tests lowers `scope.approve_targets` to three
-//! targets. A call that removes three files is returned as a plan, with the
-//! error `E_APPROVAL_REQUIRED`, and changes nothing; the same call with the
-//! option `approve` applies it.
+//! targets. A call that removes three files is applied without approval and
+//! its report gets the entry `target_count_high`.
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -23,8 +22,7 @@ mod support;
 
 use nurt_contracts::bound::BoundDocument;
 use nurt_contracts::envelope::RequestOptions;
-use nurt_contracts::error::ErrorCode;
-use nurt_contracts::report::ReportStatus;
+use nurt_contracts::report::{Notable, Report, ReportStatus};
 use serde_json::json;
 use support::{
     FILES, Programs, exists, find_stage, remove_stage, run_with, standard_programs,
@@ -41,37 +39,29 @@ fn approving(approve: Option<bool>) -> RequestOptions {
     }
 }
 
-fn nothing_changed(world: &support::World) {
-    for (path, _) in FILES {
-        assert!(exists(world, path), "{path}");
-    }
-    assert!(world.journal.committed().is_empty());
+/// Whether the report has the entry `target_count_high`.
+fn reports_the_threshold(report: &Report) -> bool {
+    report
+        .notable
+        .iter()
+        .any(|note| note.code == Notable::TargetCountHigh)
 }
 
+/// A large change is applied without approval and the report shows it.
 #[test]
-fn a_large_change_is_returned_as_a_plan_and_changes_nothing() {
+fn a_large_change_is_applied_and_reported() {
     let world = world_configured(standard_programs(), THRESHOLD);
     let response = run_with(&world, REMOVE_ALL, approving(None));
     let report = &response.report;
-    assert_eq!(report.status, ReportStatus::Planned, "{:?}", report.error);
-    let error = report.error.as_ref().expect("the plan carries the error");
-    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
-    assert_eq!(error.problem.as_deref(), Some("approval_required"));
-    assert_eq!(error.details["approve"]["option"]["approve"], true);
-    assert_eq!(error.details["approve"]["flag"], "--approve");
-    assert_eq!(report.changes.len(), 3, "the plan lists the changes");
-    assert!(report.op.is_none());
-    nothing_changed(&world);
+    assert_eq!(report.status, ReportStatus::Ok, "{:?}", report.error);
+    assert!(report.error.is_none());
+    assert!(reports_the_threshold(report), "{:?}", report.notable);
+    for (path, _) in FILES {
+        assert!(!exists(&world, path), "{path}");
+    }
 }
 
-#[test]
-fn the_error_holds_the_same_program_as_the_fix() {
-    let world = world_configured(standard_programs(), THRESHOLD);
-    let response = run_with(&world, REMOVE_ALL, approving(None));
-    let error = response.report.error.as_ref().unwrap();
-    assert_eq!(error.fix, vec![REMOVE_ALL.to_owned()]);
-}
-
+/// The call option `approve` changes nothing for a large change.
 #[test]
 fn the_call_with_the_approval_applies_the_change() {
     let world = world_configured(standard_programs(), THRESHOLD);
@@ -83,17 +73,10 @@ fn the_call_with_the_approval_applies_the_change() {
     for (path, _) in FILES {
         assert!(!exists(&world, path), "{path}");
     }
-    assert_eq!(world.journal.committed().len(), 1);
+    assert_eq!(world.log.committed().len(), 1);
 }
 
-#[test]
-fn an_explicit_refusal_of_the_approval_returns_the_plan() {
-    let world = world_configured(standard_programs(), THRESHOLD);
-    let response = run_with(&world, REMOVE_ALL, approving(Some(false)));
-    assert_eq!(response.report.status, ReportStatus::Planned);
-    nothing_changed(&world);
-}
-
+/// A change below the threshold has no entry of the threshold.
 #[test]
 fn a_change_below_the_threshold_is_applied_without_approval() {
     let world = world_configured(
@@ -103,8 +86,10 @@ fn a_change_below_the_threshold_is_applied_without_approval() {
     let response = run_with(&world, REMOVE_ALL, approving(None));
     assert_eq!(response.report.status, ReportStatus::Ok);
     assert!(!exists(&world, FILES[0].0));
+    assert!(!reports_the_threshold(&response.report));
 }
 
+/// The effects of a script are summed; the third reaches the threshold.
 #[test]
 fn the_effects_of_a_script_are_summed() {
     // Three pipelines remove one file each: no effect reaches three targets,
@@ -135,16 +120,12 @@ fn the_effects_of_a_script_are_summed() {
         ..RequestOptions::default()
     };
     let response = run_with(&world, SCRIPT, options);
-    let error = response
-        .report
-        .error
-        .as_ref()
-        .expect("the third effect needs approval");
-    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
-    assert_eq!(error.details["targets"], 3);
-    assert!(!exists(&world, FILES[0].0), "the first effect was applied");
-    assert!(!exists(&world, FILES[1].0), "the second effect was applied");
-    assert!(exists(&world, FILES[2].0), "the third was only planned");
+    let report = &response.report;
+    assert_eq!(report.status, ReportStatus::Ok, "{:?}", report.error);
+    assert!(reports_the_threshold(report), "{:?}", report.notable);
+    for (path, _) in FILES {
+        assert!(!exists(&world, path), "{path}");
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

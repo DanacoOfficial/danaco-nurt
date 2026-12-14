@@ -6,7 +6,7 @@
 // Responsibility:   The commands prompt and path, which set one variable of the environment.
 // Dependencies:     interp, env
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `prompt` and `path`.
@@ -89,18 +89,21 @@ pub(crate) fn path(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
 mod tests {
     use super::*;
 
+    /// Covers the case: prompt keeps everything after the first blank.
     #[test]
     fn prompt_keeps_everything_after_the_first_blank() {
         assert_eq!(prompt_value(" $P$G "), "$P$G ");
         assert_eq!(prompt_value(""), "");
     }
 
+    /// Covers the case: path accepts the equals form.
     #[test]
     fn path_accepts_the_equals_form() {
         assert_eq!(path_value("=C:\\bin"), Some("C:\\bin"));
         assert_eq!(path_value(" C:\\bin;D:\\tools"), Some("C:\\bin;D:\\tools"));
     }
 
+    /// Covers the case: path without a value has none.
     #[test]
     fn path_without_a_value_has_none() {
         assert_eq!(path_value(""), None);

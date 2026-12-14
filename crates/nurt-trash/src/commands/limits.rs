@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `trash.limits` command: reports the effective expiry limits, or sets them and reports the entries that expire.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `trash.limits` command: reports the effective expiry
@@ -14,7 +14,7 @@
 
 use nurt_contracts::config::{AgeLimit, SettingParseError, SizeLimit, SizeSetting, StepLimit};
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{LimitsOutcome, LimitsRequest, LimitsScope, MutationTx};
+use nurt_contracts::log::{LimitsOutcome, LimitsRequest, LimitsScope, MutationTx};
 use nurt_contracts::record::{Effect, EffectStatus, FieldValue};
 use nurt_contracts::report::Irreversible;
 use nurt_contracts::stage::{
@@ -45,7 +45,7 @@ pub(super) struct LimitsArgs {
     age: Option<AgeLimit>,
     size: Option<SizeLimit>,
     scope: Scope,
-    /// Path on the volume; `None` selects every journal volume.
+    /// Path on the volume; `None` selects every log volume.
     volume: Option<String>,
 }
 
@@ -68,10 +68,12 @@ pub(super) fn parse(args: &BoundArgs) -> Result<LimitsArgs> {
     })
 }
 
+/// Converts the parsed setting into the result, reporting a parse error as an argument error.
 fn setting<T>(params: &Params<'_>, parsed: std::result::Result<T, SettingParseError>) -> Result<T> {
     parsed.map_err(|error| params.invalid(error))
 }
 
+/// Returns the step limit given in the parameters.
 fn steps(params: &Params<'_>) -> Result<Option<StepLimit>> {
     match params.value("steps")? {
         None => Ok(None),
@@ -81,6 +83,7 @@ fn steps(params: &Params<'_>) -> Result<Option<StepLimit>> {
     }
 }
 
+/// Returns the age limit given in the parameters.
 fn age(params: &Params<'_>) -> Result<Option<AgeLimit>> {
     match params.value("age")? {
         None => Ok(None),
@@ -94,6 +97,7 @@ fn age(params: &Params<'_>) -> Result<Option<AgeLimit>> {
     }
 }
 
+/// Returns the size limit given in the parameters.
 fn size(params: &Params<'_>) -> Result<Option<SizeLimit>> {
     match params.value("size")? {
         None => Ok(None),
@@ -112,6 +116,7 @@ fn size(params: &Params<'_>) -> Result<Option<SizeLimit>> {
     }
 }
 
+/// Builds the limits request from the parsed arguments.
 fn request(parsed: &LimitsArgs, ctx: &ExecCtx, preview: bool) -> Result<LimitsRequest> {
     let scope = match parsed.scope {
         Scope::User => LimitsScope::User,
@@ -144,7 +149,7 @@ fn effect(result: &LimitsOutcome) -> Effect {
                 "volume".to_owned(),
                 Value::Path(volume.volume.to_language_string()),
             );
-            let limits = status::journal_limits(&volume.limits, None)
+            let limits = status::log_limits(&volume.limits, None)
                 .into_iter()
                 .filter_map(FieldValue::to_field)
                 .collect();
@@ -209,16 +214,19 @@ fn limits_row(request: &LimitsRequest, result: &LimitsOutcome) -> Record {
 pub(super) struct Limits;
 
 impl StageImpl for Limits {
+    /// Returns the descriptor of the limits stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         Ok(super::static_info(
             parse(args)?.volume.into_iter().collect(),
         ))
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }

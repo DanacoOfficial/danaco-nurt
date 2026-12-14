@@ -6,7 +6,7 @@
 // Responsibility:   Program execution for Danaco Nurt.
 // Dependencies:     api, classify, control, jobs, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Program execution for Danaco Nurt.
@@ -20,7 +20,6 @@
 
 #![deny(missing_docs)]
 #![allow(unsafe_code, reason = "process control calls of the operating system")]
-#![deny(clippy::undocumented_unsafe_blocks)]
 
 pub mod api;
 pub mod elevation;
@@ -52,6 +51,7 @@ pub use classify::{
 };
 pub use control::{ProcessRef, StopEnd, resume_process, stop_process, suspend_process};
 pub use jobs::{Supervision, SupervisorCommand, run_supervisor};
+pub use output::cause_key;
 pub use replace::{Replacement, allow_replacement, take_replacement};
 
 use nurt_contracts::error::Result;
@@ -87,6 +87,7 @@ use nurt_contracts::stage::StageRegistrar;
 /// assert_eq!(registered.len(), nurt_proc::stages().len());
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     stages()
         .into_iter()

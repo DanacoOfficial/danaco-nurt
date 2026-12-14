@@ -6,7 +6,7 @@
 // Responsibility:   Signal subscriptions that post to the event loop.
 // Dependencies:     std, signal-hook (unix), ctrlc (windows), crate::event_loop
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Signal subscriptions.
@@ -77,10 +77,12 @@ mod console {
     static SUBSCRIBERS: OnceLock<Mutex<Vec<Subscriber>>> = OnceLock::new();
     static NEXT: Mutex<u64> = Mutex::new(1);
 
+    /// Returns the list of the signal subscribers.
     pub(super) fn subscribers() -> &'static Mutex<Vec<Subscriber>> {
         SUBSCRIBERS.get_or_init(|| Mutex::new(Vec::new()))
     }
 
+    /// Returns the next subscriber identifier.
     pub(super) fn next_id() -> u64 {
         let mut next = NEXT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let id = *next;

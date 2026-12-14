@@ -6,7 +6,7 @@
 // Responsibility:   Commands of the group `notebook`: cells of Jupyter notebooks in nbformat 4.
 // Dependencies:     nurt_contracts, nurt_notebook, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands of the group `notebook`: cells of Jupyter notebooks in
@@ -16,7 +16,7 @@
 //! the notebook, change the parsed document and replace the content of the
 //! file in one write; cells and members the change does not touch keep their
 //! bytes, so a difference of the file shows only the changed cells. The
-//! journal checks that the file still has the entity tag it had when it was
+//! log checks that the file still has the entity tag it had when it was
 //! read. `notebook.export` writes the notebook to a new file.
 //!
 //! Errors of the notebook library keep their codes, with two refinements: an
@@ -31,7 +31,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use nurt_contracts::error::{Error, ErrorCode, Location, Result};
 use nurt_contracts::fs::{AbsPath, ContentHash, Etag, FileMeta, Follow, Fs};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{Cell, CellType, Change, Effect, EffectStatus};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, ExecCtx, RecordStream, StageImpl, StageOutput, StaticInfo,
@@ -76,7 +76,7 @@ const ALL: &str = "all";
 /// Counter of the `effect` record for the rewritten notebook.
 const FILES_MODIFIED: &str = "files_modified";
 
-/// Notebook read from a file, with the state the journal checks before the
+/// Notebook read from a file, with the state the log checks before the
 /// file is replaced.
 #[derive(Debug, Clone)]
 pub(crate) struct LoadedNotebook {
@@ -131,6 +131,7 @@ pub(crate) fn load(ctx: &ExecCtx, path: &AbsPath) -> Result<LoadedNotebook> {
     })
 }
 
+/// Reads the file up to the size limit.
 fn read_limited(fs: &dyn Fs, path: &AbsPath, limit: u64) -> Result<Vec<u8>> {
     let mut handle = fs.open_read(path)?;
     let size = handle.meta()?.size;
@@ -156,6 +157,7 @@ fn read_limited(fs: &dyn Fs, path: &AbsPath, limit: u64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// Builds the error of a notebook larger than the limit.
 fn limit_error(path: &AbsPath, size: u64, limit: u64) -> Error {
     Error::new(
         ErrorCode::Limit,
@@ -212,6 +214,7 @@ pub(crate) fn notebook_error(error: &NotebookError, path: &AbsPath) -> Error {
     }
 }
 
+/// Returns the innermost error of the notebook error.
 fn innermost(error: &NotebookError) -> &NotebookError {
     match error {
         NotebookError::Change { source, .. } => innermost(source),
@@ -470,6 +473,7 @@ enum TemplateState {
 struct GroupTexts(Vec<Option<String>>);
 
 impl CaptureSource for GroupTexts {
+    /// Returns the text of the capture group at the index.
     fn group(&self, index: usize) -> Option<&str> {
         self.0.get(index)?.as_deref()
     }
@@ -502,6 +506,7 @@ impl RegexPattern {
         })
     }
 
+    /// Locks the state of the template.
     fn state(&self) -> MutexGuard<'_, TemplateState> {
         self.inner
             .template
@@ -542,6 +547,7 @@ impl RegexPattern {
         all
     }
 
+    /// Returns the texts of the capture groups of the match.
     fn group_texts(&self, hit: &Hit<'_>, found: &Match) -> Option<GroupTexts> {
         self.inner.searcher.captures(hit, found).map(|captures| {
             GroupTexts(
@@ -596,11 +602,13 @@ impl RegexPattern {
     }
 }
 
+/// Converts the position to an offset, saturating at the maximum.
 fn offset(position: u64) -> usize {
     usize::try_from(position).unwrap_or(usize::MAX)
 }
 
 impl Pattern for RegexPattern {
+    /// Finds all matches in the text.
     fn find_all(&self, haystack: &str) -> Vec<Span<usize>> {
         let mut found = Vec::new();
         self.inner
@@ -612,6 +620,7 @@ impl Pattern for RegexPattern {
         found
     }
 
+    /// Expands the replacement for the match.
     fn expand(&self, haystack: &str, found: Span<usize>, with: &str) -> String {
         match self.groups_at(haystack, found.start) {
             Some(groups) => self.expand_groups(&groups, with),
@@ -619,6 +628,7 @@ impl Pattern for RegexPattern {
         }
     }
 
+    /// Expands the replacement for all matches.
     fn expand_all(&self, haystack: &str, found: &[Span<usize>], with: &str) -> Vec<String> {
         let groups = self.groups_by_start(haystack);
         found
@@ -630,6 +640,7 @@ impl Pattern for RegexPattern {
             .collect()
     }
 
+    /// Returns the text of the template as it was written.
     fn display(&self) -> String {
         self.inner.written.clone()
     }
@@ -722,10 +733,12 @@ mod tests {
     use super::*;
     use crate::commands::notebook::fixture::abs;
 
+    /// Builds the arguments of the notebook command for the tests.
     fn args(name: &str, value: Value) -> BoundArgs {
         BoundArgs::new("notebook.cells").with(name, ArgValue::Value(value), false)
     }
 
+    /// Covers the case: out of range indexes have their own code.
     #[test]
     fn out_of_range_indexes_have_their_own_code() {
         let path = abs("/data/a.ipynb");
@@ -742,6 +755,7 @@ mod tests {
         assert_eq!(error.details.get("change"), Some(&json!(1)));
     }
 
+    /// Covers the case: syntax errors point into the file.
     #[test]
     fn syntax_errors_point_into_the_file() {
         let path = abs("/data/a.ipynb");
@@ -760,6 +774,7 @@ mod tests {
         assert!(error.fix.is_empty());
     }
 
+    /// Covers the case: duplicate ids suggest normalize.
     #[test]
     fn duplicate_ids_suggest_normalize() {
         let path = abs("/data/a.ipynb");
@@ -768,12 +783,14 @@ mod tests {
         assert!(error.fix[0].starts_with("notebook.normalize "));
     }
 
+    /// Covers the case: paths are quoted as string literals.
     #[test]
     fn paths_are_quoted_as_string_literals() {
         let path = abs("/data/say \"hi\".ipynb");
         assert!(quoted(&path).ends_with("say \\\"hi\\\".ipynb\""));
     }
 
+    /// Covers the case: ranges accept indexes ranges and all.
     #[test]
     fn ranges_accept_indexes_ranges_and_all() {
         assert_eq!(
@@ -788,6 +805,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Type);
     }
 
+    /// Covers the case: identifiers accept one or many.
     #[test]
     fn identifiers_accept_one_or_many() {
         assert_eq!(
@@ -803,6 +821,7 @@ mod tests {
         assert!(ids_param(&args("id", mixed), "id").is_err());
     }
 
+    /// Covers the case: unknown choices list the values.
     #[test]
     fn unknown_choices_list_the_values() {
         let error = cell_type_param(
@@ -818,6 +837,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: regular expressions find and expand groups.
     #[test]
     fn regular_expressions_find_and_expand_groups() {
         let regex = RegexPattern::new(&Regex::new(r"read_(\w+)", "").unwrap(), false).unwrap();
@@ -832,6 +852,7 @@ mod tests {
         assert_eq!(regex.display(), "/read_(\\w+)/");
     }
 
+    /// Covers the case: the groups of all matches are evaluated in one pass.
     #[test]
     fn the_groups_of_all_matches_are_evaluated_in_one_pass() {
         let regex = RegexPattern::new(&Regex::new(r"read_(\w+)", "").unwrap(), false).unwrap();
@@ -846,6 +867,7 @@ mod tests {
         assert_eq!(all, one_by_one);
     }
 
+    /// Covers the case: many matches expand without a search per match.
     #[test]
     fn many_matches_expand_without_a_search_per_match() {
         let regex = RegexPattern::new(&Regex::new(r"(\d)x", "").unwrap(), false).unwrap();
@@ -856,6 +878,7 @@ mod tests {
         assert!(expanded.iter().all(|text| text == "[1]"));
     }
 
+    /// Covers the case: invalid templates are reported.
     #[test]
     fn invalid_templates_are_reported() {
         let regex = RegexPattern::new(&Regex::new(r"(a)", "").unwrap(), false).unwrap();
@@ -865,6 +888,7 @@ mod tests {
         assert_eq!(error.found.as_deref(), Some("$2"));
     }
 
+    /// Covers the case: invalid regular expressions fail with regex.
     #[test]
     fn invalid_regular_expressions_fail_with_regex() {
         let error = RegexPattern::new(&Regex::new("a(b", "").unwrap(), false).unwrap_err();

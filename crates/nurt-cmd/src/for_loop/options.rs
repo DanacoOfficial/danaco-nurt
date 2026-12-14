@@ -6,7 +6,7 @@
 // Responsibility:   Options of the cmd.exe command for /f and the split of its lines into tokens.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Options of the cmd.exe command `for /f` and the split of its lines into tokens.
@@ -62,12 +62,14 @@ pub(crate) struct ForFError {
 impl ForFError {
     /// Returns the message that cmd.exe prints, without a line terminator:
     /// the option string in quotation marks and `was unexpected at this time.`
+    /// The example shows the use of `message`.
     pub(crate) fn message(&self) -> String {
         format!("\"{}\" was unexpected at this time.", self.options)
     }
 }
 
 impl std::fmt::Display for ForFError {
+    /// Writes the description of the error.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.message())
     }
@@ -93,6 +95,7 @@ pub(crate) struct ForFOptions {
 }
 
 impl Default for ForFOptions {
+    /// Creates the default options of a for loop.
     fn default() -> Self {
         Self {
             eol: Some(';'),
@@ -387,6 +390,7 @@ mod tests {
         case: Vec<Case>,
     }
 
+    /// Covers the case: table cases match.
     #[test]
     fn table_cases_match() {
         let path = concat!(
@@ -422,6 +426,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: default options are those of cmd.
     #[test]
     fn default_options_are_those_of_cmd() {
         let opts = ForFOptions::parse("").unwrap();
@@ -435,6 +440,7 @@ mod tests {
         assert_eq!(opts.variable_count(), 1);
     }
 
+    /// Covers the case: full option string is parsed.
     #[test]
     fn full_option_string_is_parsed() {
         let opts = ForFOptions::parse("eol=; skip=2 delims=,; tokens=1,3-5* usebackq").unwrap();
@@ -447,6 +453,7 @@ mod tests {
         assert_eq!(opts.variable_count(), 5);
     }
 
+    /// Covers the case: keywords may be repeated and the last one wins.
     #[test]
     fn keywords_may_be_repeated_and_the_last_one_wins() {
         let opts = ForFOptions::parse("skip=1 skip=3 tokens=1 tokens=2,4").unwrap();
@@ -454,6 +461,7 @@ mod tests {
         assert_eq!(opts.tokens, vec![2, 4]);
     }
 
+    /// Covers the case: delims with spaces run to the end.
     #[test]
     fn delims_with_spaces_run_to_the_end() {
         let opts = ForFOptions::parse("tokens=1 delims=, ").unwrap();
@@ -466,6 +474,7 @@ mod tests {
         assert!(opts.delims.is_empty());
     }
 
+    /// Covers the case: highest token and variable limits.
     #[test]
     fn highest_token_and_variable_limits() {
         let opts = ForFOptions::parse("tokens=1-31*").unwrap();
@@ -474,6 +483,7 @@ mod tests {
         assert!(ForFOptions::parse("tokens=1-32").is_err());
     }
 
+    /// Covers the case: variable names follow the first character.
     #[test]
     fn variable_names_follow_the_first_character() {
         let opts = ForFOptions::parse("tokens=1,2,3").unwrap();
@@ -488,6 +498,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: error message names the whole option string.
     #[test]
     fn error_message_names_the_whole_option_string() {
         let err = ForFOptions::parse("tokens=1 bogus").unwrap_err();
@@ -498,6 +509,7 @@ mod tests {
         assert_eq!(err.to_string(), err.message());
     }
 
+    /// Covers the case: crlf is not removed by the tokenizer.
     #[test]
     fn crlf_is_not_removed_by_the_tokenizer() {
         let opts = ForFOptions::parse("delims=,").unwrap();
@@ -506,6 +518,7 @@ mod tests {
         assert_eq!(tokenize_line("a,b\r", &opts), Some(vec!["b\r".to_string()]));
     }
 
+    /// Covers the case: eol off keeps comment lines.
     #[test]
     fn eol_off_keeps_comment_lines() {
         let opts = ForFOptions::parse("eol=").unwrap();

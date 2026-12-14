@@ -6,7 +6,7 @@
 // Responsibility:   Output of `cargo` and `rustc`: `error[E0308]: message` or `warning: message`, followed by the line `--> file:line:col`.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Output of `cargo` and `rustc`: `error[E0308]: message` or
@@ -24,6 +24,7 @@ struct Patterns {
     location: Regex,
     finished: Regex,
     step: Regex,
+    lint: Regex,
 }
 
 /// The patterns; `None` when one does not compile, which the tests rule out.
@@ -36,6 +37,10 @@ fn patterns() -> Option<&'static Patterns> {
                 location: Regex::new(r"^\s*--> (.+?):(\d+):(\d+)\s*$").ok()?,
                 finished: Regex::new(r"^\s+Finished `?\w+`? ").ok()?,
                 step: Regex::new(r"^\s+(?:Compiling|Checking) \S+ v\d").ok()?,
+                lint: Regex::new(
+                    r"^\s*= help: for further information visit \S+/rust-clippy/\S*#(\w+)",
+                )
+                .ok()?,
             })
         })
         .as_ref()
@@ -49,15 +54,21 @@ struct Pending {
     message: String,
 }
 
+/// Place named by a `-->` line.
+type Place = (String, Option<u64>, Option<u64>);
+
 /// What the recogniser remembers between lines.
 ///
 /// A line `error: message` or `warning: message` is also printed by many
 /// other tools, so one without a location counts only when the output
 /// shows another mark of `cargo`: an error code, a `-->` line, a step line
-/// or one of the closing lines.
+/// or one of the closing lines. An error with its place waits in `held`
+/// until the next finding or the end, because a `clippy` lint names itself
+/// in a `= help:` line after the place.
 #[derive(Debug, Default)]
 pub(super) struct State {
     pending: Option<Pending>,
+    held: Option<(Pending, Place)>,
     loose: Vec<Pending>,
     evidence: bool,
 }
@@ -70,19 +81,26 @@ pub(super) fn observe(state: &mut State, tally: &mut Tally, line: &str) -> bool 
     if let Some(found) = patterns.location.captures(line) {
         state.evidence = true;
         if let Some(pending) = state.pending.take() {
-            settle(
-                tally,
-                pending,
-                Some((
-                    found[1].to_owned(),
-                    found[2].parse().ok(),
-                    found[3].parse().ok(),
-                )),
+            release(state, tally);
+            let place = (
+                found[1].to_owned(),
+                found[2].parse().ok(),
+                found[3].parse().ok(),
             );
+            state.held = Some((pending, place));
+        }
+        return true;
+    }
+    if let Some(found) = patterns.lint.captures(line) {
+        if let Some((pending, _)) = state.held.as_mut() {
+            pending
+                .code
+                .get_or_insert_with(|| format!("clippy::{}", &found[1]));
         }
         return true;
     }
     if let Some(found) = patterns.head.captures(line) {
+        release(state, tally);
         flush(state);
         let message = found[3].to_owned();
         state.evidence |= found.get(2).is_some() || is_summary(&message);
@@ -109,6 +127,7 @@ pub(super) fn observe(state: &mut State, tally: &mut Tally, line: &str) -> bool 
 
 /// Settles the errors and warnings that no `-->` line followed.
 pub(super) fn finish(state: &mut State, tally: &mut Tally) {
+    release(state, tally);
     flush(state);
     for pending in std::mem::take(&mut state.loose) {
         if state.evidence {
@@ -117,13 +136,22 @@ pub(super) fn finish(state: &mut State, tally: &mut Tally) {
     }
 }
 
+/// Settles the error that waits with its place.
+fn release(state: &mut State, tally: &mut Tally) {
+    if let Some((pending, place)) = state.held.take() {
+        settle(tally, pending, Some(place));
+    }
+}
+
+/// Keeps the error that no `-->` line followed until the end.
 fn flush(state: &mut State) {
     if let Some(pending) = state.pending.take() {
         state.loose.push(pending);
     }
 }
 
-fn settle(tally: &mut Tally, pending: Pending, place: Option<(String, Option<u64>, Option<u64>)>) {
+/// Counts the finding as an error or a warning, with its place when known.
+fn settle(tally: &mut Tally, pending: Pending, place: Option<Place>) {
     if !pending.error {
         tally.warning();
         return;
@@ -148,6 +176,7 @@ fn is_summary(message: &str) -> bool {
     message.starts_with("could not compile")
         || message.starts_with("aborting due to")
         || message.starts_with("test failed")
+        || message.starts_with("test run failed")
         || message.starts_with("process didn't exit successfully")
         || message.starts_with("build failed")
         || message.starts_with("some errors have")
@@ -159,6 +188,7 @@ fn is_summary(message: &str) -> bool {
 mod tests {
     use super::super::tests::collect;
 
+    /// Covers the case: reads errors with locations and counts warnings.
     #[test]
     fn reads_errors_with_locations_and_counts_warnings() {
         let found = collect(
@@ -175,6 +205,21 @@ mod tests {
         assert_eq!(found.first[1].file.as_deref(), Some("src/lib.rs"));
     }
 
+    /// The `= help:` line of `clippy` gives the lint as the code of the error.
+    #[test]
+    fn names_the_lint_of_a_clippy_error() {
+        let found = collect(
+            "error: this `return` statement is unnecessary\n --> src/lib.rs:9:5\n  |\n9 |     return 1;\n  |\n  = help: for further information visit https://rust-lang.github.io/rust-clippy/master/index.html#needless_return\n  = note: `-D clippy::needless-return` implied by `-D warnings`\nerror: could not compile `fx` (lib) due to 1 previous error\n",
+        );
+        assert_eq!((found.tool.as_str(), found.errors), ("cargo", 1));
+        assert_eq!(
+            found.first[0].code.as_deref(),
+            Some("clippy::needless_return")
+        );
+        assert_eq!(found.first[0].line, Some(9));
+    }
+
+    /// Covers the case: an error without a location is counted and listed.
     #[test]
     fn an_error_without_a_location_is_counted_and_listed() {
         let found = collect("error: linker `cc` not found\nerror: could not compile `fx`\n");
@@ -182,6 +227,7 @@ mod tests {
         assert_eq!(found.first[0].file, None);
     }
 
+    /// Covers the case: a run without findings is still recognised.
     #[test]
     fn a_run_without_findings_is_still_recognised() {
         let found = collect(

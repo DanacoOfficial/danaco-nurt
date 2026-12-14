@@ -7,7 +7,7 @@
 # Responsibility:   Scenario: the installer script of rustup answers --help under the interpreter.
 # Dependencies:     common.sh, curl or wget (when the script is not given)
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-04
+# Version:          0.1.10, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #

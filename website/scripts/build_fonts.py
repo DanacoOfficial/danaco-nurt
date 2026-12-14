@@ -7,7 +7,7 @@
 # Responsibility:   Writes the subset web fonts of the site, cut down to the characters the site needs, into the assets directory.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Write the subset web fonts of the site into the assets directory.
 
@@ -52,11 +52,13 @@ FONTS = {
 
 
 def unicodes():
+    """Yields the code points of all ranges."""
     for first, last in RANGES.values():
         yield from range(first, last + 1)
 
 
 def cut(source: Path, target: Path) -> int:
+    """Cuts the subset of the font and writes it to the target."""
     options = subset.Options()
     options.flavor = "woff2"
     options.layout_features = ["kern", "liga", "calt", "ccmp", "locl", "mark", "mkmk", "tnum", "zero", "ss01", "case"]
@@ -72,6 +74,7 @@ def cut(source: Path, target: Path) -> int:
 
 
 def main(argv) -> int:
+    """Builds the fonts from the files of the command line."""
     if len(argv) != 3:
         print(__doc__)
         return 2

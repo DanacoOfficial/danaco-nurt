@@ -6,7 +6,7 @@
 // Responsibility:   Tests of a command of the bash table whose flag has no equivalent: it runs as the program, without a shell, when the program exists.
 // Dependencies:     nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

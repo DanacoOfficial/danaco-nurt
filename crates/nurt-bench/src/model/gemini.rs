@@ -6,7 +6,7 @@
 // Responsibility:   Adapter of the Google Gemini API (`generateContent`).
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Adapter of the Google Gemini API (`generateContent`).
@@ -28,6 +28,7 @@ pub(crate) struct GeminiClient {
 }
 
 impl GeminiClient {
+    /// Creates the client of the Gemini service from the configuration.
     pub(crate) fn new(
         config: ModelConfig,
         base: String,
@@ -43,6 +44,7 @@ impl GeminiClient {
         }
     }
 
+    /// Returns the headers of the requests to the service.
     fn headers(&self) -> Vec<(&'static str, String)> {
         self.key
             .iter()
@@ -51,6 +53,7 @@ impl GeminiClient {
     }
 }
 
+/// Encodes the part of a message for the Gemini service.
 fn encode_part(part: &Part, tool_name: &str) -> Value {
     match part {
         Part::Text { text } => json!({"text": text}),
@@ -158,6 +161,7 @@ pub(crate) fn decode(
 }
 
 impl ModelClient for GeminiClient {
+    /// Sends the request to the Gemini service and returns the response.
     fn complete(&mut self, request: &ChatRequest<'_>) -> Result<ChatResponse> {
         let url = format!(
             "{}/v1beta/models/{}:generateContent",
@@ -169,6 +173,7 @@ impl ModelClient for GeminiClient {
         decode(&body, &mut self.calls).map_err(|message| self.http.error(message, false))
     }
 
+    /// Asks the Gemini service for the token count of the text.
     fn count_tokens(&mut self, text: &str) -> Result<Option<u64>> {
         let url = format!(
             "{}/v1beta/models/{}:countTokens",
@@ -179,6 +184,7 @@ impl ModelClient for GeminiClient {
         Ok(response.get("totalTokens").and_then(Value::as_u64))
     }
 
+    /// Sets the time left for the requests.
     fn set_time_limit(&mut self, remaining: std::time::Duration) {
         self.http.set_time_limit(Some(remaining));
     }
@@ -191,6 +197,7 @@ mod tests {
     use super::super::{Message, ToolSpec};
     use super::*;
 
+    /// Covers the case: talks to the generate content api.
     #[test]
     fn talks_to_the_generate_content_api() {
         let reply = json!({
@@ -266,6 +273,7 @@ mod tests {
         assert_eq!(log[1].path, "/v1beta/models/m-1:countTokens");
     }
 
+    /// Covers the case: thinking tokens count as output.
     #[test]
     fn thinking_tokens_count_as_output() {
         let mut calls = 0;
@@ -287,6 +295,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: maps finish reasons.
     #[test]
     fn maps_finish_reasons() {
         let mut calls = 0;

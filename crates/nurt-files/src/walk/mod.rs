@@ -6,7 +6,7 @@
 // Responsibility:   Parallel directory walker over the read-only file system interface.
 // Dependencies:     filter, globset, ignore, nurt_contracts, nurt_testkit, service
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parallel directory walker over the read-only file system interface.
@@ -141,6 +141,7 @@ pub struct WalkOptions {
 }
 
 impl Default for WalkOptions {
+    /// Creates the default options of the walk.
     fn default() -> Self {
         let threads = std::thread::available_parallelism()
             .map_or(1, std::num::NonZero::get)
@@ -223,6 +224,7 @@ impl Entry {
     /// assert_eq!(entry.relative_string(), "src/lib.rs");
     /// # Ok::<(), nurt_contracts::fs::FsError>(())
     /// ```
+    /// The example shows the use of `relative_string`.
     #[must_use]
     pub fn relative_string(&self) -> String {
         let mut text = String::new();
@@ -310,6 +312,7 @@ impl Walker {
     /// let error = Walker::new(options).unwrap_err();
     /// assert_eq!(error.code(), ErrorCode::InvalidValue);
     /// ```
+    /// The example shows the use of `new`.
     pub fn new(options: WalkOptions) -> Result<Self> {
         let globs = filter::compile_globs(&options.globs, options.case_sensitive)?;
         let exclude = filter::compile_exclude(&options.exclude, options.case_sensitive)?;
@@ -372,6 +375,7 @@ impl Walker {
     ///     Ok(found)
     /// }
     /// ```
+    /// The example shows the use of `run`.
     pub fn run<F>(
         &self,
         fs: &dyn Fs,

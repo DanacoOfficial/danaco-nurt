@@ -311,7 +311,7 @@ public sealed class ProcessBackendTests
         JsonElement selector = TestSupport.Json("""{"group": "documents"}""");
 
         Assert.AreEqual("description core pl", await client.DescribeAsync("core", null, "pl"));
-        Assert.AreEqual("help journal", await client.HelpAsync("journal"));
+        Assert.AreEqual("help log", await client.HelpAsync("log"));
         Assert.AreEqual("help index", await client.HelpAsync());
         Assert.AreEqual("report", (await client.SchemaAsync("report")).GetProperty("title").GetString());
         Assert.AreEqual("documents", (await client.CatalogAsync(selector)).GetProperty("what").GetProperty("group").GetString());

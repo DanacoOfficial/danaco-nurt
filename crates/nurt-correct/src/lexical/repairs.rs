@@ -6,7 +6,7 @@
 // Responsibility:   Repair policy of the tolerant parser for the rules `L08` to `L15`.
 // Dependencies:     nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repair policy of the tolerant parser for the rules `L08` to `L15`.
@@ -105,6 +105,7 @@ impl<'a> LexicalRepairs<'a> {
 }
 
 impl RepairPolicy for LexicalRepairs<'_> {
+    /// Proposes the repairs of the failure.
     fn propose(&self, failure: &Failure, tokens: &[Token], text: &str) -> Vec<Repair> {
         let site = Site {
             failure,
@@ -219,6 +220,7 @@ impl LexicalRepairs<'_> {
                 || (self.is_habit)(site.slice(first)))
     }
 
+    /// Reports whether the token at the index is in command position.
     fn command_at(&self, site: &Site<'_>, index: usize) -> bool {
         let Some(first) = site.tokens.get(index) else {
             return false;
@@ -239,10 +241,12 @@ struct Site<'a> {
 }
 
 impl Site<'_> {
+    /// Returns the text of the token.
     fn slice(&self, token: &Token) -> &str {
         self.text.get(token.range.clone()).unwrap_or_default()
     }
 
+    /// Returns the token before the failure.
     fn previous(&self) -> Option<&Token> {
         self.failure
             .index
@@ -540,6 +544,7 @@ fn delimiters(line: &str) -> (usize, String) {
     (1 + hashes + QUOTE.len_utf8(), closing)
 }
 
+/// Returns the closing character of the opening token.
 fn closer(open: &TokenKind) -> Option<char> {
     match open {
         TokenKind::LParen => Some(')'),
@@ -578,6 +583,7 @@ fn ends_operand(kind: &TokenKind) -> bool {
             | TokenKind::Null
             | TokenKind::Text
             | TokenKind::RawText
+            | TokenKind::BytesText
             | TokenKind::Regex
             | TokenKind::Int
             | TokenKind::Number
@@ -599,6 +605,7 @@ fn starts_operand(kind: &TokenKind) -> bool {
             | TokenKind::Null
             | TokenKind::Text
             | TokenKind::RawText
+            | TokenKind::BytesText
             | TokenKind::Regex
             | TokenKind::Int
             | TokenKind::Number
@@ -623,25 +630,31 @@ mod tests {
     struct Commands;
 
     impl CatalogView for Commands {
+        /// Reports whether the name is a command of the test table.
         fn is_command(&self, name: &str) -> bool {
             COMMANDS.contains(&name)
         }
+        /// Returns the names of the commands of the test table.
         fn command_names(&self) -> &[&str] {
             &COMMANDS
         }
+        /// Reports whether the command mutates.
         fn is_mutating(&self, name: &str) -> bool {
             matches!(name, "run" | "replace" | "remove")
         }
+        /// Reports that no command takes another argument.
         fn can_take_argument(&self, _: &str, _: usize, _: ArgumentShape) -> bool {
             false
         }
     }
 
+    /// Repairs the text under the variant for the tests.
     fn repair(variant: Variant, text: &str) -> Option<Repaired> {
         let policy = LexicalRepairs::new(variant, &Commands, &|word| word == "grep");
         parse_tolerant(text, variant, &ParseOptions::default(), &policy).ok()
     }
 
+    /// Returns the identifiers of the rules of the repairs.
     fn rules(repaired: &Repaired) -> Vec<&'static str> {
         repaired
             .repairs
@@ -650,6 +663,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: closes brackets open at the end of the program.
     #[test]
     fn closes_brackets_open_at_the_end_of_the_program() {
         let repaired = repair(Variant::A, "verify (run [\"go\", \"build\"] cwd: \"/a\"");
@@ -663,6 +677,7 @@ mod tests {
         assert_eq!(nested.source, "verify (run [\"go\", \"build\"])");
     }
 
+    /// Covers the case: closes a windows path whose last separator escapes the quote.
     #[test]
     fn closes_a_windows_path_whose_last_separator_escapes_the_quote() {
         let written = r#"find "C:\\proj\\src\" glob: "*.go""#;
@@ -673,6 +688,7 @@ mod tests {
         assert!(escaped.repairs.is_empty());
     }
 
+    /// Covers the case: closes a call before a pipe in call notation.
     #[test]
     fn closes_a_call_before_a_pipe_in_call_notation() {
         let repaired = repair(Variant::B, "find(\"/a\" |> count()").expect("repaired");
@@ -680,6 +696,7 @@ mod tests {
         assert_eq!(rules(&repaired), ["L11"]);
     }
 
+    /// Covers the case: removes an extra closing bracket at the end.
     #[test]
     fn removes_an_extra_closing_bracket_at_the_end() {
         let repaired = repair(Variant::B, "find(\"/a\") |> count())").expect("repaired");
@@ -687,6 +704,7 @@ mod tests {
         assert_eq!(rules(&repaired), ["L12"]);
     }
 
+    /// Covers the case: removes commas between arguments in word notation.
     #[test]
     fn removes_commas_between_arguments_in_word_notation() {
         let repaired = repair(Variant::A, "find \"/a\", glob: \"*.go\"").expect("repaired");
@@ -694,6 +712,7 @@ mod tests {
         assert_eq!(rules(&repaired), ["L15"]);
     }
 
+    /// Covers the case: inserts a comma between call arguments.
     #[test]
     fn inserts_a_comma_between_call_arguments() {
         let repaired = repair(Variant::B, "find(\"/a\" glob: \"*.go\")").expect("repaired");
@@ -701,6 +720,7 @@ mod tests {
         assert_eq!(rules(&repaired), ["L15"]);
     }
 
+    /// Covers the case: closes a text at the end of its line.
     #[test]
     fn closes_a_text_at_the_end_of_its_line() {
         let repaired = repair(Variant::A, "replace \"x\" \"newName(").expect("repaired");
@@ -710,11 +730,13 @@ mod tests {
         assert_eq!(raw.source, "replace \"x\" r#\"a\"b\"#");
     }
 
+    /// Covers the case: keeps a text open when a pipe follows on its line.
     #[test]
     fn keeps_a_text_open_when_a_pipe_follows_on_its_line() {
         assert!(repair(Variant::A, "find \"/a |> count").is_none());
     }
 
+    /// Covers the case: removes an extra quote after a text.
     #[test]
     fn removes_an_extra_quote_after_a_text() {
         let repaired = repair(Variant::A, "find \"/a\" glob: \"*.go\"\"").expect("repaired");
@@ -722,6 +744,7 @@ mod tests {
         assert_eq!(rules(&repaired), ["L09"]);
     }
 
+    /// Covers the case: inserts a pipe before a command in call notation.
     #[test]
     fn inserts_a_pipe_before_a_command_in_call_notation() {
         let repaired = repair(Variant::B, "find(\"/a\") search(/x/)").expect("repaired");
@@ -729,6 +752,7 @@ mod tests {
         assert_eq!(rules(&repaired), ["L14"]);
     }
 
+    /// Covers the case: proposes nothing for a valid program or foreign words.
     #[test]
     fn proposes_nothing_for_a_valid_program_or_foreign_words() {
         let repaired = repair(Variant::A, "find \"/a\" |> count").expect("parsed");
@@ -736,6 +760,7 @@ mod tests {
         assert!(repair(Variant::A, "find \"/a\" ; count").is_none());
     }
 
+    /// Covers the case: computes delimiters of unterminated texts.
     #[test]
     fn computes_delimiters_of_unterminated_texts() {
         assert_eq!(delimiters("\"abc"), (1, "\"".to_owned()));

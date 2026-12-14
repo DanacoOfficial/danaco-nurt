@@ -6,7 +6,7 @@
 // Responsibility:   Phase 1 of cmd.exe: percent expansion of a line.
 // Dependencies:     env, limits, modifiers, paths, percent, substring
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Phase 1 of `cmd.exe`: percent expansion of a line.
@@ -138,6 +138,7 @@ pub enum ExpansionError {
 }
 
 impl fmt::Display for ExpansionError {
+    /// Writes the description of the error.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::LineTooLong => formatter.write_str(LINE_TOO_LONG),

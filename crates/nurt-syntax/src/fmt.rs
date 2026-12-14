@@ -6,7 +6,7 @@
 // Responsibility:   Formatting of program text into its canonical form (`nurt fmt`).
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Formatting of program text into its canonical form (`nurt fmt`).
@@ -69,6 +69,7 @@ const BYTE_ORDER_MARK: char = '\u{FEFF}';
 /// );
 /// # Ok::<(), nurt_syntax::error::SyntaxError>(())
 /// ```
+/// The example shows the use of `format`.
 pub fn format(text: &str, variant: Variant) -> Result<String, SyntaxError> {
     convert(text, variant, variant, None)
 }
@@ -100,6 +101,7 @@ pub fn format(text: &str, variant: Variant) -> Result<String, SyntaxError> {
 /// );
 /// # Ok::<(), nurt_syntax::error::SyntaxError>(())
 /// ```
+/// The example shows the use of `convert`.
 pub fn convert(
     text: &str,
     from: Variant,
@@ -151,6 +153,7 @@ struct Comment {
     text: String,
 }
 
+/// Collects the comments of the document.
 fn comments(document: &AstDocument) -> Result<Vec<Comment>, SyntaxError> {
     let Some(traces) = document.meta.as_ref().and_then(|meta| meta.get("comments")) else {
         return Ok(Vec::new());
@@ -197,6 +200,7 @@ fn construct_extent(statement: &Statement) -> Option<(u32, u32)> {
     span.map(|span| (span.line, span.end_line))
 }
 
+/// Collects the elements of the document with their positions.
 fn elements(document: &AstDocument) -> (Vec<Element>, Vec<Option<(u32, u32)>>) {
     let mut elements = Vec::new();
     let mut extents = Vec::with_capacity(document.program.statements.len());
@@ -248,6 +252,7 @@ enum Anchor {
     Trailing,
 }
 
+/// Finds the element to which the comment is attached.
 fn anchor(
     comment: &Comment,
     own_line: bool,
@@ -290,6 +295,7 @@ fn is_own_line(lines: &[&str], comment: &Comment) -> bool {
         .is_none_or(|line| line.chars().take(before).all(char::is_whitespace))
 }
 
+/// Returns the text of the comment line.
 fn comment_line(comment: &Comment) -> String {
     format!("#{}", comment.text.trim_end_matches('\r'))
 }
@@ -326,6 +332,7 @@ fn resolve(anchor: Anchor, statements: &[Vec<Segment>], taken: &mut Vec<(usize, 
     }
 }
 
+/// Assembles the formatted text from the statements and the comments.
 fn assemble(
     source: &str,
     document: &AstDocument,
@@ -379,6 +386,7 @@ fn assemble(
     out
 }
 
+/// Appends the lines to the output.
 fn push_lines(out: &mut String, lines: Option<&Vec<String>>) {
     for line in lines.into_iter().flatten() {
         out.push_str(line);

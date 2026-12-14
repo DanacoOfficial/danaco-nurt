@@ -6,7 +6,7 @@
 // Responsibility:   Test server of the SSH transport.
 // Dependencies:     russh
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test server of the SSH transport.
@@ -148,6 +148,7 @@ impl SshServer {
 }
 
 impl Drop for SshServer {
+    /// Stops the server when it is dropped.
     fn drop(&mut self) {
         if let Some(stop) = self.stop.take() {
             stop.send(()).ok();
@@ -163,6 +164,7 @@ fn key(seed: u8) -> PrivateKey {
     PrivateKey::from(Ed25519Keypair::from_seed(&[seed; 32]))
 }
 
+/// Creates the error of a key that cannot be used.
 fn key_error(path: &Path, error: impl std::fmt::Display) -> DifftestError {
     DifftestError::Io {
         action: "encode a key for",
@@ -206,6 +208,7 @@ fn restrict_to_owner(path: &Path) -> Result<()> {
         .map_err(io_error("set permissions of", path))
 }
 
+/// Does nothing because the platform has no owner-only permissions.
 #[cfg(not(unix))]
 fn restrict_to_owner(_path: &Path) -> Result<()> {
     Ok(())
@@ -220,6 +223,7 @@ struct Settings {
     client: PublicKey,
 }
 
+/// Serves the connections until stopped.
 async fn serve(
     listener: TcpListener,
     config: Arc<server::Config>,
@@ -262,6 +266,7 @@ struct Connection {
 impl server::Handler for Connection {
     type Error = russh::Error;
 
+    /// Authenticates the public key.
     async fn auth_publickey(
         &mut self,
         _user: &str,
@@ -274,6 +279,7 @@ impl server::Handler for Connection {
         }
     }
 
+    /// Accepts the opening of a session channel.
     async fn channel_open_session(
         &mut self,
         channel: Channel<Msg>,
@@ -285,6 +291,7 @@ impl server::Handler for Connection {
         Ok(())
     }
 
+    /// Handles an environment request.
     async fn env_request(
         &mut self,
         channel: ChannelId,
@@ -298,6 +305,7 @@ impl server::Handler for Connection {
         Ok(())
     }
 
+    /// Handles an execution request.
     async fn exec_request(
         &mut self,
         channel: ChannelId,
@@ -463,6 +471,7 @@ fn shell_quote(text: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: parses quoted and plain requests below the root.
     #[test]
     fn parses_quoted_and_plain_requests_below_the_root() {
         let root = Path::new("/case");
@@ -476,6 +485,7 @@ mod tests {
         assert_eq!(quoted.repository, Path::new("/case/b/it's.git"));
     }
 
+    /// Covers the case: rejects other programs and paths outside the root.
     #[test]
     fn rejects_other_programs_and_paths_outside_the_root() {
         let root = Path::new("/case");
@@ -491,6 +501,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: local command quotes the root.
     #[test]
     fn local_command_quotes_the_root() {
         let command = local_ssh_command(Path::new("/tmp/it's"));
@@ -498,12 +509,14 @@ mod tests {
         assert!(command.ends_with("; nurt_ssh"));
     }
 
+    /// Covers the case: keys are deterministic.
     #[test]
     fn keys_are_deterministic() {
         assert_eq!(key(HOST_SEED).public_key(), key(HOST_SEED).public_key());
         assert_ne!(key(HOST_SEED).public_key(), key(CLIENT_SEED).public_key());
     }
 
+    /// Covers the case: client files hold the identity and the host key.
     #[test]
     fn client_files_hold_the_identity_and_the_host_key() {
         let dir = tempfile::tempdir().unwrap();

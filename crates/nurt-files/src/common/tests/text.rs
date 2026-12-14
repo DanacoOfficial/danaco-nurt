@@ -6,17 +6,17 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (text).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::sync::Arc;
 
 use nurt_contracts::config::Config;
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::stage::Limits;
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_text::codec::Codec;
 
 use super::*;
@@ -30,7 +30,7 @@ fn utf16le(text: &str) -> Vec<u8> {
 }
 
 fn rewrite(test: &TestContext, file: &TextFile, new_text: &str) -> Result<Applied> {
-    let mut tx = test.journal().begin(begin_request("replace"));
+    let mut tx = test.log().begin(begin_request("replace"));
     let declared = tx.preserve(&[file.target()])?;
     let applied = write_text_preserving(tx.as_mut(), declared[0].index, new_text, file)?;
     tx.commit()?;
@@ -167,10 +167,10 @@ fn unrepresentable_text_is_not_written() {
     assert_eq!(error.fix.len(), 1);
     assert_eq!(test.fs().read_file(&path).unwrap(), CP1250_CRLF);
     let applied = test
-        .journal()
+        .log()
         .calls()
         .into_iter()
-        .filter(|call| matches!(call, JournalCall::Apply { .. }))
+        .filter(|call| matches!(call, LogCall::Apply { .. }))
         .count();
     assert_eq!(applied, 0);
 }

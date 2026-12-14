@@ -6,7 +6,7 @@
 // Responsibility:   Static files of the server: resolution of a request path inside a root directory, content type, entity tag and conditional answers.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Static files of the server: resolution of a request path inside a root
@@ -41,6 +41,7 @@ fn relative_path(path: &str) -> Option<PathBuf> {
     Some(relative)
 }
 
+/// Returns the size and the entity tag of the file.
 fn entity_tag(file: &File) -> Option<(u64, String)> {
     let metadata = file.metadata().ok()?;
     let seconds = metadata
@@ -52,6 +53,7 @@ fn entity_tag(file: &File) -> Option<(u64, String)> {
     Some((length, format!("W/\"{length:x}-{seconds:x}\"")))
 }
 
+/// Returns whether the header matches the entity tag.
 fn matches_tag(header: &str, tag: &str) -> bool {
     header
         .split(',')
@@ -112,6 +114,7 @@ pub(crate) fn serve_file(root: &Path, index: &str, request: &Request) -> Option<
 mod tests {
     use super::*;
 
+    /// Builds the request for the tests.
     fn request(method: &str, target: &str, headers: &[(&str, &str)]) -> Request {
         let path = target.split('?').next().unwrap().to_owned();
         Request {
@@ -128,6 +131,7 @@ mod tests {
         }
     }
 
+    /// Creates the temporary site for the tests.
     fn site() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("site");
@@ -140,6 +144,7 @@ mod tests {
         dir
     }
 
+    /// Serves the request of the method and the target from the site.
     fn serve(dir: &tempfile::TempDir, method: &str, target: &str) -> Option<Response> {
         serve_file(
             &dir.path().join("site"),
@@ -148,6 +153,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: a file is served with its type and tag.
     #[test]
     fn a_file_is_served_with_its_type_and_tag() {
         let dir = site();
@@ -168,6 +174,7 @@ mod tests {
         assert!(header("ETag").unwrap().starts_with("W/\""));
     }
 
+    /// Covers the case: a directory is answered with its index or a redirect.
     #[test]
     fn a_directory_is_answered_with_its_index_or_a_redirect() {
         let dir = site();
@@ -184,6 +191,7 @@ mod tests {
         assert!(serve(&dir, "GET", "/empty/").is_none());
     }
 
+    /// Covers the case: paths that leave the root or name hidden files are not served.
     #[test]
     fn paths_that_leave_the_root_or_name_hidden_files_are_not_served() {
         let dir = site();
@@ -200,6 +208,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: only get and head serve files.
     #[test]
     fn only_get_and_head_serve_files() {
         let dir = site();
@@ -207,6 +216,7 @@ mod tests {
         assert!(serve(&dir, "HEAD", "/docs/a.txt").is_some());
     }
 
+    /// Covers the case: a link that leaves the root is not served.
     #[cfg(unix)]
     #[test]
     fn a_link_that_leaves_the_root_is_not_served() {
@@ -219,6 +229,7 @@ mod tests {
         assert!(serve(&dir, "GET", "/link.txt").is_none());
     }
 
+    /// Covers the case: a matching tag gives not modified.
     #[test]
     fn a_matching_tag_gives_not_modified() {
         let dir = site();

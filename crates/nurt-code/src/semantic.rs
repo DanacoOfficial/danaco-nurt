@@ -6,7 +6,7 @@
 // Responsibility:   Interface to semantic analysis provided by language servers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface to semantic analysis provided by language servers.
@@ -55,6 +55,7 @@ impl SemanticScope {
     /// assert!(scope.language.is_none());
     /// assert!(scope.timeout.is_none());
     /// ```
+    /// The example shows the use of `new`.
     pub fn new(root: impl Into<PathBuf>) -> Self {
         Self {
             root: root.into(),
@@ -298,6 +299,7 @@ impl SemanticError {
     /// let error = SemanticError::new(SemanticErrorKind::TimedOut, "no answer in 20s");
     /// assert!(error.allows_fallback());
     /// ```
+    /// The example shows the use of `new`.
     pub fn new(kind: SemanticErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
@@ -338,6 +340,7 @@ impl SemanticError {
     /// let error = SemanticError::new(SemanticErrorKind::TimedOut, "gopls gave no answer in 20s");
     /// assert!(error.cause_and_hint().contains("code.timeout"));
     /// ```
+    /// The example shows the use of `cause_and_hint`.
     #[must_use]
     pub fn cause_and_hint(&self) -> String {
         let hint = match (self.kind, &self.fix) {
@@ -373,6 +376,7 @@ impl SemanticError {
     ///     .with_fix("go install golang.org/x/tools/gopls@latest");
     /// assert_eq!(error.to_error().code(), ErrorCode::ExternalMissing);
     /// ```
+    /// The example shows the use of `to_error`.
     #[must_use]
     pub fn to_error(&self) -> Error {
         let code = match self.kind {
@@ -395,6 +399,7 @@ impl SemanticError {
 }
 
 impl fmt::Display for SemanticError {
+    /// Writes the description of the failure to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.server {
             Some(server) => write!(f, "{server}: {}", self.message),

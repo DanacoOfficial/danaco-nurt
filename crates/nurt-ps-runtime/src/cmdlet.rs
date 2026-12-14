@@ -6,7 +6,7 @@
 // Responsibility:   Cmdlets written in Rust and their access to the session.
 // Dependencies:     indexmap
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cmdlets written in Rust and their access to the session.
@@ -602,6 +602,7 @@ mod tests {
     use super::{ParameterSpec, Platforms};
     use crate::context::Platform;
 
+    /// Covers the case: parameter builder sets fields.
     #[test]
     fn parameter_builder_sets_fields() {
         let path = ParameterSpec::new("Path", "string[]")
@@ -615,6 +616,7 @@ mod tests {
         assert!(ParameterSpec::switch("Force").is_switch());
     }
 
+    /// Covers the case: platforms contain.
     #[test]
     fn platforms_contain() {
         assert!(Platforms::WINDOWS.contains(Platform::Windows));

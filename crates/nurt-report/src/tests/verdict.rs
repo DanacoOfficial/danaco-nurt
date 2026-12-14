@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (verdict).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::value::RecordKind;
@@ -78,7 +78,10 @@ fn an_entry_without_a_place_or_a_code_is_its_message() {
         tool: "pytest".to_owned(),
         errors: 1,
         failed: None,
+        passed: None,
+        skipped: None,
         warnings: 0,
+        distinct: None,
         first: vec![Entry {
             place: String::new(),
             code: None,
@@ -96,7 +99,10 @@ fn pytest_counts_the_failed_tests_apart_from_the_errors() {
         tool: "pytest".to_owned(),
         errors: 3,
         failed: Some(2),
+        passed: None,
+        skipped: None,
         warnings: 0,
+        distinct: None,
         first: Vec::new(),
     };
     assert_eq!(found.counters(), "pytest: 2 failed, 1 error, 0 warnings");
@@ -112,6 +118,23 @@ fn pytest_counts_the_failed_tests_apart_from_the_errors() {
     assert_eq!(
         Diagnostics::of_json(&json).unwrap().counters(),
         "pytest: 1 failed, 1 error, 1 warning"
+    );
+}
+
+#[test]
+fn the_counters_of_a_test_run_tell_the_tests_that_passed_and_were_skipped() {
+    let json = serde_json::json!({
+        "tool": "cargo", "errors": 2, "failed": 2, "passed": 116, "skipped": 3, "warnings": 0,
+    });
+    let found = Diagnostics::of_json(&json).unwrap();
+    assert_eq!(
+        found.counters(),
+        "cargo: 2 failed, 116 passed, 3 skipped, 0 warnings"
+    );
+    let clean = serde_json::json!({"tool": "pytest", "errors": 0, "passed": 5, "skipped": 0, "warnings": 1});
+    assert_eq!(
+        Diagnostics::of_json(&clean).unwrap().counters(),
+        "pytest: 0 errors, 5 passed, 1 warning"
     );
 }
 

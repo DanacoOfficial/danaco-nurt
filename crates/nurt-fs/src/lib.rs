@@ -6,7 +6,7 @@
 // Responsibility:   Platform-independent file system layer of Danaco Nurt.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Platform-independent file system layer of Danaco Nurt.
@@ -20,7 +20,6 @@
 
 #![deny(missing_docs)]
 #![allow(unsafe_code, reason = "file system calls of the operating system")]
-#![deny(clippy::undocumented_unsafe_blocks)]
 
 #[cfg(unix)]
 pub mod account;
@@ -44,7 +43,7 @@ pub mod windows;
 
 /// File system back end of the running operating system.
 ///
-/// The journal, the space service and the commands share one back end, so it
+/// The log, the space service and the commands share one back end, so it
 /// is returned as a shared trait object; commands that only read use it
 /// through [`Fs`](nurt_contracts::fs::Fs) by trait upcasting.
 ///
@@ -59,6 +58,7 @@ pub mod windows;
 /// assert_eq!(fs.volume(&dir)?.id, fs.volume(&dir)?.id);
 /// # Ok::<(), FsError>(())
 /// ```
+/// The example shows the use of `system_fs`.
 #[must_use]
 pub fn system_fs() -> std::sync::Arc<dyn nurt_contracts::fs::FsWrite> {
     #[cfg(target_os = "linux")]
@@ -74,6 +74,7 @@ pub fn system_fs() -> std::sync::Arc<dyn nurt_contracts::fs::FsWrite> {
 mod tests {
     use nurt_contracts::fs::AbsPath;
 
+    /// Covers the case: system fs describes the volume of a writable directory.
     #[test]
     fn system_fs_describes_the_volume_of_a_writable_directory() {
         let fs = super::system_fs();

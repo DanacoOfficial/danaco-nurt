@@ -6,7 +6,7 @@
 // Responsibility:   The validated parameters of the logs command and the stores that answer them with a stream of events and notices.
 // Dependencies:     globset, nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log queries.
@@ -78,6 +78,7 @@ impl NameMatch {
         Self::build(text, true)
     }
 
+    /// Builds the pattern from the text.
     fn build(text: &str, ignore_case: bool) -> Result<Self, Error> {
         if text.is_empty() {
             return Err(Error::new(
@@ -133,6 +134,7 @@ impl NameMatch {
 }
 
 impl fmt::Display for NameMatch {
+    /// Writes the text of the pattern.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.text)
     }
@@ -160,6 +162,7 @@ pub struct LogQuery {
 }
 
 impl Default for LogQuery {
+    /// Returns the default query.
     fn default() -> Self {
         Self {
             source: None,
@@ -239,6 +242,7 @@ impl LogQuery {
     }
 }
 
+/// Reads the level argument.
 fn level_arg(args: &BoundArgs) -> Result<LogLevel, Error> {
     match args.value("level") {
         None => Ok(LogLevel::Info),
@@ -253,6 +257,7 @@ fn level_arg(args: &BoundArgs) -> Result<LogLevel, Error> {
     }
 }
 
+/// Reads the instant argument.
 fn instant_arg(args: &BoundArgs, name: &str) -> Result<Option<Instant>, Error> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(None),
@@ -261,6 +266,7 @@ fn instant_arg(args: &BoundArgs, name: &str) -> Result<Option<Instant>, Error> {
     }
 }
 
+/// Reads the message pattern argument.
 fn regex_arg(args: &BoundArgs) -> Result<Option<Regex>, Error> {
     match args.value("message") {
         None | Some(Value::Null) => Ok(None),
@@ -295,6 +301,7 @@ pub fn compile_regex(regex: &RegexValue) -> Result<Regex, Error> {
         })
 }
 
+/// Creates the error of an argument of the wrong type.
 fn type_error(name: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -486,6 +493,7 @@ impl<'a> LogStream<'a> {
     /// assert_eq!(stream.by_ref().count(), 2);
     /// assert_eq!(stream.next_cursor().unwrap().to_string(), "v1:w:System:3");
     /// ```
+    /// The example shows the use of `new`.
     pub fn new<I>(events: I, notices: Notices, limit: u32) -> Self
     where
         I: Iterator<Item = Result<LogEvent, Error>> + Send + 'a,
@@ -521,6 +529,7 @@ impl<'a> LogStream<'a> {
         self.next_cursor.as_ref()
     }
 
+    /// Finishes the stream when the limit is reached.
     fn finish_at_limit(&mut self) {
         self.finished = true;
         if let Some(Ok(_)) = self.events.next() {
@@ -535,6 +544,7 @@ impl<'a> LogStream<'a> {
 impl Iterator for LogStream<'_> {
     type Item = Result<LogEvent, Error>;
 
+    /// Returns the next event.
     fn next(&mut self) -> Option<Self::Item> {
         if self.finished {
             return None;
@@ -576,6 +586,7 @@ impl Iterator for LogStream<'_> {
 }
 
 impl fmt::Debug for LogStream<'_> {
+    /// Writes the debug form of the stream.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("LogStream")
             .field("limit", &self.limit)
@@ -592,10 +603,12 @@ mod tests {
     use nurt_contracts::stage::{ArgValue, CancelReason};
     use nurt_contracts::value::RegexFlags;
 
+    /// Creates a text argument for the tests.
     fn text(value: &str) -> ArgValue {
         ArgValue::Value(Value::Text(value.to_owned()))
     }
 
+    /// Creates an event for the tests.
     fn event(record_id: u64) -> LogEvent {
         LogEvent::new(
             Instant::from_unix_nanos(i64::try_from(record_id).unwrap()),
@@ -610,6 +623,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: literal name matches only itself.
     #[test]
     fn literal_name_matches_only_itself() {
         let name = NameMatch::parse("cron.service").unwrap();
@@ -619,6 +633,7 @@ mod tests {
         assert_eq!(name.to_string(), "cron.service");
     }
 
+    /// Covers the case: glob name matches pattern case sensitively.
     #[test]
     fn glob_name_matches_pattern_case_sensitively() {
         let name = NameMatch::parse("systemd-*.service").unwrap();
@@ -631,6 +646,7 @@ mod tests {
         assert!(!any.matches("ac"));
     }
 
+    /// Covers the case: ignore case applies to literals and globs.
     #[test]
     fn ignore_case_applies_to_literals_and_globs() {
         let literal = NameMatch::parse_ignore_case("System").unwrap();
@@ -639,12 +655,14 @@ mod tests {
         assert!(glob.matches("Microsoft-Windows-Test/Operational"));
     }
 
+    /// Covers the case: glob star crosses slashes.
     #[test]
     fn glob_star_crosses_slashes() {
         let name = NameMatch::parse("Microsoft-*").unwrap();
         assert!(name.matches("Microsoft-Windows-Test/Operational"));
     }
 
+    /// Covers the case: escaped glob character matches itself.
     #[test]
     fn escaped_glob_character_matches_itself() {
         let name = NameMatch::parse(r"a\*").unwrap();
@@ -653,6 +671,7 @@ mod tests {
         assert!(!name.matches("ab"));
     }
 
+    /// Covers the case: stream with limit zero returns nothing and reports the limit.
     #[test]
     fn stream_with_limit_zero_returns_nothing_and_reports_the_limit() {
         let mut stream = LogStream::new((0..3).map(|n| Ok(event(n))), Notices::new(), 0);
@@ -662,6 +681,7 @@ mod tests {
         assert_eq!(stream.notices()[0].count, Some(0));
     }
 
+    /// Covers the case: unformatted events are counted when returned and not when peeked at.
     #[test]
     fn unformatted_events_are_counted_when_returned_and_not_when_peeked_at() {
         let events = (0..5).map(|n| {
@@ -680,6 +700,7 @@ mod tests {
         assert_eq!(counted.count, Some(3));
     }
 
+    /// Covers the case: cancelled stream returns the error before any event.
     #[test]
     fn cancelled_stream_returns_the_error_before_any_event() {
         let token = CancelToken::new();
@@ -693,6 +714,7 @@ mod tests {
         assert!(stream.next().is_none());
     }
 
+    /// Covers the case: rejects malformed glob and empty name.
     #[test]
     fn rejects_malformed_glob_and_empty_name() {
         let error = NameMatch::parse("ssh[").unwrap_err();
@@ -701,6 +723,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: builds query from all arguments.
     #[test]
     fn builds_query_from_all_arguments() {
         let regex = RegexValue::new("fail(ed)?", "i").unwrap();
@@ -740,6 +763,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: defaults apply without arguments.
     #[test]
     fn defaults_apply_without_arguments() {
         let args = BoundArgs::new("logs").with("limit", ArgValue::Absent, false);
@@ -749,6 +773,7 @@ mod tests {
         assert!(query.source.is_none() && query.message.is_none() && query.cursor.is_none());
     }
 
+    /// Covers the case: message as text is a pattern.
     #[test]
     fn message_as_text_is_a_pattern() {
         let args = BoundArgs::new("logs").with("message", text("^a.c$"), false);
@@ -756,6 +781,7 @@ mod tests {
         assert!(query.message.unwrap().is_match("abc"));
     }
 
+    /// Covers the case: regex flags are applied.
     #[test]
     fn regex_flags_are_applied() {
         let flags = RegexFlags {
@@ -772,6 +798,7 @@ mod tests {
         assert!(regex.is_match("a\nb\nc"));
     }
 
+    /// Covers the case: rejects invalid arguments with codes.
     #[test]
     fn rejects_invalid_arguments_with_codes() {
         let cases = [
@@ -792,6 +819,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects since not before until.
     #[test]
     fn rejects_since_not_before_until() {
         let at = ArgValue::Value(Value::Instant(Instant::from_unix_nanos(5)));
@@ -802,6 +830,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: stream stops at limit and reports more.
     #[test]
     fn stream_stops_at_limit_and_reports_more() {
         let notices = Notices::new();
@@ -817,6 +846,7 @@ mod tests {
         assert!(format!("{stream:?}").contains("LogStream"));
     }
 
+    /// Covers the case: stream without more events has no cursor.
     #[test]
     fn stream_without_more_events_has_no_cursor() {
         let mut stream = LogStream::new((0..3).map(|n| Ok(event(n))), Notices::new(), 3);
@@ -825,6 +855,7 @@ mod tests {
         assert!(stream.notices().is_empty());
     }
 
+    /// Covers the case: stream ends after error.
     #[test]
     fn stream_ends_after_error() {
         let items = vec![
@@ -838,6 +869,7 @@ mod tests {
         assert!(stream.next().is_none());
     }
 
+    /// Covers the case: logs cancel between events.
     #[test]
     fn logs_cancel_between_events() {
         let token = CancelToken::new();
@@ -850,6 +882,7 @@ mod tests {
         assert!(stream.next().is_none());
     }
 
+    /// Covers the case: notices merge counts of equal entries.
     #[test]
     fn notices_merge_counts_of_equal_entries() {
         let notices = Notices::new();
@@ -871,6 +904,7 @@ mod tests {
         assert_eq!(all[2].count, Some(2));
     }
 
+    /// Covers the case: notice codes have report names and severities.
     #[test]
     fn notice_codes_have_report_names_and_severities() {
         let all = [
@@ -908,6 +942,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: only report codes convert to notable entries.
     #[test]
     fn only_report_codes_convert_to_notable_entries() {
         let mut notice = LogNotice::new(NoticeCode::PermissionDeniedSkipped);

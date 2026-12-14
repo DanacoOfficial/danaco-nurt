@@ -6,7 +6,7 @@
 // Responsibility:   Events of launched programs: `job.started`, `job.output`, `job.progress` and `job.finished`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Events of launched programs: `job.started`, `job.output`,
@@ -49,6 +49,7 @@ struct ToolWatch {
 }
 
 impl ToolWatch {
+    /// Creates the progress tracker over the reader.
     fn new(reader: Box<dyn ToolProgress>) -> Self {
         let now = Instant::now();
         Self {
@@ -68,6 +69,7 @@ impl ToolWatch {
         clippy::cast_precision_loss,
         reason = "counts and times far below 2^52 give a percentage"
     )]
+    /// Returns the fraction of the progress that is shown.
     fn share(progress: &Progress, shown: value::Duration) -> Option<f64> {
         let ratio = match (progress.done, progress.total, progress.estimate) {
             (Some(done), Some(total), _) if total > 0 => done as f64 / total as f64,
@@ -135,6 +137,7 @@ impl ToolWatch {
     }
 }
 
+/// Converts the milliseconds to whole seconds.
 fn millis_to_seconds(millis: i64) -> u64 {
     u64::try_from(millis.max(0) / 1000).unwrap_or(0)
 }
@@ -151,8 +154,39 @@ pub(crate) fn started(job: &Job) -> Event {
     })
 }
 
-/// Event of a finished job.
-pub(crate) fn finished(job: &Job) -> Event {
+/// Number of the last lines of each stream that the event of a finished job
+/// carries.
+const FINISHED_TAIL_LINES: u32 = 20;
+
+/// Bytes of text that the end of the output in the event of a finished job
+/// holds, both streams together.
+const FINISHED_TAIL_BYTES: u32 = 8192;
+
+/// Last lines of the standard output and of the standard error of a finished
+/// job; both are empty when the output cannot be read.
+fn output_tails(job: &Job, store: Option<&dyn OutputStore>) -> (Vec<String>, Vec<String>) {
+    let Some(store) = store else {
+        return (Vec::new(), Vec::new());
+    };
+    let view = OutputView {
+        show: ShowMode::Both,
+        tail: Some(FINISHED_TAIL_LINES),
+        max_bytes: FINISHED_TAIL_BYTES,
+        ..OutputView::default()
+    };
+    let exit_code = job.exit_code.and_then(|code| i32::try_from(code).ok());
+    match store.render(&view, exit_code) {
+        Ok(output) => (
+            output.stdout.lines().map(str::to_owned).collect(),
+            output.stderr.lines().map(str::to_owned).collect(),
+        ),
+        Err(_) => (Vec::new(), Vec::new()),
+    }
+}
+
+/// Event of a finished job; `store` supplies the end of its output.
+pub(crate) fn finished(job: &Job, store: Option<&dyn OutputStore>) -> Event {
+    let (stdout_tail, stderr_tail) = output_tails(job, store);
     Event::JobFinished(JobFinished {
         id: job.id.clone(),
         state: job_end(job.state),
@@ -168,6 +202,9 @@ pub(crate) fn finished(job: &Job) -> Event {
             u64::try_from(changes.len()).unwrap_or(u64::MAX)
         }),
         summary: Some(verdict(job)),
+        stdout_tail,
+        stderr_tail,
+        op: job.op,
     })
 }
 
@@ -260,6 +297,7 @@ impl OutputEvents {
         }
     }
 
+    /// Emits the new output of the job to the output store.
     fn emit_new(&mut self, ctx: &ExecCtx, store: &dyn OutputStore) -> Result<()> {
         let output = store.read_since(self.cursor.as_deref(), &self.view)?;
         let Some(cursor) = output.output_cursor.clone() else {

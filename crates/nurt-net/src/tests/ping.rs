@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (ping).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::stage::ArgValue;
@@ -32,6 +32,15 @@ fn statistics_compute_population_deviation() {
     assert_eq!(result.rtt_avg, Some(2.0));
     assert_eq!(result.rtt_stddev, Some(1.0));
     assert_eq!(result.address, "::1");
+}
+
+#[test]
+fn statistics_round_times_to_a_tenth_of_a_millisecond() {
+    let result = statistics("host", "::1".parse().unwrap(), 2, &[1.234, 1.296]);
+    assert_eq!(result.rtt_min, Some(1.2));
+    assert_eq!(result.rtt_max, Some(1.3));
+    assert_eq!(result.rtt_avg, Some(1.3));
+    assert_eq!(result.rtt_stddev, Some(0.0));
 }
 
 #[test]

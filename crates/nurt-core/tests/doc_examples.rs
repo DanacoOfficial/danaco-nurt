@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-core/tests/doc_examples.rs
-// Responsibility:   Binds and runs the examples of the documentation with the real engine.
+// Responsibility:   Binds and runs the examples of the documentation and binds the example programs with the real engine.
 // Dependencies:     nurt-core, nurt-contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The examples of the command pages, the guides, the groups and the cookbook
@@ -17,10 +17,12 @@
 //! unknown parameter, a parameter of the wrong type and a command that does not
 //! exist fail the build. The second test runs the examples that only work on
 //! files, in a sandbox that holds the snapshot of the block `json fs-before`,
-//! so that an example has to work as it is written.
+//! so that an example has to work as it is written. The third test binds
+//! every program of `examples/nurt`, the ready-made programs that the site
+//! shows.
 //!
 //! The examples of `journal.*`, `log.*` and `trash.*` are left out: those
-//! commands change with the work on the journal. An example that cannot work in
+//! commands change with the work on the log. An example that cannot work in
 //! a bare directory for a reason that is not a defect of the example is named,
 //! with the reason, in [`NOT_BOUND`] and [`NOT_RUN`].
 
@@ -37,6 +39,9 @@ use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
 /// Directories of the documentation that hold examples.
 const DIRECTORIES: &[&str] = &["commands", "guides", "groups", "cookbook"];
+
+/// Directory of the example programs, relative to the root of the repository.
+const PROGRAMS_DIRECTORY: &str = "examples/nurt";
 
 /// Groups of commands whose examples are not tested here.
 const SKIPPED_PREFIXES: &[&str] = &["journal.", "log.", "trash."];
@@ -267,6 +272,84 @@ fn every_example_binds_with_a_base() {
         examples.len(),
         failures.join("\n")
     );
+}
+
+/// Checks that every program of `examples/nurt` binds with a base, so that a
+/// program kept in the repository and shown on the site stays valid.
+#[test]
+fn every_example_program_binds() {
+    let (temp, root) = sandbox();
+    let engine = engine(&temp.path().join("state"), &root);
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join(PROGRAMS_DIRECTORY);
+    let mut programs: Vec<PathBuf> = fs::read_dir(&directory)
+        .unwrap()
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.extension().is_some_and(|ext| ext == "nurt"))
+        .collect();
+    programs.sort();
+    assert!(
+        !programs.is_empty(),
+        "no programs in {}",
+        directory.display()
+    );
+    let mut failures = Vec::new();
+    for path in &programs {
+        let options = RequestOptions {
+            base: Some(text_of(&root)),
+            ..RequestOptions::default()
+        };
+        let program = fs::read_to_string(path).unwrap();
+        let request = Request::program(program).with_options(options);
+        if let Err(error) = engine.check(&request) {
+            failures.push(format!(
+                "{}: {}: {}",
+                path.display(),
+                error.code(),
+                error.data().message
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Checks that the site shows every program of `examples/nurt` as it is kept
+/// in the repository: the text after the comment lines of the head of the file
+/// is a block `nurt` of the page of use cases in English and in Polish.
+#[test]
+fn the_site_shows_every_example_program_as_it_is_kept() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    let pages: Vec<String> = ["en", "pl"]
+        .iter()
+        .map(|language| {
+            let page = root
+                .join("website/src/content/pages")
+                .join(language)
+                .join("product/use-cases.mdx");
+            fs::read_to_string(page).unwrap()
+        })
+        .collect();
+    let mut failures = Vec::new();
+    for entry in fs::read_dir(root.join(PROGRAMS_DIRECTORY)).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|ext| ext != "nurt") {
+            continue;
+        }
+        let text = fs::read_to_string(&path).unwrap();
+        let body: Vec<&str> = text
+            .lines()
+            .skip_while(|line| line.starts_with('#'))
+            .collect();
+        let block = format!("```nurt\n{}\n```", body.join("\n").trim_end());
+        for (language, page) in ["en", "pl"].iter().zip(&pages) {
+            if !page.contains(&block) {
+                failures.push(format!("{language}: {}", path.display()));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 /// The program and the snapshot of an example moved below `prefix`: every

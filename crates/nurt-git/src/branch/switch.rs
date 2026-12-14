@@ -6,7 +6,7 @@
 // Responsibility:   Creating and checking out a branch with `git.branch create: … switch: true`.
 // Dependencies:     bstr, gix_hash, gix_ref, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Creating and checking out a branch with `git.branch create: … switch: true`.
@@ -17,7 +17,7 @@ use bstr::ByteSlice;
 use gix_hash::ObjectId;
 use gix_ref::FullName;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::ChangeAction;
 use nurt_contracts::report::Change;
 
@@ -160,6 +160,7 @@ impl SwitchPart {
     }
 }
 
+/// Returns the identifier of the tree of the commit.
 fn tree_of(repo: &gix::Repository, commit: ObjectId) -> Result<ObjectId> {
     let commit = repo
         .find_object(commit)
@@ -179,6 +180,7 @@ mod tests {
     use super::*;
     use crate::testutil::RepoBuilder;
 
+    /// Returns the committer signature used by the tests.
     fn committer() -> gix_actor::Signature {
         gix_actor::Signature {
             name: "Test".into(),
@@ -190,6 +192,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: changes list a file replaced by a directory as modified.
     #[test]
     fn changes_list_a_file_replaced_by_a_directory_as_modified() {
         let fixture = RepoBuilder::new()

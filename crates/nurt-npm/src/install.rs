@@ -6,7 +6,7 @@
 // Responsibility:   Placing a resolved tree on the disk: tarballs, links, executables, scripts.
 // Dependencies:     flate2, tar, serde_json, crate::registry, crate::scripts, crate::tree
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Placing the tree on the disk.
@@ -129,6 +129,7 @@ pub fn unpack(data: &[u8], target: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Removes the file, the link or the directory at the path.
 fn remove_path(path: &Path) {
     match std::fs::symlink_metadata(path) {
         Ok(meta) if meta.file_type().is_symlink() || meta.is_file() => {
@@ -143,12 +144,14 @@ fn remove_path(path: &Path) {
     }
 }
 
+/// Returns the version in the `package.json` of the directory.
 fn installed_version(directory: &Path) -> Option<String> {
     let text = std::fs::read_to_string(directory.join("package.json")).ok()?;
     let value: Value = serde_json::from_str(&text).ok()?;
     value.get("version")?.as_str().map(str::to_owned)
 }
 
+/// Returns the path that reaches `to` from `from`.
 fn relative_path(from: &Path, to: &Path) -> PathBuf {
     let from: Vec<Component<'_>> = from.components().collect();
     let to: Vec<Component<'_>> = to.components().collect();
@@ -183,7 +186,14 @@ fn link_directory(target: &Path, link: &Path) -> std::io::Result<()> {
 
 /// The interpreter named by the first line `#!` of `file`: `node` for
 /// `#!/usr/bin/env node`, else the program of the line.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(
+    not(windows),
+    allow(
+        dead_code,
+        reason = "only the Windows install reads it; the tests of every platform do"
+    )
+)]
+/// Returns the interpreter named in the first line of the file, if any.
 fn shebang(file: &Path) -> Option<String> {
     let mut head = [0_u8; 256];
     let read = std::fs::File::open(file)
@@ -268,6 +278,7 @@ pub fn unlink_bin(bin_dir: &Path, command: &str) {
     }
 }
 
+/// Returns the directory of the executables for the location.
 fn bin_dir_of(project: &Path, location: &str) -> PathBuf {
     let parent = parent_location(location);
     let base = if parent.is_empty() {
@@ -278,6 +289,7 @@ fn bin_dir_of(project: &Path, location: &str) -> PathBuf {
     base.join("node_modules").join(".bin")
 }
 
+/// Returns the executables that the package declares as pairs of name and path.
 fn package_bins(directory: &Path, node: &Node) -> Vec<(String, String)> {
     let from_disk = std::fs::read_to_string(directory.join("package.json"))
         .ok()
@@ -331,6 +343,7 @@ pub struct ReifyOptions<'a> {
     clippy::cognitive_complexity,
     reason = "the function handles the cases of the syntax or of the command one after another"
 )]
+/// Makes the installed packages on disk match the tree and returns the report and the tree.
 pub fn reify(
     tree: &Tree,
     options: &ReifyOptions<'_>,
@@ -497,6 +510,7 @@ pub fn actual_tree(project: &Path) -> Tree {
     tree
 }
 
+/// Scans the `node_modules` folder and adds the packages found to the tree.
 fn scan(project: &Path, parent: &str, tree: &mut Tree) {
     let folder = if parent.is_empty() {
         project.join("node_modules")
@@ -567,6 +581,7 @@ fn scan(project: &Path, parent: &str, tree: &mut Tree) {
 mod tests {
     use super::*;
 
+    /// Builds a gzip-compressed tar archive with the files.
     fn tarball(files: &[(&str, &str)]) -> Vec<u8> {
         let mut builder = tar::Builder::new(flate2::write::GzEncoder::new(
             Vec::new(),
@@ -584,6 +599,7 @@ mod tests {
         builder.into_inner().unwrap().finish().unwrap()
     }
 
+    /// Covers the case: a tarball is unpacked without its first folder.
     #[test]
     fn a_tarball_is_unpacked_without_its_first_folder() {
         let data = tarball(&[
@@ -598,6 +614,7 @@ mod tests {
         assert_eq!(installed_version(&target).as_deref(), Some("1.0.0"));
     }
 
+    /// Covers the case: relative paths climb to the common folder.
     #[test]
     fn relative_paths_climb_to_the_common_folder() {
         assert_eq!(
@@ -609,6 +626,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: shebangs name the interpreter.
     #[test]
     fn shebangs_name_the_interpreter() {
         let directory = tempfile::tempdir().unwrap();
@@ -621,6 +639,7 @@ mod tests {
         assert_eq!(shebang(&file), None);
     }
 
+    /// Covers the case: executables are linked into bin.
     #[test]
     fn executables_are_linked_into_bin() {
         let directory = tempfile::tempdir().unwrap();

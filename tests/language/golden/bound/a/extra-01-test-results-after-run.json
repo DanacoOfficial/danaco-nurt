@@ -1,0 +1,206 @@
+{
+  "nurt": "1.2",
+  "bound": "1.2",
+  "catalog_rev": "sha256:f0686c3009b2d6893198ad10b64ae01ae206967d44d6b590043c5918b436c75d",
+  "corr_rev": "sha256:5f50639dfef5c02d90d2fabb16058666bfd4637e977a7101b770d748fc4b2477",
+  "program": {
+    "statements": [
+      {
+        "t": "pipeline",
+        "head": {
+          "t": "stage",
+          "name": "test.run",
+          "effect": "process",
+          "phase": "run",
+          "args": [
+            {
+              "name": "path",
+              "value": {
+                "t": "path",
+                "v": "/srv/app"
+              },
+              "span": [
+                1,
+                10,
+                1,
+                20
+              ]
+            },
+            {
+              "name": "framework",
+              "value": {
+                "t": "enum",
+                "v": "auto"
+              },
+              "default": true
+            },
+            {
+              "name": "targets",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "filter",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "bail",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "command",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "coverage",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "coverage_file",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "affected",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "affected_since",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "repetitions",
+              "value": {
+                "t": "int",
+                "v": 1
+              },
+              "default": true
+            },
+            {
+              "name": "cache",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "timeout",
+              "value": {
+                "t": "dur",
+                "v": 1800000
+              },
+              "default": true
+            },
+            {
+              "name": "wait",
+              "value": {
+                "t": "dur",
+                "v": 3000
+              },
+              "default": true
+            },
+            {
+              "name": "slowest",
+              "value": {
+                "t": "int",
+                "v": 0
+              },
+              "default": true
+            },
+            {
+              "name": "failures",
+              "value": {
+                "t": "int",
+                "v": 10
+              },
+              "default": true
+            },
+            {
+              "name": "message_lines",
+              "value": {
+                "t": "int",
+                "v": 5
+              },
+              "default": true
+            }
+          ],
+          "span": [
+            1,
+            1,
+            1,
+            20
+          ]
+        },
+        "stages": [
+          {
+            "t": "stage",
+            "name": "filter",
+            "effect": "read",
+            "phase": "after",
+            "args": [
+              {
+                "name": "condition",
+                "value": {
+                  "t": "bin",
+                  "op": "==",
+                  "l": {
+                    "t": "field",
+                    "name": "status"
+                  },
+                  "r": {
+                    "t": "text",
+                    "v": "failed"
+                  }
+                },
+                "span": [
+                  1,
+                  31,
+                  1,
+                  49
+                ]
+              }
+            ],
+            "span": [
+              1,
+              24,
+              1,
+              49
+            ]
+          }
+        ],
+        "span": [
+          1,
+          1,
+          1,
+          49
+        ]
+      }
+    ]
+  }
+}

@@ -6,7 +6,7 @@
 // Responsibility:   Built-in providers of program information and helpers shared by them.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in providers of program information and helpers shared by them.
@@ -247,6 +247,7 @@ pub fn in_bin_dir(host_path: &str) -> bool {
 /// assert_eq!(rfc3339(0), "1970-01-01T00:00:00Z");
 /// assert_eq!(rfc3339(1_767_225_600), "2026-01-01T00:00:00Z");
 /// ```
+/// The example shows the use of `rfc3339`.
 #[must_use]
 pub fn rfc3339(seconds: i64) -> String {
     const DAY: i64 = 86_400;

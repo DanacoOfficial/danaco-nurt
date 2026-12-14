@@ -6,7 +6,7 @@
 // Responsibility:   Program execution for the Nurt side of a scenario.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Program execution for the Nurt side of a scenario.
@@ -50,6 +50,7 @@ impl ScenarioProcessHost {
         Self { vars }
     }
 
+    /// Returns the directories of the search path.
     fn search_path(&self) -> Vec<PathBuf> {
         self.vars
             .iter()
@@ -58,6 +59,7 @@ impl ScenarioProcessHost {
             .unwrap_or_default()
     }
 
+    /// Builds the command of the program.
     fn command(&self, spec: &ProgramSpec, program: &Path) -> Command {
         let mut command = Command::new(program);
         command.args(&spec.args).current_dir(&spec.cwd).env_clear();
@@ -77,6 +79,7 @@ impl ScenarioProcessHost {
 }
 
 impl ProcessHost for ScenarioProcessHost {
+    /// Resolves the program to a path.
     fn resolve_program(&self, program: &str, cwd: &Path) -> Result<PathBuf> {
         let named = Path::new(program);
         if named.components().count() > 1 || named.is_absolute() {
@@ -94,6 +97,7 @@ impl ProcessHost for ScenarioProcessHost {
             .ok_or_else(|| not_found(program))
     }
 
+    /// Runs the program and returns its outcome.
     fn run_program(&self, spec: &ProgramSpec, cancel: &CancelToken) -> Result<ProgramOutcome> {
         let program = self.resolve_program(&spec.program, &spec.cwd)?;
         let started = Instant::now();
@@ -152,6 +156,7 @@ impl ProcessHost for ScenarioProcessHost {
         })
     }
 
+    /// Reports that services cannot be started in scenarios.
     fn spawn_service(&self, _spec: &ServiceSpawnSpec) -> Result<Box<dyn ServiceChild>> {
         Err(Error::new(
             ErrorCode::Unsupported,
@@ -160,6 +165,7 @@ impl ProcessHost for ScenarioProcessHost {
     }
 }
 
+/// Collects the output of the pipe up to the limit.
 fn collect<R: Read + Send + 'static>(
     pipe: Option<R>,
     limit: u64,
@@ -187,21 +193,25 @@ fn kill_tree(child: &mut std::process::Child) {
     child.kill().ok();
 }
 
+/// Terminates the child process.
 #[cfg(not(unix))]
 fn kill_tree(child: &mut std::process::Child) {
     let _ = child.kill();
 }
 
+/// Returns the signal that ended the process.
 #[cfg(unix)]
 fn signal_of(status: std::process::ExitStatus) -> Option<i32> {
     std::os::unix::process::ExitStatusExt::signal(&status)
 }
 
+/// Returns no signal because the platform has none.
 #[cfg(not(unix))]
 fn signal_of(_status: std::process::ExitStatus) -> Option<i32> {
     None
 }
 
+/// Creates the error of a program that was not found.
 fn not_found(program: &str) -> Error {
     Error::new(
         ErrorCode::Spawn,
@@ -209,6 +219,7 @@ fn not_found(program: &str) -> Error {
     )
 }
 
+/// Creates the error of a program that could not be spawned.
 fn spawn_error(program: &str, source: &std::io::Error) -> Error {
     Error::new(
         ErrorCode::Spawn,
@@ -223,6 +234,7 @@ mod tests {
 
     use super::*;
 
+    /// Creates the host used by the tests.
     fn host() -> ScenarioProcessHost {
         ScenarioProcessHost::new(vec![
             (OsString::from("PATH"), OsString::from("/usr/bin:/bin")),
@@ -230,14 +242,17 @@ mod tests {
         ])
     }
 
+    /// Creates the specification of a shell script for the tests.
     fn spec(dir: &Path, script: &str) -> ProgramSpec {
         ProgramSpec::new("sh", vec!["-c".to_owned(), script.to_owned()], dir)
     }
 
+    /// Creates a cancellation token for the tests.
     fn token() -> CancelToken {
         CancelToken::default()
     }
 
+    /// Covers the case: runs a program with the scenario environment.
     #[test]
     fn runs_a_program_with_the_scenario_environment() {
         let dir = tempfile::tempdir().unwrap();
@@ -248,6 +263,7 @@ mod tests {
         assert_eq!(outcome.stdout, b"kept");
     }
 
+    /// Covers the case: clean environment hides the scenario variables.
     #[test]
     fn clean_environment_hides_the_scenario_variables() {
         let dir = tempfile::tempdir().unwrap();
@@ -261,6 +277,7 @@ mod tests {
         assert_eq!(outcome.stdout, b"unset");
     }
 
+    /// Covers the case: feeds standard input and captures standard error.
     #[test]
     fn feeds_standard_input_and_captures_standard_error() {
         let dir = tempfile::tempdir().unwrap();
@@ -272,6 +289,7 @@ mod tests {
         assert_eq!(outcome.stderr, b"oops\n");
     }
 
+    /// Covers the case: stops the processes a program started when its time limit passes.
     #[test]
     fn stops_the_processes_a_program_started_when_its_time_limit_passes() {
         let dir = tempfile::tempdir().unwrap();
@@ -284,6 +302,7 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(10));
     }
 
+    /// Covers the case: stops a program that exceeds its time limit.
     #[test]
     fn stops_a_program_that_exceeds_its_time_limit() {
         let dir = tempfile::tempdir().unwrap();
@@ -295,6 +314,7 @@ mod tests {
         assert_eq!(outcome.exit_code, None);
     }
 
+    /// Covers the case: truncates output beyond the limit.
     #[test]
     fn truncates_output_beyond_the_limit() {
         let dir = tempfile::tempdir().unwrap();
@@ -306,6 +326,7 @@ mod tests {
         assert!(outcome.stdout_truncated);
     }
 
+    /// Covers the case: output within or without the limit is not truncated or dropped.
     #[test]
     fn output_within_or_without_the_limit_is_not_truncated_or_dropped() {
         let dir = tempfile::tempdir().unwrap();
@@ -323,6 +344,7 @@ mod tests {
         assert!(outcome.stderr.is_empty() && outcome.stderr_truncated);
     }
 
+    /// Covers the case: large output beyond the limit is drained without blocking.
     #[test]
     fn large_output_beyond_the_limit_is_drained_without_blocking() {
         let dir = tempfile::tempdir().unwrap();
@@ -335,6 +357,7 @@ mod tests {
         assert_eq!(outcome.exit_code, Some(0));
     }
 
+    /// Covers the case: resolves relative paths against the working directory.
     #[test]
     fn resolves_relative_paths_against_the_working_directory() {
         let dir = tempfile::tempdir().unwrap();
@@ -348,6 +371,7 @@ mod tests {
         assert_eq!(missing.unwrap_err().code, ErrorCode::Spawn);
     }
 
+    /// Covers the case: refuses long running services.
     #[test]
     fn refuses_long_running_services() {
         let spec = ServiceSpawnSpec {

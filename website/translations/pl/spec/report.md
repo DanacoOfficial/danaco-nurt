@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Effect report and request envelope. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Raport skutków i koperta żądania {#effect-report-and-request-envelope}
@@ -184,7 +184,7 @@ kontynuacja, która wygasła, kończy się błędem `E_CONTINUATION_EXPIRED`.
 | Status | Znaczenie | Reguły |
 |---|---|---|
 | `ok` | program zakończył się; program zmieniający zastosował swój skutek | może nieść `error` dla sprawdzenia, które zawiodło po zastosowaniu skutku; skutek pozostaje |
-| `planned` | podgląd (`preview: true`): cele i skutek obliczone, nic nie zmieniono; także zmiana, która osiąga `scope.approve_targets` lub `scope.approve_bytes` bez zatwierdzenia i zawiera `error` `E_APPROVAL_REQUIRED` z problemem `approval_required` | brak `op`; werdykt to `DECISION` |
+| `planned` | podgląd (`preview: true`): cele i skutek obliczone, nic nie zmieniono; także polecenie krytyczne albo uruchomienie z podniesionymi uprawnieniami bez zatwierdzenia, które zawiera `error` `E_APPROVAL_REQUIRED` z problemem `approval_required` | brak `op`; werdykt to `DECISION` |
 | `running` | program uruchomiony w tle nadal działa | wymagane `job` |
 | `partial` | skutek zastosowano do części celów, na przykład cofnięcie wpisu zbiorczego, którego zachowana zawartość została częściowo zwolniona dla miejsca na dysku | wymagane `op`; `irreversible` lub `error` wymienia resztę |
 | `rolled_back` | skutek zastosowano i cofnięto, ponieważ późniejsze sprawdzenie zawiodło | wymagane `error` (`E_ROLLED_BACK` z `cause`) |
@@ -223,7 +223,7 @@ same słowo w polu `verdict`.
 
 Reszta wiersza to, w tej kolejności, to, co wynik zawiera:
 
-- dla błędu: kod, miejsce w programie (`stage 3 at 1:50`), komunikat, następnie
+- dla błędu: kod, położenie w programie (`at 1:50`, wiersz i kolumna; krok wykonania jest tylko polem raportu JSON), komunikat, następnie
   pierwszy `fix` błędu, w przeciwnym razie jego pierwszy następny krok, w przeciwnym
   razie jego problem, liczniki znanego narzędzia w dowodach uruchomienia oraz
   `effect applied`. Wiersze pod pierwszym wierszem zawierają tylko pozostałe fakty
@@ -260,7 +260,9 @@ Reszta wiersza to, w tej kolejności, to, co wynik zawiera:
   uruchomienie, które nie zmieniło żadnego pliku, go nie ma, podobnie wynik,
   którego nieodwracalny skutek nie wskazuje żadnej ścieżki (zatrzymane zadanie,
   zmieniony zasób zdalny) albo wskazuje każdy cel;
-- wywołanie, które czyta dalej: `more: next` (sekcja 2.1) albo `next: cursor <c>`.
+- wywołanie, które czyta dalej: `more: next` (sekcja 2.1), zapisywane tylko gdy
+  kontynuacja istnieje; kursor strony (`next_cursor`) jest polem raportu JSON, a
+  nie częścią pierwszego wiersza.
 
 Przykłady:
 
@@ -269,7 +271,7 @@ OK replace · 2 repl · 1 file · undo 19775
 OK remove · nothing matched
 OK git.push · irreversible: remote_ref_updated
 DECISION erase · E_CONFIRM · 30 000 files · confirm: "<token>"
-DECISION git.push · E_APPROVAL_REQUIRED · external effect; irreversible effect · next: approve: true
+DECISION git.push · E_APPROVAL_REQUIRED · critical command `git.push` · next: approve: true
 ERROR git.review · 2 errors · 1 warning
 OK git.commit · 4a2da36 "feat: add files" · master · 2 files · lines +6 −0 · undo 5
 ERROR write · E_EXISTS · `/home/user/a.txt` already exists: add `mode: overwrite` or `mode: append` · fix: write "/home/user/a.txt" "x" mode: overwrite
@@ -306,9 +308,11 @@ wierszem; liczniki i fakty o wywołaniu stoją na końcu:
    pomijane. Wiersz `digest` jest zapisywany tylko wtedy, gdy wiersze są pomijane, i
    zastępuje rozmiary. Blok `notable` nie powtarza wpisu, który pierwszy wiersz mówi
    w całości (wpis nie ma ścieżki, liczby ani szczegółu, a wiersz nazywa jego kod po
-   `warn:` albo mówi `nothing matched`), a uwaga `detection_scope` jest zapisywana przy
-   `normal` tylko wtedy, gdy uruchomienie zmieniło pliki, które zaobserwowano.
-   Szczegółowość `quiet` pomija uwagi o ważności `info`. Wiersz `defaulted
+   `warn:` albo mówi `nothing matched`), a uwagi o ważności `info`, które tylko podają
+   kontekst uruchomienia, `detection_scope` i `post_stages_deferred`, są zapisywane
+   tylko przy `detailed`; uwaga `detection_scope`, która wymaga działania (wykrywanie
+   pominięto, ważność `notice`, albo skan przerwano, ważność `warning`), jest
+   zapisywana przy każdej szczegółowości. Szczegółowość `quiet` pomija uwagi o ważności `info`. Wiersz `defaulted
    cwd=<directory>` jest zapisywany przy `detailed` tylko wtedy, gdy katalogiem jest
    `base`. Szczegóły błędu, które powtarzają pola uruchomienia (`command`, `pid`,
    `exit_code`, `elapsed` i podobne), są zapisywane tylko przy `detailed`.
@@ -316,6 +320,25 @@ wierszem; liczniki i fakty o wywołaniu stoją na końcu:
 Testy przebiegu testów, które przeszły lub zostały pominięte, są liczone w
 pierwszym wierszu i wymieniane tylko przy szczegółowości `detailed` albo gdy
 strona zawiera część testów przebiegu (filtr lub wybór pól).
+
+Liczniki przebiegu znanego programu (`run` z `show: summary` albo `show: auto`)
+są polem `diagnostics` rekordu: `tool`, `errors`, `warnings`, a dla programu,
+który uruchamia testy, także `failed`, `passed` i `skipped` (testy
+zakończone niepowodzeniem, powodzeniem oraz pominięte lub zignorowane). Wiersz
+werdyktu zapisuje je w tej kolejności: `cargo: 2 failed, 116 passed, 3
+skipped, 0 warnings`; `passed` jest zapisywane zawsze, gdy program podał testy,
+`skipped` tylko gdy jest większe niż 0. Każdy z pierwszych błędów ma plik,
+wiersz, kolumnę, kod i komunikat, a test, który nie przeszedł, ma miejsce
+paniki albo asercji. `digest` przebiegu zakończonego kodem 0 zawiera te same
+liczniki (`cargo: 0 errors, 116 passed, 0 warnings`). Całe wyjście pozostaje w
+plikach `stdout_file` i `stderr_file`. Formaty, które czyta `run`, to formaty
+`cargo` (budowa, `test`, `clippy`, `nextest`), `pytest`, `go`, `npm` (także
+`jest`, `vitest`, `mocha`, `node --test`), `tsc`, `eslint`, `ruff`, `mypy`,
+`make`, `gcc` i `clang` oraz `git`; nowe pola rekordu to `passed` i `skipped`
+w `diagnostics`. Dla wyjścia programu, który nie jest żadnym z nich, `show:
+summary` przebiegu zakończonego niepowodzeniem zwraca pierwsze 10 wierszy
+błędów z 2 wierszami kontekstu, a potem ostatnie 5 wierszy; przebieg zakończony
+kodem 0 zwraca ostatnie 5 wierszy, jak dotąd.
 
 Nagłówek wyniku przebiegu testów, analizy lub operacji repozytorium (liczniki w
 pierwszym wierszu) nie jest zapisywany ponownie pod nim przy `quiet` i `normal`;
@@ -413,7 +436,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `semantic_fallback` | notice | command | operacja na kodzie przeszła na analizę składniową |
 | `references_left` | notice | command | tekstowe odwołania do starej nazwy pozostają |
 | `rename_incomplete` | warning | command | zmiana nazwy nie dotarła do każdego odwołania |
-| `detection_scope` | info | command | po `run`: zmiany poza `watch` nie są wykrywane; przy `track_changes: auto` uwaga wymienia też katalogi innych systemów plików, do których nie wchodzono, albo, gdy wykrywanie pominięto (korzeń systemu plików, ponad 200 000 wpisów, skan dłuższy niż 3 s), przyczynę i co zrobić |
+| `detection_scope` | info | command | po `run`: zmiany poza `watch` nie są wykrywane; przy `track_changes: auto` uwaga wymienia też katalogi innych systemów plików, do których nie wchodzono, albo, gdy wykrywanie pominięto (korzeń systemu plików, ponad 200 000 wpisów, skan dłuższy niż 3 s), przyczynę i co zrobić; w Linuksie z uprawnieniem `CAP_SYS_ADMIN` pomijana jest zmiana, którą zapisały wyłącznie procesy spoza drzewa procesów Nurta; w przeciwnym razie uwaga nie przypisuje zmiany do procesu: moduł śledzenia porównuje obserwowane katalogi, więc zmiany innych procesów w nich zostają na liście (przy `changes_scope: shared` uwaga to mówi), a pomijane i liczone w `other_sessions` są tylko zmiany, które kosz zapisał w operacji innej sesji |
 | `exit_nonzero` | notice | command | program zakończył się kodem innym niż zero; `count` zawiera kod |
 | `post_stages_deferred` | info | command | etapy po skutku zostały pominięte, ponieważ program przeszedł do tła |
 | `rollback_partial` | warning | command | wycofanie przywróciło tylko część zmian |
@@ -464,7 +487,8 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `opaque_script` | notice | command | program uruchomił skrypt podany w swoich argumentach (`bash -c`, `python -c`); skutki skryptu nie są klasyfikowane |
 | `low_space` | warning | command | zapis zostawia na swoim woluminie mniej wolnego miejsca niż `space.warn_below` (`path` wskazuje pierwszy cel na woluminie); zapis jest wykonywany, a nota pozostaje przy szczegółowości `quiet` |
 | `native_fallback` | notice | command | polecenie administracyjne uruchomiło program systemu, ponieważ interfejs natywny (wywołanie systemowe, netlink albo D-Bus) nie jest dostępny w tym systemie (`path` wskazuje cel, `detail` ma postać `fallback: program` z przyczyną) |
-| `deprecated_shell` | warning | command | uruchomienie użyło powłoki: parametru `shell` albo wywołania `bash -c`, `sh -c`, `pwsh -Command` lub `cmd /C`; postać pozostaje dla zgodności, a `detail` zawiera `deprecated: shell` oraz, gdy wiersz ma tłumaczenie, program Nurt, który go zastępuje, gdy mieści się w jednym wierszu do 120 znaków (w przeciwnym razie wskazanie `help skill: "bash-migration"`); nota jest podawana raz dla sesji, w jednym wierszu |
+| `session_conclusion` | info | command | wniosek łączący wynik z faktami sesji (`detail` to jedno zdanie, a po `; next: ` program następnego kroku): przebieg `run`, test albo kontrola, który trwał co najmniej o 50% dłużej niż wcześniejszy tego samego rodzaju w sesji (i co najmniej 2 s), z programem `session.changes diff: true`, gdy między nimi zmieniły się pliki |
+| `deprecated_shell` | warning | command | uruchomienie użyło powłoki: parametru `shell` albo wywołania `bash -c`, `sh -c`, `pwsh -Command` lub `cmd /C`; postać pozostaje dla zgodności, a `detail` zawiera `deprecated: shell` oraz zamiennik: gdy wiersz ma tłumaczenie, program Nurt, który go zastępuje, gdy mieści się w jednym wierszu do 120 znaków (w przeciwnym razie wskazanie `help skill: "bash-migration"`), a gdy go nie ma, zamiennik ogólny `use: run ["program", "argument"] or a command of Nurt`; nota jest podawana raz dla sesji, w jednym wierszu |
 
 ## 7. Skutki nieodwracalne (`irreversible`) {#7-irreversible-effects-irreversible}
 
@@ -582,6 +606,7 @@ domyślnej. Opcje wywołania mają pierwszeństwo przed konfiguracją.
 | `language` | `en` lub `pl`, `en` | język komunikatów i pomocy; kody, pola i słowa kluczowe są zawsze angielskie |
 | `script` | bool, `false` | kilka potoków, każdy jako osobna operacja |
 | `trace` | bool, `false` | zapisz ślad wykonania w składniku raportu `trace` (opcja `--trace` wiersza poleceń) |
+| `answer` | bool, brak | zacznij tekst wyniku krótką odpowiedzią zdaniami, w języku wywołania, najwyżej 300 znaków; brak oznacza `true` dla polecenia zapisanego jako zdanie w języku naturalnym i `false` dla każdego innego programu |
 
 Nieznane pola są odrzucane w kopercie i w `options`: błędnie napisana opcja
 nigdy nie jest ignorowana. Ścieżki są bezwzględne w notacji kanonicznej:

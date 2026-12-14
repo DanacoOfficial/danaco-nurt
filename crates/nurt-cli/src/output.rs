@@ -6,7 +6,7 @@
 // Responsibility:   Presentation of responses for people: colours and the text of a report.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Presentation of responses for people: colours and the text of a report.
@@ -51,6 +51,7 @@ impl Style {
         self.enabled
     }
 
+    /// Wraps the text in the color code when the style is enabled.
     fn paint(self, code: &str, text: &str) -> String {
         if self.enabled {
             format!("{code}{text}{RESET}")
@@ -103,6 +104,7 @@ pub fn render(response: &Response, format: OutputFormat, style: Style) -> String
     }
 }
 
+/// Returns the summary line of the report.
 fn summary(report: &Report, format: OutputFormat, style: Style) -> String {
     let name = status_name(report.status);
     let status = if report.error.is_some() || report.status == ReportStatus::Failed {
@@ -130,6 +132,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the response of a failed removal.
     fn failed() -> Response {
         let mut report = Report::new(ReportStatus::Failed, "remove");
         report.error = Some(Error::new(
@@ -139,6 +142,7 @@ mod tests {
         Response::new(report)
     }
 
+    /// Covers the case: auto colour needs a terminal without no color.
     #[test]
     fn auto_colour_needs_a_terminal_without_no_color() {
         assert!(Style::resolve(ColorMode::Auto, true, false).enabled);
@@ -148,6 +152,7 @@ mod tests {
         assert!(!Style::resolve(ColorMode::Never, true, false).enabled);
     }
 
+    /// Covers the case: plain style adds no escape sequences.
     #[test]
     fn plain_style_adds_no_escape_sequences() {
         assert_eq!(Style::plain().error("failed"), "failed");
@@ -158,6 +163,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: summary names status kind and error.
     #[test]
     fn summary_names_status_kind_and_error() {
         let text = render(&failed(), OutputFormat::Text, Style::plain());
@@ -172,6 +178,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: summary lists the fixes and the help of the error.
     #[test]
     fn summary_lists_the_fixes_and_the_help_of_the_error() {
         let mut report = Report::new(ReportStatus::Failed, "remove");
@@ -191,6 +198,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: successful summary has no error lines.
     #[test]
     fn successful_summary_has_no_error_lines() {
         let response = Response::new(Report::new(ReportStatus::Ok, "find"));
@@ -204,6 +212,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: enabled styles wrap the text in escape sequences.
     #[test]
     fn enabled_styles_wrap_the_text_in_escape_sequences() {
         let style = Style::resolve(ColorMode::Always, false, false);
@@ -215,6 +224,7 @@ mod tests {
         assert_eq!(Style::plain().emphasis("find"), "find");
     }
 
+    /// Covers the case: coloured summary paints the status and the kind.
     #[test]
     fn coloured_summary_paints_the_status_and_the_kind() {
         let style = Style::resolve(ColorMode::Always, false, false);
@@ -227,6 +237,7 @@ mod tests {
         assert!(text.starts_with(&format!("{RED}failed{RESET} ")), "{text}");
     }
 
+    /// Covers the case: status names are the names of the report.
     #[test]
     fn status_names_are_the_names_of_the_report() {
         assert_eq!(status_name(ReportStatus::Ok), "ok");
@@ -234,6 +245,7 @@ mod tests {
         assert_eq!(status_name(ReportStatus::Planned), "planned");
     }
 
+    /// Covers the case: json is the response document.
     #[test]
     fn json_is_the_response_document() {
         let text = render(&failed(), OutputFormat::Json, Style::plain());
@@ -241,6 +253,7 @@ mod tests {
         assert_eq!(parsed, failed());
     }
 
+    /// Covers the case: rendered text is printed as given.
     #[test]
     fn rendered_text_is_printed_as_given() {
         let mut response = failed();

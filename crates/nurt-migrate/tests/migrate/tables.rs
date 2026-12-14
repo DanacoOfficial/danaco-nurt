@@ -6,7 +6,7 @@
 // Responsibility:   Migration with the habit tables of the correction crate.
 // Dependencies:     nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Migration with the habit tables of the correction crate.
@@ -41,9 +41,10 @@ const COMMON_COMMANDS: usize = 500;
 const TABLE_DIRECTORY: &str = "../nurt-correct/tables";
 
 /// Script directories of the table entries.
-const SUITES: [(&str, &str, ScriptLanguage); 2] = [
+const SUITES: [(&str, &str, ScriptLanguage); 3] = [
     ("bash", "sh", ScriptLanguage::Bash),
     ("powershell", "ps1", ScriptLanguage::PowerShell),
+    ("cmd", "bat", ScriptLanguage::Cmd),
 ];
 
 /// Files of the common command set with their expected results.

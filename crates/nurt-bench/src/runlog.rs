@@ -6,7 +6,7 @@
 // Responsibility:   Run log `nurt-bench-run/1`: one JSON object per line.
 // Dependencies:     serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Run log `nurt-bench-run/1`: one JSON object per line.
@@ -395,6 +395,7 @@ pub(crate) mod tests {
     use crate::model::{Provider, StopReason, ToolCall, Usage, Weights};
     use serde_json::json;
 
+    /// Creates the header of a log for the tests.
     pub(crate) fn header(condition: Condition) -> RunHeader {
         RunHeader {
             format: RUN_FORMAT.to_owned(),
@@ -437,6 +438,7 @@ pub(crate) mod tests {
         }
     }
 
+    /// Creates a model event for the tests.
     pub(crate) fn model_event(step: u32, text: &str, command: Option<&str>) -> Event {
         Event::Model(Box::new(ModelEvent {
             step,
@@ -464,6 +466,7 @@ pub(crate) mod tests {
         }))
     }
 
+    /// Creates the end event with the outcome.
     pub(crate) fn end_event(outcome: Outcome) -> Event {
         Event::End(EndEvent {
             outcome,
@@ -478,6 +481,7 @@ pub(crate) mod tests {
         })
     }
 
+    /// Covers the case: writes and reads a log.
     #[test]
     fn writes_and_reads_a_log() {
         let dir = tempfile::tempdir().unwrap();
@@ -501,6 +505,7 @@ pub(crate) mod tests {
         }
     }
 
+    /// Covers the case: rejects logs without header or with misplaced end.
     #[test]
     fn rejects_logs_without_header_or_with_misplaced_end() {
         let end = serde_json::to_string(&end_event(Outcome::Answered)).unwrap();
@@ -518,6 +523,7 @@ pub(crate) mod tests {
         assert!(!is_complete(Path::new("/nonexistent/run.jsonl")));
     }
 
+    /// Covers the case: a log of a run that ended with an error is not final.
     #[test]
     fn a_log_of_a_run_that_ended_with_an_error_is_not_final() {
         let dir = tempfile::tempdir().unwrap();
@@ -534,6 +540,7 @@ pub(crate) mod tests {
         assert!(!is_final(&dir.path().join("absent.jsonl")));
     }
 
+    /// Covers the case: events are tagged.
     #[test]
     fn events_are_tagged() {
         let value = serde_json::to_value(end_event(Outcome::StepLimit)).unwrap();

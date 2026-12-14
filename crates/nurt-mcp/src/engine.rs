@@ -6,7 +6,7 @@
 // Responsibility:   [`Backend`] implementation on [`nurt_core::Engine`].
 // Dependencies:     nurt_contracts, nurt_core, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! [`Backend`] implementation on [`nurt_core::Engine`].
@@ -42,22 +42,26 @@ const CANCELLED_KIND: &str = "program";
 struct SinkListener(Arc<dyn EventSink>);
 
 impl EventListener for SinkListener {
+    /// Forwards the event to the sink.
     fn deliver(&self, event: DeliveredEvent) {
         forward(self.0.as_ref(), event);
     }
 }
 
+/// Forwards the stage events to the sink and drops the others.
 fn forward(sink: &dyn EventSink, event: DeliveredEvent) {
     if let EventBody::Stage(event) = event.body {
         sink.emit(event);
     }
 }
 
+/// Converts the error to the error of the call with its ABI code.
 fn call_error(error: &Error) -> CallError {
     CallError::new(error.code.abi(), error.message.clone())
 }
 
 impl Backend for Engine {
+    /// Returns the version of the engine and the limit of requests in flight.
     fn info(&self) -> BackendInfo {
         BackendInfo {
             version: Engine::info(self).version,
@@ -65,14 +69,17 @@ impl Backend for Engine {
         }
     }
 
+    /// Returns the revision of the catalog.
     fn catalog_rev(&self) -> Option<String> {
         Some(Engine::catalog_rev(self).to_owned())
     }
 
+    /// Reports whether the configuration asks for notices of jobs.
     fn notify_jobs(&self) -> bool {
         Engine::config(self).mcp.notify_jobs
     }
 
+    /// Runs the request on the engine and forwards its events to the sink.
     fn run(
         &self,
         request: &Request,
@@ -100,6 +107,7 @@ impl Backend for Engine {
         }
     }
 
+    /// Returns the help text for the topic.
     fn help(&self, query: &HelpQuery) -> Result<String, CallError> {
         let topic = query.topic.as_deref().unwrap_or("");
         let examples = query
@@ -115,6 +123,7 @@ impl Backend for Engine {
         .map_err(|error| call_error(&error))
     }
 
+    /// Returns the description of the subject.
     fn describe(&self, subject: &DescribeSubject) -> Result<String, CallError> {
         let name = match subject {
             DescribeSubject::Core => "core",
@@ -134,12 +143,14 @@ impl Backend for Engine {
             })
     }
 
+    /// Returns the text of the schema.
     fn schema(&self, name: SchemaName) -> Result<String, CallError> {
         Engine::schema(self, name.as_str())
             .map(str::to_owned)
             .map_err(|error| call_error(&error))
     }
 
+    /// Checks the request without running it.
     fn check(&self, request: &Request) -> Result<CheckOutcome, CallError> {
         match Engine::check(self, request) {
             Ok(report) => serde_json::to_value(&report)
@@ -167,6 +178,7 @@ mod tests {
 
     const KNOWN_PROGRAM: &str = "known";
 
+    /// Opens the engine with the state directory and the optional frontend for the tests.
     fn open(state: &std::path::Path, frontend: Option<FixtureFrontend>) -> Engine {
         let mut config =
             EngineConfig::new(Arc::new(VirtualClock::new()), Arc::new(TestHost::linux()))
@@ -178,6 +190,7 @@ mod tests {
         Engine::open(config).expect("engine opens in a temporary directory")
     }
 
+    /// Opens the engine with the state directory and the given frontend for the tests.
     fn open_with(state: &std::path::Path, frontend: Arc<dyn nurt_core::Frontend>) -> Engine {
         let config = EngineConfig::new(Arc::new(VirtualClock::new()), Arc::new(TestHost::linux()))
             .with_sources(ConfigSources::isolated())
@@ -186,6 +199,7 @@ mod tests {
         Engine::open(config).expect("engine opens in a temporary directory")
     }
 
+    /// Runs the program on the engine with the token and returns the response.
     fn run(engine: &Engine, program: &str, cancel: CancelToken) -> Response {
         Backend::run(
             engine,
@@ -200,11 +214,13 @@ mod tests {
     struct Collected(Mutex<Vec<Event>>);
 
     impl EventSink for Collected {
+        /// Keeps the event in the list.
         fn emit(&self, event: Event) {
             self.0.lock().expect("lock").push(event);
         }
     }
 
+    /// Covers the case: help passes the kind and the examples to the engine.
     #[test]
     fn help_passes_the_kind_and_the_examples_to_the_engine() {
         let temp = tempfile::tempdir().expect("temp dir");
@@ -227,6 +243,7 @@ mod tests {
         assert!(ask(Some(HelpKind::Error), None).is_err());
     }
 
+    /// Covers the case: info reports the engine version and a positive limit.
     #[test]
     fn info_reports_the_engine_version_and_a_positive_limit() {
         let temp = tempfile::tempdir().expect("temp dir");
@@ -236,6 +253,7 @@ mod tests {
         assert!(info.max_inflight >= 1);
     }
 
+    /// Covers the case: run without a front end reports unsupported in the response.
     #[test]
     fn run_without_a_front_end_reports_unsupported_in_the_response() {
         let temp = tempfile::tempdir().expect("temp dir");
@@ -246,6 +264,7 @@ mod tests {
         assert!(response.validate().is_ok());
     }
 
+    /// Covers the case: run of a bound program reaches the planner.
     #[test]
     fn run_of_a_bound_program_reaches_the_planner() {
         let temp = tempfile::tempdir().expect("temp dir");
@@ -259,6 +278,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: run with an invalid envelope reports the error in the response.
     #[test]
     fn run_with_an_invalid_envelope_reports_the_error_in_the_response() {
         let temp = tempfile::tempdir().expect("temp dir");
@@ -274,6 +294,7 @@ mod tests {
         assert!(response.report.error.is_some());
     }
 
+    /// Covers the case: cancelled token yields a cancelled response without running.
     #[test]
     fn cancelled_token_yields_a_cancelled_response_without_running() {
         let temp = tempfile::tempdir().expect("temp dir");
@@ -287,6 +308,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: help without a front end maps the error to a call status.
     #[test]
     fn help_without_a_front_end_maps_the_error_to_a_call_status() {
         let temp = tempfile::tempdir().expect("temp dir");
@@ -300,6 +322,7 @@ mod tests {
         assert_ne!(error.status, AbiStatus::Ok);
     }
 
+    /// Covers the case: describe without a front end maps the error to a call status.
     #[test]
     fn describe_without_a_front_end_maps_the_error_to_a_call_status() {
         let temp = tempfile::tempdir().expect("temp dir");
@@ -311,6 +334,7 @@ mod tests {
         assert_eq!(group.status, ErrorCode::Unsupported.abi());
     }
 
+    /// Covers the case: check without a front end is a language error not a call error.
     #[test]
     fn check_without_a_front_end_is_a_language_error_not_a_call_error() {
         let temp = tempfile::tempdir().expect("temp dir");
@@ -322,6 +346,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::Unsupported);
     }
 
+    /// Covers the case: check of a bound program is the check document.
     #[test]
     fn check_of_a_bound_program_is_the_check_document() {
         let temp = tempfile::tempdir().expect("temp dir");
@@ -336,6 +361,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: every schema name is served as json.
     #[test]
     fn every_schema_name_is_served_as_json() {
         let temp = tempfile::tempdir().expect("temp dir");
@@ -347,6 +373,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: only stage events reach the sink.
     #[test]
     fn only_stage_events_reach_the_sink() {
         let sink = Collected::default();

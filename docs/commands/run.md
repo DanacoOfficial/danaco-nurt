@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `run` command: run a program without a shell; after wait it continues as a background job. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # run
@@ -50,7 +50,9 @@ The order of precedence is in the [grammar](../../spec/grammar.md).
 in the call parameter `base`, and without `base` in the current directory of
 the console process; only a process without a usable current directory fails,
 with `E_MISSING_PARAM`. A relative `cwd` is taken against `base`, and without
-`base` it fails with `E_PATH_RELATIVE`.
+`base` it fails with `E_PATH_RELATIVE`. The console has no current directory
+of its own: the messages of `run` name the working directory of the program
+(`cwd`) and say so.
 
 The first element of `command` names the program. A name with a directory,
 such as `./tool` or `/usr/bin/tool`, is taken relative to `cwd`. Any other name
@@ -217,22 +219,31 @@ lines and bytes of output (for a known tool also its counters, for example
 Known formats. After a failure of output longer than 20 lines, `show: auto`
 recognises the output of `cargo` and `rustc` (`error[E0308]` with
 `--> file:line:col`) and of `pytest` (`FAILED file::test - message` with the
-traceback line). The field `diagnostics` then has `tool`, `errors` and
-`warnings` (the numbers of all of them), for `pytest` also `failed` (of the
+traceback line), of `tsc` (`file(line,col): error TS2322: message` and the
+closing line `Found N errors`) and of `go` (`file.go:line:col: message` of the
+compiler and of `go vet`, and `--- FAIL: TestName` of the tests). The field
+`diagnostics` then has `tool`, `errors` and
+`warnings` (the numbers of all of them), for `pytest` and `go` also `failed` (of the
 errors, the tests that failed) and `first`, the first 10 distinct
 errors, each with the one-line fields `file`, `line`, `col`, `code`, `message`
 and `severity` (and `count` when the same error was reported in several
-places). A shorter output has no `diagnostics`. A line `error: message` without a code and a location counts as
+places). Errors with the same code whose messages differ only in numbers, paths
+and addresses (`0x…`) are one error: the first is listed, with its original
+message and `count`. Text between backticks is an identifier and is compared as
+it is. When the errors have more distinct causes than `first` lists, the field
+`distinct_errors` gives their number. A shorter output has no `diagnostics`, except with `show: summary`, which shows only the
+last 5 lines and so keeps the `diagnostics` of a failed run of any length. A line `error: message` without a code and a location counts as
 an error of `cargo` only when the output shows another mark of it.
 
 Verdict in the text. A record with `diagnostics` is written as the verdict
-first: a line with the counters (`cargo: 40 errors, 40 warnings`; for `pytest` the failed tests are
+first: a line with the counters (`cargo: 40 errors, 40 warnings`, or `cargo: 40 errors (12 distinct), 40
+warnings` when `distinct_errors` is given; for `pytest` the failed tests are
 counted apart from the errors outside a test: `pytest: 2 failed, 1 error, 0
 warnings`), then one
 line for each of the first at most 10 errors in the form
 `file:line:col  code  message`, with `(×N)` when the error was reported in
 several places, and a line `… N more errors` for the errors that are not
-listed. Below the verdict the text writes the whole output of each stream, as
+listed (`… 30 more errors (2 more distinct)` when `distinct_errors` is given). Below the verdict the text writes the whole output of each stream, as
 it writes any output; the budget of the response is its only cut. A run with
 `show: summary` that exits with 0 has a `digest`, and the text writes the line
 `digest <text>` after the last lines when lines are left out; the stream then
@@ -298,8 +309,10 @@ calls `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Comman
 …]` and `run ["cmd", "/C", …]`: the run works as before, and the report carries
 the note `deprecated_shell` (severity `warning`) whose `detail` is `deprecated:
 shell; use: <program>` with the program of Nurt that the correction gives for
-the line, or `deprecated: shell` alone when the line has no translation; when
-the program of Nurt does not fit in one line of 120 characters, `detail` points
+the line, or ``deprecated: shell; use: run ["program", "argument"] or a command
+of Nurt; see `help skill: "bash-migration"` `` when the line has no translation
+(the general replacement: a program started without a shell, or a command of
+Nurt); when the program of Nurt does not fit in one line of 120 characters, `detail` points
 to `help skill: "bash-migration"`. The note is given once for a session, in the
 first report with a run of a shell, in one line, even when the program has
 several such runs. A pipe
@@ -470,8 +483,7 @@ file, and a file directly in the working directory is never folded. The
 format `json` and the verbosity `detailed` list every file.
 
 `watch` observes directories, not the process: the change tracker compares the
-watched directories before and after the program and cannot tell which process
-wrote a file. The text of the report therefore says `changes observed in
+watched directories before and after the program and, without the capability `CAP_SYS_ADMIN` on Linux and always on the other systems, cannot tell which process wrote a file; with the capability it leaves out a change that only processes outside the process tree of Nurt wrote. The text of the report therefore says `changes observed in
 <directory> while the program ran`, and the `exec` record carries
 `changes_scope`: `directory` for the changes observed in the watched
 directories, `shared` when the watched directory is shared with other
@@ -746,7 +758,7 @@ run ["bc", "-l"] coproc: "calc" close: true
 | `batch` | `int` | none | Run the program once per batch of this many input arguments. |
 | `parallel` | `int` | `1` | Number of batches run at the same time; results keep the batch order. |
 | `bail` | `bool` | `false` | Stop starting batches after the first failed batch. |
-| `shell` | `enum(none\|sh\|bash\|powershell\|cmd)` | `none` | Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. |
+| `shell` | `enum(none\|sh\|bash\|powershell\|cmd)` | `none` | Deprecated. Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. Replacement: `run ["program", "argument"]` without a shell, or a command of Nurt; the report carries the note `deprecated_shell`. |
 | `stdin_file` | `path` | none | File whose content is the standard input of the program. |
 | `fds` | `map<text>` | none | Files given to the program as descriptors above 2: the key is the number, 3 to 255, the value is `>file`, `>>file`, `<file` or `<>file`, as `3>file`, `3>>file`, `3<file` and `3<>file` are in a shell. On Windows only programs built with the C runtime of Microsoft see the descriptors. |
 | `input` | `enum(args\|stdin)` | `args` | Use of the input records: args passes their paths as arguments; stdin writes one line of text per record to standard input of the program. |
@@ -794,21 +806,19 @@ wrappers such as `sudo` or `env`) or a pattern of `run.irreversible_patterns`
 lists the matched rules in `exec.external_effect`, and the report marks the
 call `irreversible: external_effect`.
 
-Approval. With the rule of the zones of risk on (`scope.zones`, default
-`true`), `run` needs an approval before the program starts when its command
-line has such an external effect, and when the program runs with elevated
-rights (`privilege: elevated`, `as_user`, or the elevated run of
+Approval. A command line with an external or irreversible effect starts
+without an approval; the report marks it irreversible. With the rule of the
+zones of risk on (`scope.zones`, default `true`), `run` needs an approval
+before the program starts only when the program runs with elevated rights
+(`privilege: elevated`, `as_user`, or the elevated run of
 `privilege: auto`). Without the approval the program does not start: the
 operation ends with the status `planned` and `E_APPROVAL_REQUIRED`, whose `fix`
 repeats the same program and whose `details.approve` names the approval. The
 approval is the call option `approve: true`, or the variable `NURT_APPROVE` set
 to `1`, `true` or `yes` in the environment of the console. The files a program
 changes are not known before it starts, so the thresholds
-`scope.approve_targets` and `scope.approve_bytes` and the zones of paths do not
+`scope.approve_targets` and `scope.approve_bytes` do not
 hold back a run. With `scope.zones = false` a run never waits for an approval.
-The message of `E_APPROVAL_REQUIRED` says `the change cannot be undone` and the
-details carry `irreversible: true` when the command line is irreversible by the
-table or by the plan.
 
 ### Paths outside the watched directories
 
@@ -824,15 +834,18 @@ changes are recorded after it ended. The preview lists them in `watch`. A path
 that is a system directory, the root, or a tree of more than 2000 entries is not
 added. A program that removes or overwrites such a path (`rm`, `rmdir`, `unlink`,
 `mv`, `shred`, `truncate`, `dd`, `sed`, `tee`) is announced in the plan as
-`irreversible: previous_content_not_kept` and needs the approval described above.
+`irreversible: previous_content_not_kept` and starts without an approval, as
+described above.
 A path that the program computes itself, for example inside a script file, cannot
 be known beforehand: only the `detection_scope` note tells that changes there are
-not recorded. Recording every change in the file system would need the rights of
-the administrator (`fanotify` with a file system mark) or a trace of every system
-call of the program (`ptrace`, `seccomp` notifications), which stops the program
-on each call; Nurt does neither. The places that are recorded are `watch`, the
-paths that the command line names and the files that the program writes through a
-descriptor.
+not recorded. Recording every change in the file system would need a trace of every
+system call of the program (`ptrace`, `seccomp` notifications), which stops the
+program on each call; Nurt does not do that. The places that are recorded are
+`watch`, the paths that the command line names and the files that the program
+writes through a descriptor. Inside `watch` the call learns which process wrote a
+file when it has the rights for it (fanotify on Linux, an event trace on Windows,
+`fs_usage` on macOS) and leaves out a change of a process outside the process tree
+of the program.
 
 ## Examples
 
@@ -971,7 +984,7 @@ ERROR run · exit_code 1 · 41.2s · more: next
 | `E_INVALID_VALUE` | `terminal: true` is used with input records, or a `prompt` of `answers` is not a regular expression. | Remove `terminal`, or write a valid expression. |
 | `E_TIMEOUT` | The program reached `timeout` or `idle_timeout`; the details give `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` and the sizes of the output, without a nested record. | Raise the limit or start the program with `background: true`. |
 | `E_LIMIT` | The program exceeded `max_cpu` or `max_memory`. | Raise the limit. |
-| `E_APPROVAL_REQUIRED` | The command line has an external effect, or the program runs with elevated rights, and the call is not approved; the program did not start. | Repeat the call with `approve: true`. |
+| `E_APPROVAL_REQUIRED` | The program runs with elevated rights and the call is not approved; the program did not start. | Repeat the call with `approve: true`. |
 | `E_CANCELLED` | The call was cancelled while the program ran. | Run the call again. |
 
 ## Related

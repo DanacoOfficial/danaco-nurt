@@ -6,7 +6,7 @@
 // Responsibility:   End-to-end tests of programs, pipes and redirections written as one text.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! End-to-end tests of `run line: "…"`: the text is read by Nurt, no shell

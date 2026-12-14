@@ -6,7 +6,7 @@
 // Responsibility:   The detached supervisor process.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The detached supervisor process.
@@ -103,6 +103,7 @@ fn lock_host(table: &JobTable) -> Result<Option<File>> {
     Ok(None)
 }
 
+/// Accepts the launch posted to the supervisor and starts the job.
 fn accept(
     ctx: &ExecCtx,
     components: &Components,
@@ -171,6 +172,7 @@ impl NoticeWatch {
     }
 }
 
+/// Starts watching the notice file until the token is cancelled.
 fn watch_notice(path: PathBuf, token: CancelToken) -> NoticeWatch {
     let done = Arc::new(AtomicBool::new(false));
     let flag = Arc::clone(&done);

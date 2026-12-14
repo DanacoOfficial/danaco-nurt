@@ -6,7 +6,7 @@
 // Responsibility:   Golden programs: every program lexes without error, literal spans match the expected trees, and three programs have their full token stream checked.
 // Dependencies:     TokenKind, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Golden programs: every program lexes without error, literal spans match
@@ -164,7 +164,7 @@ fn lexes_every_golden_program_strictly() {
         "missing golden programs: {}",
         paths.len()
     );
-    paths.extend(programs(&root.join("tests/d1/golden")));
+    paths.extend(programs(&root.join("tests/language/golden")));
     for path in &paths {
         let (_, tokens) = lex_file(path);
         assert_eq!(
@@ -178,7 +178,7 @@ fn lexes_every_golden_program_strictly() {
 fn matches_literal_spans_and_values_of_the_golden_trees() {
     let root = workspace();
     let mut paths = programs(&root.join("spec/golden/ast"));
-    paths.extend(programs(&root.join("tests/d1/golden")));
+    paths.extend(programs(&root.join("tests/language/golden")));
     let checked: usize = paths.iter().map(|path| check_literal_spans(path)).sum();
     assert!(checked > 250, "too few literal nodes checked: {checked}");
 }

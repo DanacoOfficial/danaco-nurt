@@ -6,7 +6,7 @@
 // Responsibility:   State files of operations in progress.
 // Dependencies:     gix_hash, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! State files of operations in progress.
@@ -19,7 +19,7 @@
 //! operation stopped by Nurt can be concluded by Git and the reverse.
 //!
 //! Changes of state files are described by [`StateChange`] values; each one
-//! converts to a journal target and a mutation, so that commands write them
+//! converts to a log target and a mutation, so that commands write them
 //! in the same transaction as the index and the references.
 
 use std::fs;
@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 use gix_hash::ObjectId;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{Expect, Mutation, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::record::GitInProgress;
 use nurt_git::apply::StateFilePlan;
 
@@ -93,6 +93,7 @@ impl StateFile {
     ///
     /// assert_eq!(StateFile::MergeHead.file_name(), "MERGE_HEAD");
     /// ```
+    /// The example shows the use of `file_name`.
     #[must_use]
     pub const fn file_name(self) -> &'static str {
         match self {
@@ -221,6 +222,7 @@ pub(crate) fn quote(text: &str) -> String {
 /// std::fs::write(dir.path().join("MERGE_HEAD"), b"0000000000000000000000000000000000000001\n").unwrap();
 /// assert_eq!(detect(dir.path()).unwrap(), Some(OpState::Merge));
 /// ```
+/// The example shows the use of `detect`.
 pub fn detect(git_dir: &Path) -> Result<Option<OpState>> {
     if is_file(&StateFile::MergeHead.path(git_dir))? {
         return Ok(Some(OpState::Merge));
@@ -308,7 +310,7 @@ pub fn id_content(id: &ObjectId) -> Vec<u8> {
     merge_head_content(std::slice::from_ref(id))
 }
 
-/// A change of one state file, written through the journal.
+/// A change of one state file, written through the log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StateChange {
     /// Write the file with the given content, creating it when absent.
@@ -331,7 +333,7 @@ impl StateChange {
         }
     }
 
-    /// Journal target of the change in `git_dir`.
+    /// Log target of the change in `git_dir`.
     ///
     /// # Errors
     ///
@@ -370,6 +372,7 @@ impl StateChange {
     /// assert_eq!(plan.path, "MERGE_HEAD");
     /// assert!(plan.content.is_none());
     /// ```
+    /// The example shows the use of `to_plan`.
     #[must_use]
     pub fn to_plan(&self) -> StateFilePlan {
         StateFilePlan {
@@ -399,6 +402,7 @@ pub fn removals(git_dir: &Path, files: &[StateFile]) -> Result<Vec<StateChange>>
     Ok(out)
 }
 
+/// Converts the path to an absolute path.
 pub(crate) fn abs_path(path: &Path) -> Result<AbsPath> {
     AbsPath::new(path).map_err(|_| {
         Error::new(
@@ -411,6 +415,7 @@ pub(crate) fn abs_path(path: &Path) -> Result<AbsPath> {
     })
 }
 
+/// Parses the object identifiers of the state file.
 fn parse_ids(text: &[u8], file: StateFile) -> Result<Vec<ObjectId>> {
     let mut out = Vec::new();
     for line in text.split(|byte| *byte == b'\n') {
@@ -433,6 +438,7 @@ fn parse_ids(text: &[u8], file: StateFile) -> Result<Vec<ObjectId>> {
     Ok(out)
 }
 
+/// Reads the file when it exists.
 fn read_optional(path: &Path) -> Result<Option<Vec<u8>>> {
     match fs::read(path) {
         Ok(bytes) => Ok(Some(bytes)),
@@ -441,6 +447,7 @@ fn read_optional(path: &Path) -> Result<Option<Vec<u8>>> {
     }
 }
 
+/// Returns whether the path is a file.
 fn is_file(path: &Path) -> Result<bool> {
     match fs::metadata(path) {
         Ok(meta) => Ok(meta.is_file()),
@@ -449,6 +456,7 @@ fn is_file(path: &Path) -> Result<bool> {
     }
 }
 
+/// Returns whether the path is a directory.
 fn is_dir(path: &Path) -> Result<bool> {
     match fs::metadata(path) {
         Ok(meta) => Ok(meta.is_dir()),
@@ -457,6 +465,7 @@ fn is_dir(path: &Path) -> Result<bool> {
     }
 }
 
+/// Returns whether the path exists.
 fn exists(path: &Path) -> Result<bool> {
     match fs::symlink_metadata(path) {
         Ok(_) => Ok(true),
@@ -465,6 +474,7 @@ fn exists(path: &Path) -> Result<bool> {
     }
 }
 
+/// Builds the error for the failed access to the path.
 pub(crate) fn io_error(path: &Path, error: &io::Error) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -477,6 +487,7 @@ pub(crate) fn io_error(path: &Path, error: &io::Error) -> Error {
 mod tests {
     use super::*;
 
+    /// Creates a temporary directory for the tests.
     fn temp() -> tempfile::TempDir {
         tempfile::tempdir().expect("temporary directory")
     }
@@ -484,12 +495,14 @@ mod tests {
     const ONE: &str = "1111111111111111111111111111111111111111";
     const TWO: &str = "2222222222222222222222222222222222222222";
 
+    /// Covers the case: detects nothing in clean git directory.
     #[test]
     fn detects_nothing_in_clean_git_directory() {
         let dir = temp();
         assert_eq!(detect(dir.path()).unwrap(), None);
     }
 
+    /// Covers the case: detects operations in git status order.
     #[test]
     fn detects_operations_in_git_status_order() {
         let dir = temp();
@@ -515,6 +528,7 @@ mod tests {
         assert_eq!(detect(dir.path()).unwrap(), Some(OpState::Merge));
     }
 
+    /// Covers the case: reads merge state files.
     #[test]
     fn reads_merge_state_files() {
         let dir = temp();
@@ -534,6 +548,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: empty merge mode means fast forward allowed.
     #[test]
     fn empty_merge_mode_means_fast_forward_allowed() {
         let dir = temp();
@@ -545,6 +560,7 @@ mod tests {
         assert!(state.auto_merge.is_none());
     }
 
+    /// Covers the case: rejects invalid merge head.
     #[test]
     fn rejects_invalid_merge_head() {
         let dir = temp();
@@ -553,6 +569,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::GitRevision);
     }
 
+    /// Covers the case: writes identifiers one per line.
     #[test]
     fn writes_identifiers_one_per_line() {
         let one = ObjectId::from_hex(ONE.as_bytes()).unwrap();
@@ -564,6 +581,7 @@ mod tests {
         assert_eq!(id_content(&one), format!("{ONE}\n").into_bytes());
     }
 
+    /// Covers the case: lists removals of existing files only.
     #[test]
     fn lists_removals_of_existing_files_only() {
         let dir = temp();
@@ -579,6 +597,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: converts changes to targets and mutations.
     #[test]
     fn converts_changes_to_targets_and_mutations() {
         let dir = temp();
@@ -598,6 +617,7 @@ mod tests {
         assert!(remove.target(Path::new("relative")).is_err());
     }
 
+    /// Covers the case: in progress error lists concluding calls.
     #[test]
     fn in_progress_error_lists_concluding_calls() {
         let error = OpState::Merge.in_progress_error("/r");
@@ -627,6 +647,7 @@ mod tests {
         assert!(OpState::Revert.in_progress_error("/r").data().fix[0].starts_with("git.reset"));
     }
 
+    /// Covers the case: quotes paths for calls.
     #[test]
     fn quotes_paths_for_calls() {
         assert_eq!(quote(r#"a "b"\c"#), r#""a \"b\"\\c""#);

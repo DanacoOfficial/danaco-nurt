@@ -6,13 +6,13 @@
 // Responsibility:   The stage schedule.run: runs the action of a schedule at once, outside its run times and its run limit.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `schedule.run`.
 
 use nurt_contracts::error::{Error, ErrorCode};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
     StageData, StageDescriptor, StageImpl, StageInput, StageOutput,
@@ -39,6 +39,7 @@ use crate::trigger::time::value_duration;
 pub struct Run;
 
 impl StageImpl for Run {
+    /// Describes the stage `schedule.run`.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "schedule.run".to_owned(),
@@ -47,12 +48,14 @@ impl StageImpl for Run {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Run {
+    /// Plans the run of the schedule.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -72,6 +75,7 @@ impl EffectStage for Run {
         Ok(plan.with_state(definition))
     }
 
+    /// Applies the planned run.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -98,6 +102,7 @@ impl EffectStage for Run {
     }
 }
 
+/// Builds the definition to run from the arguments.
 fn definition(args: &BoundArgs, ctx: &ExecCtx) -> Result<Definition, Error> {
     let id = text_arg(args, "id")?.ok_or_else(|| {
         Error::new(
@@ -138,6 +143,7 @@ fn definition(args: &BoundArgs, ctx: &ExecCtx) -> Result<Definition, Error> {
     }
 }
 
+/// Reads the output records from the reply.
 fn output_records(reply: &serde_json::Value) -> Vec<Record> {
     reply
         .get("output")
@@ -151,6 +157,7 @@ fn output_records(reply: &serde_json::Value) -> Vec<Record> {
         .unwrap_or_default()
 }
 
+/// Runs the pipeline of the definition in this process.
 fn run_here(definition: &Definition, ctx: &ExecCtx) -> Result<Vec<Record>, Error> {
     let pipeline = match (&definition.pipeline, definition.action_kind.as_str()) {
         (Some(pipeline), PIPELINE_KIND) => pipeline,

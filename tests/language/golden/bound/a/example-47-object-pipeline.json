@@ -1,0 +1,267 @@
+{
+  "nurt": "1.2",
+  "bound": "1.2",
+  "catalog_rev": "sha256:f0686c3009b2d6893198ad10b64ae01ae206967d44d6b590043c5918b436c75d",
+  "corr_rev": "sha256:5f50639dfef5c02d90d2fabb16058666bfd4637e977a7101b770d748fc4b2477",
+  "program": {
+    "statements": [
+      {
+        "t": "pipeline",
+        "head": {
+          "t": "stage",
+          "name": "processes",
+          "effect": "read",
+          "phase": "source",
+          "args": [
+            {
+              "name": "name",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "user",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "pid",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "cwd",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "tree",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            }
+          ],
+          "span": [
+            1,
+            1,
+            1,
+            10
+          ]
+        },
+        "stages": [
+          {
+            "t": "stage",
+            "name": "filter",
+            "effect": "read",
+            "phase": "transform",
+            "args": [
+              {
+                "name": "condition",
+                "value": {
+                  "t": "bin",
+                  "op": ">",
+                  "l": {
+                    "t": "field",
+                    "name": "memory"
+                  },
+                  "r": {
+                    "t": "size",
+                    "v": 500000000
+                  }
+                },
+                "span": [
+                  1,
+                  21,
+                  1,
+                  35
+                ]
+              }
+            ],
+            "span": [
+              1,
+              14,
+              1,
+              35
+            ]
+          },
+          {
+            "t": "stage",
+            "name": "sort",
+            "effect": "read",
+            "phase": "transform",
+            "args": [
+              {
+                "name": "by",
+                "value": {
+                  "t": "list",
+                  "items": [
+                    {
+                      "t": "field",
+                      "name": "memory"
+                    }
+                  ]
+                },
+                "span": [
+                  1,
+                  44,
+                  1,
+                  50
+                ]
+              },
+              {
+                "name": "order",
+                "value": {
+                  "t": "enum",
+                  "v": "desc"
+                },
+                "span": [
+                  1,
+                  51,
+                  1,
+                  62
+                ]
+              }
+            ],
+            "span": [
+              1,
+              39,
+              1,
+              62
+            ]
+          },
+          {
+            "t": "stage",
+            "name": "select",
+            "effect": "read",
+            "phase": "transform",
+            "args": [
+              {
+                "name": "fields",
+                "value": {
+                  "t": "list",
+                  "items": [
+                    {
+                      "t": "field",
+                      "name": "pid"
+                    },
+                    {
+                      "t": "field",
+                      "name": "name"
+                    },
+                    {
+                      "t": "field",
+                      "name": "memory"
+                    }
+                  ]
+                },
+                "span": [
+                  1,
+                  73,
+                  1,
+                  88
+                ]
+              }
+            ],
+            "span": [
+              1,
+              66,
+              1,
+              88
+            ]
+          }
+        ],
+        "span": [
+          1,
+          1,
+          1,
+          88
+        ]
+      },
+      {
+        "t": "pipeline",
+        "head": {
+          "t": "stage",
+          "name": "processes",
+          "effect": "read",
+          "phase": "source",
+          "args": [
+            {
+              "name": "name",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "user",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "pid",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "cwd",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "tree",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            }
+          ],
+          "span": [
+            2,
+            1,
+            2,
+            10
+          ]
+        },
+        "stages": [
+          {
+            "t": "stage",
+            "name": "describe",
+            "effect": "read",
+            "phase": "transform",
+            "args": [],
+            "span": [
+              2,
+              14,
+              2,
+              22
+            ]
+          }
+        ],
+        "span": [
+          2,
+          1,
+          2,
+          22
+        ]
+      }
+    ]
+  }
+}

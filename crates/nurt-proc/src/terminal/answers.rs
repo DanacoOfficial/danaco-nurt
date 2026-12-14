@@ -6,7 +6,7 @@
 // Responsibility:   Answers to the prompts of a program on a captured terminal.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Answers to the prompts of a program on a captured terminal.
@@ -95,6 +95,7 @@ impl Prompter {
         }
     }
 
+    /// Locks the state and recovers from poisoning.
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -233,6 +234,7 @@ fn cleaned(bytes: &[u8]) -> String {
 }
 
 impl OutputSink for Prompter {
+    /// Writes the bytes of the stream to the inner sink.
     fn write(&self, stream: OutputStream, bytes: &[u8]) -> Result<()> {
         self.inner.write(stream, bytes)?;
         let added = cleaned(bytes);
@@ -254,10 +256,12 @@ impl OutputSink for Prompter {
         Ok(())
     }
 
+    /// Closes the stream of the inner sink.
     fn finish(&self, stream: OutputStream) -> Result<()> {
         self.inner.finish(stream)
     }
 
+    /// Returns the time of the last activity of the inner sink.
     fn last_activity(&self) -> Option<Duration> {
         self.inner.last_activity()
     }

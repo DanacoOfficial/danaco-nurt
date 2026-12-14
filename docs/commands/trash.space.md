@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents trash.space. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # trash.space
@@ -67,8 +67,8 @@ The thresholds define the state of the volume:
 
 Before a change the trash keeps previous content of a target only when the
 volume is eligible, the space service is running, the operation fits
-`journal.max_op_size` and `journal.max_size`, and `F − extra ≥ R + m` and
-`bytes_held + extra ≤ journal.max_size` both hold after the write, where
+`nurt-trash.max_op_size` and `nurt-trash.max_size`, and `F − extra ≥ R + m` and
+`bytes_held + extra ≤ nurt-trash.max_size` both hold after the write, where
 `extra` is the space the trash additionally occupies. Otherwise expired
 entries and then old entries are released within `space.sync_budget_ms`
 (1500 ms); when that is not enough, the target is changed without preservation

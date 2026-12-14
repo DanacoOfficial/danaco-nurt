@@ -6,7 +6,7 @@
 // Responsibility:   Execution of simple commands: assignments, functions, builtins and programs.
 // Dependencies:     builtins, expand, shell, sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of simple commands: assignments, functions, builtins and programs.
@@ -64,6 +64,7 @@ enum FileClass {
     Absent,
 }
 
+/// Classifies the file at the path.
 fn classify(path: &str) -> FileClass {
     match std::fs::metadata(path) {
         Ok(metadata) if metadata.is_file() => {
@@ -77,6 +78,7 @@ fn classify(path: &str) -> FileClass {
     }
 }
 
+/// Returns whether the word needs no quoting in the trace.
 fn is_safe_for_trace(word: &str) -> bool {
     !word.is_empty()
         && word.chars().all(|c| {
@@ -88,6 +90,7 @@ fn is_safe_for_trace(word: &str) -> bool {
         })
 }
 
+/// Returns the word quoted for the trace.
 fn trace_word(word: &str) -> String {
     if word.is_empty() {
         "''".to_owned()
@@ -185,6 +188,7 @@ impl Shell {
         self.run_simple_command(command)
     }
 
+    /// Runs the simple command.
     fn run_simple_command(&mut self, command: &SimpleCommand) -> Flow<i32> {
         self.state.line = command.line;
         self.last_substitution_status = None;
@@ -212,6 +216,7 @@ impl Shell {
         result
     }
 
+    /// Runs the command that consists of assignments only.
     fn run_assignment_statement(&mut self, command: &SimpleCommand) -> Flow<i32> {
         // Bash expands and stores the values first; the redirections only
         // create or truncate their files afterwards.
@@ -317,6 +322,7 @@ impl Shell {
         prefix
     }
 
+    /// Prints the trace of the command.
     fn trace_command(&mut self, words: &[String], assignments: &[EvalAssign]) {
         if !self.state.options.xtrace {
             return;
@@ -334,6 +340,7 @@ impl Shell {
         self.err_text(&format!("{prefix}{}\n", parts.join(" ")));
     }
 
+    /// Applies the temporary assignments of the command.
     fn apply_temporary_assignments(
         &mut self,
         assignments: &[EvalAssign],
@@ -351,6 +358,7 @@ impl Shell {
         Ok(saved)
     }
 
+    /// Restores the variables changed by the temporary assignments.
     fn restore_temporary_assignments(&mut self, saved: Vec<(String, Option<Variable>)>) {
         for (name, variable) in saved.into_iter().rev() {
             self.state.vars.restore(&name, variable);
@@ -713,6 +721,7 @@ fn missing_interpreter(path: &str) -> Option<String> {
 mod tests {
     use super::{is_safe_for_trace, trace_word};
 
+    /// Covers the case: quotes trace words only when needed.
     #[test]
     fn quotes_trace_words_only_when_needed() {
         assert_eq!(trace_word("ls"), "ls");

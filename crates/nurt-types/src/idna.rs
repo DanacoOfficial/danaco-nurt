@@ -6,7 +6,7 @@
 // Responsibility:   Internationalised domain names: conversion between Unicode labels and their ASCII form `xn--…` (RFC 5891, Punycode of RFC 3492).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Internationalised domain names: conversion between Unicode labels and
@@ -39,6 +39,7 @@ pub(crate) fn to_ascii(domain: &str) -> Option<String> {
     }
 }
 
+/// Reports whether the text is a dotted quad of four parts.
 fn is_dotted_quad(text: &str) -> bool {
     let parts: Vec<&str> = text.split('.').collect();
     parts.len() == 4
@@ -60,6 +61,7 @@ pub(crate) fn to_unicode(domain: &str) -> Option<String> {
     Some(labels.join("."))
 }
 
+/// Returns the payload of a label that has the ACE prefix.
 fn ace_payload(label: &str) -> Option<&str> {
     let prefix = label.get(..ACE_PREFIX.len())?;
     prefix
@@ -107,6 +109,7 @@ fn decode_label(input: &str) -> Option<String> {
     Some(output.into_iter().collect())
 }
 
+/// Returns the threshold of the digit position for the bias.
 const fn threshold(k: u32, bias: u32) -> u32 {
     if k <= bias {
         T_MIN
@@ -117,6 +120,7 @@ const fn threshold(k: u32, bias: u32) -> u32 {
     }
 }
 
+/// Returns the value of the Punycode digit.
 fn digit_value(byte: u8) -> Option<u32> {
     match byte {
         b'a'..=b'z' => Some(u32::from(byte - b'a')),
@@ -126,6 +130,7 @@ fn digit_value(byte: u8) -> Option<u32> {
     }
 }
 
+/// Adapts the bias after a delta is processed.
 fn adapt(delta: u32, points: u32, first: bool) -> u32 {
     let mut delta = if first { delta / DAMP } else { delta / 2 };
     delta += delta / points;
@@ -141,6 +146,7 @@ fn adapt(delta: u32, points: u32, first: bool) -> u32 {
 mod tests {
     use super::{to_ascii, to_unicode};
 
+    /// Covers the case: decodes labels of rfc 3492 samples.
     #[test]
     fn decodes_labels_of_rfc_3492_samples() {
         assert_eq!(to_unicode("xn--bcher-kva.de").as_deref(), Some("bücher.de"));
@@ -155,12 +161,14 @@ mod tests {
         assert_eq!(to_unicode("example.com").as_deref(), Some("example.com"));
     }
 
+    /// Covers the case: rejects malformed punycode.
     #[test]
     fn rejects_malformed_punycode() {
         assert_eq!(to_unicode("xn--bcher-kv!.de"), None);
         assert_eq!(to_unicode("xn--99999999999.de"), None);
     }
 
+    /// Covers the case: encodes with uts 46 mapping.
     #[test]
     fn encodes_with_uts_46_mapping() {
         assert_eq!(to_ascii("Bücher.de").as_deref(), Some("xn--bcher-kva.de"));

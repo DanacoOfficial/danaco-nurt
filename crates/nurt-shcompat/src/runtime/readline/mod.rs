@@ -6,7 +6,7 @@
 // Responsibility:   The configuration of the line editor: key maps, variables and the init file.
 // Dependencies:     completion, inputrc, keys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The configuration of the line editor as `bind` and the init file
@@ -80,6 +80,7 @@ impl KeyMap {
     /// that inserts the last argument count as the same function, as they do in
     /// the function table of the readline library.
     pub(crate) fn keys_of(&self, function: &str) -> Vec<&[u8]> {
+        /// Returns the canonical name of the command of the line editor.
         fn alias(name: &str) -> &str {
             match name {
                 "insert-last-argument" => "yank-last-arg",
@@ -172,6 +173,7 @@ pub(crate) struct Readline {
 }
 
 impl Default for Readline {
+    /// Returns the default variables of the line editor.
     fn default() -> Self {
         let variables = VARIABLE_DATA
             .lines()
@@ -537,6 +539,7 @@ pub(crate) fn describe_function(map: &KeyMap, function: &str, verb: &str) -> Str
 mod tests {
     use super::{Action, MapId, Readline};
 
+    /// Covers the case: loads the default bindings.
     #[test]
     fn loads_the_default_bindings() {
         let readline = Readline::default();
@@ -548,6 +551,7 @@ mod tests {
         assert_eq!(readline.variable("editing-mode"), Some("emacs"));
     }
 
+    /// Covers the case: describes a function.
     #[test]
     fn describes_a_function() {
         let readline = Readline::default();
@@ -559,6 +563,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sets variables like readline.
     #[test]
     fn sets_variables_like_readline() {
         let mut readline = Readline::default();

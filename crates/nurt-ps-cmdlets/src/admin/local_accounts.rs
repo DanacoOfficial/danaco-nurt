@@ -6,7 +6,7 @@
 // Responsibility:   The cmdlets of Microsoft.PowerShell.LocalAccounts on the accounts.* and groups.* commands.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cmdlets of `Microsoft.PowerShell.LocalAccounts` on `accounts`,
@@ -188,6 +188,7 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     add_all(registry, platform, defs);
 }
 
+/// Returns the account records of the kind.
 fn account_records(
     cx: &mut dyn CmdletContext,
     kind: &str,
@@ -197,6 +198,7 @@ fn account_records(
     Ok(records(&result).to_vec())
 }
 
+/// Builds the object of the user from the record.
 fn user_object(record: &serde_json::Value) -> Value {
     let mut shaped = record.clone();
     if let Some(map) = shaped.as_object_mut() {
@@ -209,6 +211,7 @@ fn user_object(record: &serde_json::Value) -> Value {
     shape(&shaped, USER_FIELDS, USER_TYPES)
 }
 
+/// Implements the Get-LocalUser cmdlet.
 fn get_local_user(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = list(cx, "Name");
     let sids = list(cx, "SID");
@@ -221,6 +224,7 @@ fn get_local_user(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit_matching(cx, &names, "Name", "LocalUser", items)
 }
 
+/// Implements the Get-LocalGroup cmdlet.
 fn get_local_group(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = list(cx, "Name");
     let sids = list(cx, "SID");
@@ -252,6 +256,7 @@ fn password_text(cx: &mut dyn CmdletContext) -> Result<Option<String>, RuntimeEr
     Ok(Some(text))
 }
 
+/// Implements the New-LocalUser cmdlet.
 fn new_local_user(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = text(cx, "Name").unwrap_or_default();
     let full_name = text(cx, "FullName");
@@ -280,6 +285,7 @@ fn new_local_user(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Set-LocalUser cmdlet.
 fn set_local_user(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = text(cx, "Name").unwrap_or_default();
     let comment = text(cx, "FullName").or_else(|| text(cx, "Description"));
@@ -327,6 +333,7 @@ fn selected_names(cx: &mut dyn CmdletContext) -> Result<Vec<String>, RuntimeErro
     Ok(names)
 }
 
+/// Runs the action for each name of the parameter.
 fn each_name(
     cx: &mut dyn CmdletContext,
     command: &str,
@@ -344,22 +351,27 @@ fn each_name(
     Ok(())
 }
 
+/// Implements the Remove-LocalUser cmdlet.
 fn remove_local_user(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     each_name(cx, "accounts.remove", "Remove-LocalUser", None)
 }
 
+/// Implements the Enable-LocalUser cmdlet.
 fn enable_local_user(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     each_name(cx, "accounts.modify", "Enable-LocalUser", Some(false))
 }
 
+/// Implements the Disable-LocalUser cmdlet.
 fn disable_local_user(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     each_name(cx, "accounts.modify", "Disable-LocalUser", Some(true))
 }
 
+/// Implements the Remove-LocalGroup cmdlet.
 fn remove_local_group(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     each_name(cx, "groups.remove", "Remove-LocalGroup", None)
 }
 
+/// Implements the New-LocalGroup cmdlet.
 fn new_local_group(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = text(cx, "Name").unwrap_or_default();
     let program = Prog::new("groups.create").pos(&name).build();
@@ -384,6 +396,7 @@ fn principal_name(cx: &mut dyn CmdletContext, value: &Value) -> String {
     }
 }
 
+/// Implements the Get-LocalGroupMember cmdlet.
 fn get_local_group_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let group_value = raw(cx, "Group").unwrap_or(Value::Null);
     let group = principal_name(cx, &group_value);
@@ -419,6 +432,7 @@ fn get_local_group_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError
     emit(cx, out)
 }
 
+/// Builds the statements that change the members of the group.
 fn member_statements(
     cx: &mut dyn CmdletContext,
     command: &str,
@@ -444,6 +458,7 @@ fn member_statements(
     Ok((group, built))
 }
 
+/// Implements the Add-LocalGroupMember cmdlet.
 fn add_local_group_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let (group, program) = member_statements(cx, "groups.add_member")?;
     change(
@@ -456,6 +471,7 @@ fn add_local_group_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError
     Ok(())
 }
 
+/// Implements the Remove-LocalGroupMember cmdlet.
 fn remove_local_group_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let (group, program) = member_statements(cx, "groups.remove_member")?;
     change(

@@ -6,7 +6,7 @@
 // Responsibility:   Retries after sharing and lock violations.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Retries after sharing and lock violations.
@@ -64,6 +64,7 @@ impl RetryPolicy {
     ///     [10, 20, 20].map(Duration::from_millis)
     /// );
     /// ```
+    /// The example shows the use of `delays`.
     #[must_use]
     pub fn delays(&self) -> Delays {
         Delays {
@@ -74,6 +75,7 @@ impl RetryPolicy {
 }
 
 impl Default for RetryPolicy {
+    /// Returns the sharing retry policy with the default delays.
     fn default() -> Self {
         Self::new(DEFAULT_SHARING_RETRY)
     }
@@ -89,6 +91,7 @@ pub struct Delays {
 impl Iterator for Delays {
     type Item = Duration;
 
+    /// Returns the next delay of the sequence or none when the budget is spent.
     fn next(&mut self) -> Option<Duration> {
         if self.remaining.is_zero() {
             return None;
@@ -129,6 +132,7 @@ impl Iterator for Delays {
 /// assert_eq!(waited, Duration::from_millis(30));
 /// assert_eq!(attempts, 3);
 /// ```
+/// The example shows the use of `run`.
 pub fn run<T, E>(
     policy: &RetryPolicy,
     mut sleep: impl FnMut(Duration),
@@ -154,10 +158,12 @@ mod tests {
     use crate::windows::error::codes::{ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION};
     use crate::windows::error::is_sharing_conflict;
 
+    /// Converts the millisecond values to durations.
     fn millis(values: &[u64]) -> Vec<Duration> {
         values.iter().copied().map(Duration::from_millis).collect()
     }
 
+    /// Covers the case: grows intervals up to the cap within the budget.
     #[test]
     fn grows_intervals_up_to_the_cap_within_the_budget() {
         let delays: Vec<_> = RetryPolicy::default().delays().collect();
@@ -168,6 +174,7 @@ mod tests {
         assert_eq!(delays.iter().sum::<Duration>(), DEFAULT_SHARING_RETRY);
     }
 
+    /// Covers the case: makes a single attempt with zero budget.
     #[test]
     fn makes_a_single_attempt_with_zero_budget() {
         assert_eq!(RetryPolicy::new(Duration::ZERO).delays().next(), None);
@@ -185,6 +192,7 @@ mod tests {
         assert_eq!(attempts, 1);
     }
 
+    /// Covers the case: stops after the budget with the last sharing error.
     #[test]
     fn stops_after_the_budget_with_the_last_sharing_error() {
         let mut clock = Duration::ZERO;
@@ -203,6 +211,7 @@ mod tests {
         assert_eq!(attempts, 13);
     }
 
+    /// Covers the case: succeeds once the conflict ends.
     #[test]
     fn succeeds_once_the_conflict_ends() {
         let mut slept = Vec::new();
@@ -224,6 +233,7 @@ mod tests {
         assert_eq!(slept, millis(&[10, 20, 40]));
     }
 
+    /// Covers the case: does not retry other errors.
     #[test]
     fn does_not_retry_other_errors() {
         let mut attempts = 0;
@@ -240,6 +250,7 @@ mod tests {
         assert_eq!(attempts, 1);
     }
 
+    /// Covers the case: reports the configured budget.
     #[test]
     fn reports_the_configured_budget() {
         let policy = RetryPolicy::new(Duration::from_millis(5));

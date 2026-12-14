@@ -6,7 +6,7 @@
 // Responsibility:   Conditions of the benchmark: the tool given to the model.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conditions of the benchmark: the tool given to the model.
@@ -48,6 +48,7 @@ impl Condition {
     /// assert_eq!(Condition::NurtGroups.as_str(), "nurt-groups");
     /// assert_eq!("pwsh".parse::<Condition>().ok(), Some(Condition::Pwsh));
     /// ```
+    /// The example shows the use of `as_str`.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -78,6 +79,7 @@ impl Condition {
 }
 
 impl fmt::Display for Condition {
+    /// Writes the name of the condition.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -86,6 +88,7 @@ impl fmt::Display for Condition {
 impl FromStr for Condition {
     type Err = BenchError;
 
+    /// Parses the condition from its name.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         Self::ALL
             .into_iter()
@@ -102,6 +105,7 @@ impl FromStr for Condition {
 mod tests {
     use super::*;
 
+    /// Covers the case: parses every condition from its name.
     #[test]
     fn parses_every_condition_from_its_name() {
         for condition in Condition::ALL {
@@ -110,12 +114,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects unknown condition.
     #[test]
     fn rejects_unknown_condition() {
         let error = "zsh".parse::<Condition>().unwrap_err();
         assert!(error.to_string().contains("unknown condition"));
     }
 
+    /// Covers the case: nurt conditions share the tool definition.
     #[test]
     fn nurt_conditions_share_the_tool_definition() {
         assert!(Condition::Nurt.is_nurt());
@@ -125,6 +131,7 @@ mod tests {
         assert_eq!(Condition::Pwsh.tool_file(), "pwsh");
     }
 
+    /// Covers the case: serializes in kebab case.
     #[test]
     fn serializes_in_kebab_case() {
         let text = serde_json::to_string(&Condition::NurtGroups).unwrap();

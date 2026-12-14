@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents diff.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # diff
@@ -56,6 +56,23 @@ z zakończeniami `crlf` i `lf` różnią się, chyba że ustawiono
 `ignore_whitespace`. Pliki o zawartości binarnej są porównywane według skrótu
 zawartości; różnica daje jeden rekord z `binary: true` i bez wierszy.
 
+Przy `stat: true` wynik zawiera zamiast fragmentów jeden rekord `change` dla
+każdego pliku, który się różni, tak jak `git.diff stat: true`: `path`, `action`
+(`create`, `modify`, `delete` albo `rename`), `from` dla zmiany nazwy oraz
+liczby `added` i `removed` wierszy; plik binarny ma flagę `binary`.
+
+Przy `ignore_moved: true` blok co najmniej 3 kolejnych usuniętych wierszy,
+który występuje jako kolejne dodane wiersze gdzie indziej w tym samym pliku,
+porównywany bez białych znaków, jest przeniesieniem, a fragment, którego
+wszystkie zmienione wiersze należą do przeniesień, jest pomijany; fragment, który
+zawiera też inną zmianę, zostaje w całości. Bloki są wyszukiwane w obrębie
+jednego pliku, a nie między plikami katalogu.
+
+Pierwszy wiersz wyniku, który zawiera wszystkie fragmenty, kończy się wnioskiem w
+jednym zdaniu: `3 hunks in 2 files: +12 −3 lines`. Wynik z `stat: true` ma wniosek
+ze swoich rekordów `change`: `3 files changed: 1 new, 2 modified, +35 −3 lines`.
+Wynik ucięty przez `limit` go nie ma.
+
 Równe wejścia nie dają żadnych rekordów.
 
 ## Parametry {#parameters}
@@ -67,13 +84,15 @@ Równe wejścia nie dają żadnych rekordów.
 | `against` | `path \| stream<any>` | brak | Plik lub nazwany wynik, z którym wejście jest porównywane w postaci etapu. |
 | `context` | `int` | `3` | Liczba wierszy kontekstu wokół każdej zmiany. |
 | `ignore_whitespace` | `bool` | `false` | Ignoruje zmiany w białych znakach. |
+| `stat` | `bool` | `false` | Tylko liczby dodanych i usuniętych wierszy każdego pliku, jako rekordy change. |
+| `ignore_moved` | `bool` | `false` | Pomija fragmenty, które tylko przenoszą bloki wierszy w obrębie pliku. |
 
 ## Wejście i wyjście {#input-and-output}
 
 | Postać | Wejście | Wyjście |
 |---|---|---|
-| `source` | `none` | `hunk` |
-| `stage` | `entry`, `content` | `hunk` |
+| `source` | `none` | `hunk`, `change` |
+| `stage` | `entry`, `content` | `hunk`, `change` |
 
 Pola rekordu `hunk`:
 

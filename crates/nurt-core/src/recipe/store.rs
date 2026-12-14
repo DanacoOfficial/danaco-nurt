@@ -6,7 +6,7 @@
 // Responsibility:   Files of the saved recipes and the rules of their names and locations.
 // Dependencies:     nurt_contracts, serde, toml
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Files of the saved recipes and the rules of their names and locations.
@@ -233,6 +233,7 @@ pub(crate) fn parse(text: &str, path: &Path) -> Result<RecipeFile, Error> {
     Ok(RecipeFile { recipes })
 }
 
+/// Joins the words of the text into a single line.
 fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -301,6 +302,7 @@ pub(crate) fn load(path: &Path) -> Result<Option<RecipeFile>, Error> {
     parse(&text, path).map(Some)
 }
 
+/// Builds the input and output error of the path.
 fn io_error(path: &Path, error: &std::io::Error) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -422,6 +424,7 @@ impl Locations {
     }
 }
 
+/// Builds the error of a project recipe without a base directory.
 fn no_base() -> Error {
     Error::new(
         ErrorCode::MissingParam,
@@ -430,9 +433,9 @@ fn no_base() -> Error {
     )
     .with_stage(Stage::Bind)
     .with_problem("recipe_base")
-    .with_fix("recipe save scope: account")
 }
 
+/// Builds the error of an engine without an account directory.
 fn no_account_directory() -> Error {
     Error::new(
         ErrorCode::Config,
@@ -447,6 +450,7 @@ fn no_account_directory() -> Error {
 mod tests {
     use super::*;
 
+    /// Creates the recipe for the tests.
     fn recipe(name: &str, description: Option<&str>, program: &str) -> Recipe {
         Recipe {
             name: name.to_owned(),
@@ -455,6 +459,7 @@ mod tests {
         }
     }
 
+    /// Creates the recipe file from the recipes for the tests.
     fn file_of(recipes: Vec<Recipe>) -> RecipeFile {
         RecipeFile {
             recipes: recipes
@@ -464,6 +469,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: names are lower case words without separators of paths.
     #[test]
     fn names_are_lower_case_words_without_separators_of_paths() {
         for name in ["build", "a", "run-tests", "v2_check", "0day"] {
@@ -488,6 +494,7 @@ mod tests {
         assert!(check_name(&"x".repeat(MAX_NAME)).is_ok());
     }
 
+    /// Covers the case: content needs a program and one line of description.
     #[test]
     fn content_needs_a_program_and_one_line_of_description() {
         assert!(check_content("count", None).is_ok());
@@ -497,6 +504,7 @@ mod tests {
         assert!(check_content(&"x".repeat(MAX_PROGRAM_BYTES + 1), None).is_err());
     }
 
+    /// Covers the case: a file is written and read back without loss.
     #[test]
     fn a_file_is_written_and_read_back_without_loss() {
         let file = file_of(vec![
@@ -523,6 +531,7 @@ mod tests {
         assert_eq!(back, file, "{text}");
     }
 
+    /// Covers the case: the file shows a program as it is written.
     #[test]
     fn the_file_shows_a_program_as_it_is_written() {
         let file = file_of(vec![recipe(
@@ -540,6 +549,7 @@ mod tests {
         assert!(text.contains("format = \"nurt-recipes/1\"\n"));
     }
 
+    /// Covers the case: recipes are written in the order of their names.
     #[test]
     fn recipes_are_written_in_the_order_of_their_names() {
         let file = file_of(vec![recipe("b", None, "count"), recipe("a", None, "count")]);
@@ -547,6 +557,7 @@ mod tests {
         assert!(text.find("[recipe.a]").unwrap() < text.find("[recipe.b]").unwrap());
     }
 
+    /// Covers the case: a file with another format or unknown keys is refused with its path.
     #[test]
     fn a_file_with_another_format_or_unknown_keys_is_refused_with_its_path() {
         let path = Path::new("/home/user/recipes.toml");
@@ -569,6 +580,7 @@ mod tests {
         assert!(parse("not toml [", path).is_err());
     }
 
+    /// Covers the case: the first line is the first line that holds text.
     #[test]
     fn the_first_line_is_the_first_line_that_holds_text() {
         assert_eq!(
@@ -577,6 +589,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: locations prefer the project and find the nearest file.
     #[test]
     fn locations_prefer_the_project_and_find_the_nearest_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -604,6 +617,7 @@ mod tests {
         assert_eq!(locations.all(Some(Scope::Account)).unwrap().len(), 1);
     }
 
+    /// Covers the case: a new project file is placed by the project file or by the base.
     #[test]
     fn a_new_project_file_is_placed_by_the_project_file_or_by_the_base() {
         let dir = tempfile::tempdir().unwrap();

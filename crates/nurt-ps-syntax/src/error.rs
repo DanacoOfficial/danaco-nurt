@@ -6,7 +6,7 @@
 // Responsibility:   Syntax errors reported by the tokenizer and the parser.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Syntax errors reported by the tokenizer and the parser.
@@ -61,6 +61,7 @@ impl ParseError {
 }
 
 impl fmt::Display for ParseError {
+    /// Writes the position, the message and the identifier of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {} ({})", self.span.start, self.message, self.id)
     }

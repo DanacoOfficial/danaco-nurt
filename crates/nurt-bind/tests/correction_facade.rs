@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of `bind_with_correction` that the corpora do not express.
 // Dependencies:     bind_support, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-06
+// Version:          0.1.10, 2026-12-06
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -268,7 +268,8 @@ fn reports_an_unknown_field_without_correction() {
     let error = bind(&document, catalog(), &linux()).unwrap_err();
     assert_eq!(error.code(), ErrorCode::UnknownField);
     let names = expected_names(&error);
-    assert!(!names.is_empty() && names.len() <= 8);
+    // `expected` lists every field of the records, as the message does.
+    assert!(names.len() > 8 && names.iter().any(|name| name == "path"));
 }
 
 #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   Entry kinds and BSD file flags.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entry kinds and BSD file flags.
@@ -58,6 +58,7 @@ const RESTORED_FLAGS: u32 = (UF_SETTABLE | SF_SETTABLE) & !UF_COMPRESSED;
 /// assert_eq!(file_kind(0o100_644), FileKind::File);
 /// assert_eq!(file_kind(0o120_755), FileKind::Symlink);
 /// ```
+/// The example shows the use of `file_kind`.
 #[must_use]
 pub fn file_kind(mode: u32) -> FileKind {
     match mode & S_IFMT {
@@ -82,6 +83,7 @@ pub fn file_kind(mode: u32) -> FileKind {
 /// let restored = flags_to_restore(u64::from(UF_HIDDEN), UF_COMPRESSED);
 /// assert_eq!(restored, UF_HIDDEN | UF_COMPRESSED);
 /// ```
+/// The example shows the use of `flags_to_restore`.
 #[must_use]
 pub fn flags_to_restore(stored: u64, current: u32) -> u32 {
     let stored = u32::try_from(stored & u64::from(u32::MAX)).unwrap_or_default();
@@ -99,6 +101,7 @@ pub fn flags_to_restore(stored: u64, current: u32) -> u32 {
 /// assert_eq!(unblocked_flags(UF_IMMUTABLE | UF_HIDDEN), Some(UF_HIDDEN));
 /// assert_eq!(unblocked_flags(UF_HIDDEN), None);
 /// ```
+/// The example shows the use of `unblocked_flags`.
 #[must_use]
 pub fn unblocked_flags(current: u32) -> Option<u32> {
     (current & WRITE_BLOCKING_FLAGS != 0).then_some(current & !WRITE_BLOCKING_FLAGS)
@@ -114,6 +117,7 @@ pub fn unblocked_flags(current: u32) -> Option<u32> {
 /// assert_eq!(hidden_flags(0), Some(UF_HIDDEN));
 /// assert_eq!(hidden_flags(UF_HIDDEN), None);
 /// ```
+/// The example shows the use of `hidden_flags`.
 #[must_use]
 pub fn hidden_flags(current: u32) -> Option<u32> {
     (current & UF_HIDDEN == 0).then_some(current | UF_HIDDEN)
@@ -130,6 +134,7 @@ mod tests {
     /// `SF_DATALESS`: outside both settable masks.
     const SF_DATALESS: u32 = 0x4000_0000;
 
+    /// Covers the case: classifies entry types from mode.
     #[test]
     fn classifies_entry_types_from_mode() {
         let table = [
@@ -146,6 +151,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: restores settable user and system flags.
     #[test]
     fn restores_settable_user_and_system_flags() {
         let stored = u64::from(UF_NODUMP | UF_HIDDEN | SF_ARCHIVED | UF_IMMUTABLE);
@@ -155,6 +161,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keeps compression and unsettable flags of target.
     #[test]
     fn keeps_compression_and_unsettable_flags_of_target() {
         let stored = u64::from(UF_COMPRESSED | SF_DATALESS | UF_HIDDEN);
@@ -165,12 +172,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: ignores stored bits above 32.
     #[test]
     fn ignores_stored_bits_above_32() {
         let stored = (1_u64 << 40) | u64::from(UF_HIDDEN);
         assert_eq!(flags_to_restore(stored, 0), UF_HIDDEN);
     }
 
+    /// Covers the case: clears only write blocking flags.
     #[test]
     fn clears_only_write_blocking_flags() {
         let all_blocking = UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND;
@@ -178,6 +187,7 @@ mod tests {
         assert_eq!(unblocked_flags(UF_NODUMP | UF_HIDDEN), None);
     }
 
+    /// Covers the case: adds hidden flag once.
     #[test]
     fn adds_hidden_flag_once() {
         assert_eq!(hidden_flags(UF_NODUMP), Some(UF_NODUMP | UF_HIDDEN));

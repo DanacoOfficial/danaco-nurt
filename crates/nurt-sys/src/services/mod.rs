@@ -6,7 +6,7 @@
 // Responsibility:   Service managers: systemd, the Windows service control manager and launchd.
 // Dependencies:     linux, macos, nurt_contracts, windows
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Service managers: systemd, the Windows service control manager and launchd.
@@ -26,7 +26,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{
     Effect, EffectStatus, Service, ServiceManager, ServiceScope, ServiceState, StartType,
 };
@@ -318,6 +318,7 @@ impl ServiceAction {
     ///
     /// assert_eq!(ServiceAction::Restart.as_str(), "restart");
     /// ```
+    /// The example shows the use of `as_str`.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -494,6 +495,7 @@ pub trait ServiceControl: Send + Sync {
 pub struct SystemServiceControl;
 
 impl ServiceControl for SystemServiceControl {
+    /// Starts the service and waits for it.
     fn start(
         &self,
         service: &Service,
@@ -505,6 +507,7 @@ impl ServiceControl for SystemServiceControl {
         perform(&*backend, ServiceAction::Start, service, wait, tx, ctx)
     }
 
+    /// Stops the service and waits for it.
     fn stop(
         &self,
         service: &Service,
@@ -516,6 +519,7 @@ impl ServiceControl for SystemServiceControl {
         perform(&*backend, ServiceAction::Stop, service, wait, tx, ctx)
     }
 
+    /// Restarts the service and waits for it.
     fn restart(
         &self,
         service: &Service,
@@ -527,6 +531,7 @@ impl ServiceControl for SystemServiceControl {
         perform(&*backend, ServiceAction::Restart, service, wait, tx, ctx)
     }
 
+    /// Enables the service.
     fn enable(
         &self,
         service: &Service,
@@ -544,6 +549,7 @@ impl ServiceControl for SystemServiceControl {
         )
     }
 
+    /// Disables the service.
     fn disable(
         &self,
         service: &Service,
@@ -573,6 +579,7 @@ impl ServiceControl for SystemServiceControl {
 ///     .collect();
 /// assert_eq!(commands, ["services", "start", "stop", "restart", "enable", "disable"]);
 /// ```
+/// The example shows the use of `stages`.
 #[must_use]
 pub fn stages() -> Vec<Arc<dyn StageImpl>> {
     let mut stages: Vec<Arc<dyn StageImpl>> = vec![Arc::new(Services)];
@@ -602,6 +609,7 @@ pub fn stages() -> Vec<Arc<dyn StageImpl>> {
 pub struct Services;
 
 impl StageImpl for Services {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: SERVICES_COMMAND.to_owned(),
@@ -610,17 +618,20 @@ impl StageImpl for Services {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         ServiceFilter::from_args(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Services {
+    /// Runs the command and returns the records of the services.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -654,6 +665,7 @@ struct ServiceFilter {
 }
 
 impl ServiceFilter {
+    /// Builds the request from the arguments.
     fn from_args(args: &BoundArgs) -> Result<Self> {
         let name = match args.value(PARAM_NAME) {
             None | Some(Value::Null) => NameFilter::Any,
@@ -674,6 +686,7 @@ impl ServiceFilter {
         Ok(Self { name, state, scope })
     }
 
+    /// Reports whether the state of the service matches the wanted state.
     fn matches_state(&self, service: &Service) -> bool {
         let Some(wanted) = &self.state else {
             return true;
@@ -688,6 +701,7 @@ impl ServiceFilter {
     }
 }
 
+/// Parses the text as the scope of a service.
 fn parse_scope(text: &str) -> Result<ServiceScope> {
     text.parse().map_err(|_| {
         Error::new(
@@ -699,6 +713,7 @@ fn parse_scope(text: &str) -> Result<ServiceScope> {
     })
 }
 
+/// Compiles the pattern to a regular expression.
 fn compile_regex(pattern: &RegexValue) -> Result<regex::Regex> {
     regex::RegexBuilder::new(&pattern.pattern)
         .case_insensitive(pattern.flags.case_insensitive)
@@ -715,6 +730,7 @@ fn compile_regex(pattern: &RegexValue) -> Result<regex::Regex> {
         })
 }
 
+/// Builds the error of an argument of a wrong type.
 fn type_error(name: &str, expected: &str, found: &Value) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -800,6 +816,7 @@ impl ServiceCommand {
         self.action
     }
 
+    /// Returns the time to wait for the action.
     fn wait(self, args: &BoundArgs) -> Result<Duration> {
         if !self.action.waits() {
             return Ok(Duration::ZERO);
@@ -819,6 +836,7 @@ impl ServiceCommand {
 }
 
 impl StageImpl for ServiceCommand {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.action.as_str().to_owned(),
@@ -827,6 +845,7 @@ impl StageImpl for ServiceCommand {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let wait = self.wait(args)?;
         let mut info = StaticInfo {
@@ -843,12 +862,14 @@ impl StageImpl for ServiceCommand {
         Ok(info)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for ServiceCommand {
+    /// Plans the effect of the command.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -864,6 +885,7 @@ impl EffectStage for ServiceCommand {
         plan_actions(&*backend, self.action, services, ctx)
     }
 
+    /// Applies the planned effect of the command.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -954,6 +976,7 @@ struct Target {
 }
 
 impl Target {
+    /// Builds the transition of the service.
     fn of(backend: &dyn ServiceBackend, service: &Service) -> Result<Self> {
         let manager = backend.manager();
         if service.manager != manager {
@@ -1084,6 +1107,7 @@ fn await_settled(
     }
 }
 
+/// Builds the error of an action that did not finish in time.
 fn timeout_error(
     action: ServiceAction,
     name: &str,
@@ -1108,6 +1132,7 @@ fn timeout_error(
     error
 }
 
+/// Builds the error of an action that failed.
 fn failed_error(manager: ServiceManager, name: &str, status: &ServiceStatus) -> Error {
     let reason = status
         .result
@@ -1124,6 +1149,7 @@ fn failed_error(manager: ServiceManager, name: &str, status: &ServiceStatus) -> 
     .with_detail("result", reason.into())
 }
 
+/// Builds the entry of an irreversible transition.
 fn irreversible_entry(transition: &ServiceTransition) -> IrreversibleEntry {
     IrreversibleEntry {
         reason: Irreversible::ServiceChanged,
@@ -1134,6 +1160,7 @@ fn irreversible_entry(transition: &ServiceTransition) -> IrreversibleEntry {
     }
 }
 
+/// Builds the note of a transition that changed nothing.
 fn unchanged_note(transition: &ServiceTransition) -> NotableEntry {
     let mut note = NotableEntry::new(Notable::Unchanged);
     note.path = Some(transition.target());
@@ -1145,6 +1172,7 @@ fn unchanged_note(transition: &ServiceTransition) -> NotableEntry {
     note
 }
 
+/// Builds the record of the effect of the transition.
 fn effect_record(transition: &ServiceTransition, status: EffectStatus) -> Record {
     let effect = Effect {
         status,

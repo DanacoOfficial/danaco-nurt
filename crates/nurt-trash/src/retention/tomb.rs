@@ -6,26 +6,26 @@
 // Responsibility:   Tombstones of expired entries.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tombstones of expired entries.
 //!
-//! An expired entry leaves `tomb/<N>.json` in the journal directory of its
+//! An expired entry leaves `tomb/<N>.json` in the trash directory of its
 //! volume: the metrics shown by `history`, without data and without any
-//! expiry time. At most `journal.history_keep` tombstones are kept per
+//! expiry time. At most `nurt-log.history_keep` tombstones are kept per
 //! volume; older ones are removed first.
 
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{EntryState, ExpiryReason, OpId, OpKind};
+use nurt_contracts::log::{EntryState, ExpiryReason, OpId, OpKind};
 use nurt_contracts::report::Irreversible;
 use serde::{Deserialize, Serialize};
 
 use super::port::{Area, EntryFacts, RetentionStore};
 
-/// Directory of tombstones in the journal directory of a volume.
+/// Directory of tombstones in the trash directory of a volume.
 pub(crate) const TOMB_DIR: &str = "tomb";
 
 /// Width of the zero-padded operation number in file names.
@@ -100,7 +100,7 @@ pub(crate) fn write(
             ),
         )
     })?;
-    store.write_file(Area::Journal(volume), &file_name(tombstone.op), &content)
+    store.write_file(Area::Log(volume), &file_name(tombstone.op), &content)
 }
 
 /// Tombstone of `op` on `volume`, when it exists.
@@ -114,12 +114,12 @@ pub(crate) fn read(
     volume: &AbsPath,
     op: OpId,
 ) -> Result<Option<Tombstone>> {
-    let Some(content) = store.read_file(Area::Journal(volume), &file_name(op))? else {
+    let Some(content) = store.read_file(Area::Log(volume), &file_name(op))? else {
         return Ok(None);
     };
     serde_json::from_slice(&content).map(Some).map_err(|error| {
         Error::new(
-            ErrorCode::JournalCorrupt,
+            ErrorCode::TrashCorrupt,
             format!("tombstone of entry {} is not valid: {error}", op.0),
         )
     })
@@ -132,7 +132,7 @@ pub(crate) fn read(
 /// Returns `E_IO` when the directory cannot be read.
 pub(crate) fn list(store: &dyn RetentionStore, volume: &AbsPath) -> Result<Vec<OpId>> {
     let mut ops: Vec<OpId> = store
-        .list_dir(Area::Journal(volume), TOMB_DIR)?
+        .list_dir(Area::Log(volume), TOMB_DIR)?
         .iter()
         .filter_map(|name| parse_name(name))
         .collect();
@@ -152,11 +152,12 @@ pub(crate) fn prune(store: &dyn RetentionStore, volume: &AbsPath, keep: u32) -> 
     let keep = usize::try_from(keep).unwrap_or(usize::MAX);
     let excess = ops.len().saturating_sub(keep);
     for op in ops.iter().take(excess) {
-        store.remove_file(Area::Journal(volume), &file_name(*op))?;
+        store.remove_file(Area::Log(volume), &file_name(*op))?;
     }
     Ok(excess)
 }
 
+/// Parses the operation identifier from the name of the marker.
 fn parse_name(name: &str) -> Option<OpId> {
     let digits = name.strip_suffix(SUFFIX)?;
     if digits.len() < NUMBER_WIDTH || !digits.bytes().all(|b| b.is_ascii_digit()) {
@@ -171,6 +172,7 @@ mod tests {
     use super::super::testing::{MemStore, entry, mount};
     use super::*;
 
+    /// Covers the case: tombstone file names are zero padded.
     #[test]
     fn tombstone_file_names_are_zero_padded() {
         assert_eq!(file_name(OpId(12)), "tomb/000000000012.json");
@@ -180,6 +182,7 @@ mod tests {
         assert_eq!(parse_name("00000000001x.json"), None);
     }
 
+    /// Checks that tombstone round trips and has no expiry time.
     #[test]
     fn tombstone_round_trips_and_has_no_expiry_time() {
         let store = MemStore::new();
@@ -190,7 +193,7 @@ mod tests {
         assert_eq!(read(&store, &volume, OpId(8)).unwrap(), None);
 
         let text =
-            String::from_utf8(store.file(Area::Journal(&volume), &file_name(OpId(7)))).unwrap();
+            String::from_utf8(store.file(Area::Log(&volume), &file_name(OpId(7)))).unwrap();
         let fields: serde_json::Map<String, serde_json::Value> =
             serde_json::from_str(&text).unwrap();
         let mut names: Vec<&str> = fields.keys().map(String::as_str).collect();
@@ -212,17 +215,19 @@ mod tests {
         assert_eq!(fields["reason"], "ops");
     }
 
+    /// Checks that invalid tombstone is reported as corrupt.
     #[test]
     fn invalid_tombstone_is_reported_as_corrupt() {
         let store = MemStore::new();
         let volume = mount("/home");
         store
-            .write_file(Area::Journal(&volume), &file_name(OpId(3)), b"{}")
+            .write_file(Area::Log(&volume), &file_name(OpId(3)), b"{}")
             .unwrap();
         let error = read(&store, &volume, OpId(3)).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::JournalCorrupt);
+        assert_eq!(error.code(), ErrorCode::TrashCorrupt);
     }
 
+    /// Covers the case: history keep removes the oldest tombstones.
     #[test]
     fn history_keep_removes_the_oldest_tombstones() {
         let store = MemStore::new();
@@ -243,6 +248,7 @@ mod tests {
         assert_eq!(prune(&store, &volume, 1000).unwrap(), 0);
     }
 
+    /// Covers the case: names of numbers above twelve digits round trip.
     #[test]
     fn names_of_numbers_above_twelve_digits_round_trip() {
         for op in [999_999_999_999, 1_000_000_000_000, u64::MAX] {
@@ -256,6 +262,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: names with superfluous zeros or foreign characters are not tombstones.
     #[test]
     fn names_with_superfluous_zeros_or_foreign_characters_are_not_tombstones() {
         for name in [
@@ -273,6 +280,7 @@ mod tests {
         }
     }
 
+    /// Checks that listing ignores files that are not tombstones.
     #[test]
     fn listing_ignores_files_that_are_not_tombstones() {
         let store = MemStore::new();
@@ -286,10 +294,10 @@ mod tests {
             .unwrap();
         }
         store
-            .write_file(Area::Journal(&volume), "tomb/notes.txt", b"x")
+            .write_file(Area::Log(&volume), "tomb/notes.txt", b"x")
             .unwrap();
         store
-            .write_file(Area::Journal(&volume), "tomb/0000000000003.json", b"{}")
+            .write_file(Area::Log(&volume), "tomb/0000000000003.json", b"{}")
             .unwrap();
         assert_eq!(
             list(&store, &volume).unwrap(),
@@ -297,6 +305,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: pruning keeps the newest tombstones at every boundary.
     #[test]
     fn pruning_keeps_the_newest_tombstones_at_every_boundary() {
         let volume = mount("/home");
@@ -323,6 +332,7 @@ mod tests {
         assert!(list(&store, &volume).unwrap().is_empty());
     }
 
+    /// Covers the case: writing a tombstone twice keeps one file.
     #[test]
     fn writing_a_tombstone_twice_keeps_one_file() {
         let store = MemStore::new();
@@ -334,6 +344,7 @@ mod tests {
         assert_eq!(read(&store, &volume, OpId(4)).unwrap(), Some(tombstone));
     }
 
+    /// Covers the case: tombstone keeps multibyte kind and the metrics of the entry.
     #[test]
     fn tombstone_keeps_multibyte_kind_and_the_metrics_of_the_entry() {
         let store = MemStore::new();
@@ -350,16 +361,17 @@ mod tests {
         assert_eq!(read(&store, &volume, OpId(5)).unwrap(), Some(tombstone));
     }
 
+    /// Checks that unreadable tombstone content is reported as corrupt.
     #[test]
     fn unreadable_tombstone_content_is_reported_as_corrupt() {
         let store = MemStore::new();
         let volume = mount("/home");
         for content in [&b""[..], b"\xff\xfe", b"[]", b"{\"op\":1"] {
             store
-                .write_file(Area::Journal(&volume), &file_name(OpId(6)), content)
+                .write_file(Area::Log(&volume), &file_name(OpId(6)), content)
                 .unwrap();
             let error = read(&store, &volume, OpId(6)).unwrap_err();
-            assert_eq!(error.code(), ErrorCode::JournalCorrupt, "{content:?}");
+            assert_eq!(error.code(), ErrorCode::TrashCorrupt, "{content:?}");
         }
     }
 }

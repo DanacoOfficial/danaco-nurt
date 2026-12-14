@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (limits).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::value::{self, Value};
@@ -26,7 +26,7 @@ fn reports_the_limits_without_parameters() {
     assert_eq!(done.records.len(), 1);
     assert_eq!(
         done.records[0].kind,
-        nurt_contracts::value::RecordKind::JournalState
+        nurt_contracts::value::RecordKind::LogState
     );
     assert!(done.irreversible.is_empty());
 }

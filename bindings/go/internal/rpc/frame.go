@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/internal/rpc/frame.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Package rpc implements the client side of the JSON-RPC 2.0 transport used
@@ -64,6 +64,7 @@ func (r *Reader) Read() ([]byte, error) {
 	return r.readLine()
 }
 
+// readLine reads one line of the header.
 func (r *Reader) readLine() ([]byte, error) {
 	for {
 		var line []byte
@@ -95,6 +96,7 @@ func (r *Reader) readLine() ([]byte, error) {
 	}
 }
 
+// readContentLength reads the header and returns the body of the message.
 func (r *Reader) readContentLength() ([]byte, error) {
 	length := -1
 	headerBytes := 0

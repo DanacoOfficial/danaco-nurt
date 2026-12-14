@@ -6,14 +6,14 @@
 // Responsibility:   Engine over a virtual file system for the pipeline tests of the interfaces.
 // Dependencies:     nurt_contracts, nurt_core, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Engine over a virtual file system for the pipeline tests of the
 //! interfaces.
 //!
 //! The world holds the files `/data/a.log`, `/data/b.log` and `/data/c.log`
-//! of 10, 200 and 300 bytes, a journal that keeps the committed operations
+//! of 10, 200 and 300 bytes, a log that keeps the committed operations
 //! and a language front end that knows the programs of [`PROGRAMS`]. The
 //! stages `find` and `remove` work on the virtual file system; the record
 //! stages are those of the engine. The module is compiled with the Cargo
@@ -26,7 +26,7 @@ use std::sync::Arc;
 use nurt_contracts::bound::BoundDocument;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Follow};
-use nurt_contracts::journal::{FileOp, MutationTx, apply_ops};
+use nurt_contracts::log::{FileOp, MutationTx, apply_ops};
 use nurt_contracts::record::{Change, ChangeAction};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, ReadStage,
@@ -38,7 +38,7 @@ use nurt_core::fixtures::FixtureFrontend;
 use nurt_core::{Engine, EngineConfig};
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::host::TestHost;
-use nurt_testkit::journal::RecordingJournal;
+use nurt_testkit::log::RecordingLog;
 use nurt_testkit::vfs::{VirtualFs, test_path};
 use serde_json::json;
 
@@ -78,8 +78,8 @@ pub struct World {
     pub engine: Engine,
     /// Virtual file system of the engine.
     pub fs: Arc<VirtualFs>,
-    /// Journal of the engine.
-    pub journal: Arc<RecordingJournal>,
+    /// Log of the engine.
+    pub log: Arc<RecordingLog>,
     /// Clock of the engine.
     pub clock: Arc<VirtualClock>,
 }
@@ -105,13 +105,13 @@ pub fn world() -> Result<World> {
         let length = usize::try_from(size).map_err(|_| internal("negative file size"))?;
         fs.write_file(&test_path(path)?, &vec![b'x'; length])?;
     }
-    let journal = Arc::new(RecordingJournal::keeping(fs.clone()));
+    let log = Arc::new(RecordingLog::keeping(fs.clone()));
     let engine = Engine::open(
         EngineConfig::new(clock.clone(), Arc::new(TestHost::linux()))
             .with_sources(ConfigSources::isolated())
             .without_state_dir()
             .with_fs(fs.clone())
-            .with_journal(journal.clone())
+            .with_log(log.clone())
             .with_frontend(Arc::new(frontend()?))
             .with_stage(Arc::new(Find))
             .with_stage(Arc::new(Remove)),
@@ -120,7 +120,7 @@ pub fn world() -> Result<World> {
     Ok(World {
         engine,
         fs,
-        journal,
+        log,
         clock,
     })
 }
@@ -133,10 +133,12 @@ pub(crate) fn open() -> std::result::Result<EngineBackend, CallError> {
     Ok(EngineBackend::new(engine, clock))
 }
 
+/// Builds the internal error with the message.
 fn internal(message: &str) -> Error {
     Error::new(ErrorCode::Internal, message)
 }
 
+/// Builds the frontend with the programs of the end-to-end tests.
 fn frontend() -> Result<FixtureFrontend> {
     Ok(FixtureFrontend::new()
         .with_bound(LIST, program(find_stage(), Vec::new())?)
@@ -151,6 +153,7 @@ fn frontend() -> Result<FixtureFrontend> {
         ))
 }
 
+/// Builds the JSON of the stage `find`.
 fn find_stage() -> serde_json::Value {
     json!({
         "t": "stage", "name": "find", "effect": "read", "phase": "source",
@@ -158,6 +161,7 @@ fn find_stage() -> serde_json::Value {
     })
 }
 
+/// Builds the JSON of the stage `filter`.
 fn filter_stage() -> serde_json::Value {
     json!({
         "t": "stage", "name": "filter", "effect": "read", "phase": "transform",
@@ -169,18 +173,21 @@ fn filter_stage() -> serde_json::Value {
     })
 }
 
+/// Builds the JSON of the stage `count`.
 fn count_stage() -> serde_json::Value {
     json!({
         "t": "stage", "name": "count", "effect": "read", "phase": "transform", "args": []
     })
 }
 
+/// Builds the JSON of the stage `remove`.
 fn remove_stage() -> serde_json::Value {
     json!({
         "t": "stage", "name": "remove", "effect": "local", "phase": "mutate", "args": []
     })
 }
 
+/// Builds the bound document of the head and the stages.
 fn program(head: serde_json::Value, stages: Vec<serde_json::Value>) -> Result<BoundDocument> {
     serde_json::from_value(json!({
         "nurt": "1.0", "bound": "1.0", "catalog_rev": "cat-1", "corr_rev": "corr-1",
@@ -193,6 +200,7 @@ fn program(head: serde_json::Value, stages: Vec<serde_json::Value>) -> Result<Bo
 struct Find;
 
 impl StageImpl for Find {
+    /// Describes the stage `find` as a source.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "find".to_owned(),
@@ -201,12 +209,14 @@ impl StageImpl for Find {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Find {
+    /// Produces the records of the stage.
     fn execute<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -238,6 +248,7 @@ struct Remove;
 struct Targets(Vec<AbsPath>);
 
 impl StageImpl for Remove {
+    /// Describes the stage `remove`.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "remove".to_owned(),
@@ -246,12 +257,14 @@ impl StageImpl for Remove {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Remove {
+    /// Plans the removal of the records of the input.
     fn plan<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -276,6 +289,7 @@ impl EffectStage for Remove {
         Ok(plan.with_state(Targets(targets)))
     }
 
+    /// Applies the planned removal.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,

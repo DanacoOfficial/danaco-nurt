@@ -6,7 +6,7 @@
 // Responsibility:   Layout conventions of a document, used for new content: line ending, indentation unit, attribute quote and line-oriented layout.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Layout conventions of a document, used for new content: line ending,
@@ -34,6 +34,7 @@ pub struct XmlStyle {
 }
 
 impl Default for XmlStyle {
+    /// Returns the default style.
     fn default() -> Self {
         Self {
             eol: "\n",
@@ -177,18 +178,21 @@ impl XmlTree {
 mod tests {
     use super::*;
 
+    /// Covers the case: equally frequent indentation units resolve deterministically.
     #[test]
     fn equally_frequent_indentation_units_resolve_deterministically() {
         let tree = XmlTree::parse("<a>\n  <b/>\n\t\t<c/>\n</a>").unwrap();
         assert_eq!(tree.style().indent_unit, "\t\t");
     }
 
+    /// Covers the case: dominant indentation unit wins.
     #[test]
     fn dominant_indentation_unit_wins() {
         let tree = XmlTree::parse("<a>\n    <b/>\n    <c/>\n\t<d/>\n</a>").unwrap();
         assert_eq!(tree.style().indent_unit, "    ");
     }
 
+    /// Covers the case: crlf document selects crlf line ending.
     #[test]
     fn crlf_document_selects_crlf_line_ending() {
         let tree = XmlTree::parse("<a>\r\n  <b/>\r\n</a>").unwrap();
@@ -196,6 +200,7 @@ mod tests {
         assert!(tree.style().multiline);
     }
 
+    /// Covers the case: single quoted attributes select single quote.
     #[test]
     fn single_quoted_attributes_select_single_quote() {
         let tree = XmlTree::parse("<a x='1' y='2' z=\"3\"/>").unwrap();

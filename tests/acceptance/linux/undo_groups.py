@@ -7,7 +7,7 @@
 # Responsibility:   Checks that undo and redo restore the changes of the groups git, archive and documents, and of SQLite databases.
 # Dependencies:     python3 with sqlite3, git, the nurt executable under test, undo.py of the same directory
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 #
 # Usage: python3 -I undo_groups.py NURT [--results DIR] [--directory DIR] [--only TEXT]

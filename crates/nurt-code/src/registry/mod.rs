@@ -6,7 +6,7 @@
 // Responsibility:   Language registry and language detection.
 // Dependencies:     detect, nurt_contracts, tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Language registry and language detection.
@@ -85,6 +85,7 @@ pub struct Grammar {
 }
 
 impl fmt::Debug for Grammar {
+    /// Writes the debug form of the grammar to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Grammar")
             .field("abi_version", &self.language.abi_version())
@@ -132,6 +133,7 @@ impl LoadedGrammar {
 }
 
 impl fmt::Debug for LoadedGrammar {
+    /// Writes the debug form of the loaded grammar to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("LoadedGrammar")
             .field("tags", &self.tags.is_some())
@@ -161,6 +163,7 @@ pub struct ParsedSource<'a> {
 }
 
 impl fmt::Debug for ParsedSource<'_> {
+    /// Writes the debug form of the parsed source to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ParsedSource")
             .field("language", &self.language)
@@ -250,10 +253,12 @@ fn scalar_count(bytes: &[u8]) -> usize {
     bytes.iter().filter(|&&b| (b & 0xC0) != 0x80).count()
 }
 
+/// Converts the size to a 64-bit number.
 pub(crate) fn to_u64(value: usize) -> u64 {
     u64::try_from(value).unwrap_or(u64::MAX)
 }
 
+/// Converts the size to a 32-bit number.
 pub(crate) fn to_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }
@@ -264,6 +269,7 @@ pub struct Registry {
 }
 
 impl fmt::Debug for Registry {
+    /// Writes the debug form of the registry to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_list()
             .entries(self.entries.iter().map(|entry| entry.spec.id.as_str()))
@@ -291,6 +297,7 @@ impl Registry {
     /// assert!(registry.spec(&rust).is_some());
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
+    /// The example shows the use of `builtin`.
     #[must_use]
     pub fn builtin() -> &'static Registry {
         static BUILTIN: OnceLock<Registry> = OnceLock::new();
@@ -339,6 +346,7 @@ impl Registry {
         Ok(())
     }
 
+    /// Adds the specifications of the provider to the registry.
     fn push_specs(&mut self, specs: Vec<LanguageSpec>, provider: &Arc<dyn GrammarProvider>) {
         self.entries.extend(specs.into_iter().map(|spec| Entry {
             spec,
@@ -381,6 +389,7 @@ impl Registry {
     /// assert_eq!(registry.resolve_name("Py").map(|id| id.to_string()), Some("python".to_owned()));
     /// assert!(registry.resolve_name("cobol").is_none());
     /// ```
+    /// The example shows the use of `resolve_name`.
     #[must_use]
     pub fn resolve_name(&self, name: &str) -> Option<LanguageId> {
         let wanted = name.trim().to_ascii_lowercase();
@@ -436,6 +445,7 @@ impl Registry {
     /// assert_eq!(parsed.tree.root_node().kind(), "source_file");
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
+    /// The example shows the use of `parse`.
     pub fn parse<'a>(&self, id: &LanguageId, source: &'a [u8]) -> Result<ParsedSource<'a>> {
         let grammar = self.grammar(id)?;
         let mut parser = Parser::new();
@@ -459,6 +469,7 @@ impl Registry {
         })
     }
 
+    /// Returns the entry of the language.
     fn entry(&self, id: &LanguageId) -> Option<&Entry> {
         self.entries.iter().find(|entry| entry.spec.id == *id)
     }
@@ -473,6 +484,7 @@ pub fn unsupported(id: &LanguageId) -> Error {
     )
 }
 
+/// Loads the grammar of the entry.
 fn load(entry: &Entry) -> LoadResult {
     let id = &entry.spec.id;
     let grammar = entry.provider.grammar(id).ok_or_else(|| {
@@ -510,6 +522,7 @@ mod tests {
     struct Extra;
 
     impl GrammarProvider for Extra {
+        /// Returns the languages of the test provider.
         fn languages(&self) -> Vec<LanguageSpec> {
             let id = LanguageId::new("extra").unwrap();
             vec![LanguageSpec {
@@ -524,6 +537,7 @@ mod tests {
             }]
         }
 
+        /// Returns none because the test provider has no grammar.
         fn grammar(&self, _id: &LanguageId) -> Option<Grammar> {
             None
         }
@@ -532,17 +546,20 @@ mod tests {
     struct Duplicate;
 
     impl GrammarProvider for Duplicate {
+        /// Returns the languages of the test provider.
         fn languages(&self) -> Vec<LanguageSpec> {
             let mut specs = Extra.languages();
             specs[0].id = LanguageId::new("rust").unwrap();
             specs
         }
 
+        /// Returns none because the test provider has no grammar.
         fn grammar(&self, _id: &LanguageId) -> Option<Grammar> {
             None
         }
     }
 
+    /// Covers the case: provider languages are listed and unloadable grammar is unsupported.
     #[test]
     fn provider_languages_are_listed_and_unloadable_grammar_is_unsupported() {
         let registry = Registry::with_provider(Arc::new(Extra)).unwrap();
@@ -556,12 +573,14 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::UnsupportedLanguage);
     }
 
+    /// Covers the case: duplicate language is rejected.
     #[test]
     fn duplicate_language_is_rejected() {
         let error = Registry::with_provider(Arc::new(Duplicate)).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: unknown language fails with unsupported language.
     #[test]
     fn unknown_language_fails_with_unsupported_language() {
         let registry = Registry::builtin();
@@ -571,6 +590,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::UnsupportedLanguage);
     }
 
+    /// Covers the case: positions count unicode scalar values.
     #[test]
     fn positions_count_unicode_scalar_values() {
         let registry = Registry::builtin();
@@ -591,6 +611,7 @@ mod tests {
         assert_eq!(parsed.line_text(3), "x = \"éüλw\"; y = 1");
     }
 
+    /// Covers the case: spans after multibyte text on crlf lines count scalar values.
     #[test]
     fn spans_after_multibyte_text_on_crlf_lines_count_scalar_values() {
         let text = "x = \"é\"\r\ny = \"λλ\"; z = 1\r\n";
@@ -611,6 +632,7 @@ mod tests {
         assert_eq!(parsed.line_text(text.len()), "");
     }
 
+    /// Covers the case: leading byte order mark does not break the parse or move offsets.
     #[test]
     fn leading_byte_order_mark_does_not_break_the_parse_or_move_offsets() {
         for (language, text, name) in [
@@ -632,6 +654,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: byte order mark is replaced by spaces of the same length.
     #[test]
     fn byte_order_mark_is_replaced_by_spaces_of_the_same_length() {
         assert_eq!(without_bom(b"\xEF\xBB\xBFab").as_ref(), b"   ab");
@@ -639,6 +662,7 @@ mod tests {
         assert_eq!(without_bom(b"").as_ref(), b"");
     }
 
+    /// Covers the case: line text past the end of the source is the last line.
     #[test]
     fn line_text_past_the_end_of_the_source_is_the_last_line() {
         let parsed = Registry::builtin()

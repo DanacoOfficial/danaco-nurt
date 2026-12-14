@@ -3,18 +3,18 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::history
-// Responsibility:   Stage of the `history` command: journal entries as `operation` records, latest first.
+// Responsibility:   Stage of the `history` command: log entries as `operation` records, latest first.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Stage of the `history` command: journal entries as `operation` records,
+//! Stage of the `history` command: log entries as `operation` records,
 //! latest first.
 
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::{
-    HistoryQuery, ItemDetail, JournalStore, OpId, OpState, OperationRecord, SessionId, TargetAction,
+use nurt_contracts::log::{
+    HistoryQuery, ItemDetail, LogStore, OpId, OpState, OperationRecord, SessionId, TargetAction,
 };
 use nurt_contracts::record::OperationItem;
 use nurt_contracts::stage::{
@@ -114,7 +114,7 @@ fn session_filter(parsed: &HistoryArgs, current: Option<SessionId>) -> Option<Se
 }
 
 /// Items of an operation for `details: true`; an expired operation keeps none.
-fn items_of(store: &dyn JournalStore, operation: &OperationRecord) -> Result<Vec<OperationItem>> {
+fn items_of(store: &dyn LogStore, operation: &OperationRecord) -> Result<Vec<OperationItem>> {
     if operation.state == OpState::Expired {
         return Ok(Vec::new());
     }
@@ -122,6 +122,7 @@ fn items_of(store: &dyn JournalStore, operation: &OperationRecord) -> Result<Vec
     Ok(details.items.iter().map(operation_item).collect())
 }
 
+/// Converts the item detail into an operation item.
 fn operation_item(detail: &ItemDetail) -> OperationItem {
     OperationItem {
         path: Path::from(display_path(&detail.path)),
@@ -135,6 +136,7 @@ fn operation_item(detail: &ItemDetail) -> OperationItem {
     }
 }
 
+/// Returns the name of the target action.
 fn action_name(action: &TargetAction) -> String {
     serde_json::to_value(action)
         .ok()
@@ -146,21 +148,25 @@ fn action_name(action: &TargetAction) -> String {
 pub(super) struct History;
 
 impl StageImpl for History {
+    /// Returns the descriptor of the history stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let parsed = parse(args)?;
         Ok(super::static_info(parsed.path.into_iter().collect()))
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for History {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

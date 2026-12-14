@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Documents project.check.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # project.check
@@ -55,6 +55,16 @@ diagnostyki czytnikiem projektu (formy Go, Rust i TypeScript
 `file:line:column: message`) albo, dla katalogu bez rozpoznanego projektu,
 wszystkimi czytnikami. Katalog bez rozpoznanego projektu jest sprawdzany podanymi
 poleceniami i tylko nimi.
+
+Nazwa w `commands`, która nie jest żadnym z czterech kroków, definiuje krok
+wywołania, tak że ciąg dowolnych programów jest jednym sprawdzeniem: budowa,
+potem krok wywołania, potem testy. Taki krok jest wykonywany po krokach tabeli, w
+kolejności, w jakiej wywołanie zapisuje nazwy, jako program, którego wyjście jest
+czytane czytnikami diagnostyki. Przy swoim błędzie zatrzymuje sprawdzenie jak
+każdy inny krok, a `rerun` nieudanego kroku wywołania jest programem
+`project.check commands: {name: [...]}` z jego poleceniem. `steps` nazywa tylko
+cztery kroki tabeli; krok wywołania jest wykonywany zawsze, gdy `commands` go
+nazywa.
 
 Każdy krok ma własny limit czasu, `timeout`. Krok, którego program nie jest
 zainstalowany, jest pomijany z przyczyną `tool_missing`; krok testowy projektu bez

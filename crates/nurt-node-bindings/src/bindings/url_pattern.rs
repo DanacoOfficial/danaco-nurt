@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('url_pattern') binding: the URLPattern class of the WHATWG URL Pattern Standard.
 // Dependencies:     nurt_js, url, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `url_pattern` binding.
@@ -835,6 +835,7 @@ fn parse_with_base(input: &str, base: Option<&str>) -> Option<Url> {
     }
 }
 
+/// Returns the string held by the value, or none when the value is not a string.
 fn optional_string(scope: &mut dyn Scope, value: Value) -> JsResult<Option<String>> {
     match scope.kind(value) {
         ValueKind::Undefined | ValueKind::Null => Ok(None),
@@ -943,6 +944,7 @@ fn canonicalize(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Canonicalizes the text of the given component kind for the optional scheme.
 fn canonicalize_text(kind: u32, value: &str, scheme: Option<&str>) -> Option<String> {
     match kind {
         KIND_PROTOCOL => {

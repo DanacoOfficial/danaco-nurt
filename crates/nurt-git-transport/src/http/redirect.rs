@@ -6,7 +6,7 @@
 // Responsibility:   Redirect policy of smart HTTP, as applied by `git`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Redirect policy of smart HTTP, as applied by `git`.
@@ -20,6 +20,7 @@ use super::failure::{NetworkFailure, NetworkProblem};
 /// Maximum number of redirects followed for one request; the default of curl.
 pub(crate) const MAX_REDIRECTS: usize = 50;
 
+/// Parses the URL.
 fn parse(url: &str) -> Option<url::Url> {
     url::Url::parse(url).ok()
 }
@@ -88,6 +89,7 @@ mod tests {
 
     const ORIGINAL: &str = "https://original/a/info/refs?service=git-upload-pack";
 
+    /// Covers the case: derives base of redirect with same tail.
     #[test]
     fn derives_base_of_redirect_with_same_tail() {
         let base = base_url(
@@ -98,6 +100,7 @@ mod tests {
         assert_eq!(base.ok().as_deref(), Some("https://redirected.org/b"));
     }
 
+    /// Covers the case: allows upgrade from http to https.
     #[test]
     fn allows_upgrade_from_http_to_https() {
         let base = base_url(
@@ -108,6 +111,7 @@ mod tests {
         assert_eq!(base.ok().as_deref(), Some("https://original/b"));
     }
 
+    /// Covers the case: rejects downgrade other schemes and changed tails.
     #[test]
     fn rejects_downgrade_other_schemes_and_changed_tails() {
         for redirect in [
@@ -124,6 +128,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: judges scheme changes of a redirect.
     #[test]
     fn judges_scheme_changes_of_a_redirect() {
         assert!(scheme_is_safe("https://b/x", "https://a/x"));
@@ -134,6 +139,7 @@ mod tests {
         assert!(!scheme_is_safe("not a url", "https://a/x"));
     }
 
+    /// Covers the case: compares authorities with default ports.
     #[test]
     fn compares_authorities_with_default_ports() {
         assert!(same_authority("https://H:443/a", "https://h/b"));
@@ -142,6 +148,7 @@ mod tests {
         assert!(!same_authority("not a url", "https://h/a"));
     }
 
+    /// Covers the case: swaps base only after a redirect.
     #[test]
     fn swaps_base_only_after_a_redirect() {
         assert_eq!(

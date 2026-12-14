@@ -6,7 +6,7 @@
 // Responsibility:   POSIX access control lists in the extended attribute form of Linux.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! POSIX access control lists in the extended attribute form of Linux.
@@ -235,6 +235,7 @@ pub(crate) fn parse(value: &Value, accounts: &Accounts) -> Result<Vec<AclEntry>>
     Ok(entries)
 }
 
+/// Parses an entry of the access control list.
 fn parse_entry(item: &Value, accounts: &Accounts) -> Result<AclEntry> {
     let fields = match item {
         Value::Map(fields) => fields,
@@ -285,6 +286,7 @@ fn parse_entry(item: &Value, accounts: &Accounts) -> Result<AclEntry> {
     })
 }
 
+/// Resolves the qualifier of the entry to an identifier.
 fn qualifier(value: &Value, lookup: impl Fn(&str) -> Option<u32>) -> Result<u32> {
     match value {
         Value::Int(number) => u32::try_from(*number)
@@ -302,6 +304,7 @@ fn qualifier(value: &Value, lookup: impl Fn(&str) -> Option<u32>) -> Result<u32>
     }
 }
 
+/// Parses the permissions from the text.
 fn parse_perms(text: &str) -> Result<u8> {
     text.chars().try_fold(0, |perms, letter| match letter {
         'r' => Ok(perms | READ),
@@ -315,6 +318,7 @@ fn parse_perms(text: &str) -> Result<u8> {
     })
 }
 
+/// Returns the text of the value, if it is text.
 fn text_of(value: Option<&Value>) -> Option<&str> {
     match value {
         Some(Value::Text(text) | Value::Enum(text)) => Some(text),
@@ -322,6 +326,7 @@ fn text_of(value: Option<&Value>) -> Option<&str> {
     }
 }
 
+/// Returns the name of the tag.
 fn tag_name(tag: Tag) -> String {
     match tag {
         Tag::UserObj => "the account of the file".to_owned(),
@@ -333,6 +338,7 @@ fn tag_name(tag: Tag) -> String {
     }
 }
 
+/// Builds the error of an invalid entry.
 fn invalid(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
 }

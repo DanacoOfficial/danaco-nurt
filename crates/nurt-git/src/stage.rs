@@ -6,7 +6,7 @@
 // Responsibility:   The `git.stage` command: staging and unstaging files and hunks.
 // Dependencies:     bstr, command, gix, gix_hash, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.stage` command: staging and unstaging files and hunks.
@@ -34,7 +34,7 @@ use bstr::{BStr, BString, ByteSlice};
 use gix::index::entry::{Flags, Mode as EntryMode, Stage, Stat};
 use gix_hash::ObjectId;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 
 pub use command::GitStageCommand;
 pub(crate) use resolved::{FileEdit, Resolved, plan_resolved};
@@ -279,6 +279,7 @@ struct Builder<'a> {
 }
 
 impl Builder<'_> {
+    /// Returns the current state of the path in the index.
     fn current(&self, path: &BStr) -> Current {
         self.index
             .state
@@ -292,6 +293,7 @@ impl Builder<'_> {
             })
     }
 
+    /// Returns whether the path is conflicted in the index.
     fn conflicted(&self, path: &BStr) -> bool {
         self.index.state.entries().iter().any(|entry| {
             entry.stage() != Stage::Unconflicted && entry.path(&self.index.state) == path
@@ -315,6 +317,7 @@ impl Builder<'_> {
         Ok(on_disk && !self.untracked()?.iter().any(|file| file == path))
     }
 
+    /// Returns whether the path is a directory of the working tree.
     fn is_worktree_dir(&self, path: &BStr) -> Result<bool> {
         if path.is_empty() {
             return Ok(true);
@@ -385,6 +388,7 @@ impl Builder<'_> {
             .collect())
     }
 
+    /// Adds the file to the index, optionally as intent to add.
     fn add_file(&mut self, path: &BStr, intent_to_add: bool) -> Result<()> {
         let current = self.current(path);
         let conflicted = self.conflicted(path);
@@ -416,6 +420,7 @@ impl Builder<'_> {
         Ok(())
     }
 
+    /// Removes the file from the index.
     fn unstage_file(&mut self, path: &BStr) -> Result<()> {
         let current = self.current(path);
         let conflicted = self.conflicted(path);
@@ -440,6 +445,7 @@ impl Builder<'_> {
         Ok(())
     }
 
+    /// Stages or unstages the selected hunks of the path.
     fn select(&mut self, path: &BStr, ids: &[HunkId], action: Action) -> Result<()> {
         let mode = match action {
             Action::Add => Mode::Add,
@@ -505,6 +511,7 @@ impl Builder<'_> {
         Ok(Some((entry.object_id(), u32::from(entry.mode().value()))))
     }
 
+    /// Returns the content of the blob with the identifier.
     fn blob_content(&self, id: ObjectId) -> Result<Vec<u8>> {
         if let Some(data) = self.blobs.get(&id) {
             return Ok(data.clone());
@@ -557,6 +564,7 @@ impl Builder<'_> {
         Ok(())
     }
 
+    /// Removes the path from the index.
     fn remove(&mut self, path: &BStr) {
         self.resolve_conflict(path);
         self.index
@@ -598,6 +606,7 @@ impl Builder<'_> {
         });
     }
 
+    /// Records the change of the path.
     fn record(&mut self, path: &BStr, kind: ChangeKind, id: Option<ObjectId>) {
         self.changes.push(StagedPath {
             path: path.to_owned(),
@@ -606,6 +615,7 @@ impl Builder<'_> {
         });
     }
 
+    /// Builds the error that reports that the path matches no file.
     fn no_match(&self, path: &BStr) -> Error {
         Error::new(
             ErrorCode::NotFound,
@@ -667,6 +677,7 @@ fn head_tree(repo: &GitRepo) -> Result<Option<ObjectId>> {
     Ok(Some(tree.id))
 }
 
+/// Returns the identifier that the data has as a blob.
 fn blob_id(repo: &GitRepo, data: &[u8]) -> Result<ObjectId> {
     gix_object::compute_hash(repo.gix().object_hash(), gix_object::Kind::Blob, data)
         .map_err(|error| Error::new(ErrorCode::Io, format!("cannot hash a blob: {error}")))
@@ -705,6 +716,7 @@ fn normalize(repo: &GitRepo, path: &BStr) -> Result<BString> {
     Ok(trimmed.as_bstr().to_owned())
 }
 
+/// Builds the error that reports a failure to read a file.
 fn read_error(error: impl std::fmt::Display) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -715,12 +727,14 @@ fn read_error(error: impl std::fmt::Display) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testutil::{RecordingJournal, RepoBuilder, test_ctx};
+    use crate::testutil::{RecordingLog, RepoBuilder, test_ctx};
 
+    /// Opens the repository of the fixture.
     fn open(fixture: &crate::testutil::Fixture) -> GitRepo {
         GitRepo::open(fixture.path(), &test_ctx()).unwrap()
     }
 
+    /// Builds the stage request for the paths and the hunks.
     fn request(paths: &[&str], hunks: &[&str]) -> StageRequest {
         StageRequest {
             paths: paths.iter().map(|path| BString::from(*path)).collect(),
@@ -729,6 +743,7 @@ mod tests {
         }
     }
 
+    /// Returns the identifier and the executable flag of the index entry.
     fn entry(repo: &GitRepo, path: &str) -> Option<(ObjectId, bool)> {
         let index = repo.read_index().unwrap();
         index
@@ -748,8 +763,8 @@ mod tests {
         let repo = open(fixture);
         let index_path = repo.index_path();
         let before = std::fs::read(&index_path).ok();
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         let changes = plan(&repo, action, request)
             .unwrap()
             .apply(&repo, tx.as_mut())
@@ -760,7 +775,7 @@ mod tests {
             return changes;
         }
         let after = std::fs::read(&index_path).unwrap();
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(
             std::fs::read(&index_path).ok(),
             before,
@@ -770,10 +785,12 @@ mod tests {
         changes
     }
 
+    /// Returns the blob identifier of the data.
     fn hash(repo: &GitRepo, data: &[u8]) -> ObjectId {
         blob_id(repo, data).unwrap()
     }
 
+    /// Returns the paths of the staged changes.
     fn paths_of(changes: &[StagedPath]) -> Vec<String> {
         changes
             .iter()
@@ -781,6 +798,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: adding a modified file stages its content.
     #[test]
     fn adding_a_modified_file_stages_its_content() {
         let fixture = RepoBuilder::new()
@@ -796,6 +814,7 @@ mod tests {
         assert!(repo.gix().has_object(hash(&repo, b"two\n")));
     }
 
+    /// Covers the case: adding new and deleted files creates and removes entries.
     #[test]
     fn adding_new_and_deleted_files_creates_and_removes_entries() {
         let fixture = RepoBuilder::new()
@@ -813,6 +832,7 @@ mod tests {
         assert!(entry(&repo, "b.txt").is_none());
     }
 
+    /// Covers the case: an ignored file named explicitly is staged and reported.
     #[test]
     fn an_ignored_file_named_explicitly_is_staged_and_reported() {
         let fixture = RepoBuilder::new()
@@ -831,6 +851,7 @@ mod tests {
         assert!(planned.ignored().is_empty());
     }
 
+    /// Covers the case: adding a directory stages changed new and deleted files below it.
     #[test]
     fn adding_a_directory_stages_changed_new_and_deleted_files_below_it() {
         let fixture = RepoBuilder::new()
@@ -853,6 +874,7 @@ mod tests {
         assert_eq!(entry(&repo, "top.txt"), Some((hash(&repo, b"t\n"), false)));
     }
 
+    /// Covers the case: the root directory and exclusions select the whole tree.
     #[test]
     fn the_root_directory_and_exclusions_select_the_whole_tree() {
         let fixture = RepoBuilder::new()
@@ -871,6 +893,7 @@ mod tests {
         assert_eq!(planned.entry_count(), 1);
     }
 
+    /// Covers the case: unstaging a directory restores head entries below it.
     #[test]
     fn unstaging_a_directory_restores_head_entries_below_it() {
         let fixture = RepoBuilder::new()
@@ -891,6 +914,7 @@ mod tests {
         assert!(entry(&repo, "dir/n.txt").is_none());
     }
 
+    /// Covers the case: intent to add records an empty entry.
     #[test]
     fn intent_to_add_records_an_empty_entry() {
         let fixture = RepoBuilder::new()
@@ -906,6 +930,7 @@ mod tests {
         assert_eq!(entry(&repo, "n.txt"), Some((hash(&repo, b""), true)));
     }
 
+    /// Covers the case: unchanged file leaves the index untouched.
     #[test]
     fn unchanged_file_leaves_the_index_untouched() {
         let fixture = RepoBuilder::new()
@@ -916,6 +941,7 @@ mod tests {
         assert!(changes.is_empty());
     }
 
+    /// Covers the case: unstaging restores the entry of head.
     #[test]
     fn unstaging_restores_the_entry_of_head() {
         let fixture = RepoBuilder::new()
@@ -938,6 +964,7 @@ mod tests {
         assert!(entry(&repo, "n.txt").is_none());
     }
 
+    /// Covers the case: hunks stage selected rows only.
     #[test]
     fn hunks_stage_selected_rows_only() {
         let fixture = RepoBuilder::new()
@@ -954,6 +981,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: hunks of a new file are staged partially.
     #[test]
     fn hunks_of_a_new_file_are_staged_partially() {
         let fixture = RepoBuilder::new()
@@ -969,6 +997,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: invalid requests are rejected with a problem.
     #[test]
     fn invalid_requests_are_rejected_with_a_problem() {
         let fixture = RepoBuilder::new()
@@ -1015,6 +1044,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: below matches whole components only.
     #[test]
     fn below_matches_whole_components_only() {
         assert!(below(BStr::new(""), BStr::new("a/b")));

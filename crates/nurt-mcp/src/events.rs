@@ -6,7 +6,7 @@
 // Responsibility:   Delivery of engine events to the client.
 // Dependencies:     nurt_contracts, rmcp, tokio
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Delivery of engine events to the client.
@@ -25,13 +25,15 @@
 //! `notice`, whether or not a request is in progress. A job that ends before
 //! its request does is part of the result of the request and is not
 //! announced. Only the jobs started through the connection are announced, so
-//! a connection never receives the notifications of another one.
+//! a connection never receives the notifications of another one. The `data`
+//! of the start and of the end is an object of one shape, built by
+//! [`crate::job_result`]; the end carries the result of the job.
 
 // Logging notifications are deprecated in protocol revisions newer than the
 // ones this server negotiates; the revisions it serves still define them.
 #![allow(deprecated)]
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -42,8 +44,11 @@ use rmcp::model::{
     LoggingLevel, LoggingMessageNotificationParam, ProgressNotificationParam, ProgressToken,
 };
 use rmcp::{Peer, RoleServer};
+use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
+
+use crate::job_result::{finished_data, started_data};
 
 /// Number of events buffered between the engine and the client. Progress
 /// and log messages are advisory, so events beyond the buffer are dropped
@@ -96,6 +101,7 @@ impl ChannelSink {
 }
 
 impl EventSink for ChannelSink {
+    /// Passes the event to the observed jobs and queues it for the sender.
     fn emit(&self, event: Event) {
         if let Some(jobs) = &self.jobs {
             jobs.observe(&event);
@@ -116,12 +122,13 @@ struct RequestJobs {
 struct RequestState {
     /// Whether the request has returned.
     ended: bool,
-    /// Jobs started by the request that have not finished, with the text of
+    /// Jobs started by the request that have not finished, with the data of
     /// their start notification, in the order of the start.
-    running: Vec<(String, String)>,
+    running: Vec<(String, Value)>,
 }
 
 impl RequestJobs {
+    /// Creates the state of a request that reports to the notices of jobs.
     fn new(notices: Arc<JobNotices>) -> Self {
         Self {
             notices,
@@ -135,12 +142,12 @@ impl RequestJobs {
     fn observe(&self, event: &Event) {
         match event {
             Event::JobStarted(started) => {
-                let text = started_text(started);
+                let data = started_data(started, started_text(started));
                 let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
                 if state.ended {
-                    self.notices.announce(&started.id, text);
+                    self.notices.announce(&started.id, data);
                 } else if state.running.len() < OWNED_JOBS_LIMIT {
-                    state.running.push((started.id.clone(), text));
+                    state.running.push((started.id.clone(), data));
                 }
             }
             Event::JobFinished(finished) => {
@@ -151,17 +158,20 @@ impl RequestJobs {
                     return;
                 }
                 drop(state);
-                self.notices.finish(&finished.id, finished_text(finished));
+                self.notices.finish(&finished.id, |started| {
+                    finished_data(finished, finished_text(finished), started)
+                });
             }
             _ => {}
         }
     }
 
+    /// Marks the request as ended.
     fn end(&self) {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         state.ended = true;
-        for (id, text) in std::mem::take(&mut state.running) {
-            self.notices.announce(&id, text);
+        for (id, data) in std::mem::take(&mut state.running) {
+            self.notices.announce(&id, data);
         }
     }
 }
@@ -173,40 +183,43 @@ impl RequestJobs {
 /// never waits and never fails: a notification that cannot be queued is
 /// dropped.
 pub(crate) struct JobNotices {
-    sender: mpsc::Sender<String>,
-    announced: Mutex<HashSet<String>>,
+    sender: mpsc::Sender<Value>,
+    announced: Mutex<HashMap<String, Value>>,
 }
 
 impl JobNotices {
-    /// Queues the start notification of a job and remembers the job, so
+    /// Queues the start notification of a job and remembers its data, so
     /// that only its finish is announced afterwards.
-    fn announce(&self, id: &str, text: String) {
+    fn announce(&self, id: &str, data: Value) {
         let remembered = {
             let mut announced = self
                 .announced
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            announced.len() < OWNED_JOBS_LIMIT && announced.insert(id.to_owned())
+            announced.len() < OWNED_JOBS_LIMIT
+                && announced.insert(id.to_owned(), data.clone()).is_none()
         };
         if remembered {
-            self.queue(text);
+            self.queue(data);
         }
     }
 
-    /// Queues the finish notification of a job that was announced.
-    fn finish(&self, id: &str, text: String) {
-        let announced = self
+    /// Queues the finish notification of a job that was announced; `build`
+    /// makes its data, with the result of the job, from the data of the start.
+    fn finish(&self, id: &str, build: impl FnOnce(&Value) -> Value) {
+        let started = self
             .announced
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(id);
-        if announced {
-            self.queue(text);
+        if let Some(started) = started {
+            self.queue(build(&started));
         }
     }
 
-    fn queue(&self, text: String) {
-        if self.sender.try_send(text).is_err() {
+    /// Queues the data of a notification without waiting.
+    fn queue(&self, data: Value) {
+        if self.sender.try_send(data).is_err() {
             tracing::debug!("job notification dropped: the buffer is full or the client is gone");
         }
     }
@@ -229,7 +242,7 @@ impl JobSubscription {
         let (sender, receiver) = mpsc::channel(NOTICE_BUFFER);
         let notices = Arc::new(JobNotices {
             sender,
-            announced: Mutex::new(HashSet::new()),
+            announced: Mutex::new(HashMap::new()),
         });
         let task = tokio::spawn(deliver_notices(peer, threshold, receiver));
         Self { notices, task }
@@ -242,6 +255,7 @@ impl JobSubscription {
 }
 
 impl Drop for JobSubscription {
+    /// Aborts the task when the value is dropped.
     fn drop(&mut self) {
         self.task.abort();
     }
@@ -251,13 +265,13 @@ impl Drop for JobSubscription {
 async fn deliver_notices(
     peer: Peer<RoleServer>,
     threshold: Arc<LogThreshold>,
-    mut receiver: mpsc::Receiver<String>,
+    mut receiver: mpsc::Receiver<Value>,
 ) {
-    while let Some(text) = receiver.recv().await {
+    while let Some(data) = receiver.recv().await {
         if !threshold.admits_job_notice() {
             continue;
         }
-        let param = LoggingMessageNotificationParam::new(LoggingLevel::Notice, text.into())
+        let param = LoggingMessageNotificationParam::new(LoggingLevel::Notice, data)
             .with_logger(JOB_LOGGER);
         if let Err(error) = peer.notify_logging_message(param).await {
             tracing::debug!(%error, "job notification not sent; the client is gone");
@@ -273,7 +287,7 @@ fn one_line(text: &str) -> String {
 }
 
 /// Name of the final state of a job, as the verdict of the engine writes it.
-fn end_name(end: JobEnd) -> &'static str {
+pub(crate) fn end_name(end: JobEnd) -> &'static str {
     match end {
         JobEnd::Exited => "exited",
         JobEnd::Failed => "failed",
@@ -442,6 +456,7 @@ impl<'a> Forwarder<'a> {
         }
     }
 
+    /// Sends the log event to the client when its level passes the threshold.
     async fn forward_log(&self, log: &LogEvent) {
         let level = logging_level(log.level);
         if !self.threshold.admits(level) {
@@ -455,6 +470,7 @@ impl<'a> Forwarder<'a> {
         }
     }
 
+    /// Sends the progress event to the client when it has a token and a message.
     async fn forward_progress(&mut self, event: &Event) {
         let (Some(token), Some(message)) = (&self.progress_token, progress_message(event)) else {
             return;
@@ -477,6 +493,7 @@ mod tests {
 
     use super::{ChannelSink, EVENT_BUFFER, LogThreshold, logging_level, progress_message};
 
+    /// Builds the progress event of a stage for the tests.
     fn stage_progress(total: Option<u64>, message: Option<&str>) -> Event {
         Event::Progress(Progress {
             command: "find".to_owned(),
@@ -488,6 +505,7 @@ mod tests {
         })
     }
 
+    /// Builds the progress event of a job for the tests.
     fn job_progress(percent: Option<f64>, line: Option<&str>) -> Event {
         Event::JobProgress(JobProgress {
             id: "j3".to_owned(),
@@ -496,6 +514,7 @@ mod tests {
         })
     }
 
+    /// Covers the case: stage progress uses its message or counts.
     #[test]
     fn stage_progress_uses_its_message_or_counts() {
         assert_eq!(
@@ -512,6 +531,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: job progress prefers the matching line.
     #[test]
     fn job_progress_prefers_the_matching_line() {
         assert_eq!(
@@ -528,6 +548,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: job output joins lines and logs are not progress.
     #[test]
     fn job_output_joins_lines_and_logs_are_not_progress() {
         let output = Event::JobOutput(JobOutput {
@@ -546,6 +567,7 @@ mod tests {
         assert_eq!(progress_message(&log), None);
     }
 
+    /// Covers the case: engine levels map to protocol levels.
     #[test]
     fn engine_levels_map_to_protocol_levels() {
         assert_eq!(logging_level(LogLevel::Error), LoggingLevel::Error);
@@ -555,6 +577,7 @@ mod tests {
         assert_eq!(logging_level(LogLevel::Trace), LoggingLevel::Debug);
     }
 
+    /// Covers the case: threshold admits levels at or above it.
     #[test]
     fn threshold_admits_levels_at_or_above_it() {
         let threshold = LogThreshold::new();
@@ -570,6 +593,7 @@ mod tests {
         assert!(!threshold.admits(LoggingLevel::Info));
     }
 
+    /// Covers the case: sink drops events beyond the buffer.
     #[test]
     fn sink_drops_events_beyond_the_buffer() {
         let (sink, mut receiver) = ChannelSink::channel(None);

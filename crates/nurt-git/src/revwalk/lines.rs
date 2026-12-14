@@ -6,7 +6,7 @@
 // Responsibility:   Differences of two file contents by lines.
 // Dependencies:     bstr, gix_imara_diff
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Differences of two file contents by lines: changed blocks, line counts,
@@ -130,6 +130,7 @@ pub(crate) fn unified(old: &[u8], new: &[u8], context: u32) -> Vec<UnifiedHunk> 
     hunks
 }
 
+/// Builds the unified hunk from the group of edits and the context size.
 fn build_hunk(old: &[&[u8]], new: &[&[u8]], group: &[Edit], context: u32) -> UnifiedHunk {
     let (Some(first), Some(last)) = (group.first(), group.last()) else {
         return UnifiedHunk {
@@ -167,6 +168,7 @@ fn build_hunk(old: &[&[u8]], new: &[&[u8]], group: &[Edit], context: u32) -> Uni
     }
 }
 
+/// Returns the first line number of a hunk header range.
 fn header_start(begin: u32, end: u32) -> u64 {
     if end > begin {
         u64::from(begin) + 1
@@ -175,10 +177,12 @@ fn header_start(begin: u32, end: u32) -> u64 {
     }
 }
 
+/// Appends the context lines of the range to the output.
 fn push_context(out: &mut Vec<String>, lines: &[&[u8]], range: Range<u32>) {
     push_lines(out, ' ', lines, range);
 }
 
+/// Appends the lines of the range with the prefix to the output.
 fn push_lines(out: &mut Vec<String>, prefix: char, lines: &[&[u8]], range: Range<u32>) {
     for index in range {
         let Some(line) = lines.get(index as usize) else {
@@ -235,6 +239,7 @@ pub(crate) fn map_to_old(edits: &[Edit], range: Range<u32>) -> (Range<u32>, bool
     (start..end.max(start), touched)
 }
 
+/// Maps the line through the edits to the line of the other side.
 fn map_line(edits: &[Edit], line: u32, start: bool) -> u32 {
     let mut shift: i64 = 0;
     for edit in edits {
@@ -261,6 +266,7 @@ fn map_line(edits: &[Edit], line: u32, start: bool) -> u32 {
     }
 }
 
+/// Converts the length into a 32-bit number, saturating at the maximum.
 fn len32(len: usize) -> u32 {
     u32::try_from(len).unwrap_or(u32::MAX)
 }
@@ -269,6 +275,7 @@ fn len32(len: usize) -> u32 {
 mod tests {
     use super::*;
 
+    /// Covers the case: recognises binary content by nul bytes.
     #[test]
     fn recognises_binary_content_by_nul_bytes() {
         assert!(is_binary(b"a\0b"));
@@ -278,6 +285,7 @@ mod tests {
         assert!(!is_binary(&late));
     }
 
+    /// Covers the case: strips line breaks of both styles.
     #[test]
     fn strips_line_breaks_of_both_styles() {
         assert_eq!(line_text(b"text\r\n"), "text");
@@ -286,6 +294,7 @@ mod tests {
         assert_eq!(split_lines(b"a\r\nb\nc"), vec![&b"a\r\n"[..], b"b\n", b"c"]);
     }
 
+    /// Covers the case: counts added and removed lines.
     #[test]
     fn counts_added_and_removed_lines() {
         assert_eq!(line_counts(b"a\nb\nc\n", b"a\nB\nc\nd\n"), (2, 1));
@@ -293,6 +302,7 @@ mod tests {
         assert_eq!(line_counts(b"a", b"a\n"), (1, 1));
     }
 
+    /// Covers the case: builds hunks with context and headings.
     #[test]
     fn builds_hunks_with_context_and_headings() {
         let old = b"fn one() {\n  1\n  2\n  3\n  4\n  5\n  6\n  7\n}\n";
@@ -311,6 +321,7 @@ mod tests {
         assert_eq!(hunk.header.as_deref(), Some("fn one() {"));
     }
 
+    /// Covers the case: separates distant changes and joins close ones.
     #[test]
     fn separates_distant_changes_and_joins_close_ones() {
         let old: Vec<u8> = (1..=20)
@@ -327,6 +338,7 @@ mod tests {
         assert_eq!(zero[0].lines, ["-1", "+X"]);
     }
 
+    /// Covers the case: marks missing final line break and new files.
     #[test]
     fn marks_missing_final_line_break_and_new_files() {
         let hunks = unified(b"", b"a\nb", 3);
@@ -342,6 +354,7 @@ mod tests {
         assert_eq!(context[0].lines, ["-x", "+y", " end", NO_NEWLINE]);
     }
 
+    /// Covers the case: heading is cut and trimmed.
     #[test]
     fn heading_is_cut_and_trimmed() {
         let long = format!("{}  \n", "a".repeat(100));
@@ -352,6 +365,7 @@ mod tests {
         assert_eq!(section_heading(&short, 0), None);
     }
 
+    /// Covers the case: maps ranges to the old content.
     #[test]
     fn maps_ranges_to_the_old_content() {
         let old = b"a\nb\nc\nd\ne\n";

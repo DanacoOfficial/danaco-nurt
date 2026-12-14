@@ -6,7 +6,7 @@
 // Responsibility:   Native replacement of the Windows program where.exe.
 // Dependencies:     glob, text, jiff
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native replacement of the Windows program `where.exe`.
@@ -87,10 +87,12 @@ enum Parsed {
     Search(Options),
 }
 
+/// Builds the message of a usage error with the headline.
 fn usage_error(headline: &str) -> String {
     format!("ERROR: {headline}\r\nType \"WHERE /?\" for usage.\r\n")
 }
 
+/// Parses the arguments of the where command.
 fn parse(args: &[String]) -> Result<Parsed, String> {
     let mut options = Options {
         quiet: false,
@@ -128,6 +130,7 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
     Ok(Parsed::Search(options))
 }
 
+/// Returns the executable extensions of the environment.
 fn extensions(ctx: &NativeContext<'_>) -> Vec<String> {
     let raw = (ctx.env)("PATHEXT").unwrap_or_else(|| DEFAULT_PATHEXT.to_owned());
     raw.split(';')
@@ -137,6 +140,7 @@ fn extensions(ctx: &NativeContext<'_>) -> Vec<String> {
         .collect()
 }
 
+/// Returns the directories listed in the value.
 fn directory_list(value: &str, cwd: &Path) -> Vec<PathBuf> {
     value
         .split(';')
@@ -213,6 +217,7 @@ fn plan(
     Ok((directories, file_part.to_owned()))
 }
 
+/// Collects the matches in the directory.
 fn match_directory(dir: &Path, candidates: &[String], found: &mut Vec<PathBuf>) {
     let files = glob::list_files(dir);
     let mut seen: HashSet<&str> = HashSet::new();
@@ -225,6 +230,7 @@ fn match_directory(dir: &Path, candidates: &[String], found: &mut Vec<PathBuf>) 
     }
 }
 
+/// Collects the matches in the directory and below it.
 fn match_tree(dir: &Path, candidates: &[String], found: &mut Vec<PathBuf>) {
     match_directory(dir, candidates, found);
     for sub in glob::list_dirs(dir) {
@@ -232,6 +238,7 @@ fn match_tree(dir: &Path, candidates: &[String], found: &mut Vec<PathBuf>) {
     }
 }
 
+/// Searches for the pattern and returns the matching paths.
 fn search(
     pattern: &str,
     options: &Options,
@@ -258,6 +265,7 @@ fn search(
     Ok(found)
 }
 
+/// Formats the time as text.
 fn timestamp(time: SystemTime) -> String {
     let Ok(instant) = jiff::Timestamp::try_from(time) else {
         return String::new();
@@ -282,6 +290,7 @@ fn timestamp(time: SystemTime) -> String {
     )
 }
 
+/// Formats the entry as a line of the output.
 fn format_entry(path: &Path, options: &Options) -> String {
     let shown = path.display().to_string();
     let shown = if options.quote {

@@ -11,7 +11,7 @@ commands: [read, info, write, replace, edit, set, history, undo]
 <!-- Responsibility:   Guide: several agents or sessions changing the same files without overwriting each other. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # multi-agent
@@ -28,7 +28,7 @@ info "/srv/app/config.toml"
 
 The parameter `if_match` makes the check explicit: the change is applied only when the file has the given `etag`. `write`, `replace`, `insert`, `edit`, `set` and `patch` accept it. Without `if_match` the check uses the state that the same call read.
 
-`if_match` takes the `etag` exactly as `info`, `lines`, `read` and the reports give it: `<size>-<modified>-<volume>-<id low>-<id high>` in hexadecimal, followed by `-sha256:<hex>` when the record holds the content hash. The content hash alone, `sha256:<hex>`, is accepted too.
+`if_match` takes the `etag` exactly as `info`, `lines`, `read` and the reports give it: `<size>-<modified>-<volume>-<id low>-<id high>` in hexadecimal, followed by `-sha256:<hex>` when the record holds the content hash. The content hash alone, `sha256:<hex>`, is accepted too, and so are its first digits, at least 8 of them, with or without `sha256:`, as the reports show the hash (`4fdbc441`).
 
 ```nurt
 write "/srv/app/config.toml" "mode = 1\n" mode: overwrite if_match: "4b-18edd1e4af13e777-905-5e06f99-0"
@@ -46,9 +46,9 @@ A read that follows `E_STALE` returns the current content. `read` with `unchange
 read "/srv/app/config.toml" unchanged_since: "a41f9c"
 ```
 
-## Sessions and the trash
+## Sessions and the log
 
-The call parameter `session` names the session of a call. The trash records the session of each operation, and `history` lists the operations of all sessions; `undo` reverts only the operations of the current session unless `all_sessions: true` is given. An undo of an operation whose files were changed by another session reports the conflict instead of discarding the other change; see the guide `trash-undo`.
+The call parameter `session` names the session of a call. The log records the session of each operation, and `history` lists the operations of all sessions; `undo` reverts only the operations of the current session unless `all_sessions: true` is given. An undo of an operation whose files were changed by another session reports the conflict instead of discarding the other change; see the guide `trash-undo`.
 
 ```nurt
 history limit: 20

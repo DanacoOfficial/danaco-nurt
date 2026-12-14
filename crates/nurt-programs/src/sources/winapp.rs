@@ -6,7 +6,7 @@
 // Responsibility:   Applications registered with Windows.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Applications registered with Windows.
@@ -90,6 +90,7 @@ pub struct WinAppSource {
 }
 
 impl Default for WinAppSource {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
@@ -150,20 +151,24 @@ impl VersionInfo {
     }
 }
 
+/// Reads a 16-bit number at the offset.
 fn u16_at(bytes: &[u8], offset: usize) -> Option<u16> {
     let pair = bytes.get(offset..offset.checked_add(2)?)?;
     Some(u16::from_le_bytes(<[u8; 2]>::try_from(pair).ok()?))
 }
 
+/// Reads a 32-bit number at the offset.
 fn u32_at(bytes: &[u8], offset: usize) -> Option<u32> {
     let quad = bytes.get(offset..offset.checked_add(4)?)?;
     Some(u32::from_le_bytes(<[u8; 4]>::try_from(quad).ok()?))
 }
 
+/// Converts the number to a size.
 fn to_usize(value: u32) -> Option<usize> {
     usize::try_from(value).ok()
 }
 
+/// Rounds the offset up to a multiple of four.
 fn align4(offset: usize) -> usize {
     offset.saturating_add(3) & !3
 }
@@ -282,6 +287,7 @@ fn directory_entries(resources: &[u8], offset: usize) -> Option<Vec<(u32, u32)>>
         .collect()
 }
 
+/// Returns the offset of the subdirectory of the resource entry.
 fn subdirectory(target: u32) -> Option<usize> {
     (target & RESOURCE_HIGH_BIT != 0)
         .then_some(target & !RESOURCE_HIGH_BIT)
@@ -343,6 +349,7 @@ fn read_block(data: &[u8], start: usize, depth: usize) -> Option<(VersionBlock<'
     Some((block, align4(end)))
 }
 
+/// Decodes the UTF-16 value.
 fn utf16_value(bytes: &[u8]) -> Option<String> {
     let units: Vec<u16> = bytes
         .as_chunks::<2>()
@@ -355,6 +362,7 @@ fn utf16_value(bytes: &[u8]) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
+/// Returns the version of the fixed file information.
 fn fixed_version(value: &[u8]) -> Option<String> {
     if value.len() < FIXED_FILE_INFO_SIZE || u32_at(value, 0)? != FIXED_FILE_INFO_SIGNATURE {
         return None;
@@ -419,6 +427,7 @@ fn parse_version_block(data: &[u8]) -> Option<VersionInfo> {
 ///
 /// assert_eq!(parse_pe_version(b"not an executable"), None);
 /// ```
+/// The example shows the use of `parse_pe_version`.
 #[must_use]
 pub fn parse_pe_version(bytes: &[u8]) -> Option<VersionInfo> {
     let layout = PeLayout::parse(bytes)?;
@@ -493,6 +502,7 @@ fn expand(env: &HostEnv, text: &str) -> String {
 /// );
 /// assert_eq!(executable_of("C:\\Windows\\icon.ico"), None);
 /// ```
+/// The example shows the use of `executable_of`.
 #[must_use]
 pub fn executable_of(value: &str) -> Option<String> {
     let mut text = value.trim();
@@ -513,10 +523,12 @@ pub fn executable_of(value: &str) -> Option<String> {
         .then(|| text.to_owned())
 }
 
+/// Returns the file name of the path.
 fn file_name(path: &str) -> &str {
     path.rsplit(['\\', '/']).next().unwrap_or(path)
 }
 
+/// Returns the text of the registry value.
 fn text_value(value: Option<&RegistryValue>) -> Option<String> {
     value
         .and_then(RegistryValue::as_text)
@@ -539,6 +551,7 @@ struct App {
 }
 
 impl App {
+    /// Reports whether the application owns the path.
     fn owns(&self, path: &str) -> bool {
         let path = path.to_ascii_lowercase();
         if self
@@ -559,6 +572,7 @@ impl App {
 }
 
 impl WinAppSource {
+    /// Reads the uninstall entries of the registry.
     fn read_uninstall(
         &self,
         env: &HostEnv,
@@ -656,6 +670,7 @@ impl WinAppSource {
         out
     }
 
+    /// Builds the program of the application.
     fn program(&self, app: App) -> RawProgram {
         let key = app.executable.clone().unwrap_or_else(|| app.key.clone());
         let mut hints = vec![CategoryHint::new(CategoryScheme::Keyword, app.name.clone())];
@@ -686,18 +701,22 @@ impl WinAppSource {
 }
 
 impl ProgramSource for WinAppSource {
+    /// Returns the identifier of the source.
     fn id(&self) -> &SourceId {
         &self.id
     }
 
+    /// Returns the kind of the source.
     fn kind(&self) -> SourceKind {
         SourceKind::App
     }
 
+    /// Reports whether the source is available in the environment.
     fn detect(&self, env: &HostEnv) -> bool {
         env.os() == Os::Windows
     }
 
+    /// Returns the fingerprint of the data of the source.
     fn fingerprint(&self, env: &HostEnv) -> Result<Fingerprint, SourceError> {
         let mut builder = FingerprintBuilder::new(env);
         for (hive, view) in VIEWS {
@@ -708,6 +727,7 @@ impl ProgramSource for WinAppSource {
         Ok(builder.finish())
     }
 
+    /// Loads the data of the source before the deadline.
     fn load(&self, env: &HostEnv, deadline: &Deadline<'_>) -> Result<SourceData, SourceError> {
         let mut data = SourceData::default();
         if env.registry().is_none() {
@@ -747,6 +767,7 @@ impl ProgramSource for WinAppSource {
         Ok(data)
     }
 
+    /// Returns the details of the entry.
     fn detail(
         &self,
         env: &HostEnv,
@@ -772,6 +793,7 @@ impl ProgramSource for WinAppSource {
 mod tests {
     use super::*;
 
+    /// Covers the case: expands known variables only.
     #[test]
     fn expands_known_variables_only() {
         let env = HostEnv::new(Os::Windows).with_var("ProgramFiles", "C:\\Program Files");
@@ -783,6 +805,7 @@ mod tests {
         assert_eq!(expand(&env, "100%"), "100%");
     }
 
+    /// Covers the case: rejects truncated pe headers.
     #[test]
     fn rejects_truncated_pe_headers() {
         let mut bytes = vec![0u8; 0x80];
@@ -792,6 +815,7 @@ mod tests {
         assert_eq!(parse_pe_version(&bytes), None);
     }
 
+    /// Covers the case: describes version without product.
     #[test]
     fn describes_version_without_product() {
         let info = VersionInfo {

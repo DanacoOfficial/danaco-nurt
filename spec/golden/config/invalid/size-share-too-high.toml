@@ -2,7 +2,7 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 # A size budget as a share of the capacity is at most 90 %.
-# Rejected key: journal.max_size
+# Rejected key: nurt-trash.max_size
 
-[journal]
+[nurt-trash]
 max_size = "95%"

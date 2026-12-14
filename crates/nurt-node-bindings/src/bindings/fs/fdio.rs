@@ -6,7 +6,7 @@
 // Responsibility:   Descriptor level input and output of the fs binding (open, read, write, fstat and relatives).
 // Dependencies:     std, libc (Unix)
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Descriptor level input and output.
@@ -86,11 +86,13 @@ mod imp {
     /// Largest transfer of one system call; larger requests are shortened.
     const MAX_TRANSFER: usize = 0x7fff_f000;
 
+    /// Converts the path to a C string.
     fn c_path(path: &Path) -> io::Result<CString> {
         CString::new(path.as_os_str().as_bytes())
             .map_err(|_| io::Error::from_raw_os_error(libc::EINVAL))
     }
 
+    /// Converts the result of a call to a result.
     fn check(result: libc::c_int) -> io::Result<()> {
         if result == -1 {
             Err(io::Error::last_os_error())
@@ -99,6 +101,7 @@ mod imp {
         }
     }
 
+    /// Repeats the call while it is interrupted.
     fn retry<T>(mut call: impl FnMut() -> io::Result<T>) -> io::Result<T> {
         loop {
             match call() {
@@ -252,6 +255,7 @@ mod imp {
         })
     }
 
+    /// Converts the seconds to a time specification.
     fn timespec_of(seconds: f64) -> libc::timespec {
         // SAFETY: `timespec` is a plain structure of integers; all-zero is a
         // valid value.
@@ -348,11 +352,13 @@ mod imp {
 
     type Table = Mutex<BTreeMap<i32, Arc<File>>>;
 
+    /// Returns the table of the open files.
     fn table() -> &'static Table {
         static TABLE: OnceLock<Table> = OnceLock::new();
         TABLE.get_or_init(|| Mutex::new(BTreeMap::new()))
     }
 
+    /// Returns the file of the descriptor.
     fn lookup(fd: i32) -> io::Result<Arc<File>> {
         let guard = table().lock().unwrap_or_else(PoisonError::into_inner);
         guard
@@ -512,6 +518,7 @@ mod imp {
         Ok(())
     }
 
+    /// Converts the seconds to a system time.
     fn system_time(seconds: f64) -> SystemTime {
         if seconds >= 0.0 {
             UNIX_EPOCH + Duration::from_secs_f64(seconds)

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Grammar of program text in EBNF; the parser of the crate `nurt-syntax` is the reference. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grammar
@@ -169,6 +169,29 @@ params      = "params" , "{" , { NL } , param , { NL , { NL } , param } , { NL }
 
 `params` is the first statement of a file.
 
+## 6a. Facts of the session
+
+```ebnf
+session_ref = "@" , ( "last" | "changed" | "failed" ) , { "." , IDENT } ;   (* a `ref` *)
+```
+
+The three names are known to every program without a `let`; they are the facts
+of the session of the call, as lists of records:
+
+| Name | Records |
+|---|---|
+| `@last` | the records of the last call of the session that returned records, at most 200 |
+| `@changed` | the files the session changed, one record `path`, `action`, `call` for each file, the file changed latest last, at most 500 |
+| `@failed` | the calls that ended with an error, one record `call`, `program`, `code`, `message` for each, the latest first, at most 20 |
+
+A call without a session, or an engine without a state directory, has empty
+lists. A `let` or a script parameter of the same name takes precedence, and the
+body of a function does not see the names (as it does not see any name of the
+caller). The facts are kept in the state directory, one file for each session
+(`<state>/context/<hash>.json`, the hash being the SHA-256 of the session
+identifier), so that they survive between calls and between processes; a lost
+or damaged file gives empty facts and is never an error of a call.
+
 ## 7. Stages and expressions
 
 ```ebnf
@@ -248,6 +271,25 @@ two characters `{@`. A `{@` that is not followed by a name, optional fields and 
 is `E_SYNTAX`. A raw text holds no places. The printer writes the call of `format`
 and writes `{@` in a text as `{{@`.
 
+### 9a. Bytes literal
+
+```ebnf
+bytes       = "b" , '"' , { ascii-character | byte-escape } , '"' ;
+byte-escape = "\\" , ( "\\" | '"' | "n" | "r" | "t" | "0" | "x" , HEX , HEX ) ;
+```
+
+A bytes literal is the value of type `bytes`: `b"MZ\x90\x00"` is the four bytes
+`4D 5A 90 00`. The letter `b` opens a literal only when the quote follows it
+directly and no word precedes it without a space (`ab"x"` is not a literal). The
+characters between the quotes are printable ASCII or one of the escapes above; each
+escape is one byte, and `\xNN` takes two hexadecimal digits. A character outside
+ASCII is `E_SYNTAX` with the problem `non_ascii_in_bytes` and a `fix` that writes
+its UTF-8 bytes as `\xNN`; an unknown escape is `E_SYNTAX` with the problem
+`unknown_escape`. A bytes literal holds no places. The parameter `data` of `write`
+takes a bytes literal; a text written there is `E_TYPE`, and its `fix` is the same
+text written as `b"…"`. The printer writes every byte outside printable ASCII, the
+quote and the backslash as an escape.
+
 ## 10. Program lines
 
 ```ebnf
@@ -310,6 +352,42 @@ not a syntax of the language: the surface tree holds `run` with the argument
 `line: "…"`, and the executor turns it into `command` and the redirections
 before the program is planned. The line is the shortest form of a pipe of
 programs; the measured sizes are in `docs/commands/run.md`.
+
+## 11. Sentences in natural language
+
+A text that does not compile and has the form of a sentence, in Polish or in
+English, is read by the rules of intents of the engine. No model of a language
+takes part: the rules and the dictionary of intents (the stems of the words of
+both languages, folded to lower case without the Polish diacritics) give the
+same program for the same sentence on every system.
+
+A text is a sentence when it has at least two words, none of the marks of a
+program (`|>`, `{`, `}`, `=`, `[`, `]`, `(`, `)`, `@`, `$`, a word that ends
+with `:`, a `#` or a quote at the start), and its compilation ends with a
+syntax, lexical, naming or form error. The rules read what the sentence says
+and not the order of its words:
+
+| The sentence names | The program |
+|---|---|
+| the largest, the smallest, the newest or the oldest files, with a number | `find "P" type: file \|> sort size order: desc \|> first N` (`sort modified` for the newest and the oldest; `N` is 10 without a number) |
+| how many files or directories | `find "P" type: file \|> count` |
+| files larger than a size, files changed in a number of days or hours | `filter size > 1mb`, `filter modified > ago(7d)` after `find` |
+| lines of code, for each directory or in total, of a language | `search /^/ "P" glob: "**/*.rs" \|> summarize by: directory`, `… \|> count` |
+| build, lint, test or check, in a sentence | `project.check steps: [build, test]` (`project.check` without `steps` for check; a path after a word of place is the project) |
+| how many files changed, how many calls failed | `@changed \|> count`, `@failed \|> count` |
+| what changed, what failed, the summary of the session | `@changed \|> sort path`, `@failed \|> first 20`, `context` |
+
+`P` is the text after a word of place (`w`, `in`) or the first path of the
+sentence, and `.` without one. The name of a language (`rust`, `python`,
+`typescript`, `javascript`, `go`, `java`) or of a file (`main.rs`) is the glob
+of the files.
+
+A sentence with one program that compiles runs as that program, and `ran` of
+the report is the program. A sentence with several programs that compile (lines
+of code without a language have one for each of `rs`, `py`, `ts` and `go`) is an
+error whose `candidates` are the programs, each with a sentence that says what it
+does; `accept` runs the one that was chosen. A sentence that no rule understands
+keeps the error of its parsing.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

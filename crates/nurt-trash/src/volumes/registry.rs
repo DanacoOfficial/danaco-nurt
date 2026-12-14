@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::volumes::registry
-// Responsibility:   Registry of journal directories of the account (`volumes.json` in the state directory).
+// Responsibility:   Registry of trash directories of the account (`volumes.json` in the state directory).
 // Dependencies:     nurt_contracts, nurt_testkit, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Registry of journal directories of the account (`volumes.json` in the
+//! Registry of trash directories of the account (`volumes.json` in the
 //! state directory).
 //!
-//! The registry maps each mounted volume to the journal directory chosen for
-//! it, so that later operations find the journal without selecting the anchor
+//! The registry maps each mounted volume to the trash directory chosen for
+//! it, so that later operations find the log without selecting the anchor
 //! again. It is a cache: a missing or unreadable registry is rebuilt by
 //! resolution. Writers serialise on `volumes.json.lock` and replace the file
 //! atomically (temporary file, flush, rename, directory flush); readers need
@@ -44,7 +44,7 @@ const LOCK_TIMEOUT: Duration = Duration::from_secs(2);
 /// Permission bits of state directories created for the registry.
 const STATE_DIR_MODE: u32 = 0o700;
 
-/// Journal directory recorded for one mounted volume.
+/// Trash directory recorded for one mounted volume.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VolumeRecord {
     /// Volume identity at the time of recording.
@@ -53,10 +53,12 @@ pub struct VolumeRecord {
     pub mount: AbsPath,
     /// File system type name.
     pub fs_type: String,
-    /// Journal directory of the volume.
-    pub journal: AbsPath,
-    /// Earlier journal directories of the volume whose entries were moved
-    /// into `journal`. Manifests and the index keep the directory they were
+    /// Trash directory of the volume; the member keeps the name under which
+    /// earlier releases wrote it in the registry files.
+    #[serde(rename = "journal")]
+    pub log: AbsPath,
+    /// Earlier trash directories of the volume whose entries were moved
+    /// into `log`. Manifests and the index keep the directory they were
     /// written in, so a recorded directory is translated to the current one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub previous: Vec<AbsPath>,
@@ -73,21 +75,21 @@ struct RegistryFile {
 }
 
 /// Difference between the registry and the mounted volume, found while
-/// resolving a journal directory.
+/// resolving a trash directory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RegistryChange {
-    /// The volume had no journal directory; one was created.
+    /// The volume had no trash directory; one was created.
     Created,
-    /// Another volume is mounted where the recorded one was; its journal
+    /// Another volume is mounted where the recorded one was; its log
     /// entries are not available on the current volume.
     VolumeReplaced {
         /// Identity of the volume recorded at this mount point.
         previous: VolumeId,
     },
-    /// The recorded journal directory no longer exists; it was created again
+    /// The recorded trash directory no longer exists; it was created again
     /// and the entries it held are lost.
-    JournalMissing {
-        /// Journal directory that disappeared.
+    LogMissing {
+        /// Trash directory that disappeared.
         previous: AbsPath,
     },
     /// The volume is mounted at another place than recorded.
@@ -95,10 +97,10 @@ pub enum RegistryChange {
         /// Mount point recorded earlier.
         previous: AbsPath,
     },
-    /// The entries of the recorded journal directory were moved into the
+    /// The entries of the recorded trash directory were moved into the
     /// system trash of the account.
     Moved {
-        /// Journal directory recorded earlier.
+        /// Trash directory recorded earlier.
         previous: AbsPath,
     },
 }
@@ -106,23 +108,23 @@ pub enum RegistryChange {
 /// Result of looking a mounted volume up in the registry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Lookup {
-    /// The recorded journal directory exists.
+    /// The recorded trash directory exists.
     Current(AbsPath),
-    /// The volume was recorded at another mount point and its journal
+    /// The volume was recorded at another mount point and its log
     /// directory exists at the corresponding place under the new mount.
     Relocated {
-        /// Journal directory under the current mount point.
+        /// Trash directory under the current mount point.
         dir: AbsPath,
         /// Mount point recorded earlier.
         previous: AbsPath,
     },
-    /// The record no longer matches; a journal directory must be selected.
+    /// The record no longer matches; a trash directory must be selected.
     Changed(RegistryChange),
     /// The volume is not recorded.
     Unknown,
 }
 
-/// Registry of journal directories in the state directory of the account.
+/// Registry of trash directories in the state directory of the account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Registry {
     dir: AbsPath,
@@ -135,11 +137,12 @@ impl Registry {
         Self { dir: state_dir }
     }
 
+    /// Returns the path of the registry file.
     fn file(&self) -> FsResult<AbsPath> {
         StateLayout::new(self.dir.clone()).volumes()
     }
 
-    /// Recorded journal directories, in mount point order.
+    /// Recorded trash directories, in mount point order.
     ///
     /// The list is empty when the registry is missing, cannot be parsed or has
     /// another format version.
@@ -164,6 +167,7 @@ impl Registry {
         self.update(fs, |registry| registry.log = Some(dir.clone()))
     }
 
+    /// Loads the registry file.
     fn load_file(&self, fs: &dyn Fs) -> FsResult<RegistryFile> {
         let file = self.file()?;
         let mut handle = match fs.open_read(&file) {
@@ -181,7 +185,7 @@ impl Registry {
             .unwrap_or_default())
     }
 
-    /// Looks up the journal directory of a mounted volume.
+    /// Looks up the trash directory of a mounted volume.
     pub(crate) fn lookup(&self, fs: &dyn Fs, volume: &VolumeInfo) -> FsResult<Lookup> {
         let records = self.load(fs)?;
         if let Some(record) = records.iter().find(|record| record.mount == volume.mount) {
@@ -190,11 +194,11 @@ impl Registry {
                     previous: record.id.clone(),
                 }));
             }
-            return Ok(if is_own_dir(fs, &record.journal)? {
-                Lookup::Current(record.journal.clone())
+            return Ok(if is_own_dir(fs, &record.log)? {
+                Lookup::Current(record.log.clone())
             } else {
-                Lookup::Changed(RegistryChange::JournalMissing {
-                    previous: record.journal.clone(),
+                Lookup::Changed(RegistryChange::LogMissing {
+                    previous: record.log.clone(),
                 })
             });
         }
@@ -204,7 +208,7 @@ impl Registry {
         let Some(record) = moved else {
             return Ok(Lookup::Unknown);
         };
-        if let Some(dir) = relocate(&record.journal, &record.mount, &volume.mount)
+        if let Some(dir) = relocate(&record.log, &record.mount, &volume.mount)
             && is_dir(fs, &dir)?
         {
             return Ok(Lookup::Relocated {
@@ -217,7 +221,7 @@ impl Registry {
         }))
     }
 
-    /// Earlier journal directories recorded for the mount point `mount`; empty
+    /// Earlier trash directories recorded for the mount point `mount`; empty
     /// when there are none or the registry cannot be read.
     pub(crate) fn previous_of(&self, fs: &dyn Fs, mount: &AbsPath) -> Vec<AbsPath> {
         self.load(fs)
@@ -228,18 +232,18 @@ impl Registry {
             .unwrap_or_default()
     }
 
-    /// Current journal directory of a directory recorded in a manifest or in
-    /// the index: the directory itself, or the journal directory that took
+    /// Current trash directory of a directory recorded in a manifest or in
+    /// the index: the directory itself, or the trash directory that took
     /// over its entries. An unreadable registry translates nothing.
     pub fn current_dir(&self, fs: &dyn Fs, recorded: &AbsPath) -> AbsPath {
         self.load(fs)
             .unwrap_or_default()
             .into_iter()
             .find(|record| record.previous.contains(recorded))
-            .map_or_else(|| recorded.clone(), |record| record.journal)
+            .map_or_else(|| recorded.clone(), |record| record.log)
     }
 
-    /// Records the journal directory of a mount point, replacing an earlier
+    /// Records the trash directory of a mount point, replacing an earlier
     /// record of the same mount point.
     ///
     /// Records of other mount points are kept, also when they name the same
@@ -291,22 +295,24 @@ fn same_identity(left: &VolumeId, right: &VolumeId) -> bool {
     same_device && left.subvolume == right.subvolume
 }
 
-fn relocate(journal: &AbsPath, from: &AbsPath, to: &AbsPath) -> Option<AbsPath> {
-    let relative = journal.as_path().strip_prefix(from.as_path()).ok()?;
+/// Moves the trash directory `log` from below `from` to the same relative place below `to`, and returns nothing when `log` is not below `from` or the result is not an absolute path.
+fn relocate(log: &AbsPath, from: &AbsPath, to: &AbsPath) -> Option<AbsPath> {
+    let relative = log.as_path().strip_prefix(from.as_path()).ok()?;
     AbsPath::new(to.as_path().join(relative)).ok()
 }
 
-/// Whether `path` is a directory of the user the journal writes as; a
-/// directory of another user is treated as missing, so that a new journal
+/// Whether `path` is a directory of the user the log writes as; a
+/// directory of another user is treated as missing, so that a new log
 /// directory of the right user is selected.
 fn is_own_dir(fs: &dyn Fs, path: &AbsPath) -> FsResult<bool> {
-    match (fs.journal_owner(), is_dir(fs, path)?) {
+    match (fs.log_owner(), is_dir(fs, path)?) {
         (_, false) => Ok(false),
         (None, true) => Ok(true),
         (Some(owner), true) => super::location::owned_dir(fs, path, owner),
     }
 }
 
+/// Returns whether the path is a directory.
 fn is_dir(fs: &dyn Fs, path: &AbsPath) -> FsResult<bool> {
     match fs.metadata(path, Follow::NoFollow) {
         Ok(meta) => Ok(meta.kind == FileKind::Directory),
@@ -387,6 +393,7 @@ pub fn state_dir(host: &dyn Host, config: &StateConfig) -> FsResult<AbsPath> {
     AbsPath::new(dir)
 }
 
+/// Returns the absolute path held by the environment variable when it is set.
 fn absolute_var(host: &dyn Host, name: &str) -> Option<PathBuf> {
     host.env_var(name)
         .map(PathBuf::from)

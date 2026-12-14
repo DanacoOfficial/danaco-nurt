@@ -6,7 +6,7 @@
 // Responsibility:   State of the interactive shell: aliases, functions, history, prompt, edit mode and key bindings.
 // Dependencies:     alias, command, compat, completion, fish, functions, history, keys, posix, prompt, scan, startup, trust
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! State of the interactive shell.
@@ -226,6 +226,7 @@ impl ShellState {
         }
     }
 
+    /// Defines the alias and returns the reply.
     fn set_alias(&mut self, name: &str, text: &str) -> Reply {
         match self.aliases.define(name, text) {
             Ok(()) => Reply::Done,
@@ -233,6 +234,7 @@ impl ShellState {
         }
     }
 
+    /// Removes the aliases and returns the reply.
     fn remove_aliases(&mut self, names: &[String]) -> Reply {
         let missing: Vec<&str> = names
             .iter()
@@ -246,6 +248,7 @@ impl ShellState {
         }
     }
 
+    /// Applies the prompt command and returns the reply.
     fn apply_prompt(&mut self, command: PromptCommand) -> Reply {
         match command {
             PromptCommand::Show => Reply::Text(self.prompt_listing()),
@@ -278,6 +281,7 @@ impl ShellState {
         }
     }
 
+    /// Checks the prompt format and stores it.
     fn checked(&mut self, format: &str, store: impl FnOnce(&mut Self)) -> Reply {
         match prompt::validate(format) {
             Ok(()) => {
@@ -288,6 +292,7 @@ impl ShellState {
         }
     }
 
+    /// Returns the text that lists the prompts.
     fn prompt_listing(&self) -> String {
         let left = match self.prompt_source() {
             PromptSource::Default => "prompt default".to_owned(),
@@ -300,6 +305,7 @@ impl ShellState {
         }
     }
 
+    /// Sets the edit mode with the name.
     fn set_mode(&mut self, name: &str) -> Reply {
         match EditMode::parse(name) {
             Ok(mode) => {
@@ -311,6 +317,7 @@ impl ShellState {
         }
     }
 
+    /// Applies the bind command and returns the reply.
     fn apply_bind(&mut self, command: BindCommand) -> Reply {
         match command {
             BindCommand::List => {
@@ -345,6 +352,7 @@ impl ShellState {
     }
 }
 
+/// Returns the done reply for an empty text or the text reply.
 fn text_or_done(text: String) -> Reply {
     if text.is_empty() {
         Reply::Done

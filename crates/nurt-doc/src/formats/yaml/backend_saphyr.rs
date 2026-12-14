@@ -6,7 +6,7 @@
 // Responsibility:   Node events of a YAML stream read with the `saphyr-parser` event parser.
 // Dependencies:     saphyr_parser
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Node events of a YAML stream read with the `saphyr-parser` event parser.
@@ -137,6 +137,7 @@ struct CharMap {
 }
 
 impl CharMap {
+    /// Creates the table of the byte offsets of the text.
     fn new(text: &str) -> Self {
         let mut extra = Vec::new();
         let mut total = 0;
@@ -153,6 +154,7 @@ impl CharMap {
         }
     }
 
+    /// Returns the byte offset of the character index.
     fn byte(&self, index: usize) -> usize {
         let position = self.extra.partition_point(|&(start, _)| start <= index);
         let extra = position
@@ -167,6 +169,7 @@ impl CharMap {
 mod tests {
     use super::*;
 
+    /// Returns the start offsets of the scalars of the events.
     fn scalar_starts(events: &[RawEvent]) -> Vec<usize> {
         events
             .iter()
@@ -175,6 +178,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: maps character indices to bytes.
     #[test]
     fn maps_character_indices_to_bytes() {
         let map = CharMap::new("aé b");
@@ -185,12 +189,14 @@ mod tests {
         assert_eq!(map.byte(9), 5);
     }
 
+    /// Covers the case: reports byte ranges of scalars after multibyte text.
     #[test]
     fn reports_byte_ranges_of_scalars_after_multibyte_text() {
         let events = events("zaéüλö: €é\n").unwrap();
         assert_eq!(scalar_starts(&events[0]), vec![0, 12]);
     }
 
+    /// Covers the case: reports aliases and repeated keys.
     #[test]
     fn reports_aliases_and_repeated_keys() {
         let events = events("a: &x 1\nb: *x\na: 2\n").unwrap();
@@ -198,6 +204,7 @@ mod tests {
         assert_eq!(scalar_starts(&events[0]).len(), 5);
     }
 
+    /// Covers the case: splits documents.
     #[test]
     fn splits_documents() {
         let events = events("a: 1\n--- b\n...\n").unwrap();
@@ -206,6 +213,7 @@ mod tests {
         assert!(super::events("").unwrap().is_empty());
     }
 
+    /// Covers the case: reports error offset in bytes.
     #[test]
     fn reports_error_offset_in_bytes() {
         let error = events("é: [1\n").unwrap_err();
@@ -213,6 +221,7 @@ mod tests {
         assert!(events("a: *missing\n").is_err());
     }
 
+    /// Covers the case: rejects nesting beyond the limit.
     #[test]
     fn rejects_nesting_beyond_the_limit() {
         let text = format!("{}{}", "[".repeat(MAX_DEPTH + 2), "]".repeat(MAX_DEPTH + 2));

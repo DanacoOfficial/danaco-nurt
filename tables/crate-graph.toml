@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of tables/crate-graph.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-07
+# Version:          0.1.10, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Allowed dependencies between the crates of the workspace.
@@ -50,7 +50,7 @@ summary = "Platform file system layer, syntax and test support."
 
 [[layer]]
 name = "library"
-summary = "Reusable services: journal, space, text, documents, code, processes, transports."
+summary = "Reusable services: log, space, text, documents, code, processes, transports."
 
 [[layer]]
 name = "component"
@@ -80,7 +80,7 @@ summary = "Parser, printer, correction, binding, help, language server and scrip
 
 [[area]]
 name = "storage"
-summary = "File system layer, journal of changes and free space."
+summary = "File system layer, log of changes and free space."
 
 [[area]]
 name = "files"
@@ -112,7 +112,7 @@ summary = "Model Context Protocol, tool definitions, conformance, benchmark and 
 layer = "contract"
 area = "runtime"
 shared = true
-summary = "Frozen contracts of the syntax trees, records, errors, stages, report, journal and configuration."
+summary = "Frozen contracts of the syntax trees, records, errors, stages, report, log and configuration."
 deps = []
 
 [crate.nurt-types]
@@ -140,7 +140,7 @@ deps = ["nurt-contracts", "nurt-types"]
 layer = "base"
 area = "storage"
 shared = false
-summary = "Command log: sequence file, index of the operations and errors of the journal files."
+summary = "Command log: sequence file, index of the operations and errors of the log files."
 deps = ["nurt-contracts"]
 
 [crate.nurt-syntax]
@@ -160,7 +160,7 @@ deps = ["nurt-contracts", "nurt-types"]
 layer = "library"
 area = "storage"
 shared = false
-summary = "Trash of the journal: protocol, recovery, undo and redo, retention."
+summary = "Trash of the log: protocol, recovery, undo and redo, retention."
 deps = ["nurt-contracts", "nurt-types", "nurt-fs", "nurt-log"]
 
 [crate.nurt-space]
@@ -196,6 +196,7 @@ deps = ["nurt-contracts", "nurt-types", "nurt-syntax", "nurt-catalog"]
 [crate.nurt-text]
 layer = "library"
 area = "files"
+shared = true
 summary = "Encodings, line endings, search, differences, patches and hashes."
 deps = ["nurt-contracts", "nurt-types"]
 
@@ -203,7 +204,7 @@ deps = ["nurt-contracts", "nurt-types"]
 layer = "library"
 area = "structured"
 summary = "Structured formats with preserved layout, SQLite and queries."
-deps = ["nurt-contracts", "nurt-types", "jaq-json"]
+deps = ["nurt-contracts", "nurt-types", "jaq-json", "nurt-text"]
 
 [crate.nurt-code]
 layer = "library"
@@ -239,6 +240,7 @@ deps = ["nurt-interp-host"]
 [crate.nurt-cmd]
 layer = "library"
 area = "process"
+shared = true
 summary = "Interpreter of the cmd batch language."
 deps = ["nurt-interp-host"]
 
@@ -330,7 +332,7 @@ deps = ["nurt-ps-runtime"]
 layer = "host"
 area = "process"
 summary = "Cmdlets of the PowerShell interpreter on the engine of Nurt."
-deps = ["nurt-contracts", "nurt-core", "nurt-ps-runtime"]
+deps = ["nurt-contracts", "nurt-core", "nurt-ps-runtime", "nurt-remote"]
 
 [crate.nurt-ps]
 layer = "host"
@@ -373,7 +375,7 @@ deps = ["nurt-contracts", "nurt-types", "nurt-syntax", "nurt-catalog", "nurt-cor
 layer = "component"
 area = "language"
 summary = "Translation of shell scripts to programs."
-deps = ["nurt-contracts", "nurt-types", "nurt-syntax", "nurt-catalog", "nurt-correct", "nurt-bind"]
+deps = ["nurt-contracts", "nurt-types", "nurt-syntax", "nurt-catalog", "nurt-correct", "nurt-bind", "nurt-cmd"]
 
 [crate.nurt-exec]
 layer = "component"

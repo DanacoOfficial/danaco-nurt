@@ -6,7 +6,7 @@
 // Responsibility:   The documentation seen in one language: the title, the description and the address of each entry, taken from the Polish translation where one exists and from the English original otherwise.
 // Dependencies:     website.config.i18n, website.src.lib.docs.model, website.src.lib.docs.translations, website.src.lib.urls
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { Locale } from '../../../config/i18n';

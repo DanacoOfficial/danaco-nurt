@@ -6,7 +6,7 @@
 // Responsibility:   The TextStream object of Scripting.FileSystemObject.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `TextStream` object of `Scripting.FileSystemObject`.
@@ -61,6 +61,7 @@ pub(crate) struct TextStream {
 }
 
 impl fmt::Debug for TextStream {
+    /// Writes the debug form of the stream to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let state = self.state.lock();
         f.debug_struct("TextStream")
@@ -71,15 +72,18 @@ impl fmt::Debug for TextStream {
     }
 }
 
+/// Builds the error for the invalid file mode.
 fn bad_file_mode() -> RuntimeError {
     RuntimeError::new("System.IO.IOException", "Bad file mode").with_id("BadFileMode")
 }
 
+/// Builds the error for the read past the end of the stream.
 fn past_end() -> RuntimeError {
     RuntimeError::new("System.IO.EndOfStreamException", "Input past end of file")
         .with_id("InputPastEndOfFile")
 }
 
+/// Builds the error for the closed stream.
 fn closed_stream() -> RuntimeError {
     RuntimeError::new("System.ObjectDisposedException", "Bad file name or number")
         .with_id("StreamClosed")
@@ -111,6 +115,7 @@ fn flush(state: &mut State) -> Result<(), RuntimeError> {
 }
 
 impl Drop for TextStream {
+    /// Writes the pending data when the stream is dropped.
     fn drop(&mut self) {
         let mut state = self.state.lock();
         if !state.closed && state.mode == Mode::Write {
@@ -212,6 +217,7 @@ pub(crate) fn open_write(
     }))
 }
 
+/// Advances the position of the stream by the consumed text.
 fn advance(state: &mut State, consumed: &str) {
     for character in consumed.chars() {
         if character == '\n' {
@@ -225,6 +231,7 @@ fn advance(state: &mut State, consumed: &str) {
 }
 
 impl TextStream {
+    /// Checks that the stream can be read.
     fn reading(state: &State) -> Result<(), RuntimeError> {
         if state.closed {
             return Err(closed_stream());
@@ -235,6 +242,7 @@ impl TextStream {
         Ok(())
     }
 
+    /// Checks that the stream can be written.
     fn writing(state: &State) -> Result<(), RuntimeError> {
         if state.closed {
             return Err(closed_stream());
@@ -245,6 +253,7 @@ impl TextStream {
         Ok(())
     }
 
+    /// Writes the text to the stream.
     fn write_text(state: &mut State, text: &str) -> Result<(), RuntimeError> {
         Self::writing(state)?;
         state.buffer.push_str(text);
@@ -264,10 +273,12 @@ impl TextStream {
 }
 
 impl Node for TextStream {
+    /// Returns the class name of the text stream object.
     fn class(&self) -> &'static str {
         "TextStream"
     }
 
+    /// Returns the members of the text stream object.
     fn members(&self) -> Vec<MemberInfo> {
         vec![
             MemberInfo::property("AtEndOfLine", "bool AtEndOfLine {get;}"),
@@ -286,6 +297,7 @@ impl Node for TextStream {
         ]
     }
 
+    /// Returns the value of the property.
     fn get(&self, name: &str, cx: &mut dyn CallContext) -> Result<Option<Value>, RuntimeError> {
         let _ = cx;
         let state = self.state.lock();
@@ -311,6 +323,7 @@ impl Node for TextStream {
         }
     }
 
+    /// Calls the method of the text stream object.
     fn call(
         &self,
         name: &str,
@@ -402,10 +415,12 @@ impl Node for TextStream {
         }
     }
 
+    /// Returns the text form of the object.
     fn text(&self) -> String {
         "System.__ComObject".to_owned()
     }
 
+    /// Closes the stream and writes the pending data.
     fn dispose(&self) {
         let mut state = self.state.lock();
         if !state.closed {

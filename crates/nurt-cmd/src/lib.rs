@@ -6,7 +6,7 @@
 // Responsibility:   Interpreter of batch files and cmd command lines for Danaco Nurt.
 // Dependencies:     builtins, encoding, env, expand, interp, limits, os, parse, reader
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interpreter of batch files and `cmd` command lines for Danaco Nurt.
@@ -54,7 +54,7 @@ mod strip_quotes;
 
 /// Runs the interpreter for one start of the program `cmd` and returns the
 /// exit code of the process. The file commands change files directly; see
-/// [`run_with_changes`] for a journaled layer.
+/// [`run_with_changes`] for a recorded layer.
 #[must_use]
 pub fn run(invocation: nurt_interp_host::Invocation) -> i32 {
     front::run(&invocation, None)

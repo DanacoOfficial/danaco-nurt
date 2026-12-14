@@ -6,7 +6,7 @@
 // Responsibility:   Connections of the server: accepting, reading requests, static files, WebSocket sessions and the hand-over of work to the event loop.
 // Dependencies:     rustls, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connections of the server: accepting, reading requests, static files,
@@ -176,6 +176,7 @@ pub(super) struct Job {
     pub(super) reply: Sender<Reply>,
 }
 
+/// Sends the work to the workers and waits for the reply.
 fn dispatch(jobs: &Sender<Job>, work: Work) -> Reply {
     let (reply, wait) = mpsc::channel();
     if jobs.send(Job { work, reply }).is_err() {
@@ -215,6 +216,7 @@ pub(super) fn accept_loop<'scope, 'env: 'scope>(
     }
 }
 
+/// Admits the connection to the scope when the limit allows it.
 fn admit<'scope, 'env: 'scope>(
     scope: &'scope thread::Scope<'scope, 'env>,
     shared: &'env Shared,
@@ -260,6 +262,7 @@ fn refuse(shared: &Shared, mut stream: TcpStream) {
     write_response(&mut stream, &mut response, false).ok();
 }
 
+/// Serves the connection of the peer.
 fn connection(shared: &Shared, jobs: &Sender<Job>, stream: TcpStream, peer: SocketAddr, id: u64) {
     let Ok(mut conn) = Conn::new(stream, shared.tls.as_ref()) else {
         return;
@@ -281,6 +284,7 @@ fn send(shared: &Shared, conn: &mut Conn, mut response: Response, head_only: boo
     shared.served.fetch_add(1, Ordering::AcqRel);
 }
 
+/// Builds the response for the failed read.
 fn failure_response(failure: &ReadFailure, status: u16) -> Response {
     match failure {
         ReadFailure::Malformed(reason) => Response::text(status, reason.clone()),
@@ -288,6 +292,7 @@ fn failure_response(failure: &ReadFailure, status: u16) -> Response {
     }
 }
 
+/// Handles one exchange of the request and the response.
 fn exchange(shared: &Shared, jobs: &Sender<Job>, conn: &mut Conn, peer: SocketAddr, id: u64) {
     if let Err(wait) = locked(&shared.limiter).allow(peer.ip(), Instant::now()) {
         Counters::bump(&shared.counters.rejected);
@@ -338,6 +343,7 @@ fn answer(shared: &Shared, jobs: &Sender<Job>, request: &Request, peer: SocketAd
     }
 }
 
+/// Upgrades the connection to the websocket protocol.
 fn upgrade(
     shared: &Shared,
     jobs: &Sender<Job>,
@@ -371,10 +377,12 @@ fn upgrade(
     websocket_loop(shared, jobs, &mut ws, &request.path, peer, id);
 }
 
+/// Builds the record of the connection event.
 fn event(kind: &str, path: &str, peer: SocketAddr, id: u64) -> Record {
     message_record(&[], false, path, peer, id).with("type", Value::Text(kind.to_owned()))
 }
 
+/// Returns the valid close code.
 fn close_code(code: Option<u16>) -> u16 {
     code.filter(|code| matches!(code, 1000..=1003 | 1007..=1011 | 3000..=4999))
         .unwrap_or(1000)
@@ -390,6 +398,7 @@ enum Step {
     End,
 }
 
+/// Returns the next step of the websocket loop.
 fn next_step<S: Read + Write>(ws: &mut WsConnection<S>, last: Instant) -> Step {
     match ws.receive() {
         Ok(Incoming::Text(text)) => Step::Message(text.into_bytes(), false),
@@ -414,6 +423,7 @@ fn next_step<S: Read + Write>(ws: &mut WsConnection<S>, last: Instant) -> Step {
     }
 }
 
+/// Runs the loop of the websocket connection.
 fn websocket_loop<S: Read + Write>(
     shared: &Shared,
     jobs: &Sender<Job>,
@@ -462,6 +472,7 @@ fn ws_exchange<S: Read + Write>(
     }
 }
 
+/// Sends the outputs and returns whether the connection stays open.
 fn send_outputs<S: Read + Write>(ws: &mut WsConnection<S>, outputs: Vec<WsOut>) -> bool {
     for output in outputs {
         let sent = match output {
@@ -485,6 +496,7 @@ mod tests {
     use super::super::websocket::{accept_key, new_client_key};
     use super::*;
 
+    /// Builds the specification of the server for the tests.
     fn spec(root: Option<std::path::PathBuf>, has_handler: bool, has_websocket: bool) -> Spec {
         Spec {
             host: "127.0.0.1".to_owned(),
@@ -539,6 +551,7 @@ mod tests {
         })
     }
 
+    /// Sends the request to the address and returns the response text.
     fn fetch(address: SocketAddr, request: &str) -> String {
         let mut stream = TcpStream::connect(address).unwrap();
         stream
@@ -550,10 +563,12 @@ mod tests {
         text
     }
 
+    /// Returns the status line of the response.
     fn status_of(response: &str) -> &str {
         response.lines().next().unwrap_or_default()
     }
 
+    /// Answers the HTTP job with the echo of the path.
     fn echo_http(job: Job) {
         if let Work::Http(record) = job.work {
             let path = record
@@ -567,6 +582,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: files are served and other paths go to the handler.
     #[test]
     fn files_are_served_and_other_paths_go_to_the_handler() {
         let dir = tempfile::tempdir().unwrap();
@@ -592,6 +608,7 @@ mod tests {
         assert_eq!(shared.served.load(Ordering::Acquire), 4);
     }
 
+    /// Covers the case: without a handler an unknown path is a 404.
     #[test]
     fn without_a_handler_an_unknown_path_is_a_404() {
         let dir = tempfile::tempdir().unwrap();
@@ -606,6 +623,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a body over the limit and a malformed request are refused.
     #[test]
     fn a_body_over_the_limit_and_a_malformed_request_are_refused() {
         let shared = Shared::new(spec(None, true, false), None);
@@ -622,6 +640,7 @@ mod tests {
         });
     }
 
+    /// Covers the case: requests over the rate limit get 429 with retry after.
     #[test]
     fn requests_over_the_rate_limit_get_429_with_retry_after() {
         let mut limited = spec(None, true, false);
@@ -639,6 +658,7 @@ mod tests {
         assert_eq!(Counters::get(&shared.counters.rejected), 1);
     }
 
+    /// Covers the case: connections over the limit get 503.
     #[test]
     fn connections_over_the_limit_get_503() {
         let mut small = spec(None, true, false);
@@ -654,6 +674,7 @@ mod tests {
         });
     }
 
+    /// Covers the case: a handler that is gone gives 503.
     #[test]
     fn a_handler_that_is_gone_gives_503() {
         let shared = Shared::new(spec(None, true, false), None);
@@ -669,6 +690,7 @@ mod tests {
         );
     }
 
+    /// Performs the websocket handshake and returns the stream with the response head.
     fn handshake(address: SocketAddr, path: &str) -> (TcpStream, String) {
         let mut stream = TcpStream::connect(address).unwrap();
         stream
@@ -692,6 +714,7 @@ mod tests {
         (stream, head)
     }
 
+    /// Answers the websocket job with the echo of the message.
     fn ws_responder(job: Job) {
         if let Work::Ws(record) = job.work {
             let kind = record
@@ -712,6 +735,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a websocket session opens echoes and closes.
     #[test]
     fn a_websocket_session_opens_echoes_and_closes() {
         let shared = Shared::new(spec(None, false, true), None);
@@ -738,6 +762,7 @@ mod tests {
         assert_eq!(Counters::get(&shared.counters.websocket_messages), 2);
     }
 
+    /// Covers the case: a websocket client that closes gets the close back.
     #[test]
     fn a_websocket_client_that_closes_gets_the_close_back() {
         let shared = Shared::new(spec(None, false, true), None);
@@ -756,6 +781,7 @@ mod tests {
         });
     }
 
+    /// Covers the case: a websocket on another path or without a pipeline is a 404.
     #[test]
     fn a_websocket_on_another_path_or_without_a_pipeline_is_a_404() {
         let shared = Shared::new(spec(None, true, true), None);
@@ -770,6 +796,7 @@ mod tests {
         });
     }
 
+    /// Covers the case: a server that stops ends its websocket sessions with 1001.
     #[test]
     fn a_server_that_stops_ends_its_websocket_sessions_with_1001() {
         let shared = Shared::new(spec(None, false, true), None);
@@ -788,6 +815,7 @@ mod tests {
         });
     }
 
+    /// Covers the case: the watchdog cancels a handler after its time.
     #[test]
     fn the_watchdog_cancels_a_handler_after_its_time() {
         let shared = Shared::new(spec(None, true, false), None);
@@ -801,6 +829,7 @@ mod tests {
         });
     }
 
+    /// Covers the case: a failed read gives the matching response.
     #[test]
     fn a_failed_read_gives_the_matching_response() {
         assert_eq!(

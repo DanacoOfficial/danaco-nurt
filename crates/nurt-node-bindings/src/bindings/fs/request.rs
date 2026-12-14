@@ -6,7 +6,7 @@
 // Responsibility:   The three modes of an fs call (sync, callback, promise) and the conversion of replies to values.
 // Dependencies:     nurt_js, crate::loop_api, crate::bindings::fs::{ops, codec, stat, errmap}
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The modes of a call of the `fs` binding.
@@ -112,6 +112,7 @@ pub(crate) fn error_value(scope: &mut dyn Scope, failure: &FsFailure) -> JsResul
     scope.new_error(&spec)
 }
 
+/// Reports whether the failure means that the path is missing.
 fn is_missing(failure: &FsFailure, notdir_counts: bool) -> bool {
     matches!(
         failure.errno(),
@@ -119,6 +120,7 @@ fn is_missing(failure: &FsFailure, notdir_counts: bool) -> bool {
     )
 }
 
+/// Converts the names to an array in the encoding.
 fn names_array(scope: &mut dyn Scope, names: &[Vec<u8>], encoding: Encoding) -> JsResult<Value> {
     let array = scope.new_array()?;
     for (index, name) in names.iter().enumerate() {
@@ -131,6 +133,7 @@ fn names_array(scope: &mut dyn Scope, names: &[Vec<u8>], encoding: Encoding) -> 
     Ok(array)
 }
 
+/// Converts the numbers to an array.
 fn numbers_array(scope: &mut dyn Scope, numbers: &[u8]) -> JsResult<Value> {
     let items: Vec<Value> = numbers
         .iter()
@@ -139,6 +142,7 @@ fn numbers_array(scope: &mut dyn Scope, numbers: &[u8]) -> JsResult<Value> {
     scope.new_array_from(&items)
 }
 
+/// Builds a typed array of the kind from the bytes.
 fn typed_from_bytes(
     scope: &mut dyn Scope,
     kind: TypedArrayKind,
@@ -297,6 +301,7 @@ pub(crate) fn deliver(
     }
 }
 
+/// Converts the completion of the work to an outcome.
 fn outcome_of(completion: WorkCompletion, syscall: &'static str) -> OpResult<Reply> {
     match completion {
         WorkCompletion::Done(output) => match output.downcast::<OpResult<Reply>>() {
@@ -312,6 +317,7 @@ fn outcome_of(completion: WorkCompletion, syscall: &'static str) -> OpResult<Rep
     }
 }
 
+/// Builds the work of the job that runs on a worker.
 fn pending_work(job: Job) -> Box<dyn FnOnce() -> WorkOutput + Send> {
     Box::new(move || -> WorkOutput { Box::new(job()) as Box<dyn Any + Send> })
 }
@@ -355,6 +361,7 @@ pub(crate) fn spawn_job(
     Ok(())
 }
 
+/// Keeps the targets of the post processing alive.
 fn keep_targets(scope: &mut dyn Scope, post: &Post) -> JsResult<Vec<(Persistent, usize)>> {
     let mut kept = Vec::with_capacity(post.targets.len());
     for (value, offset) in &post.targets {
@@ -363,6 +370,7 @@ fn keep_targets(scope: &mut dyn Scope, post: &Post) -> JsResult<Vec<(Persistent,
     Ok(kept)
 }
 
+/// Restores the targets of the post processing.
 fn restore_post(scope: &mut dyn Scope, post: &Post, kept: &[(Persistent, usize)]) -> Post {
     let mut targets = Vec::with_capacity(kept.len());
     for (handle, offset) in kept {
@@ -527,6 +535,7 @@ mod tests {
     use super::{Post, ReqState, is_missing};
     use crate::bindings::fs::errmap::{FsFailure, named, uv_failure};
 
+    /// Covers the case: a post has no targets by default.
     #[test]
     fn a_post_has_no_targets_by_default() {
         let post = Post::default();
@@ -535,6 +544,7 @@ mod tests {
         assert!(!post.no_throw_missing);
     }
 
+    /// Covers the case: missing entries are enoent and enotdir.
     #[test]
     fn missing_entries_are_enoent_and_enotdir() {
         assert!(is_missing(
@@ -556,6 +566,7 @@ mod tests {
         assert!(!is_missing(&FsFailure::coded("ERR_X", "x"), true));
     }
 
+    /// Covers the case: a request state starts without a request.
     #[test]
     fn a_request_state_starts_without_a_request() {
         assert!(ReqState::default().request.get().is_none());

@@ -6,7 +6,7 @@
 // Responsibility:   Lossless scanner of delimited text that records the byte range of every field, record and line terminator.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lossless scanner of delimited text that records the byte range of every
@@ -165,6 +165,7 @@ impl Scanner<'_> {
         }
     }
 
+    /// Handles a byte outside quotes.
     fn unquoted_byte(&mut self, position: usize, byte: u8) -> usize {
         if byte == self.dialect.delimiter {
             self.end_field(position);
@@ -185,6 +186,7 @@ impl Scanner<'_> {
         }
     }
 
+    /// Starts a field at the position.
     fn start_field(&mut self, position: usize) {
         self.field_start = position;
         self.value.clear();
@@ -193,6 +195,7 @@ impl Scanner<'_> {
         self.state = State::StartField;
     }
 
+    /// Ends the current field at the position.
     fn end_field(&mut self, position: usize) {
         self.fields.push(Field {
             raw: self.field_start..position,
@@ -202,6 +205,7 @@ impl Scanner<'_> {
         });
     }
 
+    /// Ends the current record.
     fn end_record(&mut self, content_end: usize, terminator_end: usize) {
         self.records.push(Record {
             span: self.record_start..content_end,
@@ -211,6 +215,7 @@ impl Scanner<'_> {
         self.state = State::StartRecord;
     }
 
+    /// Finishes the scan at the end of the text.
     fn finish(&mut self) {
         let end = self.text.len();
         match self.state {
@@ -228,6 +233,7 @@ impl Scanner<'_> {
     }
 }
 
+/// Reports whether the byte is a line break.
 const fn is_line_break(byte: u8) -> bool {
     byte == b'\r' || byte == b'\n'
 }
@@ -249,6 +255,7 @@ pub(crate) fn scan_file(bytes: &[u8], dialect: Dialect) -> Scan {
     Scan { bom, records }
 }
 
+/// Shifts the spans of the record by the offset.
 fn shift_record(record: &mut Record, offset: usize) {
     record.span = shift(&record.span, offset);
     record.terminator = shift(&record.terminator, offset);
@@ -257,6 +264,7 @@ fn shift_record(record: &mut Record, offset: usize) {
     }
 }
 
+/// Shifts the range by the offset.
 fn shift(range: &Range<usize>, offset: usize) -> Range<usize> {
     range.start + offset..range.end + offset
 }
@@ -270,6 +278,7 @@ mod tests {
         quote: b'"',
     };
 
+    /// Returns the values of the text as rows for the tests.
     fn values(text: &str) -> Vec<Vec<String>> {
         scan(text.as_bytes(), COMMA)
             .into_iter()
@@ -277,6 +286,7 @@ mod tests {
             .collect()
     }
 
+    /// Returns the rows read by the reference reader for the tests.
     fn reference(text: &str) -> Vec<Vec<String>> {
         let mut reader = csv::ReaderBuilder::new()
             .has_headers(false)
@@ -288,6 +298,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: values match csv crate on edge cases.
     #[test]
     fn values_match_csv_crate_on_edge_cases() {
         let cases = [
@@ -311,6 +322,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: records carry field and terminator ranges.
     #[test]
     fn records_carry_field_and_terminator_ranges() {
         let text = "a,\"b\"\r\nc";
@@ -323,6 +335,7 @@ mod tests {
         assert_eq!(records[1].terminator, 8..8);
     }
 
+    /// Covers the case: bytes after closing quote mark field irregular.
     #[test]
     fn bytes_after_closing_quote_mark_field_irregular() {
         let records = scan(b"\"ab\"cd,e", COMMA);
@@ -330,6 +343,7 @@ mod tests {
         assert!(!records[0].fields[1].irregular);
     }
 
+    /// Covers the case: scan file skips byte order mark.
     #[test]
     fn scan_file_skips_byte_order_mark() {
         let scan = scan_file(b"\xEF\xBB\xBFa,b\n", COMMA);

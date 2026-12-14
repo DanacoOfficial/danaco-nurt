@@ -6,7 +6,7 @@
 // Responsibility:   Spool files of one run and the factory that creates, reopens and removes them.
 // Dependencies:     nurt_contracts, serde, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Spool files of one run and the factory that creates, reopens and removes
@@ -76,6 +76,7 @@ pub(super) struct StreamCounters {
 }
 
 impl StreamCounters {
+    /// Adds the bytes to the counters.
     fn add(&mut self, bytes: &[u8]) {
         self.bytes += bytes.len() as u64;
         self.newlines += memchr::memchr_iter(b'\n', bytes).count() as u64;
@@ -152,6 +153,7 @@ struct SpoolPaths {
 }
 
 impl SpoolPaths {
+    /// Creates the spool of the run with the identifier.
     fn new(ctx: &ExecCtx, id: &str) -> Result<Self> {
         validate_id(id)?;
         let state = ctx.state_dir().ok_or_else(|| {
@@ -166,22 +168,27 @@ impl SpoolPaths {
         })
     }
 
+    /// Returns the path of the file of the named stream.
     fn stream(&self, name: &str) -> PathBuf {
         self.dir.join(format!("{}-{name}.txt", self.id))
     }
 
+    /// Returns the path of the standard output file.
     fn stdout(&self) -> PathBuf {
         self.stream("stdout")
     }
 
+    /// Returns the path of the standard error file.
     fn stderr(&self) -> PathBuf {
         self.stream("stderr")
     }
 
+    /// Returns the path of the merged output file.
     fn merged(&self) -> PathBuf {
         self.stream("output")
     }
 
+    /// Returns the path of the metadata file.
     fn meta(&self) -> PathBuf {
         self.dir.join(format!("{}.json", self.id))
     }
@@ -191,6 +198,7 @@ impl SpoolPaths {
     }
 }
 
+/// Validates the identifier of the run.
 fn validate_id(id: &str) -> Result<()> {
     let valid = !id.is_empty()
         && id.len() <= MAX_ID_LENGTH
@@ -222,10 +230,12 @@ pub(super) fn io_error(action: &str, path: &Path, error: &io::Error) -> Error {
     Error::new(code, format!("cannot {action} {}: {error}", path.display()))
 }
 
+/// Locks the mutex and recovers from poisoning.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Returns the index of the slot of the stream.
 fn slot(stream: OutputStream) -> usize {
     match stream {
         OutputStream::Stdout => 0,
@@ -233,6 +243,7 @@ fn slot(stream: OutputStream) -> usize {
     }
 }
 
+/// Creates the file readable only by the owner.
 fn private_file(path: &Path) -> Result<File> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -246,6 +257,7 @@ fn private_file(path: &Path) -> Result<File> {
         .map_err(|error| io_error("create", path, &error))
 }
 
+/// Creates the directory readable only by the owner.
 fn create_dir(dir: &Path) -> Result<()> {
     let mut builder = fs::DirBuilder::new();
     builder.recursive(true);
@@ -259,6 +271,7 @@ fn create_dir(dir: &Path) -> Result<()> {
         .map_err(|error| io_error("create", dir, &error))
 }
 
+/// Writes the metadata to the file.
 fn write_meta(path: &Path, meta: &Meta) -> Result<()> {
     let text = serde_json::to_vec(meta).map_err(|error| {
         Error::new(
@@ -283,6 +296,7 @@ fn write_meta(path: &Path, meta: &Meta) -> Result<()> {
     stored
 }
 
+/// Reads the metadata from the file.
 fn read_meta(path: &Path) -> Result<Meta> {
     let bytes = fs::read(path).map_err(|error| io_error("read", path, &error))?;
     serde_json::from_slice(&bytes).map_err(|error| {
@@ -313,6 +327,7 @@ fn count_file(path: &Path) -> Result<StreamCounters> {
     }
 }
 
+/// Returns the hexadecimal form of the bytes.
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
@@ -442,6 +457,7 @@ impl Spool {
         Ok((files, meta))
     }
 
+    /// Opens the spool of the run for reading.
     fn open(ctx: &ExecCtx, paths: SpoolPaths) -> Result<Self> {
         let meta = read_meta(&paths.meta()).map_err(|error| {
             if error.code() == ErrorCode::NotFound {
@@ -514,6 +530,7 @@ impl Spool {
         Ok(())
     }
 
+    /// Returns the path of the file of the slot.
     fn file_path(&self, slot: usize) -> PathBuf {
         match (self.merged, slot) {
             (true, _) => self.paths.merged(),
@@ -522,6 +539,7 @@ impl Spool {
         }
     }
 
+    /// Returns the locked writer of the spool.
     fn writer(&self) -> Result<MutexGuard<'_, Writer>> {
         self.writer
             .as_ref()
@@ -529,6 +547,7 @@ impl Spool {
             .ok_or_else(|| Error::new(ErrorCode::Internal, "output of an earlier run is read only"))
     }
 
+    /// Returns the snapshot of the counters and files of the spool.
     fn snapshot(&self) -> Result<Snapshot> {
         let (meta, counted) = match &self.writer {
             Some(writer) => (lock(writer).meta.clone(), true),
@@ -674,10 +693,12 @@ impl OutputSink for Spool {
 }
 
 impl OutputStore for Spool {
+    /// Renders the output of the spool for the view.
     fn render(&self, view: &OutputView, exit_code: Option<i32>) -> Result<RenderedOutput> {
         select::respond(&self.snapshot()?, view, Mode::Whole { exit_code })
     }
 
+    /// Renders the output that follows the cursor.
     fn read_since(&self, cursor: Option<&str>, view: &OutputView) -> Result<RenderedOutput> {
         let from = cursor
             .map(|text| Cursor::parse(text, &self.tag))
@@ -715,6 +736,7 @@ impl SpoolFactory for SpoolDir {
         Ok(Arc::new(Spool::open(ctx, paths)?))
     }
 
+    /// Removes the spool of the run.
     fn remove(&self, ctx: &ExecCtx, id: &str) -> Result<()> {
         let paths = SpoolPaths::new(ctx, id)?;
         lock(&self.live).remove(&paths.meta());
@@ -735,6 +757,7 @@ fn remove_files(paths: &SpoolPaths) -> Result<()> {
     Ok(())
 }
 
+/// Returns the wall clock time of the context.
 fn wall_clock(ctx: &ExecCtx) -> SystemTime {
     let nanos = u64::try_from(ctx.clock().now().unix_nanos()).unwrap_or(0);
     SystemTime::UNIX_EPOCH + Duration::from_nanos(nanos)
@@ -771,6 +794,7 @@ fn remove_expired(ctx: &ExecCtx, dir: &Path, live: &HashMap<PathBuf, Weak<Spool>
     }
 }
 
+/// Returns whether the spool is older than the time to live.
 fn is_expired(paths: &SpoolPaths, now: SystemTime, ttl: Duration) -> bool {
     let newest = paths
         .streams()

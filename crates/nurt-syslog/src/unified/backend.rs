@@ -6,7 +6,7 @@
 // Responsibility:   Interface between the reader and a log store of the unified log.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface between the reader and a log store of the unified log.
@@ -41,6 +41,7 @@ impl Requirement {
     /// assert_eq!(Requirement::for_local_store(false), Requirement::Root);
     /// assert_eq!(Requirement::for_local_store(true), Requirement::FullDiskAccess);
     /// ```
+    /// The example shows the use of `for_local_store`.
     #[must_use]
     pub const fn for_local_store(is_root: bool) -> Self {
         if is_root {

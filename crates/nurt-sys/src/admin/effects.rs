@@ -6,7 +6,7 @@
 // Responsibility:   Shared parts of the effect stages of this module: markers, changes, notes and effect records.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shared parts of the effect stages of this module: markers, changes,
@@ -19,7 +19,7 @@ use nurt_contracts::value::{Record, Value};
 /// Prefix of the `detail` of the marker of an administration change.
 pub(crate) const MARKER_PREFIX: &str = "admin:";
 
-/// Marker that opens the journal entry of a change outside the file system.
+/// Marker that opens the log entry of a change outside the file system.
 ///
 /// The engine removes the marker when it derives the inverse of the
 /// operation from the recorded states.

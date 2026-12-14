@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('tcp_wrap') binding: TCP connections and servers as stream handles.
 // Dependencies:     nurt_js, crate::bindings::stream_wrap, crate::environment, crate::loop_api, crate::uv
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `tcp_wrap` binding.
@@ -58,6 +58,9 @@ struct ServerState {
     /// A listening socket given to `open`, taken by the next `listen`.
     #[cfg(unix)]
     opened: Cell<Option<i32>>,
+    /// The descriptor of the listener while the handle listens.
+    #[cfg(unix)]
+    listening: Cell<Option<i32>>,
 }
 
 /// Registers the binding.
@@ -93,11 +96,27 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_named(exports, "TCPConnectWrap", connect_wrap)
 }
 
+/// The descriptor of the listening socket of the `TCP` handle `handle`, for
+/// the handle to be sent over an IPC channel.
+pub(crate) fn listener_fd(scope: &mut dyn Scope, handle: Value) -> Option<i32> {
+    #[cfg(unix)]
+    {
+        let server = server_of(scope, handle).ok()?;
+        server.server.listening.get()
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (scope, handle);
+        None
+    }
+}
+
 /// The server state kept next to the stream state of a `TCP` handle.
 struct TcpHandle {
     server: ServerState,
 }
 
+/// Constructs a TCP handle.
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.wrap(call.this, Rc::new(StreamState::new()))?;
     let marker = scope.new_object()?;
@@ -107,6 +126,7 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(call.this)
 }
 
+/// Returns the TCP handle wrapped in the given value.
 fn server_of(scope: &mut dyn Scope, this: Value) -> JsResult<Rc<TcpHandle>> {
     let key = scope.symbol_for("nurt.tcp.server")?;
     let marker = scope.get(this, PropertyKey::Value(key))?;
@@ -119,10 +139,12 @@ fn server_of(scope: &mut dyn Scope, this: Value) -> JsResult<Rc<TcpHandle>> {
         .ok_or_else(|| crate::errors::invalid_this("TCP"))
 }
 
+/// Returns the numeric code of the error with the given name.
 fn error_number(scope: &mut dyn Scope, name: &str) -> Value {
     scope.number(f64::from(uv::code_of_name(name).unwrap_or(uv::UV_UNKNOWN)))
 }
 
+/// Reads the socket address from the arguments of the call starting at the given index.
 fn socket_address(scope: &mut dyn Scope, call: &CallInfo<'_>, first: usize) -> JsResult<Option<SocketAddr>> {
     let address = call.arg(scope, first);
     let address = scope.to_rust_string(address)?;
@@ -135,6 +157,7 @@ fn socket_address(scope: &mut dyn Scope, call: &CallInfo<'_>, first: usize) -> J
     Ok(Some(SocketAddr::new(ip, port)))
 }
 
+/// Binds the TCP handle to the address given in the arguments.
 fn bind(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let handle = server_of(scope, call.this)?;
     match socket_address(scope, call, 0)? {
@@ -220,12 +243,16 @@ fn listener_of(handle: &TcpHandle) -> std::io::Result<TcpListener> {
     TcpListener::bind(address)
 }
 
+/// `listen(backlog)`: starts the thread that accepts connections on the
+/// listener; returns 0 or the error number of the failure.
 fn listen(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let handle = server_of(scope, call.this)?;
     let listener = match listener_of(&handle) {
         Ok(listener) => listener,
         Err(error) => return Ok(scope.number(f64::from(uv::from_io_error(&error)))),
     };
+    #[cfg(unix)]
+    handle.server.listening.set(Some(std::os::fd::AsRawFd::as_raw_fd(&listener)));
     if let Err(error) = listener.set_nonblocking(true) {
         return Ok(scope.number(f64::from(uv::from_io_error(&error))));
     }
@@ -285,6 +312,7 @@ fn new_handle(scope: &mut dyn Scope, stream: TcpStream) -> JsResult<Value> {
     Ok(handle)
 }
 
+/// Delivers the result of a connection attempt to the target callback.
 fn deliver_connection(scope: &mut dyn Scope, target: Persistent, result: Result<TcpStream, i32>) -> JsResult<()> {
     let Some(server) = scope.persistent_get(target) else {
         return Ok(());
@@ -308,6 +336,7 @@ fn deliver_connection(scope: &mut dyn Scope, target: Persistent, result: Result<
     Ok(())
 }
 
+/// Connects the TCP handle to the address given in the arguments.
 fn connect(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     stream_of(scope, call.this)?;
     let Some(address) = socket_address(scope, call, 1)? else {
@@ -358,12 +387,14 @@ fn connect(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(0.0))
 }
 
+/// Writes the given socket address into the output object.
 fn fill_address(scope: &mut dyn Scope, out: Value, address: SocketAddr) -> JsResult<()> {
     scope.set_string(out, "address", &address.ip().to_string())?;
     scope.set_string(out, "family", if address.is_ipv4() { "IPv4" } else { "IPv6" })?;
     scope.set_number(out, "port", f64::from(address.port()))
 }
 
+/// Fills the output object with the local or the remote address of the handle.
 fn address_of(scope: &mut dyn Scope, call: &CallInfo<'_>, local: bool) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
     let from_stream = match state.endpoint.borrow().as_ref() {
@@ -385,6 +416,7 @@ fn address_of(scope: &mut dyn Scope, call: &CallInfo<'_>, local: bool) -> JsResu
     }
 }
 
+/// Enables or disables the delay of small packets on the connection.
 fn set_no_delay(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
     let enable = call.arg(scope, 0);
@@ -403,6 +435,8 @@ fn stop_server(scope: &mut dyn Scope, this: Value) -> JsResult<()> {
     if let Some(stop) = handle.server.stop.borrow_mut().take() {
         stop.store(true, Ordering::Relaxed);
     }
+    #[cfg(unix)]
+    handle.server.listening.set(None);
     if let Some(id) = handle.server.loop_handle.take() {
         let environment = Environment::from_scope(scope)?;
         environment.loop_core().handle_close(id, None);
@@ -410,6 +444,7 @@ fn stop_server(scope: &mut dyn Scope, this: Value) -> JsResult<()> {
     Ok(())
 }
 
+/// Resets the connection.
 fn reset(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
     stop_server(scope, call.this)?;
@@ -418,10 +453,14 @@ fn reset(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(0.0))
 }
 
-/// Shuts a connected socket down in both directions. The reading thread holds
+/// Shuts a connected socket down in both directions, unless a duplicate of it
+/// was sent to another process, which keeps the connection. The reading thread holds
 /// a duplicate of the descriptor and blocks in `read`, so dropping the
 /// endpoint alone would leave the connection open for the peer.
 fn hang_up_tcp(state: &StreamState) {
+    if state.shared.get() {
+        return;
+    }
     if let Some(Endpoint::Tcp(stream)) = state.endpoint.borrow().as_ref() {
         stream.shutdown(std::net::Shutdown::Both).ok();
     }

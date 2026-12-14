@@ -6,14 +6,14 @@
 // Responsibility:   The `git.fetch` command.
 // Dependencies:     gix, nurt_contracts, nurt_git_transport, stage
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.fetch` command.
 //!
 //! A fetch has two phases. [`plan_fetch`] connects to the remote, lists its
 //! references, negotiates the objects to send and writes the received pack
-//! into the object store, an addition that is exempt from the journal. It
+//! into the object store, an addition that is exempt from the log. It
 //! computes the reference updates and the new content of `FETCH_HEAD` and of
 //! the `shallow` file without writing them. [`write_fetch`] declares every
 //! target of these writes before the first change and performs them through
@@ -44,7 +44,7 @@ use gix::protocol::fetch::Tags;
 use gix::refs::{FullName, Target};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     ExemptWrite, Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::{GitRefStatus, GitRefUpdate};
@@ -113,6 +113,7 @@ impl FetchRequest {
     /// assert!(request.refspecs.is_empty());
     /// assert_eq!(request.prune, None);
     /// ```
+    /// The example shows the use of `new`.
     #[must_use]
     pub fn new(remote: impl Into<String>) -> Self {
         Self {
@@ -502,7 +503,7 @@ pub fn write_fetch(
 fn declare_removal(
     tx: &mut dyn MutationTx,
     path: &Path,
-) -> Result<nurt_contracts::journal::TargetIndex> {
+) -> Result<nurt_contracts::log::TargetIndex> {
     let previous = std::fs::read(path).map_err(|failure| crate::repo::error::io(path, &failure))?;
     let preserved = tx.preserve(&[TargetSpec {
         path: TargetPath::Fs(abs_path(path)?),

@@ -6,7 +6,7 @@
 // Responsibility:   Brace expansion of the words of a command: `{a,b}`, `{1..10}`, `{1..10..2}` and `{a..e}`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Brace expansion of the words of a command: `{a,b}`, `{1..10}`,
@@ -80,6 +80,7 @@ pub(crate) fn integer_range(word: &Word) -> Option<(i64, i64)> {
     (from <= to).then_some((from, to))
 }
 
+/// Expands the braces of the parts of a word.
 fn expand_parts(parts: &[WordPart], out: &mut Vec<Vec<WordPart>>) -> Option<()> {
     let Some((index, group)) = find_group(parts)? else {
         if out.len() >= MAX_WORDS {
@@ -192,6 +193,7 @@ fn oversized(inner: &str) -> bool {
         > u128::try_from(MAX_WORDS).unwrap_or(u128::MAX)
 }
 
+/// Splits the inner text at the commas.
 fn split_at_commas(inner: &str, base: usize, commas: &[usize]) -> Vec<String> {
     let mut pieces = Vec::with_capacity(commas.len() + 1);
     let mut from = 0;
@@ -224,6 +226,7 @@ fn sequence(inner: &str) -> Option<Vec<String>> {
     letters(first, last, step)
 }
 
+/// Returns the integers of a sequence.
 fn integers(from: &str, to: &str, first: i64, last: i64, step: u64) -> Option<Vec<String>> {
     let padded = |text: &str| {
         let digits = text.strip_prefix('-').unwrap_or(text);
@@ -254,6 +257,7 @@ fn integers(from: &str, to: &str, first: i64, last: i64, step: u64) -> Option<Ve
     Some(items)
 }
 
+/// Returns the letter of the text, if it is a single letter.
 fn single_letter(text: &str) -> Option<u8> {
     match text.as_bytes() {
         [letter] if letter.is_ascii_alphabetic() => Some(*letter),
@@ -261,6 +265,7 @@ fn single_letter(text: &str) -> Option<u8> {
     }
 }
 
+/// Returns the letters of a sequence.
 fn letters(first: u8, last: u8, step: u64) -> Option<Vec<String>> {
     let step = usize::try_from(step).ok()?;
     let items: Vec<u8> = if first <= last {
@@ -281,6 +286,7 @@ mod tests {
     use super::{expand, integer_range};
     use crate::bash::{PosixTokenKind, lex};
 
+    /// Lexes the text as a word for the tests.
     fn word(text: &str) -> super::Word {
         match lex(text)
             .unwrap()
@@ -293,6 +299,7 @@ mod tests {
         }
     }
 
+    /// Returns the expansion of the text for the tests.
     fn expanded(text: &str) -> Vec<String> {
         expand(&word(text))
             .unwrap()
@@ -301,6 +308,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: lists expand in the order of the shell.
     #[test]
     fn lists_expand_in_the_order_of_the_shell() {
         assert_eq!(expanded("a{b,c}d"), ["abd", "acd"]);
@@ -309,6 +317,7 @@ mod tests {
         assert_eq!(expanded("{a,{b,c}}"), ["a", "b", "c"]);
     }
 
+    /// Covers the case: sequences count up and down.
     #[test]
     fn sequences_count_up_and_down() {
         assert_eq!(expanded("f{1..3}"), ["f1", "f2", "f3"]);
@@ -320,6 +329,7 @@ mod tests {
         assert_eq!(expanded("{-1..1}"), ["-1", "0", "1"]);
     }
 
+    /// Covers the case: a group without a comma or a sequence is literal.
     #[test]
     fn a_group_without_a_comma_or_a_sequence_is_literal() {
         assert_eq!(expanded("{a}"), ["{a}"]);
@@ -327,17 +337,20 @@ mod tests {
         assert_eq!(expanded("{a..bb}"), ["{a..bb}"]);
     }
 
+    /// Covers the case: a quoted group is literal.
     #[test]
     fn a_quoted_group_is_literal() {
         assert_eq!(expanded("'{a,b}'"), ["{a,b}"]);
     }
 
+    /// Covers the case: too many words give none.
     #[test]
     fn too_many_words_give_none() {
         assert!(expand(&word("{1..2000}")).is_none());
         assert!(expand(&word("{1..40}{1..40}")).is_none());
     }
 
+    /// Covers the case: only a plain ascending sequence is a range.
     #[test]
     fn only_a_plain_ascending_sequence_is_a_range() {
         assert_eq!(integer_range(&word("{1..10}")), Some((1, 10)));

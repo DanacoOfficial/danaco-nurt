@@ -6,7 +6,7 @@
 // Responsibility:   Files of a new clone that `git clone` writes itself: the configuration, `packed-refs`, `HEAD`, the branch and its reflogs.
 // Dependencies:     bstr, gix, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Files of a new clone that `git clone` writes itself: the configuration,
@@ -303,6 +303,7 @@ pub(super) fn stored_url(url: &str) -> Result<String> {
     }
 }
 
+/// Builds the error that reports an invalid URL.
 fn invalid_url(url: &str, message: &str) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
         .with_problem("invalid_url")
@@ -449,6 +450,7 @@ impl<'a> Layout<'a> {
         Ok(())
     }
 
+    /// Writes the log entry of the reference with the new identifier.
     fn log(&self, name: &str, new: ObjectId) -> Result<()> {
         let Some(committer) = &self.committer else {
             return Ok(());
@@ -547,10 +549,12 @@ fn subsection(text: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Builds the object identifier from the repeated byte.
     fn id(byte: u8) -> ObjectId {
         ObjectId::from_bytes_or_panic(&[byte; 20])
     }
 
+    /// Builds the packed reference with the given name and bytes.
     fn packed(name: &str, byte: u8, peeled: u8) -> Packed {
         Packed {
             name: name.to_owned(),
@@ -560,6 +564,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: stored url drops the password and keeps the user.
     #[test]
     fn stored_url_drops_the_password_and_keeps_the_user() {
         assert_eq!(
@@ -576,6 +581,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: stored url of a password without a user has no user info.
     #[test]
     fn stored_url_of_a_password_without_a_user_has_no_user_info() {
         assert_eq!(
@@ -584,6 +590,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: detached head without remote head peels the first reference.
     #[test]
     fn detached_head_without_remote_head_peels_the_first_reference() {
         let head = head_target(
@@ -596,6 +603,7 @@ mod tests {
         assert_eq!(head.commit(), Some(id(2)));
     }
 
+    /// Covers the case: stored url requires absolute local paths.
     #[test]
     fn stored_url_requires_absolute_local_paths() {
         assert_eq!(
@@ -611,6 +619,7 @@ mod tests {
         assert!(stored_url("").is_err());
     }
 
+    /// Covers the case: fetch spec names the tracking namespace.
     #[test]
     fn fetch_spec_names_the_tracking_namespace() {
         assert_eq!(
@@ -628,6 +637,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: packed refs lists peeled tags after their line.
     #[test]
     fn packed_refs_lists_peeled_tags_after_their_line() {
         let text = packed_refs(&[
@@ -643,6 +653,7 @@ mod tests {
         assert_eq!(text, expected);
     }
 
+    /// Covers the case: default core settings are left out.
     #[test]
     fn default_core_settings_are_left_out() {
         let text = "[core]\n\tbare = true\n\tignorecase = false\n\tlogallrefupdates = true\n";
@@ -652,6 +663,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: values with special characters are quoted.
     #[test]
     fn values_with_special_characters_are_quoted() {
         assert_eq!(value("/srv/up"), "/srv/up");
@@ -659,6 +671,7 @@ mod tests {
         assert_eq!(value("say \"x\""), "\"say \\\"x\\\"\"");
     }
 
+    /// Covers the case: values with line feeds or edge spaces are quoted and escaped.
     #[test]
     fn values_with_line_feeds_or_edge_spaces_are_quoted_and_escaped() {
         assert_eq!(value("a\nb"), "\"a\\nb\"");
@@ -667,6 +680,7 @@ mod tests {
         assert_eq!(subsection("a\\b\"c"), "a\\\\b\\\"c");
     }
 
+    /// Covers the case: stored url keeps scp like and file addresses.
     #[test]
     fn stored_url_keeps_scp_like_and_file_addresses() {
         assert_eq!(
@@ -680,6 +694,7 @@ mod tests {
         assert!(stored_url("a:b").is_err());
     }
 
+    /// Covers the case: remote head guesses the branch by commit.
     #[test]
     fn remote_head_guesses_the_branch_by_commit() {
         let refs = vec![
@@ -704,6 +719,7 @@ mod tests {
         assert_eq!(RemoteHead::of(&detached).branch(), None);
     }
 
+    /// Covers the case: branch names with comment characters are quoted in the configuration.
     #[test]
     fn branch_names_with_comment_characters_are_quoted_in_the_configuration() {
         let dir = tempfile::tempdir().unwrap();
@@ -719,6 +735,7 @@ mod tests {
         assert!(config.ends_with(&expected), "{config}");
     }
 
+    /// Covers the case: write refs refuses names that leave the repository directory.
     #[test]
     fn write_refs_refuses_names_that_leave_the_repository_directory() {
         let dir = tempfile::tempdir().unwrap();
@@ -745,6 +762,7 @@ mod tests {
         assert!(!git_dir.join("packed-refs").exists());
     }
 
+    /// Covers the case: write refs writes the branch head and packed references.
     #[test]
     fn write_refs_writes_the_branch_head_and_packed_references() {
         let dir = tempfile::tempdir().unwrap();
@@ -771,6 +789,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: head target of an empty remote is the default branch.
     #[test]
     fn head_target_of_an_empty_remote_is_the_default_branch() {
         let head = head_target(&[], &RemoteHead::default(), None, false);
@@ -778,6 +797,7 @@ mod tests {
         assert_eq!(head.commit(), None);
     }
 
+    /// Covers the case: head target of a detached remote is the commit.
     #[test]
     fn head_target_of_a_detached_remote_is_the_commit() {
         let remote = RemoteHead {

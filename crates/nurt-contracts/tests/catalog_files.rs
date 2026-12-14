@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the catalog files in `catalog/`: every file parses, is consistent, agrees with the index and validates against the published schema.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the catalog files in `catalog/`: every file parses, is consistent,
@@ -26,12 +26,12 @@ use nurt_contracts::spec::{
 };
 
 /// Number of commands in the whole catalog.
-const EXPECTED_TOTAL: u32 = 229;
+const EXPECTED_TOTAL: u32 = 231;
 
 /// Number of mutually exclusive conditions of `assert`.
 const ASSERT_CONDITIONS: usize = 8;
 
-const CORE_COMMANDS: [&str; 37] = [
+const CORE_COMMANDS: [&str; 38] = [
     "list",
     "find",
     "info",
@@ -66,6 +66,7 @@ const CORE_COMMANDS: [&str; 37] = [
     "recipe",
     "history",
     "next",
+    "context",
     "undo",
     "redo",
     "help",
@@ -515,7 +516,7 @@ fn core_categories_match_the_catalog_legend() {
             .filter(|command| command.category == category)
             .count()
     };
-    assert_eq!(count(Category::Source), 9);
+    assert_eq!(count(Category::Source), 10);
     assert_eq!(count(Category::Transform), 7);
     assert_eq!(count(Category::Check), 2);
     assert_eq!(count(Category::Change), 12);

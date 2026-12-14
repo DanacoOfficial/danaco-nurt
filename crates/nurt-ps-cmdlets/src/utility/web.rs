@@ -6,14 +6,14 @@
 // Responsibility:   Invoke-WebRequest and Invoke-RestMethod through the http.request and http.download commands.
 // Dependencies:     nurt_ps_runtime, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Invoke-WebRequest` and `Invoke-RestMethod`.
 //!
 //! A request runs as `http.request` of the engine; a download of a file with
 //! the method `GET` and no body runs as `http.download`, so that it is
-//! journaled and reverted by `nurt undo`. The response of `Invoke-WebRequest`
+//! recorded and reverted by `nurt undo`. The response of `Invoke-WebRequest`
 //! has `StatusCode`, `StatusDescription`, `Content`, `RawContent`, `Headers`
 //! and `RawContentLength`; `Invoke-RestMethod` returns the parsed body
 //! (JSON as objects, XML as an `XmlDocument` when the session has one, text
@@ -39,6 +39,7 @@ use crate::values::custom_typed;
 
 const MODULE: &str = "Microsoft.PowerShell.Utility";
 
+/// Returns the parameters of the web cmdlets.
 fn web_params() -> Vec<nurt_ps_runtime::ParameterSpec> {
     vec![
         p("Uri", "string").position(0).mandatory(),
@@ -99,6 +100,7 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     });
 }
 
+/// Returns the reason phrase of the HTTP status.
 fn reason_phrase(status: i64) -> &'static str {
     match status {
         200 => "OK",
@@ -126,6 +128,7 @@ fn reason_phrase(status: i64) -> &'static str {
     }
 }
 
+/// Converts the header name to title case.
 fn title_case(name: &str) -> String {
     name.split('-')
         .map(|part| {
@@ -139,6 +142,7 @@ fn title_case(name: &str) -> String {
         .join("-")
 }
 
+/// Encodes the text with percent encoding.
 fn percent_encode(text: &str) -> String {
     let mut out = String::new();
     for byte in text.bytes() {
@@ -165,6 +169,7 @@ struct Prepared {
     out_file: Option<String>,
 }
 
+/// Returns the HTTP method of the request.
 fn method_of(cx: &mut dyn CmdletContext, args: &Args) -> Result<String, RuntimeError> {
     let text = args
         .text(cx, "Method")
@@ -177,6 +182,7 @@ fn method_of(cx: &mut dyn CmdletContext, args: &Args) -> Result<String, RuntimeE
     }
 }
 
+/// Sets the header and replaces an existing one.
 fn set_header(headers: &mut Vec<(String, String)>, name: &str, value: String) {
     if let Some(slot) = headers
         .iter_mut()
@@ -188,6 +194,7 @@ fn set_header(headers: &mut Vec<(String, String)>, name: &str, value: String) {
     }
 }
 
+/// Returns the body of the request and updates the headers.
 fn body_of(
     cx: &mut dyn CmdletContext,
     args: &Args,
@@ -239,6 +246,7 @@ fn body_of(
     }
 }
 
+/// Prepares the request from the arguments.
 fn prepare(cx: &mut dyn CmdletContext, args: &Args) -> Result<Prepared, RuntimeError> {
     let url = args.text(cx, "Uri").unwrap_or_default();
     let method = method_of(cx, args)?;
@@ -307,6 +315,7 @@ fn prepare(cx: &mut dyn CmdletContext, args: &Args) -> Result<Prepared, RuntimeE
     })
 }
 
+/// Builds the program that sends the request.
 fn request_program(prepared: &Prepared, save: Option<&str>) -> Prog {
     let mut program = Prog::new("http.request")
         .arg(&prepared.url)
@@ -336,6 +345,7 @@ fn request_program(prepared: &Prepared, save: Option<&str>) -> Prog {
     program
 }
 
+/// Builds the program that downloads the response to the path.
 fn download_program(prepared: &Prepared, path: &str) -> Prog {
     let mut program = Prog::new("http.download").arg(&prepared.url).arg(path);
     if !prepared.headers.is_empty() {
@@ -347,6 +357,7 @@ fn download_program(prepared: &Prepared, path: &str) -> Prog {
     program
 }
 
+/// Builds the error for the HTTP status.
 fn http_error(status: i64, url: &str) -> RuntimeError {
     let phrase = reason_phrase(status);
     let shown = if phrase.is_empty() {
@@ -370,6 +381,7 @@ struct Answer {
     saved: bool,
 }
 
+/// Builds the answer from the record of the response.
 fn answer_of(record: &serde_json::Value, prepared: &Prepared) -> Answer {
     let mut headers = Vec::new();
     if let Some(map) = record.get("headers").and_then(|v| v.as_object()) {
@@ -398,6 +410,7 @@ fn answer_of(record: &serde_json::Value, prepared: &Prepared) -> Answer {
     }
 }
 
+/// Performs the request and returns the answer.
 fn perform(
     cx: &mut dyn CmdletContext,
     args: &Args,
@@ -455,6 +468,7 @@ fn perform(
     Ok(Some((answer, prepared)))
 }
 
+/// Builds the hashtable of the headers of the answer.
 fn headers_table(answer: &Answer) -> Value {
     let table = PsHashtable::new(false);
     for (name, value) in &answer.headers {
@@ -466,6 +480,7 @@ fn headers_table(answer: &Answer) -> Value {
     Value::Hashtable(table)
 }
 
+/// Returns the raw text of the answer.
 fn raw_content(answer: &Answer) -> String {
     let mut text = format!(
         "HTTP/1.1 {} {}\n",
@@ -480,6 +495,7 @@ fn raw_content(answer: &Answer) -> String {
     text
 }
 
+/// Builds the web response object of the answer.
 fn web_response(answer: &Answer) -> Value {
     let base = custom_typed(
         &["System.Net.Http.HttpResponseMessage", "System.Object"],
@@ -535,6 +551,7 @@ fn web_response(answer: &Answer) -> Value {
     )
 }
 
+/// Implements the Invoke-WebRequest cmdlet.
 fn web_request_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let Some((answer, prepared)) = perform(cx, args)? else {
         return Ok(());
@@ -548,6 +565,7 @@ fn web_request_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) ->
     cx.write_object(web_response(&answer))
 }
 
+/// Returns the content type of the answer.
 fn content_type_of(answer: &Answer) -> String {
     answer
         .headers
@@ -557,6 +575,7 @@ fn content_type_of(answer: &Answer) -> String {
         .unwrap_or_default()
 }
 
+/// Parses the text as an XML value.
 fn parse_xml_value(cx: &mut dyn CmdletContext, text: &str) -> Value {
     let Some(ty) = resolve_type(cx, "System.Xml.XmlDocument") else {
         return Value::from(text);
@@ -576,6 +595,7 @@ fn parse_xml_value(cx: &mut dyn CmdletContext, text: &str) -> Value {
     }
 }
 
+/// Implements the Invoke-RestMethod cmdlet.
 fn rest_method_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let Some((answer, prepared)) = perform(cx, args)? else {
         return Ok(());

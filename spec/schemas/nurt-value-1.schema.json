@@ -1583,7 +1583,7 @@
               "const": "log_state"
             },
             "record": {
-              "$ref": "#/$defs/JournalState"
+              "$ref": "#/$defs/LogState"
             }
           },
           "required": [
@@ -5581,7 +5581,7 @@
       "properties": {
         "tool": {
           "type": "string",
-          "description": "Tool whose format was recognised: `cargo`, `pytest`, `tsc`, `gcc`\n(gcc or clang) or `go`."
+          "description": "Tool whose format was recognised: `cargo` (build, test, `clippy`,\n`nextest`), `pytest`, `go`, `npm` (and the test runners it starts),\n`tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc` (gcc or clang) or\n`git`."
         },
         "errors": {
           "type": "integer",
@@ -5596,13 +5596,40 @@
           ],
           "format": "uint64",
           "minimum": 0,
-          "description": "Of the errors, the number of tests that failed; only for `pytest`.\nThe rest are errors outside a test, such as an error of collection."
+          "description": "Of the errors, the number of tests that failed; for the tools that\nrun tests. The rest are errors outside a test, such as an error of\ncollection or of compilation."
+        },
+        "passed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of tests that passed, when the output reports tests."
+        },
+        "skipped": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of tests that were skipped or ignored, when the output\nreports tests."
         },
         "warnings": {
           "type": "integer",
           "format": "uint64",
           "minimum": 0,
           "description": "Number of warnings in the output."
+        },
+        "distinct_errors": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of distinct causes of the errors, after the numbers, paths\nand addresses of the messages are ignored; only when it is more\nthan the number of errors listed in `first`. A lower bound when\nthe output has more than 100000 causes."
         },
         "first": {
           "type": "array",
@@ -6665,7 +6692,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Features available, for example `reflink` and `journal`."
+          "description": "Features available, for example `reflink` and `log`."
         },
         "kernel": {
           "type": [
@@ -8612,7 +8639,7 @@
               "type": "null"
             }
           ],
-          "description": "Earliest time at which the age limit (`journal.max_age`) expires\nthe operation, so that `undo` stops working; absent for an\noperation that is not available, for a pinned one and when the age\nis unlimited. The step limit, the size budget and the need for\nspace can expire it earlier, and the entries of a session that has\nnot ended expire later."
+          "description": "Earliest time at which the age limit (`nurt-trash.max_age`) expires\nthe operation, so that `undo` stops working; absent for an\noperation that is not available, for a pinned one and when the age\nis unlimited. The step limit, the size budget and the need for\nspace can expire it earlier, and the entries of a session that has\nnot ended expire later."
         },
         "expired_by": {
           "type": [
@@ -9859,6 +9886,62 @@
             "type": "string"
           },
           "description": "The slowest tests, each as `id: <time>ms`."
+        },
+        "causes": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/TestCause"
+          },
+          "description": "Causes of the failed tests and errors, with their counts, at most\n20; only when more tests failed than the command shows in detail."
+        },
+        "causes_more": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of causes left out of `causes`."
+        },
+        "selection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TestSelection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Packages whose tests the run executed, when `affected` chose them\nor asked to."
+        },
+        "reused_from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Earlier run whose result answers this call, when `cache` reused it\nand started no tests."
+        },
+        "repetitions": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of times the command ran, when `repetitions` asked for\nmore than one."
+        },
+        "unstable": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/TestUnstable"
+          },
+          "description": "Tests with different results in the repetitions."
         }
       },
       "required": [
@@ -10079,6 +10162,93 @@
         }
       ],
       "description": "Format of a coverage report."
+    },
+    "TestCause": {
+      "type": "object",
+      "properties": {
+        "cause": {
+          "type": "string",
+          "description": "First line of the message of the first test with the cause."
+        },
+        "count": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of tests with the cause; numbers, paths and addresses of the\nmessages are ignored."
+        },
+        "example": {
+          "type": "string",
+          "description": "Identifier of the first test with the cause."
+        }
+      },
+      "required": [
+        "cause",
+        "count",
+        "example"
+      ],
+      "description": "Failure cause shared by the tests of a run."
+    },
+    "TestSelection": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "description": "`affected` when only the tests of the affected packages ran, `all`\nwhen the tests of every package ran."
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Packages whose tests ran; empty for the mode `all`."
+        },
+        "skipped_packages": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of packages of the workspace whose tests did not run."
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Why all the tests ran, for the mode `all`: `framework_unsupported`,\n`not_a_repository`, `outside_package:<path>`, `metadata_failed` or\n`no_changes`."
+        }
+      },
+      "required": [
+        "mode",
+        "packages",
+        "skipped_packages"
+      ],
+      "description": "Choice of the packages whose tests a run executed."
+    },
+    "TestUnstable": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable identifier of the test."
+        },
+        "passed": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of repetitions in which the test passed."
+        },
+        "failed": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of repetitions in which the test failed or ended with an\nerror."
+        }
+      },
+      "required": [
+        "id",
+        "passed",
+        "failed"
+      ],
+      "description": "Test whose results differed between the repetitions of a run."
     },
     "TestResult": {
       "type": "object",
@@ -10512,6 +10682,17 @@
           "format": "uint64",
           "minimum": 0,
           "description": "Number of targets."
+        },
+        "path": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Path"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Path of the target; present when the effect changed exactly one\nfile, so that a later stage can select it (`select path`)."
         },
         "summary": {
           "type": [
@@ -11197,6 +11378,11 @@
           "type": "string",
           "const": "nothing_to_do",
           "description": "There was nothing to do."
+        },
+        {
+          "type": "string",
+          "const": "aborted",
+          "description": "The operation in progress was abandoned and the repository\nreturned to the state before it."
         }
       ],
       "description": "Outcome of a repository operation."
@@ -11629,7 +11815,7 @@
       ],
       "description": "View of the Windows registry."
     },
-    "JournalState": {
+    "LogState": {
       "type": "object",
       "properties": {
         "active": {
@@ -11702,7 +11888,7 @@
         "limits": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/JournalLimit"
+            "$ref": "#/$defs/LogLimit"
           },
           "description": "Active limits with their sources."
         },
@@ -11771,7 +11957,7 @@
       ],
       "description": "State and limits of the operation log."
     },
-    "JournalLimit": {
+    "LogLimit": {
       "type": "object",
       "properties": {
         "name": {
@@ -13937,7 +14123,7 @@
         {
           "type": "string",
           "const": "E_APPROVAL_REQUIRED",
-          "description": "A change reaches `scope.approve_targets` targets or\n`scope.approve_bytes` bytes, counted over the whole program, and the\ncall does not approve it; the plan is returned and nothing was\nchanged. `fix` holds the same program, to be repeated with the\napproval (`approve: true`, in the command line `--approve`)."
+          "description": "A critical command or a run with elevated rights is not approved by\nthe call; the plan is returned and nothing was changed. `fix` holds the same program, to be repeated with the\napproval (`approve: true`, in the command line `--approve`)."
         },
         {
           "type": "string",

@@ -6,7 +6,7 @@
 // Responsibility:   Implementations of PathQuery: the system file system and an in-memory tree.
 // Dependencies:     jiff, os
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Implementations of [`PathQuery`]: the file system of the system and an
@@ -29,6 +29,7 @@ use crate::os;
 pub struct SystemPathQuery;
 
 impl SystemPathQuery {
+    /// Returns the current directory as text.
     fn current_directory() -> String {
         std::env::current_dir()
             .map(|directory| directory.to_string_lossy().into_owned())
@@ -37,6 +38,7 @@ impl SystemPathQuery {
 }
 
 impl PathQuery for SystemPathQuery {
+    /// Returns the full path of the path.
     fn full_path(&self, path: &str) -> String {
         os::full_path(path).unwrap_or_else(|| {
             qualify_path(
@@ -47,21 +49,25 @@ impl PathQuery for SystemPathQuery {
         })
     }
 
+    /// Returns the attributes of the file, if it exists.
     fn attributes(&self, full_path: &str) -> Option<u32> {
         let metadata = std::fs::metadata(full_path).ok()?;
         Some(os::attributes_of(&metadata))
     }
 
+    /// Returns the modification time of the file, if it exists.
     fn modified(&self, full_path: &str) -> Option<FileTime> {
         let metadata = std::fs::metadata(full_path).ok()?;
         file_time(metadata.modified().ok()?)
     }
 
+    /// Returns the size of the file, if it exists.
     fn size(&self, full_path: &str) -> Option<u64> {
         let metadata = std::fs::metadata(full_path).ok()?;
         Some(if metadata.is_dir() { 0 } else { metadata.len() })
     }
 
+    /// Returns the short path of the file, if it exists.
     fn short_path(&self, full_path: &str) -> Option<String> {
         os::short_path(full_path)
     }
@@ -182,30 +188,36 @@ impl VirtualPathQuery {
         trimmed.to_uppercase()
     }
 
+    /// Returns the entry of the virtual file system for the path.
     fn entry(&self, full_path: &str) -> Option<&VirtualEntry> {
         self.entries.get(&self.key(full_path))
     }
 }
 
 impl PathQuery for VirtualPathQuery {
+    /// Returns the full path of the path in the virtual file system.
     fn full_path(&self, path: &str) -> String {
         qualify_path(path, &self.current, &|drive: char| {
             self.drives.get(&drive).cloned()
         })
     }
 
+    /// Returns the attributes of the virtual entry.
     fn attributes(&self, full_path: &str) -> Option<u32> {
         self.entry(full_path).map(|entry| entry.attributes)
     }
 
+    /// Returns the modification time of the virtual entry.
     fn modified(&self, full_path: &str) -> Option<FileTime> {
         self.entry(full_path).map(|entry| entry.modified)
     }
 
+    /// Returns the size of the virtual entry.
     fn size(&self, full_path: &str) -> Option<u64> {
         self.entry(full_path).map(|entry| entry.size)
     }
 
+    /// Returns the short path of the virtual entry.
     fn short_path(&self, full_path: &str) -> Option<String> {
         self.entry(full_path).and_then(|entry| entry.short.clone())
     }

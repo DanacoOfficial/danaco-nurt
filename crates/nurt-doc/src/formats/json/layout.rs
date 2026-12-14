@@ -6,7 +6,7 @@
 // Responsibility:   Layout of a parsed document: line structure, indentation, separators and comment placement, used to give new content the style of its neighbours.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Layout of a parsed document: line structure, indentation, separators
@@ -61,6 +61,7 @@ pub(crate) struct Layout<'d> {
 }
 
 impl<'d> Layout<'d> {
+    /// Creates the layout of the text and the tree.
     pub(crate) const fn new(text: &'d str, tree: &'d Tree) -> Self {
         Self { text, tree }
     }
@@ -221,6 +222,7 @@ impl<'d> Layout<'d> {
         })
     }
 
+    /// Returns the line ending that the document uses.
     fn eol(&self) -> &'static str {
         if self.tree.crlf_majority {
             "\r\n"

@@ -6,7 +6,7 @@
 // Responsibility:   Shared state of one QuickJS runtime: handle table, persistent handles, hooks.
 // Dependencies:     std, rquickjs (qjs), crate
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shared state of one QuickJS runtime.
@@ -138,6 +138,7 @@ impl RtShared {
 }
 
 impl Drop for RtShared {
+    /// Releases the globals of the runtime.
     fn drop(&mut self) {
         // SAFETY: `globals` was made by `Box::into_raw` in the runtime constructor and is
         // freed only here; every value freed here was duplicated for this runtime; the

@@ -6,7 +6,7 @@
 // Responsibility:   Persistent environment variables, read through the `registry:` provider.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Persistent environment variables, read through the `registry:` provider.
@@ -60,6 +60,7 @@ fn text_variable(item: RegistryItem) -> Option<(String, String)> {
     }
 }
 
+/// Builds the error of a failed registry access.
 fn registry_error(error: &FsError, scope: EnvironmentScope) -> Error {
     let code = match error.kind {
         FsErrorKind::PermissionDenied | FsErrorKind::Privilege => ErrorCode::Permission,
@@ -94,6 +95,7 @@ mod tests {
 
     const VIEW: RegistryView = RegistryView::Bits64;
 
+    /// Returns the key of the registry of the scope.
     fn key(scope: EnvironmentScope) -> KeyPath {
         let location = persistent_location(scope).unwrap();
         Address::from_provider_key(&location).unwrap().key().clone()
@@ -108,6 +110,7 @@ mod tests {
         }
     }
 
+    /// Builds an expandable registry value for the tests.
     fn expandable(text: &str) -> RawValue {
         let bytes = text
             .encode_utf16()
@@ -117,10 +120,12 @@ mod tests {
         RawValue::new(REG_EXPAND_SZ, bytes)
     }
 
+    /// Builds the provider of the registry for the tests.
     fn provider(registry: MemRegistry) -> RegistryProvider {
         RegistryProvider::new(Arc::new(registry))
     }
 
+    /// Covers the case: lists text values in registry order without expanding.
     #[test]
     fn lists_text_values_in_registry_order_without_expanding() {
         let registry = MemRegistry::new();
@@ -150,6 +155,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: missing key and process scope yield no variables.
     #[test]
     fn missing_key_and_process_scope_yield_no_variables() {
         let provider = provider(MemRegistry::new());
@@ -165,6 +171,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: denied key is permission error.
     #[test]
     fn denied_key_is_permission_error() {
         let registry = MemRegistry::new();

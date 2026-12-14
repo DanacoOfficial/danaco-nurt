@@ -6,7 +6,7 @@
 // Responsibility:   Native replacement of the Windows program clip.exe.
 // Dependencies:     os::clipboard, text
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native replacement of the Windows program `clip.exe`.
@@ -145,6 +145,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: utf8 input is decoded for the clipboard.
     #[test]
     fn utf8_input_is_decoded_for_the_clipboard() {
         assert_eq!(
@@ -153,39 +154,46 @@ mod tests {
         );
     }
 
+    /// Covers the case: utf8 byte order mark is dropped.
     #[test]
     fn utf8_byte_order_mark_is_dropped() {
         assert_eq!(prepare_text(b"\xEF\xBB\xBFabc", 65001), "abc");
     }
 
+    /// Covers the case: utf16 little endian input is detected by mark.
     #[test]
     fn utf16_little_endian_input_is_detected_by_mark() {
         let bytes = [0xFF, 0xFE, b'a', 0, b'b', 0];
         assert_eq!(prepare_text(&bytes, 437), "ab");
     }
 
+    /// Covers the case: utf16 big endian input is detected by mark.
     #[test]
     fn utf16_big_endian_input_is_detected_by_mark() {
         let bytes = [0xFE, 0xFF, 0, b'a', 0, b'b'];
         assert_eq!(prepare_text(&bytes, 437), "ab");
     }
 
+    /// Covers the case: code page 852 input is decoded with the context page.
     #[test]
     fn code_page_852_input_is_decoded_with_the_context_page() {
         assert_eq!(prepare_text(&[0xA4, 0x86], 852), "\u{104}\u{107}");
     }
 
+    /// Covers the case: trailing zero characters are removed.
     #[test]
     fn trailing_zero_characters_are_removed() {
         assert_eq!(prepare_text(b"abc\0\0", 65001), "abc");
     }
 
+    /// Covers the case: line breaks and empty input are preserved.
     #[test]
     fn line_breaks_and_empty_input_are_preserved() {
         assert_eq!(prepare_text(b"a\r\nb\r\n", 65001), "a\r\nb\r\n");
         assert_eq!(prepare_text(b"", 65001), "");
     }
 
+    /// Covers the case: standard input is copied to the clipboard.
     #[test]
     fn standard_input_is_copied_to_the_clipboard() {
         let (code, out, err, written) = run_recorded(&[], b"hello\r\n", 65001, true);
@@ -195,6 +203,7 @@ mod tests {
         assert_eq!(written, vec!["hello\r\n".to_owned()]);
     }
 
+    /// Covers the case: input is decoded with the code page of the context.
     #[test]
     fn input_is_decoded_with_the_code_page_of_the_context() {
         let (code, _, _, written) = run_recorded(&[], &[0xA4], 852, true);
@@ -202,6 +211,7 @@ mod tests {
         assert_eq!(written, vec!["\u{104}".to_owned()]);
     }
 
+    /// Covers the case: help prints usage and returns zero.
     #[test]
     fn help_prints_usage_and_returns_zero() {
         let (code, out, err, written) = run_recorded(&["/?"], b"data", 65001, true);
@@ -213,6 +223,7 @@ mod tests {
         assert!(written.is_empty());
     }
 
+    /// Covers the case: unknown argument returns one with a message.
     #[test]
     fn unknown_argument_returns_one_with_a_message() {
         let (code, out, err, written) = run_recorded(&["/x"], b"data", 65001, true);
@@ -225,6 +236,7 @@ mod tests {
         assert!(written.is_empty());
     }
 
+    /// Covers the case: invalid argument message quotes the argument.
     #[test]
     fn invalid_argument_message_quotes_the_argument() {
         assert_eq!(
@@ -233,6 +245,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unavailable clipboard returns one with a message.
     #[test]
     fn unavailable_clipboard_returns_one_with_a_message() {
         let (code, out, err, written) = run_recorded(&[], b"data", 65001, false);

@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (outcome).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::value::RecordKind;
@@ -86,6 +86,33 @@ fn script_outcome_takes_status_of_last_operation() {
     assert_eq!(outcome.status, ReportStatus::Planned);
     assert!(outcome.is_ok());
     assert_eq!(outcome.last().map(|last| last.index), Some(0));
+}
+
+/// A report of an effect that was not applied keeps the notes about the
+/// context of the plan and loses the notes that state a finished effect.
+#[test]
+fn a_report_that_was_not_applied_keeps_no_note_of_a_finished_effect() {
+    let mut plan = EffectPlan::new();
+    plan.notable = vec![
+        NotableEntry::new(Notable::OverwroteExisting),
+        NotableEntry::new(Notable::FileEmptied),
+        NotableEntry::new(Notable::SizeShrunk),
+        NotableEntry::new(Notable::OutsideProject),
+    ];
+    let mut outcome = OperationOutcome::new(0);
+    outcome.effect = Some(EffectReport::planned("write", &plan));
+    outcome.fail(Error::new(ErrorCode::RolledBack, "rolled back"));
+    let codes = |outcome: &OperationOutcome| -> Vec<Notable> {
+        let effect = outcome.effect.as_ref();
+        effect.map_or_else(Vec::new, |e| e.notable.iter().map(|n| n.code).collect())
+    };
+    assert_eq!(codes(&outcome), vec![Notable::OutsideProject]);
+    let mut applied = OperationOutcome::new(0);
+    let mut report = EffectReport::planned("write", &plan);
+    report.applied = true;
+    applied.effect = Some(report);
+    applied.fail(Error::new(ErrorCode::StageFailed, "stopped"));
+    assert_eq!(codes(&applied).len(), 4);
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

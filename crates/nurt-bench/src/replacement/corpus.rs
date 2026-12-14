@@ -6,7 +6,7 @@
 // Responsibility:   Loading of the command, script and reference task corpora.
 // Dependencies:     error
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Loading of the command, script and reference task corpora.
@@ -76,6 +76,8 @@ pub enum Language {
     Bash,
     /// PowerShell.
     PowerShell,
+    /// Batch file of `cmd`.
+    Cmd,
 }
 
 impl Language {
@@ -85,6 +87,7 @@ impl Language {
         match self {
             Self::Bash => "bash",
             Self::PowerShell => "powershell",
+            Self::Cmd => "cmd",
         }
     }
 
@@ -94,6 +97,7 @@ impl Language {
         match self {
             Self::Bash => "sh",
             Self::PowerShell => "ps1",
+            Self::Cmd => "bat",
         }
     }
 }
@@ -246,6 +250,7 @@ pub fn load_tasks(corpus: &Path) -> Result<Vec<ReferenceTask>> {
     Ok(tasks)
 }
 
+/// Returns the sorted entries of the directory.
 fn read_directory(directory: &Path) -> Result<Vec<PathBuf>> {
     let entries = fs::read_dir(directory).map_err(|source| BenchError::io(directory, source))?;
     let mut paths = Vec::new();
@@ -257,6 +262,7 @@ fn read_directory(directory: &Path) -> Result<Vec<PathBuf>> {
     Ok(paths)
 }
 
+/// Collects the scripts below the directory into the list.
 fn collect_scripts(root: &Path, directory: &Path, found: &mut Vec<ScriptFile>) -> Result<()> {
     for path in read_directory(directory)? {
         if path.is_dir() {
@@ -288,6 +294,8 @@ fn collect_scripts(root: &Path, directory: &Path, found: &mut Vec<ScriptFile>) -
     Ok(())
 }
 
+/// The language of a script file, from its extension or, for a file without
+/// one, from its interpreter line; `None` when the file is not a script.
 fn script_language(path: &Path) -> Option<Language> {
     let extension = path
         .extension()
@@ -295,11 +303,13 @@ fn script_language(path: &Path) -> Option<Language> {
     match extension.as_deref() {
         Some("sh" | "bash") => Some(Language::Bash),
         Some("ps1" | "psm1") => Some(Language::PowerShell),
+        Some("bat" | "cmd") => Some(Language::Cmd),
         Some(_) => None,
         None => language_of_interpreter_line(path),
     }
 }
 
+/// Returns the language named by the interpreter line of the file.
 fn language_of_interpreter_line(path: &Path) -> Option<Language> {
     let file = fs::File::open(path).ok()?;
     let mut head = Vec::new();

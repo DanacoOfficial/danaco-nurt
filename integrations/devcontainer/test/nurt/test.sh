@@ -7,7 +7,7 @@
 # Responsibility:   Scenario run by "devcontainer features test" with the default options.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-11-27
+# Version:          0.1.10, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Scenario run by "devcontainer features test" with the default options.

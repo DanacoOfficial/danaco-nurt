@@ -6,7 +6,7 @@
 # Responsibility:   Script agent.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-11-27
+# Version:          0.1.10, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """LangChain agent (LangGraph runtime) with the nurt tool.
@@ -38,6 +38,7 @@ def nurt_tool(nurt, definition):
     from langchain_core.tools import StructuredTool
 
     def run(**arguments):
+        """Runs the program of the tool and returns the response."""
         try:
             response = nurt.run(**arguments)
         except TypeError as error:
@@ -66,6 +67,7 @@ def run_agent(agent, task):
 
 
 def main():
+    """Runs the agent with the tool of the console."""
     from nurt import Nurt
 
     with Nurt() as nurt:

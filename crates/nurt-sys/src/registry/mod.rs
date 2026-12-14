@@ -6,7 +6,7 @@
 // Responsibility:   Windows registry provider.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Windows registry provider.
@@ -18,7 +18,7 @@
 //! [`info`](RegistryProvider::info), [`read`](RegistryProvider::read)); every
 //! change goes through [`ProviderWrite`] or the transfer operations
 //! [`copy`](RegistryProvider::copy) and [`rename`](RegistryProvider::rename),
-//! all of which require a transaction scope. Before a change the journal
+//! all of which require a transaction scope. Before a change the log
 //! takes a [`Provider::snapshot`] (or [`RegistryProvider::preserve`] with a
 //! size limit); undo passes the snapshot to [`ProviderWrite::restore`], which
 //! restores type and bytes of values and whole subtrees of keys exactly,
@@ -114,6 +114,7 @@ pub struct RegistryProvider {
 }
 
 impl std::fmt::Debug for RegistryProvider {
+    /// Writes the debug form of the provider.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RegistryProvider")
             .field("view", &self.view)
@@ -223,6 +224,7 @@ impl RegistryProvider {
         Ok(listing)
     }
 
+    /// Finds the keys below the root that match the key.
     fn find_below(
         &self,
         root: &KeyPath,
@@ -268,6 +270,7 @@ impl RegistryProvider {
         Ok(())
     }
 
+    /// Reads the content of the key.
     fn read_content(&self, key: &KeyPath) -> FsResult<KeyContent> {
         Ok((
             self.api.subkeys(self.view, key)?,
@@ -314,6 +317,7 @@ impl RegistryProvider {
         }
     }
 
+    /// Reads the value of the key with the name.
     fn read_value(&self, key: &KeyPath, name: &str) -> FsResult<RegistryValue> {
         let stored = self.stored_spelling(key)?;
         let values = self.api.values(self.view, &stored)?;
@@ -324,8 +328,8 @@ impl RegistryProvider {
         Ok(self.value_record(&stored, &stored_name, &raw))
     }
 
-    /// Takes a snapshot of a key or value for the journal, keeping at most
-    /// `max_bytes` of data (`journal.max_op_size`).
+    /// Takes a snapshot of a key or value for the log, keeping at most
+    /// `max_bytes` of data (`nurt-trash.max_op_size`).
     ///
     /// A larger state is not kept: the snapshot is `None` and the preimage
     /// carries `too_large_for_trash`. Volatile and symbolic link keys
@@ -342,6 +346,7 @@ impl RegistryProvider {
         }
     }
 
+    /// Preserves the value for a later restore.
     fn preserve_value(
         &self,
         key: &ProviderKey,
@@ -372,6 +377,7 @@ impl RegistryProvider {
         })
     }
 
+    /// Preserves the key for a later restore.
     fn preserve_key(
         &self,
         key: &ProviderKey,
@@ -404,6 +410,7 @@ impl RegistryProvider {
         })
     }
 
+    /// Builds the document of the subtree.
     fn document(
         &self,
         existing_depth: Option<usize>,
@@ -420,7 +427,7 @@ impl RegistryProvider {
     /// Copies a key with its subtree, or a value, to `to` in `to_view`;
     /// missing keys above the destination are created.
     ///
-    /// The journal declares both the destination and the keys it creates
+    /// The log declares both the destination and the keys it creates
     /// through a snapshot of `to` taken before the copy.
     ///
     /// # Errors
@@ -451,6 +458,7 @@ impl RegistryProvider {
         Ok(())
     }
 
+    /// Copies the value to the target provider.
     fn copy_value(
         &self,
         target: &Self,
@@ -471,6 +479,7 @@ impl RegistryProvider {
         target.api.set_value(target.view, to_key, to_name, &raw)
     }
 
+    /// Copies the key to the target provider.
     fn copy_key(&self, target: &Self, key: &KeyPath, to_key: &KeyPath) -> FsResult<()> {
         let source = self.stored_spelling(key)?;
         if self.view == target.view && to_key.starts_with(&source) {
@@ -512,7 +521,7 @@ impl RegistryProvider {
 
     /// Moves a key with its subtree, or a value, to `to` in `to_view`: a copy
     /// followed by the removal of the source, within one operation of the
-    /// journal.
+    /// log.
     ///
     /// # Errors
     ///
@@ -537,10 +546,12 @@ impl RegistryProvider {
         self.remove(scope, from)
     }
 
+    /// Reports whether the key exists.
     fn key_exists(&self, key: &KeyPath) -> FsResult<bool> {
         Ok(self.api.key_info(self.view, key)?.is_some())
     }
 
+    /// Returns the value of the key with the name, if it exists.
     fn key_value(&self, key: &KeyPath, name: &str) -> FsResult<Option<RawValue>> {
         if self.key_exists(key)? {
             self.api.value(self.view, key, name)
@@ -549,6 +560,7 @@ impl RegistryProvider {
         }
     }
 
+    /// Returns the information about the key, which must exist.
     fn require_key(&self, key: &KeyPath) -> FsResult<KeyInfo> {
         self.api
             .key_info(self.view, key)?
@@ -596,6 +608,7 @@ impl RegistryProvider {
         Ok(stored)
     }
 
+    /// Builds the item of the key.
     fn key_item(
         &self,
         key: &KeyPath,
@@ -625,11 +638,13 @@ impl RegistryProvider {
         RegistryItem::Key(Box::new(entry))
     }
 
+    /// Returns the target of the link, if the key is a link.
     fn link_target(&self, key: &KeyPath) -> Option<Path> {
         let raw = self.api.value(self.view, key, LINK_VALUE).ok()??;
         Some(Path::new(decode_string(&raw.bytes)))
     }
 
+    /// Builds the record of the value.
     fn value_record(&self, key: &KeyPath, name: &str, raw: &RawValue) -> RegistryValue {
         RegistryValue {
             path: Path::new(key.to_language_string()),
@@ -641,6 +656,7 @@ impl RegistryProvider {
         }
     }
 
+    /// Notifies about the change of the key.
     fn notify(&self, key: &KeyPath) {
         if let Some(notifier) = &self.notifier
             && affects_environment(key)
@@ -649,6 +665,7 @@ impl RegistryProvider {
         }
     }
 
+    /// Restores the value from the snapshot.
     fn restore_value(
         &self,
         snapshot: &ProviderSnapshot,
@@ -671,6 +688,7 @@ impl RegistryProvider {
         }
     }
 
+    /// Restores the key from the snapshot.
     fn restore_key(
         &self,
         snapshot: &ProviderSnapshot,
@@ -716,10 +734,12 @@ impl RegistryProvider {
 }
 
 impl Provider for RegistryProvider {
+    /// Returns the scheme of the provider.
     fn scheme(&self) -> ProviderScheme {
         ProviderScheme(SCHEME.to_owned())
     }
 
+    /// Returns the capabilities of the provider.
     fn caps(&self) -> ProviderCaps {
         ProviderCaps {
             writable: true,
@@ -728,6 +748,7 @@ impl Provider for RegistryProvider {
         }
     }
 
+    /// Returns the value at the key.
     fn get(&self, key: &ProviderKey) -> FsResult<Option<ProviderValue>> {
         match address_of(key)? {
             Address::Value(path, name) => Ok(self
@@ -741,6 +762,7 @@ impl Provider for RegistryProvider {
         }
     }
 
+    /// Lists the children of the key.
     fn list(&self, key: &ProviderKey) -> FsResult<Vec<ProviderChild>> {
         let Address::Key(path) = address_of(key)? else {
             return Err(fs_error(
@@ -769,6 +791,7 @@ impl Provider for RegistryProvider {
         Ok(keys.chain(values).collect())
     }
 
+    /// Takes the snapshot of the key.
     fn snapshot(&self, key: &ProviderKey) -> FsResult<ProviderSnapshot> {
         self.preserve(key, None)?
             .snapshot
@@ -777,6 +800,7 @@ impl Provider for RegistryProvider {
 }
 
 impl ProviderWrite for RegistryProvider {
+    /// Sets the value at the key.
     fn set(&self, _scope: &TxScope, key: &ProviderKey, value: &ProviderValue) -> FsResult<()> {
         let Address::Value(path, name) = address_of(key)? else {
             return Err(fs_error(FsErrorKind::IsADirectory, "set", &format_key(key)));
@@ -792,6 +816,7 @@ impl ProviderWrite for RegistryProvider {
         Ok(())
     }
 
+    /// Removes the key or the value.
     fn remove(&self, _scope: &TxScope, key: &ProviderKey) -> FsResult<()> {
         let address = address_of(key)?;
         match &address {
@@ -814,6 +839,7 @@ impl ProviderWrite for RegistryProvider {
         Ok(())
     }
 
+    /// Restores the snapshot.
     fn restore(&self, _scope: &TxScope, snapshot: &ProviderSnapshot) -> FsResult<()> {
         let document = snapshot
             .subtree
@@ -830,6 +856,7 @@ impl ProviderWrite for RegistryProvider {
         Ok(())
     }
 
+    /// Duplicates the key to the target key.
     fn duplicate(&self, scope: &TxScope, from: &ProviderKey, to: &ProviderKey) -> FsResult<()> {
         self.copy(scope, from, to, self.view)
     }
@@ -854,21 +881,25 @@ pub fn bind_path(text: &str) -> Result<RegistryPath, Error> {
     RegistryPath::parse(text).map_err(|error| path_error(text, &error))
 }
 
+/// Builds the error of an invalid path.
 fn path_error(text: &str, error: &PathError) -> Error {
     Error::new(ErrorCode::InvalidValue, error.to_string())
         .with_stage(Stage::Bind)
         .with_found(text)
 }
 
+/// Returns the address of the provider key.
 fn address_of(key: &ProviderKey) -> FsResult<Address> {
     Address::from_provider_key(key)
         .map_err(|_| fs_error(FsErrorKind::InvalidPath, "registry", &format_key(key)))
 }
 
+/// Returns the text of the provider key.
 fn format_key(key: &ProviderKey) -> String {
     format!("{}:/{}", key.scheme.0, key.segments.join("/"))
 }
 
+/// Returns the path of the key relative to the root.
 fn relative_path(root: &KeyPath, key: &KeyPath) -> String {
     key.keys()
         .iter()
@@ -878,6 +909,7 @@ fn relative_path(root: &KeyPath, key: &KeyPath) -> String {
         .join("/")
 }
 
+/// Builds the preimage of a value that is too large to preserve.
 fn too_large(path: &str) -> Preimage {
     let mut entry = IrreversibleEntry::new(Irreversible::TooLargeForTrash);
     entry.path = Some(path.to_owned());
@@ -887,6 +919,7 @@ fn too_large(path: &str) -> Preimage {
     }
 }
 
+/// Builds the entry of a skipped value.
 fn skipped_entry(skipped: &snapshot::Skipped) -> IrreversibleEntry {
     let mut entry = IrreversibleEntry::new(Irreversible::PreviousContentNotKept);
     entry.path = Some(skipped.path.to_language_string());
@@ -900,6 +933,7 @@ fn skipped_entry(skipped: &snapshot::Skipped) -> IrreversibleEntry {
     entry
 }
 
+/// Ignores the error of a missing item.
 fn ignore_missing(result: FsResult<()>) -> FsResult<()> {
     match result {
         Err(error) if error.kind == FsErrorKind::NotFound => Ok(()),
@@ -907,10 +941,12 @@ fn ignore_missing(result: FsResult<()>) -> FsResult<()> {
     }
 }
 
+/// Builds the error of the file system for the operation and the path.
 fn fs_error(kind: FsErrorKind, op: &str, path: &str) -> FsError {
     FsError::new(kind, op, Some(StdPath::new(path)))
 }
 
+/// Builds the error of an item that does not exist.
 fn not_found(op: &str, path: &str) -> FsError {
     fs_error(FsErrorKind::NotFound, op, path)
 }

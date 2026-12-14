@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-langserver/tests/lsp_scenarios.rs
-// Responsibility:   Protocol scenarios of `tests/d1/lsp/scenarios` and the end of sessions.
+// Responsibility:   Protocol scenarios of `tests/language/lsp/scenarios` and the end of sessions.
 // Dependencies:     lsp_server, lsp_support, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Protocol scenarios of `tests/d1/lsp/scenarios` and the end of sessions.
+//! Protocol scenarios of `tests/language/lsp/scenarios` and the end of sessions.
 //!
 //! A scenario file holds the `initialize` parameters, the expected subset of
 //! the `initialize` result and a list of steps: `open`, `change` and `close`
@@ -36,7 +36,7 @@ use nurt_langserver::{Options, ServerError, serve};
 use serde_json::{Value, json};
 
 /// Directory of the scenario files, relative to the workspace.
-const SCENARIOS: &str = "tests/d1/lsp/scenarios";
+const SCENARIOS: &str = "tests/language/lsp/scenarios";
 
 fn scenario_files() -> Vec<PathBuf> {
     let mut paths: Vec<PathBuf> = fs::read_dir(workspace().join(SCENARIOS))

@@ -6,7 +6,7 @@
 // Responsibility:   Sockets of Windows, read with `GetExtendedTcpTable` and `GetExtendedUdpTable` for IPv4 and IPv6.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sockets of Windows, read with `GetExtendedTcpTable` and
@@ -53,6 +53,7 @@ fn family(kind: TableKind) -> u32 {
 pub(crate) struct Win32Sockets;
 
 impl SocketSource for Win32Sockets {
+    /// Returns the table of sockets of the protocols.
     fn sockets(&self, protocols: ProtocolFilter) -> Result<SocketTable> {
         let mut table = SocketTable::default();
         for kind in TABLES {
@@ -80,6 +81,7 @@ impl SocketSource for Win32Sockets {
     }
 }
 
+/// Queries the table of the kind into the buffer.
 fn query(kind: TableKind, buffer: *mut c_void, size: &mut u32) -> u32 {
     let family = family(kind);
     match kind {

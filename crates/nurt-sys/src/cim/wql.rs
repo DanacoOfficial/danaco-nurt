@@ -6,7 +6,7 @@
 // Responsibility:   WQL queries built from the parameters of `windows.cim`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! WQL queries built from the parameters of `windows.cim`.
@@ -110,6 +110,7 @@ impl CimQuery {
         dead_code,
         reason = "kept for the platform backends and the next stages of this module"
     )]
+    /// Builds the query of the instances associated with the source.
     pub(crate) fn associated(
         source: &str,
         association: &str,
@@ -175,6 +176,7 @@ pub(crate) fn wmi_namespace(namespace: &str) -> String {
     namespace.replace(NAMESPACE_SEPARATOR, &WMI_NAMESPACE_SEPARATOR.to_string())
 }
 
+/// Reports whether the text is an identifier.
 fn is_identifier(text: &str) -> bool {
     let mut chars = text.chars();
     chars
@@ -183,6 +185,7 @@ fn is_identifier(text: &str) -> bool {
         && chars.all(|rest| rest.is_ascii_alphanumeric() || rest == '_')
 }
 
+/// Builds the error of an invalid parameter.
 fn invalid(param: &str, found: &str, message: String, expected: &str) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
         .with_found(found)
@@ -190,6 +193,7 @@ fn invalid(param: &str, found: &str, message: String, expected: &str) -> Error {
         .with_detail("param", serde_json::Value::from(param))
 }
 
+/// Checks that the text is an identifier.
 fn check_identifier(param: &str, text: &str) -> Result<()> {
     if is_identifier(text) {
         return Ok(());
@@ -202,6 +206,7 @@ fn check_identifier(param: &str, text: &str) -> Result<()> {
     ))
 }
 
+/// Checks that the namespace is valid.
 fn check_namespace(namespace: &str) -> Result<()> {
     let valid = namespace
         .split([NAMESPACE_SEPARATOR, WMI_NAMESPACE_SEPARATOR])
@@ -256,6 +261,7 @@ fn words_outside_literals(condition: &str) -> Option<Vec<String>> {
     Some(words)
 }
 
+/// Checks that the condition is safe to embed in a query.
 fn check_condition(condition: &str) -> Result<()> {
     if let Some(control) = condition.chars().find(|ch| ch.is_control()) {
         return Err(invalid(

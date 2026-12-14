@@ -6,7 +6,7 @@
 // Responsibility:   Node-API functions of objects: properties, arrays, functions, classes, wrapping, external values, references, handle scopes, promises, dates and scripts.
 // Dependencies:     std, nurt_js, crate::env, crate::types, crate::values
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Objects, functions, classes and the lifetime of values.
@@ -87,6 +87,7 @@ pub extern "C" fn napi_get_array_length(
     })
 }
 
+/// Reads the argument and checks that it is an object.
 fn object_arg(scope: &mut dyn Scope, value: napi_value) -> Result<Value, napi_status> {
     let value = arg(value)?;
     expect_object(scope, value)?;
@@ -176,6 +177,7 @@ pub extern "C" fn napi_delete_property(
     })
 }
 
+/// Reads the name that the add-on passed as a NUL-terminated UTF-8 string.
 fn name_arg<'a>(name: *const c_char) -> Result<&'a str, napi_status> {
     if name.is_null() {
         return Err(status::INVALID_ARG);
@@ -295,6 +297,7 @@ pub extern "C" fn napi_delete_element(
     })
 }
 
+/// Writes the own keys of the object that pass the filter as a new array.
 fn keys_array(
     env_ref: &Env,
     scope: &mut dyn Scope,
@@ -378,6 +381,7 @@ pub extern "C" fn napi_object_seal(env: napi_env, object: napi_value) -> napi_st
     })
 }
 
+/// Converts the Node-API property flags to the attributes of a property.
 fn attributes_of(flags: c_int) -> PropertyAttributes {
     PropertyAttributes::new(
         flags & NAPI_WRITABLE != 0,
@@ -386,6 +390,7 @@ fn attributes_of(flags: c_int) -> PropertyAttributes {
     )
 }
 
+/// Returns the property descriptors that the add-on passed.
 fn descriptors<'a>(
     count: usize,
     properties: *const napi_property_descriptor,
@@ -417,6 +422,7 @@ fn descriptor_key(
     }
 }
 
+/// Creates the function that calls the native callback, or `None` when there is no callback.
 fn function_value(
     env: napi_env,
     env_ref: &Env,
@@ -569,6 +575,7 @@ pub extern "C" fn napi_get_new_target(
     })
 }
 
+/// Reads the arguments that the add-on passed.
 fn args_slice(argc: usize, argv: *const napi_value) -> Result<Vec<Value>, napi_status> {
     if argc == 0 {
         return Ok(Vec::new());
@@ -791,6 +798,7 @@ pub extern "C" fn napi_wrap(
     })
 }
 
+/// Returns the native data wrapped in the object and removes the wrapping when `remove` is set.
 fn wrapped_data(
     env_ref: &Env,
     scope: &mut dyn Scope,
@@ -1176,6 +1184,7 @@ pub extern "C" fn napi_create_promise(
     })
 }
 
+/// Resolves or rejects the promise of the deferred with the value.
 fn conclude(
     env: napi_env,
     deferred: napi_deferred,

@@ -6,7 +6,7 @@
 // Responsibility:   Start of the service by the Windows service control manager.
 // Dependencies:     nurt_contracts, windows_service
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Start of the service by the Windows service control manager.
@@ -95,6 +95,7 @@ pub(crate) fn dispatch(setup: ServiceSetup, modules: Vec<Arc<dyn ServiceModule>>
     }
 }
 
+/// Creates the status of the service.
 fn status(state: ServiceState, exit_code: ServiceExitCode) -> ServiceStatus {
     let controls_accepted = if state == ServiceState::Running {
         ServiceControlAccept::STOP | ServiceControlAccept::SHUTDOWN
@@ -112,6 +113,7 @@ fn status(state: ServiceState, exit_code: ServiceExitCode) -> ServiceStatus {
     }
 }
 
+/// Runs the service under the control manager.
 fn service_main(_arguments: Vec<OsString>) {
     let Some((setup, modules)) = PENDING
         .lock()

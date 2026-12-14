@@ -6,7 +6,7 @@
 // Responsibility:   Reference semantics of the virtual file system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reference semantics of the virtual file system.
@@ -18,7 +18,7 @@
     reason = "tests report failures by panicking"
 )]
 // The tests drive the mutating interface directly and stand in for the
-// journal, which the scope constructor is reserved for.
+// log, which the scope constructor is reserved for.
 #![allow(clippy::disallowed_methods)]
 
 use std::io::{Read, Write};
@@ -30,7 +30,7 @@ use nurt_contracts::fs::{
     AbsPath, FileKind, Follow, Fs, FsErrorKind, FsWrite, Holder, LinkKind, MetaChange, RenameMode,
     ScopePurpose, TxScope,
 };
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::hash::sha256;
 use nurt_testkit::vfs::{Fault, VirtualFs, VolumeConfig, test_path};
@@ -38,7 +38,7 @@ use nurt_testkit::vfs::{Fault, VirtualFs, VolumeConfig, test_path};
 fn setup() -> (Arc<VirtualClock>, VirtualFs, TxScope) {
     let clock = Arc::new(VirtualClock::new());
     let fs = VirtualFs::new(clock.clone());
-    let scope = TxScope::new_for_journal(OpId(7), ScopePurpose::Operation);
+    let scope = TxScope::new_for_log(OpId(7), ScopePurpose::Operation);
     (clock, fs, scope)
 }
 
@@ -355,7 +355,7 @@ fn capacity_limits_writes() {
             ..VolumeConfig::default()
         },
     );
-    let scope = TxScope::new_for_journal(OpId(1), ScopePurpose::Operation);
+    let scope = TxScope::new_for_log(OpId(1), ScopePurpose::Operation);
     fs.create_dir_all(&path("/d")).unwrap();
     let mut handle = fs.create_new(&scope, &path("/d/a")).unwrap();
     assert!(handle.write_all(b"12345").is_err());

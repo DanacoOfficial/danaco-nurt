@@ -6,7 +6,7 @@
 // Responsibility:   Holders of files on Linux, from the process directories of `/proc`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Holders of files on Linux, from the process directories of `/proc`.
@@ -102,6 +102,7 @@ fn inspect(dir: &Path, pid: u32, target: &Target) -> (Holder, bool) {
     (holder, denied)
 }
 
+/// Reports whether the error is a refusal of permission.
 fn is_denied(error: &io::Error) -> bool {
     error.kind() == io::ErrorKind::PermissionDenied
 }

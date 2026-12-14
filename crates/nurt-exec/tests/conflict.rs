@@ -6,7 +6,7 @@
 // Responsibility:   Default detection of conflicts and the checks before the first change, with an effect that declares its targets without an expected state.
 // Dependencies:     nurt_contracts, nurt_exec, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Default detection of conflicts and the checks before the first change,
@@ -35,7 +35,7 @@ use common::{
 use nurt_contracts::bound::Phase;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{ConflictPolicy, FileOp, MutationTx, apply_ops};
+use nurt_contracts::log::{ConflictPolicy, FileOp, MutationTx, apply_ops};
 use nurt_contracts::record::{Change, ChangeAction};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
@@ -44,7 +44,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_exec::{ExecEnv, Executor, Outcome};
 use nurt_testkit::host::TestHost;
-use nurt_testkit::journal::TxState;
+use nurt_testkit::log::TxState;
 use nurt_testkit::vfs::VirtualFs;
 
 const LIST: &str = "mock.list";
@@ -161,7 +161,7 @@ fn env_on_host(world: &World, files: &[&str], host: TestHost) -> ExecEnv {
     ExecEnv::new(
         common::registry(&[LIST, BLIND], stages(files, effect(world, true))),
         world.vfs.clone(),
-        world.journal.clone(),
+        world.log.clone(),
         world.clock.clone(),
         Arc::new(host),
     )
@@ -203,7 +203,7 @@ fn target_changed_after_planning_is_not_overwritten() {
     assert!(error.message.contains("NURT_CONFLICT=force"), "{error:?}");
     assert!(error.message.contains(&nurt_testkit::paths::abs(&file)));
     assert_eq!(world.content(&file), SABOTAGED);
-    assert!(world.journal.committed().is_empty());
+    assert!(world.log.committed().is_empty());
 }
 
 #[test]
@@ -312,7 +312,7 @@ fn all_problems_of_the_targets_are_reported_together() {
     assert!(error.message.contains("name longer than 255"), "{error:?}");
     assert_eq!(world.content(&existing), ORIGINAL);
     assert!(world.exists(&hot) && !world.exists(&missing));
-    let record = &world.journal.transactions()[0];
+    let record = &world.log.transactions()[0];
     assert!(record.applied.is_empty());
     assert_eq!(record.state, TxState::RolledBack);
 }

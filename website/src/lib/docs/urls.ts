@@ -6,11 +6,12 @@
 // Responsibility:   Logical path of a documentation page from the identifier of its entry.
 // Dependencies:     website.config.docs
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { docsPathPrefix } from '../../../config/docs';
 
+// Returns the address of the documentation page of the identifier.
 export function docsUrl(id: string): string {
   return id.endsWith('/index') ? `${docsPathPrefix}/${id.slice(0, -'/index'.length)}/` : `${docsPathPrefix}/${id}/`;
 }

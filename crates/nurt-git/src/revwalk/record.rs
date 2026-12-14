@@ -6,7 +6,7 @@
 // Responsibility:   Records of commits: identities mapped through `.mailmap`, subject, trailers, names of references, signature format and changed files.
 // Dependencies:     bstr, gix, indexmap, nurt_contracts, nurt_git_transport
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Records of commits: identities mapped through `.mailmap`, subject,
@@ -139,6 +139,7 @@ impl<'r> CommitRecords<'r> {
         })
     }
 
+    /// Returns the object with the identifier.
     fn object(&self, id: ObjectId) -> Result<gix::Object<'r>, Error> {
         self.repo
             .repo
@@ -146,6 +147,7 @@ impl<'r> CommitRecords<'r> {
             .map_err(|err| self.repo.read_error(format_args!("commit {id}"), err))
     }
 
+    /// Decodes the object as a commit.
     fn decode<'a>(
         &self,
         id: ObjectId,
@@ -277,6 +279,7 @@ pub(crate) fn signature_of(
     })
 }
 
+/// Returns the format of the signature from its text.
 fn signature_format(text: &BStr) -> SignatureFormat {
     if text.starts_with(b"-----BEGIN SSH SIGNATURE") {
         SignatureFormat::Ssh

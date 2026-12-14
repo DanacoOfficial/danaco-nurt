@@ -6,7 +6,7 @@
 // Responsibility:   Member access, method calls, indexing and the intrinsic members.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Member access.
@@ -31,6 +31,7 @@ use crate::psobject::{PsMember, PsObject};
 use crate::types::{MemberInfo, MemberKind, TypeRef};
 use crate::value::{PsArray, Value, arg, fold_case};
 
+/// Builds the error for the property that was not found.
 fn property_not_found(name: &str, settable: bool) -> RuntimeError {
     let message = if settable {
         format!(
@@ -53,6 +54,7 @@ fn property_not_found(name: &str, settable: bool) -> RuntimeError {
     .with_category(ErrorCategory::InvalidOperation)
 }
 
+/// Builds the error for the method that was not found.
 fn method_not_found(target: &Value, name: &str) -> RuntimeError {
     let type_name = target
         .type_name()
@@ -67,6 +69,7 @@ fn method_not_found(target: &Value, name: &str) -> RuntimeError {
     .with_category(ErrorCategory::InvalidOperation)
 }
 
+/// Builds the error for the method call on a null value.
 fn null_method_call() -> RuntimeError {
     RuntimeError::new(
         "System.Management.Automation.RuntimeException",
@@ -76,6 +79,7 @@ fn null_method_call() -> RuntimeError {
     .with_category(ErrorCategory::InvalidOperation)
 }
 
+/// Builds the error for the invalid index.
 fn index_error(message: &str, id: &str) -> RuntimeError {
     RuntimeError::new("System.Management.Automation.RuntimeException", message)
         .with_id(id)
@@ -97,6 +101,7 @@ pub(crate) struct MemberCollection {
 }
 
 impl MemberCollection {
+    /// Builds the member collection from the items.
     fn new(items: Vec<Value>) -> Value {
         Value::Instance(Arc::new(MemberCollection {
             items,
@@ -104,6 +109,7 @@ impl MemberCollection {
         }))
     }
 
+    /// Returns the name of the member item.
     fn name_of(item: &Value) -> Option<String> {
         if let Value::Object(object) = item
             && let Some(PsMember::NoteProperty {
@@ -118,14 +124,17 @@ impl MemberCollection {
 }
 
 impl NetInstance for MemberCollection {
+    /// Returns the type of the collection.
     fn ps_type(&self) -> TypeRef {
         self.ty.clone()
     }
 
+    /// Returns the collection for downcasting.
     fn as_any(&self) -> &dyn Any {
         self
     }
 
+    /// Returns the value of the property.
     fn get_property(
         &self,
         name: &str,
@@ -139,6 +148,7 @@ impl NetInstance for MemberCollection {
         })
     }
 
+    /// Invokes the method of the collection.
     fn invoke_method(
         &self,
         name: &str,
@@ -161,10 +171,12 @@ impl NetInstance for MemberCollection {
         Ok(None)
     }
 
+    /// Returns the items of the collection for enumeration.
     fn enumerate(&self, _cx: &mut dyn CallContext) -> Option<Vec<Value>> {
         Some(self.items.clone())
     }
 
+    /// Returns the item at the index.
     fn index_get(
         &self,
         index: &Value,
@@ -197,6 +209,7 @@ impl NetInstance for MemberCollection {
     }
 }
 
+/// Builds the description of the member.
 fn member_description(name: &str, value: Value, member_type: &str, type_name: &str) -> Value {
     let object = PsObject::custom();
     object.insert_type_name("System.Management.Automation.PSMemberInfo");
@@ -210,14 +223,17 @@ fn member_description(name: &str, value: Value, member_type: &str, type_name: &s
 }
 
 impl NetInstance for PsObjectView {
+    /// Returns the type of the member object.
     fn ps_type(&self) -> TypeRef {
         self.ty.clone()
     }
 
+    /// Returns the member object for downcasting.
     fn as_any(&self) -> &dyn Any {
         self
     }
 
+    /// Returns the value of the property.
     fn get_property(
         &self,
         name: &str,
@@ -290,6 +306,7 @@ impl NetInstance for PsObjectView {
         })
     }
 
+    /// Invokes the method of the member object.
     fn invoke_method(
         &self,
         name: &str,
@@ -308,6 +325,7 @@ impl NetInstance for PsObjectView {
     }
 }
 
+/// Returns the base properties of the value.
 fn base_properties(value: &Value, cx: &mut dyn CallContext) -> Vec<Value> {
     let mut items = Vec::new();
     match value {
@@ -352,6 +370,7 @@ impl Interp {
         }))
     }
 
+    /// Reads the value of the extended member.
     fn read_extended(&mut self, object: &Arc<PsObject>, member: &PsMember) -> R<Value> {
         match member {
             PsMember::NoteProperty { value, .. } => Ok(value.clone()),
@@ -374,11 +393,38 @@ impl Interp {
                 }
                 None => Ok(Value::Null),
             },
-            PsMember::ScriptMethod { .. } => Ok(Value::Null),
+            PsMember::ScriptMethod { .. }
+            | PsMember::CodeMethod { .. }
+            | PsMember::ParameterizedProperty { .. } => Ok(Value::Null),
+            PsMember::CodeProperty { getter, .. } => match getter {
+                Some(method) => {
+                    self.invoke_code_method(method, Value::Object(object.clone()), vec![])
+                }
+                None => Ok(Value::Null),
+            },
             PsMember::PropertySet { name, .. } | PsMember::MemberSet { name, .. } => {
                 Ok(Value::from(name.as_str()))
             }
         }
+    }
+
+    /// Calls the static method `Type::Method` of a `CodeProperty` or a
+    /// `CodeMethod` with the object first and then the arguments.
+    pub(crate) fn invoke_code_method(
+        &mut self,
+        reference: &str,
+        this: Value,
+        args: Vec<Value>,
+    ) -> R<Value> {
+        let Some((type_name, method)) = reference.rsplit_once("::") else {
+            return Err(Flow::from(RuntimeError::runtime(format!(
+                "The code reference '{reference}' must have the form 'Type::Method'."
+            ))));
+        };
+        let ty = self.resolve_type_text(type_name.trim_matches(['[', ']']))?;
+        let mut all = vec![this];
+        all.extend(args);
+        self.invoke_static_member(&ty, method, all)
     }
 
     /// Converts to the type named `type_name`.
@@ -658,6 +704,7 @@ impl Interp {
         ))
     }
 
+    /// Returns the elements of the target as a list.
     fn elements_of(&mut self, target: &Value) -> Vec<Value> {
         match target {
             Value::Null | Value::AutomationNull => Vec::new(),
@@ -668,6 +715,7 @@ impl Interp {
         }
     }
 
+    /// Evaluates the intrinsic Where method.
     fn intrinsic_where(&mut self, target: &Value, args: &[Value]) -> R<Value> {
         let Some(Value::ScriptBlock(block)) = args.first() else {
             return Err(rt_err("The Where method requires a script block."));
@@ -756,6 +804,7 @@ impl Interp {
         }
     }
 
+    /// Evaluates the intrinsic ForEach method.
     fn intrinsic_foreach(&mut self, target: &Value, args: &[Value]) -> R<Value> {
         let items = self.elements_of(target);
         let mut results = Vec::new();
@@ -812,6 +861,16 @@ impl Interp {
             if let Some(member) = object.member(name) {
                 match member {
                     PsMember::ScriptMethod { script, .. } => {
+                        let output = self.invoke_with_this(&script, target.clone(), args)?;
+                        return Ok(crate::eval::value_of_output(output));
+                    }
+                    PsMember::CodeMethod { method, .. } => {
+                        return self.invoke_code_method(&method, target.clone(), args);
+                    }
+                    PsMember::ParameterizedProperty {
+                        getter: Some(script),
+                        ..
+                    } => {
                         let output = self.invoke_with_this(&script, target.clone(), args)?;
                         return Ok(crate::eval::value_of_output(output));
                     }
@@ -901,6 +960,7 @@ impl Interp {
         Err(Flow::from(method_not_found(target, name)))
     }
 
+    /// Returns the position that the index denotes.
     fn index_position(&mut self, index: &Value) -> Option<i64> {
         match index {
             Value::String(_) | Value::Bool(_) => None,
@@ -984,6 +1044,7 @@ impl Interp {
         }
     }
 
+    /// Builds the flow for the target that cannot be indexed.
     fn not_indexable(&mut self, target: &Value) -> Flow {
         let name = target.type_name().unwrap_or_default();
         Flow::from(index_error(
@@ -992,6 +1053,7 @@ impl Interp {
         ))
     }
 
+    /// Returns the item or the items of the sequence at the index.
     fn index_sequence(&mut self, items: &[Value], index: &Value, is_text: bool) -> R<Value> {
         let length = num_traits::AsPrimitive::<i64>::as_(items.len());
         let pick = |position: i64| -> Value {
@@ -1143,6 +1205,7 @@ impl Interp {
     }
 }
 
+/// Returns the property of the type.
 fn type_property(ty: &TypeRef, lower: &str) -> Option<Value> {
     let full = ty.full_name();
     Some(match lower {
@@ -1197,6 +1260,18 @@ pub(crate) fn member_infos(ip: &mut Interp, value: &Value) -> Vec<(String, Membe
                 }
                 PsMember::ScriptProperty { name, .. } => format!("System.Object {name} {{get=…;}}"),
                 PsMember::ScriptMethod { name, .. } => format!("System.Object {name}();"),
+                PsMember::CodeMethod { name, method } => {
+                    format!("System.Object {name}(); = {method}")
+                }
+                PsMember::ParameterizedProperty { name, .. } => {
+                    format!("System.Object {name}(System.Object[] args) {{get=…;}}")
+                }
+                PsMember::CodeProperty { name, getter, .. } => {
+                    format!(
+                        "System.Object {name} {{get={};}}",
+                        getter.as_deref().unwrap_or("")
+                    )
+                }
                 PsMember::AliasProperty { name, target, .. } => format!("{name} = {target}"),
                 other => other.name().to_owned(),
             };
@@ -1204,7 +1279,12 @@ pub(crate) fn member_infos(ip: &mut Interp, value: &Value) -> Vec<(String, Membe
                 member.member_type().to_owned(),
                 MemberInfo {
                     name: member.name().to_owned(),
-                    kind: if matches!(member, PsMember::ScriptMethod { .. }) {
+                    kind: if matches!(
+                        member,
+                        PsMember::ScriptMethod { .. }
+                            | PsMember::CodeMethod { .. }
+                            | PsMember::ParameterizedProperty { .. }
+                    ) {
                         MemberKind::Method
                     } else {
                         MemberKind::Property

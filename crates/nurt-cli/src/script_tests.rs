@@ -6,7 +6,7 @@
 // Responsibility:   The subcommand `test`: tests of programs written in Nurt, with assertions, a report and an exit code.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The subcommand `test`: tests of programs written in Nurt.
@@ -200,6 +200,7 @@ pub fn program_of(text: &str, name: Option<&str>) -> String {
     }
 }
 
+/// Returns the path of the sandbox directory of the case.
 fn sandbox_directory(index: usize) -> PathBuf {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -207,10 +208,12 @@ fn sandbox_directory(index: usize) -> PathBuf {
     std::env::temp_dir().join(format!("nurt-test-{}-{nanos}-{index}", std::process::id()))
 }
 
+/// Returns the path in the form that the language uses.
 fn language_path(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
 
+/// Runs the case with the text and returns its verdict.
 fn run_case(
     context: &Context,
     case: &Case,
@@ -262,6 +265,7 @@ fn run_case(
     }
 }
 
+/// Converts the elapsed time to milliseconds.
 fn milliseconds(elapsed: Duration) -> u64 {
     u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
 }
@@ -327,23 +331,14 @@ pub fn render_json(verdicts: &[Verdict], elapsed: Duration) -> Json {
     })
 }
 
-/// Runs `nurt test [--filter TEXT] [--timeout T] [--bail] [--list]
-/// [--json | --format F] [--verbosity V] [PATH…]`.
+/// Reads the test files under `paths` and returns a case for each named test of a file, or one case for a file that names none, with the text of the file.
 ///
 /// # Errors
 ///
-/// Returns the reason the command did not complete: a usage error, a path
-/// that cannot be read or the absence of tests.
-pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8, CliError> {
-    let (options, rest) = split_options(args)?;
-    let (flags, words) = args::parse_flags(&rest, TEST_FLAGS, true)?;
-    let paths: Vec<PathBuf> = if words.is_empty() {
-        vec![PathBuf::from(".")]
-    } else {
-        words.iter().map(PathBuf::from).collect()
-    };
+/// Returns the reason a path or a file cannot be read.
+fn collect_cases(paths: &[PathBuf], io: &mut Io<'_>) -> Result<Vec<(Case, String)>, CliError> {
     let mut files = Vec::new();
-    for path in &paths {
+    for path in paths {
         collect_files(path, &mut files)?;
     }
     let mut cases: Vec<(Case, String)> = Vec::new();
@@ -364,6 +359,25 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
             }
         }
     }
+    Ok(cases)
+}
+
+/// Runs `nurt test [--filter TEXT] [--timeout T] [--bail] [--list]
+/// [--json | --format F] [--verbosity V] [PATH…]`.
+///
+/// # Errors
+///
+/// Returns the reason the command did not complete: a usage error, a path
+/// that cannot be read or the absence of tests.
+pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8, CliError> {
+    let (options, rest) = split_options(args)?;
+    let (flags, words) = args::parse_flags(&rest, TEST_FLAGS, true)?;
+    let paths: Vec<PathBuf> = if words.is_empty() {
+        vec![PathBuf::from(".")]
+    } else {
+        words.iter().map(PathBuf::from).collect()
+    };
+    let mut cases = collect_cases(&paths, io)?;
     if let Some(filter) = &options.filter {
         cases.retain(|(case, _)| case.label().contains(filter.as_str()));
     }
@@ -408,10 +422,12 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
 mod tests {
     use super::*;
 
+    /// Splits the text into words.
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_owned).collect()
     }
 
+    /// Covers the case: the functions without parameters that start with test are the tests.
     #[test]
     fn the_functions_without_parameters_that_start_with_test_are_the_tests() {
         let text = "define test_one() {\n}\ndefine helper() {\n}\ndefine test_two ( ) {\n}\n\
@@ -419,11 +435,13 @@ mod tests {
         assert_eq!(test_names(text), ["test_one", "test_two"]);
     }
 
+    /// Covers the case: a text without definitions has no tests.
     #[test]
     fn a_text_without_definitions_has_no_tests() {
         assert!(test_names("find \"/a\" |> count\n").is_empty());
     }
 
+    /// Covers the case: the options of test are split from the rest.
     #[test]
     fn the_options_of_test_are_split_from_the_rest() {
         let (options, rest) = split_options(&words(
@@ -436,6 +454,7 @@ mod tests {
         assert_eq!(rest, words("dir --json"));
     }
 
+    /// Covers the case: an option without a value is a usage error.
     #[test]
     fn an_option_without_a_value_is_a_usage_error() {
         assert!(matches!(
@@ -448,6 +467,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: the program of a test calls the function after the definitions.
     #[test]
     fn the_program_of_a_test_calls_the_function_after_the_definitions() {
         let text = "#!/usr/bin/env nurt\ndefine test_a() {\n}\n";
@@ -457,6 +477,7 @@ mod tests {
         assert_eq!(program_of("find \"/a\"\n", None), "find \"/a\"\n");
     }
 
+    /// Covers the case: a directory yields the test files in name order and skips other files.
     #[test]
     fn a_directory_yields_the_test_files_in_name_order_and_skips_other_files() {
         let dir = tempfile::tempdir().unwrap();
@@ -488,6 +509,7 @@ mod tests {
         assert_eq!(names, ["a.test.nurt", "b/c.test.nurt", "z.test.nurt"]);
     }
 
+    /// Covers the case: a file given by name is taken whatever its name.
     #[test]
     fn a_file_given_by_name_is_taken_whatever_its_name() {
         let dir = tempfile::tempdir().unwrap();
@@ -498,6 +520,7 @@ mod tests {
         assert_eq!(files, [file]);
     }
 
+    /// Covers the case: a missing path is a failure.
     #[test]
     fn a_missing_path_is_a_failure() {
         let mut files = Vec::new();
@@ -508,6 +531,7 @@ mod tests {
         ));
     }
 
+    /// Builds the verdict with the label.
     fn verdict(label: &str, passed: bool) -> Verdict {
         Verdict {
             label: label.to_owned(),
@@ -517,6 +541,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the text report lists failures and ends with the counts.
     #[test]
     fn the_text_report_lists_failures_and_ends_with_the_counts() {
         let verdicts = [verdict("a::test_x", true), verdict("a::test_y", false)];
@@ -530,6 +555,7 @@ mod tests {
         assert!(detailed.starts_with("PASS a::test_x (7 ms)\n"));
     }
 
+    /// Covers the case: the json report has the counts and every test.
     #[test]
     fn the_json_report_has_the_counts_and_every_test() {
         let verdicts = [verdict("a::test_x", true), verdict("a::test_y", false)];
@@ -543,6 +569,7 @@ mod tests {
         assert!(report["tests"][0].get("error").is_none());
     }
 
+    /// Covers the case: the label names the file and the function.
     #[test]
     fn the_label_names_the_file_and_the_function() {
         let case = Case {

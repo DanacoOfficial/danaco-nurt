@@ -6,7 +6,7 @@
 // Responsibility:   Translates the administration programs of bash into the native administration commands.
 // Dependencies:     nurt-contracts, nurt-correct bash session
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of the administration programs of a shell (`useradd`,
@@ -122,10 +122,12 @@ struct Parsed {
 }
 
 impl Parsed {
+    /// Reports whether the flag is present.
     fn has(&self, flag: &str) -> bool {
         self.flags.iter().any(|(name, _)| name == flag)
     }
 
+    /// Returns the value of the flag.
     fn value(&self, flag: &str) -> Option<&str> {
         self.flags
             .iter()
@@ -134,11 +136,13 @@ impl Parsed {
     }
 }
 
+/// Returns the items quoted and joined with spaces.
 fn quote_all(items: &[String]) -> String {
     let texts: Vec<String> = items.iter().map(|item| print_text(item)).collect();
     format!("[{}]", texts.join(", "))
 }
 
+/// Returns the comma separated value as a list of quoted items.
 fn list(value: &str) -> String {
     let items: Vec<String> = value
         .split(',')
@@ -162,6 +166,7 @@ fn port_and_protocol(text: &str) -> Option<(String, Option<String>)> {
     (valid && protocol_ok).then(|| (port.replace(':', "-"), protocol.map(str::to_owned)))
 }
 
+/// Returns the argument that names the port.
 fn port_argument(port: &str) -> String {
     if port.chars().all(|c| c.is_ascii_digit()) {
         port.to_owned()
@@ -171,6 +176,7 @@ fn port_argument(port: &str) -> String {
 }
 
 impl Program<'_> {
+    /// Builds the error of an unsupported form of the command.
     fn unsupported(&self, what: &str) -> Error {
         self.session.error(
             ErrorCode::Uncorrectable,
@@ -180,6 +186,7 @@ impl Program<'_> {
         )
     }
 
+    /// Parses the arguments into flags and operands.
     fn parse(
         &self,
         args: &[String],
@@ -256,6 +263,7 @@ impl Program<'_> {
         Ok(parsed)
     }
 
+    /// Returns the operands, which must be the given number.
     fn operand<'p>(&self, parsed: &'p Parsed, count: usize) -> Result<&'p [String], Error> {
         if parsed.operands.len() == count {
             Ok(&parsed.operands)
@@ -266,6 +274,7 @@ impl Program<'_> {
 
     // ----- accounts and groups ---------------------------------------------
 
+    /// Translates the useradd command.
     fn useradd(&self, args: &[String]) -> Result<String, Error> {
         let parsed = self.parse(
             args,
@@ -317,6 +326,7 @@ impl Program<'_> {
         Ok(text)
     }
 
+    /// Translates the usermod command.
     fn usermod(&self, args: &[String]) -> Result<String, Error> {
         let parsed = self.parse(
             args,
@@ -388,6 +398,7 @@ impl Program<'_> {
         Ok(text)
     }
 
+    /// Translates the userdel command.
     fn userdel(&self, args: &[String]) -> Result<String, Error> {
         let parsed = self.parse(args, &[], &["-r", "--remove", "-f", "--force"])?;
         let [name] = self.operand(&parsed, 1)? else {
@@ -400,6 +411,7 @@ impl Program<'_> {
         ))
     }
 
+    /// Translates the groupadd command.
     fn groupadd(&self, args: &[String]) -> Result<String, Error> {
         let parsed = self.parse(args, &["-g", "--gid"], &["-r", "--system"])?;
         let [name] = self.operand(&parsed, 1)? else {
@@ -418,6 +430,7 @@ impl Program<'_> {
         Ok(text)
     }
 
+    /// Translates the gpasswd command.
     fn gpasswd(&self, args: &[String]) -> Result<String, Error> {
         let parsed = self.parse(args, &["-a", "--add", "-d", "--delete"], &[])?;
         let [group] = self.operand(&parsed, 1)? else {
@@ -440,6 +453,7 @@ impl Program<'_> {
         ))
     }
 
+    /// Translates the passwd command.
     fn passwd(&self, args: &[String]) -> Result<String, Error> {
         let parsed = self.parse(args, &[], &[])?;
         let [name] = self.operand(&parsed, 1)? else {
@@ -449,10 +463,12 @@ impl Program<'_> {
         Ok(format!("accounts.password name: {}", print_text(name)))
     }
 
+    /// Translates a command that maps to one command with the operands.
     fn single(&self, command: &str, args: &[String]) -> Result<String, Error> {
         self.single_named(command, "name", args)
     }
 
+    /// Translates a command that maps to one command with the named operand.
     fn single_named(&self, command: &str, key: &str, args: &[String]) -> Result<String, Error> {
         let parsed = self.parse(args, &[], &[])?;
         let [name] = self.operand(&parsed, 1)? else {
@@ -463,6 +479,7 @@ impl Program<'_> {
 
     // ----- mounts and kernel -----------------------------------------------
 
+    /// Translates the mount command.
     fn mount(&self, args: &[String]) -> Result<String, Error> {
         let parsed = self.parse(args, &["-t", "--types", "-o", "--options"], &[])?;
         let [device, target] = self.operand(&parsed, 2)? else {
@@ -485,10 +502,12 @@ impl Program<'_> {
         Ok(text)
     }
 
+    /// Translates the umount command.
     fn umount(&self, args: &[String]) -> Result<String, Error> {
         self.single_named("unmount", "target", args)
     }
 
+    /// Translates the sysctl command.
     fn sysctl(&self, args: &[String]) -> Result<String, Error> {
         let parsed = self.parse(args, &[], &["-w", "--write"])?;
         let [pair] = self.operand(&parsed, 1)? else {
@@ -505,6 +524,7 @@ impl Program<'_> {
         ))
     }
 
+    /// Translates the modprobe command.
     fn modprobe(&self, args: &[String]) -> Result<String, Error> {
         let parsed = self.parse(args, &[], &["-r", "--remove"])?;
         let Some((module, params)) = parsed.operands.split_first() else {
@@ -525,6 +545,7 @@ impl Program<'_> {
 
     // ----- firewall ------------------------------------------------------------
 
+    /// Builds a firewall rule command.
     fn rule(
         &self,
         command: &str,
@@ -542,6 +563,7 @@ impl Program<'_> {
         text
     }
 
+    /// Translates the ufw command.
     fn ufw(&self, args: &[String]) -> Result<String, Error> {
         let Some((action, rest)) = args.split_first() else {
             return Err(self.unsupported("a call without an action"));
@@ -611,6 +633,7 @@ impl Program<'_> {
         Ok(self.rule(command, &port, protocol.as_deref(), &extra))
     }
 
+    /// Translates the firewall-cmd command.
     fn firewall_cmd(&self, args: &[String]) -> Result<String, Error> {
         let parsed = self.parse(
             args,
@@ -714,6 +737,7 @@ impl Program<'_> {
 
     // ----- network, time, power, disks ------------------------------------------
 
+    /// Translates the ip command.
     fn ip(&self, args: &[String]) -> Result<String, Error> {
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
         let (command, rest) = match words.as_slice() {
@@ -745,6 +769,7 @@ impl Program<'_> {
         Ok(text)
     }
 
+    /// Translates the resolvectl command.
     fn resolvectl(&self, args: &[String]) -> Result<String, Error> {
         match args.split_first() {
             Some((verb, rest)) if verb == "dns" && rest.len() >= 2 => match rest.split_first() {
@@ -759,6 +784,7 @@ impl Program<'_> {
         }
     }
 
+    /// Translates the timedatectl command.
     fn timedatectl(&self, args: &[String]) -> Result<String, Error> {
         match args {
             [verb, zone] if verb == "set-timezone" => {
@@ -778,6 +804,7 @@ impl Program<'_> {
         }
     }
 
+    /// Translates the shutdown command.
     fn shutdown(&self, args: &[String]) -> Result<String, Error> {
         let parsed = self.parse(args, &[], &["-r", "-h", "-P", "-H", "-c"])?;
         if parsed.has("-c") {
@@ -807,6 +834,7 @@ impl Program<'_> {
         Ok(text)
     }
 
+    /// Translates a power command.
     fn power(&self, command: &str, args: &[String]) -> Result<String, Error> {
         let parsed = self.parse(args, &[], &["-f", "--force"])?;
         if !parsed.operands.is_empty() {
@@ -815,6 +843,7 @@ impl Program<'_> {
         Ok(command.to_owned())
     }
 
+    /// Translates the parted command.
     fn parted(&self, args: &[String]) -> Result<String, Error> {
         let parsed = self.parse(args, &[], &["-s", "--script"])?;
         let words: Vec<&str> = parsed.operands.iter().map(String::as_str).collect();
@@ -840,6 +869,7 @@ impl Program<'_> {
         }
     }
 
+    /// Translates the mknod command.
     fn mknod(&self, args: &[String]) -> Result<String, Error> {
         let parsed = self.parse(args, &["-m", "--mode"], &[])?;
         let words: Vec<&str> = parsed.operands.iter().map(String::as_str).collect();
@@ -880,6 +910,7 @@ impl Program<'_> {
         Ok(text)
     }
 
+    /// Translates the mkfs command.
     fn mkfs(&self, args: &[String]) -> Result<String, Error> {
         let fs = if let Some(suffix) = self.name.strip_prefix("mkfs.") {
             suffix.to_owned()
@@ -897,6 +928,7 @@ impl Program<'_> {
         self.mkfs_with(Some(fs), &parsed)
     }
 
+    /// Translates the mkfs command with the file system.
     fn mkfs_with(&self, fs: Option<String>, parsed: &Parsed) -> Result<String, Error> {
         let Some(fs) = fs else {
             return Err(self.unsupported("a call without a file system type"));
@@ -952,6 +984,7 @@ impl Program<'_> {
     }
 }
 
+/// Returns the stage without the spans, for comparison in the tests.
 fn stage_without_spans(mut stage: Stage) -> Stage {
     stage.span = None;
     for arg in &mut stage.args {
@@ -961,6 +994,7 @@ fn stage_without_spans(mut stage: Stage) -> Stage {
     stage
 }
 
+/// Clears the spans of the expression.
 fn clear(expr: &mut Expr) {
     match expr {
         Expr::Text { span, .. } | Expr::Int { span, .. } => *span = None,

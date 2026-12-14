@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/library_documents.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -45,6 +45,7 @@ func checkDocument(check, diagnostics []byte) (json.RawMessage, error) {
 	return withDiagnostics("check", fields, diagnostics)
 }
 
+// withDiagnostics adds the diagnostics to the fields of the document.
 func withDiagnostics(kind string, fields map[string]json.RawMessage, diagnostics []byte) (json.RawMessage, error) {
 	var rest struct {
 		Diagnostics json.RawMessage `json:"diagnostics"`

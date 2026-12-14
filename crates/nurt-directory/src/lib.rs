@@ -6,7 +6,7 @@
 // Responsibility:   Active Directory and LDAP directory administration for Danaco Nurt.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Active Directory and LDAP directory administration for Danaco Nurt.
@@ -71,6 +71,7 @@ use nurt_contracts::stage::StageRegistrar;
 /// assert_eq!(stages[0].descriptor().command, "directory.find");
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     stages::stages()
         .into_iter()
@@ -102,6 +103,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: registers one stage per catalog command.
     #[test]
     fn registers_one_stage_per_catalog_command() {
         let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();

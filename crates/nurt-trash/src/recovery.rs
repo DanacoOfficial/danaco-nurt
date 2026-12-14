@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::recovery
-// Responsibility:   Recovery of the journal entries that a crash interrupted, so that each ends fully applied or fully reverted.
+// Responsibility:   Recovery of the log entries that a crash interrupted, so that each ends fully applied or fully reverted.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Crash recovery.
@@ -16,7 +16,7 @@
 //! fully reverted, and previous content is never discarded.
 //!
 //! Interrupted entries are found through the markers in `pending/`; the cost
-//! grows with the number of non-terminal entries, not with the journal size.
+//! grows with the number of non-terminal entries, not with the log size.
 //! An entry is touched only under its lock; a held lock means a live
 //! transaction. When the markers cannot be listed, every entry is scanned,
 //! reading only state files; that scan completes rollbacks and leaves
@@ -51,7 +51,7 @@ use nurt_contracts::fs::{
     AbsPath, ContentHash, Durability, ExtendedMeta, FileId, FileKind, FileLock, FileMeta, Follow,
     Fs, FsError, FsErrorKind, FsWrite, ProviderSnapshot, RenameMode, ScopePurpose, TxScope,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     EntryState, OpId, PreserveMode, RecoveryReport, TargetAction, TargetIndex, TargetPath,
     UndoneCause,
 };
@@ -60,12 +60,12 @@ use sha2::{Digest, Sha256};
 
 use crate::blob;
 use crate::integrity::{self, ManifestVerdict};
-use crate::layout::{self, EntryLayout, JournalLayout};
+use crate::layout::{self, EntryLayout, TrashLayout};
 use crate::manifest::{
     self, BeforeRecord, IndexPart, IndexRow, ItemState, Items, Manifest, ReadError, StateRecord,
     TargetRecord,
 };
-use crate::store::{self, Fault, JournalCtx};
+use crate::store::{self, Fault, LogCtx};
 use crate::undo;
 
 /// Facts about a file system entry, recorded before the change or observed
@@ -102,6 +102,7 @@ enum Identity {
     Copy,
 }
 
+/// Returns how closely the current facts resemble the recorded facts.
 fn likeness(before: &Facts, now: &Facts, identity: Identity) -> Likeness {
     if let (Some(recorded), Some(observed)) = (before.hash, now.hash) {
         return if recorded == observed {
@@ -303,8 +304,8 @@ const MAX_WORKERS: usize = 8;
 const REMOVE_WORKERS: usize = 1;
 /// Permission bits of the directory of displaced content.
 const DISPLACED_MODE: u32 = 0o700;
-/// Permission bits of a journal directory created again by recovery.
-const JOURNAL_DIR_MODE: u32 = 0o700;
+/// Permission bits of a trash directory created again by recovery.
+const TRASH_DIR_MODE: u32 = 0o700;
 /// Buffer size for hashing the kept prefix of an appended file.
 const HASH_BUFFER: usize = 64 * 1024;
 /// Commands whose entries restore items of other entries.
@@ -314,8 +315,8 @@ const UNDO_COMMANDS: [&str; 2] = ["undo", "redo"];
 /// listed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FullScan {
-    /// Journal directory.
-    pub(crate) journal: AbsPath,
+    /// Trash directory.
+    pub(crate) log: AbsPath,
     /// Entries whose state was read.
     pub(crate) entries: u64,
     /// Time spent.
@@ -326,7 +327,7 @@ pub(crate) struct FullScan {
 /// part.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct RecoveryOutcome {
-    /// Result in the form of the journal interface.
+    /// Result in the form of the log interface.
     pub(crate) report: RecoveryReport,
     /// Parts of multi-volume entries completed to `committed`.
     pub(crate) rolled_forward: Vec<OpId>,
@@ -346,7 +347,7 @@ pub(crate) struct RecoveryOutcome {
     pub(crate) unresolved: Vec<OpId>,
     /// Entries left non-terminal after an error; retried by the next pass.
     pub(crate) deferred: Vec<(OpId, String)>,
-    /// Journal directories with an unknown format version, left untouched.
+    /// Log directories with an unknown format version, left untouched.
     pub(crate) foreign: Vec<AbsPath>,
     /// Full scans made.
     pub(crate) full_scans: Vec<FullScan>,
@@ -355,6 +356,7 @@ pub(crate) struct RecoveryOutcome {
 }
 
 impl RecoveryOutcome {
+    /// Merges the other result into this one.
     fn merge(&mut self, other: Self) {
         let report = other.report;
         self.report.rolled_back.extend(report.rolled_back);
@@ -378,6 +380,7 @@ impl RecoveryOutcome {
         self.states_read += other.states_read;
     }
 
+    /// Sorts the lists of the report.
     fn sort(&mut self) {
         for list in [
             &mut self.report.rolled_back,
@@ -398,6 +401,7 @@ impl RecoveryOutcome {
         self.deferred.sort();
     }
 
+    /// Records the result of the operation in the matching list.
     fn record(&mut self, op: OpId, result: EntryResult) {
         let list = match result {
             EntryResult::Discarded | EntryResult::RolledBack => &mut self.report.rolled_back,
@@ -450,18 +454,18 @@ enum EntryResult {
     Unresolved,
 }
 
-/// Completes or reverts the interrupted entries of all active journals.
+/// Completes or reverts the interrupted entries of all active logs.
 ///
 /// Expiry of overdue entries and completion of reclaims are made by the
 /// retention module and are not part of this pass.
 ///
 /// # Errors
 ///
-/// Fails with `E_IO` when a journal directory cannot be read and when the
+/// Fails with `E_IO` when a trash directory cannot be read and when the
 /// pass was interrupted. It also fails when an entry could not be recovered.
 /// Such an entry stays non-terminal, is listed in the details and is retried
 /// by the next pass.
-pub(crate) fn recover(ctx: &JournalCtx) -> Result<RecoveryReport> {
+pub(crate) fn recover(ctx: &LogCtx) -> Result<RecoveryReport> {
     let outcome = recover_detailed(ctx)?;
     if outcome.deferred.is_empty() {
         return Ok(outcome.report);
@@ -491,7 +495,7 @@ pub(crate) fn recover(ctx: &JournalCtx) -> Result<RecoveryReport> {
 ///
 /// Returns the error of the first pass. The caller then keeps no previous
 /// content (reason `trash_error`) and proceeds with the operation.
-pub(crate) fn ensure_recovered(ctx: &JournalCtx) -> Result<()> {
+pub(crate) fn ensure_recovered(ctx: &LogCtx) -> Result<()> {
     ctx.startup
         .get_or_init(|| recover(ctx))
         .as_ref()
@@ -505,14 +509,14 @@ pub(crate) fn ensure_recovered(ctx: &JournalCtx) -> Result<()> {
 ///
 /// Fails as [`recover`]. Entries left after an error do not fail this pass;
 /// they are listed in the outcome as deferred.
-pub(crate) fn recover_detailed(ctx: &JournalCtx) -> Result<RecoveryOutcome> {
+pub(crate) fn recover_detailed(ctx: &LogCtx) -> Result<RecoveryOutcome> {
     let started = ctx.clock.monotonic();
     ctx.hit(FailPoint::RecoveryStarted, None)
         .map_err(fault_error)?;
-    let journals = ctx.active_journals();
+    let logs = ctx.active_logs();
     let mut outcome = RecoveryOutcome::default();
     let mut failure = None;
-    for result in parallel_map(&journals, |journal| recover_volume(ctx, journal)) {
+    for result in parallel_map(&logs, |log| recover_volume(ctx, log)) {
         match result {
             Ok(volume) => outcome.merge(volume),
             Err(Fault::Halt) => return Err(fault_error(Fault::Halt)),
@@ -536,12 +540,13 @@ pub(crate) fn recover_detailed(ctx: &JournalCtx) -> Result<RecoveryOutcome> {
     Ok(outcome)
 }
 
+/// Converts the fault into an error.
 fn fault_error(fault: Fault) -> Error {
     match fault {
         Fault::Fs(error) => error.into(),
         Fault::Halt => Error::new(
             ErrorCode::Io,
-            "journal recovery was interrupted; it resumes at the next start",
+            "log recovery was interrupted; it resumes at the next start",
         ),
     }
 }
@@ -573,34 +578,40 @@ fn parallel_map<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) ->
     })
 }
 
-fn reader(ctx: &JournalCtx) -> &dyn Fs {
+/// Returns the file system of the context as a reader.
+fn reader(ctx: &LogCtx) -> &dyn Fs {
     &*ctx.fs
 }
 
+/// Recovers the entries of the log `log`: skips a log of an unsupported format, finds the entries to examine from the pending markers or by scanning, recovers each in parallel and returns the combined outcome.
+///
+/// # Errors
+///
+/// Returns a halt fault when a fail point halts the run or when the format of the log cannot be read.
 fn recover_volume(
-    ctx: &JournalCtx,
-    journal: &JournalLayout,
+    ctx: &LogCtx,
+    log: &TrashLayout,
 ) -> std::result::Result<RecoveryOutcome, Fault> {
     let mut outcome = RecoveryOutcome::default();
-    if !version_supported(reader(ctx), journal)? {
-        outcome.foreign.push(journal.root().clone());
+    if !version_supported(reader(ctx), log)? {
+        outcome.foreign.push(log.root().clone());
         return Ok(outcome);
     }
     let states_read = AtomicU64::new(0);
-    let (ops, marked) = if let Ok(ops) = layout::pending_entries(reader(ctx), journal) {
+    let (ops, marked) = if let Ok(ops) = layout::pending_entries(reader(ctx), log) {
         (ops, true)
     } else {
         let started = ctx.clock.monotonic();
-        let ops = scan_candidates(ctx, journal, &states_read)?;
+        let ops = scan_candidates(ctx, log, &states_read)?;
         outcome.full_scans.push(FullScan {
-            journal: journal.root().clone(),
+            log: log.root().clone(),
             entries: states_read.load(Ordering::Relaxed),
             elapsed: ctx.clock.monotonic().saturating_sub(started),
         });
         (ops, false)
     };
     let results = parallel_map(&ops, |&op| {
-        let result = recover_entry(ctx, journal, op, marked, &states_read);
+        let result = recover_entry(ctx, log, op, marked, &states_read);
         let index = u32::try_from(op.0).unwrap_or(u32::MAX);
         let passed = ctx.hit(FailPoint::RecoveryEntry, Some(index));
         (op, result.and_then(|result| passed.map(|()| result)))
@@ -616,10 +627,10 @@ fn recover_volume(
     Ok(outcome)
 }
 
-/// Whether the journal directory has a format this implementation writes;
-/// a journal without a version file is taken as current.
-fn version_supported(fs: &dyn Fs, journal: &JournalLayout) -> std::result::Result<bool, Fault> {
-    match manifest::read_bytes(fs, &journal.version()?) {
+/// Whether the trash directory has a format this implementation writes;
+/// a log without a version file is taken as current.
+fn version_supported(fs: &dyn Fs, log: &TrashLayout) -> std::result::Result<bool, Fault> {
+    match manifest::read_bytes(fs, &log.version()?) {
         Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).trim() == layout::VERSION_TEXT),
         Err(error) if error.kind == FsErrorKind::NotFound => Ok(true),
         Err(error) => Err(error.into()),
@@ -630,12 +641,12 @@ fn version_supported(fs: &dyn Fs, journal: &JournalLayout) -> std::result::Resul
 /// directories and entries whose state is `rolling_back` or `prepared`. The
 /// scan reads one state file per entry, in parallel.
 fn scan_candidates(
-    ctx: &JournalCtx,
-    journal: &JournalLayout,
+    ctx: &LogCtx,
+    log: &TrashLayout,
     states_read: &AtomicU64,
 ) -> std::result::Result<Vec<OpId>, Fault> {
     let fs = reader(ctx);
-    let ops_dir = journal.ops_dir()?;
+    let ops_dir = log.ops_dir()?;
     let listing = match fs.read_dir(&ops_dir) {
         Ok(listing) => listing,
         Err(error) if error.kind == FsErrorKind::NotFound => return Ok(Vec::new()),
@@ -651,10 +662,10 @@ fn scan_candidates(
             unfinished.push(op);
         }
     }
-    let entries = layout::entries(fs, journal)?;
+    let entries = layout::entries(fs, log)?;
     let states = parallel_map(&entries, |&op| {
         states_read.fetch_add(1, Ordering::Relaxed);
-        let state = journal
+        let state = log
             .entry(op)
             .ok()
             .and_then(|entry| entry.state().ok())
@@ -674,23 +685,23 @@ fn scan_candidates(
 
 /// Recovers one entry under its lock.
 fn recover_entry(
-    ctx: &JournalCtx,
-    journal: &JournalLayout,
+    ctx: &LogCtx,
+    log: &TrashLayout,
     op: OpId,
     marked: bool,
     states_read: &AtomicU64,
 ) -> std::result::Result<EntryResult, Fault> {
-    let lock_path = journal.entry_lock(op)?;
+    let lock_path = log.entry_lock(op)?;
     let scope = store::scope(op, ScopePurpose::Recovery);
-    let Some(lock) = lock_entry(ctx, journal, &scope, &lock_path)? else {
+    let Some(lock) = lock_entry(ctx, log, &scope, &lock_path)? else {
         return Ok(EntryResult::Live);
     };
     let entry = Entry {
         ctx,
-        journal,
+        log,
         op,
         marked,
-        layout: journal.entry(op)?,
+        layout: log.entry(op)?,
         scope,
     };
     let result = entry.recover(states_read);
@@ -714,19 +725,19 @@ fn recover_entry(
 
 /// Takes the lock of an entry; `None` when a live transaction holds it.
 ///
-/// A crash can leave a journal whose lock directory never became durable
+/// A crash can leave a log whose lock directory never became durable
 /// while its marker did; the directory is then created again, so that the
 /// entry is decided instead of being retried forever.
 fn lock_entry(
-    ctx: &JournalCtx,
-    journal: &JournalLayout,
+    ctx: &LogCtx,
+    log: &TrashLayout,
     scope: &TxScope,
     lock_path: &AbsPath,
 ) -> std::result::Result<Option<Box<dyn FileLock>>, Fault> {
     // A held lock is the answer, not an error to report: the processes that
     // hold the file are not listed, which would read the descriptors of every
     // process of the machine for each entry recovery leaves alone.
-    let lock = |ctx: &JournalCtx| match ctx
+    let lock = |ctx: &LogCtx| match ctx
         .fs
         .lock_exclusive_without_holders(lock_path, LIVE_LOCK_WAIT)
     {
@@ -740,9 +751,9 @@ fn lock_entry(
     }
     match ctx
         .fs
-        .create_dir(scope, &journal.lock_dir()?, JOURNAL_DIR_MODE)
+        .create_dir(scope, &log.lock_dir()?, TRASH_DIR_MODE)
     {
-        Ok(()) => ctx.fs.sync_dir(scope, journal.root())?,
+        Ok(()) => ctx.fs.sync_dir(scope, log.root())?,
         Err(error) if error.kind == FsErrorKind::Exists => {}
         Err(error) => return Err(error.into()),
     }
@@ -751,8 +762,8 @@ fn lock_entry(
 
 /// One entry being recovered, with its lock held.
 struct Entry<'a> {
-    ctx: &'a JournalCtx,
-    journal: &'a JournalLayout,
+    ctx: &'a LogCtx,
+    log: &'a TrashLayout,
     op: OpId,
     /// The entry has a marker in `pending/`.
     marked: bool,
@@ -763,14 +774,17 @@ struct Entry<'a> {
 type Step<T> = std::result::Result<T, Fault>;
 
 impl Entry<'_> {
+    /// Returns the write access to the file system.
     fn fs(&self) -> &dyn FsWrite {
         &*self.ctx.fs
     }
 
+    /// Returns the read access to the file system.
     fn read(&self) -> &dyn Fs {
         reader(self.ctx)
     }
 
+    /// Recovers the entry and returns the result.
     fn recover(&self, states_read: &AtomicU64) -> Step<EntryResult> {
         if !exists(self.read(), self.layout.dir())? {
             return self.discard_unfinished();
@@ -802,12 +816,12 @@ impl Entry<'_> {
 
     /// Removes the directory of an entry that never became prepared.
     fn discard_unfinished(&self) -> Step<EntryResult> {
-        let unfinished = self.journal.entry_tmp(self.op)?;
+        let unfinished = self.log.entry_tmp(self.op)?;
         let discarded = exists(self.read(), unfinished.dir())?;
         if discarded {
             self.fs()
                 .remove_tree(&self.scope, unfinished.dir(), REMOVE_WORKERS)?;
-            self.fs().sync_dir(&self.scope, &self.journal.ops_dir()?)?;
+            self.fs().sync_dir(&self.scope, &self.log.ops_dir()?)?;
         }
         self.finish(if discarded {
             EntryResult::Discarded
@@ -822,18 +836,19 @@ impl Entry<'_> {
         if self.marked {
             match self
                 .fs()
-                .remove_file(&self.scope, &self.journal.pending(self.op)?)
+                .remove_file(&self.scope, &self.log.pending(self.op)?)
             {
                 Ok(()) => {}
                 Err(error) if error.kind == FsErrorKind::NotFound => {}
                 Err(error) => return Err(error.into()),
             }
             self.fs()
-                .sync_dir(&self.scope, &self.journal.pending_dir()?)?;
+                .sync_dir(&self.scope, &self.log.pending_dir()?)?;
         }
         Ok(result)
     }
 
+    /// Marks the entry as corrupt when it was marked before.
     fn corrupt_if_marked(&self) -> Step<EntryResult> {
         if self.marked {
             self.mark_corrupt()
@@ -842,11 +857,13 @@ impl Entry<'_> {
         }
     }
 
+    /// Marks the entry as corrupt.
     fn mark_corrupt(&self) -> Step<EntryResult> {
         self.write_state(StateRecord::new(EntryState::Corrupt))?;
         self.finish(EntryResult::Corrupt)
     }
 
+    /// Writes the state record of the entry.
     fn write_state(&self, record: StateRecord) -> Step<()> {
         manifest::write_state(
             self.fs(),
@@ -864,6 +881,7 @@ impl Entry<'_> {
         load_manifest(self.read(), &self.layout)
     }
 
+    /// Recovers the entry that was prepared.
     fn prepared(&self) -> Step<EntryResult> {
         let Some((manifest, _)) = self.manifest()? else {
             return self.mark_corrupt();
@@ -983,6 +1001,7 @@ impl Entry<'_> {
         }
     }
 
+    /// Returns the path of the blob recorded for the entry.
     fn blob_path(&self, recorded: Option<&str>) -> Option<AbsPath> {
         recorded.and_then(|recorded| self.layout.resolve(recorded).ok())
     }
@@ -1002,6 +1021,7 @@ impl Entry<'_> {
         Ok(blob)
     }
 
+    /// Plans the actions that restore the content of the target.
     fn plan_content(&self, record: &TargetRecord, target: &AbsPath) -> Step<Option<Vec<Action>>> {
         let fs = self.read();
         let before = &record.before;
@@ -1061,6 +1081,7 @@ impl Entry<'_> {
         Ok(Some(vec![action]))
     }
 
+    /// Plans the actions that restore the metadata of the target.
     fn plan_meta(&self, before: &BeforeRecord, target: &AbsPath) -> Step<Option<Vec<Action>>> {
         let Some(meta) = self.blob_path(before.meta.as_deref()) else {
             return Ok(None);
@@ -1078,6 +1099,7 @@ impl Entry<'_> {
         }
     }
 
+    /// Plans the actions that restore the appended content of the target.
     fn plan_append(&self, record: &TargetRecord, target: &AbsPath) -> Step<Option<Vec<Action>>> {
         let before = &record.before;
         let (Some(current), Some(length)) = (observe(self.read(), target)?, before.size) else {
@@ -1174,6 +1196,7 @@ impl Entry<'_> {
         Ok(Some(actions))
     }
 
+    /// Plans the actions that restore the target through its provider.
     fn plan_provider(&self, before: &BeforeRecord) -> Step<Option<Vec<Action>>> {
         let Some(blob) = self.blob_path(before.blob.as_deref()) else {
             return Ok(None);
@@ -1187,6 +1210,7 @@ impl Entry<'_> {
         }
     }
 
+    /// Executes the recovery action.
     fn execute(&self, action: &Action) -> Step<()> {
         let fs = self.fs();
         match action {
@@ -1328,7 +1352,7 @@ impl Entry<'_> {
         sources.sort_unstable();
         sources.dedup();
         for source in sources {
-            let entry = self.journal.entry(source)?;
+            let entry = self.log.entry(source)?;
             let mut items = match manifest::read_items(self.read(), &entry.items()?) {
                 Ok(items) => items,
                 Err(ReadError::Fs(error)) if error.kind != FsErrorKind::NotFound => {
@@ -1355,11 +1379,11 @@ impl Entry<'_> {
     fn part_decision(&self, manifest: &Manifest) -> PartDecision {
         let mut unknown = false;
         for part in &manifest.parts {
-            let dir = self.ctx.journals.current_dir(&part.dir);
-            if &dir == self.journal.root() {
+            let dir = self.ctx.logs.current_dir(&part.dir);
+            if &dir == self.log.root() {
                 continue;
             }
-            match part_state(self.read(), &JournalLayout::new(dir), self.op) {
+            match part_state(self.read(), &TrashLayout::new(dir), self.op) {
                 PartState::Committed => return PartDecision::Forward,
                 PartState::Unknown => unknown = true,
                 PartState::NotCommitted => {}
@@ -1492,11 +1516,16 @@ impl Entry<'_> {
         Ok(true)
     }
 
+    /// Builds the index row of the entry from the digests of the manifests of its parts, with the parts sorted by volume.
+    ///
+    /// # Errors
+    ///
+    /// Returns a fault when the manifest of a part is missing or cannot be loaded.
     fn index_row(&self, manifest: &Manifest) -> Step<IndexRow> {
         let mut parts = Vec::with_capacity(manifest.parts.len());
         for part in &manifest.parts {
-            let current = self.ctx.journals.current_dir(&part.dir);
-            let entry = JournalLayout::new(current).entry(self.op)?;
+            let current = self.ctx.logs.current_dir(&part.dir);
+            let entry = TrashLayout::new(current).entry(self.op)?;
             let Some((_, digest)) = load_manifest(self.read(), &entry)? else {
                 return Err(FsError::new(
                     FsErrorKind::Io,
@@ -1593,12 +1622,12 @@ enum PartState {
     Unknown,
 }
 
-/// Whether the part of operation `op` in `journal` was committed. Entries
+/// Whether the part of operation `op` in `log` was committed. Entries
 /// undone after their commit (the state file says so; files of an explicit
 /// undo written before that word existed name the cause `undo`) were
 /// committed before; entries undone by a rollback were not.
-fn part_state(fs: &dyn Fs, journal: &JournalLayout, op: OpId) -> PartState {
-    let Ok(entry) = journal.entry(op) else {
+fn part_state(fs: &dyn Fs, log: &TrashLayout, op: OpId) -> PartState {
+    let Ok(entry) = log.entry(op) else {
         return PartState::Unknown;
     };
     let Ok(state_path) = entry.state() else {
@@ -1621,15 +1650,15 @@ fn part_state(fs: &dyn Fs, journal: &JournalLayout, op: OpId) -> PartState {
             _ => PartState::Unknown,
         },
         Err(ReadError::Fs(error)) if error.kind == FsErrorKind::NotFound => {
-            let reaped = journal
+            let reaped = log
                 .reaped(op)
                 .is_ok_and(|reaped| exists(fs, reaped.dir()).unwrap_or(false));
-            let tomb = journal
+            let tomb = log
                 .tomb(op)
                 .is_ok_and(|tomb| exists(fs, &tomb).unwrap_or(false));
             if reaped || tomb {
                 PartState::Committed
-            } else if exists(fs, journal.root()).unwrap_or(false) {
+            } else if exists(fs, log.root()).unwrap_or(false) {
                 PartState::NotCommitted
             } else {
                 PartState::Unknown
@@ -1657,6 +1686,7 @@ fn load_manifest(
         .map(|manifest| (manifest, digest)))
 }
 
+/// Returns whether the manifest describes an undo entry.
 fn is_undo_entry(manifest: &Manifest) -> bool {
     UNDO_COMMANDS.contains(&manifest.kind.command.as_str())
 }
@@ -1674,15 +1704,17 @@ fn holds_data(mode: PreserveMode) -> bool {
     )
 }
 
+/// Converts the read error into a fault.
 fn read_fault(error: ReadError) -> Fault {
     match error {
         ReadError::Fs(error) => error.into(),
         ReadError::Format(error) => {
-            FsError::new(FsErrorKind::Io, &format!("journal_format: {error}"), None).into()
+            FsError::new(FsErrorKind::Io, &format!("trash_format: {error}"), None).into()
         }
     }
 }
 
+/// Writes the items of the entry.
 fn write_items(
     fs: &dyn FsWrite,
     scope: &TxScope,
@@ -1706,10 +1738,12 @@ fn index_has_row(fs: &dyn Fs, index: &AbsPath, op: OpId) -> std::result::Result<
         .any(|row| row.op == op))
 }
 
+/// Returns whether the path exists.
 fn exists(fs: &dyn Fs, path: &AbsPath) -> std::result::Result<bool, Fault> {
     Ok(observe(fs, path)?.is_some())
 }
 
+/// Builds the facts that the file metadata describes.
 fn facts_of(meta: &FileMeta) -> Facts {
     Facts {
         kind: Some(meta.kind),
@@ -1720,6 +1754,7 @@ fn facts_of(meta: &FileMeta) -> Facts {
     }
 }
 
+/// Builds the facts that the record of the state before describes.
 fn before_facts(before: &BeforeRecord) -> Facts {
     Facts {
         kind: before.kind,
@@ -1747,6 +1782,7 @@ fn observe(fs: &dyn Fs, path: &AbsPath) -> std::result::Result<Option<Facts>, Fa
     }
 }
 
+/// Observes the facts of the optional path.
 fn observe_optional(
     fs: &dyn Fs,
     path: Option<&AbsPath>,
@@ -1842,6 +1878,7 @@ fn write_in_place(
     Ok(())
 }
 
+/// Removes the entry at the path.
 fn remove_entry(
     fs: &dyn FsWrite,
     scope: &TxScope,
@@ -1856,6 +1893,7 @@ fn remove_entry(
     sync_parent(fs, scope, path)
 }
 
+/// Synchronizes the parent directory of the path.
 fn sync_parent(
     fs: &dyn FsWrite,
     scope: &TxScope,
@@ -1868,2237 +1906,10 @@ fn sync_parent(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const OLD_ID: FileId = FileId {
-        volume: 1,
-        low: 100,
-        high: 0,
-    };
-    const NEW_ID: FileId = FileId {
-        volume: 1,
-        low: 200,
-        high: 0,
-    };
-    const COPY_ID: FileId = FileId {
-        volume: 1,
-        low: 300,
-        high: 0,
-    };
-
-    /// Previous file: 10 bytes, written at t = 1000, identity 100.
-    fn old_file() -> Facts {
-        Facts {
-            kind: Some(FileKind::File),
-            size: Some(10),
-            modified_ns: Some(1_000),
-            file_id: Some(OLD_ID),
-            hash: None,
-        }
-    }
-
-    /// New content written by the interrupted operation.
-    fn new_file() -> Facts {
-        Facts {
-            size: Some(12),
-            modified_ns: Some(2_000),
-            file_id: Some(NEW_ID),
-            ..old_file()
-        }
-    }
-
-    /// Complete copy of the previous file under a new identity.
-    fn copy_of_old() -> Facts {
-        Facts {
-            modified_ns: Some(3_000),
-            file_id: Some(COPY_ID),
-            ..old_file()
-        }
-    }
-
-    fn scene(target: Option<Facts>, blob: Option<Facts>, staged: Option<Facts>) -> TargetScene {
-        TargetScene {
-            existed: true,
-            before: old_file(),
-            target,
-            blob,
-            staged,
-        }
-    }
-
-    #[test]
-    fn untouched_target_is_kept_for_every_strategy() {
-        for mode in [
-            PreserveMode::Moved,
-            PreserveMode::Exchange,
-            PreserveMode::ReplaceBackup,
-            PreserveMode::Hardlink,
-            PreserveMode::Clone,
-            PreserveMode::Copy,
-        ] {
-            let action = decide_content(mode, &scene(Some(old_file()), None, None));
-            assert_eq!(action, ContentAction::Keep, "{mode:?}");
-        }
-    }
-
-    #[test]
-    fn moved_target_is_moved_back_without_displacement() {
-        let action = decide_content(PreserveMode::Moved, &scene(None, Some(old_file()), None));
-        assert_eq!(
-            action,
-            ContentAction::Restore {
-                from: Holder::Blob,
-                displace: false
-            }
-        );
-    }
-
-    #[test]
-    fn exchange_before_move_to_block_restores_from_staged_name() {
-        let action = decide_content(
-            PreserveMode::Exchange,
-            &scene(Some(new_file()), None, Some(old_file())),
-        );
-        assert_eq!(
-            action,
-            ContentAction::Restore {
-                from: Holder::Staged,
-                displace: true
-            }
-        );
-    }
-
-    #[test]
-    fn exchange_staged_new_content_is_not_mistaken_for_old() {
-        let action = decide_content(
-            PreserveMode::Exchange,
-            &scene(Some(old_file()), None, Some(new_file())),
-        );
-        assert_eq!(action, ContentAction::Keep);
-    }
-
-    #[test]
-    fn exchange_after_move_to_block_restores_from_block() {
-        let action = decide_content(
-            PreserveMode::Exchange,
-            &scene(Some(new_file()), Some(old_file()), None),
-        );
-        assert_eq!(
-            action,
-            ContentAction::Restore {
-                from: Holder::Blob,
-                displace: true
-            }
-        );
-    }
-
-    #[test]
-    fn hard_link_block_shares_identity_with_untouched_target() {
-        let action = decide_content(
-            PreserveMode::Hardlink,
-            &scene(Some(old_file()), Some(old_file()), None),
-        );
-        assert_eq!(action, ContentAction::Keep);
-    }
-
-    #[test]
-    fn replace_backup_with_missing_target_name_restores_backup() {
-        let action = decide_content(
-            PreserveMode::ReplaceBackup,
-            &scene(None, Some(old_file()), Some(new_file())),
-        );
-        assert_eq!(
-            action,
-            ContentAction::Restore {
-                from: Holder::Blob,
-                displace: false
-            }
-        );
-    }
-
-    #[test]
-    fn copy_block_restores_after_switch() {
-        for mode in [PreserveMode::Clone, PreserveMode::Copy] {
-            let action = decide_content(mode, &scene(Some(new_file()), Some(copy_of_old()), None));
-            assert_eq!(
-                action,
-                ContentAction::Restore {
-                    from: Holder::Blob,
-                    displace: true
-                }
-            );
-        }
-    }
-
-    #[test]
-    fn in_place_write_is_detected_by_modification_time() {
-        let written_in_place = Facts {
-            modified_ns: Some(2_000),
-            ..old_file()
-        };
-        let action = decide_content(
-            PreserveMode::Copy,
-            &scene(Some(written_in_place), Some(copy_of_old()), None),
-        );
-        assert_eq!(
-            action,
-            ContentAction::Restore {
-                from: Holder::Blob,
-                displace: true
-            }
-        );
-    }
-
-    #[test]
-    fn copy_block_of_wrong_size_is_not_used() {
-        let truncated = Facts {
-            size: Some(4),
-            ..copy_of_old()
-        };
-        let action = decide_content(
-            PreserveMode::Copy,
-            &scene(Some(new_file()), Some(truncated), None),
-        );
-        assert_eq!(action, ContentAction::Lost);
-    }
-
-    #[test]
-    fn changed_target_without_previous_content_is_lost() {
-        let action = decide_content(PreserveMode::Moved, &scene(Some(new_file()), None, None));
-        assert_eq!(action, ContentAction::Lost);
-    }
-
-    #[test]
-    fn target_with_the_recorded_identity_and_another_modification_time_is_not_kept() {
-        let touched = Facts {
-            modified_ns: Some(3_000),
-            ..old_file()
-        };
-        let action = decide_content(
-            PreserveMode::Exchange,
-            &scene(Some(touched), None, Some(new_file())),
-        );
-        assert_eq!(action, ContentAction::Lost);
-        let untouched = decide_content(
-            PreserveMode::Exchange,
-            &scene(Some(old_file()), None, Some(new_file())),
-        );
-        assert_eq!(untouched, ContentAction::Keep);
-    }
-
-    #[test]
-    fn created_target_is_displaced_and_absent_one_kept() {
-        let created = TargetScene {
-            existed: false,
-            target: Some(new_file()),
-            ..TargetScene::default()
-        };
-        assert_eq!(
-            decide_content(PreserveMode::Created, &created),
-            ContentAction::DisplaceCreated
-        );
-        assert_eq!(
-            decide_content(PreserveMode::Copy, &created),
-            ContentAction::DisplaceCreated
-        );
-        let absent = TargetScene::default();
-        assert_eq!(
-            decide_content(PreserveMode::Created, &absent),
-            ContentAction::Keep
-        );
-        assert_eq!(
-            decide_content(PreserveMode::Exchange, &absent),
-            ContentAction::Keep
-        );
-    }
-
-    #[test]
-    fn known_hash_decides_when_identity_is_missing() {
-        let hash = ContentHash([7; 32]);
-        let before = Facts {
-            kind: Some(FileKind::File),
-            size: Some(10),
-            hash: Some(hash),
-            ..Facts::default()
-        };
-        let unknown_target = Facts {
-            kind: Some(FileKind::File),
-            size: Some(10),
-            ..Facts::default()
-        };
-        let mut scene = TargetScene {
-            existed: true,
-            before,
-            target: Some(unknown_target),
-            blob: Some(unknown_target),
-            staged: None,
-        };
-        assert_eq!(
-            decide_content(PreserveMode::Exchange, &scene),
-            ContentAction::NeedHashes
-        );
-        scene.target = Some(Facts {
-            hash: Some(ContentHash([8; 32])),
-            ..unknown_target
-        });
-        scene.blob = Some(Facts {
-            hash: Some(hash),
-            ..unknown_target
-        });
-        assert_eq!(
-            decide_content(PreserveMode::Exchange, &scene),
-            ContentAction::Restore {
-                from: Holder::Blob,
-                displace: true
-            }
-        );
-        scene.target = Some(Facts {
-            hash: Some(hash),
-            ..unknown_target
-        });
-        assert_eq!(
-            decide_content(PreserveMode::Exchange, &scene),
-            ContentAction::Keep
-        );
-    }
-
-    #[test]
-    fn untouched_target_without_identity_is_hashed_before_a_copy_block_is_used() {
-        let hash = ContentHash([7; 32]);
-        let before = Facts {
-            kind: Some(FileKind::File),
-            size: Some(10),
-            hash: Some(hash),
-            ..Facts::default()
-        };
-        let same_size = Facts {
-            kind: Some(FileKind::File),
-            size: Some(10),
-            modified_ns: Some(1_000),
-            file_id: Some(OLD_ID),
-            hash: None,
-        };
-        let mut scene = TargetScene {
-            existed: true,
-            before,
-            target: Some(same_size),
-            blob: Some(Facts {
-                file_id: Some(COPY_ID),
-                ..same_size
-            }),
-            staged: None,
-        };
-        assert_eq!(
-            decide_content(PreserveMode::Copy, &scene),
-            ContentAction::NeedHashes
-        );
-        scene.target = Some(Facts {
-            hash: Some(hash),
-            ..same_size
-        });
-        assert_eq!(
-            decide_content(PreserveMode::Copy, &scene),
-            ContentAction::Keep
-        );
-    }
-
-    #[test]
-    fn directory_identity_ignores_modification_time() {
-        let before = Facts {
-            kind: Some(FileKind::Directory),
-            file_id: Some(OLD_ID),
-            modified_ns: Some(1),
-            ..Facts::default()
-        };
-        let moved = Facts {
-            modified_ns: Some(5),
-            ..before
-        };
-        let scene = TargetScene {
-            existed: true,
-            before,
-            target: None,
-            blob: Some(moved),
-            staged: None,
-        };
-        assert_eq!(
-            decide_content(PreserveMode::Moved, &scene),
-            ContentAction::Restore {
-                from: Holder::Blob,
-                displace: false
-            }
-        );
-    }
-
-    #[test]
-    fn kind_change_is_a_difference() {
-        let link = Facts {
-            kind: Some(FileKind::Symlink),
-            ..old_file()
-        };
-        let action = decide_content(
-            PreserveMode::Moved,
-            &scene(Some(link), Some(old_file()), None),
-        );
-        assert_eq!(
-            action,
-            ContentAction::Restore {
-                from: Holder::Blob,
-                displace: true
-            }
-        );
-    }
-
-    #[test]
-    fn strategies_without_content_are_not_decided_here() {
-        for mode in [
-            PreserveMode::None,
-            PreserveMode::Meta,
-            PreserveMode::Append,
-            PreserveMode::Rename,
-            PreserveMode::Value,
-            PreserveMode::Ref,
-            PreserveMode::External,
-        ] {
-            assert_eq!(
-                decide_content(mode, &scene(Some(new_file()), Some(old_file()), None)),
-                ContentAction::Lost
-            );
-        }
-    }
-
-    #[test]
-    fn equal_hashes_are_the_same_and_different_hashes_are_different() {
-        let recorded = Facts {
-            hash: Some(ContentHash([1; 32])),
-            ..old_file()
-        };
-        let same = Facts {
-            hash: Some(ContentHash([1; 32])),
-            file_id: Some(COPY_ID),
-            ..old_file()
-        };
-        let other = Facts {
-            hash: Some(ContentHash([2; 32])),
-            ..old_file()
-        };
-        for identity in [Identity::Original, Identity::Copy] {
-            assert_eq!(likeness(&recorded, &same, identity), Likeness::Same);
-            assert_eq!(likeness(&recorded, &other, identity), Likeness::Different);
-        }
-    }
-
-    #[test]
-    fn another_kind_is_different_for_both_identities() {
-        let directory = Facts {
-            kind: Some(FileKind::Directory),
-            ..old_file()
-        };
-        for identity in [Identity::Original, Identity::Copy] {
-            assert_eq!(
-                likeness(&old_file(), &directory, identity),
-                Likeness::Different
-            );
-        }
-    }
-
-    #[test]
-    fn target_restored_from_a_copy_is_decided_by_its_hash() {
-        let hash = ContentHash([7; 32]);
-        let before = Facts {
-            hash: Some(hash),
-            ..old_file()
-        };
-        let restored = Facts {
-            file_id: Some(COPY_ID),
-            modified_ns: Some(5),
-            ..old_file()
-        };
-        let scene = TargetScene {
-            existed: true,
-            before,
-            target: Some(restored),
-            ..TargetScene::default()
-        };
-        for mode in [PreserveMode::Copy, PreserveMode::Clone] {
-            assert_eq!(decide_content(mode, &scene), ContentAction::NeedHashes);
-            let same = TargetScene {
-                target: Some(Facts {
-                    hash: Some(hash),
-                    ..restored
-                }),
-                ..scene
-            };
-            assert_eq!(decide_content(mode, &same), ContentAction::Keep);
-            let changed = TargetScene {
-                target: Some(Facts {
-                    hash: Some(ContentHash([8; 32])),
-                    ..restored
-                }),
-                ..scene
-            };
-            assert_eq!(decide_content(mode, &changed), ContentAction::Lost);
-        }
-        assert_eq!(
-            decide_content(PreserveMode::Moved, &scene),
-            ContentAction::Lost
-        );
-    }
-
-    #[test]
-    fn copy_identity_is_decided_by_size_and_then_by_hash() {
-        let sized = Facts {
-            kind: Some(FileKind::File),
-            size: Some(10),
-            ..Facts::default()
-        };
-        let longer = Facts {
-            size: Some(11),
-            ..sized
-        };
-        assert_eq!(likeness(&sized, &sized, Identity::Copy), Likeness::Same);
-        assert_eq!(
-            likeness(&sized, &longer, Identity::Copy),
-            Likeness::Different
-        );
-        let hashed = Facts {
-            kind: Some(FileKind::File),
-            hash: Some(ContentHash([3; 32])),
-            ..Facts::default()
-        };
-        let unhashed = Facts {
-            kind: Some(FileKind::File),
-            size: Some(10),
-            ..Facts::default()
-        };
-        assert_eq!(
-            likeness(&hashed, &unhashed, Identity::Copy),
-            Likeness::Undecided
-        );
-        let nothing = Facts {
-            kind: Some(FileKind::File),
-            ..Facts::default()
-        };
-        assert_eq!(
-            likeness(&nothing, &unhashed, Identity::Copy),
-            Likeness::Different
-        );
-    }
-
-    #[test]
-    fn original_identity_without_file_identity_is_decided_by_size_and_hash() {
-        let sized = Facts {
-            kind: Some(FileKind::File),
-            size: Some(10),
-            ..Facts::default()
-        };
-        let longer = Facts {
-            size: Some(11),
-            ..sized
-        };
-        assert_eq!(
-            likeness(&sized, &longer, Identity::Original),
-            Likeness::Different
-        );
-        assert_eq!(
-            likeness(&sized, &sized, Identity::Original),
-            Likeness::Different
-        );
-        let hashed = Facts {
-            hash: Some(ContentHash([4; 32])),
-            ..sized
-        };
-        assert_eq!(
-            likeness(&hashed, &sized, Identity::Original),
-            Likeness::Undecided
-        );
-    }
-
-    #[test]
-    fn original_identity_with_a_missing_modification_time_is_the_same_file() {
-        let recorded = Facts {
-            modified_ns: None,
-            ..old_file()
-        };
-        assert_eq!(
-            likeness(&recorded, &old_file(), Identity::Original),
-            Likeness::Same
-        );
-        let other_file = Facts {
-            file_id: Some(NEW_ID),
-            ..old_file()
-        };
-        assert_eq!(
-            likeness(&old_file(), &other_file, Identity::Original),
-            Likeness::Different
-        );
-    }
-}
+mod tests;
 
 #[cfg(test)]
-mod pass_tests {
-    use std::collections::HashMap;
-    use std::io::{Seek, Write};
-    use std::sync::{Arc, Mutex, OnceLock};
-    use std::time::Duration;
-
-    use nurt_contracts::config::OverwriteStrategy;
-    use nurt_contracts::env::{BootId, ClockStamp, WallTime};
-    use nurt_contracts::fs::{
-        AbsPath, FileKind, Follow, Fs, FsErrorKind, FsFeatures, FsWrite, MetaChange, ProviderKey,
-        ProviderScheme, ProviderSnapshot, ProviderValue, RenameMode, ScopePurpose,
-    };
-    use nurt_contracts::journal::{
-        EntryState, OpId, OpKind, PreserveMode, TargetAction, TargetIndex, TargetPath, UndoneCause,
-    };
-    use nurt_fs::clock::VirtualClock;
-    use nurt_fs::failpoint::{
-        FailAction, FailPlan, FailPoint, FailRule, NoFailpoints, SeededFailpoints,
-    };
-    use nurt_fs::mem::{MemFault, MemFs, VolumeSpec};
-
-    use super::{ensure_recovered, recover, recover_detailed};
-    use crate::layout::{BlobId, BlobRole, JournalLayout, StateLayout};
-    use crate::manifest::{
-        self, AfterRecord, BeforeRecord, FORMAT_VERSION, IndexPart, IndexRow, Integrity, ItemState,
-        Items, Manifest, PartRef, StateRecord, TargetRecord, TargetRole,
-    };
-    use crate::store::test_support::{
-        MemProvider, TestAdmission, TestJournals, TestLimits, default_retention,
-    };
-    use crate::store::{self, JournalCtx, JournalLocation, Settings};
-
-    const VOLUMES: [&str; 2] = ["/a", "/b"];
-    const OLD: &[u8] = b"previous content";
-    const NEW: &[u8] = b"new content of the operation";
-
-    fn abs(text: &str) -> AbsPath {
-        AbsPath::for_test(text)
-    }
-
-    fn features() -> FsFeatures {
-        FsFeatures {
-            exchange: true,
-            rename_noreplace: true,
-            replace_with_backup: true,
-            hardlink: true,
-            reflink: true,
-            xattr: true,
-            acl: true,
-            alternate_streams: false,
-            durable_metadata: true,
-            case_sensitive: true,
-            decomposes_names: false,
-        }
-    }
-
-    /// Two volumes `/a` and `/b`, each with a journal in `nurt.trash`;
-    /// the account state lives in `/a/state`.
-    struct World {
-        fs: Arc<MemFs>,
-        ctx: JournalCtx,
-        journals: Vec<JournalLayout>,
-        registry: Arc<MemProvider>,
-    }
-
-    impl World {
-        fn new() -> Self {
-            let mut builder = MemFs::builder();
-            for mount in VOLUMES {
-                builder = builder.volume(VolumeSpec::posix(abs(mount)).with_features(features()));
-            }
-            let fs = Arc::new(builder.build().unwrap());
-            let mut locations = HashMap::new();
-            let mut journals = Vec::new();
-            for mount in VOLUMES {
-                let journal = JournalLayout::new(abs(&format!("{mount}/nurt.trash")));
-                for dir in journal.structure().unwrap() {
-                    fs.seed_dir(&dir).unwrap();
-                }
-                let dev = fs.volume(&abs(mount)).unwrap().id.dev;
-                locations.insert(dev, JournalLocation::Active(journal.root().clone()));
-                journals.push(journal);
-            }
-            fs.seed_dir(&abs("/a/state")).unwrap();
-            let registry = Arc::new(MemProvider::new("registry"));
-            let ctx = JournalCtx {
-                fs: fs.clone(),
-                providers: vec![registry.clone()],
-                admission: Arc::new(TestAdmission::default()),
-                limits: Arc::new(TestLimits(Mutex::new(default_retention()))),
-                clock: Arc::new(VirtualClock::new(VirtualClock::DEFAULT_START)),
-                journals: Arc::new(TestJournals(Mutex::new(locations))),
-                state: StateLayout::new(abs("/a/state")),
-                failpoints: Arc::new(NoFailpoints),
-                settings: Settings {
-                    overwrite: OverwriteStrategy::Exchange,
-                    lock_timeout: Duration::from_millis(50),
-                    reference_schemes: Vec::new(),
-                    review_interval: std::time::Duration::ZERO,
-                },
-                space: None,
-                startup: OnceLock::new(),
-                rescue: crate::rescue::Rescue::default(),
-            };
-            Self {
-                fs,
-                ctx,
-                journals,
-                registry,
-            }
-        }
-
-        fn journal(&self) -> &JournalLayout {
-            &self.journals[0]
-        }
-
-        fn scope(op: u64) -> nurt_contracts::fs::TxScope {
-            store::scope(OpId(op), ScopePurpose::Operation)
-        }
-
-        fn read(&self, path: &str) -> Option<Vec<u8>> {
-            manifest::read_bytes(&*self.fs, &abs(path)).ok()
-        }
-
-        fn exists(&self, path: &AbsPath) -> bool {
-            self.fs.metadata(path, Follow::NoFollow).is_ok()
-        }
-
-        fn blob(&self, journal: usize, op: u64, index: u32) -> AbsPath {
-            self.journals[journal]
-                .entry(OpId(op))
-                .unwrap()
-                .blob(BlobId::new(TargetIndex(index), BlobRole::Previous))
-                .unwrap()
-        }
-
-        fn staged(path: &str, op: u64, index: u32) -> AbsPath {
-            let target = abs(path);
-            target
-                .parent()
-                .unwrap()
-                .join_name(&crate::layout::staged_name(OpId(op), TargetIndex(index)))
-                .unwrap()
-        }
-
-        /// State before the change of the file at `path`, kept by `store` in
-        /// the block of target `index`.
-        fn before(&self, path: &str, store: PreserveMode, index: u32) -> BeforeRecord {
-            let meta = self.fs.metadata(&abs(path), Follow::NoFollow).unwrap();
-            let id = BlobId::new(TargetIndex(index), BlobRole::Previous);
-            BeforeRecord {
-                exists: true,
-                kind: Some(meta.kind),
-                size: Some(meta.size),
-                mode: Some(meta.mode),
-                uid: meta.uid,
-                gid: meta.gid,
-                modified_ns: Some(meta.modified_ns),
-                hash: None,
-                links: Some(meta.links),
-                file_id: Some(meta.file_id),
-                store,
-                blob: Some(id.content_name()),
-                meta: Some(id.meta_name()),
-                inline: None,
-            }
-        }
-
-        fn part(&self, journal: usize) -> PartRef {
-            PartRef {
-                vol: self.fs.volume(&abs(VOLUMES[journal])).unwrap().id,
-                dir: self.journals[journal].root().clone(),
-            }
-        }
-
-        /// Writes the manifest, state and optional marker of an entry and
-        /// returns the manifest digest.
-        fn write_entry(
-            &self,
-            journal: usize,
-            mut entry: Manifest,
-            state: StateRecord,
-            marker: bool,
-        ) -> nurt_contracts::fs::ContentHash {
-            let layout = &self.journals[journal];
-            let digest = entry.seal().unwrap();
-            let dir = layout.entry(entry.op).unwrap();
-            self.fs
-                .seed_file(&dir.manifest().unwrap(), &entry.encode().unwrap())
-                .unwrap();
-            self.fs
-                .seed_file(&dir.state().unwrap(), &state.encode())
-                .unwrap();
-            self.fs.seed_dir(&dir.blobs().unwrap()).ok();
-            if marker {
-                self.fs
-                    .seed_file(&layout.pending(entry.op).unwrap(), b"")
-                    .unwrap();
-            }
-            digest
-        }
-
-        fn state(&self, journal: usize, op: u64) -> StateRecord {
-            let path = self.journals[journal]
-                .entry(OpId(op))
-                .unwrap()
-                .state()
-                .unwrap();
-            manifest::read_state(&*self.fs, &path).unwrap()
-        }
-
-        fn marked(&self, journal: usize, op: u64) -> bool {
-            self.exists(&self.journals[journal].pending(OpId(op)).unwrap())
-        }
-
-        fn displaced(&self, op: u64, index: u32) -> Option<Vec<u8>> {
-            let path = self
-                .journal()
-                .entry(OpId(op))
-                .unwrap()
-                .displaced(TargetIndex(index))
-                .unwrap();
-            manifest::read_bytes(&*self.fs, &path).ok()
-        }
-    }
-
-    fn entry_of(op: u64, targets: Vec<TargetRecord>, parts: Vec<PartRef>) -> Manifest {
-        let wall = WallTime(1_700_000_000_000_000_000);
-        Manifest {
-            v: FORMAT_VERSION,
-            op: OpId(op),
-            uuid: uuid::Uuid::from_u128(u128::from(op)),
-            time: wall,
-            time_basis: ClockStamp {
-                wall,
-                boot: BootId("boot".to_owned()),
-                since_boot_with_suspend: Duration::from_secs(60),
-                since_boot_active: Duration::from_secs(60),
-            },
-            kind: OpKind::command("write"),
-            session: None,
-            account: None,
-            ast_hash: manifest::hash_bytes(b"program"),
-            ast: serde_json::json!({}),
-            corrections: Vec::new(),
-            bulk: false,
-            counts_as_step: true,
-            targets,
-            parts,
-            bytes_held: 0,
-            irreversible: Vec::new(),
-            notable: Vec::new(),
-            exempt: Vec::new(),
-            expires: None,
-            undo_of: Vec::new(),
-            redo_of: None,
-            scope: None,
-            items: Vec::new(),
-            integrity: Integrity::default(),
-        }
-    }
-
-    /// State before the change of an entry that did not exist, with the
-    /// planned preserve mode `store` and no preserved data.
-    fn absent(store: PreserveMode) -> BeforeRecord {
-        BeforeRecord {
-            exists: false,
-            kind: None,
-            size: None,
-            mode: None,
-            uid: None,
-            gid: None,
-            modified_ns: None,
-            hash: None,
-            links: None,
-            file_id: None,
-            store,
-            blob: None,
-            meta: None,
-            inline: None,
-        }
-    }
-
-    fn target(index: u32, path: &str, action: TargetAction, before: BeforeRecord) -> TargetRecord {
-        TargetRecord {
-            index: TargetIndex(index),
-            path: TargetPath::Fs(abs(path)),
-            action,
-            role: TargetRole::Whole,
-            before,
-            replaced: None,
-            after: None,
-            in_place: false,
-            bytes_held: 0,
-            irreversible: None,
-            notable: Vec::new(),
-        }
-    }
-
-    fn prepared() -> StateRecord {
-        StateRecord::new(EntryState::Prepared)
-    }
-
-    /// Prepared single-target entry 1 overwriting `/a/f`, kept by `store`.
-    fn overwrite_entry(world: &World, store: PreserveMode) {
-        world.fs.seed_file(&abs("/a/f"), OLD).unwrap();
-        let before = world.before("/a/f", store, 0);
-        let parts = vec![world.part(0)];
-        let entry = entry_of(
-            1,
-            vec![target(0, "/a/f", TargetAction::Modify, before)],
-            parts,
-        );
-        world.write_entry(0, entry, prepared(), true);
-        world
-            .fs
-            .seed_file(&World::staged("/a/f", 1, 0), NEW)
-            .unwrap();
-    }
-
-    fn assert_rolled_back(world: &World) {
-        assert_eq!(world.read("/a/f").as_deref(), Some(OLD));
-        assert_eq!(world.state(0, 1), StateRecord::undone(UndoneCause::Crash));
-        assert!(!world.marked(0, 1));
-        assert!(!world.exists(&World::staged("/a/f", 1, 0)));
-    }
-
-    #[test]
-    fn unfinished_entry_directory_is_removed_and_targets_untouched() {
-        let world = World::new();
-        world.fs.seed_file(&abs("/a/f"), OLD).unwrap();
-        let unfinished = world.journal().entry_tmp(OpId(1)).unwrap();
-        world
-            .fs
-            .seed_file(&unfinished.manifest().unwrap(), b"{}")
-            .unwrap();
-        world
-            .fs
-            .seed_file(&world.journal().pending(OpId(1)).unwrap(), b"")
-            .unwrap();
-        let report = recover(&world.ctx).unwrap();
-        assert_eq!(report.rolled_back, vec![OpId(1)]);
-        assert!(!world.exists(unfinished.dir()));
-        assert!(!world.marked(0, 1));
-        assert_eq!(world.read("/a/f").as_deref(), Some(OLD));
-    }
-
-    #[test]
-    fn prepared_entry_without_preserved_content_becomes_undone_by_crash() {
-        let world = World::new();
-        overwrite_entry(&world, PreserveMode::Exchange);
-        let report = recover(&world.ctx).unwrap();
-        assert_eq!(report.rolled_back, vec![OpId(1)]);
-        assert_rolled_back(&world);
-    }
-
-    #[test]
-    fn moved_file_and_tree_are_moved_back_by_rename() {
-        let world = World::new();
-        world.fs.seed_file(&abs("/a/f"), OLD).unwrap();
-        for n in 0..10_000 {
-            world
-                .fs
-                .seed_file(&abs(&format!("/a/tree/d{}/f{n}", n % 100)), b"x")
-                .unwrap();
-        }
-        let targets = vec![
-            target(
-                0,
-                "/a/f",
-                TargetAction::Delete,
-                world.before("/a/f", PreserveMode::Moved, 0),
-            ),
-            target(
-                1,
-                "/a/tree",
-                TargetAction::Delete,
-                world.before("/a/tree", PreserveMode::Moved, 1),
-            ),
-        ];
-        world.write_entry(
-            0,
-            entry_of(1, targets, vec![world.part(0)]),
-            prepared(),
-            true,
-        );
-        let scope = World::scope(1);
-        world
-            .fs
-            .rename(
-                &scope,
-                &abs("/a/f"),
-                &world.blob(0, 1, 0),
-                RenameMode::NoReplace,
-            )
-            .unwrap();
-        world
-            .fs
-            .rename(
-                &scope,
-                &abs("/a/tree"),
-                &world.blob(0, 1, 1),
-                RenameMode::NoReplace,
-            )
-            .unwrap();
-        world.fs.reset_counters();
-        recover(&world.ctx).unwrap();
-        assert_rolled_back(&world);
-        assert!(world.exists(&abs("/a/tree/d7/f9907")));
-        let counters = world.fs.counters();
-        assert_eq!(counters.bytes_copied, 0);
-        assert!(counters.renames <= 6, "{counters:?}");
-    }
-
-    /// Prepared entry 1 that removed the file `/a/d/f` and then the directory
-    /// `/a/d`, both moved into the entry.
-    fn removed_file_and_directory(world: &World) {
-        world.fs.seed_file(&abs("/a/d/f"), OLD).unwrap();
-        let targets = vec![
-            target(
-                0,
-                "/a/d/f",
-                TargetAction::Delete,
-                world.before("/a/d/f", PreserveMode::Moved, 0),
-            ),
-            target(
-                1,
-                "/a/d",
-                TargetAction::Delete,
-                world.before("/a/d", PreserveMode::Moved, 1),
-            ),
-        ];
-        world.write_entry(
-            0,
-            entry_of(1, targets, vec![world.part(0)]),
-            prepared(),
-            true,
-        );
-        let scope = World::scope(1);
-        for (path, index) in [("/a/d/f", 0), ("/a/d", 1)] {
-            world
-                .fs
-                .rename(
-                    &scope,
-                    &abs(path),
-                    &world.blob(0, 1, index),
-                    RenameMode::NoReplace,
-                )
-                .unwrap();
-        }
-    }
-
-    #[test]
-    fn a_file_is_moved_back_into_the_directory_that_the_same_rollback_restores() {
-        let world = World::new();
-        removed_file_and_directory(&world);
-        let report = recover(&world.ctx).unwrap();
-        assert_eq!(report.rolled_back, vec![OpId(1)]);
-        assert_eq!(world.read("/a/d/f").as_deref(), Some(OLD));
-        assert_eq!(world.state(0, 1), StateRecord::undone(UndoneCause::Crash));
-        assert!(!world.marked(0, 1));
-    }
-
-    #[test]
-    fn a_rollback_into_a_directory_that_is_gone_ends_as_corrupt_with_the_content_kept() {
-        let world = World::new();
-        world.fs.seed_file(&abs("/a/d/f"), OLD).unwrap();
-        let before = world.before("/a/d/f", PreserveMode::Moved, 0);
-        world.write_entry(
-            0,
-            entry_of(
-                1,
-                vec![target(0, "/a/d/f", TargetAction::Delete, before)],
-                vec![world.part(0)],
-            ),
-            prepared(),
-            true,
-        );
-        let scope = World::scope(1);
-        world
-            .fs
-            .rename(
-                &scope,
-                &abs("/a/d/f"),
-                &world.blob(0, 1, 0),
-                RenameMode::NoReplace,
-            )
-            .unwrap();
-        world.fs.remove_tree(&scope, &abs("/a/d"), 1).unwrap();
-
-        let report = recover(&world.ctx).unwrap();
-        assert_eq!(report.corrupt, vec![OpId(1)]);
-        assert_eq!(world.state(0, 1).state, EntryState::Corrupt);
-        assert!(!world.marked(0, 1));
-        assert!(!world.exists(&abs("/a/d")));
-        assert_eq!(
-            manifest::read_bytes(&*world.fs, &world.blob(0, 1, 0))
-                .ok()
-                .as_deref(),
-            Some(OLD)
-        );
-        let again = recover(&world.ctx).unwrap();
-        assert!(again.corrupt.is_empty() && again.rolled_back.is_empty());
-    }
-
-    #[test]
-    fn a_started_rollback_into_a_directory_that_is_gone_ends_as_corrupt() {
-        let world = World::new();
-        world.fs.seed_file(&abs("/a/d/f"), OLD).unwrap();
-        let before = world.before("/a/d/f", PreserveMode::Moved, 0);
-        world.write_entry(
-            0,
-            entry_of(
-                1,
-                vec![target(0, "/a/d/f", TargetAction::Delete, before)],
-                vec![world.part(0)],
-            ),
-            StateRecord::rolling_back(UndoneCause::Crash),
-            true,
-        );
-        let scope = World::scope(1);
-        world
-            .fs
-            .rename(
-                &scope,
-                &abs("/a/d/f"),
-                &world.blob(0, 1, 0),
-                RenameMode::NoReplace,
-            )
-            .unwrap();
-        world.fs.remove_tree(&scope, &abs("/a/d"), 1).unwrap();
-
-        let report = recover(&world.ctx).unwrap();
-        assert_eq!(report.corrupt, vec![OpId(1)]);
-        assert!(report.completed_rollbacks.is_empty());
-        assert!(!world.marked(0, 1));
-    }
-
-    #[test]
-    fn exchange_interrupted_before_move_to_block_restores_from_staged_name() {
-        let world = World::new();
-        overwrite_entry(&world, PreserveMode::Exchange);
-        world
-            .fs
-            .exchange(&World::scope(1), &abs("/a/f"), &World::staged("/a/f", 1, 0))
-            .unwrap();
-        recover(&world.ctx).unwrap();
-        assert_rolled_back(&world);
-        assert_eq!(world.displaced(1, 0).as_deref(), Some(NEW));
-    }
-
-    #[test]
-    fn repeated_target_is_restored_by_the_first_one() {
-        let world = World::new();
-        world.fs.seed_file(&abs("/a/f"), OLD).unwrap();
-        let first = world.before("/a/f", PreserveMode::Exchange, 0);
-        let second = world.before("/a/f", PreserveMode::Exchange, 1);
-        let entry = entry_of(
-            1,
-            vec![
-                target(0, "/a/f", TargetAction::Modify, first),
-                target(1, "/a/f", TargetAction::Modify, second),
-            ],
-            vec![world.part(0)],
-        );
-        world.write_entry(0, entry, prepared(), true);
-        let scope = World::scope(1);
-        let staged = World::staged("/a/f", 1, 0);
-        world.fs.seed_file(&staged, NEW).unwrap();
-        world.fs.exchange(&scope, &abs("/a/f"), &staged).unwrap();
-        world
-            .fs
-            .rename(&scope, &staged, &world.blob(0, 1, 0), RenameMode::NoReplace)
-            .unwrap();
-        recover(&world.ctx).unwrap();
-        assert_rolled_back(&world);
-    }
-
-    #[test]
-    fn exchange_after_move_to_block_restores_from_block() {
-        let world = World::new();
-        overwrite_entry(&world, PreserveMode::Exchange);
-        let scope = World::scope(1);
-        let staged = World::staged("/a/f", 1, 0);
-        world.fs.exchange(&scope, &abs("/a/f"), &staged).unwrap();
-        world
-            .fs
-            .rename(&scope, &staged, &world.blob(0, 1, 0), RenameMode::NoReplace)
-            .unwrap();
-        recover(&world.ctx).unwrap();
-        assert_rolled_back(&world);
-        assert_eq!(world.displaced(1, 0).as_deref(), Some(NEW));
-    }
-
-    #[test]
-    fn hard_link_fallback_is_restored_after_switch() {
-        let world = World::new();
-        overwrite_entry(&world, PreserveMode::Hardlink);
-        let scope = World::scope(1);
-        world
-            .fs
-            .hard_link(&scope, &abs("/a/f"), &world.blob(0, 1, 0))
-            .unwrap();
-        world
-            .fs
-            .rename(
-                &scope,
-                &World::staged("/a/f", 1, 0),
-                &abs("/a/f"),
-                RenameMode::Replace,
-            )
-            .unwrap();
-        recover(&world.ctx).unwrap();
-        assert_rolled_back(&world);
-    }
-
-    #[test]
-    fn backup_name_is_restored_after_complete_and_partial_replacement() {
-        let world = World::new();
-        overwrite_entry(&world, PreserveMode::ReplaceBackup);
-        world
-            .fs
-            .replace_with_backup(
-                &World::scope(1),
-                &abs("/a/f"),
-                &World::staged("/a/f", 1, 0),
-                &world.blob(0, 1, 0),
-            )
-            .unwrap();
-        recover(&world.ctx).unwrap();
-        assert_rolled_back(&world);
-
-        let partial = World::new();
-        overwrite_entry(&partial, PreserveMode::ReplaceBackup);
-        partial
-            .fs
-            .rename(
-                &World::scope(1),
-                &abs("/a/f"),
-                &partial.blob(0, 1, 0),
-                RenameMode::NoReplace,
-            )
-            .unwrap();
-        recover(&partial.ctx).unwrap();
-        assert_rolled_back(&partial);
-    }
-
-    #[test]
-    fn copy_block_is_restored_after_switch_and_new_content_kept_in_entry() {
-        let world = World::new();
-        overwrite_entry(&world, PreserveMode::Copy);
-        let scope = World::scope(1);
-        world
-            .fs
-            .copy_file(&scope, &abs("/a/f"), &world.blob(0, 1, 0))
-            .unwrap();
-        world
-            .fs
-            .rename(
-                &scope,
-                &World::staged("/a/f", 1, 0),
-                &abs("/a/f"),
-                RenameMode::Replace,
-            )
-            .unwrap();
-        recover(&world.ctx).unwrap();
-        assert_rolled_back(&world);
-        assert_eq!(world.displaced(1, 0).as_deref(), Some(NEW));
-    }
-
-    #[test]
-    fn target_equal_to_recorded_hash_is_kept() {
-        let world = World::new();
-        world.fs.seed_file(&abs("/a/f"), OLD).unwrap();
-        let mut before = world.before("/a/f", PreserveMode::Copy, 0);
-        before.file_id = None;
-        before.modified_ns = None;
-        before.hash = Some(manifest::hash_bytes(OLD));
-        world.write_entry(
-            0,
-            entry_of(
-                1,
-                vec![target(0, "/a/f", TargetAction::Modify, before)],
-                vec![world.part(0)],
-            ),
-            prepared(),
-            true,
-        );
-        world
-            .fs
-            .copy_file(&World::scope(1), &abs("/a/f"), &world.blob(0, 1, 0))
-            .unwrap();
-        recover(&world.ctx).unwrap();
-        assert_eq!(world.read("/a/f").as_deref(), Some(OLD));
-        assert_eq!(world.displaced(1, 0), None);
-        assert!(world.exists(&world.blob(0, 1, 0)));
-    }
-
-    #[test]
-    fn staged_files_are_removed() {
-        let world = World::new();
-        overwrite_entry(&world, PreserveMode::Copy);
-        assert!(world.exists(&World::staged("/a/f", 1, 0)));
-        recover(&world.ctx).unwrap();
-        assert_rolled_back(&world);
-    }
-
-    #[test]
-    fn started_rollback_is_completed_after_each_restored_target() {
-        for restored in 0..=2_u32 {
-            let world = World::new();
-            world.fs.seed_file(&abs("/a/f0"), b"zero").unwrap();
-            world.fs.seed_file(&abs("/a/f1"), b"one").unwrap();
-            let targets = (0..2)
-                .map(|n| {
-                    let path = format!("/a/f{n}");
-                    target(
-                        n,
-                        &path,
-                        TargetAction::Delete,
-                        world.before(&path, PreserveMode::Moved, n),
-                    )
-                })
-                .collect();
-            world.write_entry(
-                0,
-                entry_of(1, targets, vec![world.part(0)]),
-                StateRecord::rolling_back(UndoneCause::RolledBack),
-                true,
-            );
-            let scope = World::scope(1);
-            for n in 0..2 {
-                let path = abs(&format!("/a/f{n}"));
-                world
-                    .fs
-                    .rename(&scope, &path, &world.blob(0, 1, n), RenameMode::NoReplace)
-                    .unwrap();
-            }
-            for n in (2 - restored)..2 {
-                let path = abs(&format!("/a/f{n}"));
-                world
-                    .fs
-                    .rename(&scope, &world.blob(0, 1, n), &path, RenameMode::NoReplace)
-                    .unwrap();
-            }
-            let report = recover(&world.ctx).unwrap();
-            assert_eq!(report.completed_rollbacks, vec![OpId(1)], "{restored}");
-            assert_eq!(world.read("/a/f0").as_deref(), Some(&b"zero"[..]));
-            assert_eq!(world.read("/a/f1").as_deref(), Some(&b"one"[..]));
-            assert_eq!(
-                world.state(0, 1),
-                StateRecord::undone(UndoneCause::RolledBack)
-            );
-        }
-    }
-
-    /// Committed entry 1 deleting `/a/f0` and `/a/f1` by moving them into the
-    /// entry, with a marker.
-    fn committed_deletion(world: &World) -> nurt_contracts::fs::ContentHash {
-        world.fs.seed_file(&abs("/a/f0"), b"zero").unwrap();
-        world.fs.seed_file(&abs("/a/f1"), b"one").unwrap();
-        let targets = (0..2)
-            .map(|n| {
-                let path = format!("/a/f{n}");
-                let mut record = target(
-                    n,
-                    &path,
-                    TargetAction::Delete,
-                    world.before(&path, PreserveMode::Moved, n),
-                );
-                record.after = Some(AfterRecord::default());
-                record
-            })
-            .collect();
-        let digest = world.write_entry(
-            0,
-            entry_of(1, targets, vec![world.part(0)]),
-            StateRecord::new(EntryState::Committed),
-            true,
-        );
-        let scope = World::scope(1);
-        for n in 0..2 {
-            let path = abs(&format!("/a/f{n}"));
-            world
-                .fs
-                .rename(&scope, &path, &world.blob(0, 1, n), RenameMode::NoReplace)
-                .unwrap();
-        }
-        digest
-    }
-
-    #[test]
-    fn released_items_are_reconciled_after_interrupted_release() {
-        let world = World::new();
-        committed_deletion(&world);
-        let entry = world.journal().entry(OpId(1)).unwrap();
-        let items = Items {
-            items: vec![ItemState {
-                index: TargetIndex(0),
-                released: true,
-                undone_by: None,
-            }],
-        };
-        world
-            .fs
-            .seed_file(&entry.items().unwrap(), &items.encode().unwrap())
-            .unwrap();
-        world
-            .fs
-            .remove_file(&World::scope(1), &world.blob(0, 1, 1))
-            .unwrap();
-        let outcome = recover_detailed(&world.ctx).unwrap();
-        assert!(!world.exists(&world.blob(0, 1, 0)));
-        let items = manifest::read_items(&*world.fs, &entry.items().unwrap()).unwrap();
-        assert!(items.items.iter().all(|item| item.released));
-        assert_eq!(items.items.len(), 2);
-        assert_eq!(world.state(0, 1).state, EntryState::Partial);
-        assert_eq!(outcome.index_appended, vec![OpId(1)]);
-        assert!(!world.marked(0, 1));
-    }
-
-    #[test]
-    fn damaged_item_state_is_left_for_salvage() {
-        let world = World::new();
-        committed_deletion(&world);
-        let entry = world.journal().entry(OpId(1)).unwrap();
-        world
-            .fs
-            .seed_file(&entry.items().unwrap(), b"{\"items\":[]}\ncrc32 00000000\n")
-            .unwrap();
-        let outcome = recover_detailed(&world.ctx).unwrap();
-        assert_eq!(outcome.items_damaged, vec![OpId(1)]);
-        assert!(world.exists(&world.blob(0, 1, 0)));
-        assert!(world.exists(&world.blob(0, 1, 1)));
-        assert_eq!(world.state(0, 1).state, EntryState::Committed);
-    }
-
-    /// Entry 1 moving `/a/f` and `/b/g` into the journals of their volumes.
-    fn two_volume_entry(world: &World, states: [StateRecord; 2]) {
-        world.fs.seed_file(&abs("/a/f"), OLD).unwrap();
-        world.fs.seed_file(&abs("/b/g"), OLD).unwrap();
-        let parts = vec![world.part(0), world.part(1)];
-        for (journal, path) in ["/a/f", "/b/g"].into_iter().enumerate() {
-            let mut record = target(
-                0,
-                path,
-                TargetAction::Delete,
-                world.before(path, PreserveMode::Moved, 0),
-            );
-            record.after = Some(AfterRecord::default());
-            world.write_entry(
-                journal,
-                entry_of(1, vec![record], parts.clone()),
-                states[journal],
-                true,
-            );
-            world
-                .fs
-                .rename(
-                    &World::scope(1),
-                    &abs(path),
-                    &world.blob(journal, 1, 0),
-                    RenameMode::NoReplace,
-                )
-                .unwrap();
-        }
-    }
-
-    #[test]
-    fn multi_volume_entry_is_completed_when_any_part_is_committed() {
-        let world = World::new();
-        two_volume_entry(
-            &world,
-            [prepared(), StateRecord::new(EntryState::Committed)],
-        );
-        let outcome = recover_detailed(&world.ctx).unwrap();
-        assert_eq!(world.state(0, 1).state, EntryState::Committed);
-        assert_eq!(world.state(1, 1).state, EntryState::Committed);
-        assert_eq!(outcome.rolled_forward, vec![OpId(1)]);
-        let rows = manifest::read_index(&*world.fs, &world.ctx.state.index().unwrap()).unwrap();
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].parts.len(), 2);
-        assert!(!world.exists(&abs("/a/f")));
-        assert!(!world.exists(&abs("/b/g")));
-    }
-
-    #[test]
-    fn multi_volume_entry_is_rolled_back_when_no_part_is_committed() {
-        let world = World::new();
-        two_volume_entry(&world, [prepared(), prepared()]);
-        recover(&world.ctx).unwrap();
-        assert_eq!(world.read("/a/f").as_deref(), Some(OLD));
-        assert_eq!(world.read("/b/g").as_deref(), Some(OLD));
-        assert_eq!(world.state(0, 1), StateRecord::undone(UndoneCause::Crash));
-        assert_eq!(world.state(1, 1), StateRecord::undone(UndoneCause::Crash));
-    }
-
-    #[test]
-    fn interrupted_undo_entry_is_rolled_back_and_source_marks_cleared() {
-        let world = World::new();
-        committed_deletion(&world);
-        let source = world.journal().entry(OpId(1)).unwrap();
-        world
-            .fs
-            .remove_file(&World::scope(1), &world.journal().pending(OpId(1)).unwrap())
-            .unwrap();
-        let marks = Items {
-            items: vec![ItemState {
-                index: TargetIndex(0),
-                released: false,
-                undone_by: Some(OpId(2)),
-            }],
-        };
-        world
-            .fs
-            .seed_file(&source.items().unwrap(), &marks.encode().unwrap())
-            .unwrap();
-        world
-            .fs
-            .seed_file(&abs("/a/f0"), b"restored by undo")
-            .unwrap();
-        let mut undo = entry_of(2, Vec::new(), vec![world.part(0)]);
-        undo.kind = OpKind::undo();
-        undo.undo_of = vec![OpId(1)];
-        let created = absent(PreserveMode::Created);
-        undo.targets = vec![target(0, "/a/f0", TargetAction::Create, created)];
-        world.write_entry(0, undo, prepared(), true);
-        let report = recover(&world.ctx).unwrap();
-        assert_eq!(report.rolled_back, vec![OpId(2)]);
-        assert!(!world.exists(&abs("/a/f0")));
-        assert_eq!(world.state(0, 1).state, EntryState::Committed);
-        let marks = manifest::read_items(&*world.fs, &source.items().unwrap()).unwrap();
-        assert_eq!(marks.items[0].undone_by, None);
-        assert_eq!(
-            world.displaced(2, 0).as_deref(),
-            Some(&b"restored by undo"[..])
-        );
-    }
-
-    #[test]
-    fn missing_index_row_is_appended_once_and_the_fork_is_reported() {
-        let world = World::new();
-        let index = world.ctx.state.index().unwrap();
-        let first = committed_deletion(&world);
-        let part = world.part(0);
-        let row = |op: u64, digest| IndexRow {
-            op: OpId(op),
-            time: WallTime(1),
-            kind: OpKind::command("write"),
-            session: None,
-            bulk: false,
-            counts_as_step: true,
-            parts: vec![IndexPart {
-                vol: part.vol.clone(),
-                dir: part.dir.clone(),
-                manifest_sha256: digest,
-            }],
-        };
-        let maintenance = store::scope(OpId(1), ScopePurpose::Maintenance);
-        manifest::append_index_row(&*world.fs, &maintenance, &index, &row(1, first)).unwrap();
-        let mut unindexed = entry_of(2, Vec::new(), vec![part.clone()]);
-        unindexed.integrity.chain = Some(first);
-        let unindexed_digest =
-            world.write_entry(0, unindexed, StateRecord::new(EntryState::Committed), true);
-        let mut later = entry_of(3, Vec::new(), vec![part.clone()]);
-        later.integrity.chain = Some(first);
-        let later_digest =
-            world.write_entry(0, later, StateRecord::new(EntryState::Committed), false);
-        manifest::append_index_row(&*world.fs, &maintenance, &index, &row(3, later_digest))
-            .unwrap();
-
-        let outcome = recover_detailed(&world.ctx).unwrap();
-        assert_eq!(outcome.index_appended, vec![OpId(2)]);
-        world
-            .fs
-            .seed_file(&world.journal().pending(OpId(2)).unwrap(), b"")
-            .unwrap();
-        let again = recover_detailed(&world.ctx).unwrap();
-        assert!(again.index_appended.is_empty());
-        let rows = manifest::read_index(&*world.fs, &index).unwrap();
-        assert_eq!(
-            rows.iter().map(|row| row.op.0).collect::<Vec<_>>(),
-            vec![1, 3, 2]
-        );
-        assert_eq!(rows[2].digest(), Some(unindexed_digest));
-    }
-
-    #[test]
-    fn part_state_tells_a_rollback_after_the_commit_from_one_before_it() {
-        use super::{PartState, part_state};
-
-        let world = World::new();
-        let part = world.part(0);
-        let cases = [
-            (
-                1,
-                StateRecord::undone(UndoneCause::ValidateFailed),
-                PartState::NotCommitted,
-            ),
-            (
-                2,
-                StateRecord::undone_after_commit(UndoneCause::ValidateFailed),
-                PartState::Committed,
-            ),
-            (
-                3,
-                StateRecord::undone(UndoneCause::RolledBack),
-                PartState::NotCommitted,
-            ),
-            (
-                4,
-                StateRecord::undone_after_commit(UndoneCause::RolledBack),
-                PartState::Committed,
-            ),
-            (
-                5,
-                StateRecord::undone(UndoneCause::VerifyFailed),
-                PartState::NotCommitted,
-            ),
-            (
-                6,
-                StateRecord::undone(UndoneCause::Undo),
-                PartState::Committed,
-            ),
-        ];
-        for (op, state, expected) in cases {
-            let entry = entry_of(op, Vec::new(), vec![part.clone()]);
-            world.write_entry(0, entry, state, false);
-            assert_eq!(
-                part_state(&*world.fs, world.journal(), OpId(op)),
-                expected,
-                "{state:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn index_row_of_an_entry_of_another_account_is_left_to_that_account() {
-        let world = World::new();
-        let index = world.ctx.state.index().unwrap();
-        let part = world.part(0);
-        let mut foreign = entry_of(1, Vec::new(), vec![part.clone()]);
-        foreign.account = Some(nurt_testkit::paths::abs("/home/other/.local/state/nurt"));
-        world.write_entry(0, foreign, StateRecord::new(EntryState::Committed), true);
-        let mut own = entry_of(2, Vec::new(), vec![part]);
-        own.account = Some(world.ctx.state.account_id());
-        world.write_entry(0, own, StateRecord::new(EntryState::Committed), true);
-
-        let outcome = recover_detailed(&world.ctx).unwrap();
-        assert_eq!(outcome.index_appended, vec![OpId(2)]);
-        assert_eq!(outcome.unresolved, vec![OpId(1)]);
-        assert!(world.marked(0, 1));
-        assert!(!world.marked(0, 2));
-        let rows = manifest::read_index(&*world.fs, &index).unwrap();
-        assert_eq!(rows.iter().map(|row| row.op.0).collect::<Vec<_>>(), [2]);
-    }
-
-    fn tamper_manifest(world: &World, op: u64) {
-        let path = world.journal().entry(OpId(op)).unwrap().manifest().unwrap();
-        let mut bytes = manifest::read_bytes(&*world.fs, &path).unwrap();
-        let text = String::from_utf8(bytes.clone())
-            .unwrap()
-            .replace("/a/f", "/a/x");
-        bytes = text.into_bytes();
-        let mut handle = world.fs.open_in_place(&World::scope(op), &path).unwrap();
-        handle.set_length(0).unwrap();
-        handle.write_all(&bytes).unwrap();
-    }
-
-    #[test]
-    fn committed_entry_with_mismatching_digest_becomes_corrupt_with_data_kept() {
-        let world = World::new();
-        committed_deletion(&world);
-        tamper_manifest(&world, 1);
-        let report = recover(&world.ctx).unwrap();
-        assert_eq!(report.corrupt, vec![OpId(1)]);
-        assert_eq!(world.state(0, 1).state, EntryState::Corrupt);
-        assert!(world.exists(&world.blob(0, 1, 0)));
-        assert!(world.exists(&world.blob(0, 1, 1)));
-    }
-
-    #[test]
-    fn prepared_entry_with_mismatching_digest_is_kept_as_found() {
-        let world = World::new();
-        overwrite_entry(&world, PreserveMode::Exchange);
-        let scope = World::scope(1);
-        let staged = World::staged("/a/f", 1, 0);
-        world.fs.exchange(&scope, &abs("/a/f"), &staged).unwrap();
-        world
-            .fs
-            .rename(&scope, &staged, &world.blob(0, 1, 0), RenameMode::NoReplace)
-            .unwrap();
-        tamper_manifest(&world, 1);
-        let report = recover(&world.ctx).unwrap();
-        assert_eq!(report.corrupt, vec![OpId(1)]);
-        assert_eq!(world.read("/a/f").as_deref(), Some(NEW));
-        assert_eq!(
-            manifest::read_bytes(&*world.fs, &world.blob(0, 1, 0)).unwrap(),
-            OLD
-        );
-    }
-
-    #[test]
-    fn garbage_state_marks_entry_corrupt() {
-        let world = World::new();
-        overwrite_entry(&world, PreserveMode::Exchange);
-        let state = world.journal().entry(OpId(1)).unwrap().state().unwrap();
-        let mut handle = world.fs.open_in_place(&World::scope(1), &state).unwrap();
-        handle.set_length(0).unwrap();
-        handle.write_all(b"\xffwhat").unwrap();
-        drop(handle);
-        let report = recover(&world.ctx).unwrap();
-        assert_eq!(report.corrupt, vec![OpId(1)]);
-        assert_eq!(world.read("/a/f").as_deref(), Some(OLD));
-    }
-
-    #[test]
-    fn previous_content_that_cannot_be_found_marks_entry_corrupt_without_changes() {
-        let world = World::new();
-        overwrite_entry(&world, PreserveMode::Exchange);
-        world
-            .fs
-            .remove_file(&World::scope(1), &abs("/a/f"))
-            .unwrap();
-        world.fs.seed_file(&abs("/a/f"), NEW).unwrap();
-        let report = recover(&world.ctx).unwrap();
-        assert_eq!(report.corrupt, vec![OpId(1)]);
-        assert_eq!(world.read("/a/f").as_deref(), Some(NEW));
-        assert!(world.exists(&World::staged("/a/f", 1, 0)));
-    }
-
-    #[test]
-    fn entry_locked_by_live_transaction_is_untouched() {
-        let world = World::new();
-        overwrite_entry(&world, PreserveMode::Exchange);
-        let lock = world
-            .fs
-            .lock_exclusive(
-                &world.journal().entry_lock(OpId(1)).unwrap(),
-                Duration::ZERO,
-            )
-            .unwrap();
-        let outcome = recover_detailed(&world.ctx).unwrap();
-        assert_eq!(outcome.live, vec![OpId(1)]);
-        assert_eq!(world.state(0, 1).state, EntryState::Prepared);
-        assert!(world.marked(0, 1));
-        assert!(world.exists(&World::staged("/a/f", 1, 0)));
-        drop(lock);
-        recover(&world.ctx).unwrap();
-        assert_rolled_back(&world);
-    }
-
-    /// Two prepared entries: 1 overwrites `/a/f` by exchange, 2 deletes
-    /// `/a/g` by move.
-    fn two_entries(world: &World) {
-        overwrite_entry(world, PreserveMode::Exchange);
-        let scope = World::scope(1);
-        let staged = World::staged("/a/f", 1, 0);
-        world.fs.exchange(&scope, &abs("/a/f"), &staged).unwrap();
-        world
-            .fs
-            .rename(&scope, &staged, &world.blob(0, 1, 0), RenameMode::NoReplace)
-            .unwrap();
-        world.fs.seed_file(&abs("/a/g"), b"g").unwrap();
-        let before = world.before("/a/g", PreserveMode::Moved, 0);
-        world.write_entry(
-            0,
-            entry_of(
-                2,
-                vec![target(0, "/a/g", TargetAction::Delete, before)],
-                vec![world.part(0)],
-            ),
-            prepared(),
-            true,
-        );
-        world
-            .fs
-            .rename(
-                &World::scope(2),
-                &abs("/a/g"),
-                &world.blob(0, 2, 0),
-                RenameMode::NoReplace,
-            )
-            .unwrap();
-    }
-
-    #[test]
-    fn interrupted_recovery_reaches_the_same_final_state() {
-        let reference = World::new();
-        two_entries(&reference);
-        recover(&reference.ctx).unwrap();
-        let expected = reference.fs.snapshot(&abs("/a")).unwrap();
-
-        let crash_rules = [
-            (FailPoint::RecoveryStarted, None),
-            (FailPoint::RecoveryEntry, Some(1)),
-            (FailPoint::RecoveryEntry, Some(2)),
-        ];
-        for (point, n) in crash_rules {
-            let mut world = World::new();
-            two_entries(&world);
-            let rule = FailRule {
-                point,
-                n,
-                occurrence: 0,
-                action: FailAction::Crash,
-            };
-            world.ctx.failpoints = Arc::new(SeededFailpoints::new(FailPlan::at(7, rule)));
-            assert!(recover(&world.ctx).is_err(), "{point:?}");
-            world.ctx.failpoints = Arc::new(NoFailpoints);
-            recover(&world.ctx).unwrap();
-            let found = world.fs.snapshot(&abs("/a")).unwrap();
-            assert!(
-                expected.diff(&found).is_empty(),
-                "{point:?}: {:?}",
-                expected.diff(&found)
-            );
-        }
-
-        let world = World::new();
-        two_entries(&world);
-        world
-            .fs
-            .inject(MemFault::once(
-                world.blob(0, 2, 0),
-                "rename",
-                FsErrorKind::Io,
-            ))
-            .unwrap();
-        let error = recover(&world.ctx).unwrap_err();
-        assert_eq!(error.details["deferred"], serde_json::json!([2]));
-        assert_eq!(
-            world.state(0, 2),
-            StateRecord::rolling_back(UndoneCause::Crash)
-        );
-        recover(&world.ctx).unwrap();
-        let found = world.fs.snapshot(&abs("/a")).unwrap();
-        assert!(
-            expected.diff(&found).is_empty(),
-            "{:?}",
-            expected.diff(&found)
-        );
-    }
-
-    #[test]
-    fn first_transaction_waits_for_one_recovery_pass() {
-        let world = World::new();
-        overwrite_entry(&world, PreserveMode::Exchange);
-        std::thread::scope(|scope| {
-            for _ in 0..8 {
-                scope.spawn(|| ensure_recovered(&world.ctx).unwrap());
-            }
-        });
-        assert_rolled_back(&world);
-        world.fs.seed_file(&abs("/a/g"), b"g").unwrap();
-        let before = world.before("/a/g", PreserveMode::Moved, 0);
-        world.write_entry(
-            0,
-            entry_of(
-                2,
-                vec![target(0, "/a/g", TargetAction::Delete, before)],
-                vec![world.part(0)],
-            ),
-            prepared(),
-            true,
-        );
-        ensure_recovered(&world.ctx).unwrap();
-        assert!(world.marked(0, 2));
-        assert_eq!(world.ctx.startup.get().map(Result::is_ok), Some(true));
-    }
-
-    #[test]
-    fn unreadable_journal_fails_the_gate_for_every_caller() {
-        let world = World::new();
-        world
-            .fs
-            .deny_access(&world.journal().pending_dir().unwrap())
-            .unwrap();
-        world
-            .fs
-            .deny_access(&world.journal().ops_dir().unwrap())
-            .unwrap();
-        assert!(ensure_recovered(&world.ctx).is_err());
-        world.fs.clear_faults();
-        assert!(ensure_recovered(&world.ctx).is_err());
-    }
-
-    #[test]
-    fn committed_entries_without_markers_are_not_read() {
-        let world = World::new();
-        for op in 10..100_010 {
-            world
-                .fs
-                .seed_dir(world.journal().entry(OpId(op)).unwrap().dir())
-                .unwrap();
-        }
-        overwrite_entry(&world, PreserveMode::Exchange);
-        let outcome = recover_detailed(&world.ctx).unwrap();
-        assert_eq!(outcome.states_read, 1);
-        assert!(outcome.report.corrupt.is_empty());
-        assert!(!world.exists(&world.journal().entry(OpId(500)).unwrap().state().unwrap()));
-        assert_rolled_back(&world);
-    }
-
-    #[test]
-    fn unreadable_markers_trigger_a_full_scan_that_completes_rollbacks_only() {
-        let world = World::new();
-        world.fs.seed_file(&abs("/a/g"), b"g").unwrap();
-        let before = world.before("/a/g", PreserveMode::Moved, 0);
-        world.write_entry(
-            0,
-            entry_of(
-                1,
-                vec![target(0, "/a/g", TargetAction::Delete, before)],
-                vec![world.part(0)],
-            ),
-            StateRecord::rolling_back(UndoneCause::RolledBack),
-            false,
-        );
-        world
-            .fs
-            .rename(
-                &World::scope(1),
-                &abs("/a/g"),
-                &world.blob(0, 1, 0),
-                RenameMode::NoReplace,
-            )
-            .unwrap();
-        world.fs.seed_file(&abs("/a/h"), b"h").unwrap();
-        let before = world.before("/a/h", PreserveMode::Moved, 0);
-        world.write_entry(
-            0,
-            entry_of(
-                2,
-                vec![target(0, "/a/h", TargetAction::Delete, before)],
-                vec![world.part(0)],
-            ),
-            prepared(),
-            false,
-        );
-        let unfinished = world.journal().entry_tmp(OpId(3)).unwrap();
-        world
-            .fs
-            .seed_file(&unfinished.manifest().unwrap(), b"{}")
-            .unwrap();
-        world
-            .fs
-            .deny_access(&world.journal().pending_dir().unwrap())
-            .unwrap();
-        let outcome = recover_detailed(&world.ctx).unwrap();
-        assert_eq!(outcome.full_scans.len(), 1);
-        assert_eq!(outcome.full_scans[0].entries, 2);
-        assert_eq!(outcome.report.completed_rollbacks, vec![OpId(1)]);
-        assert_eq!(outcome.report.rolled_back, vec![OpId(3)]);
-        assert_eq!(outcome.unresolved, vec![OpId(2)]);
-        assert_eq!(world.read("/a/g").as_deref(), Some(&b"g"[..]));
-        assert_eq!(world.state(0, 2).state, EntryState::Prepared);
-    }
-
-    #[test]
-    fn journal_with_unknown_format_version_is_untouched() {
-        let world = World::new();
-        overwrite_entry(&world, PreserveMode::Exchange);
-        world
-            .fs
-            .seed_file(&world.journal().version().unwrap(), b"nurt-trash 9\n")
-            .unwrap();
-        let outcome = recover_detailed(&world.ctx).unwrap();
-        assert_eq!(outcome.foreign, vec![world.journal().root().clone()]);
-        assert_eq!(world.state(0, 1).state, EntryState::Prepared);
-    }
-
-    #[test]
-    fn metadata_append_and_rename_targets_are_rolled_back() {
-        let world = World::new();
-        world.fs.seed_file(&abs("/a/m"), b"m").unwrap();
-        world.fs.seed_file(&abs("/a/log"), b"abc").unwrap();
-        world.fs.seed_file(&abs("/a/src"), b"source").unwrap();
-        world.fs.seed_file(&abs("/a/dst"), b"destination").unwrap();
-        let entry = world.journal().entry(OpId(1)).unwrap();
-        world.fs.seed_dir(&entry.blobs().unwrap()).ok();
-        let meta = world
-            .fs
-            .extended_metadata(&abs("/a/m"), Follow::NoFollow)
-            .unwrap();
-        let meta_id = BlobId::new(TargetIndex(0), BlobRole::Previous);
-        world
-            .fs
-            .seed_file(
-                &entry.blob_meta(meta_id).unwrap(),
-                &serde_json::to_vec(&meta).unwrap(),
-            )
-            .unwrap();
-        let mut appended = world.before("/a/log", PreserveMode::Append, 1);
-        appended.hash = Some(manifest::hash_bytes(b"abc"));
-        let mut renamed = target(
-            2,
-            "/a/src",
-            TargetAction::Rename {
-                to: abs("/a/dst"),
-                replace: true,
-            },
-            world.before("/a/src", PreserveMode::Rename, 2),
-        );
-        let mut replaced = world.before("/a/dst", PreserveMode::Moved, 2);
-        replaced.blob = Some(BlobId::new(TargetIndex(2), BlobRole::Destination).content_name());
-        renamed.replaced = Some(replaced);
-        let targets = vec![
-            target(
-                0,
-                "/a/m",
-                TargetAction::Attributes,
-                world.before("/a/m", PreserveMode::Meta, 0),
-            ),
-            target(1, "/a/log", TargetAction::Append, appended),
-            renamed,
-        ];
-        world.write_entry(
-            0,
-            entry_of(1, targets, vec![world.part(0)]),
-            prepared(),
-            true,
-        );
-        let scope = World::scope(1);
-        let change = MetaChange {
-            mode: Some(0o600),
-            ..MetaChange::default()
-        };
-        world.fs.set_meta(&scope, &abs("/a/m"), &change).unwrap();
-        let mut log = world.fs.open_in_place(&scope, &abs("/a/log")).unwrap();
-        log.seek(std::io::SeekFrom::End(0)).unwrap();
-        log.write_all(b"def").unwrap();
-        drop(log);
-        let destination_blob = entry
-            .blob(BlobId::new(TargetIndex(2), BlobRole::Destination))
-            .unwrap();
-        world
-            .fs
-            .rename(
-                &scope,
-                &abs("/a/dst"),
-                &destination_blob,
-                RenameMode::NoReplace,
-            )
-            .unwrap();
-        world
-            .fs
-            .rename(
-                &scope,
-                &abs("/a/src"),
-                &abs("/a/dst"),
-                RenameMode::NoReplace,
-            )
-            .unwrap();
-
-        recover(&world.ctx).unwrap();
-        let mode = world
-            .fs
-            .metadata(&abs("/a/m"), Follow::NoFollow)
-            .unwrap()
-            .mode;
-        assert_eq!(mode & 0o777, meta.basic.mode & 0o777);
-        assert_eq!(world.read("/a/log").as_deref(), Some(&b"abc"[..]));
-        assert_eq!(world.displaced(1, 1).as_deref(), Some(&b"abcdef"[..]));
-        assert_eq!(world.read("/a/src").as_deref(), Some(&b"source"[..]));
-        assert_eq!(world.read("/a/dst").as_deref(), Some(&b"destination"[..]));
-        assert_eq!(world.state(0, 1), StateRecord::undone(UndoneCause::Crash));
-    }
-
-    #[test]
-    fn provider_value_and_created_target_are_rolled_back() {
-        let world = World::new();
-        let key = ProviderKey {
-            scheme: ProviderScheme("registry".to_owned()),
-            segments: vec!["HKCU".to_owned(), "Software".to_owned()],
-            value: Some("Setting".to_owned()),
-        };
-        let snapshot = ProviderSnapshot {
-            key: key.clone(),
-            existed: false,
-            value: None,
-            subtree: None,
-        };
-        let entry = world.journal().entry(OpId(1)).unwrap();
-        world.fs.seed_dir(&entry.blobs().unwrap()).ok();
-        let blob_id = BlobId::new(TargetIndex(0), BlobRole::Previous);
-        world
-            .fs
-            .seed_file(
-                &entry.blob(blob_id).unwrap(),
-                &serde_json::to_vec(&snapshot).unwrap(),
-            )
-            .unwrap();
-        let mut value = target(
-            0,
-            "/a/unused",
-            TargetAction::Modify,
-            BeforeRecord {
-                blob: Some(blob_id.content_name()),
-                ..absent(PreserveMode::Value)
-            },
-        );
-        value.path = TargetPath::Provider(key.clone());
-        let created = absent(PreserveMode::Created);
-        let targets = vec![value, target(1, "/a/new", TargetAction::Create, created)];
-        world.write_entry(
-            0,
-            entry_of(1, targets, vec![world.part(0)]),
-            prepared(),
-            true,
-        );
-        world
-            .registry
-            .values
-            .lock()
-            .unwrap()
-            .insert(key.clone(), ProviderValue::Text("changed".to_owned()));
-        world.fs.seed_file(&abs("/a/new"), b"created").unwrap();
-        recover(&world.ctx).unwrap();
-        assert!(world.registry.values.lock().unwrap().get(&key).is_none());
-        assert!(!world.exists(&abs("/a/new")));
-        assert_eq!(world.displaced(1, 1).as_deref(), Some(&b"created"[..]));
-    }
-
-    #[test]
-    fn superfluous_marker_of_terminal_entry_is_removed() {
-        let world = World::new();
-        world.write_entry(
-            0,
-            entry_of(1, Vec::new(), vec![world.part(0)]),
-            StateRecord::undone(UndoneCause::Undo),
-            true,
-        );
-        recover(&world.ctx).unwrap();
-        assert!(!world.marked(0, 1));
-        assert_eq!(world.state(0, 1), StateRecord::undone(UndoneCause::Undo));
-        let kind = world
-            .fs
-            .metadata(
-                world.journal().entry(OpId(1)).unwrap().dir(),
-                Follow::NoFollow,
-            )
-            .unwrap()
-            .kind;
-        assert_eq!(kind, FileKind::Directory);
-    }
-
-    #[test]
-    fn prepared_entry_without_a_manifest_becomes_corrupt_without_changes() {
-        let world = World::new();
-        overwrite_entry(&world, PreserveMode::Exchange);
-        let manifest_path = world.journal().entry(OpId(1)).unwrap().manifest().unwrap();
-        world
-            .fs
-            .remove_file(&World::scope(1), &manifest_path)
-            .unwrap();
-        let report = recover(&world.ctx).unwrap();
-        assert_eq!(report.corrupt, vec![OpId(1)]);
-        assert_eq!(world.state(0, 1).state, EntryState::Corrupt);
-        assert!(!world.marked(0, 1));
-        assert_eq!(world.read("/a/f").as_deref(), Some(OLD));
-        assert!(world.exists(&World::staged("/a/f", 1, 0)));
-    }
-
-    #[test]
-    fn prepared_entry_with_a_truncated_manifest_becomes_corrupt_without_changes() {
-        let world = World::new();
-        overwrite_entry(&world, PreserveMode::Exchange);
-        let manifest_path = world.journal().entry(OpId(1)).unwrap().manifest().unwrap();
-        let mut handle = world
-            .fs
-            .open_in_place(&World::scope(1), &manifest_path)
-            .unwrap();
-        handle.set_length(0).unwrap();
-        handle.write_all(b"{\"v\":").unwrap();
-        drop(handle);
-        let report = recover(&world.ctx).unwrap();
-        assert_eq!(report.corrupt, vec![OpId(1)]);
-        assert_eq!(world.state(0, 1).state, EntryState::Corrupt);
-        assert_eq!(world.read("/a/f").as_deref(), Some(OLD));
-        assert!(world.exists(&World::staged("/a/f", 1, 0)));
-    }
-
-    #[test]
-    fn started_rollback_with_a_damaged_manifest_becomes_corrupt() {
-        let world = World::new();
-        world.fs.seed_file(&abs("/a/f"), OLD).unwrap();
-        let before = world.before("/a/f", PreserveMode::Exchange, 0);
-        world.write_entry(
-            0,
-            entry_of(
-                1,
-                vec![target(0, "/a/f", TargetAction::Modify, before)],
-                vec![world.part(0)],
-            ),
-            StateRecord::rolling_back(UndoneCause::Crash),
-            true,
-        );
-        tamper_manifest(&world, 1);
-        let report = recover(&world.ctx).unwrap();
-        assert_eq!(report.corrupt, vec![OpId(1)]);
-        assert!(report.completed_rollbacks.is_empty());
-        assert_eq!(world.state(0, 1).state, EntryState::Corrupt);
-        assert_eq!(world.read("/a/f").as_deref(), Some(OLD));
-    }
-
-    /// Prepared entry 1 that appended to `/a/log`, which held `abc`.
-    fn append_entry(world: &World) {
-        world.fs.seed_file(&abs("/a/log"), b"abc").unwrap();
-        let before = world.before("/a/log", PreserveMode::Append, 0);
-        world.write_entry(
-            0,
-            entry_of(
-                1,
-                vec![target(0, "/a/log", TargetAction::Append, before)],
-                vec![world.part(0)],
-            ),
-            prepared(),
-            true,
-        );
-    }
-
-    #[test]
-    fn append_rollback_of_an_unchanged_file_changes_nothing() {
-        let world = World::new();
-        append_entry(&world);
-        let report = recover(&world.ctx).unwrap();
-        assert_eq!(report.rolled_back, vec![OpId(1)]);
-        assert_eq!(world.read("/a/log").as_deref(), Some(&b"abc"[..]));
-        assert_eq!(world.displaced(1, 0), None);
-        assert_eq!(world.state(0, 1), StateRecord::undone(UndoneCause::Crash));
-    }
-
-    #[test]
-    fn append_rollback_of_a_shortened_file_marks_the_entry_corrupt() {
-        let world = World::new();
-        append_entry(&world);
-        let mut handle = world
-            .fs
-            .open_in_place(&World::scope(1), &abs("/a/log"))
-            .unwrap();
-        handle.set_length(2).unwrap();
-        drop(handle);
-        let report = recover(&world.ctx).unwrap();
-        assert_eq!(report.corrupt, vec![OpId(1)]);
-        assert_eq!(world.read("/a/log").as_deref(), Some(&b"ab"[..]));
-        assert_eq!(world.state(0, 1).state, EntryState::Corrupt);
-    }
-
-    #[test]
-    fn repeated_recovery_changes_nothing() {
-        let world = World::new();
-        two_entries(&world);
-        recover(&world.ctx).unwrap();
-        let first = world.fs.snapshot(&abs("/a")).unwrap();
-        let again = recover(&world.ctx).unwrap();
-        assert!(again.rolled_back.is_empty(), "{again:?}");
-        assert!(again.corrupt.is_empty(), "{again:?}");
-        let second = world.fs.snapshot(&abs("/a")).unwrap();
-        assert!(first.diff(&second).is_empty(), "{:?}", first.diff(&second));
-    }
-}
+mod pass_tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

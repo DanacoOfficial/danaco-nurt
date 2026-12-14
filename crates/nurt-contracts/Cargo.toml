@@ -11,7 +11,7 @@
 
 [package]
 name = "nurt-contracts"
-description = "Frozen contracts of Danaco Nurt: syntax trees, records, errors, stage, report, journal and configuration interfaces."
+description = "Frozen contracts of Danaco Nurt: syntax trees, records, errors, stage, report, log and configuration interfaces."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

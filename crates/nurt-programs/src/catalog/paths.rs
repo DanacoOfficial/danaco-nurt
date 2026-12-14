@@ -6,7 +6,7 @@
 // Responsibility:   Relative paths of a catalog and their confinement to the catalog root.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Relative paths of a catalog and their confinement to the catalog root.
@@ -43,6 +43,7 @@ pub enum PathError {
 }
 
 impl fmt::Display for PathError {
+    /// Writes the description of the value.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Syntax(reason) => f.write_str(reason),
@@ -73,6 +74,7 @@ impl fmt::Display for PathError {
 /// assert!(check_relpath("../outside.md").is_err());
 /// assert!(check_relpath("/etc/passwd").is_err());
 /// ```
+/// The example shows the use of `check_relpath`.
 pub fn check_relpath(path: &str) -> Result<(), PathError> {
     let syntax = |reason: &str| Err(PathError::Syntax(reason.to_owned()));
     if path.is_empty() {
@@ -90,6 +92,7 @@ pub fn check_relpath(path: &str) -> Result<(), PathError> {
     Ok(())
 }
 
+/// Checks a segment of a relative path.
 fn check_segment(segment: &str) -> Result<(), PathError> {
     let syntax = |reason: String| Err(PathError::Syntax(reason));
     if segment.is_empty() {

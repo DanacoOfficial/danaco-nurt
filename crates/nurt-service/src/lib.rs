@@ -6,13 +6,13 @@
 // Responsibility:   Background service of Danaco Nurt.
 // Dependencies:     clock, host, install, nurt_contracts, paths, schedule, status
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Background service of Danaco Nurt.
 //!
 //! The service process ([`run`]) hosts modules such as the schedule module
-//! ([`ScheduleService`]) and the free space module of the journal. It holds
+//! ([`ScheduleService`]) and the free space module of the log. It holds
 //! the single-instance lock `service.lock`, writes the heartbeat
 //! `service.hb` and answers on a control channel: the Unix socket
 //! `service.sock` in the state directory or, on Windows, a named pipe of the

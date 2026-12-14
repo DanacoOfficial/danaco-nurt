@@ -6,7 +6,7 @@
 // Responsibility:   The cmdlets of CimCmdlets and the compatibility cmdlet Get-WmiObject on the windows.cim command.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cmdlets of `CimCmdlets` (`Get-CimInstance`, `Get-CimClass`,
@@ -160,6 +160,7 @@ struct Query {
     properties: Vec<String>,
 }
 
+/// Rejects the remote parameters that the feature does not support.
 fn reject_remote(cx: &mut dyn CmdletContext, feature: &str) -> Result<(), RuntimeError> {
     for computer in list(cx, "ComputerName") {
         if !is_local_computer(cx, &computer) {
@@ -183,6 +184,7 @@ fn reject_remote(cx: &mut dyn CmdletContext, feature: &str) -> Result<(), Runtim
     Ok(())
 }
 
+/// Reads the query from the parameters of the cmdlet.
 fn read_query(cx: &mut dyn CmdletContext, class_parameter: &str) -> Result<Query, RuntimeError> {
     let namespace = text(cx, "Namespace").map_or_else(
         || "root/cimv2".to_owned(),
@@ -225,6 +227,7 @@ fn read_query(cx: &mut dyn CmdletContext, class_parameter: &str) -> Result<Query
     })
 }
 
+/// Builds the program that runs the query.
 fn query_program(query: &Query) -> Prog {
     let mut program = Prog::new("windows.cim").pos(&query.class);
     if query.namespace != "root/cimv2" {
@@ -259,6 +262,7 @@ fn cim_instance(record: &serde_json::Value, namespace: &str, class: &str) -> Val
     object_cim(properties, namespace, class_name)
 }
 
+/// Runs the query of the class and writes the instances to the output.
 fn run_query(
     cx: &mut dyn CmdletContext,
     feature: &str,
@@ -275,14 +279,17 @@ fn run_query(
     emit(cx, out)
 }
 
+/// Implements the Get-CimInstance cmdlet.
 fn get_cim_instance(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     run_query(cx, "Get-CimInstance", "ClassName")
 }
 
+/// Implements the Get-WmiObject cmdlet.
 fn get_wmi_object(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     run_query(cx, "Get-WmiObject", "Class")
 }
 
+/// Implements the Get-CimClass cmdlet.
 fn get_cim_class(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     reject_remote(cx, "Get-CimClass")?;
     let namespace = text(cx, "Namespace").map_or_else(
@@ -329,6 +336,7 @@ fn get_cim_class(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit(cx, out)
 }
 
+/// Implements the Invoke-CimMethod cmdlet.
 fn invoke_cim_method(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     reject_remote(cx, "Invoke-CimMethod")?;
     let method = text(cx, "MethodName").unwrap_or_default();
@@ -406,6 +414,7 @@ fn invoke_cim_method(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the New-CimSession cmdlet.
 fn new_cim_session(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let mut computers = list(cx, "ComputerName");
     if computers.is_empty() {

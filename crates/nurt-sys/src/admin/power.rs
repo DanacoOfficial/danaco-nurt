@@ -6,7 +6,7 @@
 // Responsibility:   `power.restart`, `power.shutdown` and `power.cancel`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `power.restart`, `power.shutdown` and `power.cancel`.
@@ -58,6 +58,7 @@ impl PowerState {
     }
 }
 
+/// Plans the power action.
 pub(crate) fn plan(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
     match args.command() {
         "power.cancel" => cancel(sys),
@@ -107,6 +108,7 @@ fn delay_seconds(sys: &dyn Sys, args: &BoundArgs) -> Result<Option<u64>> {
     }
 }
 
+/// Plans the change of the power state.
 fn change(sys: &dyn Sys, args: &BoundArgs, action: &str) -> Result<Plan> {
     let message = args::text(args, "message")?;
     if let Some(message) = &message
@@ -186,6 +188,7 @@ fn change(sys: &dyn Sys, args: &BoundArgs, action: &str) -> Result<Plan> {
     })
 }
 
+/// Plans the cancellation of a scheduled power action.
 fn cancel(sys: &dyn Sys) -> Result<Plan> {
     let os = sys.os();
     let before = if os == Os::Linux {

@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of revisions written in the syntax of `git rev-parse`.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of revisions written in the syntax of `git rev-parse`.
@@ -74,6 +74,7 @@ impl GitRepo {
         Ok(commit.id)
     }
 
+    /// Builds the error that describes why the revision cannot be resolved.
     fn revision_error(&self, spec: &str, source: &gix::Error) -> Error {
         use gix::revision::spec::parse::Error as ParseError;
         match source.downcast_any_ref::<ParseError>() {
@@ -98,6 +99,7 @@ impl GitRepo {
         }
     }
 
+    /// Builds the error that reports that the revision does not exist.
     fn not_found(&self, spec: &str) -> Error {
         let names = self.reference_names();
         let candidates: Vec<(String, String)> = nearest_names(spec, &names)
@@ -131,6 +133,7 @@ impl GitRepo {
     }
 }
 
+/// Returns the first line of the text.
 fn first_line(text: &str) -> String {
     text.lines().next().unwrap_or(text).to_owned()
 }
@@ -198,6 +201,7 @@ mod tests {
     use crate::testutil::{RepoBuilder, test_ctx};
     use nurt_contracts::error::ErrorCode;
 
+    /// Builds the fixture with a short history.
     fn history() -> crate::testutil::Fixture {
         RepoBuilder::new()
             .file("a.txt", "1\n")
@@ -210,6 +214,7 @@ mod tests {
             .build()
     }
 
+    /// Covers the case: ancestry and branch names resolve.
     #[test]
     fn ancestry_and_branch_names_resolve() {
         let fixture = history();
@@ -222,6 +227,7 @@ mod tests {
         assert_ne!(repo.resolve_rev("HEAD~2").unwrap(), feature);
     }
 
+    /// Covers the case: message search finds the newest matching commit.
     #[test]
     fn message_search_finds_the_newest_matching_commit() {
         let fixture = history();
@@ -232,6 +238,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unknown name lists similar references.
     #[test]
     fn unknown_name_lists_similar_references() {
         let fixture = history();
@@ -248,6 +255,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: malformed and empty revisions are invalid syntax.
     #[test]
     fn malformed_and_empty_revisions_are_invalid_syntax() {
         let fixture = history();
@@ -258,6 +266,7 @@ mod tests {
         assert_eq!(malformed.code, ErrorCode::GitRevision);
     }
 
+    /// Covers the case: tree revision is not a commit.
     #[test]
     fn tree_revision_is_not_a_commit() {
         let fixture = history();
@@ -267,6 +276,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some("not_a_commit"));
     }
 
+    /// Covers the case: edit distance counts insertions deletions and substitutions.
     #[test]
     fn edit_distance_counts_insertions_deletions_and_substitutions() {
         assert_eq!(edit_distance("main", "main"), 0);
@@ -276,6 +286,7 @@ mod tests {
         assert_eq!(edit_distance("", "abc"), 3);
     }
 
+    /// Covers the case: nearest names are sorted and limited.
     #[test]
     fn nearest_names_are_sorted_and_limited() {
         let names = vec!["main".to_owned(), "maint".to_owned(), "develop".to_owned()];

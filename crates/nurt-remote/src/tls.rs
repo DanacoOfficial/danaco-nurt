@@ -6,7 +6,7 @@
 // Responsibility:   An HTTP/1.1 connection over TLS that stays open between the requests of an authentication.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! An HTTP/1.1 connection over TLS that stays open between the requests of an
@@ -50,6 +50,7 @@ type Connection = StreamOwned<ClientConnection, TcpStream>;
 struct AcceptAny(Arc<CryptoProvider>);
 
 impl ServerCertVerifier for AcceptAny {
+    /// Accepts the certificate of the server without checking it.
     fn verify_server_cert(
         &self,
         _end_entity: &CertificateDer<'_>,
@@ -61,6 +62,7 @@ impl ServerCertVerifier for AcceptAny {
         Ok(ServerCertVerified::assertion())
     }
 
+    /// Verifies the signature of the handshake of TLS 1.2.
     fn verify_tls12_signature(
         &self,
         message: &[u8],
@@ -75,6 +77,7 @@ impl ServerCertVerifier for AcceptAny {
         )
     }
 
+    /// Verifies the signature of the handshake of TLS 1.3.
     fn verify_tls13_signature(
         &self,
         message: &[u8],
@@ -89,15 +92,18 @@ impl ServerCertVerifier for AcceptAny {
         )
     }
 
+    /// Returns the signature schemes that are supported.
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
         self.0.signature_verification_algorithms.supported_schemes()
     }
 }
 
+/// Builds the network error with the message.
 fn network(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::Network, message)
 }
 
+/// Converts the I/O error to a network error, naming a timeout.
 fn io_error(what: &str, error: &std::io::Error) -> Error {
     if matches!(
         error.kind(),
@@ -184,6 +190,7 @@ impl TlsHttp {
         }
     }
 
+    /// Opens the connection to the host and the port.
     fn connect(&self, host: &str, port: u16) -> Result<Connection> {
         let address = (host, port)
             .to_socket_addrs()
@@ -203,6 +210,7 @@ impl TlsHttp {
         Ok(StreamOwned::new(session, stream))
     }
 
+    /// Sends the POST request over the connection and reads the reply.
     fn exchange(
         connection: &mut Connection,
         authority: &str,
@@ -226,6 +234,7 @@ impl TlsHttp {
 }
 
 impl Http for TlsHttp {
+    /// Posts the body to the URL with the headers over TLS and returns the reply.
     fn post(&self, url: &str, headers: &[(String, String)], body: &str) -> Result<Reply> {
         let (host, port, path, authority) = split_url(url)?;
         let mut slot = self.connection.borrow_mut();
@@ -247,6 +256,7 @@ impl Http for TlsHttp {
     }
 }
 
+/// Builds the I/O error for invalid data.
 fn invalid(message: &str) -> std::io::Error {
     std::io::Error::new(std::io::ErrorKind::InvalidData, message.to_owned())
 }

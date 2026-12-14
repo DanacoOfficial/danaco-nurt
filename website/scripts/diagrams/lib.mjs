@@ -6,7 +6,7 @@
 // Responsibility:   Drawing helpers for the diagrams of the site: boxes, text lines, arrows and the SVG envelope with the title, the description and the colours of the site themes.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-09
+// Version:          0.1.10, 2026-12-09
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Approximate advance of one character in the units of the drawing; a label wider than its box stops the generator.
@@ -35,6 +35,7 @@ export function flow(diagram, items, { x = 12, w = 376, y = 10, gap = 30, arrowX
 }
 
 export class Diagram {
+  // Creates the diagram with the name and the width.
   constructor(name, width = 400) {
     this.name = name;
     this.width = width;
@@ -86,6 +87,7 @@ export class Diagram {
     this.parts.push(`<polyline class="dg-line${dash ? ' dg-line--dash' : ''}" points="${points.map((p) => p.join(',')).join(' ')}" marker-end="url(#${this.id}-head)"/>`);
   }
 
+  // Renders the diagram as SVG text.
   render({ title, description, height, locale }) {
     const header = [
       'Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.',
@@ -96,7 +98,7 @@ export class Diagram {
       `Responsibility:   Diagram "${title}" in the language ${locale}, written by website/scripts/build-diagrams.mjs; edit the script, not this file.`,
       'Dependencies:     none.',
       'Author:           Danaco Official',
-      'Version:          0.1.9, 2026-12-09',
+      'Version:          0.1.10, 2026-12-09',
       'License:          see the LICENSE file or https://www.danaco-group.pl',
     ].map((line) => `<!-- ${line} -->`.replace('<!--  -->', '<!-- -->')).join('\n');
     const footer = [

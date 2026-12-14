@@ -6,7 +6,7 @@
 // Responsibility:   The list of internal bindings: one module and one line per binding.
 // Dependencies:     crate::registry
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The list of internal bindings.
@@ -43,6 +43,9 @@
 //! [`LoopCore::submit_work`](crate::loop_api::LoopCore::submit_work).
 
 use crate::registry::BindingDef;
+
+pub(crate) mod ipc_handle;
+pub(crate) mod permission_guard;
 
 /// Declares the binding modules and builds the table of definitions.
 macro_rules! declare_bindings {

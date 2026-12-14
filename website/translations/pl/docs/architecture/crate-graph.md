@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Crate graph and visibility. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-07 -->
+<!-- Version:          0.1.10, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Graf skrzynek i widoczność {#crate-graph-and-visibility}
@@ -71,6 +71,8 @@ skrzynki wspólne:
 | `nurt-trash` | kosz zmian |
 | `nurt-testkit` | wsparcie testów; może być także zależnością deweloperską dowolnej skrzynki warstwy bazowej lub wyższej |
 | `nurt-interp-host` | wybór interpretera zgodności i rekord uruchomienia, który otrzymuje każda skrzynka interpretera |
+| `nurt-text` | różnice i skróty tekstu, które grupa dokumentów pokazuje także po zmianie `set` |
+| `nurt-cmd` | czytnik i parser plików wsadowych, których `nurt migrate` używa także do tłumaczenia plików `.bat` i `.cmd` |
 
 Polecenia jednego obszaru nigdy nie wywołują bezpośrednio innego obszaru. Gdy polecenie potrzebuje
 usługi innego obszaru (na przykład dokumentów strukturalnych w poleceniu
@@ -99,7 +101,7 @@ przejrzany przy tworzeniu skrzynki.
   są prywatne (`mod`, nie `pub mod`), a elementy publiczne są reeksportowane
   przez `pub use`. Wyjątkiem jest `nurt-contracts`, której moduły publiczne to
   przestrzenie nazw kontraktów (`nurt_contracts::config`,
-  `nurt_contracts::journal` i tak dalej).
+  `nurt_contracts::log` i tak dalej).
 - Lint `unreachable_pub` jest włączony dla przestrzeni roboczej: element `pub`, który
   nie jest osiągalny z `lib.rs`, jest zgłaszany.
 - `#[doc(hidden)] pub` nie służy do współdzielenia elementów wewnętrznych między skrzynkami; potrzeba

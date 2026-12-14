@@ -6,7 +6,7 @@
 // Responsibility:   The `git` program and the controlled environment of its runs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git` program and the controlled environment of its runs.
@@ -89,6 +89,7 @@ impl GitVersion {
 }
 
 impl std::fmt::Display for GitVersion {
+    /// Writes the version as dotted numbers.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
     }

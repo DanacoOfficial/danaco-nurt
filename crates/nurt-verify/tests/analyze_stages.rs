@@ -6,7 +6,7 @@
 // Responsibility:   The analysis commands through the public stage list, with the test program standing in for the analyzers and formatters.
 // Dependencies:     analyze_support, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The analysis commands through the public stage list, with the test
@@ -21,9 +21,9 @@
 mod analyze_support;
 
 use nurt_contracts::error::ErrorCode;
-use nurt_contracts::journal::TargetPath;
+use nurt_contracts::log::TargetPath;
 use nurt_contracts::value::Value;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 
 use analyze_support::{Workspace, apply, args, field, plan, read, text, texts};
 
@@ -298,9 +298,9 @@ fn format_preview_limits_the_sample_lines() {
 }
 
 #[test]
-fn format_rewrites_the_listed_files_and_journals_exactly_them() {
+fn format_rewrites_the_listed_files_and_logs_exactly_them() {
     let workspace = formatter_project();
-    let (ctx, journal) = workspace.journaled();
+    let (ctx, log) = workspace.logged();
     let (_, summary) = apply(&ctx, "analyze.format", &args("analyze.format", &[])).unwrap();
     let loose = workspace.project.path().join("src/loose.ts");
     assert_eq!(
@@ -314,16 +314,16 @@ fn format_rewrites_the_listed_files_and_journals_exactly_them() {
     );
     assert_eq!(workspace.read("src/tidy.ts"), "let a = 1;\n");
 
-    let calls = journal.calls();
+    let calls = log.calls();
     let last_run = calls
         .iter()
-        .rposition(|call| matches!(call, JournalCall::Begin { .. }))
+        .rposition(|call| matches!(call, LogCall::Begin { .. }))
         .unwrap();
     let mut preserved: Vec<String> = calls
         .into_iter()
         .skip(last_run)
         .filter_map(|call| match call {
-            JournalCall::Preserve { targets, .. } => Some(targets),
+            LogCall::Preserve { targets, .. } => Some(targets),
             _ => None,
         })
         .flatten()
@@ -341,14 +341,14 @@ fn format_rewrites_the_listed_files_and_journals_exactly_them() {
 }
 
 #[test]
-fn format_keeps_the_scratch_copies_of_the_preview_out_of_the_journal() {
+fn format_keeps_the_scratch_copies_of_the_preview_out_of_the_log() {
     let workspace = formatter_project();
-    let (ctx, journal) = workspace.journaled();
+    let (ctx, log) = workspace.logged();
     apply(&ctx, "analyze.format", &args("analyze.format", &[])).unwrap();
-    let calls = format!("{:?}", journal.calls());
+    let calls = format!("{:?}", log.calls());
     assert!(
         !calls.contains("nurt-format-"),
-        "the journal holds a scratch copy: {calls}"
+        "the log holds a scratch copy: {calls}"
     );
     assert!(calls.contains("loose.ts"), "{calls}");
 }

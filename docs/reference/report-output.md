@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Report output. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Report output
@@ -86,7 +86,7 @@ OK remove · nothing matched
 OK git.push · irreversible: remote_ref_updated
 OK remove · 18 402 files · 3.4gib freed · warn: mass_delete · undo 19
 DECISION erase · E_CONFIRM · 30 000 files · confirm: "<token>"
-DECISION git.push · E_APPROVAL_REQUIRED · external effect; irreversible effect · next: approve: true
+DECISION git.push · E_APPROVAL_REQUIRED · critical command `git.push` · next: approve: true
 DECISION replace · 7 repl · 3 files · next: preview: false
 ERROR git.review · 2 errors · 1 warning
 OK git.commit · 4a2da36 "feat: add files" · master · 2 files · lines +6 −0 · undo 5
@@ -99,7 +99,8 @@ ERROR test.run · 2 failed · 116 passed · 12.4s · run-7
 `irreversible:` the reasons of the block `irreversible`, `undo <op>` the
 number of the operation; a result that cannot be undone (a stopped job, a
 changed remote) has none. A reading program writes `matched` and `shown`, and
-the call that reads on (`next: cursor <c>`, `more: next`). A finished job
+the call that reads on (`more: next`, written only when a continuation exists;
+the cursor of a page is a field of the JSON report). A finished job
 starts with `job <id>`; a list of findings writes its counts of errors and
 warnings; an analysis that did not pass without an error names the checks that
 did not end with `ok`.
@@ -147,8 +148,9 @@ The JSON form keeps absolute paths.
 
 A run, and a finished job, whose record carries `diagnostics` (the errors of
 a known tool) is written with the verdict first: the counters (`cargo: 40
-errors, 40 warnings`), up to 10 lines `file:line:col  code  message`, a line
-`… N more errors` and the last 5 lines of the output with the file that holds
+errors, 40 warnings`, with `(12 distinct)` after the errors when the field
+`distinct_errors` is given), up to 10 lines `file:line:col  code  message`, a
+line `… N more errors` and the last 5 lines of the output with the file that holds
 all of it. The output of a run is always written as the record holds it: a run
 that exited with 0 and has the counters of a known tool holds the last 5 lines
 of each stream, and the text writes them; a stream with lines left out has the
@@ -208,7 +210,7 @@ are grouped by a space every three digits. Sizes use binary units (`b`, `kib`,
 `mib`, `gib`, `tib`).
 
 ```
-OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18 · next: cursor c_5d2e
+OK replace · 7 repl · 3 files · lines +7 −7 · 41.2kib → 41.3kib · undo 18
   /srv/app/src/a.go    3 repl  1.1kib → 1.1kib    1a2b3c4d → 9f8e7d6c
 diff (3 hunks)
   /srv/app/src/a.go:12
@@ -240,7 +242,7 @@ that only reads. The JSON report lists them in `defaulted` as objects with
 `command`, `param` and `value`.
 
 A reading program writes the first line `OK <kind> · matched N · shown N ·
-next: cursor C` and a table of the rows. The table of the records `operation` (`history`),
+more: next` when a continuation exists, and a table of the rows. The table of the records `operation` (`history`),
 `match` (`search`) and `response` (`http.request`) has the essential columns
 only; verbosity `detailed` or the option `fields` shows the others, and the
 JSON form always holds all fields. The table of `content` (`read` of several

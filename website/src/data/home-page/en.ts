@@ -6,7 +6,7 @@
 // Responsibility:   Content of the home page in English, the source language.
 // Dependencies:     website.src.data.home-page.types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { HomeContent } from './types';
@@ -15,7 +15,7 @@ export const homeEn: HomeContent = {
   hero: {
     eyebrow: 'Command shell and language',
     title: 'Every change can be undone.',
-    lead: 'Danaco Nurt is a command shell and scripting language for Linux, Windows and macOS. It provides 229 commands for files, text, structured data, source code, Git repositories, processes and system configuration. Every program is validated before it runs, and every file system change is recorded in a journal and can be rolled back.',
+    lead: 'Danaco Nurt is a command shell and scripting language for Linux, Windows and macOS. It provides 230 commands for files, text, structured data, source code, Git repositories, processes and system configuration. Every program is validated before it runs, and every file system change is recorded in a log and can be rolled back.',
     note: 'For administrators, developers and AI agents: in the terminal, over the Model Context Protocol and as a library.',
     sceneLabel: 'The mark of Danaco Nurt in brushed silver and gold: the chevron back and the chevron forward',
     sceneCaption: 'Back and forward: a change and its undo',
@@ -24,11 +24,11 @@ export const homeEn: HomeContent = {
     eyebrow: 'Why Nurt',
     title: 'Full control over every change',
     cards: [
-      { icon: 'undo-2', title: 'Rollback of changes', text: 'Every file modification is recorded in a change journal. The history command lists completed operations, undo restores the state before a selected operation, and redo applies it again.', path: '/product/trash-and-undo/', shell: false, program: 'history limit: 5\nundo 18' },
+      { icon: 'undo-2', title: 'Rollback of changes', text: 'Every file modification is recorded in a change log. The history command lists completed operations, undo restores the state before a selected operation, and redo applies it again.', path: '/product/trash-and-undo/', shell: false, program: 'history limit: 5\nundo 18' },
       { icon: 'scan-search', title: 'Validation before execution', text: 'Nurt verifies command names, parameters and value types before making any change. An error message includes a code, the location in the program and a proposed fix.', path: '/product/language/', shell: true, program: 'nurt check -e \'remove "/home/user/app/build"\'' },
       { icon: 'braces', title: 'Structured data instead of text', text: 'Commands pass results as records with named fields, such as path, size and modified. Filtering and sorting refer to fields by name, with no text parsing.', path: '/product/language/', shell: false, program: 'find "/home/user/app" glob: "**/*.go"\n  |> filter size > 1mb\n  |> sort size order: desc\n  |> first 5' },
       { icon: 'file-text', title: 'A report of every change', text: 'After each run Nurt returns a report: the changed files, the number of modifications, the sizes before and after, and the differences. The report is available as text, JSON and Markdown, and its schema is published.', path: '/product/effect-reports/', shell: false, program: 'replace /oldName\\(/ "newName(" in: ["/home/user/app/src"] glob: "**/*.go"' },
-      { icon: 'bot', title: 'Built for AI agents', text: 'The same engine runs as a command line program, a Model Context Protocol server, a JSON-RPC server, a language server (LSP) and a C library. An agent uses the same validation, report and change journal as a terminal user.', path: '/product/ai-agents/', shell: true, program: 'nurt mcp --stdio\nnurt serve --stdio' },
+      { icon: 'bot', title: 'Built for AI agents', text: 'The same engine runs as a command line program, a Model Context Protocol server, a JSON-RPC server, a language server (LSP) and a C library. An agent uses the same validation, report and change log as a terminal user.', path: '/product/ai-agents/', shell: true, program: 'nurt mcp --stdio\nnurt serve --stdio' },
       { icon: 'boxes', title: 'One executable, no dependencies', text: 'Support for Git, archives, HTTP, documents and system administration is built into the program. Nurt does not require git, curl, unzip or any other external tool.', path: '/product/platforms/', shell: false, program: 'git.status "/home/user/app"\narchive.list "/home/user/dl/data.zip"\nhttp.request "https://example.com/health" |> assert count: 1' },
       { icon: 'terminal', title: 'Compatible with existing scripts', text: 'Nurt runs cmd batch files, PowerShell scripts, JavaScript programs and npm installs without PowerShell, .NET or Node.js. File changes made by these scripts are recorded in the log and can be rolled back.', path: '/product/features/', shell: true, program: 'pwsh -Command "Remove-Item /tmp/x.txt"\nnurt undo' },
     ],
@@ -88,7 +88,7 @@ export const homeEn: HomeContent = {
     cards: [
       { icon: 'flask-conical', title: 'Testing', text: 'Unit and integration tests, supported platforms and scenarios on a clean system installation.', path: '/quality/testing/' },
       { icon: 'scale', title: 'Conformance', text: 'Comparison of the git.* commands with Git in 778 scenarios, the language specification and the conformance tests of the libraries.', path: '/quality/conformance/' },
-      { icon: 'gauge', title: 'Performance', text: 'The cost of the change journal, execution limits and the results of the task benchmark.', path: '/quality/performance/' },
+      { icon: 'gauge', title: 'Performance', text: 'The cost of the change log, execution limits and the results of the task benchmark.', path: '/quality/performance/' },
       { icon: 'shield-check', title: 'Security and supply chain', text: 'Vulnerability reporting, security advisories, the dependency policy, and signatures of commits and releases.', path: '/quality/supply-chain/' },
     ],
   },
@@ -97,10 +97,10 @@ export const homeEn: HomeContent = {
     title: 'A page for every command',
     lead: 'The guide, the cookbook of ready programs, the reference of every command and the specification of the language.',
     cards: [
-      { icon: 'rocket', title: 'Guide', text: 'Installation, first steps, the language, the command line, the change report, the journal and configuration.', path: '/docs/guide/' },
+      { icon: 'rocket', title: 'Guide', text: 'Installation, first steps, the language, the command line, the change report, the log and configuration.', path: '/docs/guide/' },
       { icon: 'book-open', title: 'Cookbook', text: 'Ready programs for common tasks, from editing many files to administration.', path: '/docs/cookbook/' },
-      { icon: 'terminal', title: 'Commands', text: 'A dedicated page for each of the 229 commands: parameters, default values and examples.', path: '/docs/commands/' },
-      { icon: 'library', title: 'Specification', text: 'The language, the syntax tree, the catalog, the report, the journal, errors and configuration.', path: '/docs/specification/' },
+      { icon: 'terminal', title: 'Commands', text: 'A dedicated page for each of the 230 commands: parameters, default values and examples.', path: '/docs/commands/' },
+      { icon: 'library', title: 'Specification', text: 'The language, the syntax tree, the catalog, the report, the log, errors and configuration.', path: '/docs/specification/' },
     ],
   },
   cta: {

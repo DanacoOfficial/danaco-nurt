@@ -6,7 +6,7 @@
 // Responsibility:   Operations of the command group `notebook`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operations of the command group `notebook`.
@@ -144,6 +144,8 @@ impl Notebook {
     /// assert_eq!(found[0].index, 1);
     /// # Ok::<(), nurt_notebook::NotebookError>(())
     /// ```
+    ///
+    /// The result holds the data of the selected cells.
     pub fn cells(&self, query: &CellQuery<'_>) -> Result<Vec<CellData>, NotebookError> {
         let selected = query.index.is_some() || !query.ids.is_empty();
         let mut indexes: Vec<usize> = if selected {
@@ -193,8 +195,9 @@ impl Notebook {
     /// Inserts a new cell (`notebook.insert`).
     ///
     /// The cell gets a new identifier when the notebook uses identifiers
-    /// (nbformat 4.5 and later). Its `source` takes the form used by the
-    /// other cells: a list of lines or a single string.
+    /// (nbformat 4.5 and later), and so does every existing cell without one.
+    /// Its `source` takes the form used by the other cells: a list of lines
+    /// or a single string.
     ///
     /// # Errors
     ///
@@ -212,10 +215,26 @@ impl Notebook {
             Position::Index(index) => self.check_position(*index)?,
             Position::AfterId(id) => self.index_of_id(id)? + 1,
         };
+        self.give_missing_ids();
         let cell = self.new_cell(cell_type, source);
         let id = cell.get("id").and_then(Value::as_str).map(str::to_owned);
         self.insert_cell(index, cell, cell_type);
         Ok(Inserted { index, id })
+    }
+
+    /// Gives a new identifier to every cell without one when the notebook
+    /// uses identifiers, so that a cell inserted next to them is not the only
+    /// one that has an identifier.
+    fn give_missing_ids(&mut self) {
+        if !self.uses_ids() {
+            return;
+        }
+        for index in 0..self.len() {
+            if self.cell_id(index).is_none() {
+                let id = self.fresh_id();
+                self.with_cell(index, |cell| cell.set("id", json!(id)));
+            }
+        }
     }
 
     /// Replaces the source or type of a cell, or text within cell sources
@@ -432,6 +451,7 @@ impl Notebook {
         outcome
     }
 
+    /// Applies the change to the cell at the index and reports whether it changed.
     fn with_cell(&mut self, index: usize, change: impl FnOnce(&mut JsonObject) -> bool) -> bool {
         self.cell_mut(index).is_some_and(change)
     }
@@ -493,6 +513,7 @@ impl Notebook {
     }
 }
 
+/// Validates the request to replace and returns the cell it names.
 fn validate_replace<'r>(change: &'r Replace<'_>) -> Result<Option<&'r CellRef>, NotebookError> {
     match (&change.find, &change.with, &change.source) {
         (Some(_), _, Some(_)) => {

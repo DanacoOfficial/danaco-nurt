@@ -10,7 +10,7 @@ order: 6
 <!-- Responsibility:   Documents Effect report. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Effect report
 
@@ -47,9 +47,9 @@ An operation with 200 or more targets is a bulk operation. The description shows
 
 ## Large changes need approval
 
-A program that reads only returns its result. A change that stays below the thresholds is applied and reported. Changes that together reach `scope.approve_targets` targets (default 5000) or `scope.approve_bytes` bytes (default `10gib`) in one program or script are not applied: the effect that brings the sum to a threshold is stopped, and the report has the status `planned`, lists its planned changes as a preview does, and carries the error `E_APPROVAL_REQUIRED` with the problem `approval_required`. That effect changes nothing and the trash gets no entry for it. Repeat the same program with the call option `approve: true` (command line `--approve`) to apply it; `erase` is not subject to this check and asks for its own confirmation with `E_CONFIRM`.
+A program that reads only returns its result. A change that stays below the thresholds is applied and reported. Changes that together reach `scope.approve_targets` targets (default 5000) or `scope.approve_bytes` bytes (default `10gib`) in one program or script are applied as well; the report of the effect that brings the sum to a threshold gets the entry `target_count_high` with the number of targets and a detail that names the sum and the threshold. `erase` is not counted and reports what it removed permanently.
 
-The size is not the only reason for an approval. Nurt keeps a free zone: the project (the `base` of the call, the directory of the `.nurt.toml`, the `scope.project_roots` of the user), the directories of `scope.free_dirs` and the temporary directory of the host. Inside it a program runs without approval below the thresholds. A write, a removal or a move outside it (a system directory, the home directory outside the project, another volume), a command that the catalog gives an external or an irreversible effect (`git.push`, `trash.purge`, `package.install`) and an operation with `privilege: elevated` need the approval whatever their size. So does a connection of `http.request` or `http.download` to a local address (loopback, private, link-local or unique local), judged by the address the client connects to, after name resolution and on every redirect (reason `local address`). The error `E_APPROVAL_REQUIRED` gives the zone and the reason in one line, for example `needs approval (zone: approval): external effect; irreversible effect; the change cannot be undone`, says `the change cannot be undone` and states `irreversible: true` in the details when the effect is irreversible (an external effect that `undo` can reverse, such as `start`, does not), and its `fix` repeats the same program. A `run` of a program that removes or overwrites a path that the call cannot record (a system directory, a tree of more than 2000 entries outside `watch`) is announced as irreversible in the plan and needs the approval too. `scope.zones = false` leaves only the thresholds; a project file cannot change `scope.zones` or `scope.free_dirs`.
+The size is never a reason for an approval. Where a change writes does not matter: a write, a removal or a move outside the project, in the home directory or in a system directory runs without approval, is recorded in the log and is reversed by `undo`. A critical command (`git.push` with `force` or `delete`, `disks.format`, `disks.partition`, `directory.remove`, `power.shutdown`) and an operation with `privilege: elevated` need the approval whatever their size; nothing else does. The error `E_APPROVAL_REQUIRED` gives the zone and the reason in one line, for example `` needs approval (zone: approval): critical command `git.push`; the change cannot be undone ``, says `the change cannot be undone` and states `irreversible: true` in the details for a critical command, and its `fix` repeats the same program. Another command with an external or an irreversible effect (`git.push` without `force`, `trash.purge`, `package.install`) runs without an approval, and its report marks what cannot be undone. `scope.zones = false` turns the approval off; a project file cannot change `scope.zones`.
 
 The error says how to repeat the program with an approval: set the environment variable `NURT_APPROVE` to `1` for the call. `0` for either threshold turns that check off, and the thresholds are not keys of a project file, so a project cannot lower them. A call with `preview: true` is never stopped.
 
@@ -81,7 +81,7 @@ The check covers the commands that know the size of what they write before they 
 
 The sum counts the growth of each file (the size after the change minus the size before it), so overwriting a file needs only the difference, and deleting or shrinking a file adds nothing. A command that does not declare the size of its result is not checked; the write then reports a full volume itself.
 
-The space that the [journal](trash.md) needs to keep the previous content never causes a refusal. When it is missing, the operation runs and the report carries the alert described there.
+The space that the [log](trash.md) needs to keep the previous content never causes a refusal. When it is missing, the operation runs and the report carries the alert described there.
 
 ## Errors
 

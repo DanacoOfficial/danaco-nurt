@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('spawn_sync') binding: spawnSync, execSync and execFileSync.
 // Dependencies:     nurt_js, crate::bindings::process_wrap, crate::uv
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `spawn_sync` binding.
@@ -36,10 +36,12 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_method(exports, "spawn", 1, spawn)
 }
 
+/// Returns the property with the given name of the object.
 fn field(scope: &mut dyn Scope, object: Value, name: &str) -> JsResult<Value> {
     scope.get(object, PropertyKey::Name(name))
 }
 
+/// Returns the numeric property with the given name of the object when present.
 fn number_field(scope: &mut dyn Scope, object: Value, name: &str) -> JsResult<Option<f64>> {
     let value = field(scope, object, name)?;
     Ok(match scope.kind(value) {
@@ -48,6 +50,7 @@ fn number_field(scope: &mut dyn Scope, object: Value, name: &str) -> JsResult<Op
     })
 }
 
+/// Converts the given array value into a vector of strings.
 fn strings(scope: &mut dyn Scope, array: Value) -> JsResult<Vec<String>> {
     if !scope.is_array(array) {
         return Ok(Vec::new());
@@ -88,6 +91,7 @@ fn collect<R: Read + Send + 'static>(
     })
 }
 
+/// Runs the child process described by the options synchronously and returns its result.
 #[allow(clippy::cognitive_complexity, reason = "the options of spawnSync are read in the order of Node.js")]
 fn spawn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let options = call.arg(scope, 0);

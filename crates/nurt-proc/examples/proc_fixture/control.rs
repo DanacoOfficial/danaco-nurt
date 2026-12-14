@@ -6,7 +6,7 @@
 // Responsibility:   Modes for the tests of process trees, limits, signals and suspension.
 // Dependencies:     nix, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Modes for the tests of process trees, limits, signals and suspension.
@@ -57,6 +57,7 @@ pub(crate) fn run(mode: &str, args: &[String]) -> Option<ExitCode> {
     Some(code.unwrap_or(ExitCode::from(BAD_ARGUMENTS)))
 }
 
+/// Parses the numeric argument at the index.
 fn number(args: &[String], index: usize) -> Option<u64> {
     args.get(index)?.parse().ok()
 }
@@ -74,6 +75,7 @@ fn lock(path: &str) -> Option<nix::fcntl::Flock<std::fs::File>> {
     nix::fcntl::Flock::lock(file, nix::fcntl::FlockArg::LockExclusive).ok()
 }
 
+/// Holds the lock of the file for the requested time.
 #[cfg(unix)]
 fn hold_lock(args: &[String]) -> Option<ExitCode> {
     let millis = number(args, 1)?;
@@ -82,33 +84,39 @@ fn hold_lock(args: &[String]) -> Option<ExitCode> {
     Some(sleep(millis))
 }
 
+/// Waits for the lock of the file to be released.
 #[cfg(unix)]
 fn lock_wait(args: &[String]) -> Option<ExitCode> {
     let _held = lock(args.first()?)?;
     Some(ExitCode::SUCCESS)
 }
 
+/// Returns none because locking is not supported on this platform.
 #[cfg(not(unix))]
 fn hold_lock(_args: &[String]) -> Option<ExitCode> {
     None
 }
 
+/// Returns none because locking is not supported on this platform.
 #[cfg(not(unix))]
 fn lock_wait(_args: &[String]) -> Option<ExitCode> {
     None
 }
 
+/// Sleeps for the given number of milliseconds and returns success.
 fn sleep(millis: u64) -> ExitCode {
     std::thread::sleep(Duration::from_millis(millis));
     ExitCode::SUCCESS
 }
 
+/// Writes the line to the standard output and flushes it.
 fn say(line: &str) {
     let mut stdout = std::io::stdout().lock();
     writeln!(stdout, "{line}").ok();
     stdout.flush().ok();
 }
 
+/// Starts a tree of child processes.
 fn spawn_tree(args: &[String]) -> Option<ExitCode> {
     let depth = number(args, 0)?;
     let millis = number(args, 1)?;
@@ -125,6 +133,7 @@ fn spawn_tree(args: &[String]) -> Option<ExitCode> {
     Some(sleep(millis))
 }
 
+/// Starts a detached child process.
 fn detach(args: &[String]) -> Option<ExitCode> {
     let millis = number(args, 0)?;
     let keep = match args.get(1)?.as_str() {
@@ -170,6 +179,7 @@ fn release_inherited_output() {
 #[cfg(not(windows))]
 fn release_inherited_output() {}
 
+/// Ignores the termination signal for the requested time.
 fn ignore_term(args: &[String]) -> Option<ExitCode> {
     let millis = number(args, 0)?;
     #[cfg(unix)]
@@ -263,6 +273,7 @@ fn process_cpu_time() -> Option<Duration> {
     ))
 }
 
+/// Allocates the requested amount of memory and holds it.
 fn alloc(args: &[String]) -> Option<ExitCode> {
     let mebibytes = usize::try_from(number(args, 0)?).ok()?;
     let millis = number(args, 1)?;
@@ -276,6 +287,7 @@ fn alloc(args: &[String]) -> Option<ExitCode> {
     Some(code)
 }
 
+/// Prints a line at the requested interval.
 fn print_every(args: &[String]) -> Option<ExitCode> {
     let millis = number(args, 0)?;
     let count = number(args, 1)?;
@@ -286,6 +298,7 @@ fn print_every(args: &[String]) -> Option<ExitCode> {
     Some(ExitCode::SUCCESS)
 }
 
+/// Copies the standard input to the standard output.
 fn copy_input() -> ExitCode {
     let mut input = Vec::new();
     if std::io::stdin().read_to_end(&mut input).is_err() {
@@ -302,6 +315,7 @@ fn copy_input() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Prints a line to the standard output and a line to the standard error.
 fn print_both() -> ExitCode {
     say("out");
     let mut stderr = std::io::stderr().lock();
@@ -309,6 +323,7 @@ fn print_both() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Raises the requested signal in the current process.
 #[cfg(unix)]
 fn raise(args: &[String]) -> Option<ExitCode> {
     let number = i32::try_from(number(args, 0)?).ok()?;
@@ -317,6 +332,7 @@ fn raise(args: &[String]) -> Option<ExitCode> {
     Some(ExitCode::FAILURE)
 }
 
+/// Returns none because raising signals is not supported on this platform.
 #[cfg(not(unix))]
 fn raise(_args: &[String]) -> Option<ExitCode> {
     None

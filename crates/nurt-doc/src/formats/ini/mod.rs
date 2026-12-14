@@ -6,7 +6,7 @@
 // Responsibility:   INI documents and their dialects.
 // Dependencies:     format, nurt_contracts, parse, profile, support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! INI documents and their dialects.
@@ -167,6 +167,7 @@ impl IniDocument {
         self.commit(plan)
     }
 
+    /// Applies the plan and returns the number of changes.
     fn commit(&mut self, plan: edit::Plan) -> Result<usize, Error> {
         let count = plan.count;
         if let Some(text) = edit::apply_and_verify(self, &plan)? {
@@ -175,6 +176,7 @@ impl IniDocument {
         Ok(count)
     }
 
+    /// Returns the value of the node.
     fn node_value(&self, node: &Node) -> Value {
         match node {
             Node::Leaf(id) => self.entry_value(*id),
@@ -193,6 +195,7 @@ impl IniDocument {
         }
     }
 
+    /// Returns the value of the entry.
     fn entry_value(&self, id: usize) -> Value {
         match &self.parsed.entry(id).value {
             Some(text) => Value::Text(text.clone()),
@@ -201,6 +204,7 @@ impl IniDocument {
         }
     }
 
+    /// Builds the item of the hit.
     fn item(&self, hit: &Hit<'_>, index: &LineIndex) -> Result<DocItem, Error> {
         let key = KeyPath::new(None, hit.path.clone())
             .map_err(|error| parse_error("ini", &error.to_string(), &self.text, 0))?;
@@ -238,6 +242,7 @@ impl IniDocument {
         }
     }
 
+    /// Returns the range of lines of the node.
     fn lines_range(&self, node: &Node) -> Range<usize> {
         let mut lines = Vec::new();
         collect_lines(&self.parsed, node, &mut lines);
@@ -309,6 +314,7 @@ fn build_tree(text: &str, parsed: &Parsed, profile: IniProfile) -> Result<Node, 
     Ok(Node::Map(root))
 }
 
+/// Builds the error of a name that clashes with an existing one.
 fn name_clash(text: &str, parsed: &Parsed, line: Option<usize>, name: &str) -> Error {
     let offset = line.map_or(0, |l| parsed.line(l).start);
     parse_error(
@@ -319,6 +325,7 @@ fn name_clash(text: &str, parsed: &Parsed, line: Option<usize>, name: &str) -> E
     )
 }
 
+/// Adds the entry to the map.
 fn add_entry(map: &mut Map, parsed: &Parsed, id: usize, profile: IniProfile) -> Result<(), String> {
     let entry = parsed.entry(id);
     let rules = profile.rules();

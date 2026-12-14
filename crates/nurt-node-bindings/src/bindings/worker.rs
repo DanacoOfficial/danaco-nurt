@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('worker') binding: the identity of the thread and the Worker handle that runs a runtime on a second thread.
 // Dependencies:     nurt_js, crate::bindings::messaging, crate::environment, crate::errors, crate::loop_api
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `worker` binding.
@@ -224,6 +224,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
     Ok(())
 }
 
+/// Creates the array that holds the resource limits of the worker.
 fn new_limits(scope: &mut dyn Scope) -> JsResult<Value> {
     let count = K_TOTAL_RESOURCE_LIMIT_COUNT as usize;
     let buffer = scope.new_array_buffer(count * 8)?;
@@ -257,6 +258,7 @@ fn string_pairs(scope: &mut dyn Scope, object: Value) -> JsResult<Vec<(String, S
     Ok(pairs)
 }
 
+/// Converts the given list value into a vector of strings when it is an array.
 fn string_list(scope: &mut dyn Scope, list: Value) -> JsResult<Option<Vec<String>>> {
     if !scope.is_array(list) {
         return Ok(None);
@@ -269,6 +271,7 @@ fn string_list(scope: &mut dyn Scope, list: Value) -> JsResult<Option<Vec<String
     Ok(Some(items))
 }
 
+/// Constructs a worker from the arguments of the call.
 fn worker_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     if !call.is_construct_call() {
         return Err(errors::invalid_this("Worker"));
@@ -354,6 +357,7 @@ fn worker_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Valu
     Ok(call.this)
 }
 
+/// Returns the worker handle wrapped in the receiver of the call.
 fn this_worker(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Rc<WorkerHandle>> {
     scope
         .wrapped(call.this)?
@@ -361,6 +365,7 @@ fn this_worker(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Rc<Worker
         .ok_or_else(|| errors::invalid_this("Worker"))
 }
 
+/// Starts the thread of the worker.
 fn start_thread(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let worker = this_worker(scope, call)?;
     let Some(launch) = worker.launch.borrow_mut().take() else {
@@ -399,6 +404,7 @@ fn start_thread(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Stops the thread of the worker.
 fn stop_thread(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let worker = this_worker(scope, call)?;
     worker.control.request_stop();
@@ -410,28 +416,33 @@ fn stop_thread(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Makes the worker keep the event loop alive.
 fn ref_worker(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let worker = this_worker(scope, call)?;
     worker.core.handle_ref(worker.handle);
     Ok(scope.undefined())
 }
 
+/// Makes the worker no longer keep the event loop alive.
 fn unref_worker(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let worker = this_worker(scope, call)?;
     worker.core.handle_unref(worker.handle);
     Ok(scope.undefined())
 }
 
+/// Returns whether the worker keeps the event loop alive.
 fn has_ref_worker(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let worker = this_worker(scope, call)?;
     let referenced = worker.core.handle_has_ref(worker.handle);
     Ok(scope.boolean(referenced))
 }
 
+/// Returns the array of the resource limits of the worker.
 fn get_resource_limits(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     new_limits(scope)
 }
 
+/// Returns the current loop time in milliseconds.
 fn loop_time(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(-1.0))
 }

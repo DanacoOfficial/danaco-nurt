@@ -6,7 +6,7 @@
 // Responsibility:   Sockets of macOS, read per process with `proc_pidinfo(PROC_PIDLISTFDS)` and `proc_pidfdinfo(PROC_PIDFDSOCKETINFO)`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sockets of macOS, read per process with `proc_pidinfo(PROC_PIDLISTFDS)`
@@ -60,6 +60,7 @@ fn descriptors(pid: c_int) -> Option<Vec<libc::proc_fdinfo>> {
     Some(buffer)
 }
 
+/// Returns the information about the socket of the descriptor.
 fn socket_info(pid: c_int, fd: c_int) -> Option<Vec<u8>> {
     let mut buffer = vec![0_u8; SOCKET_FDINFO_SIZE];
     let size = c_int::try_from(buffer.len()).ok()?;
@@ -77,6 +78,7 @@ fn socket_info(pid: c_int, fd: c_int) -> Option<Vec<u8>> {
 }
 
 impl SocketSource for LibprocSockets {
+    /// Returns the table of sockets of all processes.
     fn sockets(&self, protocols: ProtocolFilter) -> Result<SocketTable> {
         let mut table = SocketTable::default();
         for pid in list_pids()? {

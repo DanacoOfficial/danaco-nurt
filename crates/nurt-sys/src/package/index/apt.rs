@@ -6,7 +6,7 @@
 // Responsibility:   APT package lists (`/var/lib/apt/lists/*_Packages*`).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! APT package lists (`/var/lib/apt/lists/*_Packages*`).
@@ -27,6 +27,7 @@ const PACKAGES_MARKER: &str = "_Packages";
 const KIBIBYTE: u64 = 1024;
 const EXTENSIONS: [&str; 6] = ["", ".gz", ".xz", ".lz4", ".bz2", ".zst"];
 
+/// Reads the index of the APT packages.
 pub(super) fn read(env: &HostEnv, sink: EntrySink<'_>, report: &mut IndexReport) {
     let architectures = architectures(env);
     for path in env.list_dir(LISTS_DIR) {
@@ -76,6 +77,7 @@ pub(super) fn read(env: &HostEnv, sink: EntrySink<'_>, report: &mut IndexReport)
     }
 }
 
+/// Returns the architectures that the system supports.
 fn architectures(env: &HostEnv) -> Option<BTreeSet<String>> {
     let text = fs::read_to_string(env.resolve(ARCHITECTURES_FILE)).ok()?;
     let mut set: BTreeSet<String> = text
@@ -114,6 +116,7 @@ fn list_source(file_name: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// Covers the case: list source names mirror suite and component.
     #[test]
     fn list_source_names_mirror_suite_and_component() {
         assert_eq!(

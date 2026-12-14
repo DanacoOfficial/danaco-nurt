@@ -6,7 +6,7 @@
 // Responsibility:   The checks of `analyze.check`: external tools and built-in analyses.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The checks of `analyze.check`: external tools and built-in analyses.
@@ -94,16 +94,19 @@ struct ToolReport {
     note: Option<NotableEntry>,
 }
 
+/// Converts the duration into a duration of the contract.
 fn millis(duration: StdDuration) -> Duration {
     Duration::from_millis(i64::try_from(duration.as_millis()).unwrap_or(i64::MAX))
 }
 
+/// Creates the notable entry of a missing tool.
 fn missing(detail: String) -> NotableEntry {
     let mut entry = NotableEntry::new(Notable::ToolMissing);
     entry.detail = Some(detail);
     entry
 }
 
+/// Reports whether the request asks for the kind of finding.
 fn wanted(request: &CheckRequest, kind: FindingKind) -> bool {
     request
         .checks
@@ -171,6 +174,7 @@ fn unavailable(check: &mut AnalysisCheck, reason: &str) {
     check.message = Some(format!("tool unavailable: {reason}"));
 }
 
+/// Runs one tool and returns its check.
 fn run_one(
     ctx: &ExecCtx,
     request: &CheckRequest,
@@ -230,6 +234,7 @@ fn run_one(
     }
 }
 
+/// Runs the external checks of the request.
 fn external_checks(
     ctx: &ExecCtx,
     request: &CheckRequest,
@@ -331,6 +336,7 @@ fn crashed(tool: Tool) -> ToolReport {
     }
 }
 
+/// Creates the check that carries only a status.
 fn status_only(kind: FindingKind, tool: Option<&str>, status: CheckStatus) -> AnalysisCheck {
     AnalysisCheck {
         check: kind.to_string(),
@@ -357,6 +363,7 @@ fn builtin_kinds(request: &CheckRequest) -> Vec<FindingKind> {
         .collect()
 }
 
+/// Runs the built-in checks of the request.
 fn builtin_checks(
     ctx: &ExecCtx,
     request: &CheckRequest,
@@ -452,6 +459,7 @@ fn builtin_checks(
     result
 }
 
+/// Reads the source file when its size is within the limit.
 fn read_source(path: &std::path::Path) -> std::io::Result<Vec<u8>> {
     if std::fs::metadata(path)?.len() > SOURCE_MAX_BYTES {
         return Err(std::io::ErrorKind::InvalidInput.into());
@@ -547,6 +555,7 @@ pub(crate) fn perform(
 mod tests {
     use super::*;
 
+    /// Covers the case: a panicked check is a failed check with a note.
     #[test]
     fn a_panicked_check_is_a_failed_check_with_a_note() {
         let report = crashed(Tool::Eslint);
@@ -562,6 +571,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a check says how many files it examined.
     #[test]
     fn a_check_says_how_many_files_it_examined() {
         assert_eq!(checked_message(1, 0), "checked 1 file");
@@ -579,6 +589,7 @@ mod tests {
         assert!(matches!(check.status, CheckStatus::Ok));
     }
 
+    /// Covers the case: a check that examined no file did not run.
     #[test]
     fn a_check_that_examined_no_file_did_not_run() {
         let mut check = status_only(FindingKind::Duplication, Some("builtin"), CheckStatus::Ok);
@@ -595,6 +606,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: an unavailable tool is named.
     #[test]
     fn an_unavailable_tool_is_named() {
         let mut check = status_only(FindingKind::Lint, Some("ruff"), CheckStatus::Missing);

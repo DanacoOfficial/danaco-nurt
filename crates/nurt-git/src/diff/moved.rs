@@ -6,7 +6,7 @@
 // Responsibility:   Detection of moved blocks.
 // Dependencies:     bstr
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of moved blocks.
@@ -78,6 +78,7 @@ pub fn mark_moved(files: &mut [FileDiff]) {
     }
 }
 
+/// Returns the best matching added block for the removed block at the position.
 fn best_match(
     removed: &[Located],
     at: usize,
@@ -112,6 +113,7 @@ fn best_match(
     best
 }
 
+/// Attaches the moved block to the files of the two locations.
 fn attach(files: &mut [FileDiff], from: &Located, to: &Located, length: usize) {
     let block = MovedBlock {
         from_path: block_path(files, from, true),
@@ -131,6 +133,7 @@ fn attach(files: &mut [FileDiff], from: &Located, to: &Located, length: usize) {
     }
 }
 
+/// Returns the path of the block at the location.
 fn block_path(files: &[FileDiff], place: &Located, old_side: bool) -> BString {
     let Some(file) = files.get(place.file) else {
         return BString::default();
@@ -143,6 +146,7 @@ fn block_path(files: &[FileDiff], place: &Located, old_side: bool) -> BString {
     }
 }
 
+/// Collects the removed and the added locations of the files.
 fn collect(files: &[FileDiff]) -> (Vec<Located>, Vec<Located>) {
     let mut removed = Vec::new();
     let mut added = Vec::new();
@@ -248,6 +252,7 @@ pub fn only_moved(hunk: &super::hunk::Hunk) -> bool {
     true
 }
 
+/// Returns the old path of the hunk.
 fn hunk_old_path(hunk: &super::hunk::Hunk) -> BString {
     hunk.old_path.clone().unwrap_or_else(|| hunk.path.clone())
 }
@@ -258,6 +263,7 @@ mod tests {
     use crate::diff::canonical::{Driver, FileOptions, FilePair, diff_contents};
     use crate::diff::source::{Entry, MODE_FILE};
 
+    /// Builds the file difference with the old and the new content for the tests.
     fn file(path: &str, old: &str, new: &str) -> FileDiff {
         let side = Some(Entry {
             mode: MODE_FILE,
@@ -280,6 +286,7 @@ mod tests {
         )
     }
 
+    /// Builds the located line with the given key, line and run length.
     fn located(key: &str, line: u32, run: usize) -> Located {
         Located {
             key: key.as_bytes().to_vec(),
@@ -290,6 +297,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: only the first added lines with the key are tried as block starts.
     #[test]
     fn only_the_first_added_lines_with_the_key_are_tried_as_block_starts() {
         let removed = vec![located("x", 1, 0), located("y", 2, 0), located("z", 3, 0)];
@@ -307,6 +315,7 @@ mod tests {
         assert_eq!((start < late, length), (true, 1));
     }
 
+    /// Covers the case: finds block moved within a file.
     #[test]
     fn finds_block_moved_within_a_file() {
         let old = "const A = 1;\nconst B = 2;\nconst C = 3;\nconst D = 4;\nfn x() {}\nfn y() {}\nfn z() {}\nfn w() {}\nfn v() {}\nfn u() {}\nfn t() {}\n";
@@ -325,6 +334,7 @@ mod tests {
         assert!(files[0].hunks.iter().all(only_moved));
     }
 
+    /// Covers the case: finds block moved between files ignoring indentation.
     #[test]
     fn finds_block_moved_between_files_ignoring_indentation() {
         let mut files = vec![
@@ -339,6 +349,7 @@ mod tests {
         assert_eq!(files[0].hunks[0].moved, vec![block]);
     }
 
+    /// Covers the case: ignores short and blank blocks.
     #[test]
     fn ignores_short_and_blank_blocks() {
         let mut files = vec![file("a.txt", "x\ny\n\n\n\nz\n", "z\nx\ny\n")];

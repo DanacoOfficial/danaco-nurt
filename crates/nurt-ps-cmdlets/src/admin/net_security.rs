@@ -6,7 +6,7 @@
 // Responsibility:   The cmdlets of the NetSecurity module on the firewall.* commands.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cmdlets of the `NetSecurity` module on the `firewall.*` commands.
@@ -20,7 +20,7 @@
 //! - `Remove-NetFirewallRule` and `Disable-NetFirewallRule` run
 //!   `firewall.remove`; a disabled rule is a removed rule;
 //! - `Set-NetFirewallRule` removes the rule and creates the changed one in
-//!   one program of two statements, so the engine journals both changes as
+//!   one program of two statements, so the engine logs both changes as
 //!   one operation;
 //! - `Enable-NetFirewallRule` creates the rules of its `-InputObject` that
 //!   the firewall does not list.
@@ -51,6 +51,7 @@ struct Rule {
     zone: Option<String>,
 }
 
+/// Returns the trimmed value or none when it is empty.
 fn optional(value: String) -> Option<String> {
     let trimmed = value.trim();
     if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("any") {
@@ -60,6 +61,7 @@ fn optional(value: String) -> Option<String> {
     }
 }
 
+/// Builds the firewall rule from the record.
 fn rule_from_record(record: &serde_json::Value) -> Rule {
     let name = record_text(record, &["key", "name", "rule"]);
     let direction = record_text(record, &["direction"]).to_ascii_lowercase();
@@ -84,6 +86,7 @@ fn rule_from_record(record: &serde_json::Value) -> Rule {
     }
 }
 
+/// Returns the normalized word of the rule action.
 fn action_word(text: &str) -> String {
     match text.to_ascii_lowercase().as_str() {
         "block" | "deny" => "deny".to_owned(),
@@ -91,6 +94,7 @@ fn action_word(text: &str) -> String {
     }
 }
 
+/// Returns the firewall zone of the profile text.
 fn profile_zone(text: &str) -> Option<String> {
     let lower = text.trim().to_ascii_lowercase();
     match lower.as_str() {
@@ -146,6 +150,7 @@ fn rules_from_object(cx: &mut dyn CmdletContext, object: &Value) -> Vec<Rule> {
         .collect()
 }
 
+/// Returns the literal of the port for the firewall program.
 fn port_literal(port: &str) -> String {
     if !port.is_empty() && port.chars().all(|c| c.is_ascii_digit()) {
         port.to_owned()
@@ -154,6 +159,7 @@ fn port_literal(port: &str) -> String {
     }
 }
 
+/// Builds the statement that creates the rule.
 fn create_statement(rule: &Rule) -> Prog {
     let command = if rule.action == "deny" {
         "firewall.deny"
@@ -168,6 +174,7 @@ fn create_statement(rule: &Rule) -> Prog {
         .opt("zone", rule.zone.as_deref())
 }
 
+/// Builds the statement that removes the rule.
 fn remove_statement(rule: &Rule) -> Prog {
     Prog::new("firewall.remove")
         .arg(&port_literal(&rule.port))
@@ -178,6 +185,7 @@ fn remove_statement(rule: &Rule) -> Prog {
         .word("action", &rule.action)
 }
 
+/// Joins the statements into one text.
 fn join_statements(statements: Vec<Prog>) -> String {
     let mut iterator = statements.into_iter();
     let Some(first) = iterator.next() else {
@@ -190,6 +198,7 @@ fn join_statements(statements: Vec<Prog>) -> String {
     program.build()
 }
 
+/// Builds the object of the firewall rule.
 fn rule_object(rule: &Rule) -> Value {
     let profile = rule
         .zone
@@ -311,6 +320,7 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     add_all(registry, platform, defs);
 }
 
+/// Reads the firewall rules with their records.
 fn read_rules(cx: &mut dyn CmdletContext) -> Result<Vec<(Rule, serde_json::Value)>, RuntimeError> {
     let result = execute(
         cx,
@@ -324,6 +334,7 @@ fn read_rules(cx: &mut dyn CmdletContext) -> Result<Vec<(Rule, serde_json::Value
         .collect())
 }
 
+/// Implements the Get-NetFirewallRule cmdlet.
 fn get_net_firewall_rule(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = list(cx, "Name");
     let displays = list(cx, "DisplayName");
@@ -406,6 +417,7 @@ fn select_rules(
     Ok(selected)
 }
 
+/// Implements the New-NetFirewallRule cmdlet.
 fn new_net_firewall_rule(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let display = text(cx, "DisplayName").unwrap_or_default();
     let name = text(cx, "Name").unwrap_or_else(|| display.clone());
@@ -471,6 +483,7 @@ fn new_net_firewall_rule(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError>
     Ok(())
 }
 
+/// Implements the Remove-NetFirewallRule cmdlet.
 fn remove_net_firewall_rule(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let existing = if raw(cx, "InputObject").is_some()
         && list(cx, "Name").is_empty()
@@ -496,6 +509,7 @@ fn remove_net_firewall_rule(cx: &mut dyn CmdletContext) -> Result<(), RuntimeErr
     Ok(())
 }
 
+/// Implements the Disable-NetFirewallRule cmdlet.
 fn disable_net_firewall_rule(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let existing = if raw(cx, "InputObject").is_some()
         && list(cx, "Name").is_empty()
@@ -521,6 +535,7 @@ fn disable_net_firewall_rule(cx: &mut dyn CmdletContext) -> Result<(), RuntimeEr
     Ok(())
 }
 
+/// Implements the Enable-NetFirewallRule cmdlet.
 fn enable_net_firewall_rule(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let existing = read_rules(cx)?;
     let selected = select_rules(cx, &existing)?;
@@ -552,6 +567,7 @@ fn enable_net_firewall_rule(cx: &mut dyn CmdletContext) -> Result<(), RuntimeErr
     Ok(())
 }
 
+/// Implements the Set-NetFirewallRule cmdlet.
 fn set_net_firewall_rule(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let existing = read_rules(cx)?;
     let selected = select_rules(cx, &existing)?;

@@ -10,7 +10,7 @@ order: 5
 <!-- Responsibility:   Documents Command line. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Wiersz poleceń {#command-line}
 
@@ -20,7 +20,7 @@ order: 5
 nurt -V | --version
 nurt -h | --help
 nurt <program>
-nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--cursor C] [--verbosity V] [--privilege P] [--as-user NAME] <program>
+nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--answer] [--json | --format F] [--limit N] [--cursor C] [--verbosity V] [--privilege P] [--as-user NAME] <program>
 nurt script <file.nurt> [--preview]
 nurt check <file.nurt | -e '<program>'>
 nurt fmt <file.nurt> [--variant a|b|c]
@@ -33,7 +33,7 @@ nurt history|undo|redo [arguments]
 nurt serve --stdio
 nurt mcp [--stdio | --http <address>]
 nurt lsp
-nurt migrate <file.sh | file.ps1>
+nurt migrate <file.sh | file.ps1 | file.bat | file.cmd>
 nurt service install|uninstall|status|run
 nurt trash salvage <volume>
 nurt ext install|update|remove|list|trust

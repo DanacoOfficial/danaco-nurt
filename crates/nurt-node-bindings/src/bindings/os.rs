@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('os') binding: system information for the os module.
 // Dependencies:     nurt_js, libc, windows-sys, crate::environment, crate::uv
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `os` binding.
@@ -75,12 +75,14 @@ fn fill_context(scope: &mut dyn Scope, context: Value, code: i32, syscall: &str)
     scope.set_string(context, "syscall", syscall)
 }
 
+/// Fails the call with the error.
 fn fail_with(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize, error: &std::io::Error, syscall: &str) -> JsResult<Value> {
     let context = call.arg(scope, index);
     fill_context(scope, context, uv::from_io_error(error), syscall)?;
     Ok(scope.undefined())
 }
 
+/// Returns the information about the operating system.
 fn get_os_information(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let [system, version, release, machine] = os_information();
     let items = [
@@ -92,6 +94,7 @@ fn get_os_information(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<V
     scope.new_array_from(&items)
 }
 
+/// Returns the host name.
 fn get_hostname(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     match hostname() {
         Ok(name) => scope.string(&name),
@@ -99,6 +102,7 @@ fn get_hostname(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Returns the home directory.
 fn get_home_directory(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     match home_directory() {
         Some(home) => scope.string(&home),
@@ -112,6 +116,7 @@ fn get_home_directory(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
     }
 }
 
+/// Returns the uptime.
 fn get_uptime(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     match uptime() {
         Some(seconds) => Ok(scope.number(seconds)),
@@ -125,6 +130,7 @@ fn get_uptime(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Returns the load averages.
 fn get_load_avg(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let target = call.arg(scope, 0);
     let values = load_average();
@@ -138,6 +144,7 @@ fn get_load_avg(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Returns the information about the processors.
 fn get_cpus(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let mut items = Vec::new();
     for cpu in cpus() {
@@ -150,6 +157,7 @@ fn get_cpus(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     scope.new_array_from(&items)
 }
 
+/// Returns the addresses of the network interfaces.
 fn get_interface_addresses(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let mut items = Vec::new();
     for entry in interface_addresses() {
@@ -164,6 +172,7 @@ fn get_interface_addresses(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsRes
     scope.new_array_from(&items)
 }
 
+/// Returns the information about the user.
 fn get_user_info(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let Some(user) = user_info() else {
         return fail_with(
@@ -203,6 +212,7 @@ fn get_user_info(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> 
     Ok(result)
 }
 
+/// Returns the priority of the process.
 fn get_priority(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let pid = call.arg(scope, 0);
     let pid = num_traits::AsPrimitive::<i32>::as_(scope.to_number(pid)?);
@@ -212,6 +222,7 @@ fn get_priority(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Sets the priority of the process.
 fn set_priority(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let pid = call.arg(scope, 0);
     let pid = num_traits::AsPrimitive::<i32>::as_(scope.to_number(pid)?);
@@ -255,6 +266,7 @@ struct User {
     shell: Option<String>,
 }
 
+/// Returns the name of the architecture of the machine.
 fn machine() -> String {
     match std::env::consts::ARCH {
         "aarch64" => "arm64".to_owned(),
@@ -262,6 +274,7 @@ fn machine() -> String {
     }
 }
 
+/// Converts the C characters to text.
 #[cfg(unix)]
 fn c_text(field: &[libc::c_char]) -> String {
     let bytes: Vec<u8> = field
@@ -289,6 +302,7 @@ fn os_information() -> [String; 4] {
     ]
 }
 
+/// Returns the text value of the registry.
 #[cfg(windows)]
 fn registry_text(name: &str) -> Option<String> {
     use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
@@ -315,6 +329,7 @@ fn registry_text(name: &str) -> Option<String> {
     Some(String::from_utf16_lossy(buffer.get(..units).unwrap_or_default()))
 }
 
+/// Returns the number value of the registry.
 #[cfg(windows)]
 fn registry_number(name: &str) -> Option<u32> {
     use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RegGetValueW};
@@ -359,6 +374,7 @@ fn os_information() -> [String; 4] {
     [std::env::consts::OS.to_owned(), String::new(), String::new(), machine()]
 }
 
+/// Returns the host name on Unix.
 #[cfg(unix)]
 fn hostname() -> std::io::Result<String> {
     let mut buffer = [0 as libc::c_char; 256];
@@ -369,11 +385,13 @@ fn hostname() -> std::io::Result<String> {
     Ok(c_text(&buffer))
 }
 
+/// Returns the host name on Windows.
 #[cfg(not(unix))]
 fn hostname() -> std::io::Result<String> {
     std::env::var("COMPUTERNAME").map_err(|_| std::io::Error::from(std::io::ErrorKind::NotFound))
 }
 
+/// Returns the entry of the password database of the user.
 #[cfg(unix)]
 fn password_entry() -> Option<(f64, f64, String, String, String)> {
     // SAFETY: `getuid` has no preconditions.
@@ -406,6 +424,7 @@ fn password_entry() -> Option<(f64, f64, String, String, String)> {
     ))
 }
 
+/// Returns the home directory on Unix.
 #[cfg(unix)]
 fn home_directory() -> Option<String> {
     std::env::var("HOME")
@@ -414,11 +433,13 @@ fn home_directory() -> Option<String> {
         .or_else(|| password_entry().map(|entry| entry.3))
 }
 
+/// Returns the home directory on Windows.
 #[cfg(not(unix))]
 fn home_directory() -> Option<String> {
     std::env::var("USERPROFILE").ok().filter(|home| !home.is_empty())
 }
 
+/// Returns the information about the user on Unix.
 #[cfg(unix)]
 fn user_info() -> Option<User> {
     let (uid, gid, username, homedir, shell) = password_entry()?;
@@ -431,6 +452,7 @@ fn user_info() -> Option<User> {
     })
 }
 
+/// Returns the information about the user on Windows.
 #[cfg(not(unix))]
 fn user_info() -> Option<User> {
     Some(User {
@@ -442,12 +464,14 @@ fn user_info() -> Option<User> {
     })
 }
 
+/// Returns the uptime on Linux.
 #[cfg(target_os = "linux")]
 fn uptime() -> Option<f64> {
     let text = std::fs::read_to_string("/proc/uptime").ok()?;
     text.split_whitespace().next()?.parse().ok()
 }
 
+/// Returns the uptime on macOS.
 #[cfg(all(unix, not(target_os = "linux")))]
 fn uptime() -> Option<f64> {
     // SAFETY: `timeval` holds only integers, for which all-zero bytes are a valid value;
@@ -469,6 +493,7 @@ fn uptime() -> Option<f64> {
     Some(now - boot.tv_sec as f64)
 }
 
+/// Returns the uptime on Windows.
 #[cfg(windows)]
 fn uptime() -> Option<f64> {
     // SAFETY: `GetTickCount64` has no preconditions.
@@ -476,6 +501,7 @@ fn uptime() -> Option<f64> {
     Some((milliseconds / 1000) as f64)
 }
 
+/// Returns no uptime on a system that is not supported.
 #[cfg(not(any(unix, windows)))]
 fn uptime() -> Option<f64> {
     None
@@ -494,6 +520,7 @@ fn load_average() -> [f64; 3] {
     [0.0; 3]
 }
 
+/// Returns the value of the memory information with the key.
 #[cfg(target_os = "linux")]
 fn meminfo(key: &str) -> Option<u64> {
     let text = std::fs::read_to_string("/proc/meminfo").ok()?;
@@ -504,16 +531,19 @@ fn meminfo(key: &str) -> Option<u64> {
     })
 }
 
+/// Returns the free memory in bytes.
 #[cfg(target_os = "linux")]
 fn free_memory() -> u64 {
     meminfo("MemAvailable").or_else(|| meminfo("MemFree")).unwrap_or(0)
 }
 
+/// Returns the total memory in bytes.
 #[cfg(target_os = "linux")]
 fn total_memory() -> u64 {
     meminfo("MemTotal").unwrap_or(0)
 }
 
+/// Returns the value of the kernel parameter as a 64-bit number.
 #[cfg(all(unix, not(target_os = "linux")))]
 fn sysctl_u64(name: &std::ffi::CStr) -> u64 {
     let mut value = 0_u64;
@@ -525,6 +555,7 @@ fn sysctl_u64(name: &std::ffi::CStr) -> u64 {
     if status == 0 { value } else { 0 }
 }
 
+/// Returns the free memory in bytes on macOS.
 #[cfg(all(unix, not(target_os = "linux")))]
 fn free_memory() -> u64 {
     // SAFETY: `sysconf` has no preconditions.
@@ -533,11 +564,13 @@ fn free_memory() -> u64 {
     pages.saturating_mul(page)
 }
 
+/// Returns the total memory in bytes on macOS.
 #[cfg(all(unix, not(target_os = "linux")))]
 fn total_memory() -> u64 {
     sysctl_u64(c"hw.memsize")
 }
 
+/// Returns the memory status on Windows.
 #[cfg(windows)]
 fn memory_status() -> Option<windows_sys::Win32::System::SystemInformation::MEMORYSTATUSEX> {
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
@@ -549,26 +582,31 @@ fn memory_status() -> Option<windows_sys::Win32::System::SystemInformation::MEMO
     (unsafe { GlobalMemoryStatusEx(&mut status) } != 0).then_some(status)
 }
 
+/// Returns the free memory in bytes on Windows.
 #[cfg(windows)]
 fn free_memory() -> u64 {
     memory_status().map_or(0, |status| status.ullAvailPhys)
 }
 
+/// Returns the total memory in bytes on Windows.
 #[cfg(windows)]
 fn total_memory() -> u64 {
     memory_status().map_or(0, |status| status.ullTotalPhys)
 }
 
+/// Returns no free memory on a system that is not supported.
 #[cfg(not(any(unix, windows)))]
 fn free_memory() -> u64 {
     0
 }
 
+/// Returns no total memory on a system that is not supported.
 #[cfg(not(any(unix, windows)))]
 fn total_memory() -> u64 {
     0
 }
 
+/// Returns the information about the processors on Linux.
 #[cfg(target_os = "linux")]
 fn cpus() -> Vec<Cpu> {
     let info = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
@@ -605,6 +643,7 @@ fn cpus() -> Vec<Cpu> {
     out
 }
 
+/// Returns the information about the processors on the other systems.
 #[cfg(not(target_os = "linux"))]
 fn cpus() -> Vec<Cpu> {
     let count = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
@@ -618,6 +657,7 @@ fn cpus() -> Vec<Cpu> {
         .collect()
 }
 
+/// Returns the model of the processor on macOS.
 #[cfg(all(unix, not(target_os = "linux")))]
 fn cpu_model() -> String {
     let mut buffer = [0_u8; 256];
@@ -635,11 +675,13 @@ fn cpu_model() -> String {
         .to_owned()
 }
 
+/// Returns the model of the processor on Windows.
 #[cfg(not(unix))]
 fn cpu_model() -> String {
     std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_else(|_| "unknown".to_owned())
 }
 
+/// Formats the address of a network interface.
 #[cfg(unix)]
 fn format_address(address: *const libc::sockaddr) -> Option<(String, &'static str, Option<u32>)> {
     if address.is_null() {
@@ -663,6 +705,7 @@ fn format_address(address: *const libc::sockaddr) -> Option<(String, &'static st
     }
 }
 
+/// Returns the hardware address of the interface on Linux.
 #[cfg(target_os = "linux")]
 fn hardware_address(name: &str) -> String {
     std::fs::read_to_string(format!("/sys/class/net/{name}/address"))
@@ -670,11 +713,13 @@ fn hardware_address(name: &str) -> String {
         .unwrap_or_else(|_| "00:00:00:00:00:00".to_owned())
 }
 
+/// Returns an empty hardware address on the other systems.
 #[cfg(all(unix, not(target_os = "linux")))]
 fn hardware_address(_name: &str) -> String {
     "00:00:00:00:00:00".to_owned()
 }
 
+/// Returns the addresses of the network interfaces on Unix.
 #[cfg(unix)]
 fn interface_addresses() -> Vec<Address> {
     let mut head = std::mem::MaybeUninit::<*mut libc::ifaddrs>::uninit();
@@ -724,11 +769,13 @@ fn interface_addresses() -> Vec<Address> {
     out
 }
 
+/// Returns no addresses of the network interfaces on the other systems.
 #[cfg(not(unix))]
 fn interface_addresses() -> Vec<Address> {
     Vec::new()
 }
 
+/// Returns the priority of the process on Unix.
 #[cfg(unix)]
 fn priority(pid: i32) -> std::io::Result<i32> {
     // SAFETY: errno is reset first so that a result of -1 can be told apart from an error.
@@ -764,6 +811,7 @@ unsafe fn errno_location() -> *mut libc::c_int {
     unsafe { libc::__error() }
 }
 
+/// Changes the priority of the process on Unix.
 #[cfg(unix)]
 fn change_priority(pid: i32, value: i32) -> std::io::Result<()> {
     // SAFETY: `setpriority` has no memory arguments.
@@ -773,11 +821,13 @@ fn change_priority(pid: i32, value: i32) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Returns the zero priority on the other systems.
 #[cfg(not(unix))]
 fn priority(_pid: i32) -> std::io::Result<i32> {
     Ok(0)
 }
 
+/// Reports that the priority cannot be changed on the other systems.
 #[cfg(not(unix))]
 fn change_priority(_pid: i32, _value: i32) -> std::io::Result<()> {
     Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
@@ -787,6 +837,7 @@ fn change_priority(_pid: i32, _value: i32) -> std::io::Result<()> {
 mod tests {
     use super::*;
 
+    /// Covers the case: the system answers.
     #[test]
     fn the_system_answers() {
         let [system, _, _, machine] = os_information();
@@ -797,6 +848,7 @@ mod tests {
         assert!(hostname().is_ok());
     }
 
+    /// Covers the case: the loopback interface is internal.
     #[cfg(unix)]
     #[test]
     fn the_loopback_interface_is_internal() {

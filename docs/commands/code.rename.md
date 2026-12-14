@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents code.rename. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.rename
@@ -34,6 +34,11 @@ record at the `path` and `line` of the record, with the same choice of
 language server as the source form. Records that name the same symbol more
 than once, as a repeated record does, are renamed once: a record whose name
 lies in an edit planned for an earlier record is skipped.
+
+The new name is the first positional argument, as in `rename`, and the path is
+named: `code.rename "newName" path: "/src" symbol: "oldName"`. A path written
+first (`code.rename "/src" "newName"`) is refused with `E_ARITY`, and `fix`
+holds the program in this order.
 
 The edits come from the language server of the language (`source: lsp`) or
 from syntax analysis (`source: syntax`), which replaces the whole identifier

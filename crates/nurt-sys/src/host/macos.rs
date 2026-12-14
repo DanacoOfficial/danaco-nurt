@@ -6,7 +6,7 @@
 // Responsibility:   Host facts on macOS.
 // Dependencies:     sysinfo
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Host facts on macOS.
@@ -42,6 +42,7 @@ pub(crate) fn read_facts(root: &SysRoot) -> HostFacts {
     }
 }
 
+/// Returns the total and the available memory.
 fn memory() -> (Option<u64>, Option<u64>) {
     let Ok(mut system) = System::new() else {
         return (None, None);
@@ -50,6 +51,7 @@ fn memory() -> (Option<u64>, Option<u64>) {
     (Some(system.total_memory()), Some(system.available_memory()))
 }
 
+/// Reports whether the system runs as a guest of a hypervisor.
 fn hypervisor_guest() -> bool {
     let mut value: libc::c_int = 0;
     let mut size = std::mem::size_of::<libc::c_int>();

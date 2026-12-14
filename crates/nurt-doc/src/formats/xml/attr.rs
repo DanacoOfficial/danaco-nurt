@@ -6,7 +6,7 @@
 // Responsibility:   Attributes: byte ranges of every part, values and edits.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Attributes: byte ranges of every part, values and edits.
@@ -164,6 +164,7 @@ impl XmlTree {
     /// assert_eq!(tree.attribute_value(attribute)?, "x?a=1&b=2");
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `attribute_value`.
     pub fn attribute_value(&self, attribute: &Attribute) -> Result<String> {
         let value = self
             .decode(attribute.value.clone(), Context::Attribute)?
@@ -254,6 +255,7 @@ impl XmlTree {
     /// assert_eq!(change.apply(tree.text())?, "<a\n   x='1'\n   y='2'\n   z='it&apos;s'/>");
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `set_attribute`.
     pub fn set_attribute(&self, element: NodeId, name: &str, value: &str) -> Result<XmlChange> {
         check_representable(value)?;
         let mut change = XmlChange::default();
@@ -326,6 +328,7 @@ impl XmlTree {
     /// assert_eq!(change.apply(tree.text())?, r#"<a y="2"/>"#);
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `remove_attribute`.
     pub fn remove_attribute(&self, element: NodeId, name: &str) -> XmlChange {
         let mut change = XmlChange::default();
         if let (Some(el), Some(index)) = (self.element(element), self.find_attribute(element, name))
@@ -341,58 +344,7 @@ impl XmlTree {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn scan_records_every_part_of_an_attribute() {
-        let text = r#"<a  x = "1" y='2' >"#;
-        let scanned = scan_attributes(text, 2, text.len() - 1).unwrap();
-        let x = &scanned.attributes[0];
-        assert_eq!(&text[x.leading.clone()], "  ");
-        assert_eq!(&text[x.name.clone()], "x");
-        assert_eq!(&text[x.equals.clone()], " = ");
-        assert_eq!(x.quote, '"');
-        assert_eq!(&text[x.value.clone()], "1");
-        assert_eq!(&text[x.span.clone()], r#"x = "1""#);
-        assert_eq!(scanned.attributes[1].quote, '\'');
-        assert_eq!(&text[scanned.trailing.clone()], " ");
-    }
-
-    #[test]
-    fn undeclared_prefix_does_not_find_an_unprefixed_attribute() {
-        let tree = XmlTree::parse(r#"<a id="1" xmlns:p="urn:p" p:id="2"/>"#).unwrap();
-        let root = tree.root();
-        assert_eq!(tree.find_attribute(root, "id"), Some(0));
-        assert_eq!(tree.find_attribute(root, "q:id"), None);
-        assert_eq!(tree.find_attribute(root, "p:id"), Some(2));
-        assert_eq!(tree.find_attribute(root, "{urn:p}id"), Some(2));
-        assert_eq!(tree.find_attribute(root, "{}id"), Some(0));
-    }
-
-    #[test]
-    fn set_attribute_with_undeclared_prefix_does_not_overwrite_unprefixed_one() {
-        let tree = XmlTree::parse(r#"<a id="1"/>"#).unwrap();
-        assert!(tree.set_attribute(tree.root(), "q:id", "2").is_err());
-    }
-
-    #[test]
-    fn scan_rejects_malformed_attributes() {
-        for text in [
-            r#"<a x="1"y="2">"#,
-            "<a x>",
-            "<a x=1>",
-            r#"<a x="1>"#,
-            r#"<a x="<">"#,
-            r#"<a 1x="1">"#,
-        ] {
-            assert!(
-                scan_attributes(text, 2, text.len() - 1).is_err(),
-                "accepted {text}"
-            );
-        }
-    }
-}
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

@@ -6,7 +6,7 @@
 // Responsibility:   Inverse programs of the changing Microsoft Defender commands.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Inverse programs of the changing Defender commands.
@@ -29,6 +29,7 @@ use crate::admin::undo::Undo;
 /// assert!(handles("defender.exclusion"));
 /// assert!(!handles("defender.status"));
 /// ```
+/// The example shows the use of `handles`.
 #[must_use]
 pub fn handles(kind: &str) -> bool {
     matches!(
@@ -37,6 +38,7 @@ pub fn handles(kind: &str) -> bool {
     )
 }
 
+/// Returns the text quoted for a command, if it can be quoted.
 fn quoted(text: &str) -> Option<String> {
     if text.chars().any(char::is_control) {
         return None;
@@ -71,6 +73,7 @@ pub fn derive(kind: &str, changes: &[Change]) -> Option<Undo> {
     }
 }
 
+/// Returns the exclusion that the change describes.
 fn exclusion(change: &Change) -> Option<String> {
     let rest = change.path.as_str().strip_prefix(EXCLUSION_PREFIX)?;
     let (kind, value) = rest.split_once(':')?;
@@ -91,6 +94,7 @@ mod tests {
     use super::*;
     use nurt_contracts::record::ChangeAction;
 
+    /// Covers the case: an added exclusion is removed.
     #[test]
     fn an_added_exclusion_is_removed() {
         let mut change = Change::new(
@@ -108,6 +112,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a scan is irreversible.
     #[test]
     fn a_scan_is_irreversible() {
         assert!(matches!(

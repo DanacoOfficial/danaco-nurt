@@ -6,7 +6,7 @@
 // Responsibility:   Account quota figures from the result of `quotactl(Q_GETQUOTA)`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Account quota figures from the result of `quotactl(Q_GETQUOTA)`.
@@ -49,6 +49,7 @@ pub struct QuotaFigures {
 /// let figures = quota_figures(QIF_BLIMITS | QIF_SPACE, 1000, 2000, 24_000);
 /// assert_eq!(figures, Some(QuotaFigures { limit: 1_024_000, remaining: 1_000_000 }));
 /// ```
+/// The example shows the use of `quota_figures`.
 #[must_use]
 pub fn quota_figures(
     valid: u32,
@@ -79,6 +80,7 @@ mod tests {
 
     const VALID: u32 = QIF_BLIMITS | QIF_SPACE;
 
+    /// Covers the case: converts quota blocks to bytes.
     #[test]
     fn converts_quota_blocks_to_bytes() {
         let cases = [
@@ -135,6 +137,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: ignores result without valid limits or usage.
     #[test]
     fn ignores_result_without_valid_limits_or_usage() {
         assert_eq!(quota_figures(0, 10, 20, 0), None);

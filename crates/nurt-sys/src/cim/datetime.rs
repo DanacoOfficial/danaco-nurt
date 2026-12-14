@@ -6,7 +6,7 @@
 // Responsibility:   Values of the CIM type `datetime`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values of the CIM type `datetime`.
@@ -66,10 +66,12 @@ pub(crate) fn parse(text: &str) -> Option<CimTime> {
     }
 }
 
+/// Parses the digits of the range of the text as a number.
 fn number(text: &str, start: usize, end: usize) -> Option<i64> {
     text.get(start..end)?.parse().ok()
 }
 
+/// Parses the text as an instant.
 fn parse_instant(text: &str) -> Option<Instant> {
     let offset_minutes = number(text, SIGN + 1, LENGTH)?;
     let rfc3339 = format!(
@@ -88,6 +90,7 @@ fn parse_instant(text: &str) -> Option<Instant> {
     rfc3339.parse().ok()
 }
 
+/// Parses the text as an interval.
 fn parse_interval(text: &str) -> Option<Duration> {
     let days = number(text, 0, 8)?;
     let hours = number(text, 8, 10)?;
@@ -111,10 +114,12 @@ fn parse_interval(text: &str) -> Option<Duration> {
 mod tests {
     use super::*;
 
+    /// Builds the time of the instant for the tests.
     fn instant(text: &str) -> CimTime {
         CimTime::Instant(text.parse().unwrap())
     }
 
+    /// Covers the case: cim datetime parse offset and interval.
     #[test]
     fn cim_datetime_parse_offset_and_interval() {
         assert_eq!(
@@ -141,6 +146,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: cim datetime rejects other layouts.
     #[test]
     fn cim_datetime_rejects_other_layouts() {
         let rejected = [

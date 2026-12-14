@@ -6,7 +6,7 @@
 // Responsibility:   Comparison of the state before and after a run.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Comparison of the state before and after a run.
@@ -206,6 +206,7 @@ mod tests {
         }
     }
 
+    /// Returns the actions that lead from the state before to the state after.
     fn actions(before: EntryState, after: EntryState) -> Vec<(String, Action)> {
         let old = Snapshot::from([(PathBuf::from("/w/old.txt"), before)]);
         let new = Snapshot::from([(PathBuf::from("/w/new.txt"), after)]);
@@ -215,6 +216,7 @@ mod tests {
             .collect()
     }
 
+    /// Returns the actions of a renamed file.
     fn rename() -> Vec<(String, Action)> {
         vec![(
             "/w/new.txt".to_owned(),
@@ -225,6 +227,7 @@ mod tests {
         )]
     }
 
+    /// Returns the actions of a deleted file and a created file.
     fn delete_and_create() -> Vec<(String, Action)> {
         vec![
             ("/w/new.txt".to_owned(), Action::Create),
@@ -232,6 +235,7 @@ mod tests {
         ]
     }
 
+    /// Returns the actions of a change at the same path.
     fn same_path(before: EntryState, after: EntryState) -> Vec<Action> {
         let old = Snapshot::from([(PathBuf::from("/w/a.txt"), before)]);
         let new = Snapshot::from([(PathBuf::from("/w/a.txt"), after)]);
@@ -241,11 +245,13 @@ mod tests {
             .collect()
     }
 
+    /// Returns the state with the hash.
     fn hashed(mut state: EntryState, hash: &str) -> EntryState {
         state.hash = Some(hash.to_owned());
         state
     }
 
+    /// Covers the case: states equal except the hash are a modification.
     #[test]
     fn states_equal_except_the_hash_are_a_modification() {
         let before = hashed(file(7, 5, 100, Some(50)), "sha256:aa");
@@ -253,6 +259,7 @@ mod tests {
         assert_eq!(same_path(before, after), vec![Action::Modify]);
     }
 
+    /// Covers the case: equal hashes or a hash on one side only are no change.
     #[test]
     fn equal_hashes_or_a_hash_on_one_side_only_are_no_change() {
         let state = file(7, 5, 100, Some(50));
@@ -266,6 +273,7 @@ mod tests {
         assert!(same_path(hashed(state.clone(), "sha256:aa"), state).is_empty());
     }
 
+    /// Covers the case: a renamed file with equal hashes is still a rename.
     #[test]
     fn a_renamed_file_with_equal_hashes_is_still_a_rename() {
         assert_eq!(
@@ -277,6 +285,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: same identity and birth time is a rename.
     #[test]
     fn same_identity_and_birth_time_is_a_rename() {
         assert_eq!(
@@ -285,6 +294,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reused identity with a new birth time is a new file.
     #[test]
     fn reused_identity_with_a_new_birth_time_is_a_new_file() {
         assert_eq!(
@@ -293,6 +303,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: renamed and changed file is deleted and created.
     #[test]
     fn renamed_and_changed_file_is_deleted_and_created() {
         assert_eq!(
@@ -301,6 +312,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the rename of many files is reported without deletions.
     #[test]
     fn the_rename_of_many_files_is_reported_without_deletions() {
         const COUNT: u64 = 3_000;
@@ -320,6 +332,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a renamed directory marks the renames below it as implied.
     #[test]
     fn a_renamed_directory_marks_the_renames_below_it_as_implied() {
         let directory = |inode| EntryState {
@@ -358,6 +371,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: without birth times an unchanged file with the same identity is a rename.
     #[test]
     fn without_birth_times_an_unchanged_file_with_the_same_identity_is_a_rename() {
         assert_eq!(

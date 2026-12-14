@@ -6,7 +6,7 @@
 // Responsibility:   Parameters of a running project check and the data a background job keeps to finish it.
 // Dependencies:     serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameters of a running project check and the data a background job keeps
@@ -123,6 +123,7 @@ pub(crate) fn is_check(data: Option<&serde_json::Value>) -> bool {
 mod tests {
     use super::*;
 
+    /// Creates the specification of the check for the tests.
     fn spec() -> CheckSpec {
         CheckSpec {
             id: "ck-2".to_owned(),
@@ -144,6 +145,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the data of a job round trip.
     #[test]
     fn the_data_of_a_job_round_trip() {
         let value = spec().envelope(1, Some(serde_json::json!({"run_id": "run-3"})));
@@ -155,6 +157,7 @@ mod tests {
         assert_eq!(spec().timeout(), Duration::from_secs(60));
     }
 
+    /// Covers the case: the data of another command are not a check.
     #[test]
     fn the_data_of_another_command_are_not_a_check() {
         let other = serde_json::json!({"run_id": "run-3"});

@@ -6,7 +6,7 @@
 // Responsibility:   YAML sequences: indices, appending, removal of items and the text of new values written into sequences.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! YAML sequences: indices, appending, removal of items and the text of new
@@ -188,6 +188,7 @@ pub fn plan_remove(model: &YamlModel, node: NodeId, index: i64, key: &KeyPath) -
     Ok(SeqPlan { target, edits })
 }
 
+/// Returns the name of the kind of the node.
 fn kind_name(model: &YamlModel, node: NodeId) -> &'static str {
     let yaml = model.node(node);
     match &yaml.kind {
@@ -199,6 +200,7 @@ fn kind_name(model: &YamlModel, node: NodeId) -> &'static str {
     }
 }
 
+/// Plans the appending of an item to a block sequence.
 fn append_block(
     model: &YamlModel,
     sequence: &SequenceNode,
@@ -241,6 +243,7 @@ fn item_offset(model: &YamlModel, sequence: &SequenceNode) -> usize {
         .unwrap_or(DEFAULT_ITEM_OFFSET)
 }
 
+/// Plans the appending of an item to a flow sequence.
 fn append_flow(model: &YamlModel, sequence: &SequenceNode, value: &Value) -> Vec<ByteEdit> {
     let text = flow_text(value);
     let Some(delimiters) = &sequence.delimiters else {
@@ -274,6 +277,7 @@ fn append_flow(model: &YamlModel, sequence: &SequenceNode, value: &Value) -> Vec
     }
 }
 
+/// Plans the appending of an item to an empty sequence.
 fn append_to_empty(
     model: &YamlModel,
     node: NodeId,
@@ -328,6 +332,7 @@ fn append_to_empty(
     )]
 }
 
+/// Plans the removal of an item of a block sequence.
 fn remove_block(
     model: &YamlModel,
     seq: NodeId,
@@ -364,6 +369,7 @@ fn remove_block(
     vec![ByteEdit::delete(Span::new(span.start, span.end))]
 }
 
+/// Plans the removal of the only item of a block sequence.
 fn remove_only_block_item(
     model: &YamlModel,
     seq: NodeId,
@@ -404,6 +410,7 @@ fn remove_only_block_item(
     }
 }
 
+/// Plans the removal of an item of a flow sequence.
 fn remove_flow(model: &YamlModel, sequence: &SequenceNode, position: usize) -> Vec<ByteEdit> {
     let items = &sequence.items;
     let Some(item) = items.get(position) else {
@@ -483,6 +490,7 @@ impl Layout {
     }
 }
 
+/// Returns the given number of spaces.
 fn spaces(count: usize) -> String {
     " ".repeat(count)
 }
@@ -514,6 +522,7 @@ fn block_content(value: &Value, column: usize, layout: &Layout) -> String {
     }
 }
 
+/// Returns the lines of the block entries of the fields.
 fn block_entries<'a>(
     fields: impl Iterator<Item = (&'a String, &'a Value)>,
     column: usize,
@@ -578,6 +587,7 @@ fn flow_text(value: &Value) -> String {
     }
 }
 
+/// Returns the flow text of a map of fields.
 fn flow_map<'a>(fields: impl Iterator<Item = (&'a String, &'a Value)>) -> String {
     let parts: Vec<String> = fields
         .map(|(key, value)| format!("{}: {}", key_text(key, true), flow_text(value)))
@@ -603,6 +613,7 @@ fn scalar_text(value: &Value, flow: bool) -> String {
     }
 }
 
+/// Returns the text as plain when it is safe, and as quoted otherwise.
 fn plain_or_quoted(text: &str, flow: bool) -> String {
     if is_plain_safe(text, flow) {
         text.to_owned()
@@ -632,6 +643,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the layout for the tests.
     fn layout() -> Layout {
         Layout {
             unit: 2,
@@ -640,10 +652,12 @@ mod tests {
         }
     }
 
+    /// Builds a text value for the tests.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Covers the case: writes scalars of every type on one line.
     #[test]
     fn writes_scalars_of_every_type_on_one_line() {
         assert_eq!(scalar_text(&Value::Null, false), "null");
@@ -663,6 +677,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: aligns keys of a mapping item.
     #[test]
     fn aligns_keys_of_a_mapping_item() {
         let mut fields = IndexMap::new();
@@ -676,6 +691,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: writes lists at the key column in flush documents.
     #[test]
     fn writes_lists_at_the_key_column_in_flush_documents() {
         let flush = Layout {
@@ -690,6 +706,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: writes nested lists and empty collections.
     #[test]
     fn writes_nested_lists_and_empty_collections() {
         let nested = Value::List(vec![
@@ -706,6 +723,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: writes multi line text as a literal block.
     #[test]
     fn writes_multi_line_text_as_a_literal_block() {
         assert_eq!(
@@ -726,6 +744,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: writes flow collections.
     #[test]
     fn writes_flow_collections() {
         let mut fields = IndexMap::new();
@@ -737,14 +756,17 @@ mod tests {
         assert_eq!(flow_text(&text("multi\nline")), "\"multi\\nline\"");
     }
 
+    /// Parses the source as a model for the tests.
     fn parse(source: &str) -> YamlModel {
         YamlModel::parse(source).expect("valid YAML")
     }
 
+    /// Parses the key path for the tests.
     fn key(path: &str) -> KeyPath {
         KeyPath::parse(path).expect("key path")
     }
 
+    /// Returns the node of the member with the name for the tests.
     fn value_node(model: &YamlModel, name: &str) -> NodeId {
         let root = model.documents()[0].root;
         model.map_get(root, name).expect("key exists")
@@ -758,12 +780,14 @@ mod tests {
         String::from_utf8(applied.bytes).expect("edits keep UTF-8")
     }
 
+    /// Covers the case: creates a list at the key column in flush documents.
     #[test]
     fn creates_a_list_at_the_key_column_in_flush_documents() {
         let appended = append_to("a:\n- 1\nb:\n", |model| value_node(model, "b"), &text("x"));
         assert_eq!(appended, "a:\n- 1\nb:\n- x\n");
     }
 
+    /// Covers the case: appends inside a flow list that holds only a comment.
     #[test]
     fn appends_inside_a_flow_list_that_holds_only_a_comment() {
         let appended = append_to(
@@ -774,6 +798,7 @@ mod tests {
         assert_eq!(appended, "a: [x # none\n  ]\n");
     }
 
+    /// Covers the case: creates lists in empty roots flow values and items.
     #[test]
     fn creates_lists_in_empty_roots_flow_values_and_items() {
         let root = append_to("---\n", |model| model.documents()[0].root, &text("x"));
@@ -809,6 +834,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects indices and removals outside lists.
     #[test]
     fn rejects_indices_and_removals_outside_lists() {
         let model = parse("m: {a: 1}\nn: 1\nl: [a, b]\ne:\n");
@@ -829,6 +855,7 @@ mod tests {
         assert_eq!(kind_name(&model, value_node(&model, "e")), "null");
     }
 
+    /// Covers the case: writes records nested mappings dates and paths.
     #[test]
     fn writes_records_nested_mappings_dates_and_paths() {
         let mut record = Record::new(RecordKind::Item);
@@ -856,6 +883,7 @@ mod tests {
         assert_eq!(scalar_text(&path, false), "conf/app.yaml");
     }
 
+    /// Covers the case: layout takes the indentation unit from the text without nested mappings.
     #[test]
     fn layout_takes_the_indentation_unit_from_the_text_without_nested_mappings() {
         let model = parse("l:\n    - x\n");
@@ -866,6 +894,7 @@ mod tests {
         assert_eq!(Layout::of(&model).unit, DEFAULT_INDENT_UNIT);
     }
 
+    /// Covers the case: appended nested mapping uses the indentation of the text.
     #[test]
     fn appended_nested_mapping_uses_the_indentation_of_the_text() {
         let mut inner = IndexMap::new();
@@ -880,6 +909,7 @@ mod tests {
         assert_eq!(appended, "l:\n    - x\n    - k:\n          m: 1\n");
     }
 
+    /// Covers the case: quotes a date that a yaml reader would type as a number.
     #[test]
     fn quotes_a_date_that_a_yaml_reader_would_type_as_a_number() {
         let clock = Value::Date(Date {
@@ -890,6 +920,7 @@ mod tests {
         assert_eq!(flow_text(&clock), "\"07:32:00\"");
     }
 
+    /// Covers the case: appends to block lists with the dash column of the siblings.
     #[test]
     fn appends_to_block_lists_with_the_dash_column_of_the_siblings() {
         let appended = append_to(
@@ -900,6 +931,7 @@ mod tests {
         assert_eq!(appended, "list:\n    - a\n    - b # last\n    - c\nz: 1\n");
     }
 
+    /// Covers the case: removes items of flow and block lists.
     #[test]
     fn removes_items_of_flow_and_block_lists() {
         let source = "l: [a, b, c]\nm:\n  - x\n  - y\n";
@@ -918,6 +950,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: index equal to the length appends and larger index conflicts.
     #[test]
     fn index_equal_to_the_length_appends_and_larger_index_conflicts() {
         let model = parse("l: [a, b]\n");

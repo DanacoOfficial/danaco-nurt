@@ -6,7 +6,7 @@
 // Responsibility:   Preview of a formatter run: the changed lines of a file.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Preview of a formatter run: the changed lines of a file.
@@ -33,6 +33,7 @@ pub(crate) fn changed_lines(before: &str, after: &str, limit: usize) -> Vec<Stri
     diff(old, new).into_iter().take(limit).collect()
 }
 
+/// Returns the numbers of lines that the old and new text share at the start and the end.
 fn common_edges(old: &[&str], new: &[&str]) -> (usize, usize) {
     let prefix = old.iter().zip(new).take_while(|(a, b)| a == b).count();
     let shorter = old.len().min(new.len()) - prefix;
@@ -46,6 +47,7 @@ fn common_edges(old: &[&str], new: &[&str]) -> (usize, usize) {
     (prefix, suffix)
 }
 
+/// Returns the lines of the old text that the new text replaces.
 fn replaced(old: &[&str], new: &[&str], limit: usize) -> Vec<String> {
     old.iter()
         .map(|line| format!("-{}", shown(line)))
@@ -109,12 +111,14 @@ fn diff(old: &[&str], new: &[&str]) -> Vec<String> {
 mod tests {
     use super::changed_lines;
 
+    /// Covers the case: lists removed and added lines in order.
     #[test]
     fn lists_removed_and_added_lines_in_order() {
         let lines = changed_lines("a\nb  \nc\n", "a\nb\nc\nd\n", 10);
         assert_eq!(lines, vec!["-b  ", "+b", "+d"]);
     }
 
+    /// Covers the case: a change of the line ending alone is visible.
     #[test]
     fn a_change_of_the_line_ending_alone_is_visible() {
         let lines = changed_lines("a\r\nb\r\n", "a\nb\n", 10);
@@ -122,11 +126,13 @@ mod tests {
         assert_eq!(changed_lines("a\n", "a", 10), vec!["-"]);
     }
 
+    /// Covers the case: identical texts have no changes.
     #[test]
     fn identical_texts_have_no_changes() {
         assert!(changed_lines("a\nb\n", "a\nb\n", 10).is_empty());
     }
 
+    /// Covers the case: limits the sample.
     #[test]
     fn limits_the_sample() {
         let lines = changed_lines("1\n2\n3\n", "x\ny\nz\n", 2);

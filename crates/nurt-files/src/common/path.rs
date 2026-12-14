@@ -6,7 +6,7 @@
 // Responsibility:   Paths of command arguments and input records.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Paths of command arguments and input records.
@@ -116,6 +116,7 @@ fn ensure_same_entry(fs: &dyn Fs, text: &str, joined: &Path, lexical: &AbsPath) 
     Ok(())
 }
 
+/// Reports whether the path is a link.
 fn is_link(fs: &dyn Fs, path: &Path) -> bool {
     AbsPath::new(path)
         .ok()
@@ -159,6 +160,7 @@ fn join_text(ctx: &ExecCtx, text: &str) -> Result<PathBuf> {
     Ok(joined)
 }
 
+/// Normalizes the path into an absolute path.
 fn normalise(text: &str, joined: PathBuf) -> Result<AbsPath> {
     AbsPath::new(joined).map_err(|_| {
         Error::new(
@@ -221,6 +223,7 @@ pub fn path_list_arg_for_change(
     path_list(args, name, ctx, resolve_for_change)
 }
 
+/// Returns the list of paths given in the argument.
 fn path_list(
     args: &BoundArgs,
     name: &str,
@@ -239,6 +242,7 @@ fn path_list(
     }
 }
 
+/// Converts the value of the argument into a path.
 fn path_value(
     command: &str,
     name: &str,

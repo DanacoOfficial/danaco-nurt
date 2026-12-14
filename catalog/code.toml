@@ -252,14 +252,14 @@ implementation = "language_server"
 fallback = "builtin"
 input = ["none", "symbol"]
 output = ["reference"]
-summary = "Find references to the symbol at a position, with a name or from the input."
+summary = "Find references to the symbol at a position or named by symbol in a file or a directory of the project, or to each input symbol."
 
 [[command.param]]
 name = "path"
 type = "path"
 position = 1
 required = true
-summary = "Source file in the source form."
+summary = "Source file in the source form, or a directory of the project when symbol and language are given."
 
 [[command.param]]
 name = "line"
@@ -306,7 +306,7 @@ name = "source"
 input = ["none"]
 positional = ["path"]
 required = ["path"]
-summary = "Find references to the symbol at a position in path or with the name given by symbol."
+summary = "Find references to the symbol at a position in path, or named by symbol in path (a file or a directory of the project)."
 
 [[command.form]]
 name = "stage"

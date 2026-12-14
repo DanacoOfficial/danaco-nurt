@@ -6,7 +6,7 @@
 // Responsibility:   Volume roots, volume information and free space.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Volume roots, volume information and free space.
@@ -74,6 +74,7 @@ fn volume_root(path: &WidePath) -> Result<WidePath, u32> {
     ))
 }
 
+/// Returns the volume identifier of the root.
 fn volume_guid(root: &[u16]) -> Option<String> {
     let root = WidePath::from_units(root);
     let mut buffer = [0_u16; VOLUME_NAME_CAPACITY];

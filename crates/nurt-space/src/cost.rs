@@ -6,7 +6,7 @@
 // Responsibility:   Reclaim cost model and calibration.
 // Dependencies:     nurt_contracts, nurt_trash
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reclaim cost model and calibration.
@@ -66,6 +66,7 @@ const CALIBRATION_DIR_MODE: u32 = 0o700;
     clippy::cast_precision_loss,
     reason = "byte and file counts enter a time estimate where 53 bits of precision suffice"
 )]
+/// Converts the number into a float.
 fn approx(value: u64) -> f64 {
     value as f64
 }
@@ -127,10 +128,12 @@ impl CostModel {
     }
 }
 
+/// Converts the length into a 64-bit number.
 fn widen(len: usize) -> u64 {
     u64::try_from(len).unwrap_or(u64::MAX)
 }
 
+/// Returns the time per unit, if there are units and time elapsed.
 fn per_unit(elapsed: Duration, units: u32) -> Option<f64> {
     (units > 0 && !elapsed.is_zero()).then(|| elapsed.as_secs_f64() / f64::from(units))
 }
@@ -141,6 +144,7 @@ struct Tree {
     large: Option<AbsPath>,
 }
 
+/// Builds the cost model by timing operations on the scope.
 fn build(
     fs: &dyn FsWrite,
     clock: &dyn Clock,
@@ -175,12 +179,14 @@ fn build(
     Ok(())
 }
 
+/// Times the step and returns its duration.
 fn timed(clock: &dyn Clock, mut step: impl FnMut() -> FsResult<()>) -> FsResult<Duration> {
     let start = clock.monotonic();
     step()?;
     Ok(clock.monotonic().saturating_sub(start))
 }
 
+/// Measures the cost of removing a tree.
 fn measure_removal(
     fs: &dyn FsWrite,
     clock: &dyn Clock,
@@ -246,12 +252,13 @@ mod tests {
     use std::time::Duration;
 
     use nurt_contracts::env::Clock;
-    use nurt_contracts::journal::{EntryState, OpId};
+    use nurt_contracts::log::{EntryState, OpId};
 
     use super::*;
     use crate::measure::testing::{TestVolume, path};
     use crate::reclaim::maintenance_scope;
 
+    /// Creates an entry summary for the tests.
     fn entry(bytes: u64, files: u64, directories: u64) -> EntrySummary {
         EntrySummary {
             op: OpId(1),
@@ -264,6 +271,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: cost calibration score follows the model.
     #[test]
     fn cost_calibration_score_follows_the_model() {
         let model = CostModel {
@@ -279,6 +287,7 @@ mod tests {
         assert!((model.score(&one_large) - 10_000_000.0 / 10.003).abs() < 1e-3);
     }
 
+    /// Covers the case: score of an empty entry is finite.
     #[test]
     fn score_of_an_empty_entry_is_finite() {
         let model = CostModel {
@@ -290,6 +299,7 @@ mod tests {
         assert!(model.score(&entry(100, 0, 0)).is_finite());
     }
 
+    /// Covers the case: initial model is slower on rotational media.
     #[test]
     fn initial_model_is_slower_on_rotational_media() {
         let ssd = CostModel::initial(false);
@@ -299,6 +309,7 @@ mod tests {
         assert!(hdd.bytes_per_second < ssd.bytes_per_second);
     }
 
+    /// Covers the case: cost calibration ewma converges to repeated samples.
     #[test]
     fn cost_calibration_ewma_converges_to_repeated_samples() {
         let target = Sample {
@@ -315,6 +326,7 @@ mod tests {
         assert!((model.bytes_per_second - 1e9).abs() < 1.0);
     }
 
+    /// Covers the case: smoothing keeps coefficients missing from the sample.
     #[test]
     fn smoothing_keeps_coefficients_missing_from_the_sample() {
         let model = CostModel::initial(false);
@@ -326,6 +338,7 @@ mod tests {
         assert_eq!(model.smoothed(&partial), model);
     }
 
+    /// Covers the case: cost calibration measures removal times.
     #[test]
     fn cost_calibration_measures_removal_times() {
         let volume = TestVolume::new(1 << 30);
@@ -340,6 +353,7 @@ mod tests {
         assert!(!volume.exists(&root));
     }
 
+    /// Covers the case: cost calibration two thousand files within budget.
     #[test]
     fn cost_calibration_two_thousand_files_within_budget() {
         let volume = TestVolume::new(1 << 30);
@@ -364,6 +378,7 @@ mod tests {
         assert_eq!(removed, CALIBRATION_FILES as usize);
     }
 
+    /// Covers the case: calibration fails when root exists and leaves it.
     #[test]
     fn calibration_fails_when_root_exists_and_leaves_it() {
         let volume = TestVolume::new(1 << 30);

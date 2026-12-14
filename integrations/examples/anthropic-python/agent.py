@@ -6,7 +6,7 @@
 # Responsibility:   Script agent.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-11-27
+# Version:          0.1.10, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Agent loop with the Anthropic Messages API and the nurt tool.
@@ -71,6 +71,7 @@ def run_agent(client, nurt, tool, task, model=MODEL):
 
 
 def main():
+    """Runs the agent with the tool of the console."""
     import anthropic
     from nurt import Nurt
 

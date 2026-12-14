@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('udp_wrap') binding: UDP sockets for dgram on the poller of the event loop.
 // Dependencies:     nurt_js, mio, crate::environment, crate::loop_api, crate::sockets, crate::uv, crate::bindings::fs::codec
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `udp_wrap` binding.
@@ -92,6 +92,7 @@ struct UdpState {
 }
 
 impl UdpState {
+    /// Creates an empty UDP state with no socket and no handle.
     fn new() -> UdpState {
         UdpState {
             socket: RefCell::new(None),
@@ -175,21 +176,25 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_named(exports, "SendWrap", send)
 }
 
+/// Returns the raw descriptor of the socket.
 #[cfg(unix)]
 fn raw_descriptor(socket: &UdpSocket) -> i32 {
     std::os::fd::AsRawFd::as_raw_fd(socket)
 }
 
+/// Returns minus one because the platform has no raw descriptors.
 #[cfg(not(unix))]
 fn raw_descriptor(_socket: &UdpSocket) -> i32 {
     -1
 }
 
+/// Constructs a UDP handle.
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.wrap(call.this, Rc::new(UdpState::new()))?;
     Ok(call.this)
 }
 
+/// Returns the UDP state wrapped in the given value.
 fn udp_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<UdpState>> {
     if !matches!(scope.kind(value), ValueKind::Object) {
         return Err(crate::errors::invalid_this("UDP"));
@@ -200,14 +205,17 @@ fn udp_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<UdpState>> {
         .ok_or_else(|| crate::errors::invalid_this("UDP"))
 }
 
+/// Returns the numeric code of the error with the given name.
 fn code_value(scope: &mut dyn Scope, name: &str) -> Value {
     scope.number(f64::from(uv::code_of_name(name).unwrap_or(uv::UV_UNKNOWN)))
 }
 
+/// Returns the numeric code that corresponds to the given input and output error.
 fn io_code(scope: &mut dyn Scope, error: &io::Error) -> Value {
     scope.number(f64::from(uv::from_io_error(error)))
 }
 
+/// Returns the code of the error that reports an unsupported operation.
 #[cfg(not(unix))]
 fn not_supported(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(code_value(scope, "ENOTSUP"))
@@ -225,6 +233,7 @@ fn parse_ip(text: &str) -> Option<(IpAddr, u32)> {
     }
 }
 
+/// Builds the socket address from the given IP address, scope and port.
 fn socket_address(ip: IpAddr, scope: u32, port: u16) -> SocketAddr {
     match ip {
         IpAddr::V4(v4) => SocketAddr::V4(SocketAddrV4::new(v4, port)),
@@ -232,6 +241,7 @@ fn socket_address(ip: IpAddr, scope: u32, port: u16) -> SocketAddr {
     }
 }
 
+/// Returns the wildcard address of the same family as the given address.
 fn wildcard_of(address: &SocketAddr) -> SocketAddr {
     match address {
         SocketAddr::V4(_) => SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0),
@@ -315,6 +325,7 @@ fn ensure_socket(scope: &mut dyn Scope, this: Value, state: &Rc<UdpState>, famil
     }
 }
 
+/// Binds the UDP socket to the address given in the arguments.
 fn bind(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = udp_of(scope, call.this)?;
     if state.closed.get() {
@@ -338,6 +349,7 @@ fn bind(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Opens the UDP handle on the descriptor given as the first argument.
 fn open(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     #[cfg(unix)]
     {
@@ -362,6 +374,7 @@ fn open(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Connects the UDP socket to the address given in the arguments.
 fn connect(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = udp_of(scope, call.this)?;
     if state.closed.get() {
@@ -385,6 +398,7 @@ fn connect(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Disconnects the UDP socket from its remote address.
 fn disconnect(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = udp_of(scope, call.this)?;
     if !state.connected.get() {
@@ -473,6 +487,7 @@ fn enqueue(scope: &mut dyn Scope, state: &UdpState, data: Vec<u8>, to: Option<So
     Ok(())
 }
 
+/// Sends the data given in the arguments through the UDP socket.
 fn send(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = udp_of(scope, call.this)?;
     if state.closed.get() {
@@ -557,6 +572,7 @@ fn finish_send(scope: &mut dyn Scope, state: &UdpState, pending: Pending, outcom
     Ok(())
 }
 
+/// Handles the readiness of the UDP socket by receiving the pending datagrams.
 fn on_ready(scope: &mut dyn Scope, state: &Rc<UdpState>, readiness: Readiness) -> JsResult<()> {
     if state.closed.get() {
         return Ok(());
@@ -605,6 +621,7 @@ fn drain(scope: &mut dyn Scope, state: &Rc<UdpState>) -> JsResult<()> {
     Ok(())
 }
 
+/// Writes the given socket address into the output object.
 fn fill_address(scope: &mut dyn Scope, out: Value, address: SocketAddr) -> JsResult<()> {
     scope.set_string(out, "address", &address.ip().to_string())?;
     scope.set_string(out, "family", if address.is_ipv4() { "IPv4" } else { "IPv6" })?;
@@ -637,6 +654,7 @@ fn deliver(scope: &mut dyn Scope, state: &UdpState, outcome: Result<(&[u8], Sock
     Ok(())
 }
 
+/// Starts receiving datagrams on the UDP socket.
 fn recv_start(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = udp_of(scope, call.this)?;
     if state.closed.get() {
@@ -659,6 +677,7 @@ fn recv_start(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(0.0))
 }
 
+/// Stops receiving datagrams on the UDP socket.
 fn recv_stop(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = udp_of(scope, call.this)?;
     state.receiving.set(false);
@@ -670,6 +689,7 @@ fn recv_stop(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(0.0))
 }
 
+/// Fills the output object with the local or the remote address of the socket.
 fn address_of(scope: &mut dyn Scope, call: &CallInfo<'_>, local: bool) -> JsResult<Value> {
     let state = udp_of(scope, call.this)?;
     let out = call.arg(scope, 0);
@@ -703,6 +723,7 @@ fn with_socket(
     }
 }
 
+/// Enables or disables the permission to send broadcast datagrams.
 fn set_broadcast(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let flag = call.arg(scope, 0);
     let flag = scope.to_boolean(flag);
@@ -716,10 +737,12 @@ fn hop_limit(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Option<u32>
     Ok((1.0..=255.0).contains(&value).then_some(num_traits::AsPrimitive::<u32>::as_(value)))
 }
 
+/// Returns whether the socket is bound to an IPv6 address.
 fn is_ipv6(socket: &UdpSocket) -> bool {
     socket.local_addr().is_ok_and(|address| address.is_ipv6())
 }
 
+/// Sets the time to live of the datagrams sent by the socket.
 fn set_ttl(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let Some(ttl) = hop_limit(scope, call)? else {
         return Ok(code_value(scope, "EINVAL"));
@@ -733,6 +756,7 @@ fn set_ttl(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     })
 }
 
+/// Sets the time to live of the multicast datagrams sent by the socket.
 fn set_multicast_ttl(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let Some(ttl) = hop_limit(scope, call)? else {
         return Ok(code_value(scope, "EINVAL"));
@@ -746,6 +770,7 @@ fn set_multicast_ttl(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     })
 }
 
+/// Enables or disables the loopback of the multicast datagrams.
 fn set_multicast_loopback(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let flag = call.arg(scope, 0);
     let flag = scope.to_boolean(flag);
@@ -765,11 +790,13 @@ fn ipv6_hops(socket: &UdpSocket, hops: u32, multicast: bool) -> io::Result<()> {
     crate::sockets::set_int_option(std::os::fd::AsRawFd::as_raw_fd(socket), libc::IPPROTO_IPV6, name, num_traits::AsPrimitive::<i32>::as_(hops))
 }
 
+/// Returns an error because the platform does not support setting the hop limit.
 #[cfg(not(unix))]
 fn ipv6_hops(_socket: &UdpSocket, _hops: u32, _multicast: bool) -> io::Result<()> {
     Err(io::Error::from(io::ErrorKind::Unsupported))
 }
 
+/// Sets the interface used for the multicast datagrams.
 fn set_multicast_interface(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let text = call.arg(scope, 0);
     let text = scope.to_rust_string(text)?;
@@ -779,6 +806,7 @@ fn set_multicast_interface(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
     with_socket(scope, call, |socket| multicast_interface(socket, ip, zone))
 }
 
+/// Sets the multicast interface of the socket to the given address and zone.
 #[cfg(unix)]
 fn multicast_interface(socket: &UdpSocket, ip: IpAddr, zone: u32) -> io::Result<()> {
     let fd = std::os::fd::AsRawFd::as_raw_fd(socket);
@@ -788,6 +816,7 @@ fn multicast_interface(socket: &UdpSocket, ip: IpAddr, zone: u32) -> io::Result<
     }
 }
 
+/// Returns an error because the platform does not support setting the multicast interface.
 #[cfg(not(unix))]
 fn multicast_interface(_socket: &UdpSocket, _ip: IpAddr, _zone: u32) -> io::Result<()> {
     Err(io::Error::from(io::ErrorKind::Unsupported))
@@ -937,6 +966,7 @@ struct WindowsAddress {
 
 #[cfg(windows)]
 impl WindowsAddress {
+    /// Builds the Windows socket address from the given socket address.
     fn of(address: &SocketAddr) -> WindowsAddress {
         use windows_sys::Win32::Networking::WinSock::{AF_INET, AF_INET6};
         let mut bytes = [0_u8; 28];
@@ -1083,6 +1113,7 @@ fn buffer_size(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Sets whether the UDP handle keeps the event loop alive.
 fn set_referenced(scope: &mut dyn Scope, call: &CallInfo<'_>, referenced: bool) -> JsResult<Value> {
     let state = udp_of(scope, call.this)?;
     state.referenced.set(referenced);

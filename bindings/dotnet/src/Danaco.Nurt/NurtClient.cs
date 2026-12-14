@@ -17,7 +17,7 @@ using System.Threading.Tasks;
 namespace Danaco.Nurt;
 
 /// <summary>
-/// Client of Danaco Nurt. Runs programs and reads the catalog, help and journal through
+/// Client of Danaco Nurt. Runs programs and reads the catalog, help and log through
 /// the library <c>libnurt</c> or a child process <c>nurt serve --stdio</c>.
 /// </summary>
 /// <remarks>
@@ -236,7 +236,7 @@ public sealed class NurtClient : IDisposable, IAsyncDisposable
         return ActiveBackend().SchemaAsync(which, cancellationToken);
     }
 
-    /// <summary>Returns the journal history as JSON.</summary>
+    /// <summary>Returns the log history as JSON.</summary>
     /// <param name="query">Object with the parameters of the command <c>history</c>; <see langword="null"/> for the defaults.</param>
     /// <param name="cancellationToken">Cancels waiting for the result.</param>
     /// <returns>The history.</returns>
@@ -244,7 +244,7 @@ public sealed class NurtClient : IDisposable, IAsyncDisposable
     public Task<JsonElement> HistoryAsync(JsonElement? query = null, CancellationToken cancellationToken = default) =>
         ActiveBackend().HistoryAsync(query, cancellationToken);
 
-    /// <summary>Returns free space and journal usage of a volume as JSON.</summary>
+    /// <summary>Returns free space and trash usage of a volume as JSON.</summary>
     /// <param name="volume">A path on the volume; <see langword="null"/> for all volumes.</param>
     /// <param name="cancellationToken">Cancels waiting for the result.</param>
     /// <returns>The state of the volumes.</returns>

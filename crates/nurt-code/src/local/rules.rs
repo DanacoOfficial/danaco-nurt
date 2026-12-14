@@ -6,7 +6,7 @@
 // Responsibility:   Grammar rules of local analysis shared by the built-in languages.
 // Dependencies:     nurt_contracts, tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Grammar rules of local analysis shared by the built-in languages.
@@ -102,6 +102,7 @@ pub(crate) fn is_member(node: Node<'_>, field: Option<&str>, parent: Option<Node
     }
 }
 
+/// Returns whether the node has a qualifier.
 fn has_qualifier(parent: Node<'_>, node: Node<'_>) -> bool {
     QUALIFIER_FIELDS.iter().any(|field| {
         parent
@@ -207,6 +208,7 @@ mod tests {
     use super::*;
     use crate::registry::Registry;
 
+    /// Returns the callee of the first call in the source.
     fn first_call_callee(language: &str, source: &str) -> Option<String> {
         let parsed = Registry::builtin()
             .parse(&LanguageId::new(language).unwrap(), source.as_bytes())
@@ -223,6 +225,7 @@ mod tests {
         None
     }
 
+    /// Covers the case: callee is the last identifier of the function expression.
     #[test]
     fn callee_is_the_last_identifier_of_the_function_expression() {
         assert_eq!(
@@ -243,6 +246,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: callee of a deeply chained expression is found without recursion.
     #[test]
     fn callee_of_a_deeply_chained_expression_is_found_without_recursion() {
         let source = format!("a{}();\n", "[0]".repeat(100_000));
@@ -252,6 +256,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: arguments are not searched for the callee.
     #[test]
     fn arguments_are_not_searched_for_the_callee() {
         assert_eq!(
@@ -264,6 +269,7 @@ mod tests {
         );
     }
 
+    /// Returns the end of the declaration of the name in the source.
     fn declaration_end_of(language: &str, source: &str, name: &str) -> Option<usize> {
         let parsed = Registry::builtin()
             .parse(&LanguageId::new(language).unwrap(), source.as_bytes())
@@ -287,6 +293,7 @@ mod tests {
         None
     }
 
+    /// Covers the case: declared names are visible after their statement.
     #[test]
     fn declared_names_are_visible_after_their_statement() {
         let rust = "fn f() { let total = 1; }\n";
@@ -298,6 +305,7 @@ mod tests {
         assert_eq!(declaration_end_of("python", python, "count"), Some(9));
     }
 
+    /// Covers the case: parameters and loop variables are visible from their position.
     #[test]
     fn parameters_and_loop_variables_are_visible_from_their_position() {
         assert_eq!(
@@ -310,6 +318,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: identifier characters include dollar and underscore.
     #[test]
     fn identifier_characters_include_dollar_and_underscore() {
         assert!(is_identifier_char('_'));

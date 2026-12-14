@@ -6,7 +6,7 @@
 // Responsibility:   Names created by the back end.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Names created by the back end.
@@ -14,7 +14,7 @@
 /// Suffix of directory names that Spotlight does not index.
 ///
 /// Spotlight skips every directory whose name ends with `.noindex`, together
-/// with its content, so the journal directory of a macOS volume carries this
+/// with its content, so the log directory of a macOS volume carries this
 /// suffix (`.nurt.noindex`). The suffix is part of the stored name:
 /// renaming, identity keys and the hidden flag treat it like any other
 /// character sequence.
@@ -38,6 +38,7 @@ pub const NAME_MAX_BYTES: usize = 255;
 /// assert_eq!(temp_name(".nurt-tmp-7-1", 0x1f, 2).as_deref(), Some(".nurt-tmp-7-1.1f.2"));
 /// assert_eq!(temp_name("a/b", 1, 1), None);
 /// ```
+/// The example shows the use of `temp_name`.
 #[must_use]
 pub fn temp_name(hint: &str, pid: u32, counter: u64) -> Option<String> {
     let invalid = hint.is_empty() || hint == "." || hint == ".." || hint.contains(['/', '\0']);
@@ -64,9 +65,10 @@ mod tests {
     use super::*;
     use crate::key::{name_key, path_key};
 
-    /// Journal directory name used on macOS volumes.
-    const JOURNAL_DIR: &str = ".nurt.noindex";
+    /// Log directory name used on macOS volumes.
+    const TRASH_DIR: &str = ".nurt.noindex";
 
+    /// Covers the case: derives unique names from hint pid and counter.
     #[test]
     fn derives_unique_names_from_hint_pid_and_counter() {
         let first = temp_name("data.json", 100, 1).unwrap();
@@ -77,6 +79,7 @@ mod tests {
         assert_ne!(first, other_process);
     }
 
+    /// Covers the case: rejects hints that are not single names.
     #[test]
     fn rejects_hints_that_are_not_single_names() {
         for hint in ["", ".", "..", "dir/name", "nul\0name"] {
@@ -84,6 +87,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: shortens long hint at character boundary.
     #[test]
     fn shortens_long_hint_at_character_boundary() {
         let hint = "\u{e9}".repeat(200);
@@ -94,17 +98,19 @@ mod tests {
         assert!(stem.chars().all(|c| c == '\u{e9}'));
     }
 
+    /// Checks that the tested code keeps noindex suffix in trash directory name.
     #[test]
-    fn keeps_noindex_suffix_in_journal_directory_name() {
-        assert!(JOURNAL_DIR.ends_with(NOINDEX_SUFFIX));
+    fn keeps_noindex_suffix_in_trash_directory_name() {
+        assert!(TRASH_DIR.ends_with(NOINDEX_SUFFIX));
         let root = AbsPath::for_test("/Volumes/data");
-        let journal = root.join_name(JOURNAL_DIR).unwrap();
-        assert_eq!(journal.file_name(), Some(OsStr::new(JOURNAL_DIR)));
-        let temp = temp_name(JOURNAL_DIR, 1, 1).unwrap();
-        assert!(temp.starts_with(JOURNAL_DIR));
-        assert!(journal.parent().unwrap().join_name(&temp).is_ok());
+        let log = root.join_name(TRASH_DIR).unwrap();
+        assert_eq!(log.file_name(), Some(OsStr::new(TRASH_DIR)));
+        let temp = temp_name(TRASH_DIR, 1, 1).unwrap();
+        assert!(temp.starts_with(TRASH_DIR));
+        assert!(log.parent().unwrap().join_name(&temp).is_ok());
     }
 
+    /// Covers the case: keys noindex directory case insensitively on default volumes.
     #[test]
     fn keys_noindex_directory_case_insensitively_on_default_volumes() {
         let stored = Path::new("/Volumes/data/.nurt.noindex/blobs");
@@ -119,6 +125,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keys decomposed and composed names equally.
     #[test]
     fn keys_decomposed_and_composed_names_equally() {
         let composed = OsStr::new("caf\u{e9}.noindex");

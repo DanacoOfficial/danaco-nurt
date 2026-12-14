@@ -6,7 +6,7 @@
 // Responsibility:   Renderer of the Markdown format.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Renderer of the Markdown format.
@@ -74,6 +74,20 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     if let Some(job) = &report.job {
         job_block(&mut blocks, job, trim);
     }
+    record_blocks(&mut blocks, report, trim);
+    note_blocks(&mut blocks, report, options);
+    if let Some(path) = &report.result_file {
+        blocks.push(format!("result file {}", code(path)));
+    }
+    let timing = report.timing.map(timing_parts).unwrap_or_default();
+    if !timing.is_empty() {
+        blocks.push(format!("timing {}", timing.join(SEPARATOR)));
+    }
+    blocks.join("\n\n")
+}
+
+/// The blocks of the records of a test, an analysis and a repository; the record of a repository is left out unless `trim` is off, because the first line states it.
+fn record_blocks(blocks: &mut Vec<String>, report: &nurt_contracts::report::Report, trim: bool) {
     for (label, record) in [
         ("test", &report.test),
         ("analysis", &report.analysis),
@@ -85,6 +99,14 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
             blocks.push(format!("**{label}** {}", code(&record_text(record))));
         }
     }
+}
+
+/// The blocks of the notable and of the irreversible notes of a report.
+fn note_blocks(
+    blocks: &mut Vec<String>,
+    report: &nurt_contracts::report::Report,
+    options: &RenderOptions,
+) {
     if !report.notable.is_empty() {
         blocks.push(format!(
             "**notable**\n{}",
@@ -110,14 +132,6 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
         };
         blocks.push(format!("**irreversible**\n{}", list(items.into_iter())));
     }
-    if let Some(path) = &report.result_file {
-        blocks.push(format!("result file {}", code(path)));
-    }
-    let timing = report.timing.map(timing_parts).unwrap_or_default();
-    if !timing.is_empty() {
-        blocks.push(format!("timing {}", timing.join(SEPARATOR)));
-    }
-    blocks.join("\n\n")
 }
 
 /// Bulleted list; an item is written on one line, so that a line break in a
@@ -148,6 +162,7 @@ fn code(text: &str) -> String {
     format!("{fence}{pad}{text}{pad}{fence}")
 }
 
+/// Renders a table with the header and the rows.
 fn table(header: &[&str], rows: &[Vec<String>]) -> String {
     let mut lines = vec![
         format!("| {} |", header.join(" | ")),
@@ -160,6 +175,7 @@ fn table(header: &[&str], rows: &[Vec<String>]) -> String {
     lines.join("\n")
 }
 
+/// Appends the block of changes to the blocks.
 fn changes_block(blocks: &mut Vec<String>, shaped: &Shaped, base: Option<&str>) {
     let report = &shaped.report;
     if report.changes.is_empty() {
@@ -187,6 +203,7 @@ fn changes_block(blocks: &mut Vec<String>, shaped: &Shaped, base: Option<&str>) 
     }
 }
 
+/// Appends the block of the diff to the blocks.
 fn diff_block(blocks: &mut Vec<String>, shaped: &Shaped, base: Option<&str>) {
     let report = &shaped.report;
     if report.diff.is_empty() {
@@ -241,6 +258,7 @@ fn longest_backtick_run(text: &str) -> usize {
     longest
 }
 
+/// Appends the block of the bulk summary to the blocks.
 fn bulk_block(blocks: &mut Vec<String>, report: &Report) {
     let (Some(bulk), Some(targets)) = (&report.bulk, &report.targets) else {
         return;
@@ -318,6 +336,7 @@ fn job_block(blocks: &mut Vec<String>, job: &Record, trim: bool) {
     run_result(blocks, job, trim);
 }
 
+/// Appends the block of the executed command to the blocks.
 fn exec_block(blocks: &mut Vec<String>, report: &Report, trim: bool) {
     let Some(exec) = &report.exec else {
         return;
@@ -346,6 +365,7 @@ fn exec_block(blocks: &mut Vec<String>, report: &Report, trim: bool) {
     }
 }
 
+/// Appends the block of records to the blocks.
 fn records_block(blocks: &mut Vec<String>, report: &Report, options: &RenderOptions) {
     let Some(page) = &report.records else {
         return;
@@ -398,6 +418,7 @@ fn records_block(blocks: &mut Vec<String>, report: &Report, options: &RenderOpti
     blocks.push(rows_table(page));
 }
 
+/// Renders the rows of the page as a table.
 fn rows_table(page: &RecordsPage) -> String {
     let mut names: Vec<&str> = Vec::new();
     for row in &page.rows {
@@ -411,6 +432,7 @@ fn rows_table(page: &RecordsPage) -> String {
     table(&names, &rows)
 }
 
+/// Returns the cells of the row for the columns.
 fn row_cells(row: &Record, names: &[&str]) -> Vec<String> {
     names
         .iter()
@@ -456,6 +478,7 @@ fn error_block(error: &Error, label: &str, head: bool, used: &[&str]) -> Option<
 mod tests {
     use super::*;
 
+    /// Covers the case: fence has three backticks for text without backticks.
     #[test]
     fn fence_has_three_backticks_for_text_without_backticks() {
         assert_eq!(fence_for(""), "```");
@@ -463,17 +486,20 @@ mod tests {
         assert_eq!(fence_for("`code` and ``more``"), "```");
     }
 
+    /// Covers the case: fence is longer than every run of backticks in the text.
     #[test]
     fn fence_is_longer_than_every_run_of_backticks_in_the_text() {
         assert_eq!(fence_for("before ``` after"), "````");
         assert_eq!(fence_for("`` a ````` b"), "``````");
     }
 
+    /// Covers the case: pipes and line breaks of a cell stay in the cell.
     #[test]
     fn pipes_and_line_breaks_of_a_cell_stay_in_the_cell() {
         assert_eq!(cell("a|b\nc\r\nd"), "a\\|b\\nc\\r\\nd");
     }
 
+    /// Covers the case: a code span is one line and outlasts the backticks inside.
     #[test]
     fn a_code_span_is_one_line_and_outlasts_the_backticks_inside() {
         assert_eq!(code("a\nb"), "`a\\nb`");

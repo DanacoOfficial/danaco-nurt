@@ -6,7 +6,7 @@
 // Responsibility:   Helpers of the tests of `read` on content that is not text.
 // Dependencies:     image, nurt_archive, nurt_contracts, nurt_testkit, pdf_extract
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Helpers of the tests of `read` on content that is not text: PDF
@@ -14,7 +14,10 @@
 //! on a virtual file system.
 
 // Each test crate uses a part of the helpers.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 
 use std::io::{Cursor, Write};
 use std::sync::Arc;

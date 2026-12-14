@@ -6,7 +6,7 @@
 // Responsibility:   Protocol files: settings, system message and tool definitions.
 // Dependencies:     serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Protocol files: settings, system message and tool definitions.
@@ -209,6 +209,7 @@ pub(crate) mod tests {
         }
     }
 
+    /// Covers the case: loads the protocol directory.
     #[test]
     fn loads_the_protocol_directory() {
         let dir = tempfile::tempdir().unwrap();
@@ -225,6 +226,7 @@ pub(crate) mod tests {
         );
     }
 
+    /// Covers the case: rejects a nurt tool with a fixed description.
     #[test]
     fn rejects_a_nurt_tool_with_a_fixed_description() {
         let dir = tempfile::tempdir().unwrap();
@@ -236,6 +238,7 @@ pub(crate) mod tests {
         assert!(Protocol::load(dir.path()).is_err());
     }
 
+    /// Covers the case: rejects foreign formats and missing files.
     #[test]
     fn rejects_foreign_formats_and_missing_files() {
         let dir = tempfile::tempdir().unwrap();
@@ -255,6 +258,7 @@ pub(crate) mod tests {
         assert!(Protocol::load(dir.path()).is_err());
     }
 
+    /// Covers the case: clips long output.
     #[test]
     fn clips_long_output() {
         assert_eq!(clip("short", 10), "short");

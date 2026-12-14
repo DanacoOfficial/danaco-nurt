@@ -6,7 +6,7 @@
 // Responsibility:   Agreement of the fields the `program` stages set on records with the fields of the typed record kinds.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Agreement of the fields the `program` stages set on records with the

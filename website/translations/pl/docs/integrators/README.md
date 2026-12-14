@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Integrator guide. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Przewodnik integratora {#integrator-guide}
@@ -45,6 +45,29 @@ Wybór:
 Wiązania językowe (`bindings/`) opakowują `nurt serve` i `libnurt` tym samym API w Pythonie, TypeScripcie, Go, Javie i .NET.
 
 Każdy interfejs przyjmuje kopertę żądania `nurt-request/1` i zwraca odpowiedź `nurt-response/1` z raportem skutków `nurt-report/1`. Błędy języka (nieznane polecenie, nieudana asercja) są częścią raportu; błędy wywołania (nieprawidłowy JSON, nieznana metoda, zatrzymany proces) są błędami interfejsu.
+
+## Backendy wiązań {#backends-of-the-bindings}
+
+Każde wiązanie (Python, Node.js, Go, Java i .NET) sięga do silnika jednym z dwóch backendów. Backend procesowy uruchamia `nurt serve --stdio` jako proces potomny i mówi z nim protokołem `nurt-rpc/1`; wykonuje każde polecenie konsoli, z izolacją osobnego procesu, i jest obecny we wszystkich pięciu wiązaniach. Backend biblioteczny wywołuje `libnurt` w procesie hosta przez ABI C; nie ma procesu potomnego ani czasu startu, a błąd w bibliotece zatrzymuje hosta.
+
+Warianty biblioteki. `crates/nurt-ffi` buduje bibliotekę z domyślną cechą `full`: frontend języka i każda grupa poleceń konsoli, tak jak dostarczają ją wydania. Mniejszy wariant buduje się z `--no-default-features` i cechami, które zachowuje: `language` (parsowanie, wiązanie i wykonywanie programów) oraz grupami `code`, `directory`, `documents`, `extensions`, `git`, `log`, `network`, `remote`, `schedule` i `verify`. Polecenie grupy, której wariant nie ma, zostaje w katalogu i zgłasza, że nie ma zarejestrowanej implementacji; wariant bez `language` odpowiada `E_UNSUPPORTED` na każde żądanie, które wymaga programu. Interfejs biblioteki (`nurt.h`) jest taki sam w każdym wariancie.
+
+| Wiązanie | Domyślnie | Backend procesowy | Backend biblioteczny |
+|---|---|---|---|
+| Python | `auto`: biblioteka, gdy jest obecna i zgodna, w przeciwnym razie proces | `Nurt(backend="process")` | `Nurt(backend="library")` przez `ctypes`; pakiety platformowe zawierają bibliotekę |
+| Node.js | `auto`: biblioteka, gdy dodatek zostanie znaleziony i się załaduje, w przeciwnym razie proces | `backend: "process"` | `backend: "library"`: dodatek Node-API `nurt.node` pakietu platformowego |
+| Go | `process` | czysty Go, dowolny cel | `library` ze znacznikiem budowy `nurt_cgo` i `libnurt` zarejestrowaną w `pkg-config` |
+| Java | `AUTO`: biblioteka, gdy `nurt-ffm` jest obecny i zgodny, w przeciwnym razie proces | `BackendKind.PROCESS` | `BackendKind.LIBRARY` z artefaktem `pl.danaco-group:nurt-ffm` (Java 22 lub nowsza) |
+| .NET | `Auto`: biblioteka, gdy `libnurt` zostanie znaleziona i implementuje wersję interfejsu 1.x, w przeciwnym razie proces | `Backend = Process` | `Backend = Library` |
+
+Jak wybrać backend:
+
+1. Host, który uruchamia polecenia zmieniające pliki lub uruchamiające programy, używa backendu procesowego. Do 0.1.9 biblioteka silnika nie miała w kompilacji produkcyjnej frontendu języka, więc polecenie wymagające programu kończyło się tam błędem `E_UNSUPPORTED`; od 0.1.10 `libnurt` zawiera frontend programu wykonywalnego, a backend procesowy pozostaje tym, który trzyma błąd silnika poza hostem.
+2. Host, który tylko analizuje programy (`check`, `parse`, `correct`, `describe`, `print`) i nie może uruchomić procesu potomnego, używa backendu bibliotecznego. Oba backendy zgłaszają błędy języka tak samo, a przypadki wiązań z `conformance/bindings` działają na obu.
+3. Przy `auto` wiązanie bierze bibliotekę, gdy da się jej użyć, więc host, który potrzebuje pełnego silnika, ustawia backend procesowy jawnie.
+4. Biblioteki szuka się w `NURT_LIBRARY` i w pakiecie platformowym; programu wykonywalnego w `NURT_EXECUTABLE`, w pakiecie platformowym i w `PATH`.
+
+Warunki, pod którymi wydanie oferuje backend biblioteczny jako równy procesowemu, oraz przypadki, które kroki wiązań uruchamiają dziś, opisuje [library-acceptance.md](library-acceptance.md).
 
 ## Wywołania `nurt serve` {#calls-to-nurt-serve}
 

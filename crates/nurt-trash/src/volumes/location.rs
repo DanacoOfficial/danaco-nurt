@@ -6,13 +6,13 @@
 // Responsibility:   Locations of the command log (`nurt.log`) and of the trash (`nurt.trash`) of an account.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Locations of the command log (`nurt.log`) and of the trash (`nurt.trash`)
 //! of an account.
 //!
-//! The journal of Danaco Nurt has two parts. The command log holds the
+//! The log of Danaco Nurt has two parts. The command log holds the
 //! sequence of operation numbers, the index of the operations of the account
 //! (one line per command) and the lock of the account; it is small and kept
 //! in one place. The trash holds the entries of the operations with the
@@ -30,7 +30,7 @@
 //! The roots belong to the administrator with mode `0711`; the directory of an
 //! account belongs to the account with mode `0700`. Where a system directory
 //! is missing (an installation without the administrator, Windows), the
-//! journal keeps both parts next to each other in the directory `.nurt` at the
+//! log keeps both parts next to each other in the directory `.nurt` at the
 //! highest writable directory of the volume, for example
 //! `/data/.nurt/nurt.log` and `/data/.nurt/nurt.trash`.
 
@@ -41,7 +41,7 @@ use nurt_contracts::fs::{
 
 use super::maintenance_scope;
 
-/// Name of the command log directory.
+/// Name of the command trash directory.
 pub const LOG_NAME: &str = "nurt.log";
 /// Name of the trash directory.
 pub const TRASH_NAME: &str = "nurt.trash";
@@ -158,6 +158,7 @@ fn refused(kind: FsErrorKind) -> bool {
     )
 }
 
+/// Returns whether the error kind means that the path is absent.
 fn is_absent(kind: FsErrorKind) -> bool {
     matches!(
         kind,
@@ -221,6 +222,7 @@ mod tests {
         assert_eq!(system_log_root(Os::Windows), None);
     }
 
+    /// Covers the case: the directory of the account is used only below an existing root.
     #[test]
     fn the_directory_of_the_account_is_used_only_below_an_existing_root() {
         let fs = TestFs::new();
@@ -237,6 +239,7 @@ mod tests {
         assert!(owned_dir(&fs, &abs("/var/lib/nurt.log/1000"), 1000).unwrap());
     }
 
+    /// Covers the case: a missing directory of the account is created when the root allows it.
     #[test]
     fn a_missing_directory_of_the_account_is_created_when_the_root_allows_it() {
         let fs = TestFs::new();

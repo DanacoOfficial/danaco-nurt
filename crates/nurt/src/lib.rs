@@ -6,7 +6,7 @@
 // Responsibility:   Rust interface of Danaco Nurt, a command shell and language where every change can be undone.
 // Dependencies:     nurt_cli
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rust interface of Danaco Nurt, a command shell and language where every

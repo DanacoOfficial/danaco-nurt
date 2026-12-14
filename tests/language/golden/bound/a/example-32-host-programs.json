@@ -1,0 +1,73 @@
+{
+  "nurt": "1.2",
+  "bound": "1.2",
+  "catalog_rev": "sha256:f0686c3009b2d6893198ad10b64ae01ae206967d44d6b590043c5918b436c75d",
+  "corr_rev": "sha256:5f50639dfef5c02d90d2fabb16058666bfd4637e977a7101b770d748fc4b2477",
+  "program": {
+    "statements": [
+      {
+        "t": "pipeline",
+        "head": {
+          "t": "stage",
+          "name": "host",
+          "effect": "read",
+          "phase": "source",
+          "args": [
+            {
+              "name": "programs",
+              "value": {
+                "t": "list",
+                "items": [
+                  {
+                    "t": "text",
+                    "v": "git"
+                  },
+                  {
+                    "t": "text",
+                    "v": "python3"
+                  },
+                  {
+                    "t": "text",
+                    "v": "node"
+                  }
+                ]
+              },
+              "span": [
+                1,
+                6,
+                1,
+                42
+              ]
+            },
+            {
+              "name": "versions",
+              "value": {
+                "t": "bool",
+                "v": true
+              },
+              "span": [
+                1,
+                43,
+                1,
+                57
+              ]
+            }
+          ],
+          "span": [
+            1,
+            1,
+            1,
+            57
+          ]
+        },
+        "stages": [],
+        "span": [
+          1,
+          1,
+          1,
+          57
+        ]
+      }
+    ]
+  }
+}

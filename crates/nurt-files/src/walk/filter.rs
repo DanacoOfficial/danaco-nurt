@@ -6,7 +6,7 @@
 // Responsibility:   Directories excluded by the `vcs` preset.
 // Dependencies:     globset, ignore, nurt_contracts, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::borrow::Cow;
@@ -49,6 +49,7 @@ const WINDOWS_HIDDEN_ATTRIBUTE: u32 = 0x2;
 ///
 /// assert!(preset_names(ExcludePreset::Deps).contains(&"node_modules"));
 /// ```
+/// The example shows the use of `preset_names`.
 #[must_use]
 pub fn preset_names(preset: ExcludePreset) -> &'static [&'static str] {
     match preset {
@@ -60,6 +61,7 @@ pub fn preset_names(preset: ExcludePreset) -> &'static [&'static str] {
     }
 }
 
+/// Returns the names of the presets.
 pub(super) fn preset_list(presets: &[ExcludePreset]) -> Vec<&'static str> {
     let mut names: Vec<&'static str> = presets
         .iter()
@@ -97,6 +99,7 @@ pub(super) fn hidden_needs_metadata(hidden: bool) -> bool {
     !hidden && cfg!(windows)
 }
 
+/// Reports whether the kind matches the filter.
 pub(super) fn kind_matches(filter: KindFilter, kind: FileKind, target: Option<FileKind>) -> bool {
     let is_link = matches!(kind, FileKind::Symlink | FileKind::Junction);
     let effective = target.unwrap_or(kind);
@@ -198,6 +201,7 @@ pub(super) fn nfc_path(path: &Path) -> Cow<'_, Path> {
     }
 }
 
+/// Builds the error of an invalid pattern.
 fn invalid_pattern(what: &str, pattern: &str, reason: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,

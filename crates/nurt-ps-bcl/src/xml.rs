@@ -6,7 +6,7 @@
 // Responsibility:   System.Xml: XmlDocument and its nodes, the [xml] cast and the PowerShell XML adapter.
 // Dependencies:     nurt-ps-runtime, nurt-ps-bcl::xpath
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Xml`.
@@ -102,10 +102,12 @@ fn innermost(stack: &[usize]) -> usize {
     stack.last().copied().unwrap_or(0)
 }
 
+/// Returns the line ending of the platform.
 fn new_line() -> &'static str {
     if cfg!(windows) { "\r\n" } else { "\n" }
 }
 
+/// Escapes the text for use as XML content.
 fn escape_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -119,6 +121,7 @@ fn escape_text(text: &str) -> String {
     out
 }
 
+/// Escapes the text for use as an XML attribute value.
 fn escape_attribute(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -136,6 +139,7 @@ fn escape_attribute(text: &str) -> String {
     out
 }
 
+/// Decodes the entities of the text.
 fn decode_entities(text: &str) -> Result<String, String> {
     if !text.contains('&') {
         return Ok(text.to_owned());
@@ -192,6 +196,7 @@ struct Cursor<'a> {
 }
 
 impl Cursor<'_> {
+    /// Builds the failure with the message and the position.
     fn fail<T>(&self, message: &str) -> Result<T, XmlFailure> {
         let before = &self.text[..self.at.min(self.text.len())];
         let line = before.matches('\n').count() + 1;
@@ -205,19 +210,23 @@ impl Cursor<'_> {
         })
     }
 
+    /// Returns the rest of the text.
     fn rest(&self) -> &str {
         &self.text[self.at..]
     }
 
+    /// Returns whether the rest of the text starts with the prefix.
     fn starts(&self, prefix: &str) -> bool {
         self.rest().starts_with(prefix)
     }
 
+    /// Skips the white space.
     fn skip_space(&mut self) {
         let trimmed = self.rest().trim_start();
         self.at = self.text.len() - trimmed.len();
     }
 
+    /// Reads the name at the current position.
     fn read_name(&mut self) -> Option<String> {
         let rest = self.rest();
         let end = rest
@@ -254,28 +263,33 @@ impl Tree {
         self.recs.get(id).unwrap_or(&MISSING)
     }
 
+    /// Returns the mutable record with the identifier.
     fn rec_mut(&mut self, id: usize) -> Option<&mut Rec> {
         self.recs.get_mut(id)
     }
 
+    /// Sets the parent of the node.
     fn set_parent(&mut self, id: usize, parent: Option<usize>) {
         if let Some(rec) = self.rec_mut(id) {
             rec.parent = parent;
         }
     }
 
+    /// Sets the value of the node.
     fn set_value(&mut self, id: usize, value: String) {
         if let Some(rec) = self.rec_mut(id) {
             rec.value = value;
         }
     }
 
+    /// Takes the attributes of the node.
     fn take_attributes(&mut self, id: usize) -> Vec<usize> {
         self.rec_mut(id)
             .map(|rec| std::mem::take(&mut rec.attrs))
             .unwrap_or_default()
     }
 
+    /// Inserts the child at the index of the parent.
     fn insert_child_at(&mut self, parent: usize, index: usize, child: usize) {
         if let Some(rec) = self.rec_mut(parent) {
             let at = index.min(rec.children.len());
@@ -285,12 +299,14 @@ impl Tree {
         self.set_parent(child, Some(parent));
     }
 
+    /// Sets whether the element is empty.
     fn set_empty(&mut self, id: usize, empty: bool) {
         if let Some(rec) = self.rec_mut(id) {
             rec.empty = empty;
         }
     }
 
+    /// Links the child to the parent.
     fn link_child(&mut self, parent: usize, child: usize) {
         self.set_parent(child, Some(parent));
         if let Some(rec) = self.rec_mut(parent) {
@@ -298,6 +314,7 @@ impl Tree {
         }
     }
 
+    /// Links the attribute to the element.
     fn link_attribute(&mut self, element: usize, attribute: usize) {
         self.set_parent(attribute, Some(element));
         if let Some(rec) = self.rec_mut(element) {
@@ -305,6 +322,7 @@ impl Tree {
         }
     }
 
+    /// Adds a node of the kind with the name and the value and returns its identifier.
     fn add(&mut self, kind: Kind, name: &str, value: &str) -> usize {
         self.recs.push(Rec {
             kind,
@@ -318,11 +336,13 @@ impl Tree {
         self.recs.len() - 1
     }
 
+    /// Attaches the child to the parent.
     fn attach(&mut self, parent: usize, child: usize) {
         self.link_child(parent, child);
         self.set_empty(parent, false);
     }
 
+    /// Removes all children of the node.
     fn clear_children(&mut self, id: usize) {
         let removed: Vec<usize> = self
             .rec_mut(id)
@@ -347,6 +367,7 @@ impl Tree {
         }
     }
 
+    /// Collects the text of the node and its descendants.
     fn collect_text(&self, id: usize, out: &mut String) {
         for child in &self.rec(id).children {
             let rec = self.rec(*child);
@@ -447,10 +468,12 @@ impl Tree {
         nodes
     }
 
+    /// Returns whether the node is the ancestor or lies below it.
     fn is_inside(&self, node: usize, ancestor: usize) -> bool {
         node == ancestor || self.ancestors(node).contains(&ancestor)
     }
 
+    /// Detaches the node from its parent.
     fn detach(&mut self, id: usize) {
         let Some(parent) = self.rec(id).parent else {
             return;
@@ -466,6 +489,7 @@ impl Tree {
         self.set_parent(id, None);
     }
 
+    /// Returns the attribute of the element with the name when it exists.
     fn find_attribute(&self, element: usize, name: &str) -> Option<usize> {
         self.rec(element)
             .attrs
@@ -474,6 +498,7 @@ impl Tree {
             .find(|a| self.rec(*a).name == name)
     }
 
+    /// Sets the attribute of the element to the value, adding it when it does not exist.
     fn set_attribute(&mut self, element: usize, name: &str, value: &str) {
         match self.find_attribute(element, name) {
             Some(existing) => {
@@ -508,6 +533,7 @@ impl Tree {
         copy
     }
 
+    /// Clones the node, optionally with its descendants.
     fn clone_node(&mut self, id: usize, deep: bool) -> usize {
         let original = self.rec(id).clone();
         let copy = self.add(original.kind, &original.name, &original.value);
@@ -557,12 +583,14 @@ impl Tree {
         String::new()
     }
 
+    /// Writes the children of the node.
     fn write_children(&self, id: usize, out: &mut String, level: Option<usize>) {
         for child in &self.rec(id).children {
             self.write(*child, out, level);
         }
     }
 
+    /// Writes the node.
     fn write(&self, id: usize, out: &mut String, level: Option<usize>) {
         let rec = self.rec(id);
         match rec.kind {
@@ -612,6 +640,7 @@ impl Tree {
         }
     }
 
+    /// Writes the element with its attributes and children.
     fn write_element(&self, id: usize, out: &mut String, level: Option<usize>) {
         let rec = self.rec(id);
         out.push('<');
@@ -688,6 +717,7 @@ impl Tree {
         Ok(())
     }
 
+    /// Parses the text into the tree.
     fn parse_into(&mut self, text: &str) -> Result<(), XmlFailure> {
         let mut cur = Cursor { text, at: 0 };
         if text.starts_with('\u{feff}') {
@@ -884,6 +914,7 @@ impl Tree {
     }
 }
 
+/// Splits the name into the prefix and the local part.
 fn split_name(name: &str) -> (&str, &str) {
     match name.split_once(':') {
         Some((prefix, local)) => (prefix, local),
@@ -891,14 +922,17 @@ fn split_name(name: &str) -> (&str, &str) {
     }
 }
 
+/// Builds the XML error with the message.
 fn xml_error(message: &str) -> RuntimeError {
     RuntimeError::new("System.Xml.XmlException", message)
 }
 
+/// Builds the XPath error with the message.
 fn xpath_error(message: &str) -> RuntimeError {
     RuntimeError::new("System.Xml.XPath.XPathException", message)
 }
 
+/// Builds the error that reports an invalid operation on the node.
 fn invalid_node(message: &str) -> RuntimeError {
     RuntimeError::invalid_operation(message)
 }
@@ -915,6 +949,7 @@ pub(crate) struct ListData {
     ids: Vec<usize>,
 }
 
+/// Returns the type name of the node kind.
 fn type_name(kind: Kind) -> &'static str {
     match kind {
         Kind::Document => "System.Xml.XmlDocument",
@@ -928,6 +963,7 @@ fn type_name(kind: Kind) -> &'static str {
     }
 }
 
+/// Builds the node value for the identifier.
 fn node_value(tree: &Shared, id: usize) -> ValueResult {
     let kind = tree.lock().rec(id).kind;
     make(
@@ -939,6 +975,7 @@ fn node_value(tree: &Shared, id: usize) -> ValueResult {
     )
 }
 
+/// Builds the list value of the nodes.
 fn list_value(tree: &Shared, ids: Vec<usize>, attributes: bool) -> ValueResult {
     make(
         if attributes {
@@ -953,6 +990,7 @@ fn list_value(tree: &Shared, ids: Vec<usize>, attributes: bool) -> ValueResult {
     )
 }
 
+/// Builds the values of the nodes.
 fn node_values(tree: &Shared, ids: &[usize]) -> Result<Vec<Value>, RuntimeError> {
     ids.iter().map(|id| node_value(tree, *id)).collect()
 }
@@ -979,10 +1017,12 @@ fn adapted(tree: &Shared, id: usize) -> ValueResult {
     }
 }
 
+/// Returns the tree and the identifier held by the node value.
 fn handle(value: &Value) -> Option<(&Shared, usize)> {
     state_of::<NodeData>(value).map(|d| (&d.tree, d.id))
 }
 
+/// Returns the tree and the identifier of the node argument for the parameter.
 fn node_arg<'a>(value: &'a Value, param: &str) -> Result<(&'a Shared, usize), RuntimeError> {
     if value.is_null() {
         return Err(arg_null(param));
@@ -992,6 +1032,7 @@ fn node_arg<'a>(value: &'a Value, param: &str) -> Result<(&'a Shared, usize), Ru
     })
 }
 
+/// Converts the load failure into the runtime error.
 fn load_error(failure: XmlFailure) -> RuntimeError {
     xml_error(&failure.message)
 }
@@ -1003,18 +1044,22 @@ pub(crate) fn parse_document(text: &str) -> ValueResult {
     node_value(&shared, 0)
 }
 
+/// Returns the name of the node.
 fn display_name(tree: &Tree, id: usize) -> String {
     tree.rec(id).name.clone()
 }
 
+/// Returns the local part of the name.
 fn local_part(name: &str) -> String {
     split_name(name).1.to_owned()
 }
 
+/// Returns the prefix of the name.
 fn prefix_part(name: &str) -> String {
     split_name(name).0.to_owned()
 }
 
+/// Inserts the child value into the parent.
 fn insert_child(
     target: &Shared,
     parent: usize,
@@ -1098,6 +1143,7 @@ enum Insert<'a> {
     After(Option<(&'a Shared, usize)>),
 }
 
+/// Sets the inner text of the node.
 fn set_inner_text(tree: &mut Tree, id: usize, text: &str) {
     match tree.rec(id).kind {
         Kind::Element | Kind::Document => {
@@ -1112,6 +1158,7 @@ fn set_inner_text(tree: &mut Tree, id: usize, text: &str) {
     }
 }
 
+/// Sets the inner XML of the node from the fragment.
 fn set_inner_xml(tree: &mut Tree, id: usize, fragment: &str) -> Result<(), RuntimeError> {
     let mut scratch = Tree::new();
     scratch.preserve = true;
@@ -1129,6 +1176,7 @@ fn set_inner_xml(tree: &mut Tree, id: usize, fragment: &str) -> Result<(), Runti
     Ok(())
 }
 
+/// Returns the elements with the name below the root.
 fn elements_named(tree: &Tree, root: usize, name: &str) -> Vec<usize> {
     tree.descendants(root)
         .into_iter()
@@ -1139,6 +1187,7 @@ fn elements_named(tree: &Tree, root: usize, name: &str) -> Vec<usize> {
         .collect()
 }
 
+/// Returns the label of the node kind.
 fn kind_label(kind: Kind) -> &'static str {
     match kind {
         Kind::Document => "#document",
@@ -1152,6 +1201,7 @@ fn kind_label(kind: Kind) -> &'static str {
     }
 }
 
+/// Returns the number of the node kind.
 fn node_type_number(kind: Kind) -> i128 {
     match kind {
         Kind::Element => 1,
@@ -1165,6 +1215,7 @@ fn node_type_number(kind: Kind) -> i128 {
     }
 }
 
+/// Returns the children of the node with the name.
 fn find_member_children(tree: &Tree, id: usize, name: &str) -> Vec<usize> {
     let rec = tree.rec(id);
     let exact: Vec<usize> = rec
@@ -1184,6 +1235,7 @@ fn find_member_children(tree: &Tree, id: usize, name: &str) -> Vec<usize> {
         .collect()
 }
 
+/// Returns the attribute of the node with the name when it exists.
 fn find_member_attribute(tree: &Tree, id: usize, name: &str) -> Option<usize> {
     tree.find_attribute(id, name).or_else(|| {
         let wanted = fold_case(name);
@@ -1195,6 +1247,7 @@ fn find_member_attribute(tree: &Tree, id: usize, name: &str) -> Option<usize> {
     })
 }
 
+/// Returns the member of the node through the adapter.
 fn adapter_get(shared: &Shared, id: usize, name: &str) -> MemberResult {
     let (children, attribute) = {
         let tree = shared.lock();
@@ -1233,6 +1286,7 @@ fn adapter_get(shared: &Shared, id: usize, name: &str) -> MemberResult {
 pub(crate) struct XmlModule;
 
 impl XmlModule {
+    /// Returns the property of the node with the name.
     fn node_property(data: &NodeData, name: &str) -> MemberResult {
         let shared = &data.tree;
         let id = data.id;
@@ -1329,6 +1383,7 @@ impl XmlModule {
 }
 
 impl Module for XmlModule {
+    /// Constructs the XML object of the type from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], _cx: &mut dyn CallContext) -> ValueResult {
         if ty.entry.name == "System.Xml.XmlDocument" && args.is_empty() {
             let shared: Shared = Arc::new(Mutex::new(Tree::new()));
@@ -1337,6 +1392,7 @@ impl Module for XmlModule {
         Err(no_ctor(&ty.name))
     }
 
+    /// Converts the value to an XML object of the type.
     fn convert_from(&self, ty: &BclType, value: &Value, cx: &mut dyn CallContext) -> MemberResult {
         if ty.entry.name != "System.Xml.XmlDocument" {
             return Ok(None);
@@ -1351,6 +1407,7 @@ impl Module for XmlModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         if let Some(data) = obj.data::<NodeData>() {
             return XmlModule::node_property(data, name);
@@ -1367,6 +1424,7 @@ impl Module for XmlModule {
         }
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -1426,6 +1484,7 @@ impl Module for XmlModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1442,11 +1501,13 @@ impl Module for XmlModule {
         node_call(data, name, args, cx)
     }
 
+    /// Returns the items that the object enumerates.
     fn obj_enumerate(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> Option<Vec<Value>> {
         let list = obj.data::<ListData>()?;
         node_values(&list.tree, &list.ids).ok()
     }
 
+    /// Returns the item at the index.
     fn obj_index_get(
         &self,
         obj: &BclObject,
@@ -1480,6 +1541,7 @@ impl Module for XmlModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         if let Some(data) = obj.data::<NodeData>() {
             return data.tree.lock().string_value(data.id);
@@ -1496,6 +1558,7 @@ impl Module for XmlModule {
         obj.ty.name.clone()
     }
 
+    /// Returns whether the object equals the other value.
     fn obj_equals(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> bool {
         match (obj.data::<NodeData>(), handle(other)) {
             (Some(left), Some((tree, id))) => Arc::ptr_eq(&left.tree, tree) && left.id == id,
@@ -1503,15 +1566,18 @@ impl Module for XmlModule {
         }
     }
 
+    /// Returns the key under which the object is hashed.
     fn obj_hash_key(&self, obj: &BclObject) -> Option<String> {
         obj.data::<NodeData>()
             .map(|d| format!("xml:{:p}:{}", Arc::as_ptr(&d.tree), d.id))
     }
 
+    /// Returns no static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         Vec::new()
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1642,6 +1708,7 @@ impl Module for XmlModule {
     }
 }
 
+/// Calls the method with the name on the node list.
 fn list_call(
     list: &ListData,
     name: &str,
@@ -1683,6 +1750,7 @@ fn arg_ref(args: &[Value], index: usize) -> &Value {
     args.get(index).unwrap_or(&Value::Null)
 }
 
+/// Calls the method with the name on the node.
 fn node_call(
     data: &NodeData,
     name: &str,

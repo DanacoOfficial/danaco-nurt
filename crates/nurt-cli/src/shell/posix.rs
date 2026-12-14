@@ -6,7 +6,7 @@
 // Responsibility:   Recognition of the command lines that other programs send to a shell: a simple command and the commands of protocols.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recognition of the command lines that other programs send to a shell.
@@ -198,10 +198,12 @@ pub fn looks_like_shell_text(text: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// Returns the words of the simple command for the tests.
     fn words(text: &str) -> Vec<String> {
         simple_command(text).expect("a simple command")
     }
 
+    /// Covers the case: quotes and escapes are removed.
     #[test]
     fn quotes_and_escapes_are_removed() {
         assert_eq!(
@@ -216,6 +218,7 @@ mod tests {
         assert_eq!(words("  ls   -l  "), ["ls", "-l"]);
     }
 
+    /// Covers the case: features of the shell make it not simple.
     #[test]
     fn features_of_the_shell_make_it_not_simple() {
         for text in [
@@ -237,6 +240,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: protocol commands are recognised.
     #[test]
     fn protocol_commands_are_recognised() {
         let protocol = |text: &str| is_protocol_command(&words(text));
@@ -253,6 +257,7 @@ mod tests {
         assert!(!protocol("ls -l"));
     }
 
+    /// Covers the case: a program is a file of a directory of the path.
     #[cfg(unix)]
     #[test]
     fn a_program_is_a_file_of_a_directory_of_the_path() {
@@ -261,6 +266,7 @@ mod tests {
         assert!(!is_program("nurt-no-such-program-xyz"));
     }
 
+    /// Covers the case: shell text is told from a program.
     #[test]
     fn shell_text_is_told_from_a_program() {
         assert!(looks_like_shell_text("cd /srv && make"));

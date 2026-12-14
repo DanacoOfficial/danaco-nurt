@@ -6,7 +6,7 @@
 // Responsibility:   `write`: text, bytes or records written to one file, or a batch of files written in one transaction.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `write`: text, bytes or records written to one file, or a batch of files
@@ -54,7 +54,7 @@ use nurt_contracts::fs::{
     AbsPath, Durability, Etag, FileKind, FileMeta, Follow, Fs, FsErrorKind, ProviderValue,
     RegistryKind, WriteHandle,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, Expect, FileOp, Mutation, MutationTx, Preserved, TargetAction, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::Change;
@@ -82,6 +82,7 @@ use crate::common::params::{
 };
 use crate::common::path::{path_arg_for_change, resolve, resolve_for_change};
 use crate::common::text::{TextFile, read_text, record_line_ending, text_codec};
+use crate::common::text_diff::TextDiff;
 use crate::details::content::count_lines;
 use crate::registry;
 
@@ -145,6 +146,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Write {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -153,12 +155,14 @@ impl StageImpl for Write {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Write {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -186,6 +190,7 @@ impl EffectStage for Write {
         Ok(planner.finish())
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -200,7 +205,7 @@ impl EffectStage for Write {
             )
         })?;
         // The new text is known before the first byte is written, so a rejected
-        // change leaves the files as they are even on a volume without the journal,
+        // change leaves the files as they are even on a volume without the log,
         // where a written change could not be restored.
         for check in &planned.checks {
             check_change(
@@ -306,6 +311,7 @@ pub(crate) fn apply_planned(
         .collect()
 }
 
+/// Applies a planned operation through the transaction.
 fn apply_one(
     tx: &mut dyn MutationTx,
     op: PlannedOp,
@@ -323,6 +329,8 @@ fn apply_one(
     ))
 }
 
+/// Joins the applied `change` record with the text details and the
+/// difference that the plan computed.
 fn merge_change(applied: Change, planned: Change) -> Change {
     Change {
         encoding_before: planned.encoding_before,
@@ -335,10 +343,12 @@ fn merge_change(applied: Change, planned: Change) -> Change {
         irreversible: planned.irreversible.or(applied.irreversible),
         added: planned.added,
         removed: planned.removed,
+        diff: planned.diff,
         ..applied
     }
 }
 
+/// Writes the staged content of the target through the transaction.
 fn apply_staged(
     tx: &mut dyn MutationTx,
     kept: &Preserved,
@@ -351,6 +361,7 @@ fn apply_staged(
     tx.apply(kept.index, Mutation::CommitStaged)
 }
 
+/// Fills the staged file with the content.
 fn fill_staged(handle: &mut dyn WriteHandle, staged: &Staged, ctx: &ExecCtx) -> Result<()> {
     let path = handle.path().clone();
     let failed = |error: std::io::Error| {
@@ -413,6 +424,7 @@ pub(crate) fn plan_parents(
         .collect())
 }
 
+/// Returns the parent directories that do not exist yet.
 fn missing_parents(
     fs: &dyn Fs,
     path: &AbsPath,
@@ -514,6 +526,7 @@ enum Mode {
 }
 
 impl Mode {
+    /// Parses the write mode from the text.
     fn parse(text: &str) -> Result<Self> {
         match text {
             "auto" => Ok(Self::Auto),
@@ -532,6 +545,7 @@ impl Mode {
         }
     }
 
+    /// Returns the name of the mode.
     fn as_str(self) -> &'static str {
         match self {
             Self::Auto => "auto",
@@ -542,11 +556,13 @@ impl Mode {
         }
     }
 
+    /// Reports whether the mode adds to the existing content.
     fn adds(self) -> bool {
         matches!(self, Self::Append | Self::Prepend)
     }
 }
 
+/// Returns the write mode given in the arguments.
 fn mode_param(args: &BoundArgs) -> Result<Option<Mode>> {
     choice(args, MODE, &MODE_VALUES)?
         .map(Mode::parse)
@@ -573,6 +589,7 @@ enum Format {
 }
 
 impl Format {
+    /// Parses the format of the content from the arguments.
     fn parse(args: &BoundArgs) -> Result<Self> {
         Ok(match choice(args, FORMAT, &FORMAT_VALUES)? {
             Some("json") => Self::Json,
@@ -621,6 +638,7 @@ struct Settings {
 }
 
 impl Settings {
+    /// Reads the text settings from the arguments.
     fn read(args: &BoundArgs, ctx: &ExecCtx) -> Result<Self> {
         let new_line = match ctx.config().text.new_file_line_ending {
             config::LineEnding::Lf => Terminator::Lf,
@@ -639,6 +657,7 @@ impl Settings {
         })
     }
 
+    /// Returns the line terminator the settings select.
     fn terminator(&self) -> Option<Terminator> {
         match self.line_ending {
             LineEndingParam::Convert(terminator) => Some(terminator),
@@ -687,6 +706,7 @@ impl Settings {
     }
 }
 
+/// Parses the file mode from the text.
 fn parse_file_mode(text: &str) -> Result<u32> {
     let trimmed = text.trim();
     let digits = trimmed.strip_prefix(OCTAL_PREFIX).unwrap_or(trimmed);
@@ -726,6 +746,7 @@ enum Lines<'t> {
 }
 
 impl Form<'_> {
+    /// Returns the terminator of the lines.
     fn terminator(&self) -> Terminator {
         match self.lines {
             Lines::Convert(terminator) => terminator,
@@ -756,6 +777,7 @@ impl Form<'_> {
     }
 }
 
+/// Returns the terminator of the line ending.
 fn terminator_of(ending: LineEnding) -> Option<Terminator> {
     match ending {
         LineEnding::Lf => Some(Terminator::Lf),
@@ -765,6 +787,7 @@ fn terminator_of(ending: LineEnding) -> Option<Terminator> {
     }
 }
 
+/// Returns the line ending of the existing and the added content combined.
 fn combined(before: LineEnding, added: LineEnding) -> LineEnding {
     match (before, added) {
         (LineEnding::None, added) => added,
@@ -774,10 +797,12 @@ fn combined(before: LineEnding, added: LineEnding) -> LineEnding {
     }
 }
 
+/// Encodes the text in the encoding.
 fn encode_text(text: &str, encoding: &TextEncoding, path: &AbsPath) -> Result<Vec<u8>> {
     encode(text, encoding).map_err(|error| error.into_error(Some(&path.to_language_string())))
 }
 
+/// Returns the length of the bytes as an unsigned number.
 fn byte_len(bytes: &[u8]) -> u64 {
     u64::try_from(bytes.len()).unwrap_or(u64::MAX)
 }
@@ -799,6 +824,7 @@ struct Item {
     content: Content,
 }
 
+/// Returns the items to write from the arguments and the input.
 fn items(args: &BoundArgs, input: StageInput<'_>, ctx: &ExecCtx) -> Result<Vec<Item>> {
     let path = path_arg_for_change(args, PATH, ctx)?;
     let files = args
@@ -823,6 +849,7 @@ fn items(args: &BoundArgs, input: StageInput<'_>, ctx: &ExecCtx) -> Result<Vec<I
     }
 }
 
+/// Builds the error of an argument that conflicts with the input.
 fn input_conflict(name: &str) -> Error {
     Error::new(
         ErrorCode::ParamConflict,
@@ -830,6 +857,7 @@ fn input_conflict(name: &str) -> Error {
     )
 }
 
+/// Builds the content to write for the path.
 fn content(
     args: &BoundArgs,
     input: StageInput<'_>,
@@ -864,6 +892,7 @@ fn content(
     }
 }
 
+/// Returns the text value of the arguments.
 fn text_value(args: &BoundArgs, ctx: &ExecCtx) -> Result<String> {
     match args.eval(TEXT, None, ctx)? {
         Some(Value::Text(text)) => Ok(text),
@@ -872,6 +901,7 @@ fn text_value(args: &BoundArgs, ctx: &ExecCtx) -> Result<String> {
     }
 }
 
+/// Builds the content from the content argument.
 fn from_content(args: &BoundArgs, format: Format, ctx: &ExecCtx) -> Result<Content> {
     match args.get(FROM) {
         Some(ArgValue::Pipeline(pipeline)) => {
@@ -890,6 +920,7 @@ fn from_content(args: &BoundArgs, format: Format, ctx: &ExecCtx) -> Result<Conte
     }
 }
 
+/// Builds the content of the requested size.
 fn size_content(args: &BoundArgs) -> Result<Content> {
     match args.value(SIZE) {
         Some(Value::Size(size)) => Ok(Content::Size(size.bytes())),
@@ -900,6 +931,7 @@ fn size_content(args: &BoundArgs) -> Result<Content> {
     }
 }
 
+/// Builds the content from the data argument.
 fn data_content(args: &BoundArgs) -> Result<Content> {
     let bytes = match args.value(DATA) {
         Some(Value::Bytes(bytes)) => bytes.as_slice().to_vec(),
@@ -913,6 +945,7 @@ fn data_content(args: &BoundArgs) -> Result<Content> {
     }
 }
 
+/// Builds the error of a negative value.
 fn negative(name: &str, value: i64) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -921,6 +954,7 @@ fn negative(name: &str, value: i64) -> Error {
     .with_found(value.to_string())
 }
 
+/// Builds the content from the input data.
 fn data_of(data: StageData<'_>, format: Format, ctx: &ExecCtx) -> Result<Content> {
     match data {
         StageData::None => Ok(Content::Text(String::new())),
@@ -940,6 +974,7 @@ fn data_of(data: StageData<'_>, format: Format, ctx: &ExecCtx) -> Result<Content
     }
 }
 
+/// Builds the content from the value.
 fn value_content(value: Value, format: Format, ctx: &ExecCtx) -> Result<Content> {
     match value {
         Value::Text(text) => Ok(Content::Text(text)),
@@ -949,6 +984,7 @@ fn value_content(value: Value, format: Format, ctx: &ExecCtx) -> Result<Content>
     }
 }
 
+/// Builds the content from the file.
 fn file_content(path: &AbsPath, ctx: &ExecCtx) -> Result<Content> {
     let bytes = read_bytes(ctx, path)?;
     match text_codec(ctx).detect(&bytes).encoding {
@@ -991,6 +1027,7 @@ enum Payload {
 }
 
 impl Payload {
+    /// Returns the values of the payload.
     fn items(&self) -> &[Value] {
         match self {
             Self::One(value) => std::slice::from_ref(value),
@@ -998,6 +1035,7 @@ impl Payload {
         }
     }
 
+    /// Converts the payload into a list of values.
     fn into_items(self) -> Vec<Value> {
         match self {
             Self::One(value) => vec![value],
@@ -1006,6 +1044,7 @@ impl Payload {
     }
 }
 
+/// Serializes the payload in the format.
 fn serialize(payload: Payload, format: Format, ctx: &ExecCtx) -> Result<Content> {
     match format {
         Format::Json => json_text(&payload).map(Content::Text),
@@ -1017,6 +1056,7 @@ fn serialize(payload: Payload, format: Format, ctx: &ExecCtx) -> Result<Content>
     }
 }
 
+/// Returns the payload as JSON text.
 fn json_text(payload: &Payload) -> Result<String> {
     let json = match payload {
         Payload::One(value) => value.to_plain_json(),
@@ -1032,6 +1072,7 @@ fn json_text(payload: &Payload) -> Result<String> {
     Ok(text)
 }
 
+/// Returns the fields of the value, if it has any.
 fn fields_of(value: &Value) -> Option<&Fields> {
     match value {
         Value::Record(record) => Some(&record.fields),
@@ -1040,6 +1081,7 @@ fn fields_of(value: &Value) -> Option<&Fields> {
     }
 }
 
+/// Returns the value as plain text.
 fn plain_text(value: &Value) -> String {
     match value.to_plain_json() {
         Json::String(text) => text,
@@ -1048,6 +1090,7 @@ fn plain_text(value: &Value) -> String {
     }
 }
 
+/// Returns the fields as a JSON object text.
 fn fields_json(fields: &Fields) -> String {
     Json::Object(
         fields
@@ -1070,6 +1113,7 @@ fn line_of(value: &Value) -> String {
     }
 }
 
+/// Returns the items as lines of text.
 fn lines_text(items: &[Value]) -> String {
     items
         .iter()
@@ -1109,6 +1153,7 @@ fn table(items: &[Value], delimiter: char) -> String {
     out
 }
 
+/// Joins the cells into a row.
 fn row<'c>(cells: impl Iterator<Item = &'c str>, delimiter: char) -> String {
     let mut line = cells
         .map(|cell| cell_text(cell, delimiter))
@@ -1135,6 +1180,7 @@ fn cell_text(cell: &str, delimiter: char) -> String {
     }
 }
 
+/// Serializes the items as a document of the format.
 fn documents(items: Vec<Value>, format: &DocFormatId, ctx: &ExecCtx) -> Result<Content> {
     let records = items
         .into_iter()
@@ -1159,6 +1205,7 @@ fn documents(items: Vec<Value>, format: &DocFormatId, ctx: &ExecCtx) -> Result<C
     })
 }
 
+/// Builds the items of a batch write.
 fn batch(
     args: &BoundArgs,
     files: &Value,
@@ -1189,6 +1236,7 @@ fn batch(
         .collect()
 }
 
+/// Builds the error of a bad batch item.
 fn item_error(number: usize, problem: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -1196,6 +1244,7 @@ fn item_error(number: usize, problem: &str) -> Error {
     )
 }
 
+/// Builds one item of a batch write.
 fn batch_item(number: usize, entry: &Value, default: Mode, ctx: &ExecCtx) -> Result<Item> {
     let fields = fields_of(entry).ok_or_else(|| item_error(number, "is not a map"))?;
     if let Some(name) = fields
@@ -1247,6 +1296,7 @@ enum Existing {
     Text(TextFile),
 }
 
+/// Builds the error of a path that already exists.
 fn exists_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Exists,
@@ -1255,6 +1305,7 @@ fn exists_error(path: &AbsPath) -> Error {
     .with_detail("path", Json::from(path.to_language_string()))
 }
 
+/// Builds the error of a path that is a directory.
 fn directory_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -1262,6 +1313,7 @@ fn directory_error(path: &AbsPath) -> Error {
     )
 }
 
+/// Builds the error of a special file.
 fn special_error(path: &AbsPath, name: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -1271,6 +1323,7 @@ fn special_error(path: &AbsPath, name: &str) -> Error {
     )
 }
 
+/// Builds the error of a mode that conflicts with the arguments.
 fn mode_conflict(name: &str, mode: Mode) -> Error {
     Error::new(
         ErrorCode::ParamConflict,
@@ -1281,6 +1334,7 @@ fn mode_conflict(name: &str, mode: Mode) -> Error {
     )
 }
 
+/// Builds the specification of an existing target.
 fn existing_spec(path: &AbsPath, action: TargetAction, meta: &FileMeta, etag: Etag) -> TargetSpec {
     TargetSpec {
         size_hint: Some(meta.size),
@@ -1288,6 +1342,7 @@ fn existing_spec(path: &AbsPath, action: TargetAction, meta: &FileMeta, etag: Et
     }
 }
 
+/// Builds the work that writes the bytes.
 fn new_work(bytes: Vec<u8>, file_mode: Option<u32>) -> Work {
     match file_mode {
         None => Work::Apply(Mutation::WriteBytes(bytes)),
@@ -1350,6 +1405,7 @@ struct Planner<'c> {
 }
 
 impl<'c> Planner<'c> {
+    /// Creates the planner with the settings.
     fn new(ctx: &'c ExecCtx, settings: Settings) -> Self {
         Self {
             ctx,
@@ -1363,6 +1419,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Finishes the planning and returns the effect plan.
     fn finish(self) -> EffectPlan {
         let mut plan = EffectPlan::new();
         plan.changes = self.ops.iter().map(|op| op.change.clone()).collect();
@@ -1400,6 +1457,7 @@ impl<'c> Planner<'c> {
         ensure_parents_writable(fs, paths)
     }
 
+    /// Adds the operation to the plan.
     fn push(&mut self, target: TargetSpec, work: Work, change: Change) {
         self.ops.push(PlannedOp {
             target,
@@ -1408,6 +1466,7 @@ impl<'c> Planner<'c> {
         });
     }
 
+    /// Records a note about the path.
     fn note(&mut self, code: Notable, path: &AbsPath, detail: Option<String>) {
         self.notable.push(NotableEntry {
             detail,
@@ -1426,6 +1485,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Claims the path for this write, or fails when it was claimed.
     fn claim(&mut self, path: &AbsPath) -> Result<()> {
         if self.files.insert(path.clone()) {
             Ok(())
@@ -1437,6 +1497,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Plans the write of the item.
     fn item(&mut self, item: Item, if_match: Option<&IfMatch>) -> Result<()> {
         let ctx = self.ctx;
         let fs = ctx.require_fs()?;
@@ -1457,6 +1518,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Resolves the target of the item.
     fn target(&mut self, fs: &dyn Fs, item: &Item, observed: Observed) -> Result<Target> {
         match observed.meta().map(|meta| meta.kind) {
             None => Ok(Target {
@@ -1506,6 +1568,7 @@ impl<'c> Planner<'c> {
         })
     }
 
+    /// Returns how the existing target is handled in the mode.
     fn existing(&self, target: &Target, mode: Mode) -> Result<Existing> {
         let Some(meta) = target.observed.meta() else {
             return Ok(Existing::None);
@@ -1532,12 +1595,14 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Returns the bytes of the text for the new file.
     fn new_bytes_of(&self, text: &str, path: &AbsPath) -> Result<Vec<u8>> {
         let form = self.settings.new_form();
         let rendered = form.render(text, text, self.settings.ensure_newline);
         encode_text(&rendered, &form.encoding, path)
     }
 
+    /// Plans the write of the text to the target.
     fn text(&mut self, target: &Target, mode: Mode, text: &str) -> Result<()> {
         match self.existing(target, mode)? {
             Existing::None => self.new_text(&target.path, text),
@@ -1561,6 +1626,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Plans the creation of a text file.
     fn new_text(&mut self, path: &AbsPath, text: &str) -> Result<()> {
         let form = self.settings.new_form();
         let rendered = form.render(text, text, self.settings.ensure_newline);
@@ -1574,6 +1640,8 @@ impl<'c> Planner<'c> {
         Ok(())
     }
 
+    /// Plans the replacement of the text of an existing file: its change
+    /// record carries the encoding details and the difference of the text.
     fn rewrite_text(
         &mut self,
         file: &TextFile,
@@ -1594,11 +1662,15 @@ impl<'c> Planner<'c> {
         let target = existing_spec(&file.path, TargetAction::Modify, &file.meta, file.etag());
         let mut change = planned_change(&target);
         describe_text(&mut change, Some(file), &form.encoding, &bytes);
+        let max_hunks =
+            usize::try_from(self.ctx.config().report.diff_max_hunks).unwrap_or(usize::MAX);
+        TextDiff::between(&file.path, &file.text, &rendered, max_hunks).write_into(&mut change);
         self.push(target, Work::Apply(Mutation::WriteBytes(bytes)), change);
         self.check(&file.path, &file.text, rendered);
         Ok(())
     }
 
+    /// Plans the appending of the text to the file.
     fn append_text(&mut self, file: &TextFile, text: &str) -> Result<()> {
         let form = self.settings.kept_form(file, true);
         let rendered = form.render(text, text, self.settings.ensure_newline);
@@ -1677,6 +1749,7 @@ impl<'c> Planner<'c> {
         self.size_notes(path, before, after);
     }
 
+    /// Records the notes about the change of the size.
     fn size_notes(&mut self, path: &AbsPath, before: u64, after: u64) {
         if after == 0 && before > 0 {
             self.note(Notable::FileEmptied, path, None);
@@ -1692,6 +1765,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Reports whether the file already holds the bytes.
     fn same_content(&self, path: &AbsPath, size: u64, bytes: &[u8]) -> Result<bool> {
         if byte_len(bytes) != size || size > self.ctx.limits().max_file_bytes_text {
             return Ok(false);
@@ -1699,6 +1773,7 @@ impl<'c> Planner<'c> {
         Ok(read_bytes(self.ctx, path)? == bytes)
     }
 
+    /// Plans the write of the bytes to the target.
     fn bytes(&mut self, target: &Target, mode: Mode, bytes: Vec<u8>) -> Result<()> {
         match target.observed.meta() {
             None => {
@@ -1710,6 +1785,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Plans the creation of the file with the bytes.
     fn new_file(&mut self, path: &AbsPath, bytes: Vec<u8>) {
         let target = fs_target(path, TargetAction::Create, Expect::Absent);
         let mut change = planned_change(&target);
@@ -1717,6 +1793,7 @@ impl<'c> Planner<'c> {
         self.push(target, new_work(bytes, self.settings.file_mode), change);
     }
 
+    /// Plans the write of the bytes into an existing file.
     fn existing_bytes(
         &mut self,
         path: &AbsPath,
@@ -1740,6 +1817,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Plans the appending of the bytes to the file.
     fn append_bytes(&mut self, path: &AbsPath, meta: &FileMeta, bytes: Vec<u8>) {
         if bytes.is_empty() {
             self.note(Notable::Unchanged, path, None);
@@ -1751,6 +1829,7 @@ impl<'c> Planner<'c> {
         self.push(target, Work::Apply(Mutation::AppendBytes(bytes)), change);
     }
 
+    /// Plans the replacement of the bytes of the file.
     fn replace_bytes(
         &mut self,
         path: &AbsPath,
@@ -1789,6 +1868,7 @@ impl<'c> Planner<'c> {
         Ok(())
     }
 
+    /// Plans the write of the data at the offset.
     fn data(&mut self, target: &Target, mode: Mode, bytes: Vec<u8>, offset: u64) -> Result<()> {
         if mode.adds() {
             return Err(mode_conflict(OFFSET, mode));
@@ -1825,6 +1905,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Plans the change of the length of the target.
     fn size(&mut self, target: &Target, mode: Mode, length: u64) -> Result<()> {
         if mode.adds() {
             return Err(mode_conflict(SIZE, mode));
@@ -1860,6 +1941,7 @@ impl<'c> Planner<'c> {
     }
 }
 
+/// Returns the registry path of the arguments, if there is one.
 fn registry_path(args: &BoundArgs) -> Option<&str> {
     match args.value(PATH) {
         Some(Value::Path(text) | Value::Text(text))
@@ -1871,6 +1953,7 @@ fn registry_path(args: &BoundArgs) -> Option<&str> {
     }
 }
 
+/// Plans the write of the registry value.
 fn plan_registry(args: &BoundArgs, raw: &str, mut planner: Planner<'_>) -> Result<EffectPlan> {
     let registry = registry::access(planner.ctx, raw)?;
     if let Some(name) = [FROM, SIZE, OFFSET, FILES]
@@ -1907,6 +1990,7 @@ fn plan_registry(args: &BoundArgs, raw: &str, mut planner: Planner<'_>) -> Resul
     Ok(planner.finish())
 }
 
+/// Builds the registry value from the arguments.
 fn registry_value(args: &BoundArgs, ctx: &ExecCtx) -> Result<ProviderValue> {
     let kind = choice(args, VALUE_TYPE, &VALUE_TYPES)?.unwrap_or("string");
     if kind == "binary" {
@@ -1943,6 +2027,7 @@ fn registry_value(args: &BoundArgs, ctx: &ExecCtx) -> Result<ProviderValue> {
     }
 }
 
+/// Parses the number of a registry value.
 fn registry_number(text: &str) -> Result<u64> {
     let trimmed = text.trim();
     let parsed = match HEX_PREFIXES
@@ -1955,6 +2040,7 @@ fn registry_number(text: &str) -> Result<u64> {
     parsed.map_err(|_| number_error(text))
 }
 
+/// Builds the error of a number that cannot be parsed.
 fn number_error(text: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -1964,1337 +2050,7 @@ fn number_error(text: &str) -> Error {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::path::Path;
-    use std::time::Duration;
-
-    use nurt_contracts::fs::{ContentHash, Fs};
-    use nurt_contracts::journal::{JournalStore, RollbackReason};
-    use nurt_contracts::keypath::KeyPath;
-    use nurt_contracts::record::{ChangeAction, LineEnding as RecordLineEnding};
-    use nurt_contracts::services::{
-        ByteRange, DocFormatInfo, DocItem, DocService, IssueSeverity, Services, SyntaxIssue,
-        TextPosition, TextSpan,
-    };
-    use nurt_contracts::stage::{Event, LogLevel, RecordStream};
-    use nurt_contracts::value::{Bytes, RecordKind};
-    use nurt_testkit::ctx::TestContext;
-    use nurt_testkit::fixtures::begin_request;
-    use nurt_testkit::host::TestHost;
-    use nurt_testkit::journal::JournalCall;
-
-    use super::*;
-    use crate::commands::validate::VALIDATE;
-    use crate::common::etag::etag_text;
-
-    /// Windows-1250 text with Polish letters and CRLF line endings.
-    const CP1250_CRLF: &[u8] = b"Zielona \xb3\xb9ka i \xbf\xf3\xb3ty \x9cwierszcz\r\nkoniec\r\n";
-
-    fn abs(text: &str) -> AbsPath {
-        nurt_testkit::vfs::test_path(text).unwrap()
-    }
-
-    fn with_file(path: &str, content: &[u8]) -> (TestContext, AbsPath) {
-        let test = TestContext::new();
-        let path = abs(path);
-        test.fs().write_file(&path, content).unwrap();
-        (test, path)
-    }
-
-    #[derive(Debug)]
-    struct Run {
-        changes: Vec<Change>,
-        planned: Vec<Change>,
-        notable: Vec<Notable>,
-        irreversible: Vec<Irreversible>,
-        bulk: bool,
-    }
-
-    fn path_value(path: &str) -> Value {
-        Value::Path(abs(path).to_language_string())
-    }
-
-    fn set(args: BoundArgs, name: &str, value: Value) -> BoundArgs {
-        args.with(name, ArgValue::Value(value), false)
-    }
-
-    fn args(path: &str, mode: &str) -> BoundArgs {
-        let args = set(BoundArgs::new(COMMAND), PATH, path_value(path));
-        set(args, MODE, Value::Enum(mode.to_owned()))
-    }
-
-    fn with_text(path: &str, mode: &str, text: &str) -> BoundArgs {
-        set(args(path, mode), TEXT, Value::Text(text.to_owned()))
-    }
-
-    fn run(test: &TestContext, args: &BoundArgs) -> Result<Run> {
-        run_with(test, &test.ctx(), args, StageInput::none())
-    }
-
-    fn run_with(
-        test: &TestContext,
-        ctx: &ExecCtx,
-        args: &BoundArgs,
-        input: StageInput<'_>,
-    ) -> Result<Run> {
-        let plan = Write.plan(args, input, ctx)?;
-        let planned = plan.changes.clone();
-        let notable = plan.notable.iter().map(|entry| entry.code).collect();
-        let irreversible = plan.irreversible.iter().map(|entry| entry.reason).collect();
-        let bulk = plan.bulk;
-        let mut tx = test.journal().begin(begin_request(COMMAND));
-        let changes = Write.apply(args, plan, tx.as_mut(), ctx)?.changes;
-        tx.commit()?;
-        Ok(Run {
-            changes,
-            planned,
-            notable,
-            irreversible,
-            bulk,
-        })
-    }
-
-    fn read(test: &TestContext, path: &str) -> Vec<u8> {
-        test.fs().read_file(&abs(path)).unwrap()
-    }
-
-    fn assert_every_change_declared(test: &TestContext) {
-        let calls = test.journal().calls();
-        let declared: usize = calls
-            .iter()
-            .map(|call| match call {
-                JournalCall::Preserve { targets, .. } => targets.len(),
-                _ => 0,
-            })
-            .sum();
-        let applied = calls
-            .iter()
-            .filter(|call| matches!(call, JournalCall::Apply { ok: true, .. }))
-            .count();
-        assert!(declared > 0);
-        assert_eq!(declared, applied);
-    }
-
-    fn mutations(test: &TestContext) -> Vec<&'static str> {
-        test.journal()
-            .calls()
-            .into_iter()
-            .filter_map(|call| match call {
-                JournalCall::Apply { mutation, .. } => Some(mutation),
-                _ => None,
-            })
-            .collect()
-    }
-
-    fn records(kind: RecordKind, rows: &[&[(&str, Value)]]) -> Vec<Record> {
-        rows.iter()
-            .map(|fields| {
-                fields
-                    .iter()
-                    .fold(Record::new(kind), |record, (name, value)| {
-                        record.with(name, value.clone())
-                    })
-            })
-            .collect()
-    }
-
-    fn text_records(lines: &[&str]) -> Vec<Record> {
-        lines
-            .iter()
-            .map(|line| {
-                Record::new(RecordKind::Line).with(TEXT_FIELD, Value::Text((*line).to_owned()))
-            })
-            .collect()
-    }
-
-    fn data_dir() -> TestContext {
-        let test = TestContext::new();
-        test.fs().create_dir_all(&abs("/data")).unwrap();
-        test
-    }
-
-    #[test]
-    fn create_writes_a_new_utf8_file_with_line_feeds() {
-        let test = data_dir();
-        let run = run(&test, &with_text("/data/new.txt", "create", "one\ntwo\n")).unwrap();
-        assert_eq!(read(&test, "/data/new.txt"), b"one\ntwo\n");
-        assert_eq!(run.changes.len(), 1);
-        let change = &run.changes[0];
-        assert_eq!(change.action, ChangeAction::Create);
-        assert_eq!(change.size_after, Some(Size::from_bytes(8)));
-        assert_eq!(change.encoding_after.as_deref(), Some("utf-8"));
-        assert_eq!(change.bom_after, Some(false));
-        assert_eq!(change.line_ending_after, Some(RecordLineEnding::Lf));
-        assert!(!run.bulk);
-        assert_every_change_declared(&test);
-    }
-
-    #[test]
-    fn create_fails_on_an_existing_file_without_changes() {
-        let (test, path) = with_file("/data/a.txt", b"old");
-        let error = run(&test, &with_text("/data/a.txt", "create", "new")).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::Exists);
-        assert_eq!(test.fs().read_file(&path).unwrap(), b"old");
-        assert!(test.journal().calls().is_empty());
-    }
-
-    #[test]
-    fn missing_mode_creates_a_new_file() {
-        let test = data_dir();
-        let given = set(
-            set(BoundArgs::new(COMMAND), PATH, path_value("/data/a.txt")),
-            TEXT,
-            Value::Text("x".to_owned()),
-        );
-        run(&test, &given).unwrap();
-        assert_eq!(read(&test, "/data/a.txt"), b"x");
-    }
-
-    #[test]
-    fn missing_mode_replaces_an_existing_file_and_notes_the_replaced_size() {
-        let (test, path) = with_file("/data/a.txt", b"old");
-        let given = set(
-            set(BoundArgs::new(COMMAND), PATH, path_value("/data/a.txt")),
-            TEXT,
-            Value::Text("new".to_owned()),
-        );
-        let plan = Write.plan(&given, StageInput::none(), &test.ctx()).unwrap();
-        let entry = plan
-            .notable
-            .iter()
-            .find(|entry| entry.code == Notable::OverwroteExisting)
-            .unwrap();
-        assert_eq!(entry.detail.as_deref(), Some("replaced 3 bytes"));
-        let run = run(&test, &given).unwrap();
-        assert_eq!(test.fs().read_file(&path).unwrap(), b"new");
-        assert!(run.notable.contains(&Notable::OverwroteExisting));
-        assert_eq!(run.changes[0].action, ChangeAction::Modify);
-        assert_every_change_declared(&test);
-    }
-
-    #[test]
-    fn mode_auto_acts_as_the_default_and_create_still_keeps_an_existing_file() {
-        let (test, path) = with_file("/data/a.txt", b"old");
-        run(&test, &with_text("/data/a.txt", "auto", "new")).unwrap();
-        assert_eq!(test.fs().read_file(&path).unwrap(), b"new");
-        let error = run(&test, &with_text("/data/a.txt", "create", "again")).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::Exists);
-        assert_eq!(test.fs().read_file(&path).unwrap(), b"new");
-    }
-
-    #[test]
-    fn overwrite_keeps_crlf_and_the_byte_order_mark() {
-        let (test, _) = with_file("/data/a.txt", b"\xef\xbb\xbfold\r\nlines\r\n");
-        let run = run(&test, &with_text("/data/a.txt", "overwrite", "new\nfile\n")).unwrap();
-        assert_eq!(read(&test, "/data/a.txt"), b"\xef\xbb\xbfnew\r\nfile\r\n");
-        assert!(run.notable.contains(&Notable::OverwroteExisting));
-        assert!(run.notable.contains(&Notable::LineEndingPreserved));
-        let change = &run.changes[0];
-        assert_eq!(change.action, ChangeAction::Modify);
-        assert_eq!(change.bom_before, Some(true));
-        assert_eq!(change.bom_after, Some(true));
-        assert_eq!(change.line_ending_after, Some(RecordLineEnding::Crlf));
-        assert_eq!(change.size_before, Some(Size::from_bytes(15)));
-        assert_every_change_declared(&test);
-    }
-
-    #[test]
-    fn overwrite_rejects_text_the_legacy_encoding_cannot_represent() {
-        let (test, _) = with_file("/data/legacy.txt", CP1250_CRLF);
-        let error = run(
-            &test,
-            &with_text("/data/legacy.txt", "overwrite", "\u{4e2d}\n"),
-        )
-        .unwrap_err();
-        assert_eq!(error.code(), ErrorCode::Encoding);
-        assert!(error.fix[0].starts_with("convert "));
-        assert_eq!(read(&test, "/data/legacy.txt"), CP1250_CRLF);
-        assert!(test.journal().calls().is_empty());
-    }
-
-    #[test]
-    fn overwrite_keeps_a_legacy_encoding() {
-        let (test, _) = with_file("/data/legacy.txt", CP1250_CRLF);
-        let written = with_text("/data/legacy.txt", "overwrite", "\u{17c}\u{f3}\u{142}w\n");
-        let run = run(&test, &written).unwrap();
-        assert_eq!(read(&test, "/data/legacy.txt"), b"\xbf\xf3\xb3w\r\n");
-        assert!(run.notable.contains(&Notable::EncodingPreserved));
-        assert_eq!(
-            run.changes[0].encoding_after.as_deref(),
-            Some("windows-1250")
-        );
-    }
-
-    #[test]
-    fn overwrite_reports_shrunk_and_emptied_files() {
-        let (test, _) = with_file("/data/big.txt", &[b'x'; 2048]);
-        let shrunk = run(&test, &with_text("/data/big.txt", "overwrite", "short")).unwrap();
-        assert!(shrunk.notable.contains(&Notable::SizeShrunk));
-        assert!(!shrunk.notable.contains(&Notable::FileEmptied));
-        let emptied = run(&test, &with_text("/data/big.txt", "overwrite", "")).unwrap();
-        assert!(emptied.notable.contains(&Notable::FileEmptied));
-        assert!(read(&test, "/data/big.txt").is_empty());
-    }
-
-    #[test]
-    fn size_shrunk_follows_the_share_by_which_the_file_shrinks() {
-        let (test, _) = with_file("/data/big.txt", &[b'x'; 2048]);
-        let mut config = config::Config::default();
-        config.report.notable.shrink_ratio = 0.8;
-        let ctx = test.builder().config(Arc::new(config)).build();
-        let half = "y".repeat(1024);
-        let halved = run_with(
-            &test,
-            &ctx,
-            &with_text("/data/big.txt", "overwrite", &half),
-            StageInput::none(),
-        )
-        .unwrap();
-        assert!(!halved.notable.contains(&Notable::SizeShrunk));
-        let tenth = run_with(
-            &test,
-            &ctx,
-            &with_text("/data/big.txt", "overwrite", &"z".repeat(100)),
-            StageInput::none(),
-        )
-        .unwrap();
-        assert!(tenth.notable.contains(&Notable::SizeShrunk));
-    }
-
-    #[test]
-    fn growing_a_file_is_not_reported_as_shrunk() {
-        let (test, _) = with_file("/data/big.txt", &[b'x'; 2048]);
-        let grown = "y".repeat(4096);
-        let run = run(&test, &with_text("/data/big.txt", "overwrite", &grown)).unwrap();
-        assert!(!run.notable.contains(&Notable::SizeShrunk));
-        assert!(!run.notable.contains(&Notable::FileEmptied));
-    }
-
-    #[test]
-    fn identical_content_is_unchanged_and_declares_no_target() {
-        let (test, _) = with_file("/data/a.txt", b"same\n");
-        let run = run(&test, &with_text("/data/a.txt", "overwrite", "same\n")).unwrap();
-        assert!(run.changes.is_empty());
-        assert_eq!(run.notable, [Notable::Unchanged]);
-        assert!(
-            !test
-                .journal()
-                .calls()
-                .iter()
-                .any(|call| matches!(call, JournalCall::Preserve { .. }))
-        );
-    }
-
-    #[test]
-    fn append_adds_text_in_the_form_of_the_file() {
-        let (test, _) = with_file("/data/a.txt", b"\xef\xbb\xbfa\r\n");
-        let run = run(&test, &with_text("/data/a.txt", "append", "b\n")).unwrap();
-        assert_eq!(read(&test, "/data/a.txt"), b"\xef\xbb\xbfa\r\nb\r\n");
-        assert_eq!(mutations(&test), ["append_bytes"]);
-        let change = &run.changes[0];
-        assert_eq!(change.size_before, Some(Size::from_bytes(6)));
-        assert_eq!(change.size_after, Some(Size::from_bytes(9)));
-        assert_eq!(change.bom_after, Some(true));
-        assert_eq!(change.line_ending_after, Some(RecordLineEnding::Crlf));
-        assert!(!run.notable.contains(&Notable::OverwroteExisting));
-    }
-
-    #[test]
-    fn append_to_a_last_line_without_line_ending_reports_that_line_as_changed() {
-        let (test, _) = with_file("/data/a.txt", b"a\nb");
-        let joined = run(&test, &with_text("/data/a.txt", "append", "c\n")).unwrap();
-        assert_eq!(read(&test, "/data/a.txt"), b"a\nbc\n");
-        let change = &joined.changes[0];
-        assert_eq!(change.added, Some(1));
-        assert_eq!(change.removed, Some(1));
-
-        let (test, _) = with_file("/data/a.txt", b"a\nb\n");
-        let appended = run(&test, &with_text("/data/a.txt", "append", "c\n")).unwrap();
-        assert_eq!(read(&test, "/data/a.txt"), b"a\nb\nc\n");
-        let change = &appended.changes[0];
-        assert_eq!(change.added, Some(1));
-        assert_eq!(change.removed, None);
-    }
-
-    #[test]
-    fn append_and_prepend_create_missing_files() {
-        let test = data_dir();
-        run(&test, &with_text("/data/a.txt", "append", "a\n")).unwrap();
-        run(&test, &with_text("/data/b.txt", "prepend", "b\n")).unwrap();
-        assert_eq!(read(&test, "/data/a.txt"), b"a\n");
-        assert_eq!(read(&test, "/data/b.txt"), b"b\n");
-        assert_every_change_declared(&test);
-    }
-
-    #[test]
-    fn prepend_puts_text_before_the_content() {
-        let (test, _) = with_file("/data/a.txt", b"body\r\n");
-        let run = run(&test, &with_text("/data/a.txt", "prepend", "head\n")).unwrap();
-        assert_eq!(read(&test, "/data/a.txt"), b"head\r\nbody\r\n");
-        assert!(!run.notable.contains(&Notable::OverwroteExisting));
-        assert_eq!(mutations(&test), ["write_bytes"]);
-    }
-
-    #[test]
-    fn missing_parents_are_created_before_the_file() {
-        let test = TestContext::new();
-        let run = run(&test, &with_text("/data/a/b/c.txt", "create", "x")).unwrap();
-        let actions: Vec<ChangeAction> = run.changes.iter().map(|change| change.action).collect();
-        assert_eq!(actions, [ChangeAction::Create; 4]);
-        assert_eq!(
-            run.changes[0].path.as_str(),
-            abs("/data").to_language_string()
-        );
-        assert!(run.bulk);
-        assert_eq!(read(&test, "/data/a/b/c.txt"), b"x");
-        assert_every_change_declared(&test);
-
-        let without = set(
-            with_text("/other/d/e.txt", "create", "x"),
-            PARENTS,
-            Value::Bool(false),
-        );
-        let error = super::tests::run(&test, &without).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::NotFound);
-        assert!(!test.fs().exists(&abs("/other")));
-    }
-
-    #[test]
-    fn directories_are_not_written() {
-        let test = data_dir();
-        let error = run(&test, &with_text("/data", "overwrite", "x")).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::InvalidValue);
-    }
-
-    #[test]
-    fn links_are_followed_to_the_file_they_name() {
-        let (test, real) = with_file("/data/real.txt", b"old\n");
-        test.fs().create_dir_all(&abs("/other")).unwrap();
-        let link = abs("/other/link.txt");
-        test.fs()
-            .symlink(real.as_path().to_path_buf(), &link)
-            .unwrap();
-        let run = run(&test, &with_text("/other/link.txt", "overwrite", "new\n")).unwrap();
-        assert_eq!(test.fs().read_file(&real).unwrap(), b"new\n");
-        let kind = test.fs().metadata(&link, Follow::NoFollow).unwrap().kind;
-        assert_eq!(kind, FileKind::Symlink);
-        assert!(run.notable.contains(&Notable::SymlinkFollowed));
-        assert_eq!(run.changes[0].path.as_str(), real.to_language_string());
-    }
-
-    #[test]
-    fn explicit_encoding_and_byte_order_mark_are_applied() {
-        let test = data_dir();
-        let legacy = set(
-            with_text("/data/legacy.txt", "create", "\u{142}\n"),
-            "encoding",
-            Value::Text("windows-1250".to_owned()),
-        );
-        run(&test, &legacy).unwrap();
-        assert_eq!(read(&test, "/data/legacy.txt"), b"\xb3\n");
-
-        let marked = set(
-            with_text("/data/bom.txt", "create", "a\n"),
-            BOM,
-            Value::Bool(true),
-        );
-        run(&test, &marked).unwrap();
-        assert_eq!(read(&test, "/data/bom.txt"), b"\xef\xbb\xbfa\n");
-
-        test.fs()
-            .write_file(&abs("/data/utf8.txt"), b"x\n")
-            .unwrap();
-        let converted = set(
-            with_text("/data/utf8.txt", "overwrite", "\u{142}\n"),
-            "encoding",
-            Value::Text("cp1250".to_owned()),
-        );
-        let run = run(&test, &converted).unwrap();
-        assert_eq!(read(&test, "/data/utf8.txt"), b"\xb3\n");
-        assert!(run.notable.contains(&Notable::EncodingChanged));
-    }
-
-    #[test]
-    fn explicit_line_endings_convert_the_text() {
-        let test = data_dir();
-        let crlf = set(
-            with_text("/data/new.txt", "create", "a\nb"),
-            "line_ending",
-            Value::Enum("crlf".to_owned()),
-        );
-        run(&test, &crlf).unwrap();
-        assert_eq!(read(&test, "/data/new.txt"), b"a\r\nb");
-
-        test.fs()
-            .write_file(&abs("/data/lf.txt"), b"x\ny\n")
-            .unwrap();
-        let converted = set(
-            with_text("/data/lf.txt", "overwrite", "x\nz\n"),
-            "line_ending",
-            Value::Enum("crlf".to_owned()),
-        );
-        let run = run(&test, &converted).unwrap();
-        assert_eq!(read(&test, "/data/lf.txt"), b"x\r\nz\r\n");
-        assert!(run.notable.contains(&Notable::LineEndingChanged));
-    }
-
-    #[test]
-    fn carriage_returns_in_the_text_are_written_exactly_as_given() {
-        let test = data_dir();
-        let run_crlf = run(&test, &with_text("/data/crlf.txt", "create", "a\r\nb\r\n")).unwrap();
-        assert_eq!(read(&test, "/data/crlf.txt"), b"a\r\nb\r\n");
-        let change = &run_crlf.changes[0];
-        assert_eq!(change.size_after, Some(Size::from_bytes(6)));
-        assert_eq!(change.line_ending_after, Some(RecordLineEnding::Crlf));
-
-        run(&test, &with_text("/data/cr.txt", "create", "a\rb\r")).unwrap();
-        assert_eq!(read(&test, "/data/cr.txt"), b"a\rb\r");
-
-        run(
-            &test,
-            &with_text("/data/mixed.txt", "create", "a\r\nb\nc\r"),
-        )
-        .unwrap();
-        assert_eq!(read(&test, "/data/mixed.txt"), b"a\r\nb\nc\r");
-
-        test.fs()
-            .write_file(&abs("/data/lf.txt"), b"x\ny\n")
-            .unwrap();
-        run(&test, &with_text("/data/lf.txt", "overwrite", "p\r\nq\r\n")).unwrap();
-        assert_eq!(read(&test, "/data/lf.txt"), b"p\r\nq\r\n");
-
-        run(&test, &with_text("/data/lf.txt", "append", "r\r\n")).unwrap();
-        assert_eq!(read(&test, "/data/lf.txt"), b"p\r\nq\r\nr\r\n");
-
-        run(&test, &with_text("/data/lf.txt", "prepend", "o\r\n")).unwrap();
-        assert_eq!(read(&test, "/data/lf.txt"), b"o\r\np\r\nq\r\nr\r\n");
-    }
-
-    #[test]
-    fn a_system_directory_is_never_overwritten_as_a_file() {
-        let test = data_dir();
-        test.fs().create_dir_all(&abs("/etc")).unwrap();
-        let ctx = test.ctx();
-        for path in ["/", "/etc"] {
-            let given = with_text(path, "overwrite", "x\n");
-            let error = Write.plan(&given, StageInput::none(), &ctx).unwrap_err();
-            assert_eq!(error.code(), ErrorCode::InvalidValue, "{path}");
-        }
-        let hosts = with_text("/etc/hosts", "create", "h\n");
-        Write.plan(&hosts, StageInput::none(), &ctx).unwrap();
-    }
-
-    #[test]
-    fn a_plan_for_a_directory_that_cannot_be_written_fails_with_permission() {
-        let test = data_dir();
-        test.fs().create_dir_all(&abs("/locked")).unwrap();
-        test.fs().set_mode(&abs("/locked"), 0o555).unwrap();
-        let ctx = test.ctx();
-        let given = with_text("/locked/a.txt", "create", "x\n");
-        let error = Write.plan(&given, StageInput::none(), &ctx).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::Permission);
-        assert_eq!(error.problem.as_deref(), Some("parent_not_writable"));
-        assert!(test.journal().calls().is_empty());
-
-        let open = with_text("/data/a.txt", "create", "x\n");
-        Write.plan(&open, StageInput::none(), &ctx).unwrap();
-    }
-
-    #[test]
-    fn text_without_carriage_returns_still_takes_the_line_endings_of_the_file() {
-        let (test, _) = with_file("/data/a.txt", b"old\r\nlines\r\n");
-        run(&test, &with_text("/data/a.txt", "prepend", "first\n")).unwrap();
-        assert_eq!(read(&test, "/data/a.txt"), b"first\r\nold\r\nlines\r\n");
-    }
-
-    #[test]
-    fn explicit_line_ending_overrides_carriage_returns_in_the_text() {
-        let test = data_dir();
-        let lf = set(
-            with_text("/data/new.txt", "create", "a\r\nb\r\n"),
-            "line_ending",
-            Value::Enum("lf".to_owned()),
-        );
-        run(&test, &lf).unwrap();
-        assert_eq!(read(&test, "/data/new.txt"), b"a\nb\n");
-    }
-
-    #[test]
-    fn ensure_newline_ends_the_file_with_its_line_ending() {
-        let (test, _) = with_file("/data/a.txt", b"x\r\n");
-        let crlf = set(
-            with_text("/data/a.txt", "overwrite", "a\r\nb"),
-            ENSURE_NEWLINE,
-            Value::Bool(true),
-        );
-        run(&test, &crlf).unwrap();
-        assert_eq!(read(&test, "/data/a.txt"), b"a\r\nb\r\n");
-
-        let new = set(
-            with_text("/data/b.txt", "create", "a"),
-            ENSURE_NEWLINE,
-            Value::Bool(true),
-        );
-        run(&test, &new).unwrap();
-        assert_eq!(read(&test, "/data/b.txt"), b"a\n");
-
-        let empty = set(
-            with_text("/data/c.txt", "create", ""),
-            ENSURE_NEWLINE,
-            Value::Bool(true),
-        );
-        run(&test, &empty).unwrap();
-        assert!(read(&test, "/data/c.txt").is_empty());
-    }
-
-    #[test]
-    fn file_mode_sets_the_permissions_of_a_new_file() {
-        let test = data_dir();
-        let given = set(
-            with_text("/data/secret.txt", "create", "s"),
-            FILE_MODE,
-            Value::Text("0640".to_owned()),
-        );
-        run(&test, &given).unwrap();
-        let meta = test
-            .fs()
-            .metadata(&abs("/data/secret.txt"), Follow::NoFollow)
-            .unwrap();
-        assert_eq!(meta.mode & PERMISSION_BITS, 0o640);
-        assert_eq!(read(&test, "/data/secret.txt"), b"s");
-        assert_eq!(mutations(&test), ["commit_staged"]);
-        assert_every_change_declared(&test);
-
-        for invalid in ["0999", "77777", "rw-r--r--", ""] {
-            let given = set(
-                with_text("/data/x.txt", "create", "s"),
-                FILE_MODE,
-                Value::Text(invalid.to_owned()),
-            );
-            assert_eq!(
-                run(&test, &given).unwrap_err().code(),
-                ErrorCode::InvalidValue,
-                "{invalid}"
-            );
-        }
-    }
-
-    #[test]
-    fn overwrite_keeps_the_permissions_of_the_file() {
-        let (test, path) = with_file("/data/run.sh", b"echo old\n");
-        test.fs().set_mode(&path, 0o755).unwrap();
-        run(&test, &with_text("/data/run.sh", "overwrite", "echo new\n")).unwrap();
-        let meta = test.fs().metadata(&path, Follow::NoFollow).unwrap();
-        assert_eq!(meta.mode & PERMISSION_BITS, 0o755);
-    }
-
-    #[test]
-    fn size_truncates_extends_and_creates_files() {
-        let (test, _) = with_file("/data/a.bin", b"0123456789");
-        let size = |path: &str, bytes: u64, mode: &str| {
-            set(args(path, mode), SIZE, Value::Size(Size::from_bytes(bytes)))
-        };
-        let shrunk = run(&test, &size("/data/a.bin", 4, "overwrite")).unwrap();
-        assert_eq!(read(&test, "/data/a.bin"), b"0123");
-        assert_eq!(shrunk.changes[0].action, ChangeAction::Truncate);
-        run(&test, &size("/data/a.bin", 6, "overwrite")).unwrap();
-        assert_eq!(read(&test, "/data/a.bin"), b"0123\0\0");
-        let same = run(&test, &size("/data/a.bin", 6, "overwrite")).unwrap();
-        assert_eq!(same.notable, [Notable::Unchanged]);
-        run(&test, &size("/data/new.bin", 3, "create")).unwrap();
-        assert_eq!(read(&test, "/data/new.bin"), [0; 3]);
-        let emptied = run(&test, &size("/data/a.bin", 0, "overwrite")).unwrap();
-        assert!(emptied.notable.contains(&Notable::FileEmptied));
-        let error = run(&test, &size("/data/a.bin", 1, "append")).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::ParamConflict);
-        assert_every_change_declared(&test);
-    }
-
-    #[test]
-    fn data_is_written_in_place_at_an_offset() {
-        let (test, _) = with_file("/data/a.bin", b"abcdef");
-        let at = |path: &str, mode: &str, offset: Option<i64>| {
-            let given = set(
-                args(path, mode),
-                DATA,
-                Value::Bytes(Bytes::new(b"XY".to_vec())),
-            );
-            match offset {
-                Some(offset) => set(given, OFFSET, Value::Int(offset)),
-                None => given,
-            }
-        };
-        let run = run(&test, &at("/data/a.bin", "overwrite", Some(2))).unwrap();
-        assert_eq!(read(&test, "/data/a.bin"), b"abXYef");
-        assert_eq!(run.changes[0].size_after, Some(Size::from_bytes(6)));
-        assert_eq!(mutations(&test), ["write_at"]);
-
-        super::tests::run(&test, &at("/data/b.bin", "create", Some(2))).unwrap();
-        assert_eq!(read(&test, "/data/b.bin"), b"\0\0XY");
-        super::tests::run(&test, &at("/data/c.bin", "create", None)).unwrap();
-        assert_eq!(read(&test, "/data/c.bin"), b"XY");
-
-        let append = super::tests::run(&test, &at("/data/a.bin", "append", Some(1))).unwrap_err();
-        assert_eq!(append.code(), ErrorCode::ParamConflict);
-        let negative =
-            super::tests::run(&test, &at("/data/a.bin", "overwrite", Some(-1))).unwrap_err();
-        assert_eq!(negative.code(), ErrorCode::InvalidValue);
-        let alone = set(args("/data/a.bin", "overwrite"), OFFSET, Value::Int(1));
-        assert_eq!(
-            super::tests::run(&test, &alone).unwrap_err().code(),
-            ErrorCode::ParamConflict
-        );
-        assert_every_change_declared(&test);
-    }
-
-    #[test]
-    fn input_records_are_written_in_the_format_of_the_extension() {
-        let test = data_dir();
-        let rows = records(
-            RecordKind::Row,
-            &[
-                &[
-                    ("name", Value::Text("alpha".to_owned())),
-                    ("size", Value::Int(1)),
-                ],
-                &[
-                    ("name", Value::Text("b,c".to_owned())),
-                    ("size", Value::Int(2)),
-                ],
-            ],
-        );
-        let write = |path: &str| {
-            let input = StageInput::records(RecordStream::from_records(rows.clone()));
-            run_with(&test, &test.ctx(), &args(path, "create"), input).unwrap();
-            read(&test, path)
-        };
-        let json: Json = serde_json::from_slice(&write("/data/rows.json")).unwrap();
-        assert_eq!(
-            json,
-            serde_json::json!([{"name": "alpha", "size": 1}, {"name": "b,c", "size": 2}])
-        );
-        assert_eq!(write("/data/rows.csv"), b"name,size\nalpha,1\n\"b,c\",2\n");
-        assert_eq!(write("/data/rows.tsv"), b"name\tsize\nalpha\t1\nb,c\t2\n");
-
-        let input = StageInput::records(RecordStream::from_records(text_records(&["b", "a"])));
-        run_with(
-            &test,
-            &test.ctx(),
-            &args("/data/lines.txt", "create"),
-            input,
-        )
-        .unwrap();
-        assert_eq!(read(&test, "/data/lines.txt"), b"b\na\n");
-    }
-
-    #[test]
-    fn records_and_text_together_are_rejected() {
-        let test = data_dir();
-        let input = StageInput::records(RecordStream::from_records(text_records(&["a"])));
-        let error = run_with(
-            &test,
-            &test.ctx(),
-            &with_text("/data/a.txt", "create", "x"),
-            input,
-        )
-        .unwrap_err();
-        assert_eq!(error.code(), ErrorCode::ParamConflict);
-    }
-
-    #[test]
-    fn yaml_needs_the_documents_group() {
-        let test = data_dir();
-        let input = StageInput::records(RecordStream::from_records(text_records(&["a"])));
-        let error =
-            run_with(&test, &test.ctx(), &args("/data/a.yaml", "create"), input).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::Unsupported);
-        assert!(!test.fs().exists(&abs("/data/a.yaml")));
-    }
-
-    #[test]
-    fn from_writes_a_file_or_a_named_result() {
-        let (test, _) = with_file("/data/source.txt", b"copied\r\n");
-        let from_path = set(
-            args("/data/copy.txt", "create"),
-            FROM,
-            path_value("/data/source.txt"),
-        );
-        run(&test, &from_path).unwrap();
-        assert_eq!(read(&test, "/data/copy.txt"), b"copied\r\n");
-
-        let named = Value::List(
-            text_records(&["x", "y"])
-                .into_iter()
-                .map(Value::Record)
-                .collect(),
-        );
-        let from_value = set(args("/data/named.txt", "create"), FROM, named);
-        run(&test, &from_value).unwrap();
-        assert_eq!(read(&test, "/data/named.txt"), b"x\ny\n");
-
-        let both = set(from_value, TEXT, Value::Text("z".to_owned()));
-        assert_eq!(
-            run(&test, &both).unwrap_err().code(),
-            ErrorCode::ParamConflict
-        );
-    }
-
-    fn batch_entry(path: &str, text: &str, mode: Option<&str>) -> Value {
-        let mut fields = Fields::new();
-        fields.insert(PATH.to_owned(), path_value(path));
-        fields.insert(TEXT.to_owned(), Value::Text(text.to_owned()));
-        if let Some(mode) = mode {
-            fields.insert(MODE.to_owned(), Value::Enum(mode.to_owned()));
-        }
-        Value::Map(fields)
-    }
-
-    fn batch_args(entries: Vec<Value>, mode: &str) -> BoundArgs {
-        set(
-            set(BoundArgs::new(COMMAND), FILES, Value::List(entries)),
-            MODE,
-            Value::Enum(mode.to_owned()),
-        )
-    }
-
-    #[test]
-    fn a_batch_is_written_in_one_transaction() {
-        let (test, _) = with_file("/data/log.txt", b"one\n");
-        let given = batch_args(
-            vec![
-                batch_entry("/data/a.txt", "a\n", None),
-                batch_entry("/data/log.txt", "two\n", Some("append")),
-            ],
-            "create",
-        );
-        let run = run(&test, &given).unwrap();
-        assert!(run.bulk);
-        assert_eq!(run.changes.len(), 2);
-        assert_eq!(read(&test, "/data/a.txt"), b"a\n");
-        assert_eq!(read(&test, "/data/log.txt"), b"one\ntwo\n");
-        let preserve_calls = test
-            .journal()
-            .calls()
-            .iter()
-            .filter(|call| matches!(call, JournalCall::Preserve { .. }))
-            .count();
-        assert_eq!(preserve_calls, 1);
-        assert_every_change_declared(&test);
-    }
-
-    #[test]
-    fn a_failing_batch_item_changes_nothing() {
-        let (test, _) = with_file("/data/exists.txt", b"keep");
-        let given = batch_args(
-            vec![
-                batch_entry("/data/first.txt", "1", None),
-                batch_entry("/data/exists.txt", "2", None),
-                batch_entry("/data/third.txt", "3", None),
-            ],
-            "create",
-        );
-        let error = run(&test, &given).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::Exists);
-        assert!(!test.fs().exists(&abs("/data/first.txt")));
-        assert_eq!(read(&test, "/data/exists.txt"), b"keep");
-        assert!(test.journal().calls().is_empty());
-    }
-
-    #[test]
-    fn batch_items_are_checked() {
-        let test = data_dir();
-        let twice = batch_args(
-            vec![
-                batch_entry("/data/a.txt", "1", None),
-                batch_entry("/data/a.txt", "2", None),
-            ],
-            "create",
-        );
-        assert_eq!(
-            run(&test, &twice).unwrap_err().code(),
-            ErrorCode::ParamConflict
-        );
-
-        let mut fields = Fields::new();
-        fields.insert(PATH.to_owned(), path_value("/data/b.txt"));
-        fields.insert("encoding".to_owned(), Value::Text("utf-8".to_owned()));
-        let unknown = batch_args(vec![Value::Map(fields)], "create");
-        assert_eq!(
-            run(&test, &unknown).unwrap_err().code(),
-            ErrorCode::UnknownField
-        );
-
-        let with_path = set(
-            batch_args(vec![batch_entry("/data/c.txt", "1", None)], "create"),
-            PATH,
-            path_value("/data/d.txt"),
-        );
-        assert_eq!(
-            run(&test, &with_path).unwrap_err().code(),
-            ErrorCode::ParamConflict
-        );
-
-        let not_map = batch_args(vec![Value::Int(1)], "create");
-        assert_eq!(run(&test, &not_map).unwrap_err().code(), ErrorCode::Type);
-        assert!(test.journal().calls().is_empty());
-    }
-
-    #[test]
-    fn if_match_with_an_old_etag_fails_with_stale_without_changes() {
-        let (test, path) = with_file("/data/a.txt", b"first\n");
-        let old = observe(test.fs().as_ref(), &path).unwrap().etag().unwrap();
-        test.fs().write_file(&path, b"second\n").unwrap();
-        let stale = set(
-            with_text("/data/a.txt", "overwrite", "third\n"),
-            "if_match",
-            Value::Text(etag_text(&old)),
-        );
-        let error = run(&test, &stale).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::Stale);
-        assert_eq!(test.fs().read_file(&path).unwrap(), b"second\n");
-        assert!(test.journal().calls().is_empty());
-
-        let current = observe(test.fs().as_ref(), &path).unwrap().etag().unwrap();
-        let fresh = set(
-            with_text("/data/a.txt", "overwrite", "third\n"),
-            "if_match",
-            Value::Text(etag_text(&current)),
-        );
-        run(&test, &fresh).unwrap();
-        assert_eq!(test.fs().read_file(&path).unwrap(), b"third\n");
-    }
-
-    #[test]
-    fn if_match_with_another_content_hash_and_the_same_stat_fails_with_stale() {
-        let (test, path) = with_file("/data/a.txt", b"first\n");
-        let stat = observe(test.fs().as_ref(), &path).unwrap().etag().unwrap();
-        let forged = Etag {
-            hash: Some(nurt_contracts::fs::ContentHash([0xab; 32])),
-            ..stat.clone()
-        };
-        let stale = set(
-            with_text("/data/a.txt", "overwrite", "third\n"),
-            "if_match",
-            Value::Text(etag_text(&forged)),
-        );
-        let error = run(&test, &stale).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::Stale);
-        assert_eq!(test.fs().read_file(&path).unwrap(), b"first\n");
-        assert!(test.journal().calls().is_empty());
-
-        let genuine = Etag {
-            hash: Some(test.fs().content_hash(&path).unwrap()),
-            ..stat
-        };
-        let fresh = set(
-            with_text("/data/a.txt", "overwrite", "third\n"),
-            "if_match",
-            Value::Text(etag_text(&genuine)),
-        );
-        run(&test, &fresh).unwrap();
-        assert_eq!(test.fs().read_file(&path).unwrap(), b"third\n");
-    }
-
-    #[test]
-    fn a_file_changed_after_the_plan_is_not_written() {
-        let (test, path) = with_file("/data/a.txt", b"planned\n");
-        let ctx = test.ctx();
-        let given = with_text("/data/a.txt", "overwrite", "mine\n");
-        let plan = Write.plan(&given, StageInput::none(), &ctx).unwrap();
-        test.clock().advance(Duration::from_secs(1));
-        test.fs().write_file(&path, b"theirs\n").unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
-        let error = Write.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::Stale);
-        assert_eq!(test.fs().read_file(&path).unwrap(), b"theirs\n");
-    }
-
-    #[test]
-    fn preview_plans_changes_without_writing() {
-        let (test, path) = with_file("/data/a.txt", b"old\n");
-        let ctx = test.ctx();
-        let given = with_text("/data/a.txt", "overwrite", "new text\n");
-        let plan = Write.plan(&given, StageInput::none(), &ctx).unwrap();
-        assert_eq!(plan.changes.len(), 1);
-        assert_eq!(plan.changes[0].action, ChangeAction::Modify);
-        assert_eq!(plan.changes[0].size_before, Some(Size::from_bytes(4)));
-        assert_eq!(plan.changes[0].size_after, Some(Size::from_bytes(9)));
-        assert_eq!(test.fs().read_file(&path).unwrap(), b"old\n");
-        assert!(test.journal().calls().is_empty());
-    }
-
-    /// Document service that knows `.json` files and reports one syntax
-    /// error when the braces are unbalanced.
-    struct BraceChecker;
-
-    impl DocService for BraceChecker {
-        fn formats(&self) -> Vec<DocFormatInfo> {
-            Vec::new()
-        }
-
-        fn detect_format(&self, path: Option<&Path>, _bytes: &[u8]) -> Option<DocFormatId> {
-            path.filter(|path| path.extension().is_some_and(|ext| ext == "json"))
-                .map(|_| DocFormatId::JSON)
-        }
-
-        fn read_keys(
-            &self,
-            _bytes: &[u8],
-            _format: &DocFormatId,
-            _key: &KeyPath,
-            _depth: Option<u32>,
-        ) -> Result<Vec<DocItem>> {
-            Ok(Vec::new())
-        }
-
-        fn check_syntax(&self, bytes: &[u8], _format: &DocFormatId) -> Result<Vec<SyntaxIssue>> {
-            let open = bytes.iter().filter(|byte| **byte == b'{').count();
-            let close = bytes.iter().filter(|byte| **byte == b'}').count();
-            if open == close {
-                return Ok(Vec::new());
-            }
-            let position = TextPosition { line: 1, column: 1 };
-            Ok(vec![SyntaxIssue {
-                severity: IssueSeverity::Error,
-                message: "unbalanced braces".to_owned(),
-                span: TextSpan {
-                    bytes: ByteRange::new(0, 0),
-                    start: position,
-                    end: position,
-                },
-                kind: Some("unbalanced".to_owned()),
-            }])
-        }
-
-        fn serialize_records(
-            &self,
-            _records: &[Record],
-            _format: &DocFormatId,
-            _options: &SerializeOptions,
-        ) -> Result<Vec<u8>> {
-            Ok(Vec::new())
-        }
-    }
-
-    fn checked() -> TestContext {
-        let test =
-            TestContext::new().with_services(Services::new().with_doc(Arc::new(BraceChecker)));
-        test.fs().create_dir_all(&abs("/data")).unwrap();
-        test
-    }
-
-    fn validated(path: &str, mode: &str, text: &str, validate: &str) -> BoundArgs {
-        set(
-            with_text(path, mode, text),
-            VALIDATE,
-            Value::Enum(validate.to_owned()),
-        )
-    }
-
-    #[test]
-    fn validate_takes_off_warn_and_reject() {
-        let test = checked();
-        let unknown = validated("/data/a.json", "create", "{}", "strict");
-        assert_eq!(
-            run(&test, &unknown).unwrap_err().code(),
-            ErrorCode::UnknownValue
-        );
-        assert!(test.journal().calls().is_empty());
-        run(&test, &validated("/data/a.json", "create", "{", "off")).unwrap();
-        assert_eq!(read(&test, "/data/a.json"), b"{");
-        run(&test, &validated("/data/b.json", "create", "{}", "reject")).unwrap();
-        assert_eq!(read(&test, "/data/b.json"), b"{}");
-    }
-
-    #[test]
-    fn a_new_file_with_a_syntax_error_is_rolled_back() {
-        let test = checked();
-        let ctx = test.ctx();
-        let given = with_text("/data/new.json", "create", "{\"a\": 1\n");
-        let plan = Write.plan(&given, StageInput::none(), &ctx).unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
-        let error = Write.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
-        tx.rollback(RollbackReason::ValidateFailed).unwrap();
-        assert_eq!(error.code(), ErrorCode::RolledBack);
-        assert_eq!(error.problem.as_deref(), Some("validate_failed"));
-        // The text is checked before it is written: no file is created.
-        assert!(!test.fs().exists(&abs("/data/new.json")));
-        assert!(test.journal().calls().iter().any(|call| matches!(
-            call,
-            JournalCall::Rollback {
-                reason: Some(RollbackReason::ValidateFailed),
-                ..
-            }
-        )));
-    }
-
-    /// A rejected change is refused before the first byte is written, so the
-    /// previous content survives even when the volume has no journal to restore it.
-    #[test]
-    fn a_rejected_overwrite_leaves_the_previous_content_untouched() {
-        let test = checked();
-        test.fs().write_file(&abs("/data/a.json"), b"{}\n").unwrap();
-        let error = run(
-            &test,
-            &validated("/data/a.json", "overwrite", "{\n", "reject"),
-        )
-        .unwrap_err();
-        assert_eq!(error.code(), ErrorCode::RolledBack);
-        assert_eq!(read(&test, "/data/a.json"), b"{}\n");
-    }
-
-    #[test]
-    fn warn_keeps_the_write_and_reports_the_new_error() {
-        let test = checked();
-        test.fs().write_file(&abs("/data/a.json"), b"{}\n").unwrap();
-        run(&test, &validated("/data/a.json", "append", "{\n", "warn")).unwrap();
-        assert_eq!(read(&test, "/data/a.json"), b"{}\n{\n");
-        let events = test.events().take();
-        let warning = events
-            .iter()
-            .find_map(|event| match event {
-                Event::Log(log) => Some(log),
-                _ => None,
-            })
-            .unwrap();
-        assert_eq!(warning.level, LogLevel::Warn);
-        assert_eq!(warning.source.as_deref(), Some(COMMAND));
-        assert!(warning.message.contains("1 syntax error"));
-    }
-
-    #[test]
-    fn bytes_and_unknown_formats_are_not_validated() {
-        let test = checked();
-        let bytes = set(
-            args("/data/a.json", "create"),
-            DATA,
-            Value::Bytes(Bytes::new(b"{".to_vec())),
-        );
-        run(&test, &bytes).unwrap();
-        assert_eq!(read(&test, "/data/a.json"), b"{");
-        run(&test, &with_text("/data/a.txt", "create", "{")).unwrap();
-        assert_eq!(read(&test, "/data/a.txt"), b"{");
-    }
-
-    fn registry_args(value_type: &str, text: &str) -> BoundArgs {
-        let given = set(
-            BoundArgs::new(COMMAND),
-            PATH,
-            Value::Text("registry:/HKCU/Software/App/Interval".to_owned()),
-        );
-        let given = set(given, MODE, Value::Enum("overwrite".to_owned()));
-        let given = set(given, VALUE_TYPE, Value::Enum(value_type.to_owned()));
-        set(given, TEXT, Value::Text(text.to_owned()))
-    }
-
-    #[test]
-    fn registry_paths_exist_only_on_windows() {
-        let linux = TestContext::with_host(TestHost::linux());
-        let error = Write
-            .plan(
-                &registry_args("dword", "16"),
-                StageInput::none(),
-                &linux.ctx(),
-            )
-            .unwrap_err();
-        assert_eq!(error.code(), ErrorCode::OsOnly);
-
-        let windows = TestContext::with_host(TestHost::windows());
-        let ctx = windows
-            .builder()
-            .extensions(crate::registry::testing::MemRegistry::new(&[], &[]).extensions())
-            .build();
-        let mut plan = Write
-            .plan(&registry_args("dword", "0x10"), StageInput::none(), &ctx)
-            .unwrap();
-        assert_eq!(
-            plan.changes[0].path.as_str(),
-            "registry:/HKCU/Software/App/Interval"
-        );
-        let planned = plan.take_state::<Planned>().unwrap();
-        assert!(planned.checks.is_empty());
-        assert!(matches!(
-            &planned.ops[0].work,
-            Work::Apply(Mutation::ProviderSet(ProviderValue::U32(16)))
-        ));
-        let lines = Write
-            .plan(
-                &registry_args("multi_string", "a\nb"),
-                StageInput::none(),
-                &ctx,
-            )
-            .unwrap();
-        assert_eq!(lines.changes.len(), 1);
-        let too_large = Write
-            .plan(
-                &registry_args("dword", "4294967296"),
-                StageInput::none(),
-                &ctx,
-            )
-            .unwrap_err();
-        assert_eq!(too_large.code(), ErrorCode::InvalidValue);
-    }
-
-    #[test]
-    fn value_type_applies_only_to_registry_paths() {
-        let test = data_dir();
-        let given = set(
-            with_text("/data/a.txt", "create", "x"),
-            VALUE_TYPE,
-            Value::Enum("dword".to_owned()),
-        );
-        assert_eq!(
-            run(&test, &given).unwrap_err().code(),
-            ErrorCode::InvalidValue
-        );
-    }
-
-    #[test]
-    fn special_files_are_appended_and_marked_irreversible() {
-        let test = TestContext::new();
-        let ctx = test.ctx();
-        let settings = Settings::read(&BoundArgs::new(COMMAND), &ctx).unwrap();
-        let mut planner = Planner::new(&ctx, settings);
-        let device = abs("/dev/sink");
-        planner
-            .special(&device, Mode::Overwrite, b"x".to_vec())
-            .unwrap();
-        let error = planner
-            .special(&device, Mode::Prepend, b"x".to_vec())
-            .unwrap_err();
-        assert_eq!(error.code(), ErrorCode::InvalidValue);
-        let plan = planner.finish();
-        assert_eq!(plan.notable[0].code, Notable::SpecialFile);
-        assert_eq!(plan.irreversible[0].reason, Irreversible::SpecialFile);
-        assert_eq!(
-            plan.changes[0].irreversible,
-            Some(Irreversible::SpecialFile)
-        );
-    }
-
-    #[test]
-    fn applied_changes_keep_planned_text_fields() {
-        let (test, _) = with_file("/data/a.txt", b"a\r\n");
-        let run = run(&test, &with_text("/data/a.txt", "overwrite", "b\n")).unwrap();
-        assert_eq!(
-            run.planned[0].line_ending_after,
-            run.changes[0].line_ending_after
-        );
-        assert_eq!(run.changes[0].encoding_before.as_deref(), Some("utf-8"));
-        let hash = test.fs().content_hash(&abs("/data/a.txt")).unwrap();
-        assert_eq!(
-            run.changes[0].hash_after,
-            Some(ContentHash::to_string(&hash))
-        );
-        assert!(run.irreversible.is_empty());
-    }
-
-    #[test]
-    fn tables_quote_and_escape_cells() {
-        assert_eq!(cell_text("a\"b", CSV_DELIMITER), "\"a\"\"b\"");
-        assert_eq!(cell_text("line\nbreak", CSV_DELIMITER), "\"line\nbreak\"");
-        assert_eq!(cell_text("plain", CSV_DELIMITER), "plain");
-        assert_eq!(cell_text("a\tb\\c\n", TSV_DELIMITER), "a\\tb\\\\c\\n");
-        let scalars = table(&[Value::Int(1), Value::Text("x".to_owned())], CSV_DELIMITER);
-        assert_eq!(scalars, "value\n1\nx\n");
-    }
-
-    #[test]
-    fn lines_use_the_text_field_or_compact_json() {
-        let record = Record::new(RecordKind::Row).with("n", Value::Int(1));
-        assert_eq!(line_of(&Value::Record(record)), "{\"n\":1}");
-        assert_eq!(line_of(&Value::Bool(true)), "true");
-        assert_eq!(line_of(&Value::Null), "");
-    }
-
-    #[test]
-    fn auto_format_follows_the_extension() {
-        let cases = [
-            ("/data/a.JSON", Format::Json),
-            ("/data/a.yml", Format::Yaml),
-            ("/data/a.toml", Format::Toml),
-            ("/data/a.csv", Format::Csv),
-            ("/data/a.tsv", Format::Tsv),
-            ("/data/a.md", Format::Text),
-            ("/data/Makefile", Format::Text),
-        ];
-        for (path, format) in cases {
-            assert_eq!(Format::Auto.for_path(&abs(path)), format, "{path}");
-        }
-        assert_eq!(Format::Csv.for_path(&abs("/data/a.json")), Format::Csv);
-    }
-
-    #[test]
-    fn stage_is_registered_as_an_effect() {
-        let stages = stages();
-        assert_eq!(stages.len(), 1);
-        let descriptor = stages[0].descriptor();
-        assert_eq!(descriptor.command, COMMAND);
-        assert!(descriptor.source);
-        assert_eq!(descriptor.input, InputKinds::Any);
-        assert!(stages[0].as_effect().is_some());
-        assert!(stages[0].as_read().is_none());
-    }
-
-    #[test]
-    fn append_keeps_the_legacy_encoding_and_line_endings_of_the_file() {
-        let (test, _) = with_file("/data/legacy.txt", CP1250_CRLF);
-        let given = with_text("/data/legacy.txt", "append", "\u{17c}\u{f3}\u{142}w\n");
-        run(&test, &given).unwrap();
-        let mut expected = CP1250_CRLF.to_vec();
-        expected.extend_from_slice(b"\xbf\xf3\xb3w\r\n");
-        assert_eq!(read(&test, "/data/legacy.txt"), expected);
-    }
-
-    #[test]
-    fn prepend_keeps_the_byte_order_mark_in_front() {
-        let (test, _) = with_file("/data/a.txt", b"\xef\xbb\xbfbody\n");
-        run(&test, &with_text("/data/a.txt", "prepend", "head\n")).unwrap();
-        assert_eq!(read(&test, "/data/a.txt"), b"\xef\xbb\xbfhead\nbody\n");
-    }
-
-    #[test]
-    fn append_with_ensure_newline_ends_the_added_text_with_the_line_ending() {
-        let (test, _) = with_file("/data/a.txt", b"a\r\n");
-        let given = set(
-            with_text("/data/a.txt", "append", "b"),
-            ENSURE_NEWLINE,
-            Value::Bool(true),
-        );
-        run(&test, &given).unwrap();
-        assert_eq!(read(&test, "/data/a.txt"), b"a\r\nb\r\n");
-    }
-
-    #[test]
-    fn unknown_modes_and_negative_sizes_are_rejected_before_any_change() {
-        let (test, _) = with_file("/data/a.bin", b"abc");
-        let unknown = with_text("/data/a.bin", "upsert", "x");
-        assert_eq!(
-            run(&test, &unknown).unwrap_err().code(),
-            ErrorCode::UnknownValue
-        );
-        let negative = set(args("/data/a.bin", "overwrite"), SIZE, Value::Int(-1));
-        assert_eq!(
-            run(&test, &negative).unwrap_err().code(),
-            ErrorCode::InvalidValue
-        );
-        assert_eq!(read(&test, "/data/a.bin"), b"abc");
-        assert!(test.journal().calls().is_empty());
-    }
-
-    #[test]
-    fn file_mode_accepts_only_octal_digits() {
-        assert_eq!(parse_file_mode("0644").unwrap(), 0o644);
-        assert_eq!(parse_file_mode("0o755").unwrap(), 0o755);
-        for text in ["+644", "-644", "", "0o", "888", "10000"] {
-            assert_eq!(
-                parse_file_mode(text).unwrap_err().code(),
-                ErrorCode::InvalidValue,
-                "{text}"
-            );
-        }
-    }
-}
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

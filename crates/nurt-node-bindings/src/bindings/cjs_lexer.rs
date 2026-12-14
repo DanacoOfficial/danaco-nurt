@@ -6,7 +6,7 @@
 // Responsibility:   The cjs_lexer binding: detection of the named exports of CommonJS source text.
 // Dependencies:     std, nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `cjs_lexer` binding.
@@ -106,10 +106,12 @@ struct Lexer<'a> {
     analysis: Analysis,
 }
 
+/// Reports whether the byte can start an identifier.
 fn is_identifier_start(byte: u8) -> bool {
     byte.is_ascii_alphabetic() || byte == b'_' || byte == b'$' || byte >= 0x80
 }
 
+/// Reports whether the byte can be a part of an identifier.
 fn is_identifier_part(byte: u8) -> bool {
     is_identifier_start(byte) || byte.is_ascii_digit()
 }
@@ -120,6 +122,7 @@ impl Lexer<'_> {
         self.src.get(index).copied().unwrap_or_default()
     }
 
+    /// Runs the lexer over the source.
     fn run(&mut self) {
         while self.pos < self.src.len() {
             let byte = self.byte(self.pos);
@@ -151,11 +154,13 @@ impl Lexer<'_> {
         }
     }
 
+    /// Records that a token is done with the previous byte.
     fn token_done(&mut self, previous: u8, regex_allowed: bool) {
         self.previous = previous;
         self.regex_allowed = regex_allowed;
     }
 
+    /// Handles a slash, which starts a comment, a regular expression or a division.
     fn slash(&mut self) {
         match self.src.get(self.pos + 1) {
             Some(b'/') => self.pos = self.skip_line_comment(self.pos),
@@ -171,6 +176,7 @@ impl Lexer<'_> {
         }
     }
 
+    /// Returns the position after the line comment.
     fn skip_line_comment(&self, start: usize) -> usize {
         let mut pos = start + 2;
         while pos < self.src.len() && self.byte(pos) != b'\n' {
@@ -179,6 +185,7 @@ impl Lexer<'_> {
         pos
     }
 
+    /// Returns the position after the block comment.
     fn skip_block_comment(&self, start: usize) -> usize {
         let mut pos = start + 2;
         while pos + 1 < self.src.len() {
@@ -190,6 +197,7 @@ impl Lexer<'_> {
         self.src.len()
     }
 
+    /// Returns the position after the string.
     fn skip_string(&self, start: usize) -> usize {
         let quote = self.byte(start);
         let mut pos = start + 1;
@@ -204,6 +212,7 @@ impl Lexer<'_> {
         self.src.len()
     }
 
+    /// Returns the position after the template.
     fn skip_template(&self, start: usize) -> usize {
         let mut pos = start + 1;
         while pos < self.src.len() {
@@ -219,6 +228,7 @@ impl Lexer<'_> {
         self.src.len()
     }
 
+    /// Returns the position after the regular expression.
     fn skip_regex(&self, start: usize) -> usize {
         let mut pos = start + 1;
         let mut in_class = false;
@@ -294,6 +304,7 @@ impl Lexer<'_> {
         self.src.len()
     }
 
+    /// Returns the position after the white space.
     fn skip_space(&self, start: usize) -> usize {
         let mut pos = start;
         while pos < self.src.len() {
@@ -321,6 +332,7 @@ impl Lexer<'_> {
         (found == word).then_some(end)
     }
 
+    /// Returns the identifier at the position with its end.
     fn identifier_at(&self, pos: usize) -> Option<(&str, usize)> {
         if !self.src.get(pos).copied().is_some_and(is_identifier_start) {
             return None;
@@ -362,18 +374,21 @@ impl Lexer<'_> {
         }
     }
 
+    /// Adds the name to the exports.
     fn add_export(&mut self, name: &str) {
         if !self.analysis.exports.iter().any(|known| known == name) {
             self.analysis.exports.push(name.to_owned());
         }
     }
 
+    /// Adds the specifier to the re-exports.
     fn add_reexport(&mut self, specifier: String) {
         if !self.analysis.reexports.contains(&specifier) {
             self.analysis.reexports.push(specifier);
         }
     }
 
+    /// Handles an identifier.
     fn identifier(&mut self) {
         let start = self.pos;
         let mut end = start + 1;
@@ -390,6 +405,7 @@ impl Lexer<'_> {
         self.token_done(0, REGEX_KEYWORDS.contains(&word));
     }
 
+    /// Dispatches on the word.
     fn dispatch(&mut self, word: &str, end: usize) {
         match word {
             "exports" => self.exports_member(end),
@@ -431,6 +447,7 @@ impl Lexer<'_> {
         self.exports_member(end);
     }
 
+    /// Handles the value assigned to module.exports.
     fn module_exports_value(&mut self, start: usize) {
         if let Some((specifier, _)) = self.require_call(start) {
             self.add_reexport(specifier);
@@ -592,6 +609,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_method(exports, "parse", 1, parse)
 }
 
+/// Converts the items to an array of strings.
 fn string_array(scope: &mut dyn Scope, items: &[String]) -> JsResult<Value> {
     let mut values = Vec::with_capacity(items.len());
     for item in items {
@@ -624,22 +642,26 @@ fn parse(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 mod tests {
     use super::analyze;
 
+    /// Returns the names of the exports of the source for the tests.
     fn names(source: &str) -> Vec<String> {
         analyze(source).exports
     }
 
+    /// Covers the case: finds member assignments.
     #[test]
     fn finds_member_assignments() {
         let found = names("exports.a = 1; module.exports.b = 2; exports['c-d'] = 3;");
         assert_eq!(found, ["a", "b", "c-d"]);
     }
 
+    /// Covers the case: ignores comparisons and member access.
     #[test]
     fn ignores_comparisons_and_member_access() {
         let found = names("if (exports.a == 1) {} other.exports.b = 2; x = exports.c;");
         assert!(found.is_empty());
     }
 
+    /// Covers the case: finds define property.
     #[test]
     fn finds_define_property() {
         let found = names(
@@ -649,6 +671,7 @@ mod tests {
         assert_eq!(found, ["__esModule", "x"]);
     }
 
+    /// Covers the case: reads the object literal.
     #[test]
     fn reads_the_object_literal() {
         let found = names(
@@ -657,12 +680,14 @@ mod tests {
         assert_eq!(found, ["a", "b", "c", "d", "e"]);
     }
 
+    /// Covers the case: stops at an unsupported entry.
     #[test]
     fn stops_at_an_unsupported_entry() {
         let found = names("module.exports = { a, get b() { return 1 }, c };");
         assert_eq!(found, ["a"]);
     }
 
+    /// Covers the case: finds reexports.
     #[test]
     fn finds_reexports() {
         let result = analyze(
@@ -674,6 +699,7 @@ mod tests {
         assert_eq!(result.reexports, ["./one", "./two", "./three", "./four"]);
     }
 
+    /// Covers the case: finds the babel reexport loop.
     #[test]
     fn finds_the_babel_reexport_loop() {
         let result = analyze(
@@ -683,6 +709,7 @@ mod tests {
         assert_eq!(result.reexports, ["./x"]);
     }
 
+    /// Covers the case: skips strings comments templates and regular expressions.
     #[test]
     fn skips_strings_comments_templates_and_regular_expressions() {
         let found = names(
@@ -691,12 +718,14 @@ mod tests {
         assert_eq!(found, ["f"]);
     }
 
+    /// Covers the case: division is not a regular expression.
     #[test]
     fn division_is_not_a_regular_expression() {
         let found = names("var a = 4 / 2; exports.g = a / 2;");
         assert_eq!(found, ["g"]);
     }
 
+    /// Covers the case: removes duplicates.
     #[test]
     fn removes_duplicates() {
         let found = names("exports.a = 1; exports.a = 2;");

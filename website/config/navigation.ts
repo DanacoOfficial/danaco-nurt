@@ -6,7 +6,7 @@
 // Responsibility:   Navigation of the site: the main menu, the footer columns and the quick links, as keys of the interface dictionary and paths.
 // Dependencies:     website.config.sections
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { SectionKey } from './sections';

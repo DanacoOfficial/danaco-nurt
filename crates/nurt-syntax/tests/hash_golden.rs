@@ -6,14 +6,14 @@
 // Responsibility:   Recorded tree hashes of the golden files.
 // Dependencies:     hash_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recorded tree hashes of the golden files.
 //!
 //! Every golden tree is decoded with the JSON decoder of the crate and its
 //! `ast_hash` is compared with the recorded `.hash` file. With `NURT_BLESS=1`
-//! the hashes of `tests/d1/golden` and the index `tests/d1/golden/hashes.tsv`
+//! the hashes of `tests/language/golden` and the index `tests/language/golden/hashes.tsv`
 //! are written instead; the specification files are always compared.
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -24,8 +24,8 @@ mod hash_support;
 use std::fs;
 
 use hash_support::{
-    GoldenFile, HASH_INDEX, HASH_INDEX_HEADER, all_trees, bless, d1_golden, d1_relative, d1_trees,
-    read_text, spec_trees,
+    GoldenFile, HASH_INDEX, HASH_INDEX_HEADER, all_trees, bless, language_golden,
+    language_relative, language_trees, read_text, spec_trees,
 };
 
 /// Smallest number of specification trees: 14 tasks, 48 examples and the
@@ -68,7 +68,7 @@ fn reproduces_every_hash_of_the_specification() {
 
 #[test]
 fn reproduces_every_hash_of_the_language_golden_files() {
-    let failures: Vec<String> = d1_trees()
+    let failures: Vec<String> = language_trees()
         .iter()
         .filter_map(|tree| check(tree, true))
         .collect();
@@ -78,11 +78,11 @@ fn reproduces_every_hash_of_the_language_golden_files() {
 fn hash_index() -> String {
     let mut index = String::from(HASH_INDEX_HEADER);
     index.push('\n');
-    for tree in d1_trees() {
+    for tree in language_trees() {
         let hash = tree.decode().hash();
         index.push_str(&format!(
             "{}\t{}\t{hash}\n",
-            d1_relative(&tree.path),
+            language_relative(&tree.path),
             tree.format.name()
         ));
     }
@@ -91,7 +91,7 @@ fn hash_index() -> String {
 
 #[test]
 fn hash_index_lists_every_language_golden_tree() {
-    let path = d1_golden().join(HASH_INDEX);
+    let path = language_golden().join(HASH_INDEX);
     let index = hash_index();
     if bless() {
         fs::write(&path, &index).unwrap_or_else(|error| panic!("{}: {error}", path.display()));

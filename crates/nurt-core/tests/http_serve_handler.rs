@@ -6,7 +6,7 @@
 // Responsibility:   Tests `http.serve` with a handler pipeline run by the real executor.
 // Dependencies:     nurt-core, nurt-contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `http.serve` answers a request through the pipeline `handler` of the call,

@@ -6,7 +6,7 @@
 // Responsibility:   Tokens of the wizard: colours, geometry and motion of the design, the embedded faces, and the colours of the high-contrast mode.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tokens of the wizard.
@@ -63,6 +63,7 @@ pub(crate) struct Palette {
     pub(crate) high_contrast: bool,
 }
 
+/// Colour from a value written as `0xRRGGBB`.
 const fn rgb(value: u32) -> Color32 {
     Color32::from_rgb((value >> 16) as u8, (value >> 8) as u8, value as u8)
 }

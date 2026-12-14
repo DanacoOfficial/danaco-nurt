@@ -6,7 +6,7 @@
 // Responsibility:   Static check of example programs against the command catalog.
 // Dependencies:     ScalarType, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Static check of example programs against the command catalog.
@@ -36,6 +36,7 @@ pub struct CheckIssue {
 }
 
 impl CheckIssue {
+    /// Creates the issue with the code and the message.
     fn new(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             code,
@@ -45,6 +46,7 @@ impl CheckIssue {
 }
 
 impl std::fmt::Display for CheckIssue {
+    /// Writes the code and the message of the issue.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}: {}", self.code, self.message)
     }
@@ -100,14 +102,17 @@ struct Stage {
     args: Vec<Arg>,
 }
 
+/// Reports whether the token opens a bracket.
 fn is_open(kind: &Kind) -> bool {
     matches!(kind, Kind::Punct('(' | '[' | '{'))
 }
 
+/// Reports whether the token closes a bracket.
 fn is_close(kind: &Kind) -> bool {
     matches!(kind, Kind::Punct(')' | ']' | '}'))
 }
 
+/// Returns the closing bracket of the opening one.
 fn matching(open: char) -> char {
     match open {
         '(' => ')',
@@ -148,6 +153,7 @@ fn normalize(tokens: Vec<Token>, issues: &mut Vec<CheckIssue>) -> Vec<Token> {
     out
 }
 
+/// Splits the tokens at the separator outside any brackets.
 fn split_top_level(tokens: &[Token], separator: &Kind) -> Vec<Vec<Token>> {
     let mut parts: Vec<Vec<Token>> = vec![Vec::new()];
     let mut depth = 0usize;
@@ -182,6 +188,7 @@ fn group_end(tokens: &[Token], start: usize) -> usize {
     tokens.len()
 }
 
+/// Reports whether the word is a binary operator word.
 fn is_binary_word(word: &str) -> bool {
     matches!(word, "and" | "or" | "in")
 }
@@ -274,6 +281,7 @@ fn expression_end(tokens: &[Token], start: usize) -> usize {
     i.min(tokens.len())
 }
 
+/// Splits the tokens of a stage into arguments.
 fn split_args(tokens: &[Token]) -> Vec<Arg> {
     let mut args = Vec::new();
     let mut i = 0;
@@ -298,6 +306,7 @@ fn split_args(tokens: &[Token]) -> Vec<Arg> {
     args
 }
 
+/// Parses the tokens into a stage.
 fn parse_stage(tokens: &[Token]) -> Stage {
     let (head, rest) = match tokens.split_first() {
         Some((head, rest)) => (Some(head.clone()), rest),
@@ -309,6 +318,7 @@ fn parse_stage(tokens: &[Token]) -> Stage {
     }
 }
 
+/// Classifies the tokens of an argument.
 fn classify(tokens: &[Token]) -> Class {
     let [token] = tokens else {
         return match tokens.first().map(|t| &t.kind) {
@@ -335,6 +345,7 @@ fn classify(tokens: &[Token]) -> Class {
     }
 }
 
+/// Returns the tag of the class.
 fn tag(class: &Class) -> &'static str {
     match class {
         Class::Text => "text",
@@ -355,6 +366,7 @@ fn tag(class: &Class) -> &'static str {
     }
 }
 
+/// Reports whether the scalar type accepts the class.
 fn scalar_accepts(scalar: ScalarType, class: &Class) -> bool {
     use ScalarType as S;
     let accepted: &[&str] = match scalar {
@@ -373,6 +385,7 @@ fn scalar_accepts(scalar: ScalarType, class: &Class) -> bool {
     accepted.contains(&tag(class))
 }
 
+/// Reports whether the parameter type accepts the class.
 fn accepts(ty: &ParamType, class: &Class) -> bool {
     if matches!(class, Class::Other) {
         return true;
@@ -391,6 +404,7 @@ fn accepts(ty: &ParamType, class: &Class) -> bool {
         })
 }
 
+/// Describes the class as text.
 fn describe(class: &Class) -> String {
     match class {
         Class::Word(word) => format!("the word {word}"),
@@ -428,6 +442,7 @@ struct Binder<'a> {
     issues: Vec<CheckIssue>,
 }
 
+/// Returns the kinds of output of the stage.
 fn output_kinds(
     spec: &StageSpec,
     form_output: Option<&[String]>,
@@ -448,6 +463,7 @@ fn output_kinds(
     out
 }
 
+/// Reports whether the input kinds are compatible with the previous output.
 fn input_compatible(accepted: &[String], previous: &[String]) -> bool {
     accepted.iter().any(|kind| kind == "any")
         || previous.iter().any(|kind| kind == "any")
@@ -455,13 +471,22 @@ fn input_compatible(accepted: &[String], previous: &[String]) -> bool {
 }
 
 impl Binder<'_> {
+    /// Records an issue with the code and the message.
     fn issue(&mut self, code: &'static str, message: impl Into<String>) {
         self.issues.push(CheckIssue::new(code, message));
     }
 
+    /// Whether a program may read `@name`: the name is a result defined
+    /// earlier in the example or one of the facts of the session.
+    fn is_defined(&self, name: &str) -> bool {
+        self.defined.contains(name) || nurt_contracts::bound::SESSION_REFS.contains(&name)
+    }
+
+    /// Checks one statement of an example: a compound assignment needs a
+    /// result that exists, and any other statement is checked as a pipeline.
     fn statement(&mut self, tokens: &[Token]) {
         if let Some(name) = compound_target(tokens) {
-            if !self.defined.contains(name) {
+            if !self.is_defined(name) {
                 self.issue("E_UNKNOWN_NAME", format!("unknown name @{name}"));
             }
             return;
@@ -484,6 +509,7 @@ impl Binder<'_> {
         }
     }
 
+    /// Checks a pipeline.
     fn pipeline(&mut self, tokens: &[Token], nested: bool) {
         let stages: Vec<Stage> = split_top_level(tokens, &Kind::Pipe)
             .iter()
@@ -496,6 +522,9 @@ impl Binder<'_> {
         }
     }
 
+    /// Checks one stage of a pipeline against the catalog and returns the
+    /// kinds of records it outputs; a reference at the head of the pipeline
+    /// must name a known result or one of the facts of the session.
     fn stage(
         &mut self,
         stage: &Stage,
@@ -510,7 +539,7 @@ impl Binder<'_> {
         match &head.kind {
             Kind::Reference(name) if first => {
                 let base = name.split('.').next().unwrap_or(name);
-                if !self.defined.contains(base) {
+                if !self.is_defined(base) {
                     self.issue("E_UNKNOWN_NAME", format!("unknown name @{base}"));
                 }
                 vec!["any".to_string()]
@@ -523,6 +552,7 @@ impl Binder<'_> {
         }
     }
 
+    /// Checks a command stage.
     fn command_stage(
         &mut self,
         name: &str,
@@ -580,6 +610,7 @@ impl Binder<'_> {
         output_kinds(spec, form_output.as_deref(), previous)
     }
 
+    /// Selects the form of the command.
     fn select_form<'s>(
         &self,
         spec: &'s StageSpec,
@@ -598,6 +629,7 @@ impl Binder<'_> {
         })
     }
 
+    /// Binds the arguments of the stage to the parameters.
     fn bind_args(
         &mut self,
         spec: &StageSpec,
@@ -643,6 +675,7 @@ impl Binder<'_> {
         self.check_exclusive(spec, &given);
     }
 
+    /// Records an unknown named parameter.
     fn unknown_named(&mut self, spec: &StageSpec, name: &str) {
         let expression_param = spec
             .params
@@ -656,6 +689,7 @@ impl Binder<'_> {
         }
     }
 
+    /// Checks the value of the parameter.
     fn check_value(
         &mut self,
         spec: &StageSpec,
@@ -691,6 +725,7 @@ impl Binder<'_> {
         }
     }
 
+    /// Checks that the required parameters are given.
     fn check_required(&mut self, spec: &StageSpec, given: &[String], required: &[String]) {
         for name in required {
             let satisfied = if let Some(param) = spec.param(name) {
@@ -710,6 +745,7 @@ impl Binder<'_> {
         }
     }
 
+    /// Checks that exclusive parameters are not given together.
     fn check_exclusive(&mut self, spec: &StageSpec, given: &[String]) {
         for (group, members) in spec.exclusive_groups() {
             let used: Vec<&&str> = members
@@ -812,12 +848,14 @@ struct Scope {
 }
 
 impl Scope {
+    /// Declares the parameter named in the line.
     fn declare_parameter(&mut self, line: &str) {
         if let Some((name, _)) = line.split_once(':') {
             self.names.push(name.trim().to_owned());
         }
     }
 
+    /// Opens the construct that the word starts.
     fn open(&mut self, word: &str, line: &str) {
         match word {
             "each" => {
@@ -895,6 +933,7 @@ fn as_references(line: &str, vars: &[String]) -> String {
 }
 
 impl ProgramChecker for CatalogChecker<'_> {
+    /// Checks the program and returns the issues.
     fn check(&self, program: &str) -> Vec<CheckIssue> {
         let flat = flatten_constructs(program);
         let (tokens, problems) = tokenize(&flat);
@@ -933,6 +972,7 @@ mod tests {
     use super::*;
     use crate::catalog::fixtures::catalog;
 
+    /// Returns the codes of the issues of the program for the tests.
     fn codes(program: &str) -> Vec<&'static str> {
         let catalog = catalog();
         CatalogChecker::new(&catalog)
@@ -942,57 +982,68 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: accepts pipeline with named arguments.
     #[test]
     fn accepts_pipeline_with_named_arguments() {
         assert!(codes("find \"/home/user\" glob: \"**/*.go\" depth: 2 |> filter size > 1mb and name ~ /x/ |> count").is_empty());
     }
 
+    /// Covers the case: accepts multiline pipeline with leading pipes.
     #[test]
     fn accepts_multiline_pipeline_with_leading_pipes() {
         assert!(codes("find \"/home/user\"\n|> filter size > 1mb\n|> count\n").is_empty());
     }
 
+    /// Covers the case: accepts let binding and reference.
     #[test]
     fn accepts_let_binding_and_reference() {
         assert!(codes("let a = find \"/home/user\"\n@a |> count").is_empty());
     }
 
+    /// Covers the case: accepts a let of an expression and a compound assignment.
     #[test]
     fn accepts_a_let_of_an_expression_and_a_compound_assignment() {
         assert!(codes("let i = 0\ni += 1\nlet j = @i * 2\nlet k = @j % 3\nj -= @k").is_empty());
         assert!(codes("let s = \"a\"\nlet n = (1 + 2) * 3\nlet m = -1").is_empty());
     }
 
+    /// Covers the case: reports a compound assignment of an unknown name.
     #[test]
     fn reports_a_compound_assignment_of_an_unknown_name() {
         assert_eq!(codes("total += 1"), vec!["E_UNKNOWN_NAME"]);
     }
 
+    /// Covers the case: reports unknown command.
     #[test]
     fn reports_unknown_command() {
         assert_eq!(codes("fnid \"/a\""), vec!["E_UNKNOWN_COMMAND"]);
     }
 
+    /// Covers the case: reports unknown parameter.
     #[test]
     fn reports_unknown_parameter() {
         assert_eq!(codes("find \"/a\" depht: 2"), vec!["E_UNKNOWN_PARAM"]);
     }
 
+    /// Covers the case: reports wrong enumeration value.
     #[test]
     fn reports_wrong_enumeration_value() {
         assert_eq!(codes("find \"/a\" type: dir"), vec!["E_TYPE"]);
     }
 
+    /// Covers the case: reports wrong literal kind.
     #[test]
     fn reports_wrong_literal_kind() {
         assert_eq!(codes("find \"/a\" depth: \"2\""), vec!["E_TYPE"]);
     }
 
+    /// Covers the case: reports missing required parameter of source.
     #[test]
     fn reports_missing_required_parameter_of_source() {
         assert_eq!(codes("find"), vec!["E_MISSING_PARAM"]);
     }
 
+    /// Covers the case: reports too many positional arguments.
     #[test]
     fn reports_too_many_positional_arguments() {
         assert_eq!(
@@ -1001,11 +1052,13 @@ mod tests {
         );
     }
 
+    /// Covers the case: accepts repeated positional arguments.
     #[test]
     fn accepts_repeated_positional_arguments() {
         assert!(codes("remove \"/a\" \"/b\" \"/c\"").is_empty());
     }
 
+    /// Creates a parameter for the tests.
     fn param(name: &str, repeated: bool) -> ParamSpec {
         serde_json::from_value(serde_json::json!({
             "name": name, "type": "path", "position": 1, "repeated": repeated, "summary": "Text."
@@ -1013,6 +1066,7 @@ mod tests {
         .expect("parameter fixture parses")
     }
 
+    /// Covers the case: repeated parameter leaves the last arguments to later positions.
     #[test]
     fn repeated_parameter_leaves_the_last_arguments_to_later_positions() {
         let from = param("from", true);
@@ -1028,32 +1082,38 @@ mod tests {
         assert_eq!(names(4), vec!["from", "from", "from", "to"]);
     }
 
+    /// Covers the case: reports stage command at program start.
     #[test]
     fn reports_stage_command_at_program_start() {
         assert_eq!(codes("filter size > 1mb"), vec!["E_STAGE_INPUT"]);
     }
 
+    /// Covers the case: reports unknown reference.
     #[test]
     fn reports_unknown_reference() {
         assert_eq!(codes("@x |> count"), vec!["E_UNKNOWN_NAME"]);
     }
 
+    /// Covers the case: reports lexical and bracket problems.
     #[test]
     fn reports_lexical_and_bracket_problems() {
         assert_eq!(codes("find \"/a"), vec!["E_LEXICAL"]);
         assert_eq!(codes("find [\"/a\""), vec!["E_SYNTAX"]);
     }
 
+    /// Covers the case: reports empty program.
     #[test]
     fn reports_empty_program() {
         assert_eq!(codes("# only a comment\n"), vec!["E_SYNTAX"]);
     }
 
+    /// Covers the case: remove accepts entries from find.
     #[test]
     fn remove_accepts_entries_from_find() {
         assert!(codes("find \"/a\" |> remove").is_empty());
     }
 
+    /// Covers the case: remove rejects records of other kinds.
     #[test]
     fn remove_rejects_records_of_other_kinds() {
         assert_eq!(
@@ -1062,6 +1122,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: checks the pipelines inside constructs.
     #[test]
     fn checks_the_pipelines_inside_constructs() {
         let program =
@@ -1073,6 +1134,7 @@ mod tests {
         assert!(codes(program).is_empty());
     }
 
+    /// Covers the case: reports an unknown command inside a construct.
     #[test]
     fn reports_an_unknown_command_inside_a_construct() {
         let program = "when exists \"/x\" {\n    frobnicate \"/x\"\n}\n";

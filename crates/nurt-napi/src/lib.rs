@@ -6,7 +6,7 @@
 // Responsibility:   The Node-API layer: the exported napi_* functions and the loader of native add-ons.
 // Dependencies:     nurt_js, nurt_node_bindings, libloading
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The Node-API layer of Danaco Nurt.

@@ -6,7 +6,7 @@
 // Responsibility:   Readers of Linux system files used by `host`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Readers of Linux system files used by `host`.
@@ -52,6 +52,7 @@ pub(crate) fn parse_os_release(text: &str) -> OsRelease {
     release
 }
 
+/// Removes the quotes of the raw text.
 fn unquote(raw: &str) -> String {
     let quote = raw
         .chars()
@@ -155,6 +156,7 @@ pub(crate) fn detect_virtualization(root: &SysRoot) -> Option<String> {
     detect_container(root).or_else(|| detect_machine(root))
 }
 
+/// Detects the container that the system runs in.
 fn detect_container(root: &SysRoot) -> Option<String> {
     if root.path("/.dockerenv").exists() {
         return Some("docker".to_owned());
@@ -183,6 +185,7 @@ fn detect_container(root: &SysRoot) -> Option<String> {
     release.contains("microsoft").then(|| "wsl".to_owned())
 }
 
+/// Detects the machine that the system runs on.
 fn detect_machine(root: &SysRoot) -> Option<String> {
     let read = |name: &str| {
         root.read_to_string(format!("/sys/class/dmi/id/{name}"))

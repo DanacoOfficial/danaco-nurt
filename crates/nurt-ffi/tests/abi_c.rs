@@ -6,7 +6,7 @@
 // Responsibility:   Interface tests in C: a test program is compiled with `clang` against `nurt.h`, linked with the shared library and run.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface tests in C: `tests/abi/c/abi_test.c` (feature `stub`) or

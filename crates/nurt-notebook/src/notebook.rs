@@ -6,7 +6,7 @@
 // Responsibility:   Notebook document: parsing, validation, cell access and lossless output.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Notebook document: parsing, validation, cell access and lossless output.
@@ -60,6 +60,7 @@ impl IdGenerator {
         Self { sequence: Some(0) }
     }
 
+    /// Returns the next identifier for a new cell.
     fn next_id(&mut self) -> String {
         match &mut self.sequence {
             Some(counter) => {
@@ -203,6 +204,7 @@ impl Notebook {
         self.cells_changed() || self.document.root.is_changed()
     }
 
+    /// Reports whether the structure or a cell was changed.
     fn cells_changed(&self) -> bool {
         self.structure_changed || self.cells.iter().any(JsonObject::is_changed)
     }
@@ -218,6 +220,7 @@ impl Notebook {
         (SUPPORTED_MAJOR, self.minor())
     }
 
+    /// Returns the minor version of the format.
     pub(crate) fn minor(&self) -> u64 {
         self.document
             .root
@@ -269,6 +272,7 @@ impl Notebook {
             .map(|cell| cell.data(View::Full, OutputsDetail::Full))
     }
 
+    /// Returns the stored cell at the index.
     pub(crate) fn stored(&self, index: usize) -> Option<StoredCell<'_>> {
         Some(StoredCell {
             index,
@@ -277,6 +281,7 @@ impl Notebook {
         })
     }
 
+    /// Returns the identifier of the cell at the index.
     pub(crate) fn cell_id(&self, index: usize) -> Option<&str> {
         self.cells.get(index)?.get("id").and_then(Value::as_str)
     }
@@ -309,29 +314,35 @@ impl Notebook {
             .unwrap_or(TextForm::Lines)
     }
 
+    /// Returns the object of the cell at the index for change.
     pub(crate) fn cell_mut(&mut self, index: usize) -> Option<&mut JsonObject> {
         self.cells.get_mut(index)
     }
 
+    /// Sets the member of the root object and reports whether it changed.
     pub(crate) fn set_root(&mut self, key: &str, value: Value) -> bool {
         self.document.root.set(key, value)
     }
 
+    /// Reports whether the root object has the member.
     pub(crate) fn root_has(&self, key: &str) -> bool {
         self.document.root.get(key).is_some()
     }
 
+    /// Inserts the cell of the type at the index.
     pub(crate) fn insert_cell(&mut self, index: usize, cell: JsonObject, cell_type: CellType) {
         self.cells.insert(index, cell);
         self.cell_types.insert(index, cell_type);
         self.structure_changed = true;
     }
 
+    /// Removes the cell at the index and returns it with its type.
     pub(crate) fn remove_cell(&mut self, index: usize) -> (JsonObject, CellType) {
         self.structure_changed = true;
         (self.cells.remove(index), self.cell_types.remove(index))
     }
 
+    /// Sets the type of the cell at the index.
     pub(crate) fn set_cell_type(&mut self, index: usize, cell_type: CellType) {
         if let Some(slot) = self.cell_types.get_mut(index) {
             *slot = cell_type;
@@ -442,6 +453,7 @@ impl Notebook {
         }
     }
 
+    /// Checks the index and converts it to the position of a cell.
     pub(crate) fn check_index(&self, index: i64) -> Result<usize, NotebookError> {
         usize::try_from(index)
             .ok()
@@ -463,6 +475,7 @@ impl Notebook {
             })
     }
 
+    /// Returns the position of the cell with the identifier.
     pub(crate) fn index_of_id(&self, id: &str) -> Result<usize, NotebookError> {
         let mut found = (0..self.len()).filter(|i| self.cell_id(*i) == Some(id));
         match (found.next(), found.next()) {
@@ -537,6 +550,7 @@ fn closest(wanted: &str, ids: &[&str]) -> Vec<String> {
 /// Largest number of identifiers suggested for an unknown identifier.
 const MAX_CANDIDATES: usize = 5;
 
+/// Returns the edit distance between the two texts.
 fn edit_distance(a: &str, b: &str) -> usize {
     let b: Vec<char> = b.chars().collect();
     let mut previous: Vec<usize> = (0..=b.len()).collect();
@@ -560,18 +574,21 @@ mod tests {
 
     const MINIMAL: &str = "{\n \"cells\": [\n  {\n   \"cell_type\": \"code\",\n   \"execution_count\": null,\n   \"id\": \"abc12345\",\n   \"metadata\": {},\n   \"outputs\": [],\n   \"source\": []\n  }\n ],\n \"metadata\": {},\n \"nbformat\": 4,\n \"nbformat_minor\": 5\n}\n";
 
+    /// Covers the case: rejects old format versions.
     #[test]
     fn rejects_old_format_versions() {
         let error = Notebook::parse(b"{\"nbformat\": 3, \"worksheets\": []}").unwrap_err();
         assert_eq!(error, NotebookError::Version { nbformat: 3 });
     }
 
+    /// Covers the case: rejects documents without cells.
     #[test]
     fn rejects_documents_without_cells() {
         let error = Notebook::parse(b"{\"nbformat\": 4, \"nbformat_minor\": 5}").unwrap_err();
         assert!(matches!(error, NotebookError::Structure { .. }));
     }
 
+    /// Covers the case: rejects unknown cell types.
     #[test]
     fn rejects_unknown_cell_types() {
         let text = br#"{"cells": [{"cell_type": "heading", "source": ""}], "nbformat": 4}"#;
@@ -579,6 +596,7 @@ mod tests {
         assert!(error.to_string().contains("heading"), "{error}");
     }
 
+    /// Covers the case: rejects sources of wrong type.
     #[test]
     fn rejects_sources_of_wrong_type() {
         let text = br#"{"cells": [{"cell_type": "code", "source": 5}], "nbformat": 4}"#;
@@ -588,6 +606,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: keeps unchanged text.
     #[test]
     fn keeps_unchanged_text() {
         let notebook = Notebook::parse(MINIMAL.as_bytes()).unwrap();
@@ -596,6 +615,7 @@ mod tests {
         assert_eq!(notebook.nbformat(), (4, 5));
     }
 
+    /// Covers the case: sequential ids are reproducible.
     #[test]
     fn sequential_ids_are_reproducible() {
         let mut generator = IdGenerator::sequential();
@@ -603,6 +623,7 @@ mod tests {
         assert_eq!(generator.next_id(), "00000002");
     }
 
+    /// Covers the case: random ids are valid and eight characters long.
     #[test]
     fn random_ids_are_valid_and_eight_characters_long() {
         let id = IdGenerator::random().next_id();
@@ -610,6 +631,7 @@ mod tests {
         assert!(is_valid_id(&id));
     }
 
+    /// Covers the case: validates identifier syntax.
     #[test]
     fn validates_identifier_syntax() {
         assert!(is_valid_id("a-b_C9"));
@@ -618,12 +640,14 @@ mod tests {
         assert!(!is_valid_id(&"a".repeat(MAX_ID_LENGTH + 1)));
     }
 
+    /// Covers the case: suggests close identifiers.
     #[test]
     fn suggests_close_identifiers() {
         assert_eq!(closest("abc12346", &["abc12345", "zzzzzzzz"]), ["abc12345"]);
         assert!(closest("q", &["abc12345"]).is_empty());
     }
 
+    /// Covers the case: reads language from metadata.
     #[test]
     fn reads_language_from_metadata() {
         let text = r#"{"cells": [], "metadata": {"kernelspec": {"language": "R"}}, "nbformat": 4}"#;

@@ -6,7 +6,7 @@
 // Responsibility:   The Argon2Job of the crypto binding: Argon2d, Argon2i and Argon2id for crypto.argon2 and crypto.subtle.
 // Dependencies:     nurt_js, argon2, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Argon2Job`.
@@ -44,6 +44,7 @@ pub(super) struct Argon2Input {
     pub(super) associated_data: Vec<u8>,
 }
 
+/// Builds the error of a failed job.
 fn failed(message: &str) -> nurt_js::Thrown {
     errors::node_error(ErrorKind::Error, "ERR_CRYPTO_OPERATION_FAILED", message)
 }
@@ -82,10 +83,12 @@ pub(super) fn derive(input: &Argon2Input) -> Result<Vec<u8>, &'static str> {
     Ok(out)
 }
 
+/// Converts the value to a 32-bit number.
 fn number(scope: &mut dyn Scope, value: Value) -> u32 {
     num_traits::AsPrimitive::<u32>::as_(scope.as_number(value).unwrap_or(0.0))
 }
 
+/// Returns the bytes of the value.
 fn bytes(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<u8>> {
     let undefined = scope.undefined();
     data_bytes(scope, value, undefined)
@@ -144,10 +147,12 @@ pub(super) fn argon2_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult
 mod tests {
     use super::*;
 
+    /// Returns the hexadecimal text of the bytes for the tests.
     fn hex(bytes: &[u8]) -> String {
         bytes.iter().map(|byte| format!("{byte:02x}")).collect()
     }
 
+    /// Returns the hash of the test vector of RFC 9106 for the algorithm.
     fn rfc_9106(algorithm: Algorithm) -> String {
         let input = Argon2Input {
             algorithm,
@@ -164,16 +169,19 @@ mod tests {
         hex(&derive(&input).unwrap())
     }
 
+    /// Covers the case: argon2d matches rfc 9106.
     #[test]
     fn argon2d_matches_rfc_9106() {
         assert_eq!(rfc_9106(Algorithm::Argon2d), "512b391b6f1162975371d30919734294f868e3be3984f3c1a13a4db9fabe4acb");
     }
 
+    /// Covers the case: argon2i matches rfc 9106.
     #[test]
     fn argon2i_matches_rfc_9106() {
         assert_eq!(rfc_9106(Algorithm::Argon2i), "c814d9d1dc7f37aa13f0d77f2494bda1c8de6b016dd388d29952a4c4672b6ce8");
     }
 
+    /// Covers the case: argon2id matches rfc 9106.
     #[test]
     fn argon2id_matches_rfc_9106() {
         assert_eq!(rfc_9106(Algorithm::Argon2id), "0d640df58d78766c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659");
@@ -197,6 +205,7 @@ mod tests {
         assert_eq!(hex(&derive(&input).unwrap()), "a54031ff76d3650dc949a358c4b621d5abab79c9560f159a73281249e3463973");
     }
 
+    /// Covers the case: tag may be longer than a digest.
     #[test]
     fn tag_may_be_longer_than_a_digest() {
         let input = Argon2Input {

@@ -6,7 +6,7 @@
 // Responsibility:   Fields of the records that flow into a stage.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fields of the records that flow into a stage.
@@ -154,6 +154,7 @@ mod tests {
     use super::*;
     use crate::catalog::tests::sample;
 
+    /// Returns the names of the fields.
     fn names(fields: &[InputField<'_>]) -> Vec<String> {
         fields
             .iter()
@@ -161,6 +162,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: reads the fields of typed record kinds.
     #[test]
     fn reads_the_fields_of_typed_record_kinds() {
         let entry = of_kind("entry");
@@ -173,6 +175,7 @@ mod tests {
         assert!(read_schema("{}").is_empty());
     }
 
+    /// Covers the case: takes the fields of the nearest record output.
     #[test]
     fn takes_the_fields_of_the_nearest_record_output() {
         let commands = sample();
@@ -187,6 +190,7 @@ mod tests {
         assert!(input_fields(&commands, &[]).is_empty());
     }
 
+    /// Covers the case: recognizes types that name fields.
     #[test]
     fn recognizes_types_that_name_fields() {
         for (text, expected) in [

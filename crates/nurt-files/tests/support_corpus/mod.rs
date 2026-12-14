@@ -6,7 +6,7 @@
 // Responsibility:   Deterministic corpus generator for differential, parity and performance tests.
 // Dependencies:     unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic corpus generator for differential, parity and performance tests.
@@ -16,7 +16,10 @@
 //! the root it receives.
 
 // Each test target links a different subset of the generator.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 #![allow(
     clippy::indexing_slicing,
     reason = "tests index data whose shape they build or check; an index out of range fails the test"

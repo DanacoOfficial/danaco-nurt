@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Batch interpreter (cmd). -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-07 -->
+<!-- Version:          0.1.10, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Interpreter wsadowy (cmd) {#cmd}
@@ -568,7 +568,7 @@ Nurt (`nurt-fs`) i kosz (`nurt-trash`), więc zmianę można cofnąć poleceniem
 2. Kosz nigdy nie odmawia operacji z braku miejsca: gdy nie może zachować
    poprzedniej zawartości, operacja jest wykonywana, a kosz oznacza cel jako
    niecofalny (zasada pierwszeństwa miejsca w [trash.md](trash.md)).
-3. Zmienna `NURT_CMD_JOURNAL` o wartości `off` wyłącza kosz dla procesu i dla
+3. Zmienna `NURT_CMD_TRASH` o wartości `off` wyłącza kosz dla procesu i dla
    procesów, które uruchamia jako instancje interpretera; każda inna wartość albo
    brak zmiennej pozostawia kosz włączony.
 4. Program uruchomiony przez interpreter zmienia pliki własnymi środkami; te
@@ -578,7 +578,7 @@ Nurt (`nurt-fs`) i kosz (`nurt-trash`), więc zmianę można cofnąć poleceniem
 
 | Zmienna | Wartości | Domyślnie | Skutek |
 |---|---|---|---|
-| `NURT_CMD_JOURNAL` | `off` albo `on` | `on` | wyłącza lub włącza kosz zmian plików dla procesu |
+| `NURT_CMD_TRASH` | `off` albo `on` | `on` | wyłącza lub włącza kosz zmian plików dla procesu |
 | `NURT_CMD_TRACE` | `1` | nieustawiona | zapisuje każde polecenie na standardowe wyjście błędów przed jego wykonaniem, w postaci `+<głębokość> <tekst>`, gdzie `<głębokość>` to liczba aktywnych ramek (1 dla najbardziej zewnętrznego pliku), a `<tekst>` to polecenie po fazach 1, 3 i 4 |
 | `NURT_PERSONALITY` | `cmd`, `nurt` | nieustawiona | nadpisuje wybór interpretera po nazwie pliku wykonywalnego |
 

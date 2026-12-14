@@ -6,7 +6,7 @@
 // Responsibility:   Values of shell words: `$VAR` in text, parameter expansions `${v#p}` and arithmetic `$(( ))` as expressions.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values of shell words: `$VAR` in text, parameter expansions `${v#p}` and
@@ -114,6 +114,7 @@ impl Session<'_> {
         self.apply_operator(subject, operator, span)
     }
 
+    /// Builds the reference to the variable.
     fn reference(&self, name: &str, word: &Located<Word>) -> Result<Expr, Error> {
         let Bound::Node(expr) = self.variable(name, word)? else {
             return Err(self.unsupported(word.span, "this variable"));
@@ -121,6 +122,7 @@ impl Session<'_> {
         Ok(expr)
     }
 
+    /// Applies the operator of a parameter expansion to the subject.
     fn apply_operator(&self, subject: Expr, operator: &str, span: Span) -> Result<Expr, Error> {
         let operand = |text: &str| text_of(unquote(text));
         let expr = match operator {
@@ -294,6 +296,7 @@ impl Session<'_> {
         Err(self.unknown_variable(name, span, "unknown_variable"))
     }
 
+    /// Parses the body of an arithmetic expansion.
     fn parse_arithmetic(&self, body: &str, span: Span) -> Result<Expr, Error> {
         let mut parser = Arithmetic {
             session: self,
@@ -358,6 +361,7 @@ impl Session<'_> {
         Some(expr)
     }
 
+    /// Builds the error of an unsupported construct.
     pub(crate) fn unsupported(&self, span: Span, reason: &str) -> Error {
         self.error(
             ErrorCode::Uncorrectable,
@@ -523,6 +527,7 @@ fn compound(operator: &str) -> Option<Operation> {
     })
 }
 
+/// Builds a call of the function.
 fn call(function: &str, args: Vec<Expr>) -> Expr {
     Expr::Call {
         function: function.to_owned(),
@@ -532,6 +537,7 @@ fn call(function: &str, args: Vec<Expr>) -> Expr {
     }
 }
 
+/// Builds a text expression of the text.
 fn text_of(text: String) -> Expr {
     Expr::Text {
         v: text,
@@ -539,6 +545,7 @@ fn text_of(text: String) -> Expr {
     }
 }
 
+/// Builds an integer expression, with a negation when needed.
 fn integer(value: i64) -> Expr {
     let literal = Expr::Int {
         v: value.abs(),
@@ -625,6 +632,7 @@ struct Arithmetic<'s, 'a> {
 }
 
 impl Arithmetic<'_, '_> {
+    /// Skips the blank characters.
     fn skip_blanks(&mut self) {
         while self.chars.get(self.at).is_some_and(|c| c.is_whitespace()) {
             self.at += 1;
@@ -658,11 +666,13 @@ impl Arithmetic<'_, '_> {
         true
     }
 
+    /// Builds the error of an unsupported arithmetic construct.
     fn unsupported(&self) -> Error {
         self.session
             .unsupported(self.span, "this arithmetic expression")
     }
 
+    /// Enters a level of nesting and checks the limit.
     fn enter(&mut self) -> Result<(), Error> {
         self.depth += 1;
         if self.depth > MAX_ARITHMETIC_DEPTH {
@@ -671,6 +681,7 @@ impl Arithmetic<'_, '_> {
         Ok(())
     }
 
+    /// Parses a conditional expression.
     fn ternary(&mut self) -> Result<Expr, Error> {
         self.enter()?;
         let condition = self.binary(0)?;
@@ -718,6 +729,7 @@ impl Arithmetic<'_, '_> {
         LEVELS.get(index).copied().unwrap_or(&[])
     }
 
+    /// Parses a binary expression of the level.
     fn binary(&mut self, level: usize) -> Result<Expr, Error> {
         if level >= 9 {
             return self.product();
@@ -735,6 +747,7 @@ impl Arithmetic<'_, '_> {
         }
     }
 
+    /// Parses a product.
     fn product(&mut self) -> Result<Expr, Error> {
         let mut left = self.power()?;
         loop {
@@ -755,6 +768,7 @@ impl Arithmetic<'_, '_> {
         }
     }
 
+    /// Parses a power.
     fn power(&mut self) -> Result<Expr, Error> {
         let base = self.unary()?;
         if self.eat("**") {
@@ -764,6 +778,7 @@ impl Arithmetic<'_, '_> {
         Ok(base)
     }
 
+    /// Parses a unary expression.
     fn unary(&mut self) -> Result<Expr, Error> {
         self.enter()?;
         let result = if self.eat("-") {
@@ -789,6 +804,7 @@ impl Arithmetic<'_, '_> {
         Ok(result)
     }
 
+    /// Parses a primary expression.
     fn primary(&mut self) -> Result<Expr, Error> {
         self.skip_blanks();
         if self.eat("(") {
@@ -866,6 +882,7 @@ enum Operation {
 }
 
 impl Operation {
+    /// Builds the expression of the operator with the operands.
     fn apply(self, left: Expr, right: Expr) -> Expr {
         match self {
             Self::Node(op) => Expr::Bin {

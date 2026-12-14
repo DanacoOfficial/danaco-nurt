@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-exec::effect
-// Responsibility:   The apply step: one journal transaction per operation.
+// Responsibility:   The apply step: one log transaction per operation.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! The apply step: one journal transaction per operation.
+//! The apply step: one log transaction per operation.
 
 use std::time::Duration;
 
@@ -21,8 +21,8 @@ use nurt_contracts::bound::{
 };
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::FileKind;
-use nurt_contracts::journal::{
-    BeginRequest, JournalStore, MutationTx, OpHandle, OpKind, RollbackReason, SessionId,
+use nurt_contracts::log::{
+    BeginRequest, LogStore, MutationTx, OpHandle, OpKind, RollbackReason, SessionId,
     TargetAction, TargetOutcome, TargetPath,
 };
 use nurt_contracts::record::Change;
@@ -30,6 +30,7 @@ use nurt_contracts::report::{
     Correction, FLAG_DIRECTORY, IrreversibleEntry, NotableEntry, tree_counts,
 };
 use nurt_contracts::stage::{BoundArgs, EffectOutcome, EffectPlan, ElevatedRun, ExecCtx, ExecStep};
+use nurt_contracts::value::{RecordKind, Value};
 use serde_json::json;
 
 use crate::flow::at_step;
@@ -38,7 +39,7 @@ use crate::guard::GuardTx;
 use crate::outcome::{ChangeFacts, ResultData};
 
 /// Text that replaces the value of a secret parameter in the program stored
-/// by the journal.
+/// by the log.
 pub(crate) const MASKED: &str = "***";
 
 /// Flag of a change that replaced an existing entry.
@@ -61,7 +62,7 @@ pub(crate) struct AppliedEffect {
     pub(crate) stopped: Option<Error>,
 }
 
-/// What the journal records about the program of an operation.
+/// What the log records about the program of an operation.
 pub(crate) struct ProgramSource<'a> {
     pub(crate) registry: &'a Registry,
     pub(crate) catalog_rev: &'a str,
@@ -101,7 +102,7 @@ impl ProgramSource<'_> {
     }
 
     /// The program of a control construct with the secret arguments of every
-    /// stage inside masked, as the journal records it.
+    /// stage inside masked, as the log records it.
     pub(crate) fn construct_document(&self, statement: &BoundStatement) -> BoundDocument {
         BoundDocument::new(
             self.catalog_rev,
@@ -112,12 +113,14 @@ impl ProgramSource<'_> {
         )
     }
 
+    /// Returns a copy of the statement with the effects masked.
     fn masked_statement(&self, statement: &BoundStatement) -> BoundStatement {
         let mut statement = statement.clone();
         self.mask_statement(&mut statement);
         statement
     }
 
+    /// Masks the effects of the statement in place.
     fn mask_statement(&self, statement: &mut BoundStatement) {
         match statement {
             BoundStatement::Let(binding) => self.mask_pipeline(&mut binding.value),
@@ -180,6 +183,7 @@ impl ProgramSource<'_> {
         }
     }
 
+    /// Masks the effects of every statement of the block.
     fn mask_block(&self, body: &mut [BoundStatement]) {
         for statement in body {
             self.mask_statement(statement);
@@ -206,6 +210,7 @@ impl ProgramSource<'_> {
         }
     }
 
+    /// Masks the effects of the stages of the pipeline.
     fn mask_pipeline(&self, pipeline: &mut BoundPipeline) {
         if let BoundHead::Stage(stage) = &mut pipeline.head {
             *stage = self.masked(stage);
@@ -215,6 +220,7 @@ impl ProgramSource<'_> {
         }
     }
 
+    /// Returns a copy of the stage with the effects masked.
     fn masked(&self, stage: &BoundStage) -> BoundStage {
         let mut stage = stage.clone();
         if let Some(spec) = self.registry.command(&stage.name) {
@@ -271,12 +277,12 @@ pub(crate) fn apply_effect(
     effect: &Effect,
     args: &BoundArgs,
     plan: EffectPlan,
-    journal: &dyn JournalStore,
+    log: &dyn LogStore,
     request: BeginRequest,
     ctx: &ExecCtx,
 ) -> Result<AppliedEffect> {
     crate::space::check(ctx, &plan.changes).map_err(|error| at_step(error, ExecStep::Apply))?;
-    let mut tx = journal.begin(request);
+    let mut tx = log.begin(request);
     let planned_changes = plan.changes.clone();
     let applied = {
         let mut guard = GuardTx::new(tx.as_mut(), ctx, &plan.changes);
@@ -297,10 +303,11 @@ pub(crate) fn apply_effect(
         irreversible,
         detached,
     } = outcome;
-    let records = match ResultData::collect(output.into(), ctx.limits().max_records) {
+    let mut records = match ResultData::collect(output.into(), ctx.limits().max_records) {
         Ok(records) => records,
         Err(error) => return Err(roll_back(tx, error, ctx)),
     };
+    add_target_path(&mut records);
     let handle = tx
         .commit()
         .map_err(|error| at_step(error, ExecStep::Apply))?;
@@ -313,6 +320,28 @@ pub(crate) fn apply_effect(
         detached,
         stopped: None,
     })
+}
+
+/// Gives every `effect` record that holds exactly one change the field `path`
+/// of that change, so that a later stage can select the target of the effect;
+/// a record that already has a `path` and a record of several changes stay as
+/// they are.
+fn add_target_path(records: &mut ResultData) {
+    for record in &mut records.records {
+        if record.kind != RecordKind::Effect || record.get("path").is_some() {
+            continue;
+        }
+        let path = match record.get("changes") {
+            Some(Value::List(changes)) => match changes.as_slice() {
+                [Value::Record(change)] => change.get("path").cloned(),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some(path) = path {
+            record.set("path", path);
+        }
+    }
 }
 
 /// Applies an effect in the transaction of a control construct. The
@@ -336,8 +365,9 @@ pub(crate) fn apply_effect_in(
     } = effect
         .apply(args, plan, &mut guard, ctx)
         .map_err(|error| at_step(error, ExecStep::Apply))?;
-    let records = ResultData::collect(output.into(), ctx.limits().max_records)
+    let mut records = ResultData::collect(output.into(), ctx.limits().max_records)
         .map_err(|error| at_step(error, ExecStep::Apply))?;
+    add_target_path(&mut records);
     Ok(AppliedEffect {
         records,
         handle: None,
@@ -351,7 +381,7 @@ pub(crate) fn apply_effect_in(
 
 /// Commits the transaction of an effect whose error says that the effect is
 /// applied (`effect_applied`), such as a merge or a rebase that stopped on
-/// conflicts: the stopped state is the result of the command, so the journal
+/// conflicts: the stopped state is the result of the command, so the log
 /// keeps it and `undo` can still revert the whole operation. The committed
 /// effect is returned with the error in `stopped`; the changes are the ones
 /// planned. When the commit fails, its error replaces the error of the
@@ -378,6 +408,7 @@ fn keep_applied(
     }
 }
 
+/// Rolls the transaction back and returns the error enriched with the rollback result.
 fn roll_back(tx: Box<dyn MutationTx + '_>, error: Error, ctx: &ExecCtx) -> Error {
     let reason = if ctx.cancel().is_cancelled() {
         RollbackReason::Cancelled
@@ -417,7 +448,7 @@ pub(crate) fn target_text(path: &TargetPath) -> String {
     }
 }
 
-/// Changes of an effect with the facts the journal reported for their
+/// Changes of an effect with the facts the log reported for their
 /// targets.
 ///
 /// The targets are indexed by their text once, so that the cost grows with the
@@ -440,7 +471,7 @@ pub(crate) fn change_facts(changes: Vec<Change>, handle: Option<&OpHandle>) -> V
                 .as_ref()
                 .is_some_and(|flags| flags.iter().any(|flag| flag == OVERWROTE_EXISTING));
             let target = by_text.get(change.path.as_str()).copied();
-            let journaled = target.and_then(|target| {
+            let logged = target.and_then(|target| {
                 if target.before.exists {
                     target.before.kind
                 } else {
@@ -451,7 +482,7 @@ pub(crate) fn change_facts(changes: Vec<Change>, handle: Option<&OpHandle>) -> V
                 .flags
                 .as_ref()
                 .is_some_and(|flags| flags.iter().any(|flag| flag == FLAG_DIRECTORY));
-            let entry = journaled.or_else(|| noted_directory.then_some(FileKind::Directory));
+            let entry = logged.or_else(|| noted_directory.then_some(FileKind::Directory));
             let inside = change.flags.as_deref().and_then(tree_counts);
             let replaced = target.is_some_and(|target| {
                 target.before.exists && matches!(target.action, TargetAction::Replace)
@@ -470,12 +501,13 @@ pub(crate) fn change_facts(changes: Vec<Change>, handle: Option<&OpHandle>) -> V
 mod tests {
     use nurt_contracts::bound::{BoundArg, Phase};
     use nurt_contracts::fs::{AbsPath, FileKind};
-    use nurt_contracts::journal::{BeforeState, PreserveMode, TargetIndex, TargetOutcome};
+    use nurt_contracts::log::{BeforeState, PreserveMode, TargetIndex, TargetOutcome};
     use nurt_contracts::kinds::EffectKind;
     use nurt_contracts::record::ChangeAction;
 
     use super::*;
 
+    /// Creates the outcome of a target for the tests.
     fn outcome(path: &str, action: TargetAction, kind: FileKind) -> TargetOutcome {
         TargetOutcome {
             index: TargetIndex(0),
@@ -494,6 +526,7 @@ mod tests {
         }
     }
 
+    /// Creates the handle of an operation from the targets for the tests.
     fn handle(targets: Vec<TargetOutcome>) -> OpHandle {
         OpHandle {
             op: None,
@@ -506,8 +539,9 @@ mod tests {
         }
     }
 
+    /// Checks that facts come from the log targets.
     #[test]
-    fn facts_come_from_the_journal_targets() {
+    fn facts_come_from_the_log_targets() {
         let handle = handle(vec![
             outcome("/a", TargetAction::Replace, FileKind::Directory),
             outcome("/b", TargetAction::Modify, FileKind::File),
@@ -530,8 +564,32 @@ mod tests {
         assert!(facts[2].replaced_existing);
     }
 
+    /// Checks that an effect of one change gets the path of that change and an effect of two changes gets none.
     #[test]
-    fn notes_give_the_kind_and_the_content_of_a_directory_without_a_journal_target() {
+    fn an_effect_of_one_change_carries_the_path_of_its_target() {
+        let effect = |paths: &[&str]| {
+            let changes = paths
+                .iter()
+                .map(|path| {
+                    let change = Change::new(nurt_testkit::paths::abs(path), ChangeAction::Modify);
+                    Value::Record(nurt_contracts::value::Record::from(change))
+                })
+                .collect();
+            nurt_contracts::value::Record::new(RecordKind::Effect)
+                .with("changes", Value::List(changes))
+        };
+        let mut data = ResultData::from_records(vec![effect(&["/a"]), effect(&["/a", "/b"])]);
+        add_target_path(&mut data);
+        assert_eq!(
+            data.records[0].get("path").and_then(Value::as_str),
+            Some("/a")
+        );
+        assert!(data.records[1].get("path").is_none());
+    }
+
+    /// Checks that notes give the kind and the content of a directory without a trash target.
+    #[test]
+    fn notes_give_the_kind_and_the_content_of_a_directory_without_a_trash_target() {
         let mut tree = Change::new(nurt_testkit::paths::abs("/tree"), ChangeAction::Delete);
         tree.flags = Some(
             ["recursive".to_owned()]
@@ -550,6 +608,7 @@ mod tests {
         assert_eq!(facts[0].entry, Some(FileKind::File));
     }
 
+    /// Covers the case: masks secret parameters in the stored program.
     #[test]
     fn masks_secret_parameters_in_the_stored_program() {
         let mut registry = Registry::load_embedded().unwrap();
@@ -596,6 +655,7 @@ mod tests {
         assert_eq!(document.catalog_rev, "cat");
     }
 
+    /// Covers the case: masks secret parameters of a pipeline inside an argument.
     #[test]
     fn masks_secret_parameters_of_a_pipeline_inside_an_argument() {
         let mut registry = Registry::load_embedded().unwrap();
@@ -656,6 +716,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rollback error lists targets.
     #[test]
     fn rollback_error_lists_targets() {
         let error = rollback_failed(&[TargetPath::Fs(AbsPath::for_test("/x"))]);

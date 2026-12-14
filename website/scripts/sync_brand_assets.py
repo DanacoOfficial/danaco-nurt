@@ -7,7 +7,7 @@
 # Responsibility:   Copies the brand files that the site publishes from the production pack of the identity into the public directory.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Copy the brand files that the site publishes from the production pack.
 
@@ -46,6 +46,7 @@ def digest(path: Path) -> str:
 
 
 def write_webp(source: Path, assets: Path, folder: str) -> None:
+    """Writes the WebP copy of the source image."""
     target = assets / folder / f"{source.stem}.webp"
     target.parent.mkdir(parents=True, exist_ok=True)
     image = Image.open(source).convert("RGB")
@@ -55,12 +56,14 @@ def write_webp(source: Path, assets: Path, folder: str) -> None:
 
 
 def copy(source: Path, target: Path, manifest: dict) -> None:
+    """Copies the source to the target and records it in the manifest."""
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, target)
     manifest[str(target)] = {"bytes": target.stat().st_size, "sha256": digest(target)}
 
 
 def main(argv: list[str]) -> int:
+    """Synchronizes the brand assets from the files of the command line."""
     if len(argv) != 4:
         print(__doc__)
         return 2

@@ -6,7 +6,7 @@
 # Responsibility:   Script agent.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-11-27
+# Version:          0.1.10, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Semantic Kernel agent with the nurt tool through the Model Context Protocol.
@@ -51,6 +51,7 @@ async def run_agent(agent, task):
 
 
 async def main():
+    """Runs the agent with the plugin of the console."""
     from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
 
     async with nurt_plugin() as plugin:

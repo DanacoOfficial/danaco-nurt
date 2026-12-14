@@ -221,7 +221,7 @@ reason = "Python syntax check; compared with the reference interpreter in a diff
 name = "deleted entries lie only in the session directory"
 source = "delete/tests/delete.test.ts"
 owner = "host"
-reason = "Session directory of the caller; the engine keeps its own journal."
+reason = "Session directory of the caller; the engine keeps its own log."
 
 [[host_only]]
 name = "protected and disallowed paths are rejected"

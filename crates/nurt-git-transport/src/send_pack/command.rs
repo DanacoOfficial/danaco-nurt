@@ -6,7 +6,7 @@
 // Responsibility:   Update commands and capability selection of a push request.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Update commands and capability selection of a push request.
@@ -61,6 +61,7 @@ pub struct SendOptions {
 }
 
 impl Default for SendOptions {
+    /// Returns the default push options.
     fn default() -> Self {
         Self {
             atomic: false,
@@ -103,6 +104,7 @@ pub struct Negotiated {
 /// assert!(negotiated.report_status && negotiated.side_band);
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `negotiate`.
 pub fn negotiate(
     advertisement: &Advertisement,
     commands: &[RefCommand],
@@ -149,6 +151,7 @@ pub fn negotiate(
     Ok(negotiated)
 }
 
+/// Checks that the capability is advertised when it is wanted.
 fn require(
     wanted: bool,
     advertisement: &Advertisement,
@@ -208,6 +211,7 @@ mod tests {
     use super::*;
     use nurt_contracts::error::ErrorCode;
 
+    /// Builds the advertisement with the capability words for the tests.
     fn advertisement(words: &[&str]) -> Advertisement {
         Advertisement::new(
             Vec::new(),
@@ -221,6 +225,7 @@ mod tests {
         )
     }
 
+    /// Builds the command of the reference update for the tests.
     fn command(old: ObjectId, new: ObjectId) -> RefCommand {
         RefCommand {
             old,
@@ -229,10 +234,12 @@ mod tests {
         }
     }
 
+    /// Builds an object identifier from the byte for the tests.
     fn id(byte: u8) -> ObjectId {
         ObjectId::from_bytes_or_panic(&[byte; 20])
     }
 
+    /// Covers the case: prefers report status v2 and adds agent and format.
     #[test]
     fn prefers_report_status_v2_and_adds_agent_and_format() {
         let remote = advertisement(&[
@@ -263,6 +270,7 @@ mod tests {
         assert!(negotiated.report_status_v2);
     }
 
+    /// Covers the case: requires capabilities for options.
     #[test]
     fn requires_capabilities_for_options() {
         let remote = advertisement(&["report-status"]);
@@ -283,6 +291,7 @@ mod tests {
         assert!(negotiate(&remote, &[], &options).is_err());
     }
 
+    /// Covers the case: writes capabilities on the first command only.
     #[test]
     fn writes_capabilities_on_the_first_command_only() {
         let remote = advertisement(&["report-status", "push-options"]);

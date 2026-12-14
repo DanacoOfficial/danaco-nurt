@@ -6,7 +6,7 @@
 // Responsibility:   System calls of the macOS back end.
 // Dependencies:     backend, nurt_contracts, rustix
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! System calls of the macOS back end.
@@ -148,10 +148,12 @@ pub(crate) fn restore_meta_file(
     metadata::apply_extended(file, meta, report)
 }
 
+/// Builds the error for the error number in the context.
 fn sys_error(errno: Errno, context: ErrnoContext, op: &str, path: &Path) -> FsError {
     errno_error(errno.raw_os_error(), context, op, Some(path))
 }
 
+/// Builds the error for the input and output error in the context.
 fn io_error(error: &io::Error, context: ErrnoContext, op: &str, path: &Path) -> FsError {
     match error.raw_os_error() {
         Some(code) => errno_error(code, context, op, Some(path)),
@@ -162,6 +164,7 @@ fn io_error(error: &io::Error, context: ErrnoContext, op: &str, path: &Path) -> 
     }
 }
 
+/// Converts the path into a C string.
 fn c_path(path: &Path, op: &str) -> FsResult<CString> {
     CString::new(path.as_os_str().as_bytes())
         .map_err(|_| FsError::new(FsErrorKind::InvalidPath, op, Some(path)))

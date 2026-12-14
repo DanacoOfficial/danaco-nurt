@@ -6,7 +6,7 @@
 // Responsibility:   Content loader of the documentation: reads the Markdown files of the repository directories named in the docs configuration and stores them as entries of the docs collection.
 // Dependencies:     astro (loader interface), website.config.docs, website.src.lib.docs.frontmatter, website.src.lib.docs.links, website.src.lib.docs.urls, website.src.lib.docs.angleBrackets, website.src.lib.docs.tableCode
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { readdir, readFile } from 'node:fs/promises';
@@ -29,6 +29,7 @@ interface Discovered {
   readonly text: string;
 }
 
+// Returns the identifier of the entry of the source.
 function entryId(source: DocsSource, stem: string): string {
   if (source.sectionIndex === stem) {
     return `${source.section}/index`;
@@ -39,6 +40,7 @@ function entryId(source: DocsSource, stem: string): string {
   return `${source.section}/${stem}`;
 }
 
+// Discovers the files of the documentation in the root.
 async function discover(root: string): Promise<Discovered[]> {
   const found: Discovered[] = [];
   for (const source of docsSources) {
@@ -67,9 +69,11 @@ async function discover(root: string): Promise<Discovered[]> {
   return found;
 }
 
+// Returns the loader of the documentation collection.
 export function docsLoader(): Loader {
   return {
     name: 'nurt-docs-loader',
+    // Loads the documentation entries into the store.
     async load({ config, store, parseData, renderMarkdown, generateDigest, logger }) {
       const root = fileURLToPath(config.root);
       const files = await discover(root);
@@ -145,6 +149,7 @@ function explicitHeadings(markdown: string): string {
 export function docsTranslationsLoader(): Loader {
   return {
     name: 'nurt-docs-translations-loader',
+    // Loads the specification entries into the store.
     async load({ config, store, parseData, renderMarkdown, generateDigest, logger }) {
       const root = fileURLToPath(config.root);
       const files = await discover(root);

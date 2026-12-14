@@ -10,7 +10,7 @@ summary: Odczytuje i zmienia repozytoria Git w ramach procesu, bez programu zewn
 <!-- Responsibility:   Documents git.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grupa git
@@ -38,9 +38,18 @@ repozytorium zatrzymuje się poniżej każdego katalogu wymienionego w
 
 Repozytorium należące do innego konta jest otwierane tylko wtedy, gdy
 `safe.directory` je wymienia, tak jak w `git`; błąd podpowiada wpis do
-dodania. Repozytorium, które używa `extensions.refStorage=reftable` lub
-rozszerzenia, które nie jest zaimplementowane, kończy się błędem
-`E_GIT_UNSUPPORTED`, zanim cokolwiek zostanie odczytane. `core.fsmonitor` nie
+dodania. Repozytorium, które używa rozszerzenia, które nie jest
+zaimplementowane, albo magazynu referencji innego niż `files` i `reftable`,
+kończy się błędem `E_GIT_UNSUPPORTED`, zanim cokolwiek zostanie odczytane.
+Repozytorium z `extensions.refStorage=reftable` jest czytane i zapisywane jak
+repozytorium z plikami: referencje i dzienniki są w tabelach katalogu
+`reftable/` (format Git, nazwy po 20 bajtów), zmiana referencji jest zapisywana
+jako nowa tabela, a tabele podobnej wielkości są scalane. Połączone drzewo
+robocze takiego repozytorium nie jest obsługiwane. Podczas działania polecenia
+repozytorium jest obsługiwane przez katalog tymczasowy `nurt-reftable-*` w
+katalogu repozytorium, który dowiązuje pozostałe wpisy katalogu repozytorium
+(w systemie Windows dowiązaniami symbolicznymi, do których tworzenia potrzebne
+jest uprawnienie); katalog jest usuwany po zakończeniu polecenia. `core.fsmonitor` nie
 jest używane: pliki są sprawdzane bezpośrednio, a raport odnotowuje
 `fsmonitor_ignored`.
 

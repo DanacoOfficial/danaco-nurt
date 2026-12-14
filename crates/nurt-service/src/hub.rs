@@ -6,7 +6,7 @@
 // Responsibility:   Connections of the control channel and delivery of module events.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connections of the control channel and delivery of module events.
@@ -52,6 +52,7 @@ pub(crate) struct Hub {
 }
 
 impl fmt::Debug for Hub {
+    /// Writes the debug form of the hub.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Hub")
             .field("connections", &self.lock().len())
@@ -60,6 +61,7 @@ impl fmt::Debug for Hub {
 }
 
 impl Hub {
+    /// Locks the table of connected peers.
     fn lock(&self) -> MutexGuard<'_, HashMap<String, Peer>> {
         self.peers.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -127,6 +129,7 @@ impl Hub {
         }
     }
 
+    /// Returns the senders of the peers that the event targets.
     fn targets(&self, target: &EventTarget) -> Vec<(String, SyncSender<Vec<u8>>)> {
         self.lock()
             .iter()
@@ -140,6 +143,7 @@ impl Hub {
 }
 
 impl ModuleEvents for Hub {
+    /// Sends the event to the peers it targets.
     fn publish(&self, event: ModuleEvent) {
         let line = protocol::event_line(&event.event, &event.data);
         for (client, queue) in self.targets(&event.target) {
@@ -176,11 +180,13 @@ mod tests {
     struct Gated(Receiver<()>);
 
     impl Write for Gated {
+        /// Discards the bytes, waiting for a signal first.
         fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
             self.0.recv().ok();
             Ok(buffer.len())
         }
 
+        /// Reports success because there is nothing to flush.
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
@@ -190,6 +196,7 @@ mod tests {
     struct Collect(Arc<Mutex<Vec<u8>>>);
 
     impl Write for Collect {
+        /// Appends the bytes to the shared buffer.
         fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
             self.0
                 .lock()
@@ -198,11 +205,13 @@ mod tests {
             Ok(buffer.len())
         }
 
+        /// Reports success because there is nothing to flush.
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
     }
 
+    /// Creates an event with the name for the tests.
     fn event(name: &str) -> ModuleEvent {
         ModuleEvent {
             event: name.to_owned(),
@@ -211,6 +220,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a reader that does not read is closed and never blocks the publisher.
     #[test]
     fn a_reader_that_does_not_read_is_closed_and_never_blocks_the_publisher() {
         let hub = Hub::default();
@@ -231,6 +241,7 @@ mod tests {
         drop(release);
     }
 
+    /// Covers the case: events reach a reader in order.
     #[test]
     fn events_reach_a_reader_in_order() {
         let hub = Hub::default();

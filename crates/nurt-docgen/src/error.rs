@@ -6,7 +6,7 @@
 // Responsibility:   Error type of the documentation generator.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Error type of the documentation generator.
@@ -59,6 +59,7 @@ impl DocgenError {
 }
 
 impl fmt::Display for DocgenError {
+    /// Writes the message of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
@@ -69,6 +70,7 @@ impl fmt::Display for DocgenError {
 }
 
 impl std::error::Error for DocgenError {
+    /// Returns the underlying error, if any.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io { source, .. } => Some(source),
@@ -124,6 +126,7 @@ pub fn list_files(dir: &Path, extension: &str) -> Result<Vec<PathBuf>> {
 mod tests {
     use super::*;
 
+    /// Covers the case: lists files with the extension sorted by name.
     #[test]
     fn lists_files_with_the_extension_sorted_by_name() {
         let dir = tempfile::tempdir().expect("temporary directory");
@@ -140,6 +143,7 @@ mod tests {
         assert_eq!(names, ["a.md", "b.md", "\u{17c}.md"]);
     }
 
+    /// Covers the case: write text creates parent directories and keeps multi byte text.
     #[test]
     fn write_text_creates_parent_directories_and_keeps_multi_byte_text() {
         let dir = tempfile::tempdir().expect("temporary directory");
@@ -151,6 +155,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: missing files and directories are reported with their path.
     #[test]
     fn missing_files_and_directories_are_reported_with_their_path() {
         let dir = tempfile::tempdir().expect("temporary directory");
@@ -166,6 +171,7 @@ mod tests {
         assert!(list_files(&missing, "md").is_err());
     }
 
+    /// Covers the case: describes invalid inputs and failed checks.
     #[test]
     fn describes_invalid_inputs_and_failed_checks() {
         let invalid = DocgenError::invalid("table", "bad");

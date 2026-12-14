@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-node-bindings/src/bindings/fs/plan.rs
-// Responsibility:   Execution of file system changes through nurt-fs, with or without the Nurt journal.
+// Responsibility:   Execution of file system changes through nurt-fs, with or without the Nurt log.
 // Dependencies:     std, nurt_contracts, nurt_fs, crate::bindings::fs::{errmap, fdio}
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of the changes that `fs` makes.
@@ -14,23 +14,23 @@
 //! Every function of the binding that changes a file (`writeFile`, `mkdir`,
 //! `rename`, `unlink`, `copyFile`, `symlink`, `chmod`, `truncate`, `cp` and
 //! the others) describes the change as a list of [`Step`] values and hands it
-//! to [`execute`]. The list is the unit of one journal entry.
+//! to [`execute`]. The list is the unit of one log entry.
 //!
-//! * With `NURT_NODE_UNDO=on` and a journal store installed with
-//!   [`install_journal_store`], the steps become one transaction of the
-//!   journal: the previous state of every target is kept, the changes are
+//! * With `NURT_NODE_UNDO=on` and a log store installed with
+//!   [`install_log_store`], the steps become one transaction of the
+//!   log: the previous state of every target is kept, the changes are
 //!   applied by `nurt-fs` and the entry is committed, so `nurt undo` can
 //!   revert the call.
 //! * Otherwise (the default) the steps run directly on `nurt-fs`, without a
-//!   journal.
+//!   log.
 //!
-//! A journal never refuses an operation. When the journal is requested but
-//! no store was installed, or the journal reports a failure of its own before
+//! A log never refuses an operation. When the log is requested but
+//! no store was installed, or the log reports a failure of its own before
 //! the first change, the steps run directly.
 //!
 //! A change through an open descriptor (`fs.open` for writing followed by
 //! `fs.write` and `fs.close`) cannot be described before it happens. The
-//! journal keeps such a file as a target written outside the file system
+//! log keeps such a file as a target written outside the file system
 //! layer: [`begin_open_write`] preserves the previous content when the file
 //! is opened and [`finish_open_write`] records the result when the
 //! descriptor is closed. The host calls [`finish_all_open_writes`] before the
@@ -54,55 +54,55 @@ use nurt_contracts::fs::{
     AbsPath, FileKind, FileMeta, Follow, FsError, FsErrorKind, FsWrite, LinkKind, MetaChange,
     RenameMode, ScopePurpose, TxScope,
 };
-use nurt_contracts::journal::{
-    BeginRequest, CloneMode, Expect, ExternalChange, ExternalChangeKind, FileOp, JournalStore,
+use nurt_contracts::log::{
+    BeginRequest, CloneMode, Expect, ExternalChange, ExternalChangeKind, FileOp, LogStore,
     MutationTx, OpId, OpKind, RollbackReason, TargetAction, TargetIndex, TargetPath, TargetSpec,
     apply_ops,
 };
 use nurt_contracts::kinds::EffectKind;
 
-use super::errmap::{contract_errno, fs_errno, is_journal_failure, named};
+use super::errmap::{contract_errno, fs_errno, is_log_failure, named};
 use super::fdio::{self, flags};
 use crate::uv;
 
-/// Name of the variable that turns the journal on for the file system
-/// binding: `on` (or `1`, `true`, `yes`) records every change in the journal.
-pub const JOURNAL_VARIABLE: &str = "NURT_NODE_UNDO";
+/// Name of the variable that turns the log on for the file system
+/// binding: `on` (or `1`, `true`, `yes`) records every change in the log.
+pub const LOG_VARIABLE: &str = "NURT_NODE_UNDO";
 
-/// Command name under which the entries of the binding appear in the journal.
-pub const JOURNAL_COMMAND: &str = "node";
+/// Command name under which the entries of the binding appear in the log.
+pub const LOG_COMMAND: &str = "node";
 
-/// State of the journal as the binding sees it.
+/// State of the log as the binding sees it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum JournalState {
-    /// The journal is not requested: changes run directly on `nurt-fs`.
+pub enum LogState {
+    /// The log is not requested: changes run directly on `nurt-fs`.
     Off,
-    /// The journal is requested and a store is installed: changes are
+    /// The log is requested and a store is installed: changes are
     /// recorded.
     Active,
-    /// The journal is requested but the host installed no store: changes run
-    /// directly, as the invariant that a missing journal never refuses an
+    /// The log is requested but the host installed no store: changes run
+    /// directly, as the invariant that a missing log never refuses an
     /// operation demands.
     Unavailable,
 }
 
-static STORE: OnceLock<&'static dyn JournalStore> = OnceLock::new();
+static STORE: OnceLock<&'static dyn LogStore> = OnceLock::new();
 static OVERRIDE: AtomicU8 = AtomicU8::new(0);
 
-/// Installs the journal store of the process. Returns `false` when a store was
+/// Installs the log store of the process. Returns `false` when a store was
 /// installed before; the first store stays.
 ///
 /// The store lives as long as the process: the binding keeps transactions of
 /// files that stay open, and they borrow the store.
-pub fn install_journal_store(store: Arc<dyn JournalStore>) -> bool {
-    let leaked: &'static Arc<dyn JournalStore> = Box::leak(Box::new(store));
-    let reference: &'static dyn JournalStore = &**leaked;
+pub fn install_log_store(store: Arc<dyn LogStore>) -> bool {
+    let leaked: &'static Arc<dyn LogStore> = Box::leak(Box::new(store));
+    let reference: &'static dyn LogStore = &**leaked;
     STORE.set(reference).is_ok()
 }
 
 /// Overrides the value of `NURT_NODE_UNDO`: `Some(true)` requests the
-/// journal, `Some(false)` turns it off, `None` returns to the variable.
-pub fn override_journal_request(request: Option<bool>) {
+/// log, `Some(false)` turns it off, `None` returns to the variable.
+pub fn override_log_request(request: Option<bool>) {
     let value = match request {
         None => 0,
         Some(false) => 1,
@@ -111,41 +111,44 @@ pub fn override_journal_request(request: Option<bool>) {
     OVERRIDE.store(value, Ordering::SeqCst);
 }
 
-/// `true` for the values of `NURT_NODE_UNDO` that request the journal.
-pub fn parse_journal_request(value: &str) -> bool {
+/// `true` for the values of `NURT_NODE_UNDO` that request the log.
+pub fn parse_log_request(value: &str) -> bool {
     matches!(
         value.trim().to_ascii_lowercase().as_str(),
         "on" | "1" | "true" | "yes"
     )
 }
 
-fn journal_requested() -> bool {
+/// Tells whether the log is requested, by the override when one is set and otherwise by the environment variable.
+fn log_requested() -> bool {
     match OVERRIDE.load(Ordering::SeqCst) {
         1 => false,
         2 => true,
-        _ => std::env::var(JOURNAL_VARIABLE).is_ok_and(|value| parse_journal_request(&value)),
+        _ => std::env::var(LOG_VARIABLE).is_ok_and(|value| parse_log_request(&value)),
     }
 }
 
-/// State of the journal for the next change.
-pub fn log_state() -> JournalState {
-    if !journal_requested() {
-        JournalState::Off
+/// State of the log for the next change.
+pub fn log_state() -> LogState {
+    if !log_requested() {
+        LogState::Off
     } else if STORE.get().is_some() {
-        JournalState::Active
+        LogState::Active
     } else {
-        JournalState::Unavailable
+        LogState::Unavailable
     }
 }
 
-fn active_store() -> Option<&'static dyn JournalStore> {
-    if journal_requested() {
+/// Returns the log store when the log is requested and one is installed, and none otherwise.
+fn active_store() -> Option<&'static dyn LogStore> {
+    if log_requested() {
         STORE.get().copied()
     } else {
         None
     }
 }
 
+/// Locks the mutex, ignoring poisoning.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -273,11 +276,13 @@ pub fn absolute_path(path: &Path) -> Result<PathBuf, i32> {
     }
 }
 
+/// Converts the path to an absolute path.
 fn abs(path: &Path) -> Result<AbsPath, i32> {
     let absolute = absolute_path(path)?;
     AbsPath::new(absolute).map_err(|_| named("EINVAL"))
 }
 
+/// Probes the path.
 fn probe(fs: &dyn FsWrite, path: &AbsPath, follow: Follow) -> Result<Option<FileMeta>, i32> {
     match fs.metadata(path, follow) {
         Ok(meta) => Ok(Some(meta)),
@@ -301,26 +306,32 @@ fn write_target(fs: &dyn FsWrite, path: &AbsPath) -> Result<AbsPath, i32> {
     }
 }
 
+/// Returns the mode after the mask of the process.
 fn effective_mode(mode: u32) -> u32 {
     (mode & 0o7777) & !fdio::process_umask()
 }
 
+/// Returns the transaction scope for the direct changes that need no transaction, with operation 0 and the operation purpose.
 #[allow(
     clippy::disallowed_methods,
     reason = "without a trash the binding changes files directly through nurt-fs, which needs a scope that no transaction supplies"
 )]
+/// Builds the scope of a direct operation.
 fn direct_scope() -> TxScope {
-    TxScope::new_for_journal(OpId(0), ScopePurpose::Operation)
+    TxScope::new_for_log(OpId(0), ScopePurpose::Operation)
 }
 
+/// Returns the error number of the error.
 fn io_errno(error: &std::io::Error) -> i32 {
     uv::from_io_error(error)
 }
 
+/// Returns the error number of the failure of the file system.
 fn fs_fail(error: FsError) -> i32 {
     fs_errno(&error)
 }
 
+/// Returns the clone mode of the flags.
 fn clone_mode(mode: i32) -> CloneMode {
     if mode & 4 != 0 {
         CloneMode::Always
@@ -339,13 +350,13 @@ pub fn execute(action: &str, steps: Vec<Step>) -> Result<(), i32> {
     }
     let created = files_to_create(&steps);
     if let Some(store) = active_store() {
-        match run_journaled(store, action, &steps) {
+        match run_logged(store, action, &steps) {
             Ok(()) => {
                 apply_created_modes(&created);
                 return Ok(());
             }
             Err(Outcome::Target(errno)) => return Err(errno),
-            Err(Outcome::JournalUnavailable) => {}
+            Err(Outcome::LogUnavailable) => {}
         }
     }
     run_direct(&steps)?;
@@ -355,11 +366,12 @@ pub fn execute(action: &str, steps: Vec<Step>) -> Result<(), i32> {
 
 enum Outcome {
     Target(i32),
-    JournalUnavailable,
+    LogUnavailable,
 }
 
+/// Builds the bound program that stands for the action `action` in the history of the log.
 fn bound_program(action: &str) -> BoundDocument {
-    let words = [JOURNAL_COMMAND.to_owned(), format!("fs.{action}")];
+    let words = [LOG_COMMAND.to_owned(), format!("fs.{action}")];
     let command = BoundExpr::List {
         items: words
             .iter()
@@ -367,7 +379,7 @@ fn bound_program(action: &str) -> BoundDocument {
             .collect(),
     };
     let stage = BoundStage {
-        name: JOURNAL_COMMAND.to_owned(),
+        name: LOG_COMMAND.to_owned(),
         effect: EffectKind::Local,
         phase: Phase::Run,
         waits: true,
@@ -388,9 +400,10 @@ fn bound_program(action: &str) -> BoundDocument {
     )
 }
 
+/// Builds the request that opens the transaction of the action `action`, marking it as bulk when `bulk` is set.
 fn begin_request(action: &str, bulk: bool) -> BeginRequest {
     BeginRequest {
-        kind: OpKind::with_action(JOURNAL_COMMAND, action),
+        kind: OpKind::with_action(LOG_COMMAND, action),
         session: None,
         program: bound_program(action),
         corrections: Vec::new(),
@@ -400,8 +413,13 @@ fn begin_request(action: &str, bulk: bool) -> BeginRequest {
     }
 }
 
-fn run_journaled(
-    store: &'static dyn JournalStore,
+/// Runs the steps as one transaction of `store` and returns nothing on success.
+///
+/// # Errors
+///
+/// Returns the libuv code of the first failing step as the target error, or `LogUnavailable` when the log cannot take the change.
+fn run_logged(
+    store: &'static dyn LogStore,
     action: &str,
     steps: &[Step],
 ) -> Result<(), Outcome> {
@@ -419,11 +437,12 @@ fn run_journaled(
             Ok(_) => Ok(()),
             Err(error) => Err(Outcome::Target(contract_errno(&error))),
         },
-        Err(error) if is_journal_failure(&error) => Err(Outcome::JournalUnavailable),
+        Err(error) if is_log_failure(&error) => Err(Outcome::LogUnavailable),
         Err(error) => Err(Outcome::Target(contract_errno(&error))),
     }
 }
 
+/// Returns the operations of the step.
 fn step_ops(fs: &dyn FsWrite, step: &Step) -> Result<Vec<FileOp>, i32> {
     let op = match step {
         Step::WriteFile {
@@ -520,10 +539,12 @@ fn step_ops(fs: &dyn FsWrite, step: &Step) -> Result<Vec<FileOp>, i32> {
     Ok(vec![op])
 }
 
+/// Converts the seconds to nanoseconds.
 fn seconds_to_ns(seconds: f64) -> i64 {
     num_traits::AsPrimitive::<i64>::as_((seconds * 1e9).round())
 }
 
+/// Reports whether the directory has entries.
 fn directory_has_entries(fs: &dyn FsWrite, path: &AbsPath) -> Result<bool, i32> {
     let mut entries = fs.read_dir(path).map_err(fs_fail)?;
     match entries.next() {
@@ -533,6 +554,7 @@ fn directory_has_entries(fs: &dyn FsWrite, path: &AbsPath) -> Result<bool, i32> 
     }
 }
 
+/// Runs the steps directly.
 fn run_direct(steps: &[Step]) -> Result<(), i32> {
     let fs = nurt_fs::system_fs();
     let scope = direct_scope();
@@ -542,6 +564,7 @@ fn run_direct(steps: &[Step]) -> Result<(), i32> {
     Ok(())
 }
 
+/// Runs one step directly.
 fn run_direct_step(fs: &dyn FsWrite, scope: &TxScope, step: &Step) -> Result<(), i32> {
     match step {
         Step::WriteFile {
@@ -630,6 +653,7 @@ fn run_direct_step(fs: &dyn FsWrite, scope: &TxScope, step: &Step) -> Result<(),
     }
 }
 
+/// Writes the file directly.
 fn direct_write(
     fs: &dyn FsWrite,
     scope: &TxScope,
@@ -666,6 +690,7 @@ fn direct_write(
         .map_err(|error| io_errno(&error))
 }
 
+/// Copies the file directly.
 fn direct_copy(
     fs: &dyn FsWrite,
     scope: &TxScope,
@@ -729,6 +754,7 @@ fn direct_copy(
     Ok(())
 }
 
+/// Returns a unique name near the path.
 fn unique_name(near: &AbsPath) -> String {
     use std::sync::atomic::AtomicU64;
     static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -790,6 +816,7 @@ pub struct PendingWrite {
 }
 
 impl std::fmt::Debug for PendingWrite {
+    /// Writes the description of the table.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("PendingWrite")
@@ -801,15 +828,16 @@ impl std::fmt::Debug for PendingWrite {
 
 type OpenWrites = Mutex<HashMap<i32, PendingWrite>>;
 
+/// Returns the table of the open writes.
 fn open_writes() -> &'static OpenWrites {
     static TABLE: OnceLock<OpenWrites> = OnceLock::new();
     TABLE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// Starts the journal entry of a file that is about to be opened for
+/// Starts the log entry of a file that is about to be opened for
 /// writing: the previous content is preserved as for a target written
-/// outside the file system layer. Returns `None` when no journal is active,
-/// when the flags do not change the file, or when the journal cannot take the
+/// outside the file system layer. Returns `None` when no log is active,
+/// when the flags do not change the file, or when the log cannot take the
 /// entry; the open then proceeds without a record.
 pub fn begin_open_write(path: &Path, open_flags: i32) -> Option<PendingWrite> {
     if !fdio::flags_change_file(open_flags) {
@@ -849,6 +877,7 @@ pub fn attach_open_write(fd: i32, pending: PendingWrite) {
     lock(open_writes()).insert(fd, pending);
 }
 
+/// Finishes the pending write.
 fn finish_pending(mut pending: PendingWrite) {
     let kind = if pending.existed {
         ExternalChangeKind::Modified
@@ -895,22 +924,24 @@ pub fn open_write_count() -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{JournalState, parse_journal_request};
+    use super::{LogState, parse_log_request};
 
+    /// Checks that the variable accepts the usual spellings of on.
     #[test]
     fn the_variable_accepts_the_usual_spellings_of_on() {
         for value in ["on", "ON", " 1 ", "true", "Yes"] {
-            assert!(parse_journal_request(value), "{value}");
+            assert!(parse_log_request(value), "{value}");
         }
         for value in ["", "off", "0", "maybe"] {
-            assert!(!parse_journal_request(value), "{value}");
+            assert!(!parse_log_request(value), "{value}");
         }
     }
 
+    /// Checks that states are distinct.
     #[test]
     fn states_are_distinct() {
-        assert_ne!(JournalState::Off, JournalState::Active);
-        assert_ne!(JournalState::Active, JournalState::Unavailable);
+        assert_ne!(LogState::Off, LogState::Active);
+        assert_ne!(LogState::Active, LogState::Unavailable);
     }
 }
 

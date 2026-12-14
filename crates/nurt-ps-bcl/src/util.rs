@@ -6,7 +6,7 @@
 // Responsibility:   Argument conversion, error constructors and array helpers shared by the types.
 // Dependencies:     nurt-ps-runtime, rust_decimal
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Helpers shared by the emulated types.
@@ -130,6 +130,7 @@ pub(crate) fn is_null(value: &Value) -> bool {
     value.is_null()
 }
 
+/// Converts the number into a 64-bit integer.
 fn f64_to_i64(number: f64) -> Result<i64, RuntimeError> {
     let rounded = number.round_ties_even();
     if rounded.is_finite()

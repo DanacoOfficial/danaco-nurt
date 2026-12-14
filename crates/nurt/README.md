@@ -6,7 +6,7 @@
 <!-- Responsibility:   Package page of the `nurt` crate, the Rust interface that runs programs of the Nurt language and returns their effect. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt

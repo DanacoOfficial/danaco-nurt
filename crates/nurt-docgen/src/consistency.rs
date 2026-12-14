@@ -6,7 +6,7 @@
 // Responsibility:   Consistency checks over the Markdown documentation tree.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Consistency checks over the Markdown documentation tree.
@@ -75,6 +75,7 @@ impl Facts {
     }
 }
 
+/// Parses the word as a number.
 fn parse_number(word: &str) -> Option<u64> {
     let digits: String = word
         .trim_matches(|c: char| !c.is_ascii_digit())
@@ -87,11 +88,13 @@ fn parse_number(word: &str) -> Option<u64> {
     digits.parse().ok()
 }
 
+/// Removes the characters around the word that are not alphanumeric.
 fn clean(word: &str) -> String {
     word.trim_matches(|c: char| !c.is_alphanumeric())
         .to_lowercase()
 }
 
+/// Returns the lines of prose with their numbers.
 fn prose_lines(text: &str) -> Vec<(usize, String)> {
     let mut lines = Vec::new();
     let mut fenced = false;
@@ -136,6 +139,7 @@ pub fn check_text(name: &str, text: &str, facts: &Facts) -> Vec<String> {
     problems
 }
 
+/// Checks a numeric claim of the text against the facts.
 fn check_claim(number: u64, next: &str, after: &str, facts: &Facts) -> Option<String> {
     let is = |value: usize| u64::try_from(value).is_ok_and(|v| v == number);
     match (next, after) {
@@ -158,6 +162,7 @@ fn check_claim(number: u64, next: &str, after: &str, facts: &Facts) -> Option<St
     }
 }
 
+/// Checks the tokens of a numeric claim against the facts.
 fn check_tokens(number: u64, facts: &Facts) -> Option<String> {
     let measured: Vec<u64> = facts
         .core_tokens

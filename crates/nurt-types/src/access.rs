@@ -6,7 +6,7 @@
 // Responsibility:   Access to the fields of records and maps by name and by path.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Access to the fields of records and maps by name and by path.
@@ -59,6 +59,7 @@ pub fn field_names(value: &Value) -> Vec<&str> {
 /// assert!(get_field(&list, "size").is_err());
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `get_field`.
 pub fn get_field(value: &Value, name: &str) -> Result<Value> {
     match value {
         Value::Null => Ok(Value::Null),
@@ -115,6 +116,7 @@ pub fn get_path<S: AsRef<str>>(value: &Value, path: &[S]) -> Result<Value> {
 /// assert_eq!(single_value(held), Value::Int(0));
 /// assert_eq!(single_value(Value::Int(3)), Value::Int(3));
 /// ```
+/// The example shows the use of `single_value`.
 #[must_use]
 pub fn single_value(value: Value) -> Value {
     let held = match &value {
@@ -155,6 +157,7 @@ pub fn single_value(value: Value) -> Value {
 /// let two = Value::List(vec![Value::Int(1), Value::Int(2)]);
 /// assert_eq!(single_item(two.clone()), two);
 /// ```
+/// The example shows the use of `single_item`.
 #[must_use]
 pub fn single_item(value: Value) -> Value {
     match value {
@@ -171,6 +174,7 @@ pub fn single_item(value: Value) -> Value {
     }
 }
 
+/// Reads the field of a list: a numeric name selects an item, any other name is read from every item.
 fn list_field(items: &[Value], name: &str) -> Result<Value> {
     if !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_digit()) {
         let item = name

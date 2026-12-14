@@ -6,7 +6,7 @@
 // Responsibility:   Hash functions of the journal file format.
 // Dependencies:     siphasher
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Hash functions of the journal file format.
@@ -32,6 +32,7 @@ const HALF_BITS: u32 = 32;
 ///
 /// assert_eq!(hashlittle2(b"Four score and seven years ago", 0, 0), (0x1777_0551, 0xce72_26e6));
 /// ```
+/// The example shows the use of `hashlittle2`.
 #[must_use]
 pub fn hashlittle2(data: &[u8], pc: u32, pb: u32) -> (u32, u32) {
     let length = u32::try_from(data.len()).unwrap_or(u32::MAX);
@@ -72,6 +73,7 @@ pub fn hashlittle2(data: &[u8], pc: u32, pb: u32) -> (u32, u32) {
 ///
 /// assert_eq!(lookup3(b""), 0xdead_beef_dead_beef);
 /// ```
+/// The example shows the use of `lookup3`.
 #[must_use]
 pub fn lookup3(data: &[u8]) -> u64 {
     let (high, low) = hashlittle2(data, 0, 0);
@@ -87,6 +89,7 @@ fn words(block: &[u8; BLOCK]) -> [u32; 3] {
     out
 }
 
+/// Mixes the three words.
 const fn mix(mut a: u32, mut b: u32, mut c: u32) -> (u32, u32, u32) {
     a = a.wrapping_sub(c);
     a ^= c.rotate_left(4);
@@ -109,6 +112,7 @@ const fn mix(mut a: u32, mut b: u32, mut c: u32) -> (u32, u32, u32) {
     (a, b, c)
 }
 
+/// Performs the final mixing of the three words.
 const fn final_mix(mut a: u32, mut b: u32, mut c: u32) -> (u32, u32, u32) {
     c ^= b;
     c = c.wrapping_sub(b.rotate_left(14));
@@ -136,6 +140,7 @@ const fn final_mix(mut a: u32, mut b: u32, mut c: u32) -> (u32, u32, u32) {
 /// let key: [u8; 16] = std::array::from_fn(|index| index as u8);
 /// assert_eq!(siphash24(&key, b""), 0x726f_db47_dd0e_0e31);
 /// ```
+/// The example shows the use of `siphash24`.
 #[must_use]
 pub fn siphash24(key: &[u8; 16], data: &[u8]) -> u64 {
     SipHasher24::new_with_key(key).hash(data)
@@ -151,6 +156,7 @@ mod tests {
         std::array::from_fn(|index| u8::try_from(index).unwrap())
     }
 
+    /// Covers the case: lookup3 matches published vectors.
     #[test]
     fn lookup3_matches_published_vectors() {
         assert_eq!(hashlittle2(b"", 0, 0), (0xdead_beef, 0xdead_beef));
@@ -159,12 +165,14 @@ mod tests {
         assert_eq!(hashlittle2(PHRASE, 1, 0), (0xcd62_8161, 0x6cbe_a4b3));
     }
 
+    /// Covers the case: lookup3 of journal payloads.
     #[test]
     fn lookup3_of_journal_payloads() {
         assert_eq!(lookup3(b"MESSAGE=hello"), 0x87dd_eff2_fd1b_d06d);
         assert_eq!(lookup3(b"_SYSTEMD_UNIT=ssh.service"), 0x2c67_c8bc_2e32_9bc3);
     }
 
+    /// Covers the case: lookup3 handles every tail length.
     #[test]
     fn lookup3_handles_every_tail_length() {
         let data: Vec<u8> = (0..40).collect();
@@ -175,6 +183,7 @@ mod tests {
         assert_eq!(unique.len(), hashes.len());
     }
 
+    /// Covers the case: siphash matches reference vectors.
     #[test]
     fn siphash_matches_reference_vectors() {
         let key = reference_key();

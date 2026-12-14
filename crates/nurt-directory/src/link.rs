@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-directory::link
-// Responsibility:   The connection parameters that a journal entry keeps so that an undo reaches the same directory, and the marker of the entry.
+// Responsibility:   The connection parameters that a log entry keeps so that an undo reaches the same directory, and the marker of the entry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! The connection parameters that a journal entry keeps so that an undo
+//! The connection parameters that a log entry keeps so that an undo
 //! reaches the same directory, and the marker of the entry.
 //!
 //! A password is never kept. The program that undoes a change reads the
@@ -53,6 +53,7 @@ pub struct Link {
 /// assert_eq!(quoted("CN=a\\, b").unwrap(), "\"CN=a\\\\, b\"");
 /// assert!(quoted("a\nb").is_none());
 /// ```
+/// The example shows the use of `quoted`.
 #[must_use]
 pub fn quoted(text: &str) -> Option<String> {
     if text.chars().any(char::is_control) {
@@ -134,6 +135,7 @@ impl Link {
     ///     " server: \"dc1.corp.example\" tls: ldaps auth: kerberos"
     /// );
     /// ```
+    /// The example shows the use of `parameters`.
     #[must_use]
     pub fn parameters(&self) -> Option<String> {
         let mut text = format!(
@@ -155,7 +157,7 @@ impl Link {
     }
 }
 
-/// The marker that opens the journal entry of a change of the directory; the
+/// The marker that opens the log entry of a change of the directory; the
 /// engine removes it when it derives the inverse from the recorded states.
 #[must_use]
 pub fn marker(command: &str, target: &str, link: &Link) -> IrreversibleEntry {
@@ -187,6 +189,7 @@ pub fn read_marker(entry: &IrreversibleEntry) -> Option<(String, Link)> {
 mod tests {
     use super::*;
 
+    /// Creates the link used by the tests.
     fn link() -> Link {
         Link {
             server: "ldaps://dc1.corp.example:636".to_owned(),
@@ -198,6 +201,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a link survives the marker.
     #[test]
     fn a_link_survives_the_marker() {
         let entry = marker("directory.modify", "directory:CN=a,DC=b", &link());
@@ -207,6 +211,7 @@ mod tests {
         assert_eq!(read, link());
     }
 
+    /// Covers the case: parameters write every part of the link.
     #[test]
     fn parameters_write_every_part_of_the_link() {
         let text = link().parameters().unwrap();
@@ -216,6 +221,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unknown modes and control characters are refused.
     #[test]
     fn unknown_modes_and_control_characters_are_refused() {
         let bad = r#"{"server":"x","tls":"rot13","auth":"simple"}"#;
@@ -225,6 +231,7 @@ mod tests {
         assert!(with_newline.parameters().is_none());
     }
 
+    /// Covers the case: a marker of another kind is not ours.
     #[test]
     fn a_marker_of_another_kind_is_not_ours() {
         let mut other = IrreversibleEntry::new(Irreversible::ExternalEffect);

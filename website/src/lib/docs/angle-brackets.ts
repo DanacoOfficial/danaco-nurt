@@ -6,7 +6,7 @@
 // Responsibility:   Keeps the angle brackets of an imported documentation file as text. The documentation writes types and placeholders in angle brackets (list<text>, map<any>, <base64>) and uses no HTML; without this a browser reads such a name as an unknown element and the name disappears from the page.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 const FENCE = /^\s*(```|~~~)/;
@@ -17,6 +17,7 @@ export function literalAngleBrackets(markdown: string): string {
   const blocks: string[] = [];
   let prose: string[] = [];
   let fence: string | null = null;
+  // Flushes the collected prose into the blocks.
   const flush = (): void => {
     if (prose.length > 0) {
       blocks.push(prose.join('\n').replace(CODE_SPAN_OR_TAG, (match) => (match === '<' ? '&lt;' : match)));

@@ -6,7 +6,7 @@
 // Responsibility:   Correction of names, values and literals during binding.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction of names, values and literals during binding.
@@ -216,6 +216,7 @@ pub(crate) struct Applied {
 }
 
 impl Applied {
+    /// Creates the candidate correction with its span and change.
     pub(crate) fn new(correction: Correction, span: Option<Span>, change: Change) -> Self {
         Self {
             correction: located(correction, span, None),
@@ -256,6 +257,7 @@ pub(crate) fn located(
     })
 }
 
+/// Returns the length of the name in characters.
 fn name_length(name: &str) -> Option<u32> {
     u32::try_from(name.chars().count()).ok()
 }
@@ -321,6 +323,10 @@ pub(crate) fn surface_expr(value: &BoundExpr) -> Option<Expr> {
             v: v.clone(),
             span: None,
         },
+        BoundExpr::Bytes { v } => Expr::Bytes {
+            v: v.clone(),
+            span: None,
+        },
         BoundExpr::Int { v } => Expr::Int { v: *v, span: None },
         BoundExpr::Num { v } => Expr::Num { v: *v, span: None },
         BoundExpr::Size { v } => Expr::Size { v: *v, span: None },
@@ -347,6 +353,7 @@ pub(crate) fn surface_expr(value: &BoundExpr) -> Option<Expr> {
     })
 }
 
+/// Returns the target of the scalar type.
 fn type_target(scalar: ScalarType) -> Option<TypeTarget> {
     Some(match scalar {
         ScalarType::Size => TypeTarget::Size,
@@ -394,15 +401,15 @@ fn is_mode(place: Place<'_>) -> bool {
 }
 
 /// Joins the names of a tie and the nearest names, without repetition, up to
-/// the limit of `expected`.
-fn nearest_first(tie: Vec<String>, nearest: Vec<String>) -> Vec<String> {
+/// `limit` names.
+fn nearest_first(tie: Vec<String>, nearest: Vec<String>, limit: usize) -> Vec<String> {
     let mut names = tie;
     for name in nearest {
         if !names.contains(&name) {
             names.push(name);
         }
     }
-    names.truncate(EXPECTED_LIMIT);
+    names.truncate(limit);
     names
 }
 
@@ -556,6 +563,7 @@ impl<'a> Binder<'a> {
         let nearest = nearest_first(
             tie,
             expected(&stage.name, &index, NameKind::Command, EXPECTED_LIMIT),
+            EXPECTED_LIMIT,
         );
         let function = nearest
             .first()
@@ -696,8 +704,22 @@ impl<'a> Binder<'a> {
         .expected(&nearest_first(
             tie,
             expected(written, &index, NameKind::Value, EXPECTED_LIMIT),
+            EXPECTED_LIMIT,
         ))
         .help(place.command.to_owned()))
+    }
+
+    /// Whether `written` is the field `directory` that `group` and `summarize`
+    /// take as `by` for records that have a `path`: the directory of the path,
+    /// which the stage computes and the records do not hold.
+    pub(crate) fn groups_by_directory(&self, written: &str, place: Place<'_>) -> bool {
+        written == "directory"
+            && place.param == "by"
+            && matches!(place.command, "group" | "summarize")
+            && self
+                .fields
+                .as_ref()
+                .is_some_and(|fields| fields.contains(&"path"))
     }
 
     /// Checks a field of the input records, correcting its name.
@@ -745,7 +767,8 @@ impl<'a> Binder<'a> {
         .found(written.to_owned())
         .expected(&nearest_first(
             tie,
-            expected(written, &index, NameKind::Field, EXPECTED_LIMIT),
+            expected(written, &index, NameKind::Field, known.len()),
+            known.len(),
         ))
         .help("records"))
     }
@@ -1038,6 +1061,7 @@ impl<'a> Binder<'a> {
 mod tests {
     use super::*;
 
+    /// Covers the case: converts corrected literals to surface expressions.
     #[test]
     fn converts_corrected_literals_to_surface_expressions() {
         assert_eq!(
@@ -1058,15 +1082,18 @@ mod tests {
         );
     }
 
+    /// Covers the case: lists the names of a tie first.
     #[test]
     fn lists_the_names_of_a_tie_first() {
         let names = nearest_first(
             vec!["last".to_owned(), "list".to_owned()],
             vec!["list".to_owned(), "lines".to_owned()],
+            EXPECTED_LIMIT,
         );
         assert_eq!(names, ["last", "list", "lines"]);
     }
 
+    /// Covers the case: positions a correction at its node.
     #[test]
     fn positions_a_correction_at_its_node() {
         let span = Span {
@@ -1088,6 +1115,7 @@ mod tests {
         assert_eq!(at.length, Some(4));
     }
 
+    /// Covers the case: quotes texts in canonical notation.
     #[test]
     fn quotes_texts_in_canonical_notation() {
         assert_eq!(quoted("/srv/app"), "\"/srv/app\"");

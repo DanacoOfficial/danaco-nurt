@@ -6,7 +6,7 @@
 // Responsibility:   Parser of RPM headers as stored in package databases.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parser of RPM headers as stored in package databases.
@@ -109,10 +109,12 @@ pub struct Header {
 #[error("{0}")]
 pub struct HeaderError(pub String);
 
+/// Creates the error with the message.
 fn error(message: &str) -> HeaderError {
     HeaderError(message.to_owned())
 }
 
+/// Reads a big-endian 32-bit number.
 fn be32(bytes: &[u8], at: usize) -> Option<u32> {
     let slice = bytes.get(at..at.checked_add(4)?)?;
     Some(u32::from_be_bytes(<[u8; 4]>::try_from(slice).ok()?))
@@ -162,6 +164,7 @@ impl Header {
         &self.entries
     }
 
+    /// Returns the entry of the tag.
     fn entry(&self, tag: u32) -> Option<&IndexEntry> {
         self.entries.iter().find(|entry| entry.tag == tag)
     }
@@ -300,6 +303,7 @@ impl Header {
 mod tests {
     use super::*;
 
+    /// Builds the blob of the header from the entries for the tests.
     fn blob(entries: &[(u32, u32, u32, u32)], data: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
         out.extend(num_traits::AsPrimitive::<u32>::as_(entries.len()).to_be_bytes());
@@ -313,6 +317,7 @@ mod tests {
         out
     }
 
+    /// Covers the case: parses strings and integers.
     #[test]
     fn parses_strings_and_integers() {
         let data = b"bash\0\0\0\0\0\0\0\x05";
@@ -328,6 +333,7 @@ mod tests {
         assert_eq!(header.integers(TAG_NAME), None);
     }
 
+    /// Covers the case: rejects bad bounds.
     #[test]
     fn rejects_bad_bounds() {
         assert!(Header::parse(&[0, 0]).is_err());
@@ -338,12 +344,14 @@ mod tests {
         assert!(Header::parse(&short).is_err());
     }
 
+    /// Covers the case: unterminated string is absent.
     #[test]
     fn unterminated_string_is_absent() {
         let header = Header::parse(&blob(&[(TAG_NAME, TYPE_STRING, 0, 1)], b"abc")).unwrap();
         assert_eq!(header.string(TAG_NAME), None);
     }
 
+    /// Covers the case: integer entry beyond data is absent.
     #[test]
     fn integer_entry_beyond_data_is_absent() {
         let header = Header::parse(&blob(&[(TAG_EPOCH, TYPE_INT32, 0, 4)], b"\0\0\0\x01")).unwrap();

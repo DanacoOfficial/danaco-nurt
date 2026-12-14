@@ -6,7 +6,7 @@
 // Responsibility:   The cmdlets of the Hyper-V module on the vm.* commands.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cmdlets of the `Hyper-V` module on the commands `vm.list`,
@@ -47,6 +47,7 @@ const STATES: &[(i64, &str)] = &[
 
 type Props = serde_json::Map<String, serde_json::Value>;
 
+/// Returns the properties of the record.
 fn props_of(record: &serde_json::Value) -> Option<&Props> {
     record
         .get("properties")
@@ -54,18 +55,21 @@ fn props_of(record: &serde_json::Value) -> Option<&Props> {
         .or_else(|| record.as_object())
 }
 
+/// Returns the property with the name.
 fn prop<'a>(map: &'a Props, name: &str) -> Option<&'a serde_json::Value> {
     map.iter()
         .find(|(key, value)| key.eq_ignore_ascii_case(name) && !value.is_null())
         .map(|(_, value)| value)
 }
 
+/// Returns the text of the property.
 fn prop_text(map: &Props, name: &str) -> String {
     prop(map, name)
         .map(super::support::json_text)
         .unwrap_or_default()
 }
 
+/// Returns the integer value of the property.
 fn prop_i64(map: &Props, name: &str) -> Option<i64> {
     prop(map, name).and_then(|value| match value {
         serde_json::Value::Number(number) => number.as_i64(),
@@ -74,6 +78,7 @@ fn prop_i64(map: &Props, name: &str) -> Option<i64> {
     })
 }
 
+/// Returns the word of the state of the machine.
 fn state_word(map: &Props) -> String {
     let named = prop_text(map, "State");
     if !named.is_empty() {
@@ -84,6 +89,7 @@ fn state_word(map: &Props) -> String {
         .map_or_else(|| "Other".to_owned(), |(_, word)| (*word).to_owned())
 }
 
+/// Builds the object of the virtual machine from the properties.
 fn vm_object(map: &Props) -> Value {
     let uptime_ms = prop_i64(map, "OnTimeInMilliseconds").unwrap_or(0);
     object(
@@ -107,6 +113,7 @@ fn vm_object(map: &Props) -> Value {
     )
 }
 
+/// Builds the object of the virtual switch from the properties.
 fn switch_object(map: &Props) -> Value {
     object(
         vec![
@@ -119,6 +126,7 @@ fn switch_object(map: &Props) -> Value {
     )
 }
 
+/// Builds the object of the checkpoint from the properties.
 fn checkpoint_object(map: &Props, vm: &str) -> Value {
     object(
         vec![
@@ -389,6 +397,7 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     add_all(registry, platform, defs);
 }
 
+/// Rejects the remote parameters that the feature does not support.
 fn reject_remote(cx: &mut dyn CmdletContext, feature: &str) -> Result<(), RuntimeError> {
     for computer in list(cx, "ComputerName") {
         if !is_local_computer(cx, &computer) {
@@ -424,6 +433,7 @@ fn machine_names(cx: &mut dyn CmdletContext) -> Result<Vec<String>, RuntimeError
     Ok(names)
 }
 
+/// Returns the virtual machines whose names match the pattern.
 fn list_machines(
     cx: &mut dyn CmdletContext,
     pattern: Option<&str>,
@@ -436,6 +446,7 @@ fn list_machines(
     Ok(records(&result).to_vec())
 }
 
+/// Implements the Get-VM cmdlet.
 fn get_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     reject_remote(cx, "Get-VM")?;
     let names = list(cx, "Name");
@@ -473,6 +484,7 @@ fn get_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit(cx, out)
 }
 
+/// Runs the power actions on the selected machines.
 fn power(
     cx: &mut dyn CmdletContext,
     cmdlet: &str,
@@ -511,10 +523,12 @@ fn power(
     emit(cx, out)
 }
 
+/// Implements the Start-VM cmdlet.
 fn start_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     power(cx, "Start-VM", &["start"], false)
 }
 
+/// Implements the Stop-VM cmdlet.
 fn stop_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     if flag(cx, "Save") {
         return power(cx, "Stop-VM", &["save"], false);
@@ -523,18 +537,22 @@ fn stop_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     power(cx, "Stop-VM", &["stop"], force)
 }
 
+/// Implements the Restart-VM cmdlet.
 fn restart_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     power(cx, "Restart-VM", &["stop", "start"], false)
 }
 
+/// Implements the Suspend-VM cmdlet.
 fn suspend_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     power(cx, "Suspend-VM", &["pause"], false)
 }
 
+/// Implements the Resume-VM cmdlet.
 fn resume_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     power(cx, "Resume-VM", &["resume"], false)
 }
 
+/// Implements the New-VM cmdlet.
 fn new_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     reject_remote(cx, "New-VM")?;
     let name = text(cx, "Name").ok_or_else(|| invalid_parameters("-Name is required."))?;
@@ -558,6 +576,7 @@ fn new_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Changes the settings of the machine with the cmdlet.
 fn modify(
     cx: &mut dyn CmdletContext,
     cmdlet: &str,
@@ -569,6 +588,7 @@ fn modify(
     Ok(())
 }
 
+/// Implements the Set-VM cmdlet.
 fn set_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = machine_names(cx)?;
     let Some(name) = names.first().cloned() else {
@@ -594,6 +614,7 @@ fn set_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Set-VMProcessor cmdlet.
 fn set_vm_processor(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = text(cx, "VMName").unwrap_or_default();
     let count = int(cx, "Count").ok_or_else(|| invalid_parameters("-Count is required."))?;
@@ -601,6 +622,7 @@ fn set_vm_processor(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     modify(cx, "Set-VMProcessor", &name, program)
 }
 
+/// Implements the Set-VMMemory cmdlet.
 fn set_vm_memory(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = text(cx, "VMName").unwrap_or_default();
     let bytes = raw(cx, "StartupBytes")
@@ -612,6 +634,7 @@ fn set_vm_memory(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     modify(cx, "Set-VMMemory", &name, program)
 }
 
+/// Implements the Remove-VM cmdlet.
 fn remove_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     reject_remote(cx, "Remove-VM")?;
     for name in machine_names(cx)? {
@@ -621,6 +644,7 @@ fn remove_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Checkpoint-VM cmdlet.
 fn checkpoint_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let snapshot = text(cx, "SnapshotName");
     for name in machine_names(cx)? {
@@ -641,6 +665,7 @@ fn checkpoint_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Restore-VMCheckpoint cmdlet.
 fn restore_vm_checkpoint(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let checkpoint = text(cx, "Name").unwrap_or_default();
     let vm = text(cx, "VMName").unwrap_or_default();
@@ -653,6 +678,7 @@ fn restore_vm_checkpoint(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError>
     Ok(())
 }
 
+/// Implements the Get-VMSnapshot cmdlet.
 fn get_vm_snapshot(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let wanted = list(cx, "Name");
     let mut out = Vec::new();
@@ -674,6 +700,7 @@ fn get_vm_snapshot(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit(cx, out)
 }
 
+/// Implements the Get-VMSwitch cmdlet.
 fn get_vm_switch(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     reject_remote(cx, "Get-VMSwitch")?;
     let names = list(cx, "Name");
@@ -695,6 +722,7 @@ fn get_vm_switch(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit(cx, out)
 }
 
+/// Implements the New-VMSwitch cmdlet.
 fn new_vm_switch(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = text(cx, "Name").unwrap_or_default();
     let kind = text(cx, "SwitchType").unwrap_or_else(|| "Internal".to_owned());
@@ -707,6 +735,7 @@ fn new_vm_switch(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Get-VMHardDiskDrive cmdlet.
 fn get_vm_hard_disk_drive(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let mut out = Vec::new();
     for vm in list(cx, "VMName") {
@@ -732,6 +761,7 @@ fn get_vm_hard_disk_drive(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError
     emit(cx, out)
 }
 
+/// Implements the New-VHD cmdlet.
 fn new_vhd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let path = text(cx, "Path").unwrap_or_default();
     let size = raw(cx, "SizeBytes")
@@ -748,6 +778,7 @@ fn new_vhd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Get-VHD cmdlet.
 fn get_vhd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let mut out = Vec::new();
     for path in list(cx, "Path") {
@@ -782,6 +813,7 @@ fn get_vhd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit(cx, out)
 }
 
+/// Implements the Add-VMNetworkAdapter cmdlet.
 fn add_vm_network_adapter(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     for name in list(cx, "VMName") {
         let program = Prog::new("vm.create")
@@ -794,6 +826,7 @@ fn add_vm_network_adapter(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError
     Ok(())
 }
 
+/// Implements the Export-VM cmdlet.
 fn export_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = text(cx, "Name").unwrap_or_default();
     let path = text(cx, "Path").unwrap_or_default();
@@ -802,6 +835,7 @@ fn export_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Import-VM cmdlet.
 fn import_vm(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let path = text(cx, "Path").unwrap_or_default();
     let mut program = Prog::new("vm.import").pos(&path);

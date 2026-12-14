@@ -105,6 +105,33 @@ program = 'session'
 options = { session = "nurt-conformance-session-preview" }
 expect = { report = { status = "ok", kind = "session", records = { rows = [{ fields = { base = { t = "null" } } }] } } }
 
+
+# context
+
+[[case]]
+id = "exec/core/context/without-session"
+kind = "exec"
+summary = "context without a session of the call returns one map record."
+fs_before = { entries = [] }
+program = 'context'
+expect = { report = { status = "ok", records = { matched = 1 } } }
+
+[[case]]
+id = "exec/core/context/show"
+kind = "exec"
+summary = "context shows the facts of the session of the call as one map record."
+fs_before = { entries = [] }
+program = 'context'
+options = { session = "nurt-conformance-context" }
+expect = { report = { status = "ok", records = { matched = 1 } } }
+
+[[case]]
+id = "exec/core/context/references-without-session"
+kind = "exec"
+summary = "Without a session of the call the references of context are empty lists."
+fs_before = { entries = [] }
+program = '@changed |> first 5'
+expect = { report = { status = "ok", records = { matched = 0 } } }
 # session.changes, session.mark, session.summary
 
 [[case]]

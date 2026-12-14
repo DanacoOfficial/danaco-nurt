@@ -6,7 +6,7 @@
 // Responsibility:   Check of the free space before the first change of an effect.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Check of the free space before the first change of an effect.
@@ -15,14 +15,14 @@
 //! (`size_after` minus `size_before` of a change that creates, modifies or
 //! extends a file) and compares the sum with the space the volume offers to
 //! the account. An effect that does not fit is refused with `E_NO_SPACE`
-//! before the journal transaction opens, so that a full volume does not stop
+//! before the log transaction opens, so that a full volume does not stop
 //! it half way.
 //!
-//! The space that the journal needs to keep the previous content plays no
-//! part here: the journal gives way to the write, and an operation whose
+//! The space that the log needs to keep the previous content plays no
+//! part here: the log gives way to the write, and an operation whose
 //! previous content cannot be kept still runs and is marked irreversible (see
 //! `nurt-space`). Only the write itself can be refused; a lack of space for
-//! the journal is never a reason to refuse or to stop an operation.
+//! the log is never a reason to refuse or to stop an operation.
 //!
 //! A rename that crosses volumes (`move` between volumes copies the content
 //! and removes the source) adds its `size_after` to the destination volume.
@@ -182,6 +182,7 @@ fn floor_of(setting: SizeOrPercent, total: u64) -> u64 {
     }
 }
 
+/// Builds the note that warns that the free space is low.
 fn low_space_note(need: &Need, remaining: u64, floor: u64) -> NotableEntry {
     let mut note = NotableEntry::new(Notable::LowSpace);
     note.path = Some(need.first.clone());
@@ -194,6 +195,7 @@ fn low_space_note(need: &Need, remaining: u64, floor: u64) -> NotableEntry {
     note
 }
 
+/// Builds the error that refuses the operation for lack of space.
 fn refusal(need: &Need, available: u64) -> Error {
     let mount = need.volume.mount.to_language_string();
     let missing = need.bytes - available;

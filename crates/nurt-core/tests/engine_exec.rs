@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-core/tests/engine_exec.rs
-// Responsibility:   Programs run end to end through the engine on a virtual file system and a recording journal.
+// Responsibility:   Programs run end to end through the engine on a virtual file system and a recording log.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programs run end to end through the engine on a virtual file system and a
-//! recording journal. The commands `find` and `remove` are test stages that
+//! recording log. The commands `find` and `remove` are test stages that
 //! work on the virtual file system; the record stages are those of the build.
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
@@ -254,7 +254,7 @@ fn removing_found_entries_deletes_them_and_reports_the_changes() {
     for (path, _) in FILES {
         assert!(!exists(&world, path), "{path}");
     }
-    assert_eq!(world.journal.committed().len(), 1);
+    assert_eq!(world.log.committed().len(), 1);
 }
 
 #[test]
@@ -279,10 +279,10 @@ fn preview_plans_the_changes_without_applying_them() {
     for (path, _) in FILES {
         assert!(exists(&world, path), "{path}");
     }
-    assert!(world.journal.committed().is_empty());
+    assert!(world.log.committed().is_empty());
 }
 
-fn engine_without_journal() -> Engine {
+fn engine_without_log() -> Engine {
     let clock = Arc::new(VirtualClock::new());
     let vfs = Arc::new(VirtualFs::new(clock.clone()));
     vfs.create_dir_all(&test_path("/data").unwrap()).unwrap();
@@ -307,8 +307,8 @@ fn engine_without_journal() -> Engine {
 }
 
 #[test]
-fn read_only_program_runs_without_journal() {
-    let response = engine_without_journal().run(&Request::program("find /data"));
+fn read_only_program_runs_without_log() {
+    let response = engine_without_log().run(&Request::program("find /data"));
     response.validate().unwrap();
     assert!(response.report.error.is_none());
     assert!(response.report.records.is_some());
@@ -316,8 +316,8 @@ fn read_only_program_runs_without_journal() {
 }
 
 #[test]
-fn program_with_effects_fails_without_journal() {
-    let response = engine_without_journal().run(&Request::program("find /data |> remove"));
+fn program_with_effects_fails_without_log() {
+    let response = engine_without_log().run(&Request::program("find /data |> remove"));
     response.validate().unwrap();
     let error = response.report.error.as_ref().unwrap();
     assert_eq!(error.code, ErrorCode::StageFailed);
@@ -325,7 +325,7 @@ fn program_with_effects_fails_without_journal() {
 
 #[test]
 fn failed_program_does_not_report_the_planned_changes_as_done() {
-    let response = engine_without_journal().run(&Request::program("find /data |> remove"));
+    let response = engine_without_log().run(&Request::program("find /data |> remove"));
     response.validate().unwrap();
     let report = &response.report;
     assert_eq!(report.status, ReportStatus::Failed);

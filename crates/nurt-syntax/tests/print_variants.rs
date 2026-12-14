@@ -6,7 +6,7 @@
 // Responsibility:   Printing of the reference tasks in variants B and C and naming of positional arguments.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Printing of the reference tasks in variants B and C and naming of
@@ -614,7 +614,7 @@ impl PositionalNames for CatalogForms {
 }
 
 fn variant_c_golden_dir() -> PathBuf {
-    workspace().join("tests/d1/golden/ast/c")
+    workspace().join("tests/language/golden/ast/c")
 }
 
 /// Reference tasks and examples with a variant C golden tree, sorted. The

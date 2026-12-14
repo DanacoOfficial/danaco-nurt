@@ -6,7 +6,7 @@
 // Responsibility:   Syntax tree of a JSON or JSONC document with byte spans.
 // Dependencies:     jsonc_parser
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Syntax tree of a JSON or JSONC document with byte spans.
@@ -44,6 +44,7 @@ pub(crate) struct Span {
 }
 
 impl Span {
+    /// Creates the span of the start and the end.
     pub(crate) const fn new(start: usize, end: usize) -> Self {
         Self { start, end }
     }
@@ -177,12 +178,14 @@ impl StyleCache {
 }
 
 impl Clone for StyleCache {
+    /// Returns a default value instead of a copy.
     fn clone(&self) -> Self {
         Self::default()
     }
 }
 
 impl PartialEq for StyleCache {
+    /// Reports that the two values are always equal.
     fn eq(&self, _other: &Self) -> bool {
         true
     }
@@ -198,6 +201,7 @@ pub(crate) struct SyntaxError {
 }
 
 impl SyntaxError {
+    /// Creates the error at the offset with the message.
     fn new(offset: usize, message: impl Into<String>) -> Self {
         Self {
             offset,
@@ -258,6 +262,7 @@ pub(crate) fn parse(text: &str, dialect: Dialect) -> Result<Tree, SyntaxError> {
     })
 }
 
+/// Returns the message of the parse error.
 fn parser_message(kind: &jsonc_parser::errors::ParseErrorKind) -> String {
     use jsonc_parser::errors::ParseErrorKind;
     match kind {
@@ -272,6 +277,7 @@ fn parser_message(kind: &jsonc_parser::errors::ParseErrorKind) -> String {
     }
 }
 
+/// Returns the text with its first letter in lower case.
 fn lowercase_first(text: &str) -> String {
     let mut chars = text.chars();
     chars.next().map_or_else(String::new, |first| {
@@ -314,6 +320,7 @@ fn check_depth(bytes: &[u8]) -> Result<(), SyntaxError> {
     Ok(())
 }
 
+/// Returns the position after the string.
 fn skip_string(bytes: &[u8], mut pos: usize) -> usize {
     pos += 1;
     while let Some(&byte) = bytes.get(pos) {
@@ -343,6 +350,7 @@ fn skip_line_comment(bytes: &[u8], pos: usize) -> usize {
     }
 }
 
+/// Returns the position after the block comment.
 fn skip_block_comment(bytes: &[u8], pos: usize) -> usize {
     bytes
         .get(pos + 2..)
@@ -378,6 +386,7 @@ impl Builder<'_> {
         id
     }
 
+    /// Builds the node of the value.
     fn value(&mut self, value: &ast::Value<'_>) -> Result<NodeId, SyntaxError> {
         let span = Span::new(value.start(), value.end());
         let kind = match value {
@@ -394,6 +403,7 @@ impl Builder<'_> {
         Ok(self.push(span, kind))
     }
 
+    /// Returns the content of the string literal.
     fn string(&self, lit: &ast::StringLit<'_>) -> Result<String, SyntaxError> {
         let span = Span::new(lit.start(), lit.end());
         lexeme::validate_string(&self.text[span.start..span.end])
@@ -401,6 +411,7 @@ impl Builder<'_> {
         Ok(lit.value.clone().into_owned())
     }
 
+    /// Builds the entries of the object.
     fn object(&mut self, object: &ast::Object<'_>) -> Result<Vec<Entry>, SyntaxError> {
         let mut entries = Vec::with_capacity(object.properties.len());
         let mut cursor = object.start() + 1;
@@ -435,6 +446,7 @@ impl Builder<'_> {
         Ok(entries)
     }
 
+    /// Builds the entries of the array.
     fn array(&mut self, array: &ast::Array<'_>) -> Result<Vec<Entry>, SyntaxError> {
         let mut entries = Vec::with_capacity(array.elements.len());
         let mut cursor = array.start() + 1;
@@ -474,6 +486,7 @@ impl Builder<'_> {
         Ok(())
     }
 
+    /// Records the gap between the two positions.
     fn gap(
         &mut self,
         start: usize,
@@ -533,12 +546,14 @@ impl Builder<'_> {
     }
 }
 
+/// Sets the comma that precedes the last entry.
 fn set_previous_comma(entries: &mut [Entry], comma: Option<usize>) {
     if let Some(last) = entries.last_mut() {
         last.comma = comma;
     }
 }
 
+/// Builds the message of an unexpected character.
 fn unexpected_message(text: &str, pos: usize) -> String {
     let found = text[pos..].chars().next().unwrap_or(' ');
     if found.is_whitespace() {
@@ -551,6 +566,7 @@ fn unexpected_message(text: &str, pos: usize) -> String {
     }
 }
 
+/// Builds the syntax error of the lexeme error.
 fn lexeme_error(span: Span, error: &LexemeError) -> SyntaxError {
     SyntaxError::new(span.start + error.offset, error.message)
 }

@@ -6,7 +6,7 @@
 // Responsibility:   The byte budget of a response, the cutting of long lines, the short result of a success and the errors of known tools.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The byte budget of a response, the cutting of long lines, the short
@@ -299,6 +299,27 @@ fn a_short_failed_output_is_shown_whole_without_diagnostics() {
     let out = store.render(&budgeted(4096), Some(1)).unwrap();
     assert_eq!(out.diagnostics, None);
     assert_eq!(out.stdout.lines().count(), 12);
+}
+
+const GO_FAILURE: &str = "# example.com/app\n./main.go:5:2: undefined: helper\n./main.go:9:14: cannot use x (variable of type int) as string value\nFAIL\texample.com/app [build failed]\n";
+
+#[test]
+fn the_summary_of_a_short_failed_run_keeps_the_errors_of_the_tool() {
+    let bench = Bench::new();
+    let store = bench.finished("go-summary", b"", GO_FAILURE.as_bytes());
+    let summary = OutputView {
+        show: ShowMode::Summary,
+        ..budgeted(4096)
+    };
+    let found = store
+        .render(&summary, Some(1))
+        .unwrap()
+        .diagnostics
+        .unwrap();
+    assert_eq!((found.tool.as_str(), found.errors), ("go", 2));
+    assert_eq!(found.first[0].file.as_deref(), Some("./main.go"));
+    let auto = store.render(&budgeted(4096), Some(1)).unwrap();
+    assert_eq!(auto.diagnostics, None);
 }
 
 #[test]

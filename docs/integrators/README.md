@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Integrator guide. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Integrator guide
@@ -45,6 +45,29 @@ Selection:
 The language bindings (`bindings/`) wrap `nurt serve` and `libnurt` with the same API in Python, TypeScript, Go, Java and .NET.
 
 Every interface accepts the request envelope `nurt-request/1` and returns the response `nurt-response/1` with the effect report `nurt-report/1`. Errors of the language (an unknown command, a failed assertion) are part of the report; call errors (malformed JSON, an unknown method, a stopped process) are errors of the interface.
+
+## Backends of the bindings
+
+Every binding (Python, Node.js, Go, Java and .NET) reaches the engine by one of two backends. The process backend starts `nurt serve --stdio` as a child process and speaks `nurt-rpc/1` with it; it runs every command of the console, with the isolation of a separate process, and is present in all five bindings. The library backend calls `libnurt` in the process of the host through the C ABI; it has no child process and no start time, and a fault in the library stops the host.
+
+Variants of the library. `crates/nurt-ffi` builds the library with the default feature `full`: the language front end and every command group of the console, as the releases ship it. A smaller variant is built with `--no-default-features` and the features that it keeps: `language` (parsing, binding and running of programs) and the groups `code`, `directory`, `documents`, `extensions`, `git`, `log`, `network`, `remote`, `schedule` and `verify`. A command of a group that a variant leaves out stays in the catalog and reports that it has no registered implementation; a variant without `language` answers every request that needs a program with `E_UNSUPPORTED`. The interface of the library (`nurt.h`) is the same in every variant.
+
+| Binding | Default | Process backend | Library backend |
+|---|---|---|---|
+| Python | `auto`: the library when it is present and compatible, otherwise the process | `Nurt(backend="process")` | `Nurt(backend="library")` through `ctypes`; the platform wheels hold the library |
+| Node.js | `auto`: the library when the addon is found and loads, otherwise the process | `backend: "process"` | `backend: "library"`: the Node-API addon `nurt.node` of the platform package |
+| Go | `process` | pure Go, any target | `library` with the build tag `nurt_cgo` and `libnurt` registered with `pkg-config` |
+| Java | `AUTO`: the library when `nurt-ffm` is present and compatible, otherwise the process | `BackendKind.PROCESS` | `BackendKind.LIBRARY` with the artifact `pl.danaco-group:nurt-ffm` (Java 22 or later) |
+| .NET | `Auto`: the library when `libnurt` is found and implements interface version 1.x, otherwise the process | `Backend = Process` | `Backend = Library` |
+
+Which backend to choose:
+
+1. A host that runs commands that change files or run programs uses the process backend. Up to 0.1.9 the library of the engine had no frontend of the language in a production build, so a command that needs a program failed there with `E_UNSUPPORTED`; from 0.1.10 `libnurt` carries the frontend of the executable, and the process backend remains the one that keeps a fault of the engine out of the host.
+2. A host that only analyses programs (`check`, `parse`, `correct`, `describe`, `print`) and cannot start a child process uses the library backend. Both backends report the language errors the same way, and the binding cases of `conformance/bindings` run on both.
+3. With `auto` a binding takes the library when it is usable, so a host that needs the complete engine sets the process backend explicitly.
+4. The library is looked up in `NURT_LIBRARY` and in the platform package; the executable in `NURT_EXECUTABLE`, in the platform package and in `PATH`.
+
+The conditions under which a release offers the library backend as equal to the process backend, and the cases that the steps of the bindings run today, are in [library-acceptance.md](library-acceptance.md).
 
 ## Calls to `nurt serve`
 

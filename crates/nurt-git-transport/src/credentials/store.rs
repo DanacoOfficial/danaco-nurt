@@ -6,7 +6,7 @@
 // Responsibility:   The file format of the `store` credential helper.
 // Dependencies:     percent_encoding
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The file format of the `store` credential helper.
@@ -64,6 +64,7 @@ pub(crate) struct Entry {
 }
 
 impl std::fmt::Debug for Entry {
+    /// Writes the debug form of the entry to the formatter without secrets.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Entry")
             .field("protocol", &self.protocol)
@@ -74,6 +75,7 @@ impl std::fmt::Debug for Entry {
     }
 }
 
+/// Decodes the percent encoded text.
 fn decode(text: &str) -> String {
     percent_decode_str(text).decode_utf8_lossy().into_owned()
 }
@@ -139,6 +141,7 @@ pub(crate) fn find(content: &str, query: &Query) -> Option<Entry> {
         .find(|entry| matches(query, entry, None))
 }
 
+/// Rewrites the content with the first entry and without the dropped entries.
 fn rewrite(content: &str, first: Option<String>, drop: impl Fn(&Entry) -> bool) -> String {
     let mut out = String::with_capacity(content.len() + first.as_ref().map_or(0, String::len) + 1);
     if let Some(line) = first {
@@ -178,6 +181,7 @@ pub(crate) fn erase(content: &str, query: &Query, password: Option<&str>) -> Str
 mod tests {
     use super::*;
 
+    /// Builds the query of the host, the path and the user for the tests.
     fn query(host: &str, path: Option<&str>, user: Option<&str>) -> Query {
         Query {
             protocol: "https".to_owned(),
@@ -187,6 +191,7 @@ mod tests {
         }
     }
 
+    /// Builds the entry of the host, the user and the password for the tests.
     fn entry(host: &str, user: &str, password: &str) -> Entry {
         Entry {
             protocol: "https".to_owned(),
@@ -197,6 +202,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: parses and renders percent encoded lines.
     #[test]
     fn parses_and_renders_percent_encoded_lines() {
         let line = "https://a%40b:p%3Aw%2F@example.com:8443/org/my%20repo.git";
@@ -208,6 +214,7 @@ mod tests {
         assert_eq!(render(&parsed), line);
     }
 
+    /// Covers the case: rejects lines without user and password.
     #[test]
     fn rejects_lines_without_user_and_password() {
         assert!(parse_line("https://example.com").is_none());
@@ -215,6 +222,7 @@ mod tests {
         assert!(parse_line("# comment").is_none());
     }
 
+    /// Covers the case: absent request fields match any value.
     #[test]
     fn absent_request_fields_match_any_value() {
         let content = "https://bob:1@example.com/org/r\nhttps://alice:2@example.com\n";
@@ -233,6 +241,7 @@ mod tests {
         assert_eq!(find(content, &query("other.com", None, None)), None);
     }
 
+    /// Covers the case: store puts the entry first and replaces the same user.
     #[test]
     fn store_puts_the_entry_first_and_replaces_the_same_user() {
         let content = "garbage line\nhttps://bob:old@example.com\nhttps://alice:a@example.com\n";
@@ -247,6 +256,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: erase respects the password when given.
     #[test]
     fn erase_respects_the_password_when_given() {
         let content = "https://bob:1@example.com\nhttps://bob:2@other.com\n";
@@ -259,6 +269,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: encodes line feeds of passwords.
     #[test]
     fn encodes_line_feeds_of_passwords() {
         let updated = store("", &entry("example.com", "bob", "pa\nss"));
@@ -267,6 +278,7 @@ mod tests {
         assert_eq!(found.password, "pa\nss");
     }
 
+    /// Covers the case: reads crlf lines and multibyte names.
     #[test]
     fn reads_crlf_lines_and_multibyte_names() {
         let content = "https://zażółć:p%C5%82%C3%B3d@example.com\r\nhttps://bob:1@example.com\r\n";
@@ -276,6 +288,7 @@ mod tests {
         assert_eq!(other.password, "1");
     }
 
+    /// Covers the case: debug output hides the password.
     #[test]
     fn debug_output_hides_the_password() {
         assert!(!format!("{:?}", entry("h", "u", "hidden-value")).contains("hidden-value"));

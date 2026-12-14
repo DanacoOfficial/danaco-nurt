@@ -6,7 +6,7 @@
 // Responsibility:   Import of the declarative completion files of fish (`complete -c …`).
 // Dependencies:     completion
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Import of the declarative completion files of fish.
@@ -213,6 +213,7 @@ impl Options {
     }
 }
 
+/// Reads the options of the complete command in the fish format.
 fn read_options(words: &[String]) -> Option<Options> {
     let mut options = Options::default();
     let mut remaining = words.iter();
@@ -303,6 +304,7 @@ fn read_statement(words: &[String]) -> Option<Vec<Rule>> {
 mod tests {
     use super::*;
 
+    /// Returns the flags of the imported rules.
     fn flags_of(imported: &Imported) -> Vec<String> {
         imported
             .rules
@@ -314,6 +316,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: flags and descriptions are imported.
     #[test]
     fn flags_and_descriptions_are_imported() {
         let imported = parse("complete -c git -s v -l version -d 'Print the version'\n");
@@ -325,6 +328,7 @@ mod tests {
             && !rule.first_only));
     }
 
+    /// Covers the case: subcommand words are imported with their scope.
     #[test]
     fn subcommand_words_are_imported_with_their_scope() {
         let text = "# comment\ncomplete -f -c git -n '__fish_use_subcommand' -a 'status commit' -d 'A command'\ncomplete -c git -n '__fish_seen_subcommand_from checkout switch' -l detach\n";
@@ -348,6 +352,7 @@ mod tests {
         assert_eq!(scoped, [Some("checkout"), Some("switch")]);
     }
 
+    /// Covers the case: a word and its description are split at the tab.
     #[test]
     fn a_word_and_its_description_are_split_at_the_tab() {
         let imported = parse("complete -c tool -a 'run\\tStart'\n");
@@ -355,6 +360,7 @@ mod tests {
         assert_eq!(imported.rules[0].description.as_deref(), Some("Start"));
     }
 
+    /// Covers the case: statements that need a command are skipped.
     #[test]
     fn statements_that_need_a_command_are_skipped() {
         let text = "complete -c git -a '(__fish_git_branches)'\ncomplete -c git -n 'not __fish_seen_subcommand_from a' -l x\ncomplete -c git -e\ncomplete -c git -s q\nset x 1\n";
@@ -363,6 +369,7 @@ mod tests {
         assert_eq!(flags_of(&imported), ["-q"]);
     }
 
+    /// Covers the case: continued lines are joined and forced files are a source.
     #[test]
     fn continued_lines_are_joined_and_forced_files_are_a_source() {
         let imported = parse("complete -c cp \\\n  -F \\\n  -l target\n");

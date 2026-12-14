@@ -6,7 +6,7 @@
 // Responsibility:   The cmdlets of PackageManagement and Get-HotFix on the package.* and windows.cim commands.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Get-Package`, `Find-Package`, `Install-Package` and `Uninstall-Package`
@@ -129,6 +129,7 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     add_all(registry, platform, defs);
 }
 
+/// Returns the package manager named by the provider parameter.
 fn manager_of(cx: &mut dyn CmdletContext) -> Option<String> {
     list(cx, "ProviderName")
         .into_iter()
@@ -136,6 +137,7 @@ fn manager_of(cx: &mut dyn CmdletContext) -> Option<String> {
         .find(|name| MANAGERS.contains(&name.as_str()))
 }
 
+/// Implements the Get-Package cmdlet.
 fn get_package(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = list(cx, "Name");
     let version = text(cx, "RequiredVersion");
@@ -158,6 +160,7 @@ fn get_package(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit_matching(cx, &names, "Name", "SoftwareIdentity", items)
 }
 
+/// Implements the Find-Package cmdlet.
 fn find_package(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = list(cx, "Name");
     let version = text(cx, "RequiredVersion");
@@ -185,11 +188,13 @@ fn find_package(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit(cx, out)
 }
 
+/// Returns the literal list of the package names.
 fn names_literal(names: &[String]) -> String {
     let parts: Vec<String> = names.iter().map(|name| nurt_string(name)).collect();
     format!("[{}]", parts.join(", "))
 }
 
+/// Implements the Install-Package cmdlet.
 fn install_package(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = list(cx, "Name");
     if names.is_empty() {
@@ -239,6 +244,7 @@ fn manager_name(program: &str) -> Option<String> {
     })
 }
 
+/// Implements the Uninstall-Package cmdlet.
 fn uninstall_package(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = list(cx, "Name");
     if names.is_empty() {
@@ -270,6 +276,7 @@ fn uninstall_package(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Get-HotFix cmdlet.
 fn get_hot_fix(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let ids = list(cx, "Id");
     let descriptions = list(cx, "Description");

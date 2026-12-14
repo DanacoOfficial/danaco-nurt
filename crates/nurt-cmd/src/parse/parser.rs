@@ -6,7 +6,7 @@
 // Responsibility:   Phase 2 of cmd.exe: the syntax tree of a logical line.
 // Dependencies:     ast, lexer
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Phase 2 of `cmd.exe`: the syntax tree of a logical line.
@@ -68,6 +68,7 @@ pub enum ParseError {
 }
 
 impl fmt::Display for ParseError {
+    /// Writes the description of the error.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnexpectedToken(token) => {
@@ -104,6 +105,7 @@ impl std::error::Error for ParseError {}
 /// assert!(parse_line("echo a && echo b || echo c", &options).is_ok());
 /// assert!(parse_line("echo a &&", &options).is_err());
 /// ```
+/// The example shows the use of `parse_line`.
 pub fn parse_line(text: &str, options: &ParseOptions) -> Result<Line, ParseError> {
     Parser {
         lexer: Lexer::new(text),
@@ -126,6 +128,7 @@ fn is_separator(c: char) -> bool {
 }
 
 impl Parser {
+    /// Parses a line.
     fn line(&mut self) -> Result<Line, ParseError> {
         self.lexer.skip_blanks();
         match self.lexer.peek() {
@@ -142,6 +145,7 @@ impl Parser {
         }
     }
 
+    /// Parses a label or a comment line.
     fn label_or_comment(&mut self) -> Line {
         self.lexer.advance();
         if self.lexer.peek() == Some(':') {
@@ -193,6 +197,7 @@ impl Parser {
         }
     }
 
+    /// Parses a sequence of commands joined by the ampersand.
     fn sequence(&mut self) -> Result<Command, ParseError> {
         let mut left = self.conditional()?;
         loop {
@@ -210,6 +215,7 @@ impl Parser {
         }
     }
 
+    /// Parses a sequence of commands joined by conditional operators.
     fn conditional(&mut self) -> Result<Command, ParseError> {
         let mut left = self.pipeline()?;
         loop {
@@ -226,6 +232,7 @@ impl Parser {
         }
     }
 
+    /// Parses a pipeline.
     fn pipeline(&mut self) -> Result<Command, ParseError> {
         let mut left = self.unit()?;
         loop {
@@ -252,6 +259,7 @@ impl Parser {
         parse(self)
     }
 
+    /// Parses a single unit of a pipeline.
     fn unit(&mut self) -> Result<Command, ParseError> {
         self.lexer.skip_leading();
         let mut silent = false;
@@ -264,6 +272,7 @@ impl Parser {
         Ok(Command { silent, kind })
     }
 
+    /// Parses the kind of the unit.
     fn unit_kind(&mut self) -> Result<CommandKind, ParseError> {
         match self.lexer.peek() {
             None | Some('\n') => Err(ParseError::Syntax),
@@ -274,6 +283,7 @@ impl Parser {
         }
     }
 
+    /// Parses a keyword command or a simple command.
     fn keyword_or_simple(&mut self) -> Result<CommandKind, ParseError> {
         match self.lexer.peek_word().as_str() {
             "if" => {
@@ -302,6 +312,7 @@ impl Parser {
 
     // ---- simple commands and redirections ----
 
+    /// Parses a simple command.
     fn simple(&mut self) -> Result<SimpleCommand, ParseError> {
         let mut name = String::new();
         let mut arguments = String::new();
@@ -430,6 +441,7 @@ impl Parser {
         }
     }
 
+    /// Reports whether the character ends an operand.
     fn ends_operand(&self, c: char, stop_at_equals: bool) -> bool {
         match c {
             ' ' | '\t' | '&' | '|' | '<' | '>' => true,
@@ -441,6 +453,7 @@ impl Parser {
 
     // ---- blocks ----
 
+    /// Parses a block in parentheses.
     fn block(&mut self) -> Result<Block, ParseError> {
         self.lexer.advance();
         self.depth += 1;
@@ -488,6 +501,7 @@ impl Parser {
 
     // ---- if ----
 
+    /// Parses the if command.
     fn if_command(&mut self) -> Result<CommandKind, ParseError> {
         let (case_insensitive, negated) = self.if_flags();
         let condition = self.condition()?;
@@ -526,6 +540,7 @@ impl Parser {
         }
     }
 
+    /// Parses the condition of the if command.
     fn condition(&mut self) -> Result<Condition, ParseError> {
         self.lexer.skip_blanks();
         let extensions = self.options.extensions;
@@ -538,6 +553,7 @@ impl Parser {
         }
     }
 
+    /// Parses a condition that starts with a keyword of the given length.
     fn keyword_condition(
         &mut self,
         length: usize,
@@ -548,6 +564,7 @@ impl Parser {
         Ok(make(self.operand(false)?))
     }
 
+    /// Parses a comparison condition.
     fn comparison(&mut self) -> Result<Condition, ParseError> {
         let left = self.operand(true)?;
         self.lexer.skip_blanks();
@@ -601,6 +618,7 @@ impl Parser {
 
     // ---- for ----
 
+    /// Parses the for command.
     fn for_command(&mut self) -> Result<CommandKind, ParseError> {
         let kind = self.for_kind()?;
         let variable = self.for_variable()?;
@@ -627,6 +645,7 @@ impl Parser {
         }))
     }
 
+    /// Parses the kind of the for command.
     fn for_kind(&mut self) -> Result<ForKind, ParseError> {
         self.lexer.skip_blanks();
         if self.lexer.peek() != Some('/') {
@@ -663,6 +682,7 @@ impl Parser {
         self.operand(false).map(Some)
     }
 
+    /// Parses the variable of the for command.
     fn for_variable(&mut self) -> Result<char, ParseError> {
         self.lexer.skip_blanks();
         if self.lexer.peek() != Some('%') {

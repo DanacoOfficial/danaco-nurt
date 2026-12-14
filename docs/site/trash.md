@@ -10,7 +10,7 @@ order: 7
 <!-- Responsibility:   Documents Trash and undo. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Trash and undo
 
@@ -54,9 +54,9 @@ undo 18 on_conflict: include_later
 
 ## Retention
 
-The defaults keep the last 30 operations and the operations of the last 30 minutes. The keys `journal.max_ops`, `journal.max_age` and `journal.max_size` change the limits; see [Configuration](configuration.md). An operation whose previous content was not preserved is reported as `irreversible` with the reason.
+The defaults keep the last 30 operations and the operations of the last 30 minutes. The keys `nurt-log.max_ops`, `nurt-trash.max_age` and `nurt-trash.max_size` change the limits; see [Configuration](configuration.md). An operation whose previous content was not preserved is reported as `irreversible` with the reason.
 
-The step and age limits apply to the operations of a session that has ended. A session has ended when it made no operation for `journal.session_idle` (4 hours by default); until then all its operations stay undoable, whatever their number and age. The size budget and the need for free space apply to every operation: when the volume needs space, the trash releases content as before, never refuses an operation and reports it as `irreversible`.
+The step and age limits apply to the operations of a session that has ended. A session has ended when it made no operation for `nurt-log.session_idle` (4 hours by default); until then all its operations stay undoable, whatever their number and age. The size budget and the need for free space apply to every operation: when the volume needs space, the trash releases content as before, never refuses an operation and reports it as `irreversible`.
 
 The expiry pass that runs when a program starts reads every entry of the trash, including the entries of other accounts that share the volume, so it is not repeated for 60 seconds after a pass. It is repeated earlier when the machine was restarted, when the account made an operation or when the retention settings changed. `trash.limits`, `trash.pin`, `trash.purge` and the space service do not wait for the interval. An operation can therefore outlive its age limit by up to 60 seconds, and entries that other accounts add can exceed the size budget for that time.
 

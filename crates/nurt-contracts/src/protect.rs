@@ -6,7 +6,7 @@
 // Responsibility:   Protected paths: the directories that no command changes as a whole.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Protected paths: the directories that no command changes as a whole.
@@ -24,7 +24,7 @@
 //! | `root` | the root of a file system: `/`, and the root of every drive on Windows |
 //! | `home` | the home directory of the account and every parent of it; the home directory of any account (`/root`, `/home/NAME`, `/Users/NAME`, `C:\Users\NAME`) |
 //! | `system_path` | a system directory (below) and its direct children where it only holds system directories |
-//! | `journal` | the state directory of the product, every parent of it, what lies in it, and a directory named like a journal (`.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash`, `.nurt-rescue`) |
+//! | `log` | the state directory of the product, every parent of it, what lies in it, and a directory named like a log (`.nurt`, `.nurt.trash`, `nurt.log`, `nurt.trash`, `.nurt-rescue`) |
 //! | `mount_point` | the root of a mount (checked by the command, which sees the file system) |
 //!
 //! System directories: on Unix `/bin /boot /dev /etc /lib /lib32 /lib64
@@ -44,8 +44,8 @@ use serde_json::json;
 use crate::env::Os;
 use crate::error::{Error, ErrorCode};
 
-/// Names of the directories of the journal of the product.
-const JOURNAL_NAMES: [&str; 6] = [
+/// Names of the directories of the log of the product.
+const TRASH_NAMES: [&str; 6] = [
     ".nurt",
     ".nurt.noindex",
     ".nurt.trash",
@@ -137,8 +137,8 @@ impl Protection {
         why: "is a system directory",
     };
 
-    const JOURNAL: Self = Self {
-        problem: "journal",
+    const LOG: Self = Self {
+        problem: "trash",
         why: "is, holds or lies in a trash directory of the product",
     };
 
@@ -207,6 +207,7 @@ impl Canon {
     }
 }
 
+/// Compares two names, ignoring the case when asked.
 fn same(left: &str, right: &str, fold: bool) -> bool {
     if fold {
         left.eq_ignore_ascii_case(right)
@@ -215,6 +216,7 @@ fn same(left: &str, right: &str, fold: bool) -> bool {
     }
 }
 
+/// Reports whether the name is in the list.
 fn listed(list: &[&str], name: &str, fold: bool) -> bool {
     list.iter().any(|entry| same(entry, name, fold))
 }
@@ -235,6 +237,7 @@ fn listed(list: &[&str], name: &str, fold: bool) -> bool {
 /// assert_eq!(protection(&facts, "/etc").map(|found| found.problem), Some("system_path"));
 /// assert!(protection(&facts, "/etc/hosts").is_none());
 /// ```
+/// The example shows the use of `protection`.
 #[must_use]
 pub fn protection(facts: &Facts<'_>, path: &str) -> Option<Protection> {
     let canon = Canon::of(path);
@@ -251,7 +254,7 @@ pub fn protection(facts: &Facts<'_>, path: &str) -> Option<Protection> {
             return Some(Protection::HOME);
         }
     }
-    system(facts.os, &canon, fold).or_else(|| journal(facts, &canon, fold))
+    system(facts.os, &canon, fold).or_else(|| log(facts, &canon, fold))
 }
 
 /// The system directory that `canon` is, or the direct child of one.
@@ -282,26 +285,26 @@ fn system(os: Option<Os>, canon: &Canon, fold: bool) -> Option<Protection> {
 /// are the trash of the operation itself.
 #[must_use]
 pub fn is_trash_name(name: &str) -> bool {
-    JOURNAL_NAMES
+    TRASH_NAMES
         .iter()
         .any(|known| known.eq_ignore_ascii_case(name))
 }
 
 /// The state directory of the product, a parent of it, what lies in it, and a
-/// directory named like a journal.
-fn journal(facts: &Facts<'_>, canon: &Canon, fold: bool) -> Option<Protection> {
+/// directory named like a log.
+fn log(facts: &Facts<'_>, canon: &Canon, fold: bool) -> Option<Protection> {
     if let Some(state) = facts.state_dir {
         let state = Canon::of(state);
         if !state.parts.is_empty() && (canon.encloses(&state, fold) || state.encloses(canon, fold))
         {
-            return Some(Protection::JOURNAL);
+            return Some(Protection::LOG);
         }
     }
     canon
         .parts
         .iter()
-        .any(|part| JOURNAL_NAMES.iter().any(|name| same(name, part, fold)))
-        .then_some(Protection::JOURNAL)
+        .any(|part| TRASH_NAMES.iter().any(|name| same(name, part, fold)))
+        .then_some(Protection::LOG)
 }
 
 #[cfg(test)]

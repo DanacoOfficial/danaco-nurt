@@ -6,7 +6,7 @@
 // Responsibility:   Errors of the variant A parser: code, position, problem and ready corrections.
 // Dependencies:     nurt_contracts, parse_a_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors of the variant A parser: code, position, problem and ready
@@ -286,7 +286,11 @@ fn rejects_malformed_calls_lists_and_parentheses() {
     assert_syntax("x {1: 2}", "unexpected_token", 1, 4);
     assert_syntax("x (count", "unexpected_token", 1, 9);
     assert_syntax("x ()", "unexpected_token", 1, 4);
-    assert_syntax("x (1 + 2 |> count)", "expected_command", 1, 4);
+    let closed = assert_syntax("x (1 + 2 |> count)", "expected_command", 1, 4);
+    assert!(
+        closed.fix.is_empty() && closed.message.starts_with("a pipeline"),
+        "{closed:?}"
+    );
     assert_syntax("x @ y", "unexpected_token", 1, 5);
     assert_syntax("x a. b", "unexpected_token", 1, 6);
 }
@@ -464,6 +468,19 @@ mod shared_grammar {
             20,
             &["let x = find(\"/a\") |> count()"],
         );
+    }
+
+    #[test]
+    fn closes_the_source_of_each_before_as() {
+        let error = assert_error(
+            Variant::A,
+            "each (find \"/a\" as f { info f.path }",
+            "unexpected_token",
+            6,
+            &["each (find \"/a\") as f { info f.path }"],
+        );
+        assert_eq!(error.expected, ["`)`"]);
+        assert!(parses(Variant::A, "each (find \"/a\") as f { info f.path }"));
     }
 
     #[test]

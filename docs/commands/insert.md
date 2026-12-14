@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `insert` command: insert text before or after lines, matches or nodes, or at the start or end of files. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # insert

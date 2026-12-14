@@ -6,7 +6,7 @@
 // Responsibility:   Writes the diagrams of the site as static SVG files, one English and one Polish file for each diagram, into src/assets/diagrams/. The content of each diagram follows the documentation in docs/ and spec/; the labels of both languages stand next to each other so that the two files keep one drawing.
 // Dependencies:     node:fs, node:path, website.scripts.diagrams.lib
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-09
+// Version:          0.1.10, 2026-12-09
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { mkdirSync, writeFileSync } from 'node:fs';

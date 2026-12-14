@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Reference of the `recipe` command: save a program under a name, and list, show, run or remove saved programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # recipe
@@ -52,7 +52,10 @@ configuration. A name is looked up in the project first and then in the
 account; `scope:` restricts every action but `save` to one of them, and with
 `save` it chooses the file (the project by default). A recipe of the project
 is data that comes with a repository: it runs under the same checks as a
-program that the caller wrote, and `show` prints it before it runs.
+program that the caller wrote, and `show` prints it before it runs. The text
+of the result of `save` and `remove` names the recipe file by its absolute
+path, also when the file lies in the base directory of the call; the other
+commands write a path below `base` relative to it.
 
 The files are TOML documents of the format `nurt-recipes/1`, written whole by
 the command, with the recipes in the order of their names. `save` and `remove`
@@ -73,6 +76,13 @@ report is the report of the program and has no such line. A recipe that no
 longer binds, for example because a parameter was renamed, fails with the
 ordinary binding error, which names the recipe and its file and gives the
 position in the program that `show` prints.
+
+A relative path in the program of a recipe resolves against the call parameter
+`base` of the call that uses it: `save` compiles the program with the `base` of
+its own call and refuses a relative path when the call has none (`E_PATH_RELATIVE`),
+and `run` resolves the path against the `base` of the call of `run`. `base` is
+an option of the call and not a parameter of `recipe`: written in the program
+as `base: "/srv/app"` it is `E_UNKNOWN_PARAM`; give it to the call.
 
 `run` is the whole program of its call. It does not stand after or before
 other stages and not inside `when`, `each` or `steps`; use the stages of the

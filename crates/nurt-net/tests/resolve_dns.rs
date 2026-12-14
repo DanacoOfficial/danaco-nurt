@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `network.resolve` against a DNS server on the loopback interface.
 // Dependencies:     exec_ctx, hickory_resolver, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `network.resolve` against a DNS server on the loopback

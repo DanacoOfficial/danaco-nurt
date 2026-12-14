@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Documents session.changes.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # session.changes
@@ -60,7 +60,7 @@ pliki według działania, pliki zmienione poza koszem oraz operacje zakresu,
 które wygasły, a `after` nazywa sesję, pierwszą i ostatnią operację oraz wygasłe
 operacje. Pliki, które zmieniły wygasłe operacje, nie występują na liście, co ten
 rekord uwidacznia; sesja jest zachowywana niezależnie od wieku, dopóki jest aktywna
-(`journal.session_idle`), więc operacje aktywnej sesji nie wygasają przez limity
+(`nurt-log.session_idle`), więc operacje aktywnej sesji nie wygasają przez limity
 kroków i wieku.
 
 Operacje są porządkowane według numeru, nigdy według czasu, więc wynik nie zależy od

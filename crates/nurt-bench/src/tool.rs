@@ -6,7 +6,7 @@
 // Responsibility:   Tool executors: shell processes for bash and PowerShell, and `nurt serve` for Danaco Nurt.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tool executors: shell processes for bash and PowerShell, and `nurt
@@ -103,6 +103,7 @@ pub struct ToolOutcome {
 }
 
 impl ToolOutcome {
+    /// Creates the outcome of an invalid call with the message.
     fn invalid(message: String) -> Self {
         Self {
             output: message,
@@ -178,6 +179,7 @@ pub fn shell_output(output: &process::ProcessOutput, timeout: Duration) -> Strin
 }
 
 impl ToolExecutor for ShellTool {
+    /// Calls the tool with the input within the time limit.
     fn call(&mut self, input: &Value, timeout: Duration) -> Result<ToolOutcome> {
         let Some(command) = input.get(&self.argument).and_then(Value::as_str) else {
             return Ok(ToolOutcome::invalid(format!(
@@ -223,6 +225,7 @@ impl NurtTool {
         }
     }
 
+    /// Builds the request envelope from the input.
     fn envelope(&self, input: &Value, timeout: Duration) -> std::result::Result<Request, String> {
         let Value::Object(fields) = input else {
             return Err("the arguments must be an object with the member \"program\"".to_owned());
@@ -243,6 +246,7 @@ impl NurtTool {
         serde_json::from_value(envelope).map_err(|error| format!("invalid arguments: {error}"))
     }
 
+    /// Loads the groups of the request.
     fn load_groups(&mut self, request: &Request) -> Result<Vec<(String, String)>> {
         let check = self
             .client
@@ -319,6 +323,7 @@ pub fn nurt_call(response: &Value) -> NurtCall {
 }
 
 impl ToolExecutor for NurtTool {
+    /// Calls the tool through the server with the input within the time limit.
     fn call(&mut self, input: &Value, timeout: Duration) -> Result<ToolOutcome> {
         let request = match self.envelope(input, timeout) {
             Ok(request) => request,
@@ -369,6 +374,7 @@ impl ToolExecutor for NurtTool {
         })
     }
 
+    /// Shuts the client down.
     fn finish(self: Box<Self>) {
         self.client.shutdown();
     }

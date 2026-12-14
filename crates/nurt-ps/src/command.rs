@@ -6,7 +6,7 @@
 // Responsibility:   The script text that runs for -File, -Command and -EncodedCommand.
 // Dependencies:     base64
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The script text that runs for `-File` and `-EncodedCommand`.
@@ -121,6 +121,7 @@ pub(crate) fn decode_encoded(text: &str) -> Result<String, String> {
 mod tests {
     use super::*;
 
+    /// Encodes the text as UTF-16 little endian bytes in base64.
     fn encode(text: &str) -> String {
         let mut bytes = Vec::new();
         for unit in text.encode_utf16() {
@@ -129,6 +130,7 @@ mod tests {
         base64::engine::general_purpose::STANDARD.encode(bytes)
     }
 
+    /// Covers the case: quote literal doubles apostrophes and typographic quotes.
     #[test]
     fn quote_literal_doubles_apostrophes_and_typographic_quotes() {
         assert_eq!(quote_literal("it's"), "'it''s'");
@@ -136,6 +138,7 @@ mod tests {
         assert_eq!(quote_literal(""), "''");
     }
 
+    /// Covers the case: parameters stay parameters and values are quoted.
     #[test]
     fn parameters_stay_parameters_and_values_are_quoted() {
         let text = file_command(
@@ -155,24 +158,28 @@ mod tests {
         );
     }
 
+    /// Covers the case: a path with an apostrophe is quoted.
     #[test]
     fn a_path_with_an_apostrophe_is_quoted() {
         let text = file_command(Path::new("/it's/run.ps1"), &[]);
         assert_eq!(text, "& '/it''s/run.ps1'");
     }
 
+    /// Covers the case: a missing script is reported.
     #[test]
     fn a_missing_script_is_reported() {
         let error = script_path("/definitely/not/here.ps1").unwrap_err();
         assert!(error.contains("is not recognized as the name of a script file"));
     }
 
+    /// Covers the case: encoded command round trips.
     #[test]
     fn encoded_command_round_trips() {
         let text = "Write-Output 'za\u{17c}\u{f3}\u{142}\u{107}'";
         assert_eq!(decode_encoded(&encode(text)).unwrap(), text);
     }
 
+    /// Covers the case: invalid base64 and odd lengths are errors.
     #[test]
     fn invalid_base64_and_odd_lengths_are_errors() {
         assert!(decode_encoded("***").is_err());

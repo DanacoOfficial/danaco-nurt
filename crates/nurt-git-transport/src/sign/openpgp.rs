@@ -6,7 +6,7 @@
 // Responsibility:   OpenPGP signatures made and checked by GnuPG.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! OpenPGP signatures made and checked by GnuPG.
@@ -63,6 +63,7 @@ pub(crate) struct Runner<'a> {
 /// Status line of GnuPG: the keyword and the text after it.
 pub(crate) type Status = (String, String);
 
+/// Signs the payload with OpenPGP.
 pub(crate) fn sign(
     runner: Option<Runner<'_>>,
     payload: &[u8],
@@ -99,6 +100,7 @@ pub(crate) fn sign(
     }))
 }
 
+/// Verifies the OpenPGP signature of the payload.
 pub(crate) fn verify(
     runner: Option<Runner<'_>>,
     payload: &[u8],
@@ -200,6 +202,7 @@ fn apply_verification(result: &mut CommitSignature, statuses: &[Status]) {
     }
 }
 
+/// Signs the payload with the key of the agent.
 fn sign_with_agent(
     runner: Runner<'_>,
     payload: &[u8],
@@ -229,6 +232,7 @@ fn sign_with_agent(
     )
 }
 
+/// Signs the payload with the key file.
 fn sign_with_key_file(
     runner: Runner<'_>,
     payload: &[u8],
@@ -267,6 +271,7 @@ fn sign_with_key_file(
     outcome.map(Some)
 }
 
+/// Runs the signing program and returns the signature.
 fn run_sign(
     runner: Runner<'_>,
     program: &str,
@@ -409,6 +414,7 @@ fn stop_agent(runner: Runner<'_>, home: &Path) {
     drop(execute(runner, "gpgconf", args, home, Vec::new()));
 }
 
+/// Runs the program with the arguments and the input.
 fn execute(
     runner: Runner<'_>,
     program: &str,
@@ -464,6 +470,7 @@ pub(crate) fn execute_with_home(
     Ok(outcome)
 }
 
+/// Parses the status lines of the program output.
 pub(crate) fn statuses(output: &[u8]) -> Vec<Status> {
     String::from_utf8_lossy(output)
         .lines()
@@ -488,6 +495,7 @@ pub(crate) fn armored_lf(output: &[u8]) -> Vec<u8> {
     armored
 }
 
+/// Returns the signing program of the configuration.
 fn program_of(config: &SigningConfig) -> &str {
     config.gpg_program.as_deref().unwrap_or(DEFAULT_PROGRAM)
 }
@@ -501,6 +509,7 @@ pub(crate) fn key_spec(config: &SigningConfig) -> Option<&str> {
         .or(config.default_identity.as_deref())
 }
 
+/// Returns the arguments that pass the passphrase file.
 fn passphrase_args(file: &Path) -> Result<Vec<String>> {
     read_passphrase(file)?;
     Ok(vec![
@@ -519,6 +528,7 @@ fn keyring_of(home: &Path) -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
+/// Creates a private temporary directory.
 pub(crate) fn scratch_dir() -> Result<tempfile::TempDir> {
     tempfile::Builder::new()
         .prefix("nurt-gnupg-")
@@ -697,6 +707,7 @@ mod tests {
 
     const USER: &str = "Test Key <key@example.test>";
 
+    /// Builds the status lines from the keyword and text pairs.
     fn status_lines(lines: &[(&str, &str)]) -> Vec<Status> {
         lines
             .iter()
@@ -704,6 +715,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: expired and revoked keys do not verify as good.
     #[test]
     fn expired_and_revoked_keys_do_not_verify_as_good() {
         let user = "ABCD1234 Test Key <key@example.test>";
@@ -742,6 +754,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: msys paths name the drive as a directory.
     #[test]
     fn msys_paths_name_the_drive_as_a_directory() {
         assert_eq!(msys_path(r"C:\Users\user b".to_owned()), "/c/Users/user b");
@@ -756,6 +769,7 @@ mod tests {
         clippy::disallowed_methods,
         reason = "the tests generate a key with the installed GnuPG, outside the program service"
     )]
+    /// Runs the test program in the home directory with the arguments.
     fn gpg(home: &Path, args: &[&str]) -> std::process::Output {
         let output = Command::new("gpg")
             .arg("--homedir")
@@ -772,6 +786,7 @@ mod tests {
         output
     }
 
+    /// Creates the private directory with the name.
     fn private_dir(dir: &Path, name: &str) -> PathBuf {
         let path = dir.join(name);
         std::fs::create_dir(&path).expect("directory");
@@ -791,6 +806,7 @@ mod tests {
         fingerprint: String,
     }
 
+    /// Generates a test key protected by the passphrase.
     fn generate(dir: &Path, passphrase: &str) -> Generated {
         let home = private_dir(dir, "generated");
         gpg(
@@ -833,6 +849,7 @@ mod tests {
         clippy::disallowed_methods,
         reason = "the tests stop the agent they started with the installed GnuPG"
     )]
+    /// Stops the agent that was started for the generated test key.
     fn stop_generated_agent(home: &Path) {
         drop(
             Command::new("gpgconf")
@@ -843,6 +860,7 @@ mod tests {
         );
     }
 
+    /// Builds the signing configuration of the key file.
     fn key_file_config(key: &Generated) -> SigningConfig {
         let mut config = SigningConfig::new(SignatureFormat::Openpgp, CREATED);
         config.openpgp_sources = vec![OpenPgpSource::KeyFile];
@@ -851,6 +869,7 @@ mod tests {
         config
     }
 
+    /// Runs the work with the runner of the script host.
     fn run<T>(work: impl FnOnce(Option<Runner<'_>>) -> T) -> T {
         let host = ScriptHost::default();
         let cancel = CancelToken::new();
@@ -860,6 +879,7 @@ mod tests {
         }))
     }
 
+    /// Writes the public key file and returns the verification configuration.
     fn public_file(dir: &Path, name: &str, armored: &str) -> VerifyConfig {
         let path = dir.join(name);
         std::fs::write(&path, armored).expect("write");
@@ -869,6 +889,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: verifies signatures made by gnupg.
     #[test]
     fn verifies_signatures_made_by_gnupg() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -898,6 +919,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reports signature of an unknown key.
     #[test]
     fn reports_signature_of_an_unknown_key() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -911,6 +933,7 @@ mod tests {
         assert_eq!(result.key.as_deref(), Some(ED25519_FINGERPRINT));
     }
 
+    /// Covers the case: reports garbage as a bad signature.
     #[test]
     fn reports_garbage_as_a_bad_signature() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -920,6 +943,7 @@ mod tests {
         assert_eq!(result.status, SignatureStatus::Bad);
     }
 
+    /// Covers the case: reports signatures as unsupported without a program.
     #[test]
     fn reports_signatures_as_unsupported_without_a_program() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -933,6 +957,7 @@ mod tests {
         assert_eq!(missing.status, SignatureStatus::Unsupported);
     }
 
+    /// Covers the case: signs with a key file and verifies the signature.
     #[test]
     fn signs_with_a_key_file_and_verifies_the_signature() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -963,6 +988,7 @@ mod tests {
         stop_generated_agent(&key.home);
     }
 
+    /// Covers the case: signs with the agent of a gnupg home.
     #[test]
     fn signs_with_the_agent_of_a_gnupg_home() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -1015,6 +1041,7 @@ mod tests {
         stop_generated_agent(&key.home);
     }
 
+    /// Covers the case: reports key file without matching user as missing key.
     #[test]
     fn reports_key_file_without_matching_user_as_missing_key() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -1028,6 +1055,7 @@ mod tests {
         stop_generated_agent(&key.home);
     }
 
+    /// Covers the case: unlocks a key file with a passphrase file.
     #[cfg(unix)]
     #[test]
     fn unlocks_a_key_file_with_a_passphrase_file() {
@@ -1050,6 +1078,7 @@ mod tests {
         stop_generated_agent(&key.home);
     }
 
+    /// Covers the case: refuses to sign when the program cannot run.
     #[test]
     fn refuses_to_sign_when_the_program_cannot_run() {
         let mut config = SigningConfig::new(SignatureFormat::Openpgp, CREATED);
@@ -1061,6 +1090,7 @@ mod tests {
         assert_eq!(error.data().problem.as_deref(), Some("program_unavailable"));
     }
 
+    /// Covers the case: reports a failing program as failed.
     #[test]
     fn reports_a_failing_program_as_failed() {
         let mut config = SigningConfig::new(SignatureFormat::Openpgp, CREATED);

@@ -6,7 +6,7 @@
 // Responsibility:   Heartbeat file of the running service.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Heartbeat file of the running service.
@@ -14,7 +14,7 @@
 //! The service replaces `service.hb` every `space.heartbeat_ms` (never less
 //! often than once per second). Readers decide whether the service is alive
 //! from the age of `beat` and the existence of `pid`; together with a `ping`
-//! on the control channel this is the liveness rule of the journal.
+//! on the control channel this is the liveness rule of the log.
 //!
 //! The file is one JSON object:
 //!
@@ -121,6 +121,7 @@ impl Heartbeat {
 /// assert_eq!(text, "2026-11-18T11:06:40.5Z");
 /// assert_eq!(parse_instant(&text), Some(instant));
 /// ```
+/// The example shows the use of `format_instant`.
 #[must_use]
 pub fn format_instant(instant: WallTime) -> String {
     let millis = i64::try_from(instant.unix_nanos().div_euclid(NANOS_PER_MILLI)).unwrap_or(0);
@@ -172,6 +173,7 @@ pub(crate) struct HeartbeatWriter {
 }
 
 impl HeartbeatWriter {
+    /// Creates the heartbeat file for the process.
     pub(crate) fn new(path: PathBuf, pid: u32, started: WallTime, protocol: u32) -> Self {
         let mut temp = path.clone().into_os_string();
         temp.push(format!(".{pid}.{TEMP_SUFFIX}"));
@@ -231,6 +233,7 @@ impl HeartbeatWriter {
         self.remove();
     }
 
+    /// Removes the heartbeat file and its temporary file.
     pub(crate) fn remove(&self) {
         let _absent_is_fine = fs::remove_file(&self.path);
         let _absent_is_fine = fs::remove_file(&self.temp);
@@ -241,6 +244,7 @@ impl HeartbeatWriter {
 mod tests {
     use super::*;
 
+    /// Returns the module states used by the tests.
     fn modules() -> BTreeMap<String, ModuleState> {
         BTreeMap::from([
             ("schedule".to_owned(), ModuleState::Running),
@@ -248,6 +252,7 @@ mod tests {
         ])
     }
 
+    /// Covers the case: interval is clamped to one second.
     #[test]
     fn interval_is_clamped_to_one_second() {
         assert_eq!(interval(500), Duration::from_millis(500));
@@ -255,6 +260,7 @@ mod tests {
         assert_eq!(interval(0), Duration::from_millis(50));
     }
 
+    /// Covers the case: written heartbeat reads back with age.
     #[test]
     fn written_heartbeat_reads_back_with_age() {
         let dir = tempfile::tempdir().unwrap();
@@ -274,6 +280,7 @@ mod tests {
         assert_eq!(read(&path).unwrap(), None);
     }
 
+    /// Covers the case: unknown module state and garbage are tolerated.
     #[test]
     fn unknown_module_state_and_garbage_are_tolerated() {
         let dir = tempfile::tempdir().unwrap();

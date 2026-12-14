@@ -6,7 +6,7 @@
 // Responsibility:   Reading of the arguments of the administration commands, the checks of names and the text form of the programs that undo a change.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of the arguments of the administration commands, the checks of
@@ -73,6 +73,7 @@ pub(crate) fn number(args: &BoundArgs, name: &str, max: i64) -> Result<Option<i6
     }
 }
 
+/// Builds the error of an argument of a wrong type.
 fn type_error(name: &str, expected: &str, found: &Value) -> Error {
     Error::new(
         ErrorCode::Type,

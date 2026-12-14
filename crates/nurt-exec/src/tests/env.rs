@@ -6,12 +6,12 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (env).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::host::TestHost;
-use nurt_testkit::journal::NoopJournal;
+use nurt_testkit::log::NoopLog;
 use nurt_testkit::vfs::VirtualFs;
 
 use super::*;
@@ -22,7 +22,7 @@ fn env() -> ExecEnv {
     ExecEnv::new(
         Arc::new(Registry::load_embedded().unwrap()),
         fs.clone(),
-        Arc::new(NoopJournal::new(fs)),
+        Arc::new(NoopLog::new(fs)),
         clock,
         Arc::new(TestHost::linux()),
     )

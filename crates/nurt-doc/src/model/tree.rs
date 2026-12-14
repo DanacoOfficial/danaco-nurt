@@ -6,7 +6,7 @@
 // Responsibility:   Document node tree with byte spans, positions, comments and style, and the builder of the tree.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::collections::HashMap;
@@ -618,6 +618,7 @@ impl DocTree {
         self.value_at(id, semantics, depth, 0)
     }
 
+    /// Returns the value of the node under the semantics.
     fn value_at(
         &self,
         id: NodeId,
@@ -659,6 +660,7 @@ impl DocTree {
         }
     }
 
+    /// Returns the value of the map node under the semantics.
     fn map_value(
         &self,
         id: NodeId,
@@ -695,6 +697,7 @@ impl DocTree {
     }
 }
 
+/// Converts the position to an index.
 fn to_index(position: usize) -> i64 {
     i64::try_from(position).unwrap_or(i64::MAX)
 }
@@ -704,10 +707,12 @@ mod tests {
     use super::*;
     use crate::model::MapSemantics;
 
+    /// Builds the specification of a node of the kind for the tests.
     fn spec(kind: NodeKind) -> NodeSpec {
         NodeSpec::new(kind, Span::new(0, 0))
     }
 
+    /// Covers the case: value of keeps documents nested deeper than the alias chain limit.
     #[test]
     fn value_of_keeps_documents_nested_deeper_than_the_alias_chain_limit() {
         let mut builder = TreeBuilder::new(b"");
@@ -731,6 +736,7 @@ mod tests {
         assert_eq!(current.get("leaf"), Some(&Value::Int(1)));
     }
 
+    /// Covers the case: value of follows aliases and stops at a cycle.
     #[test]
     fn value_of_follows_aliases_and_stops_at_a_cycle() {
         let mut builder = TreeBuilder::new(b"");
@@ -753,6 +759,7 @@ mod tests {
         assert!(value.get("c").is_some());
     }
 
+    /// Covers the case: repeated names form a list only under conflict semantics.
     #[test]
     fn repeated_names_form_a_list_only_under_conflict_semantics() {
         let mut builder = TreeBuilder::new(b"");
@@ -775,6 +782,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: depth limit returns empty containers below it.
     #[test]
     fn depth_limit_returns_empty_containers_below_it() {
         let mut builder = TreeBuilder::new(b"");
@@ -789,6 +797,7 @@ mod tests {
         assert_eq!(value.get("l"), Some(&Value::List(Vec::new())));
     }
 
+    /// Covers the case: list positions skip comments and do not depend on the length.
     #[test]
     fn list_positions_skip_comments_and_do_not_depend_on_the_length() {
         let mut builder = TreeBuilder::new(b"");
@@ -805,6 +814,7 @@ mod tests {
         assert_eq!(tree.path_of(first, &semantics).to_string(), "[0]");
     }
 
+    /// Covers the case: path of names members and indexes repeated names.
     #[test]
     fn path_of_names_members_and_indexes_repeated_names() {
         let mut builder = TreeBuilder::new(b"");
@@ -823,6 +833,7 @@ mod tests {
         assert_eq!(tree.document_of(second), Some(0));
     }
 
+    /// Covers the case: the rank of repeated names is computed once when the tree is finished.
     #[test]
     fn the_rank_of_repeated_names_is_computed_once_when_the_tree_is_finished() {
         let count = 8_000;

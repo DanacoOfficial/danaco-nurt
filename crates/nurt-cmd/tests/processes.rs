@@ -6,7 +6,7 @@
 // Responsibility:   Programs, batch files, pipes between processes and start through the public interface.
 // Dependencies:     nurt_cmd, tempfile
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programs, batch files, pipes and `start` through the public interface.

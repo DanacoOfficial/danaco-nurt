@@ -6,7 +6,7 @@
 // Responsibility:   Items passed from the walking thread to the iterator before the walking thread waits for the consumer.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::fmt;
@@ -88,6 +88,7 @@ impl FileList {
         self
     }
 
+    /// Builds the walk options from the specification.
     fn options(&self, spec: &WalkSpec) -> WalkOptions {
         let defaults = WalkOptions::default();
         WalkOptions {
@@ -114,6 +115,7 @@ impl FileList {
 }
 
 impl fmt::Debug for FileList {
+    /// Writes the debug description of the listing.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FileList")
             .field("threads", &self.threads)
@@ -198,6 +200,7 @@ struct Entries {
 impl Iterator for Entries {
     type Item = Result<WalkEntry>;
 
+    /// Returns the next entry from the channel.
     fn next(&mut self) -> Option<Self::Item> {
         self.receiver.recv().ok()
     }

@@ -6,7 +6,7 @@
 // Responsibility:   Server side of `git-upload-pack` with protocol version 2, run in a thread of the client process.
 // Dependencies:     bstr, gix, gix_packetline
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Server side of `git-upload-pack` with protocol version 2, run in a
@@ -49,10 +49,12 @@ struct Advertised {
     peeled: Option<ObjectId>,
 }
 
+/// Builds the error for the protocol violation.
 fn protocol_error(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
 }
 
+/// Writes the text as a data line.
 fn data_line(out: &mut impl Write, text: &str) -> io::Result<()> {
     encode::data_to_write(text.as_bytes(), out).map(|_| ())
 }
@@ -86,6 +88,7 @@ pub(crate) fn serve(
     }
 }
 
+/// Writes the advertisement of the repository.
 fn advertise(repo: &gix::Repository, out: &mut impl Write) -> io::Result<()> {
     data_line(out, "version 2\n")?;
     data_line(
@@ -147,6 +150,7 @@ fn resolve_symbolic(repo: &gix::Repository, name: &str) -> Option<ObjectId> {
     None
 }
 
+/// Returns the peeled object of the tag.
 fn peeled(repo: &gix::Repository, id: ObjectId) -> Option<ObjectId> {
     let object = repo.find_object(id).ok()?;
     if object.kind != gix::objs::Kind::Tag {
@@ -155,6 +159,7 @@ fn peeled(repo: &gix::Repository, id: ObjectId) -> Option<ObjectId> {
     object.peel_tags_to_end().ok().map(|o| o.id)
 }
 
+/// Returns the references that the repository advertises.
 fn advertised_refs(repo: &gix::Repository) -> io::Result<Vec<Advertised>> {
     let mut refs = Vec::new();
     if let Ok(head) = repo.find_reference("HEAD") {
@@ -198,6 +203,7 @@ fn advertised_refs(repo: &gix::Repository) -> io::Result<Vec<Advertised>> {
     Ok(refs)
 }
 
+/// Writes the list of references for the arguments.
 fn ls_refs(repo: &gix::Repository, arguments: &[String], out: &mut impl Write) -> io::Result<()> {
     let symrefs = arguments.iter().any(|a| a == "symrefs");
     let peel = arguments.iter().any(|a| a == "peel");
@@ -227,6 +233,7 @@ fn ls_refs(repo: &gix::Repository, arguments: &[String], out: &mut impl Write) -
     encode::flush_to_write(&mut *out).map(|_| ())
 }
 
+/// Parses the object identifier and checks that the object exists.
 fn parse_id(repo: &gix::Repository, text: &str) -> io::Result<ObjectId> {
     let id = ObjectId::from_hex(text.as_bytes())
         .map_err(|_| protocol_error(format!("invalid object id '{text}'")))?;
@@ -238,6 +245,7 @@ fn parse_id(repo: &gix::Repository, text: &str) -> io::Result<ObjectId> {
     Ok(id)
 }
 
+/// Parses the arguments of the fetch request.
 fn parse_fetch(repo: &gix::Repository, arguments: &[String]) -> io::Result<FetchRequest> {
     let mut request = FetchRequest::default();
     for argument in arguments {
@@ -268,6 +276,7 @@ fn parse_fetch(repo: &gix::Repository, arguments: &[String]) -> io::Result<Fetch
     Ok(request)
 }
 
+/// Answers the fetch request and writes the pack.
 fn fetch(
     repo: &gix::Repository,
     arguments: &[String],

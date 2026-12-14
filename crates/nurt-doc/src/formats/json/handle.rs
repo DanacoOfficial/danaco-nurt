@@ -6,7 +6,7 @@
 // Responsibility:   Registered formats `json` and `jsonc` and their document handle.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registered formats `json` and `jsonc` and their document handle.
@@ -72,10 +72,12 @@ impl JsonFormat {
 }
 
 impl DocFormat for JsonFormat {
+    /// Returns the identifier of the format.
     fn id(&self) -> DocFormatId {
         self.dialect.format_id()
     }
 
+    /// Returns the file extensions of the dialect.
     fn extensions(&self) -> &[&'static str] {
         match self.dialect {
             Dialect::Json => &["json"],
@@ -83,6 +85,7 @@ impl DocFormat for JsonFormat {
         }
     }
 
+    /// Returns the file names of the dialect.
     fn file_names(&self) -> &[&'static str] {
         match self.dialect {
             Dialect::Json => &[],
@@ -117,6 +120,7 @@ impl DocFormat for JsonFormat {
         }
     }
 
+    /// Opens the content as a document of the dialect.
     fn open(&self, content: Vec<u8>, _options: &DocOptions) -> Result<Box<dyn DocHandle>> {
         let id = self.id();
         let text = String::from_utf8(content).map_err(|error| {
@@ -150,6 +154,7 @@ fn uses_jsonc_syntax(tree: &Tree) -> bool {
 struct JsonReference(Dialect);
 
 impl ReferenceParser for JsonReference {
+    /// Parses the text into the values it contains.
     fn parse(&self, text: &[u8]) -> Result<Vec<Value>> {
         let id = self.0.format_id();
         let text = std::str::from_utf8(text).map_err(|error| {
@@ -230,10 +235,12 @@ impl JsonHandle {
         Ok(keys)
     }
 
+    /// Returns the reference parser of the dialect.
     fn reference(&self) -> JsonReference {
         JsonReference(self.document.dialect())
     }
 
+    /// Builds the expectation of the document.
     fn expectation(&self) -> Expectation<'static> {
         Expectation::new(vec![self.document.to_value()], &SEMANTICS)
     }
@@ -414,22 +421,27 @@ impl JsonHandle {
 }
 
 impl DocHandle for JsonHandle {
+    /// Returns the format of the document.
     fn format(&self) -> DocFormatId {
         self.document.dialect().format_id()
     }
 
+    /// Returns the text of the document.
     fn text(&self) -> &[u8] {
         self.document.text().as_bytes()
     }
 
+    /// Returns the tree of the document.
     fn tree(&self) -> &DocTree {
         &self.tree
     }
 
+    /// Returns the semantics of the format.
     fn semantics(&self) -> &dyn FormatSemantics {
         &SEMANTICS
     }
 
+    /// Sets the value at the key.
     fn set(&mut self, key: &KeyPath, value: &Value, options: &SetOptions) -> Result<EditReport> {
         let keys = self.concrete_keys(key)?;
         let mut plan = EditPlan::new();
@@ -451,6 +463,7 @@ impl DocHandle for JsonHandle {
         self.commit(plan, &expectation)
     }
 
+    /// Removes the value at the key.
     fn remove(&mut self, key: &KeyPath) -> Result<EditReport> {
         let keys = self.removal_order(self.concrete_keys(key)?)?;
         let ordered: Vec<KeyPath> = keys.iter().map(|(concrete, _)| concrete.clone()).collect();
@@ -494,10 +507,12 @@ fn record(plan: &mut EditPlan, outcome: &Outcome, key: &KeyPath) {
     }
 }
 
+/// Converts the span of the syntax into a span.
 const fn span(span: syntax::Span) -> Span {
     Span::new(span.start, span.end)
 }
 
+/// Builds the error of a mismatch with the semantics.
 fn mismatch(message: &str) -> Error {
     constructs::unsupported(DOC_SEMANTIC_MISMATCH, message)
 }
@@ -524,6 +539,7 @@ fn build_tree(document: &JsonDocument) -> DocTree {
     builder.finish()
 }
 
+/// Builds the specification of the node.
 fn node_spec(document: &JsonDocument, id: syntax::NodeId, entry: Option<&Entry>) -> NodeSpec {
     let node = &document.tree.node(id);
     let value_span = span(node.span);
@@ -587,16 +603,19 @@ mod tests {
 
     use super::*;
 
+    /// Creates the handle of the text and the dialect for the tests.
     fn handle(text: &str, dialect: Dialect) -> JsonHandle {
         JsonHandle::new(JsonDocument::parse(text, dialect).unwrap())
     }
 
+    /// Parses the key path for the tests.
     fn key(text: &str) -> KeyPath {
         KeyPath::parse(text).unwrap()
     }
 
     const CREATE: SetOptions = SetOptions { create: true };
 
+    /// Covers the case: builds a tree with names spans values and comments.
     #[test]
     fn builds_a_tree_with_names_spans_values_and_comments() {
         let doc = handle(
@@ -624,6 +643,7 @@ mod tests {
         assert_eq!(doc.to_value().unwrap(), doc.document().to_value());
     }
 
+    /// Covers the case: sets every value matched by a pattern.
     #[test]
     fn sets_every_value_matched_by_a_pattern() {
         let mut doc = handle("[{\"a\": 1}, {\"a\": 2}, {\"b\": 3}]", Dialect::Json);
@@ -632,6 +652,7 @@ mod tests {
         assert_eq!(doc.text(), b"[{\"a\": 0}, {\"a\": 0}, {\"b\": 3}]");
     }
 
+    /// Covers the case: removes every value matched by a pattern.
     #[test]
     fn removes_every_value_matched_by_a_pattern() {
         let mut doc = handle(
@@ -643,6 +664,7 @@ mod tests {
         assert_eq!(doc.text(), b"{\n  \"l\": [],\n  \"k\": 0\n}");
     }
 
+    /// Covers the case: a pattern that selects nothing fails with key not found.
     #[test]
     fn a_pattern_that_selects_nothing_fails_with_key_not_found() {
         let mut doc = handle("{\"l\": []}", Dialect::Json);
@@ -652,6 +674,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::KeyNotFound);
     }
 
+    /// Covers the case: reports repeated member names and created keys.
     #[test]
     fn reports_repeated_member_names_and_created_keys() {
         let mut doc = handle("{\"a\": 1, \"a\": 2}", Dialect::Json);
@@ -665,6 +688,7 @@ mod tests {
         assert_eq!(doc.text(), b"{\"x\": {\"y\": null}}");
     }
 
+    /// Covers the case: removes a member below a repeated name once.
     #[test]
     fn removes_a_member_below_a_repeated_name_once() {
         let mut doc = handle(
@@ -676,6 +700,7 @@ mod tests {
         assert_eq!(doc.text(), b"{\"a\": {\"x\": 1}, \"a\": {\"y\": 3}}");
     }
 
+    /// Covers the case: setting the current value reports no change.
     #[test]
     fn setting_the_current_value_reports_no_change() {
         let mut doc = handle("{\"n\": 1e400}", Dialect::Json);
@@ -686,6 +711,7 @@ mod tests {
         assert_eq!(report.replacements, 0);
     }
 
+    /// Covers the case: rejects invalid text when opening.
     #[test]
     fn rejects_invalid_text_when_opening() {
         let format = JsonFormat::new(Dialect::Json);
@@ -697,6 +723,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: sniffs documents of each dialect.
     #[test]
     fn sniffs_documents_of_each_dialect() {
         let json = JsonFormat::new(Dialect::Json);
@@ -714,6 +741,7 @@ mod tests {
         assert_eq!(jsonc.extensions(), &["jsonc"]);
     }
 
+    /// Covers the case: reference parser reads one document.
     #[test]
     fn reference_parser_reads_one_document() {
         let values = JsonReference(Dialect::Jsonc)

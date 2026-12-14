@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/node/src/connection.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -454,6 +454,7 @@ interface Referable {
 
 const utf8 = new TextEncoder();
 
+// Builds the error of the cancelled call.
 function cancelled(signal: AbortSignal | undefined): NurtError {
   return new NurtError("NURT_E_CANCELLED", "the call was cancelled", { cause: signal?.reason });
 }

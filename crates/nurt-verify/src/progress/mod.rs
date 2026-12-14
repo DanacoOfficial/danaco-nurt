@@ -6,7 +6,7 @@
 // Responsibility:   Progress and estimated time of the test and analysis commands.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Progress and estimated time of the test and analysis commands.

@@ -6,7 +6,7 @@
 // Responsibility:   Parameters of `run`: bound arguments with the configured defaults.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameters of `run`: bound arguments with the configured defaults.
@@ -602,6 +602,7 @@ fn constant_command(args: &BoundArgs) -> Option<Vec<String>> {
     }
 }
 
+/// Returns whether the run waits for the end of the process.
 fn waits(args: &BoundArgs, config: &Config) -> bool {
     if matches!(args.value("background"), Some(Value::Bool(true))) {
         return false;
@@ -697,6 +698,7 @@ pub(super) fn track_mode(mode: TrackChanges) -> TrackMode {
     }
 }
 
+/// Returns the track mode with the name.
 fn track_mode_named(mode: &str) -> Result<TrackMode> {
     match mode {
         "auto" => Ok(TrackMode::Auto),
@@ -727,6 +729,7 @@ fn given(args: &BoundArgs, ctx: &ExecCtx, name: &str) -> Result<Option<Value>> {
     }
 }
 
+/// Returns the optional text argument.
 fn text(args: &BoundArgs, ctx: &ExecCtx, name: &str) -> Result<Option<String>> {
     let value = match args.get(name) {
         Some(ArgValue::Absent) | None => None,
@@ -739,6 +742,7 @@ fn text(args: &BoundArgs, ctx: &ExecCtx, name: &str) -> Result<Option<String>> {
     }
 }
 
+/// Returns the optional flag argument.
 fn flag(args: &BoundArgs, ctx: &ExecCtx, name: &str) -> Result<Option<bool>> {
     match args.eval(name, None, ctx)? {
         None | Some(Value::Null) => Ok(None),
@@ -764,6 +768,7 @@ fn count(args: &BoundArgs, ctx: &ExecCtx, name: &str) -> Result<Option<usize>> {
     }
 }
 
+/// Returns the number of lines from the argument or the configured value.
 fn lines(args: &BoundArgs, ctx: &ExecCtx, name: &str, configured: u32) -> Result<u32> {
     match given(args, ctx, name)? {
         None => Ok(configured),
@@ -774,6 +779,7 @@ fn lines(args: &BoundArgs, ctx: &ExecCtx, name: &str, configured: u32) -> Result
     }
 }
 
+/// Converts the value to a duration.
 fn std_duration(name: &str, value: &Value) -> Result<Duration> {
     match value {
         Value::Duration(duration) => duration
@@ -783,6 +789,7 @@ fn std_duration(name: &str, value: &Value) -> Result<Duration> {
     }
 }
 
+/// Returns the duration from the argument or the default value.
 fn duration_or(
     args: &BoundArgs,
     ctx: &ExecCtx,
@@ -795,6 +802,7 @@ fn duration_or(
     }
 }
 
+/// Returns the optional duration argument.
 fn optional_duration(args: &BoundArgs, ctx: &ExecCtx, name: &str) -> Result<Option<Duration>> {
     match args.eval(name, None, ctx)? {
         None | Some(Value::Null) => Ok(None),
@@ -802,6 +810,7 @@ fn optional_duration(args: &BoundArgs, ctx: &ExecCtx, name: &str) -> Result<Opti
     }
 }
 
+/// Returns the time that the run waits for the process.
 fn wait(args: &BoundArgs, ctx: &ExecCtx, config: &Config) -> Result<Option<Duration>> {
     if flag(args, ctx, "background")? == Some(true) {
         return Ok(Some(START_CONFIRMATION));
@@ -835,6 +844,7 @@ pub(super) fn path_value(name: &str, value: &Value, base: Option<&Path>) -> Resu
     }
 }
 
+/// Returns the working directory of the run.
 fn working_directory(args: &BoundArgs, ctx: &ExecCtx) -> Result<PathBuf> {
     let base = ctx.options().base.as_deref().map(PathBuf::from);
     match args.eval("cwd", None, ctx)? {
@@ -855,11 +865,12 @@ fn process_directory() -> Result<PathBuf> {
         .ok_or_else(|| {
             Error::new(
                 ErrorCode::MissingParam,
-                "`run` has no working directory: the process has no current directory; give `cwd` or the call parameter `base`",
+                "`run` has no working directory of the program (`cwd`): the console has no current directory; give `cwd` or the call parameter `base`",
             )
         })
 }
 
+/// Returns the environment variables of the run.
 fn environment(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<EnvVar>> {
     match args.eval("env", None, ctx)? {
         None | Some(Value::Null) => Ok(Vec::new()),
@@ -880,6 +891,7 @@ fn environment(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<EnvVar>> {
     }
 }
 
+/// Returns the source of the standard input.
 fn stdin(args: &BoundArgs, ctx: &ExecCtx, cwd: &Path) -> Result<StdinSource> {
     let file = match args.value("stdin_file") {
         None | Some(Value::Null) => None,
@@ -1010,6 +1022,7 @@ pub(super) fn descriptor(key: &str, value: &Value, cwd: &Path) -> Result<ExtraDe
     })
 }
 
+/// Returns the paths that are watched for changes.
 fn watch_paths(args: &BoundArgs, ctx: &ExecCtx, cwd: &Path) -> Result<Vec<PathBuf>> {
     match args.eval("watch", None, ctx)? {
         None | Some(Value::Null) => Ok(vec![cwd.to_path_buf()]),
@@ -1021,6 +1034,7 @@ fn watch_paths(args: &BoundArgs, ctx: &ExecCtx, cwd: &Path) -> Result<Vec<PathBu
     }
 }
 
+/// Returns the text of the regular expression value.
 fn regex_text(name: &str, value: &Value) -> Result<String> {
     match value {
         Value::Regex(regex) if regex.flags.is_empty() => Ok(regex.pattern.clone()),
@@ -1030,6 +1044,7 @@ fn regex_text(name: &str, value: &Value) -> Result<String> {
     }
 }
 
+/// Returns the optional regular expression argument.
 fn optional_regex(args: &BoundArgs, ctx: &ExecCtx, name: &str) -> Result<Option<String>> {
     match args.eval(name, None, ctx)? {
         None | Some(Value::Null) => Ok(None),
@@ -1037,6 +1052,7 @@ fn optional_regex(args: &BoundArgs, ctx: &ExecCtx, name: &str) -> Result<Option<
     }
 }
 
+/// Returns the output view of the run.
 fn output_view(args: &BoundArgs, ctx: &ExecCtx, config: &Config) -> Result<OutputView> {
     let show = match text(args, ctx, "show")?.as_deref() {
         None | Some("auto") => ShowMode::Auto,
@@ -1199,6 +1215,7 @@ fn shell(args: &BoundArgs, ctx: &ExecCtx) -> Result<Shell> {
     }
 }
 
+/// Builds the error for the argument of the wrong type.
 fn type_error(name: &str, expected: &str, found: &Value) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -1209,6 +1226,7 @@ fn type_error(name: &str, expected: &str, found: &Value) -> Error {
     )
 }
 
+/// Builds the error for the invalid value of the argument.
 fn invalid(name: &str, reason: &str) -> Error {
     Error::new(ErrorCode::InvalidValue, format!("`{name}` {reason}"))
 }

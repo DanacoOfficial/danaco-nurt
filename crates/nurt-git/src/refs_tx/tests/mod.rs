@@ -6,7 +6,7 @@
 // Responsibility:   Unit tests of reference transactions on repositories built in temporary directories.
 // Dependencies:     bstr, gix_hash, gix_ref, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Unit tests of reference transactions on repositories built in temporary
@@ -18,9 +18,9 @@ use bstr::ByteSlice;
 use gix_hash::ObjectId;
 use gix_ref::{FullName, Target};
 use nurt_contracts::error::ErrorCode;
-use nurt_contracts::journal::{MutationTx, RollbackReason};
+use nurt_contracts::log::{MutationTx, RollbackReason};
 
-use super::test_journal::{TestJournal, abs, assert_only_declared_changes, tree_state};
+use super::test_log::{TestLog, abs, assert_only_declared_changes, tree_state};
 use super::*;
 
 const A: &str = "1111111111111111111111111111111111111111";
@@ -50,7 +50,7 @@ fn entry(old: &str, new: &str, message: &str) -> String {
 struct Fixture {
     _dir: tempfile::TempDir,
     git: PathBuf,
-    journal: TestJournal,
+    log: TestLog,
     log_all: LogAllRefUpdates,
 }
 
@@ -61,7 +61,7 @@ impl Fixture {
         let fixture = Self {
             _dir: dir,
             git,
-            journal: TestJournal::new(),
+            log: TestLog::new(),
             log_all: LogAllRefUpdates::Standard,
         };
         fixture.write("HEAD", "ref: refs/heads/main\n");
@@ -123,7 +123,7 @@ impl Fixture {
             refs.push(edit);
         }
         let before = tree_state(&self.git);
-        let mut tx = self.journal.begin();
+        let mut tx = self.log.begin();
         let outcomes = match refs
             .prepare()
             .and_then(|prepared| prepared.apply(tx.as_mut()))
@@ -141,10 +141,10 @@ impl Fixture {
         };
         let after = tree_state(&self.git);
         assert_only_declared_changes(&before, &after, tx.declared(), &[]);
-        let committed = self.journal.committed();
+        let committed = self.log.committed();
         tx.commit().unwrap();
-        if self.journal.committed() > committed {
-            self.journal.undo_last();
+        if self.log.committed() > committed {
+            self.log.undo_last();
             assert_eq!(
                 tree_state(&self.git),
                 before,
@@ -347,7 +347,7 @@ fn lock_appearing_after_prepare_fails_with_git_locked() {
     refs.push(set("refs/heads/main", obj(B), PreviousValue::Any, "x"));
     let prepared = refs.prepare().unwrap();
     fx.write("refs/heads/main.lock", "");
-    let mut tx = fx.journal.begin();
+    let mut tx = fx.log.begin();
     let error = prepared.apply(tx.as_mut()).unwrap_err();
     assert_eq!(error.code, ErrorCode::GitLocked);
 }
@@ -360,7 +360,7 @@ fn concurrent_change_after_prepare_fails_with_stale_and_rolls_back() {
     let prepared = refs.prepare().unwrap();
     fx.write("refs/heads/main", &format!("{C}\n"));
     let before = tree_state(&fx.git);
-    let mut tx = fx.journal.begin();
+    let mut tx = fx.log.begin();
     let error = prepared.apply(tx.as_mut()).unwrap_err();
     assert_eq!(error.code, ErrorCode::Stale);
     tx.rollback(RollbackReason::TargetFailed).unwrap();
@@ -738,7 +738,7 @@ fn per_worktree_refs_live_in_the_worktree_directory() {
     refs.push(set("refs/bisect/bad", obj(C), PreviousValue::Any, "m"));
     refs.push(set("refs/heads/shared", obj(C), PreviousValue::Any, "m"));
     refs.push(set("HEAD", obj(C), PreviousValue::Any, "detached"));
-    let mut tx = fx.journal.begin();
+    let mut tx = fx.log.begin();
     refs.prepare().unwrap().apply(tx.as_mut()).unwrap();
     assert!(worktree.join("refs/bisect/bad").is_file());
     assert!(common.join("refs/heads/shared").is_file());
@@ -822,7 +822,7 @@ fn prepared_transaction_reports_targets_before_applying() {
     assert!(!prepared.is_empty());
     assert_eq!(prepared.outcomes()[0].kind, RefChangeKind::Created);
     let targets = prepared.targets();
-    let mut tx = fx.journal.begin();
+    let mut tx = fx.log.begin();
     prepared.declare(tx.as_mut()).unwrap();
     assert_eq!(tx.declared(), targets.as_slice());
     prepared.apply(tx.as_mut()).unwrap();
@@ -876,8 +876,8 @@ fn every_file_is_one_target_checked_against_its_previous_content() {
     let paths: Vec<PathBuf> = targets
         .iter()
         .map(|target| match &target.path {
-            nurt_contracts::journal::TargetPath::Fs(path) => path.as_path().to_path_buf(),
-            nurt_contracts::journal::TargetPath::Provider(_) => unreachable!(),
+            nurt_contracts::log::TargetPath::Fs(path) => path.as_path().to_path_buf(),
+            nurt_contracts::log::TargetPath::Provider(_) => unreachable!(),
         })
         .collect();
     let unique: std::collections::BTreeSet<&PathBuf> = paths.iter().collect();
@@ -890,22 +890,22 @@ fn every_file_is_one_target_checked_against_its_previous_content() {
     let main = targets
         .iter()
         .find(|target| {
-            target.path == nurt_contracts::journal::TargetPath::Fs(abs(&fx.path("refs/heads/main")))
+            target.path == nurt_contracts::log::TargetPath::Fs(abs(&fx.path("refs/heads/main")))
         })
         .unwrap();
-    assert_eq!(main.action, nurt_contracts::journal::TargetAction::Modify);
+    assert_eq!(main.action, nurt_contracts::log::TargetAction::Modify);
     assert!(matches!(
         main.expect,
-        nurt_contracts::journal::Expect::Hash(_)
+        nurt_contracts::log::Expect::Hash(_)
     ));
     let topic = targets
         .iter()
         .find(|target| {
             target.path
-                == nurt_contracts::journal::TargetPath::Fs(abs(&fx.path("refs/heads/topic")))
+                == nurt_contracts::log::TargetPath::Fs(abs(&fx.path("refs/heads/topic")))
         })
         .unwrap();
-    assert_eq!(topic.expect, nurt_contracts::journal::Expect::Absent);
+    assert_eq!(topic.expect, nurt_contracts::log::Expect::Absent);
 }
 
 #[test]
@@ -919,7 +919,7 @@ fn transaction_without_changes_declares_nothing() {
     ));
     let prepared = refs.prepare().unwrap();
     assert!(prepared.is_empty());
-    let mut tx = fx.journal.begin();
+    let mut tx = fx.log.begin();
     prepared.apply(tx.as_mut()).unwrap();
     assert!(tx.declared().is_empty());
 }

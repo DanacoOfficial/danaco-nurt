@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git::checkpoint::support
-// Responsibility:   Repository access, identity, content filters, trees and journaled writes shared by the checkpoint and working tree commands.
+// Responsibility:   Repository access, identity, content filters, trees and recorded writes shared by the checkpoint and working tree commands.
 // Dependencies:     gix, nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Repository access, identity, content filters, trees and journaled writes
+//! Repository access, identity, content filters, trees and recorded writes
 //! shared by the checkpoint and working tree commands.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -21,7 +21,7 @@ use gix::hash::ObjectId;
 use gix::objs::tree::EntryKind;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, ContentHash};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, Mutation, MutationTx, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::stage::ExecCtx;
@@ -115,7 +115,7 @@ pub(crate) fn workdir(repo: &gix::Repository) -> Result<PathBuf> {
     })
 }
 
-/// Converts a native path to a journal path.
+/// Converts a native path to a log path.
 pub(crate) fn abs(path: &Path) -> Result<AbsPath> {
     AbsPath::new(path).map_err(|err| {
         Error::new(
@@ -195,6 +195,7 @@ pub(crate) fn repo_relative(root: &Path, input: &str) -> Result<BString> {
     Ok(BString::from(parts.join("/")))
 }
 
+/// Builds the error that reports that the path lies outside the repository.
 fn outside_repo(input: &str) -> Error {
     problem(
         ErrorCode::GitNotRepository,
@@ -284,6 +285,7 @@ pub(crate) fn committer(repo: &gix::Repository, ctx: &ExecCtx) -> gix::actor::Si
     }
 }
 
+/// Returns the global configuration file when it exists.
 fn global_config(ctx: &ExecCtx) -> Option<gix::config::File> {
     let path = ctx.host().info().home.join(".gitconfig");
     if !path.is_file() {
@@ -292,6 +294,7 @@ fn global_config(ctx: &ExecCtx) -> Option<gix::config::File> {
     gix::config::File::from_path_no_includes(path, gix::config::Source::User).ok()
 }
 
+/// Returns the time to record in the commit.
 fn commit_time(ctx: &ExecCtx) -> gix::date::Time {
     if let Some(parsed) = ctx
         .host()
@@ -336,6 +339,7 @@ pub(crate) fn reflog_line(
     line
 }
 
+/// Formats the time as text.
 fn format_time(time: gix::date::Time) -> String {
     const SECONDS_PER_MINUTE: i32 = 60;
     const MINUTES_PER_HOUR: i32 = 60;
@@ -538,7 +542,7 @@ pub(crate) fn write_tree(
     Ok(tree.detach())
 }
 
-/// SHA-256 of content, as used by the journal to check expected state.
+/// SHA-256 of content, as used by the log to check expected state.
 pub(crate) fn content_hash(bytes: &[u8]) -> ContentHash {
     let digest = Sha256::digest(bytes);
     let mut out = [0_u8; 32];
@@ -587,7 +591,7 @@ enum Step {
 }
 
 /// Changes of one operation, declared in full before the first change and
-/// applied in declaration order through the journal.
+/// applied in declaration order through the log.
 #[derive(Default)]
 pub(crate) struct TxPlan {
     specs: Vec<TargetSpec>,
@@ -599,6 +603,7 @@ pub(crate) struct TxPlan {
 }
 
 impl TxPlan {
+    /// Adds the target with the given path and action.
     fn push(
         &mut self,
         path: &Path,
@@ -821,6 +826,7 @@ pub(crate) fn delete_ref(plan: &mut TxPlan, repo: &gix::Repository, name: &str) 
     Ok(())
 }
 
+/// Returns the packed references content without the reference with the given name.
 fn remove_packed(content: &[u8], name: &str) -> Vec<u8> {
     let mut out = Vec::with_capacity(content.len());
     let mut skip_peeled = false;
@@ -909,6 +915,7 @@ pub(crate) fn serialize_index(state: gix::index::State, path: &Path) -> Result<V
 mod tests {
     use super::*;
 
+    /// Covers the case: scope matches files and directories.
     #[test]
     fn scope_matches_files_and_directories() {
         let scopes = vec![BString::from("src")];
@@ -919,6 +926,7 @@ mod tests {
         assert!(in_scope(b"anything".as_bstr(), &[BString::default()]));
     }
 
+    /// Covers the case: relative paths reject escapes and git directory.
     #[test]
     fn relative_paths_reject_escapes_and_git_directory() {
         let root = &nurt_testkit::paths::abs_path("/srv/repo");
@@ -944,6 +952,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reflog line matches git format.
     #[test]
     fn reflog_line_matches_git_format() {
         let who = gix::actor::Signature {
@@ -964,6 +973,7 @@ mod tests {
         assert!(bare.ends_with(b"+0100\n"));
     }
 
+    /// Covers the case: packed refs line and its peeled value are removed.
     #[test]
     fn packed_refs_line_and_its_peeled_value_are_removed() {
         let content = b"# pack-refs with: peeled fully-peeled sorted \n\
@@ -978,6 +988,7 @@ mod tests {
         assert!(text.starts_with("# pack-refs"));
     }
 
+    /// Builds the tree entries for the given paths.
     fn entries(paths: &[&str]) -> BTreeMap<BString, TreeEntry> {
         let id = ObjectId::null(gix::hash::Kind::Sha1);
         paths
@@ -986,6 +997,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: checkout paths accept ordinary names.
     #[test]
     fn checkout_paths_accept_ordinary_names() {
         let ordinary = entries(&[
@@ -1000,6 +1012,7 @@ mod tests {
         verify_checkout_paths(&BTreeMap::new()).unwrap();
     }
 
+    /// Covers the case: checkout paths refuse escapes and the repository directory.
     #[test]
     fn checkout_paths_refuse_escapes_and_the_repository_directory() {
         let refused = [
@@ -1029,6 +1042,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: checkout paths refuse a file that is also a directory.
     #[test]
     fn checkout_paths_refuse_a_file_that_is_also_a_directory() {
         let error = verify_checkout_paths(&entries(&["a", "a/b"])).unwrap_err();
@@ -1036,6 +1050,7 @@ mod tests {
         verify_checkout_paths(&entries(&["a", "ab/b", "a.b"])).unwrap();
     }
 
+    /// Covers the case: empty identity variables fall back to the configuration.
     #[test]
     fn empty_identity_variables_fall_back_to_the_configuration() {
         use crate::testutil::{TestHost, test_ctx_with};
@@ -1054,6 +1069,7 @@ mod tests {
         assert_eq!(who.email, "config@example.com");
     }
 
+    /// Covers the case: identity characters that break a log line are removed.
     #[test]
     fn identity_characters_that_break_a_log_line_are_removed() {
         use crate::testutil::{TestHost, test_ctx_with};
@@ -1074,6 +1090,7 @@ mod tests {
         assert_eq!(who.email, FALLBACK_EMAIL);
     }
 
+    /// Covers the case: reflog line folds the message to one line.
     #[test]
     fn reflog_line_folds_the_message_to_one_line() {
         let who = gix::actor::Signature {
@@ -1088,6 +1105,7 @@ mod tests {
         let line = reflog_line(null, null, &who, "branch: Created from\n a  b \n");
         assert!(line.ends_with(b"\tbranch: Created from a b\n"));
     }
+    /// Covers the case: lexical resolves dots without touching the file system.
     #[test]
     fn lexical_resolves_dots_without_touching_the_file_system() {
         assert_eq!(lexical(Path::new("/a/./b/../c")), PathBuf::from("/a/c"));
@@ -1095,6 +1113,7 @@ mod tests {
         assert_eq!(lexical(Path::new("/a/b/")), PathBuf::from("/a/b"));
     }
 
+    /// Covers the case: reflog times carry the sign and minutes of the offset.
     #[test]
     fn reflog_times_carry_the_sign_and_minutes_of_the_offset() {
         let time = |offset| gix::date::Time { seconds: 5, offset };
@@ -1103,6 +1122,7 @@ mod tests {
         assert_eq!(format_time(time(5 * 3600 + 45 * 60)), "5 +0545");
     }
 
+    /// Covers the case: lock files are named after the file and block the write.
     #[test]
     fn lock_files_are_named_after_the_file_and_block_the_write() {
         let dir = tempfile::tempdir().unwrap();
@@ -1115,6 +1135,7 @@ mod tests {
         assert!(!error.data().fix.is_empty());
     }
 
+    /// Covers the case: expected state must match after trimming.
     #[test]
     fn expected_state_must_match_after_trimming() {
         let repo = Path::new("/srv/repo");
@@ -1125,6 +1146,7 @@ mod tests {
         assert_eq!(error.data().problem.as_deref(), Some("state_changed"));
     }
 
+    /// Covers the case: current content is expected by hash and a missing file as absent.
     #[test]
     fn current_content_is_expected_by_hash_and_a_missing_file_as_absent() {
         let dir = tempfile::tempdir().unwrap();
@@ -1137,6 +1159,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: packed reference lookup matches whole names only.
     #[test]
     fn packed_reference_lookup_matches_whole_names_only() {
         let dir = tempfile::tempdir().unwrap();
@@ -1155,6 +1178,7 @@ mod tests {
         assert_eq!(packed_ref_line(&repo, "refs/heads/").unwrap(), None);
     }
 
+    /// Covers the case: packed line removal keeps other lines and a missing name changes nothing.
     #[test]
     fn packed_line_removal_keeps_other_lines_and_a_missing_name_changes_nothing() {
         let content = b"# header\n1111111111111111111111111111111111111111 refs/heads/a\n2222222222222222222222222222222222222222 refs/heads/ab\n";
@@ -1167,6 +1191,7 @@ mod tests {
         assert_eq!(remove_packed(b"", "refs/heads/a"), b"");
     }
 
+    /// Covers the case: quote escapes quotes and backslashes.
     #[test]
     fn quote_escapes_quotes_and_backslashes() {
         assert_eq!(quote(r#"a"b\c"#), r#""a\"b\\c""#);

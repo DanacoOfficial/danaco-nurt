@@ -6,7 +6,7 @@
 // Responsibility:   Mutation corpus: generation from valid programs and the check of name, unit and boolean correction against it.
 // Dependencies:     serde_json, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mutation corpus: generation from valid programs and the check of name,
@@ -36,7 +36,7 @@ use nurt_correct::values::{self, Match};
 use serde_json::{Value, json};
 use toml_edit::DocumentMut;
 
-const CORPUS: &str = "tests/d1/correction/mutate/generated.jsonl";
+const CORPUS: &str = "tests/language/correction/mutate/generated.jsonl";
 const REGENERATE: &str = "NURT_REGENERATE_CORPUS";
 const SEED: u64 = 0x6e75_7274_7538_0001;
 const ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyz";

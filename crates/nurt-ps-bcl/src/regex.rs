@@ -6,7 +6,7 @@
 // Responsibility:   System.Text.RegularExpressions on the fancy-regex engine.
 // Dependencies:     nurt-ps-runtime, fancy-regex, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Text.RegularExpressions`: `Regex`, `Match`, `Group`, `Capture`
@@ -30,6 +30,7 @@ use crate::base::{BclObject, BclType, MemberResult, Module, ValueResult, defs, m
 use crate::enums::REGEX_OPTIONS;
 use crate::util::{arg_null, arg_range, enum_arg, plain_i128, text_arg, to_i64, to_usize};
 
+/// Builds the error that reports an unsupported construct.
 fn unsupported(what: &str) -> RuntimeError {
     RuntimeError::new(
         "System.ArgumentException",
@@ -37,6 +38,7 @@ fn unsupported(what: &str) -> RuntimeError {
     )
 }
 
+/// Builds the error that reports a failure to parse the pattern.
 fn parse_error(pattern: &str, detail: &str) -> RuntimeError {
     RuntimeError::new(
         "System.ArgumentException",
@@ -61,6 +63,7 @@ fn take_until(chars: &[char], start: usize, stops: &[char]) -> (String, usize) {
     (text, at)
 }
 
+/// Returns whether the characters at the position form a quantifier.
 fn is_quantifier(chars: &[char], at: usize) -> bool {
     let mut j = at + 1;
     let mut digits = 0;
@@ -320,6 +323,7 @@ pub(crate) struct RegexData {
 static CACHE: LazyLock<Mutex<HashMap<(String, i128), Arc<RegexData>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
+/// Compiles the pattern with the options and returns the cached expression.
 fn compile(pattern: &str, options: i128) -> Result<Arc<RegexData>, RuntimeError> {
     let key = (pattern.to_owned(), options);
     if let Some(found) = CACHE.lock().get(&key) {
@@ -376,10 +380,12 @@ pub(crate) struct MatchData {
     next_byte: usize,
 }
 
+/// Converts the byte offset in the text into an offset in UTF-16 units.
 fn utf16_index(text: &str, byte: usize) -> usize {
     text[..byte].encode_utf16().count()
 }
 
+/// Converts the offset in UTF-16 units into a byte offset in the text.
 fn byte_of_utf16(text: &str, index: usize) -> Option<usize> {
     let mut count = 0usize;
     for (byte, ch) in text.char_indices() {
@@ -395,6 +401,7 @@ fn byte_of_utf16(text: &str, index: usize) -> Option<usize> {
     }
 }
 
+/// Builds the error that reports that the match timed out.
 fn timeout() -> RuntimeError {
     RuntimeError::new(
         "System.Text.RegularExpressions.RegexMatchTimeoutException",
@@ -402,6 +409,7 @@ fn timeout() -> RuntimeError {
     )
 }
 
+/// Finds the first match of the expression in the input from the start offset.
 fn find_from(
     regex: &Arc<RegexData>,
     input: &Arc<str>,
@@ -459,10 +467,12 @@ const MATCH: &str = "System.Text.RegularExpressions.Match";
 const GROUP: &str = "System.Text.RegularExpressions.Group";
 const CAPTURE: &str = "System.Text.RegularExpressions.Capture";
 
+/// Builds the match value.
 fn match_value(data: MatchData) -> ValueResult {
     make(MATCH, data)
 }
 
+/// Builds the match value for a failed match.
 fn failed_match(regex: &Arc<RegexData>, input: &Arc<str>) -> ValueResult {
     let groups = regex
         .names
@@ -480,6 +490,7 @@ fn failed_match(regex: &Arc<RegexData>, input: &Arc<str>) -> ValueResult {
 /// State of a `Group` or `Capture`.
 pub(crate) struct GroupData(GroupInfo);
 
+/// Builds the group value of the type.
 fn group_value(info: &GroupInfo, type_name: &str) -> ValueResult {
     make(type_name, GroupData(info.clone()))
 }
@@ -490,10 +501,12 @@ pub(crate) struct ListData {
     names: Vec<String>,
 }
 
+/// Builds the list value of the type with the items and the names.
 fn list_value(type_name: &str, items: Vec<Value>, names: Vec<String>) -> ValueResult {
     make(type_name, ListData { items, names })
 }
 
+/// Returns all matches of the expression in the input from the start offset.
 fn all_matches(
     regex: &Arc<RegexData>,
     input: &Arc<str>,
@@ -511,6 +524,7 @@ fn all_matches(
     Ok(found)
 }
 
+/// Expands the replacement pattern with the groups of the match.
 fn expand(replacement: &str, m: &MatchData) -> String {
     let chars: Vec<char> = replacement.chars().collect();
     let mut out = String::new();
@@ -613,6 +627,7 @@ enum Replacer {
     Evaluator(nurt_ps_runtime::value::ScriptBlockRef),
 }
 
+/// Returns the replacer that the value describes.
 fn replacer_of(cx: &mut dyn CallContext, value: &Value) -> Replacer {
     match value {
         Value::ScriptBlock(block) => Replacer::Evaluator(block.clone()),
@@ -620,6 +635,7 @@ fn replacer_of(cx: &mut dyn CallContext, value: &Value) -> Replacer {
     }
 }
 
+/// Replaces the matches of the expression in the input.
 fn replace_in(
     cx: &mut dyn CallContext,
     regex: &Arc<RegexData>,
@@ -674,6 +690,7 @@ fn replace_in(
     Ok(out)
 }
 
+/// Splits the input at the matches of the expression.
 fn split_in(
     regex: &Arc<RegexData>,
     input: &Arc<str>,
@@ -738,6 +755,7 @@ pub(crate) fn escape_pattern(text: &str) -> String {
     out
 }
 
+/// Removes the escaping from the pattern text.
 fn unescape_pattern(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::new();
@@ -764,6 +782,7 @@ fn unescape_pattern(text: &str) -> String {
     out
 }
 
+/// Returns the options given in the arguments.
 fn options_arg(args: &[Value]) -> i128 {
     for item in args {
         if let Value::Enum(e) = item {
@@ -779,6 +798,7 @@ fn options_arg(args: &[Value]) -> i128 {
         .unwrap_or(0)
 }
 
+/// Returns the input text given by the value.
 fn input_arg(cx: &mut dyn CallContext, value: &Value) -> Result<Arc<str>, RuntimeError> {
     if value.is_null() {
         return Err(arg_null("input"));
@@ -786,14 +806,17 @@ fn input_arg(cx: &mut dyn CallContext, value: &Value) -> Result<Arc<str>, Runtim
     Ok(Arc::from(text_arg(cx, value)))
 }
 
+/// Returns the compiled expression held by the object.
 fn regex_of(obj: &BclObject) -> Option<&Arc<RegexData>> {
     obj.data::<Arc<RegexData>>()
 }
 
+/// Builds the expression value from the compiled data.
 fn regex_value(data: Arc<RegexData>) -> ValueResult {
     make("System.Text.RegularExpressions.Regex", data)
 }
 
+/// Returns the byte offset of the start position that the value gives.
 fn start_byte(
     cx: &mut dyn CallContext,
     input: &Arc<str>,
@@ -807,6 +830,7 @@ fn start_byte(
 pub(crate) struct RegexModule;
 
 impl Module for RegexModule {
+    /// Constructs the expression from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args.len() {
             1..=3 => {
@@ -821,6 +845,7 @@ impl Module for RegexModule {
         }
     }
 
+    /// Converts the value to an expression.
     fn convert_from(
         &self,
         _ty: &BclType,
@@ -833,6 +858,7 @@ impl Module for RegexModule {
         }
     }
 
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         match name {
             "infinitematchtimeout" => Ok(Some(Value::TimeSpan(
@@ -842,6 +868,7 @@ impl Module for RegexModule {
         }
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -909,6 +936,7 @@ impl Module for RegexModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(r) = regex_of(obj) else {
             return Ok(None);
@@ -928,6 +956,7 @@ impl Module for RegexModule {
         }))
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1030,10 +1059,12 @@ impl Module for RegexModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         regex_of(obj).map(|r| r.pattern.clone()).unwrap_or_default()
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1064,6 +1095,7 @@ impl Module for RegexModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1106,6 +1138,7 @@ impl Module for RegexModule {
     }
 }
 
+/// Builds the collection of the matches of the expression in the input.
 fn matches_value(regex: &Arc<RegexData>, input: &Arc<str>, start: usize) -> ValueResult {
     let found = all_matches(regex, input, start)?;
     let mut items = Vec::with_capacity(found.len());
@@ -1119,10 +1152,12 @@ fn matches_value(regex: &Arc<RegexData>, input: &Arc<str>, start: usize) -> Valu
     )
 }
 
+/// Returns the match data held by the object.
 fn match_of(obj: &BclObject) -> Option<&MatchData> {
     obj.data::<MatchData>()
 }
 
+/// Returns the group selected by the name or the number.
 fn group_for<'a>(m: &'a MatchData, key: &Value) -> Option<&'a GroupInfo> {
     match key {
         Value::String(name) => m.groups.iter().find(|g| g.name == **name),
@@ -1132,6 +1167,7 @@ fn group_for<'a>(m: &'a MatchData, key: &Value) -> Option<&'a GroupInfo> {
     }
 }
 
+/// Builds the group of a failed match with the name.
 fn empty_group(name: &str) -> GroupInfo {
     GroupInfo {
         name: name.to_owned(),
@@ -1146,6 +1182,7 @@ fn empty_group(name: &str) -> GroupInfo {
 pub(crate) struct MatchModule;
 
 impl Module for MatchModule {
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(m) = match_of(obj) else {
             return Ok(None);
@@ -1185,6 +1222,7 @@ impl Module for MatchModule {
         }))
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1216,12 +1254,14 @@ impl Module for MatchModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         match_of(obj)
             .and_then(|m| m.groups.first().map(|g| g.value.clone()))
             .unwrap_or_default()
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1254,6 +1294,7 @@ impl Module for MatchModule {
 pub(crate) struct GroupModule;
 
 impl Module for GroupModule {
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(g) = obj.data::<GroupData>() else {
             return Ok(None);
@@ -1278,12 +1319,14 @@ impl Module for GroupModule {
         }))
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.data::<GroupData>()
             .map(|g| g.0.value.clone())
             .unwrap_or_default()
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1307,6 +1350,7 @@ impl Module for GroupModule {
 pub(crate) struct CollectionModule;
 
 impl Module for CollectionModule {
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(l) = obj.data::<ListData>() else {
             return Ok(None);
@@ -1335,6 +1379,7 @@ impl Module for CollectionModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1375,10 +1420,12 @@ impl Module for CollectionModule {
         }
     }
 
+    /// Returns the items that the object enumerates.
     fn obj_enumerate(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> Option<Vec<Value>> {
         obj.data::<ListData>().map(|l| l.items.clone())
     }
 
+    /// Returns the item at the index.
     fn obj_index_get(
         &self,
         obj: &BclObject,
@@ -1410,6 +1457,7 @@ impl Module for CollectionModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[

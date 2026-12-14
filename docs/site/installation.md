@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Installation of Danaco Nurt: the executable for each operating system, the supported systems and the ways to install it. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Installation
 
@@ -18,7 +18,7 @@ Danaco Nurt is one executable for each operating system: `nurt` on Linux and mac
 
 ## Systems and archives
 
-The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.9.
+The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.10.
 
 | System | Architectures of the code | Release archive | Tests |
 |---|---|---|---|
@@ -84,15 +84,15 @@ Every release carries a setup wizard for each Windows architecture, `nurt-<versi
 7. Review, then Install: the wizard verifies the SHA-256 sum of the embedded archive, copies the files and makes the changes. An error or Cancel undoes every change made so far.
 8. Finish: choose whether to open a terminal and start `nurt` and whether to show the documentation, then close the wizard.
 
-Every change is recorded in the journal `setup-journal.jsonl` in the installation folder (format `nurt-setup-journal/1`). The program is listed in "Installed apps"; its entry, the shortcut "Uninstall Danaco Nurt" and `uninstall.exe` in the installation folder reverse the journal and remove the program, its shortcuts, its `PATH` entry and its Windows Terminal profile. `nurt.toml` stays unless `--remove-config` is given. Starting the setup again on an installed computer offers Repair (or Update, when the setup carries another version) and Undo.
+Every change is recorded in the log `setup-log.jsonl` in the installation folder (format `nurt-setup-log/1`). The program is listed in "Installed apps"; its entry, the shortcut "Uninstall Danaco Nurt" and `uninstall.exe` in the installation folder reverse the installation log and remove the program, its shortcuts, its `PATH` entry and its Windows Terminal profile. `nurt.toml` stays unless `--remove-config` is given. Starting the setup again on an installed computer offers Repair (or Update, when the setup carries another version) and Undo.
 
 The silent mode installs without a window:
 
 ```text
-nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
-nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --undo
+nurt-0.1.10-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.10-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.10-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
+nurt-0.1.10-x86_64-pc-windows-msvc-setup.exe /S --undo
 ```
 
 | Switch | Effect |
@@ -105,12 +105,12 @@ nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --undo
 | `--no-interpreters`, `--replace-cmd` | Leave out the interpreter names, `ComSpec` and the file types; replace `cmd.exe` through Image File Execution Options (all users only). |
 | `--terminal-profile`, `--terminal-default`, `--completions` | Add the Windows Terminal profile, make it the default profile, add tab completion to PowerShell. |
 | `--version <X.Y.Z>` | Fail unless the setup carries this version. |
-| `--repair`, `--undo`, `--remove-config` | Install again over an installation, reverse the journal, also remove `nurt.toml`. |
+| `--repair`, `--undo`, `--remove-config` | Install again over an installation, reverse the log, also remove `nurt.toml`. |
 | `--no-animation`, `--log <file>`, `-h` | Open the window without the animation, name the log file, print the usage. |
 
 Exit codes: 0 done, 1 failed and rolled back, 2 invalid arguments, 3 requirements not met, 4 administrator approval declined.
 
-The release signs `nurt.exe` and the setup files with Authenticode. Since 0.1.6 the signer is `CN=Danaco Holding Group Sp. z o.o.` (`packaging/release/danaco-nurt-codesign.pem`), and its certificate is issued by the certification authority of the company, `CN=Danaco Holding Group Root CA` (`packaging/release/danaco-root-ca.pem`, valid to 2046-12-03, SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`). Windows trusts the signature only after the authority is installed. Compare the SHA-256 value with the output of `certutil -hashfile danaco-root-ca.pem SHA256`, then run as administrator `copy danaco-root-ca.pem danaco-root-ca.cer` and `certutil -addstore Root danaco-root-ca.cer`, or import the file into "Trusted Root Certification Authorities" (`certmgr.msc`). `Get-AuthenticodeSignature .\nurt.exe` then reports `Status` `Valid` and the signer `CN=Danaco Holding Group Sp. z o.o.`; on Linux and macOS `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt.exe` reports `Signature verification: ok`. The releases 0.1.1 to 0.1.5 are signed with the self-signed certificate `CN=Danaco Nurt` (`packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`); verify them with that file as `-CAfile`. The setup cannot pin `nurt` to the taskbar, because Windows has no supported interface for it; pin the Start menu shortcut by hand. The full description of the files, the journal and the build is in `packaging/windows-installer/README.md` of the repository.
+The release signs `nurt.exe` and the setup files with Authenticode. Since 0.1.6 the signer is `CN=Danaco Holding Group Sp. z o.o.` (`packaging/release/danaco-nurt-codesign.pem`), and its certificate is issued by the certification authority of the company, `CN=Danaco Holding Group Root CA` (`packaging/release/danaco-root-ca.pem`, valid to 2046-12-03, SHA-256 `72:A6:A4:F3:70:53:47:0E:03:37:0D:1C:D7:E5:FA:E2:48:35:9A:65:44:56:82:A7:23:30:82:41:C2:D2:E6:D0`). Windows trusts the signature only after the authority is installed. Compare the SHA-256 value with the output of `certutil -hashfile danaco-root-ca.pem SHA256`, then run as administrator `copy danaco-root-ca.pem danaco-root-ca.cer` and `certutil -addstore Root danaco-root-ca.cer`, or import the file into "Trusted Root Certification Authorities" (`certmgr.msc`). `Get-AuthenticodeSignature .\nurt.exe` then reports `Status` `Valid` and the signer `CN=Danaco Holding Group Sp. z o.o.`; on Linux and macOS `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt.exe` reports `Signature verification: ok`. The releases 0.1.1 to 0.1.5 are signed with the self-signed certificate `CN=Danaco Nurt` (`packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`); verify them with that file as `-CAfile`. The setup cannot pin `nurt` to the taskbar, because Windows has no supported interface for it; pin the Start menu shortcut by hand. The full description of the files, the log and the build is in `packaging/windows-installer/README.md` of the repository.
 
 ### Administrator rights
 
@@ -155,7 +155,7 @@ The executable `nurt` is also the interpreter of `sh`, `bash`, `cmd`, `pwsh` (`p
 | Linux and macOS | The links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx` to `nurt` in the installation folder (`$HOME/.local/bin`, or the `--bin-dir` folder). A program that starts `/bin/sh` or `/bin/bash` by its full path reaches the program of the system until `/bin/sh` or `/bin/bash` itself names `nurt`. |
 | Windows | In the folder of `nurt.exe`: `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe`, made as hard links to `nurt.exe` (copies when the folder is on a volume that cannot link). The folder goes to the start of `PATH`, `ComSpec` names its `cmd.exe`, and the commands that open `.bat`, `.cmd` and `.ps1` files start Nurt (`cmd /S /C`, and `pwsh -File` for the verb "Run with PowerShell"). The option "Replace cmd.exe (IFEO)" also sets the `Debugger` value of Image File Execution Options for `cmd.exe`, so that Windows starts Nurt in place of every `cmd.exe`, also when a program names `C:\Windows\System32\cmd.exe`. |
 
-For all users the folder goes to the `PATH` of the machine, which Windows reads before the `PATH` of the user; with the installation for the current user the names of `System32` stay first in the search, and `ComSpec` of the user is the part that takes effect. Every change is recorded in the journal of the setup and reversed by the undo; a value that somebody changed after the setup wrote it is left as it is.
+For all users the folder goes to the `PATH` of the machine, which Windows reads before the `PATH` of the user; with the installation for the current user the names of `System32` stay first in the search, and `ComSpec` of the user is the part that takes effect. Every change is recorded in the log of the setup and reversed by the undo; a value that somebody changed after the setup wrote it is left as it is.
 
 To run a machine without the programs:
 

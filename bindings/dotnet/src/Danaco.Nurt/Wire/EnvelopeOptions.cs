@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/dotnet/src/Danaco.Nurt/Wire/EnvelopeOptions.cs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 using System.Collections.Generic;
@@ -72,6 +72,9 @@ internal sealed class EnvelopeOptions
 
     [JsonPropertyName("as_user")]
     public string? AsUser { get; set; }
+
+    [JsonPropertyName("answer")]
+    public bool? Answer { get; set; }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

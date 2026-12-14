@@ -1,0 +1,85 @@
+{
+  "nurt": "1.2",
+  "bound": "1.2",
+  "catalog_rev": "sha256:f0686c3009b2d6893198ad10b64ae01ae206967d44d6b590043c5918b436c75d",
+  "corr_rev": "sha256:5f50639dfef5c02d90d2fabb16058666bfd4637e977a7101b770d748fc4b2477",
+  "program": {
+    "statements": [
+      {
+        "t": "pipeline",
+        "head": {
+          "t": "stage",
+          "name": "sql",
+          "effect": "read",
+          "phase": "source",
+          "args": [
+            {
+              "name": "path",
+              "value": {
+                "t": "path",
+                "v": "/srv/app/app.db"
+              },
+              "span": [
+                1,
+                5,
+                1,
+                22
+              ]
+            },
+            {
+              "name": "query",
+              "value": {
+                "t": "text",
+                "v": "select id, name from users where active = ? limit 5"
+              },
+              "span": [
+                1,
+                23,
+                1,
+                76
+              ]
+            },
+            {
+              "name": "params",
+              "value": {
+                "t": "list",
+                "items": [
+                  {
+                    "t": "int",
+                    "v": 1
+                  }
+                ]
+              },
+              "span": [
+                1,
+                77,
+                1,
+                88
+              ]
+            },
+            {
+              "name": "write",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            }
+          ],
+          "span": [
+            1,
+            1,
+            1,
+            88
+          ]
+        },
+        "stages": [],
+        "span": [
+          1,
+          1,
+          1,
+          88
+        ]
+      }
+    ]
+  }
+}

@@ -6,7 +6,7 @@
 // Responsibility:   The command `ask` in a call that has no terminal for the user.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The command `ask` end to end in a call without a terminal: the question

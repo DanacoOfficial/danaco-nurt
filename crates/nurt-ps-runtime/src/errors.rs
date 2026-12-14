@@ -6,7 +6,7 @@
 // Responsibility:   ErrorRecord and exception objects, the ConciseView of errors, $Error.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Error records and exceptions as script values.
@@ -50,19 +50,23 @@ pub(crate) fn exception_value(error: &RuntimeError) -> Value {
     }))
 }
 
+/// Returns the short name of the type.
 fn short_type_name(full: &str) -> &str {
     full.rsplit('.').next().unwrap_or(full)
 }
 
 impl NetInstance for ExceptionInstance {
+    /// Returns the type of the object.
     fn ps_type(&self) -> TypeRef {
         self.ty.clone()
     }
 
+    /// Returns the object for downcasting.
     fn as_any(&self) -> &dyn Any {
         self
     }
 
+    /// Returns the value of the property.
     fn get_property(
         &self,
         name: &str,
@@ -85,6 +89,7 @@ impl NetInstance for ExceptionInstance {
         })
     }
 
+    /// Invokes the method of the object.
     fn invoke_method(
         &self,
         name: &str,
@@ -110,6 +115,7 @@ impl NetInstance for ExceptionInstance {
         })
     }
 
+    /// Returns the members of the object.
     fn members(&self) -> Vec<MemberInfo> {
         vec![
             MemberInfo::property("Data", "System.Collections.IDictionary Data {get;}"),
@@ -124,6 +130,7 @@ impl NetInstance for ExceptionInstance {
         ]
     }
 
+    /// Returns the text of the object.
     fn to_text(&self, _cx: &mut dyn CallContext) -> String {
         format!("{}: {}", self.error.exception_type, self.error.message)
     }
@@ -207,6 +214,7 @@ pub(crate) fn position_message(error: &RuntimeError) -> String {
     )
 }
 
+/// Builds the invocation information of the error.
 fn invocation_info(error: &RuntimeError, command: Option<&str>) -> Value {
     let object = PsObject::custom();
     let command_object = PsObject::custom();
@@ -262,6 +270,7 @@ fn invocation_info(error: &RuntimeError, command: Option<&str>) -> Value {
     Value::Object(Arc::new(object))
 }
 
+/// Builds the category information of the error.
 fn category_info(error: &RuntimeError, command: Option<&str>) -> Value {
     let reason = short_type_name(&error.exception_type).to_owned();
     let target_name = match &error.target {
@@ -299,14 +308,17 @@ fn category_info(error: &RuntimeError, command: Option<&str>) -> Value {
 }
 
 impl NetInstance for ErrorRecordInstance {
+    /// Returns the type of the object.
     fn ps_type(&self) -> TypeRef {
         self.ty.clone()
     }
 
+    /// Returns the object for downcasting.
     fn as_any(&self) -> &dyn Any {
         self
     }
 
+    /// Returns the value of the property.
     fn get_property(
         &self,
         name: &str,
@@ -347,6 +359,7 @@ impl NetInstance for ErrorRecordInstance {
         })
     }
 
+    /// Invokes the method of the object.
     fn invoke_method(
         &self,
         name: &str,
@@ -359,6 +372,7 @@ impl NetInstance for ErrorRecordInstance {
         })
     }
 
+    /// Returns the members of the object.
     fn members(&self) -> Vec<MemberInfo> {
         vec![
             MemberInfo::property(
@@ -388,11 +402,13 @@ impl NetInstance for ErrorRecordInstance {
         ]
     }
 
+    /// Returns the text of the object.
     fn to_text(&self, _cx: &mut dyn CallContext) -> String {
         self.error.message.clone()
     }
 }
 
+/// Returns whether the instance looks like an exception.
 fn exception_instance_like(instance: &Arc<dyn NetInstance>) -> bool {
     is_exception_instance(instance)
 }
@@ -538,6 +554,7 @@ mod tests {
     use super::concise_view;
     use crate::error::RuntimeError;
 
+    /// Covers the case: concise view ends the message with the nurt code.
     #[test]
     fn concise_view_ends_the_message_with_the_nurt_code() {
         let error = RuntimeError::dotnet_unavailable("System.Windows.Forms.Form");
@@ -547,6 +564,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: concise view without a nurt code is the message.
     #[test]
     fn concise_view_without_a_nurt_code_is_the_message() {
         let error = RuntimeError::new("System.IO.FileNotFoundException", "missing");
