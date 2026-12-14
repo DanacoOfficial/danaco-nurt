@@ -87,9 +87,9 @@ summary = "Summarize the changes of a session as markdown for a person: files by
 
 [[command.param]]
 name = "since"
-type = "int | text"
+type = "int | instant | text"
 default_note = "the first operation of the session"
-summary = "Only operations after this operation number or after this mark of the session."
+summary = "Only operations after this operation number, after this mark of the session or committed after this time (`ago(10m)` or an absolute time)."
 
 [[command.param]]
 name = "path"
