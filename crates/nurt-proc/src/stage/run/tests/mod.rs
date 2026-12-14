@@ -1014,7 +1014,8 @@ mod outside_the_watch {
         let file = file.to_string_lossy().into_owned();
         let plan = plan_of(&["print-argv", &file], work.path());
         let watch = watched(&plan);
-        assert!(watch.contains(&file), "{watch:?}");
+        // The watch lists the paths in the form of the language, with `/`.
+        assert!(watch.contains(&file.replace('\\', "/")), "{watch:?}");
         assert_eq!(watch.len(), 2, "{watch:?}");
         assert!(plan.irreversible.is_empty());
     }
@@ -1039,13 +1040,14 @@ mod outside_the_watch {
     #[test]
     fn a_removal_of_a_path_that_cannot_be_recorded_needs_the_approval_of_the_plan() {
         let work = tempfile::tempdir().unwrap();
-        let plan = plan_of(&["rm", "-rf", "/etc"], work.path());
+        let target = if cfg!(windows) { "C:/etc" } else { "/etc" };
+        let plan = plan_of(&["rm", "-rf", target], work.path());
         assert_eq!(plan.irreversible.len(), 1);
         let entry = &plan.irreversible[0];
         assert_eq!(entry.reason, Irreversible::PreviousContentNotKept);
         let detail = entry.detail.as_deref().unwrap();
-        assert!(detail.contains("/etc") && detail.contains("`undo` cannot bring it back"));
-        assert!(!watched(&plan).contains(&"/etc".to_owned()));
+        assert!(detail.contains(target) && detail.contains("`undo` cannot bring it back"));
+        assert!(!watched(&plan).contains(&target.to_owned()));
     }
 }
 
