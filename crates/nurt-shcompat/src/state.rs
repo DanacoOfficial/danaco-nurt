@@ -387,7 +387,7 @@ impl State {
                 .enumerate()
                 .map(|(index, text)| (i64::try_from(index).unwrap_or(0), (*text).to_owned()))
                 .collect();
-            info.insert(5, machine_type());
+            info.insert(5, crate::cli::machine_type());
             self.vars.insert_raw(
                 "BASH_VERSINFO",
                 Variable {
@@ -398,7 +398,7 @@ impl State {
             );
             self.set_plain("HOSTTYPE", std::env::consts::ARCH);
             self.set_plain("OSTYPE", os_type());
-            self.set_plain("MACHTYPE", &machine_type());
+            self.set_plain("MACHTYPE", &crate::cli::machine_type());
             // Variables that bash sets when it starts and the environment lacks.
             if !self.vars.is_set("SHELL") {
                 self.set_plain("SHELL", &login_shell(user_id(false)));
@@ -648,16 +648,6 @@ fn os_type() -> &'static str {
         "windows" => "msys",
         "linux" => "linux-gnu",
         other => other,
-    }
-}
-
-/// Returns the type of the machine, as `MACHTYPE` and the version text name it.
-pub(crate) fn machine_type() -> String {
-    let arch = std::env::consts::ARCH;
-    match std::env::consts::OS {
-        "macos" => format!("{arch}-apple-darwin23"),
-        "windows" => format!("{arch}-pc-msys"),
-        _ => format!("{arch}-pc-linux-gnu"),
     }
 }
 
