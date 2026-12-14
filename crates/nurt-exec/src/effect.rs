@@ -582,7 +582,7 @@ mod tests {
         add_target_path(&mut data);
         assert_eq!(
             data.records[0].get("path").and_then(Value::as_str),
-            Some("/a")
+            Some(nurt_testkit::paths::abs("/a").as_str())
         );
         assert!(data.records[1].get("path").is_none());
     }
