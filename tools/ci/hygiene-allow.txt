@@ -480,8 +480,8 @@ polish-text tools/release/work_status.py
 polish-text website/scripts/build-diagrams.mjs
 polish-text website/src/assets/diagrams/*.pl.svg
 
-# The examples of join and the benchmark scenarios search for the word TODO in
-# sample files; the word is data of the example, not a marker of unfinished work.
+# The examples of join and the benchmark scenarios search sample files for the
+# marker that the check work-marker names; there the marker is data of the example.
 work-marker docs/commands/join.md
 work-marker website/translations/pl/docs/commands/join.md
 work-marker conformance/log/coverage.cases.json
@@ -495,14 +495,14 @@ user-path crates/nurt-proc/src/track/attribution/fs_usage.rs
 user-path crates/nurt-trash/src/undo/log_ctx_tests.rs
 user-path crates/nurt-trash/src/recovery/pass_tests.rs
 
-# MAGIC is the name that the reftable format of git gives to the four bytes
-# that open a table; it is a term of the format, not a promotional word.
+# The reftable format of git names the four bytes that open a table with a word
+# that the check promotional-word lists; there the word is a term of the format.
 promotional-word crates/nurt-git/src/reftable/*
 
 # The release script writes the attribution of the commits and pull requests
-# that it creates; the natural-language guide states that no language model
-# takes part; the activity benchmark and the work-status report read the
-# records of agent transcripts, whose type is assistant.
+# that it creates; the guide of the natural-language form names the tools it
+# does not use; the activity benchmark and the work-status report read the
+# records of the transcripts of agents, which name their type.
 tool-mention tools/release/release.sh
 tool-mention CHANGELOG.md
 tool-mention docs/guides/natural-language.md
