@@ -1191,7 +1191,11 @@ fn identifier_record(identifier: &Arg) -> Option<(&'static str, &'static str, Ar
     let (kind, source, name) = match &identifier.value {
         Expr::Text { v, .. } if is_job_name(v) => (JOB_RECORD, JOB_SOURCE, None),
         Expr::Text { .. } => (SERVICE_RECORD, SERVICE_SOURCE, None),
-        Expr::Int { .. } => (PROCESS_RECORD, PROCESS_SOURCE, Some(PID_PARAMETER.to_owned())),
+        Expr::Int { .. } => (
+            PROCESS_RECORD,
+            PROCESS_SOURCE,
+            Some(PID_PARAMETER.to_owned()),
+        ),
         _ => return None,
     };
     let written = Arg {
