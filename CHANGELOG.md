@@ -69,6 +69,16 @@ are released with the next version.
 
 ### Fixed
 
+- `undo` and `redo` of an operation that changed many targets take time in
+  proportion to their number instead of its square; the undo and redo of an
+  extraction of 100 000 files take less than half of the time they took.
+- `join` accepts a catalog command given as a field, such as `session.changes`,
+  as the pipeline to join.
+- A `run` of a program that changes a protected path outside the watch names
+  the path with `/` on Windows too.
+- On Windows, `git` removes the links to directories of a reftable shadow, and
+  the trace of the writes of a `run` follows directories given by their short
+  names.
 - The count of the `delete_tree` note includes the directory itself, so it
   agrees with the files and directories of the summary of `remove` and `erase`.
 - `E_PROGRAM_NOT_FOUND` offers a program of the search path only within 1 edit
