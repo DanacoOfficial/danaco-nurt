@@ -831,6 +831,34 @@ fn rolled_back_verification_passes_the_whole_cause_of_a_failed_run_on() {
     assert_eq!(world.content(&file), ORIGINAL);
 }
 
+/// The report of an effect that a failed verification took back does not call
+/// it applied: nothing stays to be listed or undone.
+#[test]
+fn a_rolled_back_effect_is_not_reported_as_applied() {
+    let world = World::new();
+    let file = world.file("a.txt");
+    let env = world.env(vec![
+        Arc::new(Source::default()),
+        Arc::new(Writer::default()),
+    ]);
+    let outcome = Executor::new().run(
+        &single(vec![
+            list(&[&file]),
+            stage(WRITE, Phase::Mutate, Vec::new()),
+            verify(
+                assert(Phase::Check, "empty", BoundExpr::Bool { v: true }),
+                Vec::new(),
+            ),
+        ]),
+        &env,
+    );
+    assert_eq!(outcome.status, ReportStatus::RolledBack);
+    let effect = outcome.last().unwrap().effect.as_ref().unwrap();
+    assert!(!effect.applied);
+    assert!(effect.rollback.is_some());
+    assert_eq!(world.content(&file), ORIGINAL);
+}
+
 /// The evidence that `failed_build` leaves in the error of `assert`.
 fn assert_failed_build_evidence(evidence: &serde_json::Value) {
     assert_eq!(evidence["command"], serde_json::json!(["cargo", "build"]));
