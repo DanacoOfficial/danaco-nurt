@@ -95,6 +95,7 @@ pub struct TagPlan {
     refs: PreparedRefTx,
     object: Option<(ObjectId, gix_object::Tag)>,
     record: Option<GitTag>,
+    signed_key: Option<String>,
 }
 
 impl TagPlan {
@@ -108,6 +109,12 @@ impl TagPlan {
     #[must_use]
     pub fn record(&self) -> Option<&GitTag> {
         self.record.as_ref()
+    }
+
+    /// Key that signed the created tag; `None` for an unsigned tag.
+    #[must_use]
+    pub fn signed_key(&self) -> Option<&str> {
+        self.signed_key.as_deref()
     }
 
     /// Planned changes of files, one per target.
@@ -253,8 +260,10 @@ pub fn plan_create(repo: &gix::Repository, new: NewTag<'_>) -> Result<TagPlan> {
     let mut record = lightweight(new.name.to_owned(), id);
     let mut target = id;
     let mut object = None;
+    let mut signed_key = None;
     if let Some(message) = new.message {
-        let tag = annotated(repo, &new, id, message)?;
+        let (tag, key) = annotated(repo, &new, id, message)?;
+        signed_key = key;
         let bytes = tag_bytes(&tag)?;
         let tag_id = gix_object::compute_hash(repo.object_hash(), gix_object::Kind::Tag, &bytes)
             .map_err(|error| {
@@ -288,6 +297,7 @@ pub fn plan_create(repo: &gix::Repository, new: NewTag<'_>) -> Result<TagPlan> {
         refs,
         object,
         record: Some(record),
+        signed_key,
     })
 }
 
@@ -326,6 +336,7 @@ pub fn plan_delete(
         refs: refs.prepare()?,
         object: None,
         record: None,
+        signed_key: None,
     })
 }
 
@@ -346,13 +357,14 @@ fn tag_name(repo: &gix::Repository, name: &str) -> Result<FullName> {
     FullName::try_from(format!("{TAGS_PREFIX}{name}")).map_err(|_| invalid())
 }
 
-/// Tag object for an annotated tag, signed when [`NewTag::signs`].
+/// Tag object for an annotated tag, signed when [`NewTag::signs`], with the
+/// key of the signature.
 fn annotated(
     repo: &gix::Repository,
     new: &NewTag<'_>,
     target: ObjectId,
     message: &str,
-) -> Result<gix_object::Tag> {
+) -> Result<(gix_object::Tag, Option<String>)> {
     let target_kind = repo.find_object(target).map_err(read_error)?.kind;
     let mut tag = gix_object::Tag {
         target,
@@ -370,9 +382,10 @@ fn annotated(
             )
             .with_problem("signer_unavailable")
         })?;
-        sign_tag(&mut tag, signing.signer, signing.config)?;
+        let signature = sign_tag(&mut tag, signing.signer, signing.config)?;
+        return Ok((tag, Some(signature.key)));
     }
-    Ok(tag)
+    Ok((tag, None))
 }
 
 /// Whether `tag.gpgSign` asks for signed annotated tags.
@@ -726,6 +739,63 @@ mod tests {
         let error = plan_create(&repo.open(), without_message).unwrap_err();
         assert_eq!(error.code, ErrorCode::MissingParam);
         assert_eq!(error.problem.as_deref(), Some("missing_message"));
+    }
+
+    /// Covers the case: a signed tag names the key that signed it, and an
+    /// unsigned tag names none.
+    #[test]
+    fn a_signed_tag_names_the_key_that_signed_it() {
+        use nurt_git_transport::sign::{
+            CommitSignature, KeySource, Signature, SignatureFormat, VerifyConfig,
+        };
+
+        struct Accepting;
+        impl Signer for Accepting {
+            /// Signs the payload with a fixed test signature.
+            fn sign(&self, _payload: &[u8], _config: &SigningConfig) -> Result<Signature> {
+                Ok(Signature::new(
+                    SignatureFormat::Openpgp,
+                    b"-----BEGIN PGP SIGNATURE-----\ntest\n-----END PGP SIGNATURE-----\n".to_vec(),
+                    "ABCDEF0123456789".to_owned(),
+                    KeySource::Agent,
+                ))
+            }
+
+            /// Verifies nothing; the test signs only.
+            fn verify(
+                &self,
+                _payload: &[u8],
+                _signature: &[u8],
+                _config: &VerifyConfig,
+            ) -> Result<CommitSignature> {
+                Err(Error::new(ErrorCode::GitSign, "not used"))
+            }
+        }
+        let repo = TestRepo::new();
+        repo.commit("first");
+        let config = SigningConfig::new(SignatureFormat::Openpgp, 0);
+        let signed = NewTag {
+            name: "s1",
+            revision: "HEAD",
+            message: Some("msg"),
+            tagger: repo.signature(),
+            sign: Some(true),
+            signing: Some(TagSigning {
+                signer: &Accepting,
+                config: &config,
+            }),
+        };
+        let plan = plan_create(&repo.open(), signed).unwrap();
+        assert_eq!(plan.signed_key(), Some("ABCDEF0123456789"));
+        let unsigned = NewTag {
+            name: "u1",
+            revision: "HEAD",
+            message: Some("msg"),
+            tagger: repo.signature(),
+            sign: Some(false),
+            signing: None,
+        };
+        assert_eq!(plan_create(&repo.open(), unsigned).unwrap().signed_key(), None);
     }
 
     /// Covers the case: explicit sign overrides the configuration.

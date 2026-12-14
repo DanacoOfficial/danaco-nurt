@@ -168,6 +168,20 @@ pub struct Signature {
     pub source: KeySource,
 }
 
+impl Signature {
+    /// A signature in `format` with the armored text, the key that signed and
+    /// where the key was held; for signers outside this crate.
+    #[must_use]
+    pub fn new(format: SignatureFormat, armored: Vec<u8>, key: String, source: KeySource) -> Self {
+        Self {
+            format,
+            armored,
+            key,
+            source,
+        }
+    }
+}
+
 /// Creation and verification of detached signatures.
 ///
 /// The payload is the exact byte sequence covered by the signature;

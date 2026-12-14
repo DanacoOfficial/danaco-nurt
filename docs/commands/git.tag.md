@@ -57,6 +57,8 @@ made in the process, or by `gpg.ssh.program` when it is set, and an X.509
 signature by `gpg.x509.program`, as `git.commit` describes. A
 signed tag needs a message; a tag without a message stays lightweight and
 unsigned.
+The result of a signed tag carries the note `signed` with the key that signed
+it, as the result of `git.commit` does.
 
 `action: delete` removes the tag reference, from its loose file and from
 `packed-refs`; the tag object stays in the object database.
