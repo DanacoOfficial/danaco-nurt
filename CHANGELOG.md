@@ -25,6 +25,119 @@ are released with the next version.
 
 ### Added
 
+- `code.languages` gives `server_name`: the name that the running language
+  server reports in its answer to `initialize`.
+- `http.serve` runs its `on_listen` pipeline once the server listens, so the
+  pipeline can ask the server itself, and the result of the server has
+  `on_listen` with the records of that pipeline.
+- The error code `E_ARCHIVE_UNSAFE`: `archive.extract` with `strict: true` fails
+  with it, extracting nothing, when a member resolves outside the target
+  directory. The parameter `strict` is new; without it such a member is
+  skipped.
+- `archive.create` has the parameter `owner`: `preserve` (the default) stores
+  the user and group ids of the files in a tar archive, `owner: root` stores
+  0/0. The names of users and groups are not stored; zip and 7z hold no owner.
+- `session.changes` and `session.summary` take a time in `since:`, besides a
+  number and a text: the result holds the operations from that time on.
+- `stop` given identifiers as a source (`stop 4242`) is still refused with
+  `E_TYPE`, and the `fix` of the error holds the program that reads the right
+  kind of record: `jobs "j1" |> stop`, `processes pid: 4242 |> stop` or
+  `services "nginx" |> stop`, by the shape of the identifier; a list of mixed
+  kinds gets one program per identifier.
+
+### Changed
+
+- **Breaking:** `erase` is a critical command: a call without `preview` needs
+  the approval of the call (`approve: true`, command line `--approve`) and
+  otherwise fails with `E_APPROVAL_REQUIRED` and removes nothing. The result of
+  `erase` names the absolute paths of its targets.
+- **Breaking:** the default of `on_conflict` of `archive.extract` is `error`, as
+  in `copy` and `move`; pass `on_conflict: overwrite` for the former behaviour.
+- The first line of the result of `archive.extract` says `skipped N unsafe
+  entry` when members that leave the target directory were skipped.
+- The result of `remove` of `line` and `match` records carries the `diff` of the
+  file, as the results of `write`, `edit` and `patch` do.
+- The first line of the report of an effect that a failed `verify` rolled back
+  says how many files were restored (`restored N file(s)`).
+- In a place of type `field` (the fields of `select` and `sort`, `by` of
+  `group`) words joined by hyphens with no space around them name one field:
+  `select headers.content-type` reads the field `content-type`, and the printed
+  program keeps the name as written; `a - b` with spaces stays a subtraction.
+- A listing of entries sorted by another field across several directories
+  (`find … |> sort size`) is printed as a table, not as a tree that would group
+  the rows by directory and lose their order.
+
+### Fixed
+
+- The count of the `delete_tree` note includes the directory itself, so it
+  agrees with the files and directories of the summary of `remove` and `erase`.
+- `E_PROGRAM_NOT_FOUND` offers a program of the search path only within 1 edit
+  of a short name and 2 of a longer one, and the full path for the running
+  executable.
+- `E_GIT_NOT_REPOSITORY` offers `git.init` of the path instead of
+  `run ["git", "init"]`.
+- The conclusions of a session no longer name a directory that is only a prefix
+  of the path in an error, no longer apply to errors that do not depend on file
+  content, and no longer tie a failure to the changes of the session when no
+  process ran.
+- The report of an effect that a failed `verify` rolled back no longer lists the
+  changes, the difference and the operation number of the effect.
+- A `when` program whose branch that changes did not run and whose branch that
+  reads returned records no longer reports `nothing_matched`.
+- `undo` of a change of permissions no longer fails with `E_LOG_CONFLICT`
+  because the content of the file was written later; the permissions are
+  restored and the content stays. A later change of permissions, a removal or a
+  rename is still a conflict.
+- The input `if]` that the fuzz target `correct` saved as failing is kept as a
+  test and as a seed of the corpus.
+- `each` with `parallel: N` whose block only reads returns the records of every
+  iteration, in the order of the items, as `each` without `parallel:` does.
+- `code.references` with a directory in `path` and no `language:` reads every
+  file below the directory whose language is known from its extension, instead
+  of failing with `E_UNSUPPORTED_LANGUAGE`.
+- `code.edit` with `validate:` and `code.diagnostics` report a syntax error
+  where it begins, not at 1:1 after statements that parse.
+- `code.symbols` gives the range of the whole declaration, so `end_line` agrees
+  with `code.outline`, when the language server gives the range of the name
+  only.
+- The result of a signed `git.tag` has the note `signed` with the key, as the
+  result of `git.commit` has.
+- The refusal of a flag joined to a word (`headers.content-type` where a field
+  is not taken) no longer offers a fix that cuts the word.
+- The error of a sum or an average over text values offers the fix
+  `select n: int(n)` only for a plain field name, where the program binds.
+- `patch` given a path as the diff refuses with `E_FORMAT` and a fix that uses
+  `from:`.
+- An absolute path with `..` segments, as `read "/srv/work/../work/one.txt"`, no
+  longer ends with `E_INTERNAL_CORRECTION` and exit code 70: the check of the
+  corrected program compares the path after the removal of its parent segments.
+- `test.show` of a stored failed run is no longer headed as an error.
+- Undo of a Windows ACL keeps the flags auto-inherited of the restored
+  descriptor; undo of `attributes` restores the Windows attributes.
+- Undo of a removed tree keeps the hard links between the files of the tree,
+  also when undo recreates the directory and copies its entries into it
+  (Windows).
+- Undo of a `run` that created a directory, such as `npm install` creating
+  `node_modules`, removes the directory with what the program wrote into it
+  instead of failing with `E_LOG_CONFLICT` on every file inside. It is still
+  refused when a later entry changed something inside the directory.
+- On macOS `remove`, `move` and undo of a named pipe (fifo) no longer wait
+  forever for a writer: reading a file opens it without blocking and refuses
+  special files, as on Linux.
+- On macOS undo of a copied tree that holds a loop of symbolic links no longer
+  fails with `E_IO`: the volume and the path key of such a link are those of
+  its directory.
+- On Windows the times set on a symbolic link apply to the link itself, not to
+  the file it names; undo and redo of a tree with a link no longer change the
+  time of that file.
+
+### Security
+
+- The website build takes `css-what` 8.1.0 through an override (Dependabot
+  alerts 16–18).
+
+### Added
+
 - PowerShell: `Invoke-Command`, `New-PSSession` and `Enter-PSSession` with
   `-ComputerName` (item 17.2) use the PowerShell remoting protocol over WS-Management, as
   PowerShell does, instead of SSH: HTTPS (port 5986 unless `-Port` says another);
