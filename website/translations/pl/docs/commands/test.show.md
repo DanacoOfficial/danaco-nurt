@@ -28,7 +28,9 @@ test.show [<run_id>] [name: value]...
 Odczytuje zapisany przebieg i zwraca jego nagłówek `test_run` oraz rekordy
 `test_result` pasujące do filtrów. Bez `status` zwracany jest każdy wynik.
 `failed` wybiera wyniki ze statusem `failed` i `error`; `skipped` wybiera
-wyniki ze statusem `skipped` i `todo`.
+wyniki ze statusem `skipped` i `todo`. Odczyt przebiegu zakończonego
+porażką nie jest błędem: wynik ma status `OK`, a nagłówek zachowuje liczniki
+i status przebiegu.
 
 `test` zachowuje wyniki, których identyfikator lub nazwa zawiera dany tekst,
 bez rozróżniania wielkości liter. `failures` ogranicza, ile wyników

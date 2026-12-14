@@ -190,7 +190,7 @@ patch from: "/srv/patches/bump.diff" root: "/srv/app" strip: 1 validate: warn
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_PATCH_REJECTED` | Fragment nie pasuje do swojego pliku (`problem: hunk_rejected`, z oczekiwanymi i rzeczywistymi wierszami oraz położeniem) albo plik do usunięcia ma inną zawartość (`problem: delete_mismatch`). | Sprawdź wersję pliku, dostosuj `strip` albo zwiększ `fuzz`. |
-| `E_FORMAT` | Różnica jest nieprawidłowa, nie zawiera sekcji pliku, jest różnicą binarną, nie wskazuje pliku, ma mniej składowych ścieżki niż `strip` albo ma ścieżkę bezwzględną lub ścieżkę z `..` (`problem` wskazuje przypadek). | Podaj tekstową różnicę w formacie unified lub git ze ścieżkami względnymi wobec `root`. |
+| `E_FORMAT` | Różnica jest nieprawidłowa, nie zawiera sekcji pliku, jest różnicą binarną, nie wskazuje pliku, ma mniej składowych ścieżki niż `strip` albo ma ścieżkę bezwzględną lub ścieżkę z `..` (`problem` wskazuje przypadek). `diff` zawierający tylko ścieżkę istniejącego pliku daje `path_as_diff`, a poprawka przekazuje tę ścieżkę jako `from`. | Podaj tekstową różnicę w formacie unified lub git ze ścieżkami względnymi wobec `root`. |
 | `E_NOT_FOUND` | Plik do zmiany nie istnieje albo `root` lub `from` nie istnieje. | Sprawdź `root` i `strip`. |
 | `E_EXISTS` | Plik do utworzenia już istnieje. | Usuń plik albo najpierw zastosuj różnicę w odwrotnym kierunku. |
 | `E_STALE` | Plik nie ma etagu z `if_match` albo zmienił się po zaplanowaniu. | Odczytaj plik ponownie i powtórz wywołanie. |

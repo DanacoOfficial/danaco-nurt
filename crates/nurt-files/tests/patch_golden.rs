@@ -266,6 +266,26 @@ fn rejects_a_diff_that_does_not_match() {
     assert!(declared(&test).is_empty());
 }
 
+/// The path of a diff file given as `diff` is named in the error, and the fix
+/// passes it as `from`.
+#[test]
+fn a_path_given_as_the_diff_is_reported_with_a_fix_that_uses_from() {
+    let test = with_files(&[("/srv/patches/fix-timeout.diff", FIX_TIMEOUT.as_bytes())]);
+    let mut given = BoundArgs::new("patch");
+    let path = language("/srv/patches/fix-timeout.diff");
+    given.insert("diff", ArgValue::Value(Value::Text(path.clone())), false);
+    given.insert(
+        "root",
+        ArgValue::Value(Value::Path(language("/srv/app"))),
+        false,
+    );
+    let error = run(&test, &given).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Format);
+    assert_eq!(error.problem.as_deref(), Some("path_as_diff"));
+    assert_eq!(error.fix, [format!("patch from: {path:?}")]);
+    assert!(declared(&test).is_empty());
+}
+
 /// Document service that knows `.json` files and reports one syntax error
 /// when the braces are unbalanced.
 struct BraceChecker;
