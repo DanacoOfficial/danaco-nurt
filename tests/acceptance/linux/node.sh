@@ -193,7 +193,8 @@ if cmp -s "$work/proj/package.json" "$work/package.json.before"; then
 else
   manifest=changed
 fi
-substitution_6=$(printf '%s' "$OUT$ERR" | tail -c 200)
+# The first lines of the result of undo name its verdict and its error.
+substitution_6=$(printf '%s' "$OUT$ERR" | head -c 1200 | tr '\n' ' ')
 expect C16 "0 0 removed restored" "$installed $undo $lodash $manifest" "npm install lodash then nurt undo; undo output: ${substitution_6}"
 
 # C17: start time.
