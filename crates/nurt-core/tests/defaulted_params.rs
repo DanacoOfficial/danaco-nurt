@@ -97,7 +97,7 @@ fn a_failed_program_reports_no_defaults() {
         [DefaultedParam {
             command: "copy".to_owned(),
             param: "on_conflict".to_owned(),
-            value: "overwrite".to_owned(),
+            value: "error".to_owned(),
         }]
     );
 }
@@ -111,7 +111,7 @@ fn copy_and_move_over_an_existing_file_warn_about_the_overwrite() {
     let source = temp.path().join("a.txt");
     std::fs::write(&source, "a").unwrap();
     let copied = engine.run(&Request::program(format!(
-        "copy {} to: {}",
+        "copy {} to: {} on_conflict: overwrite",
         quoted(&source),
         quoted(&target)
     )));
@@ -130,7 +130,7 @@ fn copy_and_move_over_an_existing_file_warn_about_the_overwrite() {
     let moved_source = temp.path().join("c.txt");
     std::fs::write(&moved_source, "c").unwrap();
     let moved = engine.run(&Request::program(format!(
-        "move {} to: {}",
+        "move {} to: {} on_conflict: overwrite",
         quoted(&moved_source),
         quoted(&target)
     )));
