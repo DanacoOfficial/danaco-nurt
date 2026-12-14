@@ -94,6 +94,8 @@ record_struct! {
         server_pid: Option<u64>,
         /// Root directory of the server.
         server_root: Option<Path>,
+        /// Name that the running server reports in its answer to `initialize`.
+        server_name: Option<String>,
     }
 }
 

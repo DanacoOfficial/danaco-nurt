@@ -55,7 +55,7 @@ katalogu, którego `key` jest katalogiem, `count` liczbą plików, a `items` pli
 jest nieobecne. Rewizje są w `items` rekordu nagłówka, którego `key` to `commits`.
 
 `since`, `path`, `glob` i `agent` wybierają operacje i pliki tak jak w
-`session.changes`: `since` przyjmuje numer operacji lub nazwę znacznika, plik, który
+`session.changes`: `since` przyjmuje numer operacji, nazwę znacznika lub czas (`ago(10m)`), plik, który
 zmieniły wygasłe operacje, nie występuje, co tekst stwierdza, a wywołanie bez sesji i
 bez `agent` kończy się błędem `E_INVALID_VALUE`. Plik większy niż 4 MiB, zawartość
 binarna i zawartość, której kosz nie zachował, nie mają liczników wierszy ani
@@ -66,7 +66,7 @@ między nimi dają ten sam tekst.
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `since` | `int \| text` | pierwsza operacja sesji | Tylko operacje po tym numerze operacji lub po tym znaczniku sesji. |
+| `since` | `int \| instant \| text` | pierwsza operacja sesji | Tylko operacje po tym numerze operacji, po tym znaczniku sesji albo zatwierdzone po tym czasie (`ago(10m)` lub czas bezwzględny). |
 | `path` | `path` | brak | Tylko ten plik albo pliki pod tym katalogiem. |
 | `glob` | `glob` | brak | Tylko pliki, których ścieżka pasuje do wzorca; wzorzec bez separatora pasuje do nazw plików na dowolnej głębokości. |
 | `agent` | `text` | bieżąca sesja | Podsumowuje zmiany zapisane przez tę sesję; sesja identyfikuje agenta. |

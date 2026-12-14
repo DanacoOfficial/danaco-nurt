@@ -298,7 +298,7 @@ fn a_directory_without_a_project_and_without_commands_is_refused_with_a_fix() {
 }
 
 #[test]
-fn an_unknown_step_or_command_name_is_refused_with_the_valid_names() {
+fn an_unknown_step_is_refused_and_a_command_of_another_name_is_a_custom_step() {
     let workspace = go_project("", 0, PASSING_TESTS, 0);
     let ctx = workspace.context();
     let bad_step = [("steps", texts(&["deploy"]))];
@@ -310,11 +310,8 @@ fn an_unknown_step_or_command_name_is_refused_with_the_valid_names() {
         error.data().fix.first().unwrap(),
         "steps: [format, build, lint, test]"
     );
-    let bad_command = [("commands", commands(&[("deploy", &["make"])]))];
-    let error = plan(&ctx, "project.check", &check_args(&workspace, &bad_command))
-        .err()
-        .unwrap();
-    assert_eq!(error.code(), ErrorCode::UnknownValue);
+    let custom = [("commands", commands(&[("deploy", &["make"])]))];
+    assert!(plan(&ctx, "project.check", &check_args(&workspace, &custom)).is_ok());
     let empty = [("commands", commands(&[("build", &[])]))];
     let error = plan(&ctx, "project.check", &check_args(&workspace, &empty))
         .err()

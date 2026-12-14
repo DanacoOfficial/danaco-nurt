@@ -225,6 +225,11 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
         "odszyfruj go programem spoza konsoli",
     ),
     note(
+        ErrorCode::ArchiveUnsafe,
+        "element archiwum wskazuje poza katalog docelowy, a `strict` jest ustawione",
+        "wypakuj bez `strict: true`, aby pominąć te elementy, albo wypakuj zaufane archiwum",
+    ),
+    note(
         ErrorCode::UnsupportedConstruct,
         "konstrukcji dokumentu nie można zmienić bez utraty jego układu",
         "zmień konstrukcję wskazaną w found innym poleceniem",

@@ -31,10 +31,8 @@ use nurt_contracts::bound::{
     CALL_BY_NAME,
 };
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::log::{
-    BeginRequest, MutationTx, OpHandle, OpKind, RollbackReason, SessionId,
-};
 use nurt_contracts::kinds::{EffectKind, Reversibility};
+use nurt_contracts::log::{BeginRequest, MutationTx, OpHandle, OpKind, RollbackReason, SessionId};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, ReportPart, ReportStatus};
 use nurt_contracts::spec::ParamType;
 use nurt_contracts::stage::{CancelReason, ExecStep, StageInput};
@@ -505,8 +503,7 @@ impl<'e> Execution<'e> {
         operation.result = last;
         operation.notable = notable;
         if changed {
-            let applied =
-                opened && handle.is_some() && failures.rolled.is_none() && !self.preview;
+            let applied = opened && handle.is_some() && failures.rolled.is_none() && !self.preview;
             operation.effect = Some(bulk_effect(
                 name,
                 applied,
@@ -640,7 +637,9 @@ impl<'e> Execution<'e> {
             ConstructShape::OnExit { .. } | ConstructShape::OnSignal { .. } => Err(internal(
                 "a cleanup is registered at the top of the program",
             )),
-            ConstructShape::Return { .. } | ConstructShape::Exit { .. } => self.run_jump(&plan.shape),
+            ConstructShape::Return { .. } | ConstructShape::Exit { .. } => {
+                self.run_jump(&plan.shape)
+            }
             _ => Err(internal("the plan holds a construct of an unknown kind")),
         }
     }
@@ -792,7 +791,7 @@ impl<'e> Execution<'e> {
             } => self.range_items(*first, *last, step)?,
             _ => self.evaluate_sequence(source)?,
         };
-        let (ran, note) = self.each_parallel(name, &items, (parallel, atomic), body)?;
+        let (ran, note) = self.each_parallel(name, &items, (parallel, atomic), body, gather)?;
         if ran {
             return Ok(Control::Next);
         }
@@ -841,10 +840,11 @@ impl<'e> Execution<'e> {
         items: &[Value],
         (parallel, atomic): (Option<u32>, bool),
         body: &'e [PlanStatement],
+        gather: bool,
     ) -> Result<(bool, Option<String>)> {
         let mut note = None;
         if let Some(workers) = parallel.filter(|workers| *workers > 1 && atomic) {
-            match self.try_parallel(name, items, workers, body)? {
+            match self.try_parallel(name, items, workers, body, gather)? {
                 Some(count) => {
                     let mut part = ReportPart::done(self.at("each"), "loop");
                     part.iterations = Some(count);
@@ -935,6 +935,7 @@ impl<'e> Execution<'e> {
         items: &[Value],
         workers: u32,
         body: &'e [PlanStatement],
+        gather: bool,
     ) -> Result<Option<u64>> {
         if self.preview || items.len() < 2 || contains_jump(body) {
             return Ok(None);
@@ -943,7 +944,7 @@ impl<'e> Execution<'e> {
             return Ok(None);
         }
         let (started, results) = self.run_workers(name, items, workers, body);
-        self.merge_iterations(started, results)
+        self.merge_iterations(started, results, gather)
     }
 
     /// Plans every iteration without applying it and tells whether their targets are disjoint and known: false when an iteration fails to plan, changes something irreversible, sets an exit code or claims a target that another one claims.
@@ -951,7 +952,12 @@ impl<'e> Execution<'e> {
     /// # Errors
     ///
     /// Returns an error when the plan of an iteration cannot be started.
-    fn disjoint_claims(&self, name: &str, items: &[Value], body: &'e [PlanStatement]) -> Result<bool> {
+    fn disjoint_claims(
+        &self,
+        name: &str,
+        items: &[Value],
+        body: &'e [PlanStatement],
+    ) -> Result<bool> {
         let mut claimed: Vec<(String, usize)> = Vec::new();
         for (index, item) in items.iter().enumerate() {
             let probe = self.fork(true)?;
@@ -1030,14 +1036,21 @@ impl<'e> Execution<'e> {
         (started, results)
     }
 
-    /// Merges the states of the iterations that ran in parallel into the state of the loop, in the order of the items, and returns their number; the first failure, with its iteration, ends the merge in an error.
+    /// Merges the states of the iterations that ran in parallel into the state of the loop, in the order of the items, and returns their number; the first failure, with its iteration, ends the merge in an error. A loop that only reads (`gather`) keeps the results of all its iterations in the order of the items, as a loop that runs in order does.
     ///
     /// # Errors
     ///
     /// Returns the failure of a worker or of an iteration.
-    fn merge_iterations(&self, started: Result<()>, results: Vec<Option<Finished>>) -> Result<Option<u64>> {
+    fn merge_iterations(
+        &self,
+        started: Result<()>,
+        results: Vec<Option<Finished>>,
+        gather: bool,
+    ) -> Result<Option<u64>> {
         let mut count = 0;
         let mut failure = started.err();
+        let mut gathered: Vec<Record> = Vec::new();
+        let mut values: Vec<Value> = Vec::new();
         for (index, slot) in results.into_iter().enumerate() {
             let Some((state, outcome)) = slot else {
                 continue;
@@ -1050,11 +1063,17 @@ impl<'e> Execution<'e> {
                 mine.irreversible.extend(state.irreversible);
                 mine.last = state.last;
             });
+            if gather {
+                self.gather_results(&mut gathered, &mut values);
+            }
             if let Err(error) = outcome
                 && failure.is_none()
             {
                 failure = Some(error.with_detail("iteration", json!(index + 1)));
             }
+        }
+        if gather {
+            self.keep_gathered(gathered, values);
         }
         match failure {
             Some(error) => Err(error),

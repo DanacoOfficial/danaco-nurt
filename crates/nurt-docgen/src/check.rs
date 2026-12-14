@@ -77,6 +77,7 @@ impl<'a> CatalogChecker<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Class {
     Text,
+    Bytes,
     Regex,
     Int,
     Number,
@@ -219,6 +220,7 @@ fn starts_value_expression(tokens: &[Token]) -> bool {
         Kind::Int(_)
         | Kind::Number(_)
         | Kind::Text(_)
+        | Kind::Bytes(_)
         | Kind::Regex(_)
         | Kind::Size(_)
         | Kind::Duration(_)
@@ -330,6 +332,7 @@ fn classify(tokens: &[Token]) -> Class {
     };
     match &token.kind {
         Kind::Text(_) => Class::Text,
+        Kind::Bytes(_) => Class::Bytes,
         Kind::Regex(_) => Class::Regex,
         Kind::Int(_) => Class::Int,
         Kind::Number(_) => Class::Number,
@@ -349,6 +352,7 @@ fn classify(tokens: &[Token]) -> Class {
 fn tag(class: &Class) -> &'static str {
     match class {
         Class::Text => "text",
+        Class::Bytes => "bytes",
         Class::Regex => "regex",
         Class::Int => "int",
         Class::Number => "number",
@@ -370,7 +374,8 @@ fn tag(class: &Class) -> &'static str {
 fn scalar_accepts(scalar: ScalarType, class: &Class) -> bool {
     use ScalarType as S;
     let accepted: &[&str] = match scalar {
-        S::Text | S::Path | S::Glob | S::Key | S::Percent | S::Instant | S::Bytes => &["text"],
+        S::Text | S::Path | S::Glob | S::Key | S::Percent | S::Instant => &["text"],
+        S::Bytes => &["bytes"],
         S::Regex => &["regex"],
         S::Int => &["int"],
         S::Number => &["int", "number"],

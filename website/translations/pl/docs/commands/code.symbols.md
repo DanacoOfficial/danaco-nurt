@@ -36,7 +36,9 @@ który odpowiada bez żadnego symbolu, nie jest ostateczny przy `source: auto`,
 bo serwer indeksuje tylko pliki, które otworzył: wtedy odpowiada analiza
 składniowa ścieżek, z tą samą notatką. Przy `source: lsp` odpowiedź serwera jest
 ostateczna. `path` przyjmuje listę plików i katalogów; symbole serwera są
-zachowywane, gdy ścieżka dochodzi do plików przez dowiązanie.
+zachowywane, gdy ścieżka dochodzi do plików przez dowiązanie. Gdy serwer podaje
+tylko wiersz nazwy symbolu, koniec deklaracji pochodzi z analizy składniowej,
+więc `end_line` symbolu zgadza się z `code.outline`.
 
 Analiza składniowa katalogu korzysta z indeksu symboli przechowywanego
 w katalogu stanu. Późniejsze wyszukiwanie odczytuje tylko pliki, których

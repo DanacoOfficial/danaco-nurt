@@ -41,7 +41,9 @@ diff "/srv/app/config.old.toml" "/srv/app/config.toml"
 
 ## Gałęzie {#branches}
 
-`git.diff` porównuje dwie rewizje w tej samej postaci.
+`git.diff` porównuje dwie rewizje w tej samej postaci, plik po pliku; ze
+`stat: true` podaje tylko liczby dodanych i usuniętych wierszy każdego
+zmienionego pliku.
 
 ```nurt
 git.diff "/home/user/repo" from: "main" to: "feature" stat: true

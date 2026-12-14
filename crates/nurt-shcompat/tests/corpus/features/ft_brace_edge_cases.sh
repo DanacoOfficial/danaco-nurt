@@ -1,4 +1,4 @@
-echo {a,b}{c,d}{e,f} | wc -w
+echo {a,b}{c,d}{e,f} | wc -w | tr -d ' '
 echo {1..3}{a,b}
 echo a{,b}c
 echo {a..c}{1..2}

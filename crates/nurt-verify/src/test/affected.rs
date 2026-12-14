@@ -300,7 +300,9 @@ mod tests {
         let mixed = changed(&["docs/commands/summarize.md", "crates/alone/src/lib.rs"]);
         assert_eq!(
             select(&workspace(), &mixed, Path::new("/repo")),
-            Selection::All(Reason::OutsidePackage("docs/commands/summarize.md".to_owned()))
+            Selection::All(Reason::OutsidePackage(
+                "docs/commands/summarize.md".to_owned()
+            ))
         );
         for file in ["spec/format.md", "website/translations/pl/docs/a.md"] {
             assert!(

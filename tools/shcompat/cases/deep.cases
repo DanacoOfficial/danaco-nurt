@@ -40,7 +40,7 @@ echo "${HOSTNAME:+set}"
 echo "$HOSTTYPE" | grep -c .
 === dp_wait_job_specs
 sleep 0.05 & sleep 0.05 &
-jobs | wc -l
+jobs | wc -l | tr -d ' '
 wait %1; echo "rc=$?"
 wait %2; echo "rc=$?"
 wait %9 2>&1; echo "rc=$?"
@@ -185,7 +185,7 @@ echo "a"'b'"c"
 echo a\ b
 echo \$HOME '$HOME' "\$HOME"
 echo {a,b}c
-echo $'a\nb' | wc -l
+echo $'a\nb' | wc -l | tr -d ' '
 echo "$(echo "inner")"
 echo `echo ${HOME:+x}`
 echo ~root | grep -c root
@@ -258,7 +258,7 @@ echo *
 echo .*
 echo .[!.]*
 shopt -s dotglob; echo *
-shopt -s nullglob; echo .z* | wc -c
+shopt -s nullglob; echo .z* | wc -c | tr -d ' '
 === dp_glob_escape_and_quote
 touch 'a*' 'a b' ab
 echo a\*
@@ -371,9 +371,9 @@ ulimit -z 2>&1 | head -1
 === dp_printf_c_locale_bytes
 printf '%s|' é ü; echo
 printf '%3s|%-3s|' é é; echo
-printf '%.1s|' é | od -c | head -1
-printf '%c' é | od -c | head -1
-echo -n é | wc -c
+printf '%.1s|' é | od -An -v -tx1 | tr -d " \n"; echo
+printf '%c' é | od -An -v -tx1 | tr -d " \n"; echo
+echo -n é | wc -c | tr -d ' '
 x=é; echo "${#x}"
 === dp_read_ifs_handling
 printf 'a  b   c\n' | { IFS=' ' read -r x y z; echo "$x|$y|$z"; }
@@ -532,7 +532,8 @@ eval ''; echo "rc=$?"
 eval 'return 3' 2>&1; echo "rc=$?"
 === dp_time_posix_format
 TIMEFORMAT='%R %U %S'
-{ time true; } 2>&1 | wc -w
-time -p true 2>&1 | wc -l
+{ time true; } 2>&1 | wc -w | tr -d ' '
+{ time -p true 2>&1 | wc -l | tr -d ' '; } 2>/dev/null
+{ time -p true; } 2>&1 | grep -cE '^(real|user|sys) [0-9]*[.,][0-9][0-9]$'
 TIMEFORMAT='%lR'; { time true; } 2>&1 | grep -c 'm.*s$'
 TIMEFORMAT='no_fields'; { time true; } 2>&1

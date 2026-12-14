@@ -209,10 +209,10 @@ use nurt_contracts::config::{
 };
 use nurt_contracts::fs::{
     AbsPath, ContentHash, DirEntry, Durability, Etag, ExtendedMeta, FileId, FileKind, FileLock,
-    FileMeta, Follow, Fs, FsError, FsErrorKind, FsFeatures, FsResult, FsWrite, Holder,
-    LinkKind, MetaChange, MetaTransferReport, PathKey, Provider, ProviderCaps, ProviderChild,
-    ProviderKey, ProviderScheme, ProviderSnapshot, ProviderValue, ProviderWrite, ReadHandle,
-    RemoveStats, RenameMode, SpaceInfo, TxScope, VolumeId, VolumeInfo, VolumeKind, WriteHandle,
+    FileMeta, Follow, Fs, FsError, FsErrorKind, FsFeatures, FsResult, FsWrite, Holder, LinkKind,
+    MetaChange, MetaTransferReport, PathKey, Provider, ProviderCaps, ProviderChild, ProviderKey,
+    ProviderScheme, ProviderSnapshot, ProviderValue, ProviderWrite, ReadHandle, RemoveStats,
+    RenameMode, SpaceInfo, TxScope, VolumeId, VolumeInfo, VolumeKind, WriteHandle,
 };
 use nurt_contracts::log::{
     Admission, AdmissionDecision, AdmissionRequest, EffectiveRetention, Eligibility,
@@ -221,9 +221,7 @@ use nurt_contracts::log::{
 use nurt_fs::clock::VirtualClock;
 use sha2::{Digest, Sha256};
 
-use super::{
-    LogBuilder, LogCtx, TrashLocation, RetentionLimits, Settings, VolumeTrashes,
-};
+use super::{LogBuilder, LogCtx, RetentionLimits, Settings, TrashLocation, VolumeTrashes};
 use crate::layout::{self, StateLayout};
 
 /// Names of the two test volumes.
@@ -866,11 +864,7 @@ impl FsWrite for SharedFs {
         }))
     }
 
-    fn open_in_place(
-        &self,
-        _scope: &TxScope,
-        path: &AbsPath,
-    ) -> FsResult<Box<dyn WriteHandle>> {
+    fn open_in_place(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         self.record("open_in_place", &[path.as_path()])?;
         let file = std::fs::OpenOptions::new()
             .read(true)
@@ -1087,8 +1081,7 @@ impl FsWrite for SharedFs {
             && let Ok(file) = std::fs::File::options().write(true).open(path.as_path())
         {
             let time = if modified_ns >= 0 {
-                std::time::UNIX_EPOCH
-                    + std::time::Duration::from_nanos(modified_ns.unsigned_abs())
+                std::time::UNIX_EPOCH + std::time::Duration::from_nanos(modified_ns.unsigned_abs())
             } else {
                 std::time::UNIX_EPOCH
             };
@@ -1350,12 +1343,7 @@ impl ProviderWrite for MemProvider {
         Ok(())
     }
 
-    fn duplicate(
-        &self,
-        _scope: &TxScope,
-        from: &ProviderKey,
-        to: &ProviderKey,
-    ) -> FsResult<()> {
+    fn duplicate(&self, _scope: &TxScope, from: &ProviderKey, to: &ProviderKey) -> FsResult<()> {
         let mut values = self.values.lock().unwrap();
         let value = values
             .get(from)

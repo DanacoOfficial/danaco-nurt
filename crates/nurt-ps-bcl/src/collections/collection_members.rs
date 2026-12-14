@@ -434,7 +434,10 @@ pub(super) fn linked_call(
 }
 
 /// Runs the function on the set of the collection.
-pub(super) fn with_set<R>(c: &CollData, f: impl FnOnce(&mut IndexMap<HashKey, Value>) -> R) -> Option<R> {
+pub(super) fn with_set<R>(
+    c: &CollData,
+    f: impl FnOnce(&mut IndexMap<HashKey, Value>) -> R,
+) -> Option<R> {
     match &mut *c.store.lock() {
         Store::Set(set) => Some(f(set)),
         _ => None,

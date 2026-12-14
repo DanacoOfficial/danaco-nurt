@@ -36,7 +36,7 @@ use super::*;
 use crate::layout::StateLayout;
 use crate::manifest::{IndexRow, Integrity};
 use crate::store::test_support::TestAdmission;
-use crate::store::{TrashLocation, Settings, VolumeTrashes};
+use crate::store::{Settings, TrashLocation, VolumeTrashes};
 
 const MIB: u64 = 1 << 20;
 const GIB: u64 = 1 << 30;
@@ -297,10 +297,7 @@ impl Env {
         let mut pins = PinSet::default();
         pins.pin(OpId(op), until);
         self.fs
-            .seed_file(
-                &trash_of(volume).pins().unwrap(),
-                &pins.to_bytes().unwrap(),
-            )
+            .seed_file(&trash_of(volume).pins().unwrap(), &pins.to_bytes().unwrap())
             .unwrap();
     }
 
@@ -864,8 +861,7 @@ fn purge_releases_selected_entries_and_appends_an_audit_record() {
     assert_eq!(pinned.reason, ExpiryReason::Purge);
     assert_eq!(store.steps().unwrap().len(), 6);
     let audit =
-        manifest::read_bytes(env.fs.as_ref(), &state_dir().join_name(AUDIT_FILE).unwrap())
-            .unwrap();
+        manifest::read_bytes(env.fs.as_ref(), &state_dir().join_name(AUDIT_FILE).unwrap()).unwrap();
     let records: Vec<Value> = audit
         .split(|byte| *byte == b'\n')
         .filter(|line| !line.is_empty())
@@ -1099,8 +1095,7 @@ fn catalog_reports_unknown_entries_as_nothing_to_do() {
     assert_eq!(held.code(), ErrorCode::LogNoop);
     let marked = crate::catalog::mark_released(&ctx, &id, unknown, &[0]).unwrap_err();
     assert_eq!(marked.code(), ErrorCode::LogNoop);
-    let begun =
-        crate::catalog::begin_reclaim(&ctx, &id, unknown, ExpiryReason::Space).unwrap_err();
+    let begun = crate::catalog::begin_reclaim(&ctx, &id, unknown, ExpiryReason::Space).unwrap_err();
     assert_eq!(begun.code(), ErrorCode::LogNoop);
     assert!(
         crate::catalog::held_items(&ctx, &id, OpId(1))

@@ -73,6 +73,7 @@ const STRIP_COMPONENTS: &str = "strip_components";
 const ON_CONFLICT: &str = "on_conflict";
 const PRESERVE_PERMISSIONS: &str = "preserve_permissions";
 const ALLOW_OUTSIDE: &str = "allow_outside";
+const STRICT: &str = "strict";
 const ON_CONFLICT_VALUES: [&str; 3] = ["overwrite", "skip", "error"];
 
 /// Permissions of a regular file whose member records none.
@@ -132,6 +133,8 @@ struct Settings {
     /// Whether the set-user-id and set-group-id bits of the archive are applied.
     keep_set_id: bool,
     allow_outside: bool,
+    /// Whether a member whose path leaves `into` fails the call.
+    strict: bool,
     strip_components: usize,
 }
 
@@ -140,9 +143,9 @@ impl Settings {
     /// `root`.
     fn read(args: &BoundArgs, privileged: bool) -> Result<Self> {
         let on_conflict = match choice(args, ON_CONFLICT)? {
-            None | Some("overwrite") => OnConflict::Overwrite,
+            None | Some("error") => OnConflict::Error,
+            Some("overwrite") => OnConflict::Overwrite,
             Some("skip") => OnConflict::Skip,
-            Some("error") => OnConflict::Error,
             Some(other) => return Err(unknown_value(ON_CONFLICT, other, &ON_CONFLICT_VALUES)),
         };
         let strip = args.int(STRIP_COMPONENTS)?.unwrap_or(0);
@@ -161,6 +164,7 @@ impl Settings {
             preserve_permissions,
             keep_set_id: preserve_permissions && stated && privileged,
             allow_outside: flag(args, ALLOW_OUTSIDE, false)?,
+            strict: flag(args, STRICT, false)?,
             strip_components,
         })
     }
@@ -352,6 +356,9 @@ impl EffectStage for ArchiveExtract {
             if let Some(entry) = planner.place(entry)? {
                 kept.push(entry);
             }
+        }
+        if settings.strict && planner.summary.rejected > 0 {
+            return Err(unsafe_error(&planner.notable, planner.summary.rejected));
         }
         let files = ExtractPlan {
             format,
@@ -1032,6 +1039,28 @@ fn exists_error(target: &AbsPath, kind: Option<FileKind>) -> Error {
         .with_detail("path", Json::from(target.to_language_string()))
 }
 
+/// The error of `strict: true` for an archive with members whose path leaves
+/// the target directory; nothing was extracted. The members are named in
+/// `sample`.
+fn unsafe_error(notable: &[NotableEntry], rejected: u64) -> Error {
+    let members: Vec<String> = notable
+        .iter()
+        .filter(|entry| entry.code == Notable::ArchivePathEscape)
+        .filter_map(|entry| entry.path.clone())
+        .collect();
+    let mut error = Error::new(
+        ErrorCode::ArchiveUnsafe,
+        format!(
+            "the archive holds {rejected} unsafe member(s) that resolve outside `{INTO}`; nothing was extracted: remove `{STRICT}: true` to skip them"
+        ),
+    )
+    .with_detail("rejected", Json::from(rejected));
+    for member in members {
+        error = error.with_sample(member);
+    }
+    error
+}
+
 /// `E_EXISTS` for a path the archive uses both as a directory and as
 /// another kind of entry.
 fn collision_error(path: &AbsPath) -> Error {
@@ -1210,9 +1239,46 @@ mod tests {
         assert!(skipped.unwrap().is_empty());
         assert_eq!(test.fs().read_file(&existing).unwrap(), b"old");
 
-        let changes = extract(&test, &args(&[])).unwrap();
+        let changes = extract(
+            &test,
+            &args(&[(ON_CONFLICT, Value::Enum("overwrite".to_owned()))]),
+        )
+        .unwrap();
         assert_eq!(changes.len(), 1);
         assert_eq!(test.fs().read_file(&existing).unwrap(), b"new");
+    }
+
+    /// Without `on_conflict` an existing file is refused, as `copy` and `move`
+    /// do, and nothing is overwritten.
+    #[test]
+    fn an_existing_file_is_refused_by_default() {
+        let test = TestContext::new();
+        let archive = zip(vec![Input::file("a.txt", 3)], b"new");
+        test.fs().write_file(&abs("/in/a.zip"), &archive).unwrap();
+        let existing = abs("/out/a.txt");
+        test.fs().write_file(&existing, b"old").unwrap();
+        assert_eq!(
+            Settings::read(&args(&[]), false).unwrap().on_conflict,
+            OnConflict::Error
+        );
+        let refused = extract(&test, &args(&[])).unwrap_err();
+        assert_eq!(refused.code(), ErrorCode::Exists);
+        assert_eq!(test.fs().read_file(&existing).unwrap(), b"old");
+    }
+
+    /// `strict` is read, is off by default, and its error names the members.
+    #[test]
+    fn strict_fails_with_the_unsafe_members_named() {
+        assert!(!Settings::read(&args(&[]), false).unwrap().strict);
+        let given = args(&[(STRICT, Value::Bool(true))]);
+        assert!(Settings::read(&given, false).unwrap().strict);
+        let notable = vec![NotableEntry {
+            path: Some("archive:/in/a.zip!/../evil.txt".to_owned()),
+            ..NotableEntry::new(Notable::ArchivePathEscape)
+        }];
+        let error = unsafe_error(&notable, 1);
+        assert_eq!(error.code(), ErrorCode::ArchiveUnsafe);
+        assert_eq!(error.sample, ["archive:/in/a.zip!/../evil.txt"]);
     }
 
     /// Covers the case: identical links and directories are left unchanged.

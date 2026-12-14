@@ -79,8 +79,9 @@ deleted file. The hash of the content is not shown, the detailed text
 (`verbosity: detailed`) adds its first eight digits, and the records, and so the
 JSON, keep the complete hash and the first record that describes the result.
 
-`since` limits the range to the operations after an operation number or after
-a mark set by `session.mark`; an unknown mark fails with `E_NOT_FOUND`. `path`
+`since` limits the range to the operations after an operation number, after
+a mark set by `session.mark`, or committed after a time (`ago(10m)` or an
+absolute time); an unknown mark fails with `E_NOT_FOUND`. `path`
 keeps the files at or below a path. `glob` keeps the files whose path matches
 the pattern; a pattern without a separator, such as `*.rs`, matches file names
 at any depth. `agent` selects the session of another agent; without it the
@@ -95,7 +96,7 @@ cannot be read fails the call with `E_IO`.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `since` | `int \| text` | the first operation of the session | Only operations after this operation number or after this mark of the session. |
+| `since` | `int \| instant \| text` | the first operation of the session | Only operations after this operation number, after this mark of the session or committed after this time (`ago(10m)` or an absolute time). |
 | `path` | `path` | none | Only this file, or the files below this directory. |
 | `glob` | `glob` | none | Only files whose path matches the pattern; a pattern without a separator matches file names at any depth. |
 | `diff` | `bool` | `false` | Add one difference per file, from its content before the first operation to its current content. |

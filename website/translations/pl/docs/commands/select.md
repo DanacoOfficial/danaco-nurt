@@ -25,7 +25,7 @@ any |> select <fields>...
 
 ## Opis {#description}
 
-`select` zachowuje wskazane pola każdego rekordu, w zapisanej kolejności, i dodaje pola obliczane zapisane jako `name: expression`. Ścieżka pola, taka jak `owner.name`, odczytuje pole wewnątrz innego pola i jest nazwana według swojego ostatniego segmentu.
+`select` zachowuje wskazane pola każdego rekordu, w zapisanej kolejności, i dodaje pola obliczane zapisane jako `name: expression`. Ścieżka pola, taka jak `owner.name`, odczytuje pole wewnątrz innego pola i jest nazwana według swojego ostatniego segmentu. Nazwę z myślnikami zapisuje się tak jak brzmi, bez spacji wokół myślnika: `select headers.content-type`; `headers."content-type"` odczytuje to samo pole.
 
 Rekordy zachowujące tylko pola najwyższego poziomu zachowują swój rodzaj rekordu. Rekordy z polem obliczanym lub z polem odczytanym z wnętrza innego pola stają się rekordami `map`. Pole, którego rekord nie ma, zatrzymuje program błędem `E_UNKNOWN_FIELD`, który wyświetla pola rekordu.
 

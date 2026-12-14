@@ -714,6 +714,36 @@ impl fmt::Display for UnOp {
     }
 }
 
+/// Whether the subtraction `left - right` was written as one word with a
+/// hyphen, as `content-type` or `headers.content-type`: `right` is a word that
+/// starts directly after the hyphen, and the hyphen directly follows `left`, a
+/// word, a field or such a joined subtraction. The spans tell it; an
+/// expression without spans is never joined.
+#[must_use]
+pub fn joined_by_hyphen(left: &Expr, right: &Expr) -> bool {
+    let Expr::Ident {
+        span: Some(right), ..
+    } = right
+    else {
+        return false;
+    };
+    let (Expr::Ident {
+        span: Some(left), ..
+    }
+    | Expr::Field {
+        span: Some(left), ..
+    }
+    | Expr::Bin {
+        op: BinOp::Sub,
+        span: Some(left),
+        ..
+    }) = left
+    else {
+        return false;
+    };
+    left.end_line == right.line && left.end_column.checked_add(1) == Some(right.column)
+}
+
 /// Source range of a node, written as `[line, column, end_line, end_column]`.
 ///
 /// Lines and columns start at 1; columns count Unicode scalar values. The end

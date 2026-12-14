@@ -138,7 +138,8 @@
       "server": "rust-analyzer",
       "server_running": true,
       "server_pid": 4242,
-      "server_root": "/home/user/project"
+      "server_root": "/home/user/project",
+      "server_name": "rust-analyzer"
     }
   },
   {

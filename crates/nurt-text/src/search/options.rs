@@ -128,8 +128,8 @@ impl SearchOptions {
         self
     }
 
-    /// Number of characters after which [`Hit::text`] and
-    /// [`ContextLine::text`] shorten a line; 0 keeps every line whole.
+    /// Number of characters after which [`super::Hit::text`] and
+    /// [`super::ContextLine::text`] shorten a line; 0 keeps every line whole.
     #[must_use]
     pub const fn max_line(mut self, characters: usize) -> Self {
         self.max_line = if characters == 0 {

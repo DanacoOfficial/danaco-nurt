@@ -33,8 +33,8 @@ use nurt_contracts::config::Config;
 use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Etag, FileKind, Follow};
-use nurt_contracts::log::{Expect, FileOp, MutationTx, TargetPath, apply_ops};
 use nurt_contracts::kinds::{EffectKind, Reversibility};
+use nurt_contracts::log::{Expect, FileOp, MutationTx, TargetPath, apply_ops};
 use nurt_contracts::record::{Change, ChangeAction};
 use nurt_contracts::report::{Notable, ReportStatus};
 use nurt_contracts::stage::{
@@ -340,11 +340,7 @@ impl World {
         let vfs = Arc::new(VirtualFs::new(clock.clone()));
         vfs.create_dir_all(&test_path("/data").unwrap()).unwrap();
         let log = Arc::new(RecordingLog::keeping(vfs.clone()));
-        Self {
-            clock,
-            vfs,
-            log,
-        }
+        Self { clock, vfs, log }
     }
 
     fn file(&self, name: &str) -> String {
@@ -832,6 +828,34 @@ fn rolled_back_verification_passes_the_whole_cause_of_a_failed_run_on() {
     assert_eq!(cause.code(), ErrorCode::Assert);
     assert_eq!(cause.actual, Some(serde_json::json!(101)));
     assert_failed_build_evidence(&cause.details["exec"]);
+    assert_eq!(world.content(&file), ORIGINAL);
+}
+
+/// The report of an effect that a failed verification took back does not call
+/// it applied: nothing stays to be listed or undone.
+#[test]
+fn a_rolled_back_effect_is_not_reported_as_applied() {
+    let world = World::new();
+    let file = world.file("a.txt");
+    let env = world.env(vec![
+        Arc::new(Source::default()),
+        Arc::new(Writer::default()),
+    ]);
+    let outcome = Executor::new().run(
+        &single(vec![
+            list(&[&file]),
+            stage(WRITE, Phase::Mutate, Vec::new()),
+            verify(
+                assert(Phase::Check, "empty", BoundExpr::Bool { v: true }),
+                Vec::new(),
+            ),
+        ]),
+        &env,
+    );
+    assert_eq!(outcome.status, ReportStatus::RolledBack);
+    let effect = outcome.last().unwrap().effect.as_ref().unwrap();
+    assert!(!effect.applied);
+    assert!(effect.rollback.is_some());
     assert_eq!(world.content(&file), ORIGINAL);
 }
 

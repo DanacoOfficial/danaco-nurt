@@ -1269,7 +1269,12 @@ impl Constructs<'_> {
     }
 
     /// The files a pattern names: the reading translation of `ls PATTERN`.
-    pub(super) fn glob_source(&self, session: &Session<'_>, word: &Word, span: Span) -> Result<String, Error> {
+    pub(super) fn glob_source(
+        &self,
+        session: &Session<'_>,
+        word: &Word,
+        span: Span,
+    ) -> Result<String, Error> {
         let text = format!("ls {}", word.raw);
         let names = self.names.clone();
         let context = self.child_context(&names);
@@ -1557,7 +1562,12 @@ impl Constructs<'_> {
     }
 
     /// The Nurt program of one command, printed on one line.
-    pub(super) fn translated(&self, session: &Session<'_>, text: &str, span: Span) -> Result<String, Error> {
+    pub(super) fn translated(
+        &self,
+        session: &Session<'_>,
+        text: &str,
+        span: Span,
+    ) -> Result<String, Error> {
         let names = self.names.clone();
         let context = self.child_context(&names);
         match session::translate_plain(text, &context, self.table) {
@@ -1627,7 +1637,12 @@ impl Constructs<'_> {
 
     // ----- functions ------------------------------------------------------------
 
-    pub(super) fn function(&mut self, session: &Session<'_>, name: &str, span: Span) -> Result<Unit, Error> {
+    pub(super) fn function(
+        &mut self,
+        session: &Session<'_>,
+        name: &str,
+        span: Span,
+    ) -> Result<Unit, Error> {
         let text = session.source(span);
         let (Some(open), Some(close)) = (text.find('{'), text.rfind('}')) else {
             return Err(self.fail(session, span, "a function without a body"));

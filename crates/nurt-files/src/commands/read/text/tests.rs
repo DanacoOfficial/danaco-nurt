@@ -250,8 +250,7 @@ fn header_view_has_no_text() {
         view: View::Header,
         ..ReadOptions::default()
     };
-    let content =
-        one(read_with(&test, &test.ctx(), &path, &Selector::Whole, &options).unwrap());
+    let content = one(read_with(&test, &test.ctx(), &path, &Selector::Whole, &options).unwrap());
     assert_eq!(content.text, "");
     assert_eq!(content.total_lines, Some(2));
     assert_eq!(content.view.as_deref(), Some("header"));
@@ -367,14 +366,12 @@ fn unchanged_files_are_returned_without_text() {
         unchanged_since: Some(TagMatch::Hash(hash_digits(&source.hash)[..12].to_owned())),
         ..ReadOptions::default()
     };
-    let content =
-        one(read_with(&test, &test.ctx(), &path, &Selector::Whole, &options).unwrap());
+    let content = one(read_with(&test, &test.ctx(), &path, &Selector::Whole, &options).unwrap());
     assert_eq!(content.unchanged, Some(true));
     assert_eq!(content.text, "");
     assert_eq!(content.total_lines, Some(2));
     test.fs().write_file(&path, b"a\nB\n").unwrap();
-    let changed =
-        one(read_with(&test, &test.ctx(), &path, &Selector::Whole, &options).unwrap());
+    let changed = one(read_with(&test, &test.ctx(), &path, &Selector::Whole, &options).unwrap());
     assert_eq!(changed.unchanged, None);
     assert_eq!(changed.text, "a\nB\n");
 }
@@ -450,8 +447,7 @@ fn since_without_a_cached_version_returns_the_content() {
         since: Some(TagMatch::Hash("0123456789".to_owned())),
         ..ReadOptions::default()
     };
-    let content =
-        one(read_with(&test, &test.ctx(), &path, &Selector::Whole, &options).unwrap());
+    let content = one(read_with(&test, &test.ctx(), &path, &Selector::Whole, &options).unwrap());
     assert_eq!(content.since_missing, Some(true));
     assert_eq!(content.text, "a\n");
 }
@@ -578,11 +574,7 @@ impl CodeService for LineCode {
         unused()
     }
     /// Reports that the fake does not classify spans.
-    fn classify_spans(
-        &self,
-        _bytes: &[u8],
-        _language: &LanguageId,
-    ) -> Result<Vec<ClassifiedSpan>> {
+    fn classify_spans(&self, _bytes: &[u8], _language: &LanguageId) -> Result<Vec<ClassifiedSpan>> {
         unused()
     }
     /// Reports that the fake does not check syntax.
@@ -846,8 +838,7 @@ fn keys_give_item_records() {
     let error = read_with(&test, &ctx, &path, &missing, &ReadOptions::default()).unwrap_err();
     assert_eq!(error.code(), ErrorCode::KeyNotFound);
     let (test, path) = with_services("/data/notes.txt", b"name = x\n");
-    let error =
-        read_with(&test, &test.ctx(), &path, &key, &ReadOptions::default()).unwrap_err();
+    let error = read_with(&test, &test.ctx(), &path, &key, &ReadOptions::default()).unwrap_err();
     assert_eq!(error.code(), ErrorCode::Unsupported);
 }
 

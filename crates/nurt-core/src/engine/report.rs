@@ -442,7 +442,11 @@ pub(super) fn pipeline_kinds(bound: &BoundDocument) -> Vec<ProgramKind> {
 /// replaces the text of the program by the text of its pipelines, one result
 /// each in the order of the source, followed by the lines that concern the
 /// program as a whole (see [`program_lines`]).
-pub(super) fn attach_pipelines(response: &mut Response, pipelines: &[Report], options: &RequestOptions) {
+pub(super) fn attach_pipelines(
+    response: &mut Response,
+    pipelines: &[Report],
+    options: &RequestOptions,
+) {
     let mut blocks: Vec<String> = Vec::new();
     for report in pipelines {
         let part = respond_with(report, options);
@@ -794,7 +798,10 @@ pub(super) fn stated_targets(operation: &OperationOutcome) -> u64 {
 
 /// [`lists_targets`] for an effect with or without changes and the records
 /// that describe it.
-pub(super) fn targets_listed<'r>(has_changes: bool, records: impl Iterator<Item = &'r Record>) -> bool {
+pub(super) fn targets_listed<'r>(
+    has_changes: bool,
+    records: impl Iterator<Item = &'r Record>,
+) -> bool {
     if has_changes {
         return true;
     }
@@ -868,7 +875,10 @@ pub(super) fn engine_counter(records: &[Record], name: &str) -> Option<u64> {
 
 /// Hands the counters `lsp_edits` and `syntax_edits` of the `effect` record
 /// of an operation to the report, which names the engine in its first line.
-pub(super) fn with_engine_edits<'c>(builder: ReportBuilder<'c>, records: &[Record]) -> ReportBuilder<'c> {
+pub(super) fn with_engine_edits<'c>(
+    builder: ReportBuilder<'c>,
+    records: &[Record],
+) -> ReportBuilder<'c> {
     let lsp = engine_counter(records, "lsp_edits");
     let syntax = engine_counter(records, "syntax_edits");
     if lsp.is_none() && syntax.is_none() {
@@ -885,14 +895,20 @@ fn add_effect<'c>(
     status: ReportStatus,
     is_last: bool,
 ) -> ReportBuilder<'c> {
-    let undone = status == ReportStatus::Failed && !effect.applied;
+    let undone =
+        matches!(status, ReportStatus::Failed | ReportStatus::RolledBack) && !effect.applied;
+    // The operation of an effect that a failed verification rolled back is
+    // closed: it has no number to undo.
+    let rolled_back = status == ReportStatus::RolledBack && !effect.applied;
     builder = builder
         .notes(effect.notable)
         .irreversible_entries(effect.irreversible);
     if !undone {
         builder = add_changes(builder, effect.changes);
     }
-    if let Some(op) = effect.handle.as_ref().and_then(|handle| handle.op) {
+    if rolled_back {
+        // No operation number.
+    } else if let Some(op) = effect.handle.as_ref().and_then(|handle| handle.op) {
         builder = builder.op(op.0);
     } else if let Some(op) = recorded_op(&result.records) {
         builder = builder.op(op);

@@ -146,7 +146,7 @@ IFS=' ,'; x="a , b"; set -- $x; echo $#
 echo "a\$b" 'c\d' "e\\f" "g\"h" "i\`j" "k\lm"
 echo a\ b "c\
 d"
-echo $'\\' $'\'' $'\"' $'a\x2fb' $'é' $'\cA' | od -c | head -3
+echo $'\\' $'\'' $'\"' $'a\x2fb' $'é' $'\cA' | od -An -v -tx1 | tr -d " \n"; echo
 === ft_glob_special_chars
 touch 'a[1]' 'b*' 'c?' 'd e' '-dash' '.dot'
 echo a\[1\] b\* c\? 
@@ -169,7 +169,7 @@ y=a:~:b; echo $y
 echo a=~ 
 echo ~+/q ~-/q
 === ft_brace_edge_cases
-echo {a,b}{c,d}{e,f} | wc -w
+echo {a,b}{c,d}{e,f} | wc -w | tr -d ' '
 echo {1..3}{a,b}
 echo a{,b}c
 echo {a..c}{1..2}
@@ -417,8 +417,8 @@ e a
 alias e2='e b;'
 e2 c
 alias ls_='ls -d'
-alias | wc -l
-unalias -a; alias | wc -l
+alias | wc -l | tr -d ' '
+unalias -a; alias | wc -l | tr -d ' '
 === ft_shift_and_set_dash_dash
 set -- a b c
 shift 0; echo $#
@@ -468,7 +468,7 @@ let '1'; echo $?
 === ft_dirs_pushd_popd
 mkdir -p a b
 pushd a >/dev/null; pushd ../b >/dev/null
-dirs -p | sed "s#$PWD##" | wc -l
+dirs -p | sed "s#$PWD##" | wc -l | tr -d ' '
 popd >/dev/null; popd >/dev/null
 pwd | grep -c '^/'
 popd 2>&1 | head -1
@@ -476,7 +476,7 @@ popd 2>&1 | head -1
 umask 027; umask; umask -S
 umask 0; touch u; ls -l u | cut -c1-10
 ulimit -S -c 0; ulimit -c
-times | wc -l
+times | wc -l | tr -d ' '
 === ft_set_builtin_listing
 a=1; b='two words'
 set | grep -E '^(a|b)='
@@ -496,8 +496,8 @@ true | false | true; echo "$? ${PIPESTATUS[*]}"
 === ft_string_ops_unicode_bytes
 s='héllo'
 echo "${#s}"
-echo "${s:1:2}" | od -c | head -1
-printf '%s' "$s" | wc -c
+echo "${s:1:2}" | od -An -v -tx1 | tr -d " \n"; echo
+printf '%s' "$s" | wc -c | tr -d ' '
 echo "${s^^}"
 === ft_compound_assign_edge
 a=(1 2 3); a+=(4); a+=5; echo "${a[@]}"

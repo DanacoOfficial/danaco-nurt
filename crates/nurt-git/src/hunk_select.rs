@@ -293,8 +293,8 @@ mod tests {
         let root = fixture.open().workdir().unwrap().to_path_buf();
         let expected = format!(
             "git.stage {} action: list paths: [{}]",
-            serde_json::Value::String(root.to_string_lossy().into_owned()),
-            serde_json::Value::String(root.join("a.txt").to_string_lossy().into_owned())
+            serde_json::Value::String(root.to_string_lossy().replace('\\', "/")),
+            serde_json::Value::String(root.join("a.txt").to_string_lossy().replace('\\', "/"))
         );
         assert_eq!(error.next_steps[0], expected);
         let error = selected_content(

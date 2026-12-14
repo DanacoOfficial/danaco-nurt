@@ -59,9 +59,12 @@ fn other_frameworks_and_commands_run_all_the_tests() {
     let state = tempfile::tempdir().unwrap();
     let project = tempfile::tempdir().unwrap();
     let ctx = ctx(state.path());
-    let go = choose(&ctx, &prepared(request(project.path(), Framework::Go, true)))
-        .unwrap()
-        .unwrap();
+    let go = choose(
+        &ctx,
+        &prepared(request(project.path(), Framework::Go, true)),
+    )
+    .unwrap()
+    .unwrap();
     assert_eq!(go.reason.as_deref(), Some("framework_unsupported"));
     let mut with_command = request(project.path(), Framework::Cargo, true);
     with_command.command = Some(vec!["make".to_owned(), "test".to_owned()]);

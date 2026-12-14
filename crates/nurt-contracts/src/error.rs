@@ -474,6 +474,9 @@ error_codes! {
     Format = "E_FORMAT", [Read, Plan, Apply], Ok;
     /// An archive or a document is encrypted.
     Encrypted = "E_ENCRYPTED", [Read], Ok;
+    /// A member of an archive resolves outside the target directory and the
+    /// call has `strict: true`; nothing was extracted.
+    ArchiveUnsafe = "E_ARCHIVE_UNSAFE", [Plan], Ok;
     /// A construct of a document cannot be changed without losing its
     /// layout; the construct is named in `found`; nothing changed.
     UnsupportedConstruct = "E_UNSUPPORTED_CONSTRUCT", [Plan, Apply], Ok;

@@ -195,7 +195,11 @@ fn overwritten_files_are_reported() {
         "archive.extract",
         &args(
             "archive.extract",
-            &[("path", path("/srv/dl/a.zip")), ("into", path("/srv/out"))],
+            &[
+                ("path", path("/srv/dl/a.zip")),
+                ("into", path("/srv/out")),
+                ("on_conflict", choice("overwrite")),
+            ],
         ),
         StageInput::none(),
     )
@@ -263,7 +267,11 @@ fn every_change_goes_through_the_transaction() {
 fn stale_args() -> nurt_contracts::stage::BoundArgs {
     args(
         "archive.extract",
-        &[("path", path("/in/a.zip")), ("into", path("/out"))],
+        &[
+            ("path", path("/in/a.zip")),
+            ("into", path("/out")),
+            ("on_conflict", choice("overwrite")),
+        ],
     )
 }
 

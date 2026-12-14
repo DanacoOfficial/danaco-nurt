@@ -42,17 +42,17 @@ pub mod error;
 pub mod events;
 #[cfg(feature = "extensions")]
 mod extensions;
-mod form_candidates;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;
+mod form_candidates;
 pub mod frontend;
 mod imports;
 mod insight;
 pub mod intent;
 pub mod inverse;
-mod log_setup;
 #[cfg(feature = "language")]
 pub mod language;
+mod log_setup;
 mod natural_language;
 pub mod paths;
 pub mod readcache;
@@ -68,9 +68,7 @@ pub mod system;
 mod system_services;
 pub mod timing;
 
-pub use elevation::{
-    AccountLog, ElevatedEnvelope, ElevatedOwner, parse_envelope, verify_owner,
-};
+pub use elevation::{AccountLog, ElevatedEnvelope, ElevatedOwner, parse_envelope, verify_owner};
 pub use engine::{CheckReport, Engine, EngineConfig, EngineInfo, ExecHandle, Formats};
 pub use error::EngineError;
 pub use events::{DeliveredEvent, EventBody, EventListener, Lifecycle};

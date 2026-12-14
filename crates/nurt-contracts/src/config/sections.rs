@@ -855,7 +855,9 @@ pub struct FunctionConfig {
 /// of the executor, and a larger depth could overflow it before `E_LIMIT`.
 pub const FUNCTION_DEPTH_LIMIT: u32 = 1024;
 
-pub(super) fn function_depth<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+pub(super) fn function_depth<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<u32, D::Error> {
     let depth = u32::deserialize(deserializer)?;
     if (1..=FUNCTION_DEPTH_LIMIT).contains(&depth) {
         Ok(depth)

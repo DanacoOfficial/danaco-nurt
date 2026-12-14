@@ -274,5 +274,7 @@
     "zip",
     "zstd"
   ],
-  "added_dependencies": {}
+  "added_dependencies": {
+    "p12-keystore": "reads PKCS#12 bundles (pfx) into the TLS context of the Node.js binding (tls.createSecureContext)"
+  }
 }

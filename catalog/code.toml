@@ -259,7 +259,7 @@ name = "path"
 type = "path"
 position = 1
 required = true
-summary = "Source file in the source form, or a directory of the project when symbol and language are given."
+summary = "Source file in the source form, or a directory of the project when `symbol` is given: with a directory `symbol` is required, the file below the directory that defines the symbol is the target and the directory is the project root unless `root` is given. Without `language` every file whose language is known from its extension is searched in its own language."
 
 [[command.param]]
 name = "line"

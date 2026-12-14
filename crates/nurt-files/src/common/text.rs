@@ -170,7 +170,10 @@ pub fn read_text_head(ctx: &ExecCtx, path: &AbsPath, lines: u64) -> Result<TextF
         bytes.extend_from_slice(piece);
     }
     if byte_count(bytes.len()) < size {
-        let cut = bytes.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1);
+        let cut = bytes
+            .iter()
+            .rposition(|byte| *byte == b'\n')
+            .map_or(0, |at| at + 1);
         bytes.truncate(cut);
     }
     let encoding = text_codec(ctx)

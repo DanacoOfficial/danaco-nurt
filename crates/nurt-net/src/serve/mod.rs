@@ -38,7 +38,8 @@ mod tls;
 pub(crate) mod websocket;
 
 use std::net::{SocketAddr, TcpListener, ToSocketAddrs};
-use std::sync::atomic::Ordering;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -47,9 +48,9 @@ use nurt_contracts::bound::BoundPipeline;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::{
-    BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, Event, ExecCtx, InputKinds,
-    LogEvent, LogLevel, RecordStream, StageData, StageDescriptor, StageImpl, StageInput,
-    StageOutput, StaticInfo,
+    BoundArgs, CancelReason, CancelToken, CheckCtx, EffectOutcome, EffectPlan, EffectStage, Event,
+    ExecCtx, InputKinds, LogEvent, LogLevel, RecordStream, StageData, StageDescriptor, StageImpl,
+    StageInput, StageOutput, StaticInfo,
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
 
@@ -216,22 +217,36 @@ impl Engine<'_> {
         job.reply.send(reply).ok();
     }
 
-    /// Announces the address and runs the `on_listen` pipeline.
-    fn listening(&self, local: SocketAddr) -> Result<()> {
+    /// Announces the address the server listens on.
+    fn listening(&self, local: SocketAddr) {
+        let scheme = if self.shared.spec.secure() {
+            "https"
+        } else {
+            "http"
+        };
+        self.log(LogLevel::Info, format!("listening on {scheme}://{local}"));
+    }
+
+    /// Runs the `on_listen` pipeline with the record of the address and
+    /// returns its records. It runs next to the event loop, so that it can
+    /// send requests to the server itself; `token` ends it when the server
+    /// stops. The time limit of the handlers does not apply to it.
+    fn on_listen(&self, local: SocketAddr, token: CancelToken) -> Result<Vec<Record>> {
         let spec = &self.shared.spec;
         let scheme = if spec.secure() { "https" } else { "http" };
-        let url = format!("{scheme}://{local}");
-        self.log(LogLevel::Info, format!("listening on {url}"));
-        if spec.has_on_listen {
-            let record = Record::new(RecordKind::Map)
-                .with("address", Value::Text(local.to_string()))
-                .with("host", Value::Text(local.ip().to_string()))
-                .with("port", Value::Int(i64::from(local.port())))
-                .with("secure", Value::Bool(spec.secure()))
-                .with("url", Value::Text(url));
-            self.run_pipeline(PARAM_ON_LISTEN, record)?;
-        }
-        Ok(())
+        let record = Record::new(RecordKind::Map)
+            .with("address", Value::Text(local.to_string()))
+            .with("host", Value::Text(local.ip().to_string()))
+            .with("port", Value::Int(i64::from(local.port())))
+            .with("secure", Value::Bool(spec.secure()))
+            .with("url", Value::Text(format!("{scheme}://{local}")));
+        let pipeline = self.args.pipeline(PARAM_ON_LISTEN).ok_or_else(|| {
+            Error::new(
+                ErrorCode::StageFailed,
+                format!("`{COMMAND}` has no `{PARAM_ON_LISTEN}` pipeline"),
+            )
+        })?;
+        collect(pipeline, record, &self.ctx.with_cancel(token))
     }
 
     /// Takes the work of the connections until a stop condition holds and
@@ -241,10 +256,18 @@ impl Engine<'_> {
     ///
     /// Fails with `E_CANCELLED` or `E_TIMEOUT` when the execution is
     /// cancelled or its deadline passes.
-    fn event_loop(&self, queue: &Receiver<Job>, started: Instant) -> Result<&'static str> {
+    fn event_loop(
+        &self,
+        queue: &Receiver<Job>,
+        started: Instant,
+        listen_failed: &AtomicBool,
+    ) -> Result<&'static str> {
         let spec = &self.shared.spec;
         loop {
             self.ctx.checkpoint()?;
+            if listen_failed.load(Ordering::Acquire) {
+                return Ok(PARAM_ON_LISTEN);
+            }
             if spec.max_requests > 0
                 && self.shared.served.load(Ordering::Acquire) >= spec.max_requests
             {
@@ -283,10 +306,17 @@ fn counter(value: &std::sync::atomic::AtomicU64) -> Value {
     Value::Int(i64::try_from(Counters::get(value)).unwrap_or(i64::MAX))
 }
 
-/// The record that reports what the server did.
-fn result_record(shared: &Shared, local: SocketAddr, elapsed: Duration, stopped: &str) -> Record {
+/// The record that reports what the server did, with the records of the
+/// `on_listen` pipeline when it ran.
+fn result_record(
+    shared: &Shared,
+    local: SocketAddr,
+    elapsed: Duration,
+    stopped: &str,
+    listened: Option<Vec<Record>>,
+) -> Record {
     let counters = &shared.counters;
-    Record::new(RecordKind::Map)
+    let record = Record::new(RecordKind::Map)
         .with(
             "url",
             Value::Text(format!(
@@ -321,7 +351,14 @@ fn result_record(shared: &Shared, local: SocketAddr, elapsed: Duration, stopped:
             locked(&shared.last_error)
                 .clone()
                 .map_or(Value::Null, Value::Text),
-        )
+        );
+    match listened {
+        Some(records) => record.with(
+            PARAM_ON_LISTEN,
+            Value::List(records.into_iter().map(Value::Record).collect()),
+        ),
+        None => record,
+    }
 }
 
 /// Serves until a stop condition holds and returns the report.
@@ -357,12 +394,31 @@ fn serve(spec: Spec, args: &BoundArgs, ctx: &ExecCtx) -> Result<Record> {
     };
     let started = Instant::now();
     let (jobs, queue) = mpsc::channel::<Job>();
+    let listened: Mutex<Option<Result<Vec<Record>>>> = Mutex::new(None);
+    let listen_failed = AtomicBool::new(false);
+    let stopping = AtomicBool::new(false);
+    let listen_token = ctx.cancel().child();
     let outcome = thread::scope(|scope| {
         scope.spawn(|| accept_loop(scope, &shared, &listener, &jobs));
         scope.spawn(|| watchdog(&shared));
-        let outcome = engine
-            .listening(local)
-            .and_then(|()| engine.event_loop(&queue, started));
+        engine.listening(local);
+        if shared.spec.has_on_listen {
+            let token = listen_token.clone();
+            let (engine, listened) = (&engine, &listened);
+            let (listen_failed, stopping) = (&listen_failed, &stopping);
+            scope.spawn(move || match engine.on_listen(local, token) {
+                // The stop of the server ended the pipeline; it did not fail.
+                Err(_) if stopping.load(Ordering::Acquire) => {}
+                Err(error) => {
+                    *locked(listened) = Some(Err(error));
+                    listen_failed.store(true, Ordering::Release);
+                }
+                Ok(records) => *locked(listened) = Some(Ok(records)),
+            });
+        }
+        let outcome = engine.event_loop(&queue, started, &listen_failed);
+        stopping.store(true, Ordering::Release);
+        listen_token.cancel(CancelReason::Shutdown);
         shared.stop.store(true, Ordering::Release);
         engine.drain(&queue);
         drop(queue);
@@ -370,9 +426,16 @@ fn serve(spec: Spec, args: &BoundArgs, ctx: &ExecCtx) -> Result<Record> {
         shared.finished.store(true, Ordering::Release);
         outcome
     });
+    let listened = locked(&listened).take().transpose()?;
     let stopped = outcome?;
     engine.log(LogLevel::Info, format!("stopped on {local}: {stopped}"));
-    Ok(result_record(&shared, local, started.elapsed(), stopped))
+    Ok(result_record(
+        &shared,
+        local,
+        started.elapsed(),
+        stopped,
+        listened,
+    ))
 }
 
 /// Implementation of the `http.serve` command.
@@ -455,8 +518,8 @@ mod tests {
     use std::sync::{Arc, Condvar, Mutex};
 
     use nurt_contracts::bound::{BoundArg, BoundExpr, BoundHead, BoundStage, Phase};
-    use nurt_contracts::log::LogStore;
     use nurt_contracts::kinds::EffectKind;
+    use nurt_contracts::log::LogStore;
     use nurt_contracts::stage::{ArgValue, PipelineRunner};
     use nurt_testkit::ctx::TestContext;
 
@@ -842,7 +905,14 @@ mod tests {
         );
         Counters::bump(&shared.counters.requests);
         let local: SocketAddr = "127.0.0.1:8080".parse().unwrap();
-        let report = result_record(&shared, local, Duration::from_millis(1500), "duration");
+        let report = result_record(
+            &shared,
+            local,
+            Duration::from_millis(1500),
+            "duration",
+            None,
+        );
+        assert_eq!(report.get("on_listen"), None);
         assert_eq!(
             report.get("url"),
             Some(&Value::Text("http://127.0.0.1:8080".to_owned()))

@@ -12428,6 +12428,13 @@
             }
           ],
           "description": "Root directory of the server."
+        },
+        "server_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Name that the running server reports in its answer to `initialize`."
         }
       },
       "required": [
@@ -14004,6 +14011,11 @@
           "type": "string",
           "const": "E_ENCRYPTED",
           "description": "An archive or a document is encrypted."
+        },
+        {
+          "type": "string",
+          "const": "E_ARCHIVE_UNSAFE",
+          "description": "A member of an archive resolves outside the target directory and the\ncall has `strict: true`; nothing was extracted."
         },
         {
           "type": "string",

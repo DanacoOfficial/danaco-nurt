@@ -80,7 +80,11 @@ pub(super) fn theme_key(name: &str) -> ProviderKey {
     }
 }
 
-pub(super) fn provider_target(key: ProviderKey, action: TargetAction, expect: Expect) -> TargetSpec {
+pub(super) fn provider_target(
+    key: ProviderKey,
+    action: TargetAction,
+    expect: Expect,
+) -> TargetSpec {
     TargetSpec {
         path: TargetPath::Provider(key),
         action,

@@ -1317,6 +1317,7 @@ Supported language and its server.
 | `server_running` | bool | no | The server runs. |
 | `server_pid` | int | no | Process of the server. |
 | `server_root` | path | no | Root directory of the server. |
+| `server_name` | text | no | Name that the running server reports in its answer to `initialize`. |
 
 ### rename_edit
 

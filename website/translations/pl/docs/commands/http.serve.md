@@ -95,7 +95,10 @@ błędem, zamyka połączenie kodem 1011.
 
 **Potok `on_listen`.** Działa raz po związaniu adresu, z polami `address`,
 `host`, `port`, `secure` i `url`. Z `port: 0` mówi programowi, jaki port wybrał
-system.
+system. Działa obok serwera,
+więc może wysyłać żądania do samego serwera; zwrócone rekordy są polem
+`on_listen` wyniku. Gdy potok zawiedzie, serwer się zatrzymuje, a wywołanie kończy
+się jego błędem; gdy serwer zatrzyma się pierwszy, potok zostaje anulowany.
 
 **HTTPS.** `cert` i `key` wskazują pliki PEM z łańcuchem certyfikatów i kluczem
 prywatnym. Serwer obsługuje TLS 1.2 i 1.3 oraz oferuje `http/1.1`. Plik bez
@@ -175,6 +178,7 @@ Wynikiem jest jeden rekord `map`:
 | `last_error` | Żądanie lub zdarzenie, kod i komunikat ostatniego potoku, który zawiódł, albo `null`; klient dostaje tylko `500`, więc przyczynę czyta się tutaj. |
 | `rejected` | Połączenia i żądania odrzucone przez `max_connections` i `rate_limit`. |
 | `websocket_connections`, `websocket_messages` | Otwarte połączenia WebSocket i odebrane wiadomości. |
+| `on_listen` | Rekordy zwrócone przez potok `on_listen`; jest obecne, gdy wywołanie ma ten potok i skończył się on przed serwerem. |
 
 Zdarzenia kosza poziomu `info` zgłaszają adres i zatrzymanie, poziomu `warn`
 błędy potoków, a poziomu `debug` każde obsłużone żądanie. Trafiają do strumienia

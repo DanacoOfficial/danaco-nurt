@@ -40,6 +40,9 @@ const LIMIT_CODE: &str = "E_LIMIT";
 /// and an error when it refused to start.
 const CONFLICT_CODE: &str = "E_GIT_CONFLICT";
 
+/// Code of an effect that a failed verification took back.
+const ROLLED_BACK_CODE: &str = "E_ROLLED_BACK";
+
 /// Problem of a limit that waits for an approval.
 const APPROVAL_PROBLEM: &str = "approval_required";
 
@@ -186,6 +189,12 @@ fn test_failed(record: &Record) -> bool {
     )
 }
 
+/// Whether the report only reads a stored test run (`test.show`): the run
+/// failed when it ran, and reading its results does not fail.
+fn reads_a_stored_run(report: &Report) -> bool {
+    report.kind == "test.show"
+}
+
 /// Reports whether the analysis record did not pass.
 fn analysis_failed(record: &Record) -> bool {
     matches!(record.get("passed"), Some(Value::Bool(false)))
@@ -241,7 +250,7 @@ pub(crate) fn verdict_of(report: &Report) -> Verdict {
     }
     let failed = run_record(report).is_some_and(exec_failed)
         || finding_counts(report).is_some_and(|counts| counts[0] > 0)
-        || test_record(report).is_some_and(test_failed)
+        || (test_record(report).is_some_and(test_failed) && !reads_a_stored_run(report))
         || record_of(report, RecordKind::Analysis).is_some_and(analysis_failed)
         || crate::check::run_of(report)
             .is_some_and(|run| matches!(run.get("passed"), Some(Value::Bool(false))));
@@ -742,6 +751,19 @@ pub(crate) fn error_summary(error: &Error) -> (Vec<String>, Vec<&'static str>) {
         }
     }
     parts.push(data.message.clone());
+    if error.code().to_string() == ROLLED_BACK_CODE {
+        let restored = data
+            .details
+            .get("restored")
+            .and_then(serde_json::Value::as_array)
+            .map_or(0, Vec::len);
+        if restored > 0 {
+            parts.push(format!(
+                "restored {}",
+                plural(restored as u64, "file", "files")
+            ));
+        }
+    }
     if let Some(fix) = data.fix.first() {
         parts.push(format!("fix: {fix}"));
         used.push("fix");
@@ -902,11 +924,39 @@ fn undoable(report: &Report) -> bool {
     (paths.len() as u64) < targets
 }
 
+/// Marker of the detail of an `archive_path_escape` entry for a member that
+/// was extracted although it left the target directory.
+const EXTRACTED_OUTSIDE: &str = "extracted with";
+
+/// The number of members that an extraction skipped because their path leaves
+/// the target directory: the entries `archive_path_escape` whose member was
+/// not extracted.
+fn skipped_unsafe_entries(report: &Report) -> u64 {
+    report
+        .notable
+        .iter()
+        .filter(|entry| entry.code == Notable::ArchivePathEscape)
+        .filter(|entry| {
+            !entry
+                .detail
+                .as_deref()
+                .is_some_and(|detail| detail.contains(EXTRACTED_OUTSIDE))
+        })
+        .count() as u64
+}
+
 /// The warnings, the irreversible effects and the operation to undo.
 fn tail_parts(report: &Report, verdict: Verdict) -> Vec<String> {
     let mut parts = Vec::new();
     let ran = run_record(report).is_some();
     let mut warnings: Vec<String> = Vec::new();
+    let skipped = skipped_unsafe_entries(report);
+    if skipped > 0 {
+        parts.push(format!(
+            "skipped {}",
+            plural(skipped, "unsafe entry", "unsafe entries")
+        ));
+    }
     for entry in &report.notable {
         let exit = entry.code == Notable::ExitNonzero && ran;
         let code = entry.code.to_string();

@@ -55,6 +55,8 @@ A goal made of dependent steps (build, then test, then the first cause of a fail
 project.check path: "/srv/app" steps: [build, test]
 ```
 
+## A chain of any programs
+
 `steps` is the chain of any programs. It runs the steps in order and stops at the first step that fails; the earlier changes of the files are undone and the error names the failed step and carries the command, the exit code, the first errors that a known tool wrote (`diagnostics`) and the last lines of the output. A script (`script: true`) also stops at the first pipeline that fails and names the pipelines that did not run.
 
 ```nurt
@@ -68,11 +70,13 @@ steps {
 
 Files that a program changes are detected only in the paths named by `watch`; the default is the working directory of the program. `track_changes` selects `scan`, `events`, `auto` or `none`. A change made by a program is recorded in the trash, and when its previous state could not be kept it is marked irreversible.
 
-`watch` observes directories: the change tracker compares the watched directories before and after the program. When the call may use the system facility for it, the tracker also learns which process wrote each file, and leaves out a change that only processes outside the process tree of the program wrote. The facility is fanotify on Linux (the capability `CAP_SYS_ADMIN`), an event trace of the file and process providers on Windows (administrator rights) and `fs_usage` on macOS (root). A write by a process that cannot be recognised stays attributed to the program. Without the rights, no process is attributed: a file that another process changes in a watched directory while the program runs, for example a build started elsewhere, is reported as a change of the run, and the note `detection_scope` says so. Only a change that the trash records with an operation of another session, committed while the program ran, is left out and counted in `other_sessions`. When the watched directory is shared (the temporary directory of the system or a directory in which other sessions changed files), the report carries `changes_scope: shared` and the note `detection_scope`; narrow `watch` to the directory that the program changes.
-
 ```nurt
 run ["./build.sh"] cwd: "/srv/app" watch: ["/srv/app/dist"] track_changes: scan
 ```
+
+## The processes that wrote the files
+
+`watch` observes directories: the change tracker compares the watched directories before and after the program. When the call may use the system facility for it, the tracker also learns which process wrote each file, and leaves out a change that only processes outside the process tree of the program wrote. The facility is fanotify on Linux (the capability `CAP_SYS_ADMIN`), an event trace of the file and process providers on Windows (administrator rights) and `fs_usage` on macOS (root). A write by a process that cannot be recognised stays attributed to the program. Without the rights, no process is attributed: a file that another process changes in a watched directory while the program runs, for example a build started elsewhere, is reported as a change of the run, and the note `detection_scope` says so. Only a change that the trash records with an operation of another session, committed while the program ran, is left out and counted in `other_sessions`. When the watched directory is shared (the temporary directory of the system or a directory in which other sessions changed files), the report carries `changes_scope: shared` and the note `detection_scope`; narrow `watch` to the directory that the program changes.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

@@ -1,4 +1,4 @@
-echo $'a\tb\nc' | od -c | head -2
-echo $'\x41\101é' | od -c | head -1
+echo $'a\tb\nc' | od -An -v -tx1 | tr -d " \n"; echo
+echo $'\x41\101é' | od -An -v -tx1 | tr -d " \n"; echo
 echo $'it\'s'
-printf '%s\n' $'\e[1m' | od -c | head -1
+printf '%s\n' $'\e[1m' | od -An -v -tx1 | tr -d " \n"; echo

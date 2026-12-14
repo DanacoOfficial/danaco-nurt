@@ -206,7 +206,11 @@ impl Tx<'_> {
 
     /// Chooses the preserve mode of a file system target and asks admission
     /// for the bytes the log would additionally hold.
-    pub(super) fn plan_target(&mut self, position: usize, op_size: u64) -> std::result::Result<(), Fault> {
+    pub(super) fn plan_target(
+        &mut self,
+        position: usize,
+        op_size: u64,
+    ) -> std::result::Result<(), Fault> {
         let ctx = self.ctx;
         let Some(path) = table_at(&self.targets, position)?.path.clone() else {
             return Ok(());
@@ -448,7 +452,13 @@ impl Tx<'_> {
     }
 
     /// Admits the targets at the positions into the volume within the size limits.
-    pub(super) fn admit(&mut self, positions: &[usize], volume: &VolumeInfo, extra: u64, op_size: u64) {
+    pub(super) fn admit(
+        &mut self,
+        positions: &[usize],
+        volume: &VolumeInfo,
+        extra: u64,
+        op_size: u64,
+    ) {
         let limits = self.ctx.limits.effective(volume);
         let op_size_limit = match limits.max_op_size.value {
             ByteLimit::Bytes(size) => Some(size.bytes()),
@@ -519,12 +529,7 @@ impl Tx<'_> {
     /// release them to make room for the entry of the restore, because the
     /// restore reads their content after it.
     pub(super) fn sources(&self) -> Vec<OpId> {
-        let mut sources: Vec<OpId> = self.link.items.iter().map(|item| item.op).collect();
-        sources.extend(self.link.undo_of.iter().copied());
-        sources.extend(self.link.redo_of);
-        sources.sort_unstable();
-        sources.dedup();
-        sources
+        self.sources.clone()
     }
 
     /// Records that this operation released the trash entries of earlier
@@ -558,11 +563,10 @@ impl Tx<'_> {
 
     /// Adds the oversize notice for an operation of `op_size` bytes under `limits` unless the transaction already holds it.
     pub(super) fn note_oversize(&mut self, op_size: u64, limits: &EffectiveRetention) {
-        let notable =
-            expiry::oversize_note(op_size, limits).unwrap_or(LogNotable::TrashOversize {
-                size: op_size,
-                limit: limits.max_size_bytes.unwrap_or(0),
-            });
+        let notable = expiry::oversize_note(op_size, limits).unwrap_or(LogNotable::TrashOversize {
+            size: op_size,
+            limit: limits.max_size_bytes.unwrap_or(0),
+        });
         if !self.notable.contains(&notable) {
             self.notable.push(notable);
         }

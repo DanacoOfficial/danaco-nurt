@@ -41,7 +41,9 @@ diff "/srv/app/config.old.toml" "/srv/app/config.toml"
 
 ## Branches
 
-`git.diff` compares two revisions in the same form.
+`git.diff` compares two revisions in the same form, file by file; with
+`stat: true` it gives only the numbers of added and removed lines of each
+changed file.
 
 ```nurt
 git.diff "/home/user/repo" from: "main" to: "feature" stat: true

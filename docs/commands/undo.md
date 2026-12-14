@@ -88,7 +88,11 @@ Before anything is written, every item of the whole selection is compared
 with the state the trash recorded after the operation: content hash, kind,
 size and permission bits, absence of deleted entries, the content preserved
 for overwritten and deleted files, and later operations that changed the same
-items. A difference changes nothing and consumes no operation number;
+items. A change of permissions is compared by its kind and permission bits
+only, and a later write, append or truncation of the content of the file is
+not a conflict for it: the permissions return and the content stays. A later
+change of the permissions, a removal or a rename of the file still is one. A
+difference changes nothing and consumes no operation number;
 `on_conflict` decides what happens instead:
 
 | `on_conflict` | Behaviour |

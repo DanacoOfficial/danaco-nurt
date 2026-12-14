@@ -18,7 +18,7 @@
 //! | `system_path` | a path lies in a system directory of the host | `alert` |
 //! | `home_config` | a path is a configuration entry of the home directory | `warning` |
 //! | `mass_delete` | deleted files reach `mass_files`, their bytes reach `mass_bytes`, or the deleted share of a scope directory reaches `mass_ratio` | `warning`; `alert` at ten times `mass_files` or `mass_bytes` |
-//! | `delete_tree` | a non-empty directory is deleted recursively | `notice` |
+//! | `delete_tree` | a non-empty directory is deleted recursively; `count` is the entries of the tree, the directory included | `notice` |
 //! | `overwrote_existing` | a write, move or copy replaced an existing file | `warning` |
 //! | `file_emptied` | a file with content has 0 bytes after the change | `warning` |
 //! | `size_shrunk` | a file of at least 1 KiB shrank by at least `shrink_ratio` | `warning` |
@@ -403,7 +403,8 @@ impl<'a> Deletions<'a> {
     }
 
     /// Topmost deleted directories that held entries, with the number of
-    /// entries deleted below them.
+    /// entries deleted in the tree: the entries below the directory and the
+    /// directory itself, as the counters of the summary count them.
     fn delete_trees(&self) -> Vec<NotableEntry> {
         if self.directories.is_empty() {
             return Vec::new();
@@ -430,9 +431,9 @@ impl<'a> Deletions<'a> {
                 continue;
             }
             let listed = below.get(path).copied().unwrap_or(0);
-            let entries = listed.max(target.entries_inside.unwrap_or(0));
-            if entries > 0 {
-                hits.push(path, Some(entries), || None);
+            let below = listed.max(target.entries_inside.unwrap_or(0));
+            if below > 0 {
+                hits.push(path, Some(below.saturating_add(1)), || None);
             }
         }
         entries_for(Notable::DeleteTree, hits)

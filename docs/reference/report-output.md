@@ -308,7 +308,10 @@ are `|-- `, `` `-- `` and `|   `. A directory is written with a trailing `/`,
 a file with its size. A directory above a row that is not in the list, as
 when `find` returns only the matches, is derived from the `path` of the row
 and drawn at its depth; a value with a line break is written on one line with
-the break as `\n`.
+the break as `\n`. Rows whose files are in an order that the tree would change,
+as when `find` is followed by `sort size` over several directories, are written
+as a table, so that the order of `sort` stays visible and `shown` counts only
+the rows.
 
 ```
 src/

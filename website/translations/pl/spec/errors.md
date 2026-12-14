@@ -106,13 +106,14 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_CONTINUATION_EXPIRED` | 2 | `NURT_E_ARG` | Kontynuacja odczytywana przez `next` wygasła lub została usunięta przez limity `continuation.max_age`, `continuation.max_count` lub `continuation.max_size`, albo żadna nie jest przechowywana; `next_steps` zawiera wywołanie, które ją wytworzyło. |
 | `E_EXTERNAL_MISSING` | 1, 5 | `NURT_OK` | Program wymagany przez polecenie nie jest zainstalowany; `fix` pokazuje, jak go zainstalować. |
 | `E_EXTERNAL_FAILED` | 2, 5 | `NURT_OK` | Program zewnętrzny używany przez polecenie, taki jak serwer języka, zawiódł lub złamał swój protokół. |
-| `E_PROGRAM_NOT_FOUND` | 1, 5 | `NURT_OK` | Program do uruchomienia nie został znaleziony w ścieżce wyszukiwania; `candidates` wymienia podobne nazwy. |
+| `E_PROGRAM_NOT_FOUND` | 1, 5 | `NURT_OK` | Program do uruchomienia nie został znaleziony w ścieżce wyszukiwania; `candidates` wymienia podobne nazwy. `fix` proponuje program ze ścieżki wyszukiwania tylko w odległości do 1 edycji dla nazwy do 5 znaków i do 2 edycji dla dłuższej, a dla nazwy działającego pliku wykonywalnego (`nurt`) jego pełną ścieżkę. |
 | `E_SPAWN` | 5 | `NURT_OK` | Nie udało się uruchomić programu: brak uprawnienia do wykonania, nieznany format, brakujący interpreter lub katalog roboczy. |
 | `E_ASSERT` | 3, 4, 5a | `NURT_OK` | Asercja nie jest spełniona. Przed skutkiem nic się nie zmieniło; po skutku skutek pozostaje, a raport jest kompletny. |
 | `E_BINARY` | 2, 5 | `NURT_OK` | Zawartość binarna tam, gdzie wymagany jest tekst. |
 | `E_DOC_PARSE` | 2, 5 | `NURT_E_ARG` | Plik nie jest prawidłowym dokumentem swojego formatu; `location` pokazuje miejsce. |
 | `E_FORMAT` | 2, 4, 5 | `NURT_OK` | Format jest uszkodzony lub nieobsługiwany, na przykład archiwum lub notatnik. |
 | `E_ENCRYPTED` | 2 | `NURT_OK` | Archiwum lub dokument jest zaszyfrowany. |
+| `E_ARCHIVE_UNSAFE` | 4 | `NURT_OK` | Element archiwum wskazuje poza katalog docelowy, a wywołanie ma `strict: true`; nic nie zostało wypakowane. |
 | `E_UNSUPPORTED_CONSTRUCT` | 4, 5 | `NURT_OK` | Konstrukcji dokumentu nie można zmienić bez utraty jego układu; konstrukcja jest nazwana w `found`; nic się nie zmieniło. |
 | `E_KEY_NOT_FOUND` | 2, 5 | `NURT_OK` | Ścieżka kluczy nie istnieje w dokumencie. |
 | `E_KEY_CONFLICT` | 5 | `NURT_OK` | Ścieżka kluczy przechodzi przez wartość innego rodzaju, na przykład indeks w mapie. |
@@ -157,7 +158,7 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_SERVICE` | 5 | `NURT_OK` | Menedżer usług zgłosił błąd. |
 | `E_SERVICE_NOT_RUNNING` | 2, 5 | `NURT_OK` | Usługa w tle instancji nie działa. |
 | `E_CATALOG` | 2 | `NURT_OK` | Jawnie skonfigurowanego katalogu programów nie można odczytać. |
-| `E_GIT_NOT_REPOSITORY` | 2 | `NURT_OK` | Ścieżka nie leży wewnątrz repozytorium; `candidates` wymienia pobliskie repozytoria. |
+| `E_GIT_NOT_REPOSITORY` | 2 | `NURT_OK` | Ścieżka nie leży wewnątrz repozytorium; `candidates` wymienia pobliskie repozytoria. Gdy w pobliżu nie ma repozytorium, `fix` to `git.init` tej ścieżki, z wyjątkiem ścieżki chronionej, która nie ma `fix`. |
 | `E_GIT_REVISION` | 2 | `NURT_OK` | Rewizja jest nieznana, niejednoznaczna lub źle zbudowana. |
 | `E_GIT_REF` | 2, 5 | `NURT_OK` | Nazwa referencji jest nieprawidłowa, istnieje, nie istnieje, nie jest scalona lub jest wyewidencjonowana gdzie indziej. |
 | `E_GIT_DIRTY` | 4 | `NURT_OK` | Zmiany lokalne zostałyby nadpisane; nic się nie zmieniło. |

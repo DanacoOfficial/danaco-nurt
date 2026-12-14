@@ -324,7 +324,8 @@ pub(super) fn portability_no_forbidden_strings_in_d7_files() {
 }
 
 /// Formats whose files carry the producer header.
-pub(super) const HEADER_FORMATS: [&str; 9] = ["rs", "toml", "sh", "bash", "ps1", "py", "yml", "yaml", "md"];
+pub(super) const HEADER_FORMATS: [&str; 9] =
+    ["rs", "toml", "sh", "bash", "ps1", "py", "yml", "yaml", "md"];
 
 #[test]
 pub(super) fn portability_license_headers_present() {
@@ -955,7 +956,11 @@ pub(super) fn case_findings(
 }
 
 /// Findings of the coverage of one command on every system.
-pub(super) fn coverage_findings(name: &str, command: &toml::Table, cases: &[&toml::Table]) -> Vec<String> {
+pub(super) fn coverage_findings(
+    name: &str,
+    command: &toml::Table,
+    cases: &[&toml::Table],
+) -> Vec<String> {
     let mut supported = strings(command, "os");
     if supported.is_empty() {
         supported = SYSTEMS.iter().map(|s| (*s).to_owned()).collect();

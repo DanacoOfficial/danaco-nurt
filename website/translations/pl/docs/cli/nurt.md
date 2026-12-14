@@ -125,7 +125,7 @@ nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--answer] [--json
 |---|---|---|---|
 | `--variant` | `a`, `b`, `c` | skonfigurowany wariant | Notacja tekstu programu. |
 | `--preview` | flaga | wyłączone | Oblicz skutek bez jego zastosowania. |
-| `--approve` | flaga | wyłączone | Zatwierdź polecenie krytyczne albo uruchomienie z podniesionymi uprawnieniami; bez tego zwracany jest plan i błąd `E_APPROVAL_REQUIRED`. Ustawia opcję wywołania `approve: true`; polecenie `erase` jej nie podlega. |
+| `--approve` | flaga | wyłączone | Zatwierdź polecenie krytyczne albo uruchomienie z podniesionymi uprawnieniami; bez tego zwracany jest plan i błąd `E_APPROVAL_REQUIRED`. Ustawia opcję wywołania `approve: true`; polecenie `erase` jest poleceniem krytycznym i jej wymaga. |
 | `--trace` | flaga | wyłączone | Zapisz w wyniku ślad wykonania: wiersz dla każdej instrukcji, gałęzi i iteracji, z numerem wiersza programu (`spec/report.md`, sekcja 2.3). Ustawia opcję wywołania `trace: true`; odpowiednik `set -x` i `Set-PSDebug -Trace 1`. |
 | `--answer` | flaga | wyłączone | Umieść na początku tekstu wyniku krótką odpowiedź zdaniami wraz z uruchomionym programem (najwyżej 300 znaków). Ustawia opcję wywołania `answer: true`; program podany jako zdanie w języku naturalnym dostaje odpowiedź bez tej opcji. |
 | `--json` | flaga | wyłączone | To samo co `--format json`. |

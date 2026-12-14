@@ -109,7 +109,9 @@ the result reports `nothing_matched`.
 The `effect` record has one `change` with action `delete` per removed entry;
 a directory removed with its content has the flag `recursive`. A file edited
 by `line` or `match` records has one `change` with action `modify` and the
-number of removed lines or matches. The `summary` counts `removed`, `files`,
+number of removed lines or matches and the `diff` of the file, as `write`,
+`edit` and `patch` give it; `match` records remove the matched text, not the
+whole line, so use `lines ... |> remove` for whole lines. The `summary` counts `removed`, `files`,
 `directories`, `links`, `bytes`, `missing`, `lines` and `matches`.
 
 ## Effect

@@ -255,6 +255,8 @@ pub struct ServerStatus {
     pub running: bool,
     /// Process identifier of the running server.
     pub pid: Option<u32>,
+    /// Name that the running server gives in its `initialize` response.
+    pub server_name: Option<String>,
     /// Project root of the running server.
     pub root: Option<PathBuf>,
     /// The running server is still loading the project.

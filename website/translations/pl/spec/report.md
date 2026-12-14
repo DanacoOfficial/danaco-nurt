@@ -270,7 +270,7 @@ Przykłady:
 OK replace · 2 repl · 1 file · undo 19775
 OK remove · nothing matched
 OK git.push · irreversible: remote_ref_updated
-DECISION erase · E_CONFIRM · 30 000 files · confirm: "<token>"
+DECISION erase · E_APPROVAL_REQUIRED · critical command `erase` · next: approve: true
 DECISION git.push · E_APPROVAL_REQUIRED · critical command `git.push` · next: approve: true
 ERROR git.review · 2 errors · 1 warning
 OK git.commit · 4a2da36 "feat: add files" · master · 2 files · lines +6 −0 · undo 5
@@ -400,7 +400,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `system_path` | alert | report | cel w katalogu systemowym |
 | `home_config` | warning | report | konfiguracja w katalogu domowym (`~/.ssh`, `~/.config`, profile powłoki) |
 | `mass_delete` | warning, alert przy dziesięciokrotności progu | report | usunięte pliki od `mass_files` (100), bajty od `mass_bytes` (1 GiB) lub udział od `mass_ratio` (80%) |
-| `delete_tree` | notice | report | rekurencyjne usunięcie niepustego katalogu |
+| `delete_tree` | notice | report | rekurencyjne usunięcie niepustego katalogu; `count` to liczba wpisów usuniętych w drzewie, łącznie z samym katalogiem, tak jak liczą je liczniki podsumowania |
 | `overwrote_existing` | warning | report | istniejące pliki zastąpione przez zapis, przeniesienie lub kopię |
 | `file_emptied` | warning | report | plik z zawartością stał się pusty |
 | `size_shrunk` | warning | report | rozmiar zmalał o `shrink_ratio` (50%, pliki od 1 KiB) lub więcej |

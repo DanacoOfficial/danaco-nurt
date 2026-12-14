@@ -875,7 +875,12 @@ pub(super) struct CopySource {
 }
 
 /// Returns the content of the source for a copy.
-pub(super) fn copy_source(state: &State, source: &Resolved, op: &str, path: &AbsPath) -> FsResult<CopySource> {
+pub(super) fn copy_source(
+    state: &State,
+    source: &Resolved,
+    op: &str,
+    path: &AbsPath,
+) -> FsResult<CopySource> {
     match state.inode(source) {
         None => Err(fs_error(FsErrorKind::NotFound, op, path.as_path())),
         Some((_, inode)) if inode.kind != FileKind::File => {

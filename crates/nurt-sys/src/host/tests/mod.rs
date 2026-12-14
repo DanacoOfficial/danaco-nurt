@@ -29,7 +29,7 @@ use super::{HostStage, SysRoot, procfs};
 
 /// System tree with `os-release`, `meminfo`, `uptime` and `stat`.
 fn fixture_root() -> SysRoot {
-    SysRoot::new(test_support::fixtures().join("sysroot"))
+    SysRoot::new(test_support::fixtures())
 }
 
 fn host_record(records: Vec<Record>) -> HostRecord {

@@ -1310,6 +1310,7 @@ Obsługiwany język i jego serwer.
 | `server_running` | bool | nie | Serwer działa. |
 | `server_pid` | int | nie | Proces serwera. |
 | `server_root` | path | nie | Katalog główny serwera. |
+| `server_name` | text | nie | Nazwa, którą działający serwer podaje w odpowiedzi na `initialize`. |
 
 ### rename_edit {#renameedit}
 

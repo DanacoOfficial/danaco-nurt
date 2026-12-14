@@ -30,7 +30,8 @@ use crate::ntlm::{self, Identity};
 /// The namespace URI of the shell resource.
 const SHELL_URI: &str = "http://schemas.microsoft.com/wbem/wsman/1/windows/shell/cmd";
 /// The resource of a PowerShell runspace pool, for the remoting protocol.
-pub(crate) const POWERSHELL_URI: &str = "http://schemas.microsoft.com/powershell/Microsoft.PowerShell";
+pub(crate) const POWERSHELL_URI: &str =
+    "http://schemas.microsoft.com/powershell/Microsoft.PowerShell";
 /// The prefix of the actions of the shell.
 const SHELL_ACTION: &str = "http://schemas.microsoft.com/wbem/wsman/1/windows/shell";
 /// The code of the fault that a `Receive` answers when nothing arrived in time.
@@ -408,14 +409,14 @@ impl<'a> Winrm<'a> {
     ) -> Result<Reply> {
         (self.env.tick)()?;
         let message = envelope(
-                    &self.url,
-                    self.resource,
-                    action,
-                    shell,
-                    options,
-                    &self.message_id(),
-                    body,
-                );
+            &self.url,
+            self.resource,
+            action,
+            shell,
+            options,
+            &self.message_id(),
+            body,
+        );
         let reply = self.post(&message)?;
         match reply.status {
             200 => Ok(reply),

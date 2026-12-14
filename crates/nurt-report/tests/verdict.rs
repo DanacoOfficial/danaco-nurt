@@ -145,11 +145,23 @@ fn failed_build_with_causes() -> Report {
 fn the_verdict_names_the_distinct_causes_in_every_format() {
     let report = failed_build_with_causes();
     let shown = text(&report, Verbosity::Normal);
-    assert!(shown.contains("cargo: 40 errors (12 distinct), 40 warnings"), "{shown}");
-    assert!(shown.contains("  \u{2026} 30 more errors (2 more distinct)"), "{shown}");
+    assert!(
+        shown.contains("cargo: 40 errors (12 distinct), 40 warnings"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("  \u{2026} 30 more errors (2 more distinct)"),
+        "{shown}"
+    );
     let markdown = render(&report, &with(Verbosity::Normal, OutputFormat::Markdown));
-    assert!(markdown.contains("cargo: 40 errors (12 distinct), 40 warnings"), "{markdown}");
-    assert!(markdown.contains("- \u{2026} 30 more errors (2 more distinct)"), "{markdown}");
+    assert!(
+        markdown.contains("cargo: 40 errors (12 distinct), 40 warnings"),
+        "{markdown}"
+    );
+    assert!(
+        markdown.contains("- \u{2026} 30 more errors (2 more distinct)"),
+        "{markdown}"
+    );
     let compact = render(&report, &with(Verbosity::Normal, OutputFormat::Compact));
     assert!(
         compact.contains("diagnostics tool=cargo errors=40 warnings=40 more=30 distinct=12"),
@@ -583,6 +595,33 @@ fn the_error_of_a_run_of_an_unknown_tool_writes_the_last_five_lines() {
         shown.contains("    exec full /spool/j2-stderr.txt"),
         "{shown}"
     );
+}
+
+#[test]
+fn the_first_line_of_a_rolled_back_effect_says_how_many_files_were_restored() {
+    let line = |restored: serde_json::Value| {
+        let error = Error::new(
+            ErrorCode::RolledBack,
+            "the verification failed and the effect was rolled back",
+        )
+        .with_detail("restored", restored);
+        let mut report = Report::new(ReportStatus::RolledBack, "write");
+        report.error = Some(error);
+        text(&report, Verbosity::Normal)
+            .lines()
+            .next()
+            .unwrap()
+            .to_owned()
+    };
+    let one = line(json!(["/work/a.txt"]));
+    assert!(one.starts_with("ERROR write \u{b7} E_ROLLED_BACK"), "{one}");
+    assert!(one.contains("restored 1 file"), "{one}");
+    assert!(!one.contains("restored 1 files"), "{one}");
+    assert!(
+        line(json!(["/work/a.txt", "/work/b.txt"])).contains("restored 2 files"),
+        "two files"
+    );
+    assert!(!line(json!([])).contains("restored"), "no files");
 }
 
 #[test]

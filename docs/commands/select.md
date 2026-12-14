@@ -28,7 +28,9 @@ any |> select <fields>...
 `select` keeps the named fields of each record, in the order written, and
 adds computed fields written as `name: expression`. A field path such as
 `owner.name` reads a field inside another field and is named after its last
-segment.
+segment. A name with hyphens is written as it is, with no space around the
+hyphen: `select headers.content-type`; `headers."content-type"` reads the same
+field.
 
 Records that only keep top-level fields keep their record kind. Records with
 a computed field, or with a field read from inside another field, become

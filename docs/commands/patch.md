@@ -192,7 +192,7 @@ patch from: "/srv/patches/bump.diff" root: "/srv/app" strip: 1 validate: warn
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_PATCH_REJECTED` | A hunk does not match its file (`problem: hunk_rejected`, with the expected and actual lines and the location), or a file to delete has other content (`problem: delete_mismatch`). | Check the version of the file, adjust `strip`, or raise `fuzz`. |
-| `E_FORMAT` | The diff is malformed, contains no file section, is a binary diff, names no file, has fewer path components than `strip`, or has an absolute path or a path with `..` (`problem` names the case). | Provide a text diff in unified or git format with paths relative to `root`. |
+| `E_FORMAT` | The diff is malformed, contains no file section, is a binary diff, names no file, has fewer path components than `strip`, or has an absolute path or a path with `..` (`problem` names the case). A `diff` that holds only the path of an existing file is `path_as_diff`, and the fix passes the path as `from`. | Provide a text diff in unified or git format with paths relative to `root`. |
 | `E_NOT_FOUND` | A file to change does not exist, or `root` or `from` does not exist. | Check `root` and `strip`. |
 | `E_EXISTS` | A file to create already exists. | Remove the file, or apply the diff in reverse first. |
 | `E_STALE` | A file does not have the etag of `if_match`, or changed after the plan. | Read the file again and repeat the call. |

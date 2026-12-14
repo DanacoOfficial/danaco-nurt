@@ -26,8 +26,10 @@
 //!
 //! The approval is, in this order: the extension [`ApprovalPolicy`] of the
 //! execution context, the request option `approve`, the host variable
-//! [`APPROVAL_ENV`] set to a true value. The command `erase` has its own
-//! confirmation and is not counted.
+//! [`APPROVAL_ENV`] set to a true value. The command `erase` is a critical
+//! command ([`crate::critical`]): a call without `preview` needs the approval,
+//! and its optional token `confirm` only binds the call to a known set of
+//! targets.
 
 use std::sync::{Mutex, PoisonError};
 
@@ -44,11 +46,6 @@ use crate::zones::{self, Reason, Verdict};
 
 /// Zone of an effect that the rule of the zones holds back.
 const ZONE_APPROVAL: &str = "approval";
-
-/// Commands that confirm their own effect with a token of their preview
-/// (`E_CONFIRM`); the approval of a large change does not apply to them and
-/// they are not counted in the sum of the program.
-const OWN_CONFIRMATION: &[&str] = &["erase"];
 
 use nurt_contracts::approval::policy_of;
 pub use nurt_contracts::approval::{APPROVAL_ENV, ApprovalPolicy};
@@ -124,9 +121,6 @@ pub(crate) fn required(
     plan: &EffectPlan,
 ) -> Option<Error> {
     let command = stage.command();
-    if OWN_CONFIRMATION.contains(&command) {
-        return None;
-    }
     let scope = &ctx.config().scope;
     let limits = Limits {
         targets: u64::from(scope.approve_targets),

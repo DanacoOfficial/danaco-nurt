@@ -106,13 +106,14 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_CONTINUATION_EXPIRED` | 2 | `NURT_E_ARG` | A continuation read by `next` expired or was removed by the limits `continuation.max_age`, `continuation.max_count` or `continuation.max_size`, or none is kept; `next_steps` holds the call that produced it. |
 | `E_EXTERNAL_MISSING` | 1, 5 | `NURT_OK` | A program required by the command is not installed; `fix` shows how to install it. |
 | `E_EXTERNAL_FAILED` | 2, 5 | `NURT_OK` | An external program used by the command, such as a language server, failed or broke its protocol. |
-| `E_PROGRAM_NOT_FOUND` | 1, 5 | `NURT_OK` | A program to run was not found in the search path; `candidates` lists similar names. |
+| `E_PROGRAM_NOT_FOUND` | 1, 5 | `NURT_OK` | A program to run was not found in the search path; `candidates` lists similar names. The `fix` offers a program of the search path only within 1 edit of a name of up to 5 characters and within 2 edits of a longer name, and for the name of the running executable (`nurt`) its full path. |
 | `E_SPAWN` | 5 | `NURT_OK` | A program could not be started: no permission to execute, an unknown format, a missing interpreter or working directory. |
 | `E_ASSERT` | 3, 4, 5a | `NURT_OK` | An assertion does not hold. Before the effect nothing changed; after the effect the effect stays and the report is complete. |
 | `E_BINARY` | 2, 5 | `NURT_OK` | Binary content where text is required. |
 | `E_DOC_PARSE` | 2, 5 | `NURT_E_ARG` | A file is not a valid document of its format; `location` shows where. |
 | `E_FORMAT` | 2, 4, 5 | `NURT_OK` | A format is damaged or not supported, for example an archive or a notebook. |
 | `E_ENCRYPTED` | 2 | `NURT_OK` | An archive or a document is encrypted. |
+| `E_ARCHIVE_UNSAFE` | 4 | `NURT_OK` | A member of an archive resolves outside the target directory and the call has `strict: true`; nothing was extracted. |
 | `E_UNSUPPORTED_CONSTRUCT` | 4, 5 | `NURT_OK` | A construct of a document cannot be changed without losing its layout; the construct is named in `found`; nothing changed. |
 | `E_KEY_NOT_FOUND` | 2, 5 | `NURT_OK` | A key path does not exist in the document. |
 | `E_KEY_CONFLICT` | 5 | `NURT_OK` | A key path passes through a value of another kind, for example an index into a map. |
@@ -157,7 +158,7 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_SERVICE` | 5 | `NURT_OK` | The service manager reported an error. |
 | `E_SERVICE_NOT_RUNNING` | 2, 5 | `NURT_OK` | The background service of the instance is not running. |
 | `E_CATALOG` | 2 | `NURT_OK` | A program catalog configured explicitly cannot be read. |
-| `E_GIT_NOT_REPOSITORY` | 2 | `NURT_OK` | The path is not inside a repository; `candidates` lists nearby repositories. |
+| `E_GIT_NOT_REPOSITORY` | 2 | `NURT_OK` | The path is not inside a repository; `candidates` lists nearby repositories. With no repository nearby the `fix` is `git.init` of the path, except for a protected path, which has no `fix`. |
 | `E_GIT_REVISION` | 2 | `NURT_OK` | A revision is unknown, ambiguous or malformed. |
 | `E_GIT_REF` | 2, 5 | `NURT_OK` | A reference name is invalid, exists, is missing, is not merged or is checked out elsewhere. |
 | `E_GIT_DIRTY` | 4 | `NURT_OK` | Local changes would be overwritten; nothing changed. |

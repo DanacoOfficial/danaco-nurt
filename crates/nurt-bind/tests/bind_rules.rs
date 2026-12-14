@@ -167,6 +167,28 @@ fn write_without_mode_binds_the_mode_auto() {
 }
 
 #[test]
+fn a_command_read_as_a_field_is_the_pipeline_of_join() {
+    let changes = Expr::Field {
+        name: "changes".to_owned(),
+        of: Some(Box::new(ident("session"))),
+        span: None,
+    };
+    let tree = bound(&single(
+        stage("find", vec![pos(text("/srv/app/src"))]),
+        vec![stage(
+            "join",
+            vec![pos(changes), named("on", ident("path"))],
+        )],
+    ));
+    let join = stages_of(&tree, 0)[1];
+    assert!(
+        matches!(arg(join, "right").value, BoundExpr::Sub { .. }),
+        "{:?}",
+        arg(join, "right").value
+    );
+}
+
+#[test]
 fn missing_create_type_is_reported() {
     let error = failed(&single(stage("create", vec![pos(text("/srv/a"))]), vec![]));
     assert_eq!(error.code(), ErrorCode::MissingParam);
@@ -176,7 +198,7 @@ fn missing_create_type_is_reported() {
     assert!(data.fix[0].ends_with("type: file"), "{}", data.fix[0]);
     assert_eq!(
         expected_names(&error),
-        ["directory", "link", "junction", "fifo", "device"]
+        ["file", "directory", "link", "junction", "fifo", "device"]
     );
 }
 

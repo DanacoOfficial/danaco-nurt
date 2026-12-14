@@ -183,7 +183,9 @@ impl LogEntry {
 }
 
 /// The items and the irreversible entries of the entry, collected from its parts in order: every record of a manifest becomes an item with the state of its part, and the markers of the manifests and of the records that were not kept are listed once.
-fn collect_items(parts: &[(Manifest, StateRecord, Items)]) -> (Vec<EntryItem>, Vec<IrreversibleEntry>) {
+fn collect_items(
+    parts: &[(Manifest, StateRecord, Items)],
+) -> (Vec<EntryItem>, Vec<IrreversibleEntry>) {
     let mut items = Vec::new();
     let mut irreversible: Vec<IrreversibleEntry> = Vec::new();
     for (manifest, _, states) in parts {
@@ -443,19 +445,26 @@ pub(crate) fn record_index(parts: &[StoredPart]) -> RecordIndex<'_> {
     index
 }
 
-/// Record of target `index` in the given role, with the directory of its
-/// part. A rename across volumes keeps one record per role under one index,
-/// so the role decides which preserved content belongs to which address.
-pub(crate) fn record_for(
-    parts: &[StoredPart],
-    index: TargetIndex,
-    role: TargetRole,
-) -> Option<(&EntryLayout, &TargetRecord)> {
-    parts.iter().find_map(|part| {
-        part.manifest
-            .target(index, role)
-            .map(|record| (&part.entry, record))
-    })
+/// Records of the targets of an entry by target index and role, with the
+/// directory of their part.
+pub(crate) type RoleIndex<'a> =
+    HashMap<(TargetIndex, TargetRole), (&'a EntryLayout, &'a TargetRecord)>;
+
+/// Index of the records among the parts of an entry by target index and
+/// role; the first record of a pair in the order of the parts is taken. A
+/// rename across volumes keeps one record per role under one index, so the
+/// role decides which preserved content belongs to which address. The index
+/// is built once, because a restore of many targets looks up each of them.
+pub(crate) fn role_index(parts: &[StoredPart]) -> RoleIndex<'_> {
+    let mut index = RoleIndex::new();
+    for part in parts {
+        for record in &part.manifest.targets {
+            index
+                .entry((record.index, record.role))
+                .or_insert((&part.entry, record));
+        }
+    }
+    index
 }
 
 /// Preserved content of one target.
@@ -987,7 +996,7 @@ mod tests {
     fn the_record_of_a_rename_across_volumes_is_found_by_its_role() {
         use nurt_contracts::log::TargetAction;
 
-        use super::{StoredPart, record_for, record_index};
+        use super::{StoredPart, record_index, role_index};
         use crate::layout::EntryLayout;
         use crate::manifest::tests::sample;
         use crate::manifest::{Items, StateRecord, TargetRole};
@@ -1013,8 +1022,11 @@ mod tests {
             items: Items::default(),
         };
         let parts = [part];
+        let roles = role_index(&parts);
         let blob = |role| {
-            record_for(&parts, index, role).and_then(|(_, record)| record.before.blob.clone())
+            roles
+                .get(&(index, role))
+                .and_then(|(_, record)| record.before.blob.clone())
         };
         assert_eq!(blob(TargetRole::Source).as_deref(), Some("source-blob"));
         assert_eq!(
@@ -1031,16 +1043,13 @@ mod tests {
     #[test]
     fn history_filters_by_session() {
         let log = TestLog::new();
-        log
-            .op(Some("agent-a"))
+        log.op(Some("agent-a"))
             .create("/home/user/a", b"x")
             .commit();
-        log
-            .op(Some("agent-b"))
+        log.op(Some("agent-b"))
             .create("/home/user/b", b"x")
             .commit();
-        log
-            .op(Some("agent-a"))
+        log.op(Some("agent-a"))
             .create("/home/user/c", b"x")
             .commit();
         let records = history(
@@ -1079,8 +1088,7 @@ mod tests {
     fn history_lists_newest_first_with_default_limit() {
         let log = TestLog::new();
         for n in 0..25 {
-            log
-                .op(None)
+            log.op(None)
                 .create(&format!("/home/user/f{n}"), b"x")
                 .commit();
         }
@@ -1095,8 +1103,7 @@ mod tests {
     fn history_applies_id_before_since_and_limit() {
         let log = TestLog::new();
         for n in 0..6 {
-            log
-                .op(None)
+            log.op(None)
                 .create(&format!("/home/user/f{n}"), b"x")
                 .commit();
         }
@@ -1213,8 +1220,7 @@ mod tests {
     #[test]
     fn history_shows_tombstones_as_expired_with_metrics() {
         let log = TestLog::new();
-        log
-            .op(None)
+        log.op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
             .commit();
@@ -1252,8 +1258,7 @@ mod tests {
             "a pinned entry does not expire by age"
         );
         let expected = Instant::saturating_from_wall(
-            log
-                .entry(OpId(1))
+            log.entry(OpId(1))
                 .time
                 .saturating_add(Duration::from_mins(30)),
         );
@@ -1307,8 +1312,7 @@ mod tests {
     fn history_summarizes_effects() {
         let log = TestLog::new();
         log.put("/home/user/a", b"a");
-        log
-            .op(None)
+        log.op(None)
             .write("/home/user/a", b"a2")
             .create("/home/user/b", b"b")
             .create("/home/user/c", b"c")
@@ -1323,8 +1327,7 @@ mod tests {
     #[test]
     fn details_reports_items_with_undone_and_released_markers() {
         let log = TestLog::new();
-        log
-            .op(None)
+        log.op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
             .commit();
@@ -1344,15 +1347,9 @@ mod tests {
         let log = TestLog::new();
         log.op(None).create("/home/user/a", b"a").commit();
         log.op(None).create("/home/user/b", b"b").commit();
-        assert_eq!(
-            details(&log, OpId(9)).unwrap_err().code,
-            ErrorCode::LogNoop
-        );
+        assert_eq!(details(&log, OpId(9)).unwrap_err().code, ErrorCode::LogNoop);
         log.set_state(OpId(1), EntryState::RollingBack);
-        assert_eq!(
-            details(&log, OpId(1)).unwrap_err().code,
-            ErrorCode::LogNoop
-        );
+        assert_eq!(details(&log, OpId(1)).unwrap_err().code, ErrorCode::LogNoop);
         log.set_state(OpId(2), EntryState::Corrupt);
         assert_eq!(
             details(&log, OpId(2)).unwrap_err().code,
@@ -1451,12 +1448,9 @@ mod tests {
                 undone_by: Some(OpId(40)),
             }],
         };
-        let entry = LogEntry::from_parts(&[(
-            manifest,
-            StateRecord::new(EntryState::Committed),
-            states,
-        )])
-        .unwrap();
+        let entry =
+            LogEntry::from_parts(&[(manifest, StateRecord::new(EntryState::Committed), states)])
+                .unwrap();
         assert_eq!(entry.op, OpId(18));
         assert_eq!((entry.files, entry.bytes), (1, 1131));
         assert_eq!(entry.manifest_hash, digest);
@@ -1512,8 +1506,7 @@ mod tests {
     fn history_bounds_exclude_the_named_entry_and_a_zero_limit_lists_nothing() {
         let log = TestLog::new();
         for n in 0..5 {
-            log
-                .op(None)
+            log.op(None)
                 .create(&format!("/home/user/f{n}"), b"x")
                 .commit();
         }

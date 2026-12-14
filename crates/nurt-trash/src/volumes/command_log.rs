@@ -66,10 +66,8 @@ pub fn log_dir(
 /// account, otherwise `.nurt/nurt.log` on the volume of the state directory,
 /// otherwise the state directory.
 fn select(fs: &dyn FsWrite, config: &NurtTrashConfig, state_dir: &AbsPath) -> FsResult<AbsPath> {
-    if let (Some(owner), Some(root)) = (
-        fs.log_owner(),
-        location::system_log_root(anchor::HOST_OS),
-    ) && let Some(dir) = location::account_dir(fs, &root, owner)?
+    if let (Some(owner), Some(root)) = (fs.log_owner(), location::system_log_root(anchor::HOST_OS))
+        && let Some(dir) = location::account_dir(fs, &root, owner)?
     {
         return Ok(dir);
     }

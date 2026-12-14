@@ -410,23 +410,13 @@ fn a_deletion_on_the_chosen_side_removes_the_file() {
     );
     fixture.write("gone.txt", "g ours\n");
     let log = RecordingLog::new();
-    let effect = resolve(
-        &fixture,
-        &log,
-        &[text("path", "gone.txt"), take("theirs")],
-    )
-    .unwrap();
+    let effect = resolve(&fixture, &log, &[text("path", "gone.txt"), take("theirs")]).unwrap();
     assert!(!fixture.root().join("gone.txt").exists());
     assert_eq!(effect.conflicts_left, Some(0));
     log.undo_last();
     assert_eq!(read(&fixture, "gone.txt"), "g ours\n");
     assert_eq!(stage_count(&fixture), 1);
-    resolve(
-        &fixture,
-        &log,
-        &[text("path", "gone.txt"), take("ours")],
-    )
-    .unwrap();
+    resolve(&fixture, &log, &[text("path", "gone.txt"), take("ours")]).unwrap();
     assert_eq!(read(&fixture, "gone.txt"), "g ours\n");
     assert_eq!(stage_count(&fixture), 0);
 }

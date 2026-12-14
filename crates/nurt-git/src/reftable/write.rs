@@ -74,7 +74,7 @@ impl Builder {
 
     /// Adds a record; returns `false` when it does not fit in the block.
     fn push(&mut self, (key, value_type, value): &Item) -> bool {
-        let restart = self.count % RESTART_INTERVAL == 0;
+        let restart = self.count.is_multiple_of(RESTART_INTERVAL);
         let prefix = if restart {
             0
         } else {

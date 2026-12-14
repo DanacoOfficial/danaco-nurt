@@ -651,11 +651,7 @@ fn the_scope_account_leaves_the_entries_of_other_accounts_and_the_preview_agrees
 #[test]
 fn a_number_that_another_account_holds_is_never_released_by_an_account_scope() {
     let store = two_accounts_and_two_sessions();
-    let request = scoped(
-        LogScope::Account,
-        None,
-        PurgeSelector::Ids(vec![OpId(4)]),
-    );
+    let request = scoped(LogScope::Account, None, PurgeSelector::Ids(vec![OpId(4)]));
     assert!(purge_plan_store(&store, &request).unwrap().is_empty());
     assert!(purge_store(&store, &request).unwrap().released.is_empty());
 }

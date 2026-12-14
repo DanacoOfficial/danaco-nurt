@@ -199,6 +199,10 @@ pub(super) fn typescript_and_javascript_share_one_server() {
     assert_eq!(status.len(), 1);
     assert_eq!(status[0].languages, vec!["javascript", "typescript"]);
     assert_eq!(status[0].server, "mock-ts");
+    assert_eq!(
+        status[0].server_name.as_deref(),
+        Some("mock language server")
+    );
     assert!(status[0].ready);
 }
 
@@ -921,6 +925,11 @@ pub(super) fn server_status_reports_running_and_available_servers() {
     assert!(after[0].running);
     assert_eq!(after[0].root.as_deref(), Some(s.project.root.as_path()));
     assert!(after[0].pid.is_some());
+    assert_eq!(
+        after[0].server_name.as_deref(),
+        Some("mock language server")
+    );
+    assert!(before.iter().all(|status| status.server_name.is_none()));
 }
 
 // Position conversion tests.

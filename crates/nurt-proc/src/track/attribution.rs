@@ -112,11 +112,7 @@ pub(super) fn parent_of(stat: &str) -> Option<u32> {
 /// Whether `pid` is `root` or descends from it, found by following the
 /// parents given by `parent`; `None` when a process of the chain is gone, so
 /// that its place in the tree is not known.
-pub(super) fn descends(
-    pid: u32,
-    root: u32,
-    parent: &dyn Fn(u32) -> Option<u32>,
-) -> Option<bool> {
+pub(super) fn descends(pid: u32, root: u32, parent: &dyn Fn(u32) -> Option<u32>) -> Option<bool> {
     let mut current = pid;
     for _ in 0..MAX_DEPTH {
         if current == root {

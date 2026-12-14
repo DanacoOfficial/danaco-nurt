@@ -227,7 +227,7 @@ fn on_request(
         let answer = if script.fail_initialize {
             json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32603, "message": "cannot load the workspace"}})
         } else {
-            json!({"jsonrpc": "2.0", "id": id, "result": {"capabilities": script.capabilities}})
+            json!({"jsonrpc": "2.0", "id": id, "result": {"capabilities": script.capabilities, "serverInfo": {"name": "mock language server", "version": "1.0"}}})
         };
         drop(script);
         send(out, &answer);

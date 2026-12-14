@@ -300,6 +300,9 @@ jest zapisywany z końcowym `/`, plik z rozmiarem. Katalog nad wierszem, któreg
 nie ma na liście, jak wtedy, gdy `find` zwraca tylko dopasowania, jest
 wyprowadzany ze ścieżki `path` wiersza i rysowany na swojej głębokości; wartość
 z podziałem wiersza jest zapisywana w jednym wierszu, a podział jako `\n`.
+Wiersze, których pliki są w kolejności, jaką drzewo by zmieniło, jak wtedy, gdy
+po `find` następuje `sort size` w kilku katalogach, są zapisywane jako tabela,
+tak aby kolejność `sort` pozostała widoczna, a `shown` liczyło tylko wiersze.
 
 ```
 src/

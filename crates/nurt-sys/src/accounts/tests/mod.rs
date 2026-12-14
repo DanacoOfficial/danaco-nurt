@@ -70,7 +70,7 @@ mod unix_files {
 
     /// Tree with `passwd`, `group`, `shadow` and `login.defs`.
     fn fixture_root() -> SysRoot {
-        SysRoot::new(test_support::fixtures().join("sysroot"))
+        SysRoot::new(test_support::fixtures())
     }
 
     fn accounts(records: Vec<Record>) -> Vec<Account> {

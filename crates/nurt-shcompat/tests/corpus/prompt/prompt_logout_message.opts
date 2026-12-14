@@ -1,2 +1,2 @@
-flags=--norc,-i,-l
+flags=--norc,--noprofile,-i,-l
 mode=stdin

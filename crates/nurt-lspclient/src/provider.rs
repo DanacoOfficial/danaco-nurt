@@ -973,6 +973,7 @@ impl SemanticProvider for LspProvider {
                     allowed,
                     running: active.is_some(),
                     pid: active.and_then(|status| status.pid),
+                    server_name: active.and_then(|status| status.server_name.clone()),
                     root: active.map(|status| status.root.clone()),
                     loading: active.is_some_and(|status| status.loading),
                 })

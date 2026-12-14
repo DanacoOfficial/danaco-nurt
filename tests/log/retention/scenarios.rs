@@ -26,7 +26,7 @@ use nurt_contracts::config::{
 };
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::log::{
-    Expect, LogNotable, LimitsRequest, LimitsScope, Mutation, MutationTx, OnConflict, OpId,
+    Expect, LimitsRequest, LimitsScope, LogNotable, Mutation, MutationTx, OnConflict, OpId,
     OpState, PreserveMode, RescueSite, RollbackReason, SessionId, TargetAction, TargetIndex,
     TargetPath, TargetSpec, UndoSelector,
 };

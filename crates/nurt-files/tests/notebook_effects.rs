@@ -28,8 +28,8 @@ use nurt_testkit::fixtures::begin_request;
 use serde_json::json;
 
 use notebook_support::{
-    INTRO, LOAD, PLOT, SALES, abs, applied, args, choice, declared, log_untouched, language,
-    map, notebook, plan, read, run, sales, stage, text, with_notebook,
+    INTRO, LOAD, PLOT, SALES, abs, applied, args, choice, declared, language, log_untouched, map,
+    notebook, plan, read, run, sales, stage, text, with_notebook,
 };
 
 /// Arguments of one call of every command that changes a file.

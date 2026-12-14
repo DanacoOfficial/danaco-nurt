@@ -543,9 +543,7 @@ pub(super) fn undo_outcome<'a>(
 #[cfg(test)]
 mod tests {
     use nurt_contracts::fs::{AbsPath, ContentHash};
-    use nurt_contracts::log::{
-        ConflictKind, OperationRecord, PreserveMode, SessionId, UndoScope,
-    };
+    use nurt_contracts::log::{ConflictKind, OperationRecord, PreserveMode, SessionId, UndoScope};
 
     use super::*;
 

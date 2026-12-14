@@ -385,6 +385,21 @@ pub(crate) fn expected_after(
     let Some(after) = &target.after else {
         return Vec::new();
     };
+    if target.action == TargetAction::Attributes {
+        // A change of attributes records the kind and the permissions only;
+        // the size and the content are not its business, and a later write
+        // of the content does not make it a conflict.
+        let expected = match Expected::after(after) {
+            Expected::Present { kind, mode, .. } => Expected::Present {
+                kind,
+                size: None,
+                mode,
+                hash: None,
+            },
+            absent => absent,
+        };
+        return vec![(target.path.clone(), expected)];
+    }
     match local_rename(target, role) {
         Some(to) => vec![
             (target.path.clone(), Expected::Absent),
@@ -760,7 +775,9 @@ pub(crate) fn expiry_cause(reason: ExpiryReason) -> &'static str {
     match reason {
         ExpiryReason::Ops => "it fell out of the step limit of the trash (nurt-log.max_ops)",
         ExpiryReason::Time => "its time in the trash ran out (nurt-trash.max_age)",
-        ExpiryReason::Size => "it was released for the size budget of the trash (nurt-trash.max_size)",
+        ExpiryReason::Size => {
+            "it was released for the size budget of the trash (nurt-trash.max_size)"
+        }
         ExpiryReason::Space => "it was released to give free space on the volume to other programs",
         ExpiryReason::Purge => "it was released by trash.purge",
         _ => "it expired",
@@ -1045,9 +1062,7 @@ mod tests {
 
     use nurt_contracts::error::Error;
     use nurt_contracts::fs::{ProviderKey, ProviderScheme};
-    use nurt_contracts::log::{
-        Conflict, PreserveMode, TargetAction, TargetIndex, TargetOutcome,
-    };
+    use nurt_contracts::log::{Conflict, PreserveMode, TargetAction, TargetIndex, TargetOutcome};
 
     use super::{
         BlobHashes, ItemKey, TargetProbe, addresses, check_address, check_blob, conflict_error,
@@ -1497,7 +1512,11 @@ mod tests {
         let error = partial_conflict_error(&[conflict], &["undo 1 on_conflict: force".to_owned()]);
         assert_eq!(error.code, ErrorCode::LogConflict);
         assert!(error.message.starts_with("1 item changed"));
-        assert!(error.message.contains("on_conflict: partial applies only to items released for space"));
+        assert!(
+            error
+                .message
+                .contains("on_conflict: partial applies only to items released for space")
+        );
         assert!(error.message.contains("force, restore or include_later"));
         assert_eq!(error.details["conflicts"].as_array().map(Vec::len), Some(1));
     }

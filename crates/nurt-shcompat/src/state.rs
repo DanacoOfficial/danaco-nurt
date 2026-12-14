@@ -615,20 +615,31 @@ fn same_directory(candidate: &str, actual: &str) -> bool {
 }
 
 /// Returns the groups of the process as the elements of `GROUPS`, in the order
-/// that the system gives them.
+/// that the system gives them; `getgroups` answers on every Unix system, where
+/// `/proc` exists on Linux only.
+#[cfg(unix)]
 fn supplementary_groups() -> std::collections::BTreeMap<i64, String> {
-    let Ok(status) = std::fs::read_to_string("/proc/self/status") else {
+    // SAFETY: a size of 0 asks for the number of the groups and writes nothing.
+    #[allow(unsafe_code, reason = "getgroups has no safe wrapper on every Unix system")]
+    let count = unsafe { libc::getgroups(0, std::ptr::null_mut()) };
+    let Ok(size) = usize::try_from(count) else {
         return std::collections::BTreeMap::new();
     };
-    status
-        .lines()
-        .find_map(|line| line.strip_prefix("Groups:"))
-        .map(|list| {
-            (0..)
-                .zip(list.split_whitespace().map(str::to_owned))
-                .collect()
-        })
-        .unwrap_or_default()
+    let mut groups: Vec<libc::gid_t> = vec![0; size];
+    // SAFETY: `groups` has room for `count` entries.
+    #[allow(unsafe_code, reason = "getgroups has no safe wrapper on every Unix system")]
+    let filled = unsafe { libc::getgroups(count, groups.as_mut_ptr()) };
+    let Ok(filled) = usize::try_from(filled) else {
+        return std::collections::BTreeMap::new();
+    };
+    groups.truncate(filled);
+    (0..).zip(groups.iter().map(ToString::to_string)).collect()
+}
+
+/// A system without Unix groups gives `GROUPS` no elements.
+#[cfg(not(unix))]
+fn supplementary_groups() -> std::collections::BTreeMap<i64, String> {
+    std::collections::BTreeMap::new()
 }
 
 /// Returns the type of the operating system.
@@ -641,8 +652,8 @@ fn os_type() -> &'static str {
     }
 }
 
-/// Returns the type of the machine.
-fn machine_type() -> String {
+/// Returns the type of the machine, as `MACHTYPE` and the version text name it.
+pub(crate) fn machine_type() -> String {
     let arch = std::env::consts::ARCH;
     match std::env::consts::OS {
         "macos" => format!("{arch}-apple-darwin23"),

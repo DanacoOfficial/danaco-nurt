@@ -26,7 +26,7 @@ use nurt_contracts::fs::{AbsPath, LinkKind, MetaChange, ProviderKey, ProviderSch
 use nurt_contracts::log::{
     AdmissionDecision, AfterState, Applied, BeforeState, CloneMode, ConflictKind, Eligibility,
     EntryState, ExemptWrite, Expect, ExpiryReason, ExternalChange, FileOp, InactiveReason,
-    LogNotable, LimitsScope, Mutation, MutationTx, OnConflict, OpHandle, OpId, OpKind,
+    LimitsScope, LogNotable, Mutation, MutationTx, OnConflict, OpHandle, OpId, OpKind,
     PreserveMode, Preserved, PurgeSelector, RollbackReason, RollbackReport, ServiceLiveness,
     SessionId, Since, TargetAction, TargetIndex, TargetPath, TargetSpec, UndoSelector, UndoneCause,
     VolumeState, apply_ops,

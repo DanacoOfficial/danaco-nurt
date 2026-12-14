@@ -28,16 +28,21 @@ between calls and between processes.
 | `@changed` | the files the session changed, the latest last, at most 500 |
 | `@failed` | the calls that ended with an error, the latest first, at most 20 |
 
-Any program reads them without a `let`, and `context` summarizes them in one
-record: the number of calls, the last result, the number of changed files and
-failed calls, the latest failure and the jobs that run.
-
-```nurt
-context
-```
+Any program reads them without a `let`, for example the files that the session
+changed, sorted by their path:
 
 ```nurt
 @changed |> sort path
+```
+
+## The summary of a session
+
+`context` summarizes the facts in one record: the number of calls, the last
+result, the number of changed files and failed calls, the latest failure and
+the jobs that run.
+
+```nurt
+context
 ```
 
 ## A parameter that the session fills

@@ -125,7 +125,10 @@ pub(super) fn invalid_spec(text: &str) -> Error {
 }
 
 /// Resolves the source of the update.
-pub(super) fn resolve_source(repo: &gix::Repository, source: &str) -> Result<(Option<String>, ObjectId)> {
+pub(super) fn resolve_source(
+    repo: &gix::Repository,
+    source: &str,
+) -> Result<(Option<String>, ObjectId)> {
     let revision_error = |error: &dyn std::fmt::Display| {
         Error::new(
             ErrorCode::GitRevision,
@@ -164,7 +167,11 @@ pub(super) fn resolve_source(repo: &gix::Repository, source: &str) -> Result<(Op
 }
 
 /// Qualifies the destination name of the update.
-pub(super) fn qualify(dst: &str, source: Option<&str>, advertisement: &Advertisement) -> Result<String> {
+pub(super) fn qualify(
+    dst: &str,
+    source: Option<&str>,
+    advertisement: &Advertisement,
+) -> Result<String> {
     let name = if dst.starts_with("refs/") || dst == "HEAD" {
         dst.to_owned()
     } else if let Some(known) = ["refs/heads/", "refs/tags/"]
@@ -433,7 +440,11 @@ impl LocalRefs {
 }
 
 /// Plans the update of the upstream configuration.
-pub(super) fn plan_upstream(common_dir: &Path, upstream: &Upstream, plan: &mut FilePlan) -> Result<()> {
+pub(super) fn plan_upstream(
+    common_dir: &Path,
+    upstream: &Upstream,
+    plan: &mut FilePlan,
+) -> Result<()> {
     let path = common_dir.join("config");
     let bytes = std::fs::read(&path).map_err(|error| {
         Error::new(
@@ -549,7 +560,11 @@ pub(super) struct PushSink<'t> {
 
 impl PushSink<'_> {
     /// Applies the plans of the remote and the local repository.
-    pub(super) fn apply_plans(&mut self, remote: Option<&FilePlan>, accepted: &[BString]) -> Result<()> {
+    pub(super) fn apply_plans(
+        &mut self,
+        remote: Option<&FilePlan>,
+        accepted: &[BString],
+    ) -> Result<()> {
         let (local, upstream_set) = self.local.plan(accepted)?;
         let store = self.store.take();
         let mut plans = Vec::with_capacity(3);

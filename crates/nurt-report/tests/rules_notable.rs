@@ -387,7 +387,11 @@ fn delete_tree_reports_non_empty_directories_only() {
     assert_eq!(trees.len(), 1);
     assert_eq!(trees[0].severity, Severity::Notice);
     assert_eq!(trees[0].path.as_deref(), Some("/srv/app/full"));
-    assert_eq!(trees[0].count, Some(3));
+    assert_eq!(
+        trees[0].count,
+        Some(4),
+        "the count includes the directory itself"
+    );
 }
 
 #[test]
@@ -412,8 +416,8 @@ fn delete_tree_reports_the_topmost_directory_of_listed_entries() {
     assert_eq!(
         paths,
         vec![
-            (Some("/srv/app/build"), Some(3)),
-            (Some("/srv/app/other"), Some(1))
+            (Some("/srv/app/build"), Some(4)),
+            (Some("/srv/app/other"), Some(2))
         ]
     );
 }

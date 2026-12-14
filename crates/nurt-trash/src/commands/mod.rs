@@ -214,13 +214,14 @@ impl<'a> Params<'a> {
                         "`{name}` {number} is not an operation number; give a number from 0 or the name of a mark"
                     ))
                 }),
+            Some(Value::Instant(time)) => Ok(Some(Point::Time(*time))),
             Some(Value::Text(text)) if !text.trim().is_empty() => {
                 Ok(Some(Point::Mark(text.clone())))
             }
             Some(Value::Text(_)) => Err(self.invalid(format!(
-                "`{name}` is empty; give an operation number or the name of a mark"
+                "`{name}` is empty; give an operation number, a time or the name of a mark"
             ))),
-            Some(_) => Err(self.type_error(name, "int or text")),
+            Some(_) => Err(self.type_error(name, "int, instant or text")),
         }
     }
 
@@ -356,6 +357,9 @@ pub(super) enum Point {
     Op(OpId),
     /// Mark of the session; the operations after it are meant.
     Mark(String),
+    /// Time (`ago(10m)` or an absolute time); the operations committed after
+    /// it are meant.
+    Time(value::Instant),
 }
 
 /// Operation number of a point: the number itself, or the number the mark of
@@ -363,13 +367,10 @@ pub(super) enum Point {
 ///
 /// Fails with `E_INVALID_VALUE` when a mark is named and there is no
 /// session, and with `E_NOT_FOUND` when the session has no such mark.
-fn resolve_point(
-    store: &dyn LogStore,
-    session: Option<&SessionId>,
-    point: &Point,
-) -> Result<OpId> {
+fn resolve_point(store: &dyn LogStore, session: Option<&SessionId>, point: &Point) -> Result<OpId> {
     let name = match point {
         Point::Op(op) => return Ok(*op),
+        Point::Time(time) => return op_before(store, *time),
         Point::Mark(name) => name,
     };
     let session = session.ok_or_else(|| {
@@ -396,6 +397,20 @@ fn resolve_point(
             ))
         }
     }
+}
+
+/// Number of the newest operation committed at or before `time`, or 0 when
+/// there is none, so that the operations after the number are the operations
+/// committed after `time`.
+fn op_before(store: &dyn LogStore, time: value::Instant) -> Result<OpId> {
+    let found = store.history(&nurt_contracts::log::HistoryQuery::default())?;
+    let newest = found
+        .iter()
+        .filter(|entry| entry.time.as_unix_nanos() <= time.as_unix_nanos())
+        .map(|entry| entry.id)
+        .max()
+        .unwrap_or(0);
+    Ok(OpId(newest))
 }
 
 /// The log store of the execution context.

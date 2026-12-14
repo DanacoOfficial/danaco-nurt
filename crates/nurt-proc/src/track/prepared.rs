@@ -23,8 +23,8 @@ use nurt_contracts::report::{Notable, NotableEntry, Severity};
 use nurt_contracts::stage::ExecCtx;
 
 use super::POST_SCAN_MIN;
-use super::diff;
 use super::attribution::Watch;
+use super::diff;
 use super::disposable::Disposable;
 use super::log::Recorder;
 use super::preimage::Preimage;

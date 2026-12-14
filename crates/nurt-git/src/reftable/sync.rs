@@ -21,6 +21,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::path::Path;
 
 use nurt_contracts::error::{ErrorCode, Result};
 
@@ -152,12 +153,25 @@ impl Shadow {
         for entry in entries.flatten() {
             let path = entry.path();
             let _ = match entry.file_type() {
+                Ok(kind) if kind.is_symlink() => remove_link(&path),
                 Ok(kind) if kind.is_dir() => fs::remove_dir_all(&path),
                 _ => fs::remove_file(&path),
             };
         }
         let _ = fs::remove_dir(&self.dir);
     }
+}
+
+/// Removes the link `path`, not its target. Windows removes a link to a
+/// directory as a directory.
+fn remove_link(path: &Path) -> std::io::Result<()> {
+    fs::remove_file(path).or_else(|error| {
+        if cfg!(windows) {
+            fs::remove_dir(path)
+        } else {
+            Err(error)
+        }
+    })
 }
 
 impl Drop for Shadow {

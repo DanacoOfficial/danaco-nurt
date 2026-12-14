@@ -289,17 +289,17 @@ fn a_project_check_names_each_step_and_the_estimate_comes_from_the_second_check(
 
 #[test]
 fn a_project_check_that_moves_to_the_background_shows_its_step_and_the_tests() {
-    // The test step passes its test 2 s after it starts and ends 2 s later;
-    // the wait of 3 s leaves a second for the first three steps and a second
-    // before the end on a busy runner.
-    let workspace = go_project(ONE_TEST, 2000);
+    // The test step passes its test 6 s after it starts and ends 6 s later;
+    // the wait of 10 s leaves 4 s for the first three steps, which take more
+    // than 2 s on a busy runner, and 2 s before the end.
+    let workspace = go_project(ONE_TEST, 6000);
     let (ctx, _log) = workspace.tracked();
     let values = [
         (
             "path",
             Value::Path(workspace.project.path().to_string_lossy().into_owned()),
         ),
-        ("wait", millis(3000)),
+        ("wait", millis(10_000)),
     ];
     let (output, _) = apply(&ctx, "project.check", &args("project.check", &values)).unwrap();
     let job = &output.records[0];
@@ -308,7 +308,7 @@ fn a_project_check_that_moves_to_the_background_shows_its_step_and_the_tests() {
         line.starts_with("running · project.check step 4/4 test · 1 test · elapsed "),
         "{line}"
     );
-    std::thread::sleep(Duration::from_millis(3500));
+    std::thread::sleep(Duration::from_millis(7000));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

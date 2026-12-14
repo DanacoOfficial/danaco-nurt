@@ -451,6 +451,14 @@ fn compares_paths_with_the_allowed_rewrites() {
         PathCheck::Preserved
     );
     assert_eq!(path_check("/", "/", None), PathCheck::Preserved);
+    assert_eq!(
+        path_check("/srv/work/../work/one.txt", "/srv/work/one.txt", None),
+        PathCheck::Preserved
+    );
+    assert_eq!(
+        path_check("/srv/work/../other/one.txt", "/srv/work/one.txt", None),
+        PathCheck::Changed
+    );
     assert_eq!(path_check("C:\\", "C:/", None), PathCheck::Preserved);
     assert_eq!(
         path_check("~/notes", "/home/user/notes", None),

@@ -215,7 +215,11 @@ operand     = literal | ref | IDENT | call | "(" , ( expression | pipeline ) , "
 
 Pole, którego nazwa nie jest `IDENT` (zawiera myślnik albo wielką literę), zapisuje
 się jako tekst po kropce: `headers."content-type"`. Przed tekstem nie ma spacji,
-a tekst jest nazwą pola. `a-b` pozostaje odejmowaniem pól `a` i `b`.
+a tekst jest nazwą pola. W wyrażeniu `a-b` pozostaje odejmowaniem pól `a` i `b`.
+W miejscu typu `field` (pola `select` i `sort`, `by` w `group`) wyrazy połączone
+myślnikami bez spacji wokół nich są nazwą jednego pola: `select headers.content-type`
+odczytuje pole `content-type` z `headers`, a wydrukowany program zachowuje nazwę
+w zapisanej postaci. `a - b` ze spacjami także tam pozostaje odejmowaniem.
 
 Potok w nawiasach jest wartością: w warunku lub źródle jest wykonywany i daje
 jedyne pole jedynego rekordu, jedyny rekord albo listę rekordów. Potok postaci

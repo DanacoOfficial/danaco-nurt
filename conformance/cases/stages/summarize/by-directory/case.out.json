@@ -1,0 +1,4 @@
+{"records": [
+  {"kind": "summary", "fields": {"directory": {"t": "text", "v": "/home/user/project/src"}, "count": {"t": "int", "v": 2}}},
+  {"kind": "summary", "fields": {"directory": {"t": "text", "v": "/home/user/project/src/cli"}, "count": {"t": "int", "v": 1}}}
+]}

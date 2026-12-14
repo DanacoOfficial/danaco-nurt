@@ -125,7 +125,7 @@ nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--answer] [--json
 |---|---|---|---|
 | `--variant` | `a`, `b`, `c` | configured variant | Notation of the program text. |
 | `--preview` | flag | off | Compute the effect without applying it. |
-| `--approve` | flag | off | Approve a critical command or a run with elevated rights; without it the plan is returned and the error is `E_APPROVAL_REQUIRED`. Sets the call option `approve: true`; the command `erase` is not subject to it. |
+| `--approve` | flag | off | Approve a critical command or a run with elevated rights; without it the plan is returned and the error is `E_APPROVAL_REQUIRED`. Sets the call option `approve: true`; the command `erase` is a critical command and needs it. |
 | `--trace` | flag | off | Write the trace of the execution into the result: a line for every statement, branch and iteration, with the line of the program (`spec/report.md`, section 2.3). Sets the call option `trace: true`; the equivalent of `set -x` and `Set-PSDebug -Trace 1`. |
 | `--answer` | flag | off | Put a short answer in sentences, with the program that was run, at the beginning of the text of the result (at most 300 characters). Sets the call option `answer: true`; a program given as a sentence in natural language gets the answer without this option. |
 | `--json` | flag | off | Same as `--format json`. |

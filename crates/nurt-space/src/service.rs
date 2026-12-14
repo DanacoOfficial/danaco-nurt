@@ -540,7 +540,7 @@ mod tests {
     use nurt_contracts::stage::{CancelReason, CancelToken};
     use nurt_fs::clock::VirtualClock;
     use nurt_fs::mem::{MemFault, MemFs, VolumeSpec};
-    use nurt_trash::volumes::{TrashPlace, Registry, resolve};
+    use nurt_trash::volumes::{Registry, TrashPlace, resolve};
 
     use super::{
         LogMaintenance, RegistryLink, SpaceModule, SpaceService, SpaceWorker, liveness, run,
@@ -615,11 +615,7 @@ mod tests {
         }
 
         /// Creates a space module over the world with the test log `log` and the worker `worker`, using the default space configuration.
-        fn module(
-            &self,
-            log: Arc<TestLog>,
-            worker: Arc<TestWorker>,
-        ) -> SpaceModule<TestLog> {
+        fn module(&self, log: Arc<TestLog>, worker: Arc<TestWorker>) -> SpaceModule<TestLog> {
             SpaceModule::new(
                 Arc::new(self.fs.clone()),
                 self.clock.clone(),
@@ -677,10 +673,7 @@ mod tests {
         fn recover(&self) -> Result<RecoveryReport> {
             self.note("recover");
             if self.fail_recover.load(Ordering::SeqCst) {
-                return Err(Error::new(
-                    ErrorCode::Io,
-                    "log directory cannot be read",
-                ));
+                return Err(Error::new(ErrorCode::Io, "log directory cannot be read"));
             }
             Ok(RecoveryReport::default())
         }
@@ -769,10 +762,7 @@ mod tests {
     fn start_recovers_before_the_first_heartbeat_and_calibrates_nothing() {
         let world = World::new();
         let events = Events::default();
-        let mut module = world.module(
-            TestLog::new(&world, &events),
-            TestWorker::new(&events, &[]),
-        );
+        let mut module = world.module(TestLog::new(&world, &events), TestWorker::new(&events, &[]));
         assert_eq!(module.ping(), ServiceLiveness::Down);
         module.start().unwrap();
         let recorded = events_of(&events);
@@ -808,20 +798,14 @@ mod tests {
     fn restart_after_forty_minutes_expires_before_new_data_is_kept() {
         let world = World::new();
         let events = Events::default();
-        let mut first = world.module(
-            TestLog::new(&world, &events),
-            TestWorker::new(&events, &[]),
-        );
+        let mut first = world.module(TestLog::new(&world, &events), TestWorker::new(&events, &[]));
         first.start().unwrap();
         drop(first);
         world.clock.advance(Duration::from_mins(40));
         assert_eq!(world.caller_view(), ServiceLiveness::Down);
         events_of(&events);
 
-        let mut second = world.module(
-            TestLog::new(&world, &events),
-            TestWorker::new(&events, &[]),
-        );
+        let mut second = world.module(TestLog::new(&world, &events), TestWorker::new(&events, &[]));
         second.start().unwrap();
         assert_eq!(events_of(&events)[0], "recover down");
         assert_eq!(world.caller_view(), ServiceLiveness::Alive);
@@ -832,10 +816,7 @@ mod tests {
     fn heartbeat_round_runs_every_heartbeat_period_and_sweeps_first() {
         let world = World::new();
         let events = Events::default();
-        let mut module = world.module(
-            TestLog::new(&world, &events),
-            TestWorker::new(&events, &[]),
-        );
+        let mut module = world.module(TestLog::new(&world, &events), TestWorker::new(&events, &[]));
         module.start().unwrap();
         events_of(&events);
         let mut sequence = Vec::new();
@@ -909,10 +890,7 @@ mod tests {
     fn resume_after_two_hours_of_suspend_expires_before_the_fresh_heartbeat() {
         let world = World::new();
         let events = Events::default();
-        let mut module = world.module(
-            TestLog::new(&world, &events),
-            TestWorker::new(&events, &[]),
-        );
+        let mut module = world.module(TestLog::new(&world, &events), TestWorker::new(&events, &[]));
         module.start().unwrap();
         events_of(&events);
         world.clock.suspend(Duration::from_hours(2));
@@ -929,10 +907,7 @@ mod tests {
     fn heartbeat_round_starts_again_after_reboot() {
         let world = World::new();
         let events = Events::default();
-        let mut module = world.module(
-            TestLog::new(&world, &events),
-            TestWorker::new(&events, &[]),
-        );
+        let mut module = world.module(TestLog::new(&world, &events), TestWorker::new(&events, &[]));
         module.start().unwrap();
         world.clock.reboot(Duration::from_secs(5));
         assert_eq!(module.ping(), ServiceLiveness::Down);
@@ -1052,10 +1027,7 @@ mod tests {
     fn ignores_trash_directories_of_volumes_that_are_gone() {
         let world = World::new();
         let events = Events::default();
-        let mut module = world.module(
-            TestLog::new(&world, &events),
-            TestWorker::new(&events, &[]),
-        );
+        let mut module = world.module(TestLog::new(&world, &events), TestWorker::new(&events, &[]));
         world
             .fs
             .inject(MemFault::persistent(
@@ -1138,10 +1110,7 @@ mod tests {
         assert_eq!(link.liveness(), ServiceLiveness::Down);
 
         let events = Events::default();
-        let mut module = world.module(
-            TestLog::new(&world, &events),
-            TestWorker::new(&events, &[]),
-        );
+        let mut module = world.module(TestLog::new(&world, &events), TestWorker::new(&events, &[]));
         module.start().unwrap();
         assert_eq!(link.liveness(), ServiceLiveness::Alive);
 
@@ -1169,10 +1138,7 @@ mod tests {
         assert_eq!(link.liveness(), ServiceLiveness::Down);
         world.probe.answers.store(false, Ordering::SeqCst);
         let events = Events::default();
-        let mut module = world.module(
-            TestLog::new(&world, &events),
-            TestWorker::new(&events, &[]),
-        );
+        let mut module = world.module(TestLog::new(&world, &events), TestWorker::new(&events, &[]));
         module.start().unwrap();
         assert_eq!(link.liveness(), ServiceLiveness::Down);
         world.probe.answers.store(true, Ordering::SeqCst);

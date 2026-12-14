@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-files::commands::erase
-// Responsibility:   `erase`: permanent removal of files and directory trees without the log, after a preview and a confirmation token.
+// Responsibility:   `erase`: permanent removal of files and directory trees without the log, in one approved call with an optional confirmation token.
 // Dependencies:     nurt_contracts, nurt_report, serde_json, sha2
 // Author:           Danaco Official
 // Version:          0.1.10, 2026-12-08
@@ -17,16 +17,20 @@
 //! the operation (command, targets, counters, session) and marks it
 //! irreversible, and `undo` of that entry refuses.
 //!
-//! The targets are scanned and checked, and the call removes them at once;
-//! the result gives what was removed permanently (the numbers, the size and
-//! the paths) and that `undo` cannot bring it back. A preview (`preview:
-//! true`) shows the same without removing anything. The token is computed
-//! from the canonical list of the targets, the numbers of files, directories
-//! and links, the total size and the newest modification time. A call with
-//! `confirm` removes the targets only while its token matches; any other
-//! token refuses with `E_CONFIRM` and the current token. The scan is repeated
-//! in the apply step, directly before the first removal, and a set that
-//! changed since the plan refuses the same way.
+//! `erase` is a critical command: a call without `preview` needs the approval
+//! of the call (`approve: true`) and otherwise stops with `E_APPROVAL_REQUIRED`
+//! and the plan of the removal, as a preview shows it. The targets are
+//! scanned and checked, and an approved call removes them at once; the result
+//! gives what was removed permanently (the numbers, the size and the absolute
+//! paths) and that `undo` cannot bring it back. A preview (`preview: true`)
+//! shows the same without removing anything and needs no approval. The
+//! optional `confirm` token binds a call to a known set of targets: it is
+//! computed from the canonical list of the targets, the numbers of files,
+//! directories and links, the total size and the newest modification time. A
+//! call with `confirm` removes the targets only while its token matches; any
+//! other token refuses with `E_CONFIRM` and the current token. The scan is
+//! repeated in the apply step, directly before the first removal, and a set
+//! that changed since the plan refuses the same way.
 //!
 //! Targets that are refused outright, never skipped silently: the root of a
 //! file system, a mount point, the home directory of the account (and its
@@ -355,8 +359,9 @@ impl EraseState {
         let irreversible = (!self.scan.items.is_empty()).then(|| IrreversibleEntry {
             count: Some(count(self.scan.items.len())),
             detail: Some(format!(
-                "`erase` removes {} permanently: their content is deliberately not kept in the trash or anywhere else, so `undo` cannot bring it back.",
-                self.scan.totals.text()
+                "`erase` removes {} permanently at {}: their content is deliberately not kept in the trash or anywhere else, so `undo` cannot bring it back.",
+                self.scan.totals.text(),
+                roots_text(&self.scan.roots),
             )),
             ..IrreversibleEntry::new(Irreversible::PreviousContentNotKept)
         });
@@ -366,6 +371,27 @@ impl EraseState {
         plan.irreversible = irreversible.into_iter().collect();
         plan.bulk = bulk;
         plan
+    }
+}
+
+/// Number of target paths that the description of the irreversible removal
+/// names; the rest is counted.
+const NAMED_ROOTS: usize = 3;
+
+/// The absolute paths of the targets as text, so that the result of a
+/// permanent removal names what it removed even when the text of the report
+/// writes the paths under the base directory relative to it.
+fn roots_text(roots: &[AbsPath]) -> String {
+    let named: Vec<String> = roots
+        .iter()
+        .take(NAMED_ROOTS)
+        .map(|root| format!("`{}`", root.to_language_string()))
+        .collect();
+    let more = roots.len().saturating_sub(NAMED_ROOTS);
+    if more == 0 {
+        named.join(", ")
+    } else {
+        format!("{} and {more} more", named.join(", "))
     }
 }
 
@@ -914,7 +940,12 @@ impl<'a> Scanner<'a> {
     ///
     /// Returns an error when the entry cannot be read for a reason other than a missing permission,
     /// or when it is a trash directory.
-    fn visit_entry(&mut self, path: &AbsPath, name: &std::ffi::OsStr, volume: u64) -> Result<Visited> {
+    fn visit_entry(
+        &mut self,
+        path: &AbsPath,
+        name: &std::ffi::OsStr,
+        volume: u64,
+    ) -> Result<Visited> {
         let found = child(path, name)?;
         if is_trash_name(name) && !protect::is_empty_rescue_dir(self.fs, &found) {
             return Err(protected(
@@ -1169,6 +1200,46 @@ mod tests {
         let cache = tree(&test);
         run(&Erase, &test, &args(&[&cache]), None).unwrap();
         assert!(!test.fs().exists(&cache));
+    }
+
+    /// The description of the irreversible removal names the absolute path of
+    /// the target, also when the call has a base directory.
+    #[test]
+    fn the_plan_names_the_absolute_path_of_the_target() {
+        let test = TestContext::new();
+        let cache = tree(&test);
+        let options = RequestOptions {
+            base: Some(abs("/data").to_language_string()),
+            ..RequestOptions::default()
+        };
+        let ctx = test
+            .builder()
+            .options(Arc::new(options))
+            .config(Arc::new(Config::default()))
+            .build();
+        let plan = Erase
+            .plan(&args(&[&cache]), StageInput::none(), &ctx)
+            .unwrap();
+        let detail = plan.irreversible[0].detail.as_deref().unwrap();
+        assert!(
+            detail.contains(&format!("`{}`", cache.to_language_string())),
+            "{detail}"
+        );
+    }
+
+    /// The paths of the targets are named up to a limit and the rest is counted.
+    #[test]
+    fn the_paths_of_many_targets_are_named_up_to_a_limit() {
+        let roots: Vec<AbsPath> = ["/data/a", "/data/b", "/data/c", "/data/d", "/data/e"]
+            .into_iter()
+            .map(abs)
+            .collect();
+        let text = roots_text(&roots);
+        assert!(text.contains(&roots[0].to_language_string()), "{text}");
+        assert!(text.contains(&roots[2].to_language_string()), "{text}");
+        assert!(!text.contains(&roots[3].to_language_string()), "{text}");
+        assert!(text.ends_with("and 2 more"), "{text}");
+        assert_eq!(roots_text(&roots[..1]).matches('`').count(), 2);
     }
 
     /// A token that matches no targets removes nothing and gives the numbers,

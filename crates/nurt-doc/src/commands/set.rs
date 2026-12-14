@@ -39,8 +39,8 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Location, Result, Stage};
 use nurt_contracts::fs::{AbsPath, ContentHash, Etag, EtagExpectation, FileId, Follow};
-use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::keypath::{KeyPath, KeySegment};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::report::{Change, ChangeAction, Notable, NotableEntry};
 use nurt_contracts::services::{DocFormatId, IssueSeverity, SyntaxIssue};

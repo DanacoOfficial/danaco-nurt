@@ -372,20 +372,13 @@ fn renaming_a_million_file_tree_is_one_rename_without_copies() {
     assert!(built < Duration::from_secs(120), "tree built in {built:?}");
     fs.reset_counters();
     fs.seed_dir(&p("/log")).expect("log");
-    fs.rename(
-        &scope(),
-        &p("/big"),
-        &p("/log/big"),
-        RenameMode::NoReplace,
-    )
-    .expect("rename");
+    fs.rename(&scope(), &p("/big"), &p("/log/big"), RenameMode::NoReplace)
+        .expect("rename");
     let counters = fs.counters();
     assert_eq!(counters.renames, 1);
     assert_eq!(counters.bytes_copied, 0);
     assert_eq!(counters.bytes_written, 0);
-    let stats = fs
-        .remove_tree(&scope(), &p("/log/big"), 4)
-        .expect("remove");
+    let stats = fs.remove_tree(&scope(), &p("/log/big"), 4).expect("remove");
     assert_eq!(stats.files, 1_000_000);
     assert_eq!(stats.directories, 1_001);
 }
@@ -1024,9 +1017,8 @@ fn lock_with_the_longest_timeout_is_taken_when_the_file_is_free() {
 fn names_that_are_not_valid_utf8_stay_distinct_and_sorted_by_bytes() {
     use std::os::unix::ffi::OsStrExt;
     let fs = MemFs::new().expect("build");
-    let named = |name: &[u8]| {
-        AbsPath::new(Path::new("/d").join(OsStr::from_bytes(name))).expect("path")
-    };
+    let named =
+        |name: &[u8]| AbsPath::new(Path::new("/d").join(OsStr::from_bytes(name))).expect("path");
     let (first, second) = (named(b"a\xff"), named(b"a\xfe"));
     fs.seed_file(&first, b"1").expect("seed");
     fs.seed_file(&second, b"2").expect("seed");

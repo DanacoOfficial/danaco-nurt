@@ -21,9 +21,7 @@ use nurt_contracts::log::{
 };
 use nurt_fs::failpoint::{FailAction, FailPoint};
 
-use super::testkit::{
-    FailOnce, Node, TestLog, abs, fs_path, hash_of, program, value_path, volume,
-};
+use super::testkit::{FailOnce, Node, TestLog, abs, fs_path, hash_of, program, value_path, volume};
 use super::{
     apply_source_updates, redo_with as redo, rollback_committed_with as rollback_committed,
     undo_with as undo,
@@ -41,11 +39,7 @@ const BULK: usize = 10_000;
 const FULL_SCALE: usize = 1_000_000;
 
 /// Builds the undo request for the selector, the conflict policy and the session.
-fn request(
-    selector: UndoSelector,
-    on_conflict: OnConflict,
-    session: Option<&str>,
-) -> UndoRequest {
+fn request(selector: UndoSelector, on_conflict: OnConflict, session: Option<&str>) -> UndoRequest {
     UndoRequest {
         selector,
         on_conflict,
@@ -56,10 +50,7 @@ fn request(
 
 /// Undoes the operation `op` with the conflict policy `on_conflict`.
 fn undo_op(log: &TestLog, op: u64, on_conflict: OnConflict) -> Result<UndoOutcome> {
-    undo(
-        log,
-        &request(UndoSelector::Op(OpId(op)), on_conflict, None),
-    )
+    undo(log, &request(UndoSelector::Op(OpId(op)), on_conflict, None))
 }
 
 /// Redoes the undo entry `undo_entry`, or the default one, in `session`.
@@ -125,11 +116,7 @@ fn undo_last_without_session_selects_newest_entry_of_the_account() {
     let log = TestLog::new();
     log.op(Some("a")).create("/home/user/a", b"a").commit();
     log.op(Some("b")).create("/home/user/b", b"b").commit();
-    let outcome = undo(
-        &log,
-        &request(UndoSelector::Last, OnConflict::Report, None),
-    )
-    .unwrap();
+    let outcome = undo(&log, &request(UndoSelector::Last, OnConflict::Report, None)).unwrap();
     assert_eq!(outcome.sources, [OpId(2)]);
 }
 
@@ -252,13 +239,78 @@ fn undo_op_roundtrip_restores_metadata_append_value_and_rename() {
     assert_eq!(log.world(), prior);
 }
 
+/// The mode of the file in the test world.
+fn mode_of(log: &TestLog, path: &str) -> u32 {
+    match log.get(path) {
+        Some(Node::File { mode, .. } | Node::Dir { mode }) => mode,
+        None => panic!("{path} does not exist"),
+    }
+}
+
+/// A later write of the content is not a conflict for the undo of a change of
+/// the permissions: the permissions are restored and the content stays.
+#[test]
+fn a_later_append_does_not_conflict_with_the_undo_of_a_change_of_attributes() {
+    let log = TestLog::new();
+    log.put("/home/user/m", b"one");
+    let original = mode_of(&log, "/home/user/m");
+    log.op(None).chmod("/home/user/m", 0o600).commit();
+    log.op(None).append("/home/user/m", b"two").commit();
+    undo_op(&log, 1, OnConflict::Report).unwrap();
+    assert_eq!(mode_of(&log, "/home/user/m"), original);
+    assert_eq!(
+        log.get("/home/user/m"),
+        Some(Node::File {
+            content: b"onetwo".to_vec(),
+            mode: original
+        })
+    );
+}
+
+/// A later change of the permissions of the same file is still a conflict for
+/// the undo of an earlier one, and so is a later removal.
+#[test]
+fn a_later_change_of_attributes_or_a_removal_still_conflicts() {
+    let log = TestLog::new();
+    log.put("/home/user/m", b"one");
+    log.op(None).chmod("/home/user/m", 0o600).commit();
+    log.op(None).chmod("/home/user/m", 0o640).commit();
+    assert_eq!(
+        undo_op(&log, 1, OnConflict::Report).unwrap_err().code,
+        ErrorCode::LogConflict
+    );
+    assert_eq!(mode_of(&log, "/home/user/m"), 0o640);
+
+    let log = TestLog::new();
+    log.put("/home/user/n", b"one");
+    log.op(None).chmod("/home/user/n", 0o600).commit();
+    log.op(None).delete("/home/user/n").commit();
+    assert_eq!(
+        undo_op(&log, 1, OnConflict::Report).unwrap_err().code,
+        ErrorCode::LogConflict
+    );
+}
+
+/// A later append conflicts with the undo of an earlier write of the content,
+/// as before.
+#[test]
+fn a_later_append_still_conflicts_with_the_undo_of_a_write() {
+    let log = TestLog::new();
+    log.put("/home/user/w", b"one");
+    log.op(None).write("/home/user/w", b"two").commit();
+    log.op(None).append("/home/user/w", b"!").commit();
+    assert_eq!(
+        undo_op(&log, 1, OnConflict::Report).unwrap_err().code,
+        ErrorCode::LogConflict
+    );
+}
+
 /// Checks that undo of an expired entry says why it expired.
 #[test]
 fn undo_of_an_expired_entry_says_why_it_expired() {
     let log = TestLog::new();
     for name in ["a", "b", "c"] {
-        log
-            .op(None)
+        log.op(None)
             .create(&format!("/home/user/{name}"), b"x")
             .commit();
     }
@@ -282,8 +334,7 @@ fn undo_of_an_expired_entry_says_why_it_expired() {
 fn undo_states_report_expired_undone_corrupt_unknown_and_transient_entries() {
     let log = TestLog::new();
     for name in ["a", "b", "c", "d"] {
-        log
-            .op(None)
+        log.op(None)
             .create(&format!("/home/user/{name}"), b"x")
             .commit();
     }
@@ -421,18 +472,13 @@ fn conflict_writes_nothing() {
     for (selector, disturb) in scenarios {
         let log = TestLog::new();
         log.put("/home/user/a", b"0");
-        log
-            .op(None)
+        log.op(None)
             .write("/home/user/a", b"1")
             .create("/home/user/b", b"b")
             .commit();
         disturb(&log);
         let snapshot = log.snapshot();
-        let error = undo(
-            &log,
-            &request(selector.clone(), OnConflict::Report, None),
-        )
-        .unwrap_err();
+        let error = undo(&log, &request(selector.clone(), OnConflict::Report, None)).unwrap_err();
         assert_eq!(error.code, ErrorCode::LogConflict, "{selector:?}");
         assert_eq!(log.snapshot(), snapshot, "{selector:?}");
     }
@@ -482,7 +528,9 @@ fn on_conflict_partial_names_its_scope_when_a_file_differs_from_the_log() {
     let error = undo_op(&log, 1, OnConflict::Partial).unwrap_err();
     assert_eq!(error.code, ErrorCode::LogConflict);
     assert!(
-        error.message.contains("applies only to items released for space"),
+        error
+            .message
+            .contains("applies only to items released for space"),
         "{}",
         error.message
     );
@@ -509,8 +557,7 @@ fn on_conflict_include_later_undoes_later_entries_transitively_newest_first() {
     let log = TestLog::new();
     log.put("/home/user/a", b"0");
     log.op(None).write("/home/user/a", b"1").commit();
-    log
-        .op(None)
+    log.op(None)
         .write("/home/user/a", b"2")
         .create("/home/user/b", b"b")
         .commit();
@@ -558,8 +605,7 @@ fn on_conflict_abort_reports_only_the_abort() {
 fn undo_partial_entry_follows_on_conflict() {
     let setup = || {
         let log = TestLog::new();
-        log
-            .op(None)
+        log.op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
             .commit();
@@ -596,8 +642,7 @@ fn undo_partial_entry_follows_on_conflict() {
 fn undo_to_undoes_the_range_newest_first_in_one_entry() {
     let log = TestLog::new();
     for name in ["a", "b", "c"] {
-        log
-            .op(None)
+        log.op(None)
             .create(&format!("/home/user/{name}"), b"x")
             .commit();
     }
@@ -630,8 +675,7 @@ fn undo_to_undoes_the_range_newest_first_in_one_entry() {
 fn undo_to_with_conflict_in_the_middle_changes_nothing() {
     let log = TestLog::new();
     for name in ["a", "b", "c"] {
-        log
-            .op(None)
+        log.op(None)
             .create(&format!("/home/user/{name}"), b"x")
             .commit();
     }
@@ -703,8 +747,7 @@ fn undo_to_skips_other_sessions_unless_all_sessions() {
 fn undo_to_with_expired_entry_in_the_range_reports_expired() {
     let log = TestLog::new();
     for name in ["a", "b", "c"] {
-        log
-            .op(None)
+        log.op(None)
             .create(&format!("/home/user/{name}"), b"x")
             .commit();
     }
@@ -754,14 +797,12 @@ fn undo_to_skips_undo_pairs_and_undoes_redo_inside_the_range() {
 /// Builds a test log in which `/home/user/a` and `/home/user/c` are created and then `a` is rewritten.
 fn file_history() -> TestLog {
     let log = TestLog::new();
-    log
-        .op(None)
+    log.op(None)
         .create("/home/user/a", b"1")
         .create("/home/user/c", b"c")
         .commit();
     log.op(None).write("/home/user/a", b"2").commit();
-    log
-        .op(None)
+    log.op(None)
         .write("/home/user/a", b"3")
         .create("/home/user/d", b"d")
         .commit();
@@ -792,10 +833,7 @@ fn undo_file_restores_state_before_oldest_entry_and_leaves_other_targets() {
     assert_eq!(log.entry(OpId(1)).state, EntryState::Partial);
     assert_eq!(log.entry(OpId(2)).state, EntryState::Undone);
     assert_eq!(log.entry(OpId(3)).state, EntryState::Partial);
-    assert_eq!(
-        log.entry(OpId(1)).items[0].undone_by,
-        Some(outcome.entry)
-    );
+    assert_eq!(log.entry(OpId(1)).items[0].undone_by, Some(outcome.entry));
 }
 
 /// Checks that undo file since operation or instant.
@@ -810,10 +848,7 @@ fn undo_file_since_operation_or_instant() {
         OnConflict::Report,
         None,
     );
-    assert_eq!(
-        undo(&log, &since_op).unwrap().sources,
-        [OpId(3), OpId(2)]
-    );
+    assert_eq!(undo(&log, &since_op).unwrap().sources, [OpId(3), OpId(2)]);
     assert_eq!(log.get("/home/user/a"), file(b"1"));
     let log = file_history();
     let instant = log.entry(OpId(3)).time;
@@ -852,8 +887,7 @@ fn undo_file_since_operation_or_instant() {
 #[test]
 fn undo_paths_undoes_selected_items_until_the_entry_is_undone() {
     let log = TestLog::new();
-    log
-        .op(None)
+    log.op(None)
         .create("/home/user/a", b"a")
         .create("/home/user/b", b"b")
         .create("/home/user/c", b"c")
@@ -906,8 +940,7 @@ fn undo_paths_undoes_selected_items_until_the_entry_is_undone() {
 #[test]
 fn undo_paths_checks_only_selected_items() {
     let log = TestLog::new();
-    log
-        .op(None)
+    log.op(None)
         .create("/home/user/a", b"a")
         .create("/home/user/b", b"b")
         .commit();
@@ -942,8 +975,7 @@ fn undo_paths_checks_only_selected_items() {
 #[test]
 fn undo_entry_manifest_records_sources_scope_and_step() {
     let log = TestLog::new();
-    log
-        .op(None)
+    log.op(None)
         .create("/home/user/a", b"a")
         .create("/home/user/b", b"b")
         .commit();
@@ -993,18 +1025,14 @@ fn redo_selects_latest_undo_of_the_session() {
     assert_eq!(log.entry(outcome.entry).redo_of, Some(OpId(3)));
     assert_eq!(log.get("/home/user/a"), file(b"a"));
     assert_eq!(log.get("/home/user/b"), None);
-    assert_eq!(
-        code(redo_entry(&log, None, Some("c"))),
-        ErrorCode::LogNoop
-    );
+    assert_eq!(code(redo_entry(&log, None, Some("c"))), ErrorCode::LogNoop);
 }
 
 /// Checks that redo of file scope restores only its items.
 #[test]
 fn redo_of_file_scope_restores_only_its_items() {
     let log = TestLog::new();
-    log
-        .op(None)
+    log.op(None)
         .create("/home/user/a", b"a")
         .create("/home/user/c", b"c")
         .commit();
@@ -1051,19 +1079,14 @@ fn undo_crash_at_each_point_leaves_the_state_before_the_undo() {
         (FailPoint::UndoRestored, Some(1)),
     ];
     for (point, n) in points {
-        let log =
-            TestLog::with_failpoints(Box::new(FailOnce::new(point, n, FailAction::Crash)));
+        let log = TestLog::with_failpoints(Box::new(FailOnce::new(point, n, FailAction::Crash)));
         log.put("/home/user/a", b"0");
-        log
-            .op(None)
+        log.op(None)
             .write("/home/user/a", b"1")
             .create("/home/user/b", b"b")
             .commit();
         let world = log.world();
-        assert_eq!(
-            code(undo_op(&log, 1, OnConflict::Report)),
-            ErrorCode::Io
-        );
+        assert_eq!(code(undo_op(&log, 1, OnConflict::Report)), ErrorCode::Io);
         assert_eq!(log.world(), world, "{point:?} {n:?}");
         assert_eq!(log.entry(OpId(1)).state, EntryState::Committed);
         undo_op(&log, 1, OnConflict::Report).unwrap();
@@ -1080,8 +1103,7 @@ fn undo_fault_rolls_back_and_reports_the_error() {
         Some(0),
         fault,
     )));
-    log
-        .op(None)
+    log.op(None)
         .create("/home/user/a", b"a")
         .create("/home/user/b", b"b")
         .commit();
@@ -1157,8 +1179,7 @@ fn undo_mass_full_scale_within_six_times_the_operation() {
 #[test]
 fn undo_multi_volume_entry_restores_every_part() {
     let log = TestLog::new();
-    log
-        .op(None)
+    log.op(None)
         .create("/home/user/a", b"a")
         .create("/media/disk/b", b"b")
         .on_volumes(&[1, 2])
@@ -1231,11 +1252,7 @@ fn rollback_committed_restores_and_marks_the_source() {
         ErrorCode::LogNoop
     );
     assert_eq!(
-        code(rollback_committed(
-            &log,
-            OpId(9),
-            RollbackReason::Cancelled
-        )),
+        code(rollback_committed(&log, OpId(9), RollbackReason::Cancelled)),
         ErrorCode::LogNoop
     );
 }
@@ -1246,8 +1263,7 @@ fn rollback_committed_reports_items_not_restored() {
     let log = TestLog::new();
     log.op(None).create("/home/user/a", b"a").commit();
     log.fail_restore_at(0);
-    let error =
-        rollback_committed(&log, OpId(1), RollbackReason::TargetFailed).unwrap_err();
+    let error = rollback_committed(&log, OpId(1), RollbackReason::TargetFailed).unwrap_err();
     assert_eq!(error.code, ErrorCode::RollbackFailed);
     assert_eq!(error.details["failed"].as_array().map(Vec::len), Some(1));
     log.op(None).external_only().commit();
@@ -1265,8 +1281,7 @@ fn rollback_committed_reports_items_not_restored() {
 #[test]
 fn concurrent_undo_of_one_entry_restores_once() {
     let log = TestLog::new();
-    log
-        .op(None)
+    log.op(None)
         .create("/home/user/a", b"a")
         .create("/home/user/b", b"b")
         .commit();
@@ -1456,8 +1471,7 @@ fn view_finds_items_of_parts_stored_out_of_index_order() {
 #[test]
 fn apply_source_updates_completes_an_interrupted_update_idempotently() {
     let log = TestLog::new();
-    log
-        .op(None)
+    log.op(None)
         .create("/home/user/a", b"a")
         .create("/home/user/b", b"b")
         .commit();
@@ -1610,8 +1624,7 @@ fn on_conflict_force_undoes_over_a_later_entry() {
 fn undo_to_reports_a_corrupt_entry_of_the_range() {
     let log = TestLog::new();
     for name in ["a", "b", "c"] {
-        log
-            .op(None)
+        log.op(None)
             .create(&format!("/home/user/{name}"), b"x")
             .commit();
     }
@@ -1670,10 +1683,7 @@ fn undo_file_reports_a_corrupt_entry_only_when_it_touched_the_file() {
     touching.op(None).create("/home/user/a", b"a").commit();
     touching.op(None).create("/home/user/b", b"b").commit();
     touching.set_state(OpId(1), EntryState::Corrupt);
-    assert_eq!(
-        code(undo(&touching, &select_a())),
-        ErrorCode::TrashCorrupt
-    );
+    assert_eq!(code(undo(&touching, &select_a())), ErrorCode::TrashCorrupt);
     assert_eq!(touching.get("/home/user/a"), file(b"a"));
 }
 
@@ -1698,8 +1708,7 @@ fn rollback_committed_rejects_an_entry_that_is_not_committed() {
 #[test]
 fn paths_conflict_offers_ready_programs_with_quoted_paths() {
     let log = TestLog::new();
-    log
-        .op(None)
+    log.op(None)
         .create("/home/user/a", b"a")
         .create("/home/user/b", b"b")
         .commit();
@@ -1737,10 +1746,7 @@ fn redo_of_an_expired_or_unknown_undo_entry_is_refused() {
         code(redo_entry(&log, Some(2), None)),
         ErrorCode::TrashExpired
     );
-    assert_eq!(
-        code(redo_entry(&log, Some(9), None)),
-        ErrorCode::LogNoop
-    );
+    assert_eq!(code(redo_entry(&log, Some(9), None)), ErrorCode::LogNoop);
     assert_eq!(log.get("/home/user/a"), None);
 }
 

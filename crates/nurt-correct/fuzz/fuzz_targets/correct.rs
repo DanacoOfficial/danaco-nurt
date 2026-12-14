@@ -13,6 +13,11 @@
 //! every syntax variant with a small command catalog, must never panic, must
 //! give at most the allowed number of alternatives, and the corrected tree,
 //! printed and read again, must need no further correction.
+//!
+//! The directory `fuzz/seeds/correct` holds the tracked seeds of the corpus,
+//! inputs that once failed: `cargo fuzz run correct -- fuzz/seeds/correct`
+//! reads them first. The same inputs run as tests in
+//! `tests/fuzz_regressions.rs` of the crate.
 
 #![no_main]
 

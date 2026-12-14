@@ -28,7 +28,9 @@ test.show [<run_id>] [name: value]...
 Reads a stored run and returns its `test_run` header and the `test_result`
 records that match the filters. Without `status` every result is returned.
 `failed` selects the results with the status `failed` and `error`; `skipped`
-selects the results with the status `skipped` and `todo`.
+selects the results with the status `skipped` and `todo`. Reading a run that
+failed is not an error: the result is `OK`, and the header keeps the counters
+and the status of the run.
 
 `test` keeps the results whose identifier or name contains the text, ignoring
 case. `failures` limits how many failed results keep their message, stack and

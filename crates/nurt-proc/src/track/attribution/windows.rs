@@ -23,7 +23,7 @@
 
 use std::collections::HashMap;
 use std::os::windows::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -107,7 +107,7 @@ impl Watch {
         Some(Self {
             name,
             log,
-            roots: roots.to_vec(),
+            roots: roots.iter().map(|root| long_path(root.as_path())).collect(),
             snapshot: running_parents(),
         })
     }
@@ -151,13 +151,32 @@ impl Watch {
         // top of its chain: it is not below this process, so the chain ends there.
         let parent = |pid: u32| {
             trace.parents.get(&pid).copied().or_else(|| {
-                self.snapshot
-                    .get(&pid)
-                    .map(|up| if self.snapshot.contains_key(up) { *up } else { 0 })
+                self.snapshot.get(&pid).map(|up| {
+                    if self.snapshot.contains_key(up) {
+                        *up
+                    } else {
+                        0
+                    }
+                })
             })
         };
         collect(&events, &self.roots, std::process::id(), &parent)
     }
+}
+
+/// The directory in the long form of its names, `C:\Users\runneradmin` for
+/// `C:\Users\RUNNER~1`, because the trace names the files in that form; a
+/// directory that cannot be resolved stays as it is.
+fn long_path(root: &Path) -> PathBuf {
+    let Ok(resolved) = std::fs::canonicalize(root) else {
+        return root.to_path_buf();
+    };
+    let local = resolved
+        .to_str()
+        .and_then(|text| text.strip_prefix(r"\\?\"))
+        .filter(|rest| rest.as_bytes().get(1) == Some(&b':'))
+        .map(PathBuf::from);
+    local.unwrap_or(resolved)
 }
 
 /// Runs a program of the system without a window and says whether it ended
@@ -248,8 +267,14 @@ mod tests {
         assert!(child.success());
         let writers = watch.finish();
         let _ = std::fs::remove_dir_all(&dir);
-        assert!(writers.own.iter().any(|path| path.ends_with("a.txt")), "{writers:?}");
-        assert!(writers.own.iter().any(|path| path.ends_with("b.txt")), "{writers:?}");
+        assert!(
+            writers.own.iter().any(|path| path.ends_with("a.txt")),
+            "{writers:?}"
+        );
+        assert!(
+            writers.own.iter().any(|path| path.ends_with("b.txt")),
+            "{writers:?}"
+        );
         assert!(writers.foreign.is_empty(), "{writers:?}");
     }
 
@@ -257,7 +282,11 @@ mod tests {
     #[test]
     fn the_system_drive_has_a_device() {
         let devices = dos_devices();
-        assert!(devices.iter().any(|(device, drive)| drive == "C:" && device.starts_with("\\Device\\")));
+        assert!(
+            devices
+                .iter()
+                .any(|(device, drive)| drive == "C:" && device.starts_with("\\Device\\"))
+        );
     }
 }
 

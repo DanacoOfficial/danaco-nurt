@@ -52,7 +52,7 @@ i kolumny; liczba rekordów każdej roli jest liczbą tej roli.
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `path` | `path` | wymagany | Plik źródłowy w postaci źródła albo katalog projektu, gdy podano `symbol` i `language`: przy katalogu `symbol` i `language` są wymagane, celem jest plik poniżej katalogu, który definiuje symbol, a katalog jest korzeniem projektu, chyba że podano `root`. |
+| `path` | `path` | wymagany | Plik źródłowy w postaci źródła albo katalog projektu, gdy podano `symbol`: przy katalogu `symbol` jest wymagany, celem jest plik poniżej katalogu, który definiuje symbol, a katalog jest korzeniem projektu, chyba że podano `root`. Bez `language` przeszukiwany jest każdy plik, którego język wynika z rozszerzenia, w jego własnym języku. |
 | `line` | `int` | brak | Wiersz symbolu, liczony od 1. |
 | `column` | `int` | brak | Kolumna symbolu, liczona od 1. |
 | `symbol` | `text` | brak | Nazwa symbolu, opcjonalnie kwalifikowana jako Container.name, zamiast położenia. |
@@ -107,7 +107,7 @@ code.symbols path: ["/srv/app/src"] kind: class exported_only: true |> code.refe
 | `E_TYPE` | Rekord wejściowy nie jest rekordem `symbol`. | Przekaż potokiem wynik `code.symbols` lub `code.definition`. |
 | `E_SYMBOL_NOT_FOUND` | `symbol` nie ma definicji w pliku ani poniżej katalogu podanego w `path`. | Sprawdź nazwę za pomocą `code.symbols`. |
 | `E_SYMBOL_AMBIGUOUS` | `symbol` ma w pliku kilka definicji albo jest zdefiniowany w kilku plikach poniżej katalogu podanego w `path`. | Zakwalifikuj nazwę jako `Container.name`, podaj `line` i `column` albo podaj ścieżkę pliku. |
-| `E_UNSUPPORTED_LANGUAGE` | Potrzebna jest analiza składniowa, a dla pliku nie ma dostępnej gramatyki. | Podaj `language`. |
+| `E_UNSUPPORTED_LANGUAGE` | Potrzebna jest analiza składniowa, a dla pliku nie ma dostępnej gramatyki albo żaden plik poniżej katalogu podanego w `path` nie ma znanego języka. | Podaj `language`. |
 | `E_EXTERNAL_MISSING` | Przy `source: lsp` dla języka nie ma dostępnego serwera. | Zainstaluj serwer wskazany w `fix`. |
 | `E_EXTERNAL_FAILED` | Przy `source: lsp` serwer zakończył się awarią. | Zobacz komunikat serwera. |
 | `E_TIMEOUT` | Przy `source: lsp` serwer nie odpowiedział w czasie `code.timeout`. | Zwiększ `code.timeout` albo użyj `source: auto`. |
