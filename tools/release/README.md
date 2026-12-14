@@ -343,7 +343,7 @@ The values come from the full check of `v0.1.9` on 32 cores (`run-all.sh`, 2026-
 | `compile-unchanged` | 1.3 s |
 | `compile-one-file` (`crates/nurt-cli/src/main.rs`) | 3.4 s |
 | Build directory after `compile` | 83.7 GiB; one run of the full check in its own directory: 96.8 GiB (137267 files) |
-| Free space of `/danaco-nexus` | 345 GiB before and 275 GiB after the run |
+| Free space of the disk of the server | 345 GiB before and 275 GiB after the run |
 
 ## Tests
 

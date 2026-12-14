@@ -22,7 +22,7 @@ repozytorium Danaco. Obszary kontroli, reguły i korpus wstrzykniętych błędó
 | Kolejność | Miejsce | Sposób uruchomienia |
 |---|---|---|
 | 1 | katalog `services/git-test/src` repozytorium, w którym leży skrypt (repozytorium rozwijające pakiet) | w procesie skryptu |
-| 2 | polecenie `danaco-git-test` na `PATH`: program `/danaco-nexus/danaco-programs/bin/danaco-git-test` wydania produkcyjnego serwera MCP Danaco | osobny proces z tymi samymi argumentami |
+| 2 | polecenie `danaco-git-test` na `PATH`: program wydania produkcyjnego serwera MCP Danaco | osobny proces z tymi samymi argumentami |
 
 Bez pakietu skrypt kończy się kodem 2 i komunikatem `verify: brak pakietu danaco_git_test`. Bez opcji `--root` i `--path` korzeniem jest repozytorium,
 w którym leży skrypt, niezależnie od bieżącego katalogu i zmiennych `GIT_*` ustawianych przez haki.

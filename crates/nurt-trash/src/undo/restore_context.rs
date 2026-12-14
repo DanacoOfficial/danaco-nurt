@@ -784,8 +784,27 @@ pub(super) fn meta_change(
         if kept.acl.is_some() && kept.acl != now.acl {
             change.acl.clone_from(&kept.acl);
         }
+        (
+            change.set_windows_attributes,
+            change.clear_windows_attributes,
+        ) = windows_attribute_change(kept.basic.windows_attributes, now.basic.windows_attributes);
     }
     Ok(change)
+}
+
+/// Windows attributes that undo brings back besides read-only, which `mode`
+/// restores: hidden, system, archive, temporary, offline and not indexed.
+const RESTORED_WINDOWS_ATTRIBUTES: u32 = 0x0002 | 0x0004 | 0x0020 | 0x0100 | 0x1000 | 0x2000;
+
+/// The Windows attributes to set and to clear so that an entry has again the
+/// attributes `kept` it had; none when the metadata was not kept on Windows,
+/// where every entry has at least one attribute.
+fn windows_attribute_change(kept: u32, now: u32) -> (u32, u32) {
+    if kept == 0 {
+        return (0, 0);
+    }
+    let differ = (kept ^ now) & RESTORED_WINDOWS_ATTRIBUTES;
+    (kept & differ, now & differ)
 }
 
 /// Puts the metadata the removed directory had on the recreated one, after its
@@ -836,6 +855,36 @@ pub(super) fn copy_children(ctx: &LogCtx, op: OpId, from: &AbsPath, to: &AbsPath
     }
     blob::sync_tree(fs, &scope, to)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod windows_attribute_tests {
+    use super::windows_attribute_change;
+
+    const READONLY: u32 = 0x0001;
+    const HIDDEN: u32 = 0x0002;
+    const ARCHIVE: u32 = 0x0020;
+
+    #[test]
+    fn the_hidden_attribute_set_by_the_operation_is_cleared() {
+        assert_eq!(
+            windows_attribute_change(ARCHIVE, READONLY | HIDDEN | ARCHIVE),
+            (0, HIDDEN)
+        );
+    }
+
+    #[test]
+    fn the_hidden_attribute_cleared_by_the_operation_is_set_again() {
+        assert_eq!(
+            windows_attribute_change(HIDDEN | ARCHIVE, ARCHIVE),
+            (HIDDEN, 0)
+        );
+    }
+
+    #[test]
+    fn metadata_kept_outside_windows_changes_no_attribute() {
+        assert_eq!(windows_attribute_change(0, HIDDEN), (0, 0));
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
