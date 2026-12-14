@@ -823,7 +823,7 @@ mod tests {
         let at = |line| TextPosition { line, column: 7 };
         SemanticSymbol {
             name: name.to_owned(),
-            kind: SymbolKind::Class,
+            kind: nurt_contracts::record::SymbolKind::Class,
             container: None,
             depth: 0,
             location: crate::semantic::Location {
