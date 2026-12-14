@@ -30,12 +30,15 @@ use crate::macos::{
 };
 
 /// `statfs` of the nearest existing ancestor of `path`, with that ancestor.
+/// `statfs` follows symbolic links; a link that is dangling or part of a loop
+/// (`ELOOP`) belongs to the volume of its directory, so the search goes on
+/// with the parent.
 pub(super) fn nearest_statfs(path: &AbsPath, op: &str) -> FsResult<(AbsPath, StatFs)> {
     let mut current = Some(path.clone());
     while let Some(candidate) = current {
         match retry(|| rustix::fs::statfs(candidate.as_path())) {
             Ok(stat) => return Ok((candidate, stat)),
-            Err(Errno::NOENT | Errno::NOTDIR) => current = candidate.parent(),
+            Err(Errno::NOENT | Errno::NOTDIR | Errno::LOOP) => current = candidate.parent(),
             Err(errno) => return Err(sys_error(errno, ErrnoContext::Plain, op, path.as_path())),
         }
     }

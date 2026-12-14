@@ -279,6 +279,20 @@ fn reading_a_fifo_is_refused_without_waiting_for_a_writer() {
 }
 
 #[test]
+fn a_symbolic_link_loop_has_the_key_and_the_volume_of_its_directory() {
+    let fs = MacosFs::new();
+    let (_dir, root) = root();
+    let (a, b) = (
+        root.join_name("loop-a").unwrap(),
+        root.join_name("loop-b").unwrap(),
+    );
+    std::os::unix::fs::symlink("loop-b", a.as_path()).unwrap();
+    std::os::unix::fs::symlink("loop-a", b.as_path()).unwrap();
+    assert!(fs.path_key(&b).is_ok());
+    assert_eq!(fs.volume(&b).unwrap().id, fs.volume(&root).unwrap().id);
+}
+
+#[test]
 fn lock_with_the_longest_timeout_is_taken_when_the_file_is_free() {
     let fs = MacosFs::new();
     let (_dir, root) = root();
