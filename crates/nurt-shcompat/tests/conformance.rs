@@ -167,6 +167,12 @@ fn run_case(script_path: &Path) -> Outcome {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .process_group(0);
+    // A build measured for coverage writes its profile where this variable
+    // says; without it the profile goes to the directory of the case, which
+    // some cases make unwritable, and the error lands in the compared stderr.
+    if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
+        command.env("LLVM_PROFILE_FILE", profile);
+    }
     let mut child = command.spawn().unwrap();
     let mut stdin = child.stdin.take().unwrap();
     let writer = std::thread::spawn(move || {

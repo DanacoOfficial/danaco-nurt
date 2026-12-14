@@ -21,7 +21,7 @@ effect = "read"
 implementation = "builtin"
 input = ["none"]
 output = ["log_state"]
-summary = "Report the number of entries, space used, oldest entry and active limits with their sources."
+summary = "Report the number of entries, space used, oldest entry and active limits with their sources; the limits steps and age expire the entries of a session only after it ended (session_idle), so entries_in_active_sessions can exceed steps."
 
 [[command.param]]
 name = "volume"

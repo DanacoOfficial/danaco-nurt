@@ -768,6 +768,7 @@ impl EffectStage for CheckpointCommand {
         check_expected(args, &repo)?;
         match args::action(args)?.as_str() {
             "create" => {
+                args::only_with_compare(args, "create")?;
                 let request = CreateRequest {
                     label: args.text("label")?.map(str::to_owned),
                     index: args.bool("index")?.unwrap_or(false),
@@ -1113,6 +1114,34 @@ pub(crate) mod args {
                 ErrorCode::Arity,
                 "`checkpoint_id` takes one checkpoint for this action; pass a single identifier",
             )),
+        }
+    }
+
+    /// Parameters that only `compare` reads.
+    const COMPARE_ONLY: [&str; 8] = [
+        "against",
+        "stat",
+        "context",
+        "function_context",
+        "symbol",
+        "word_diff",
+        "ignore_whitespace",
+        "ignore_moved",
+    ];
+
+    /// Fails with `E_ARG` when a parameter that only `compare` reads is given
+    /// with `action`, so that a value given there is not dropped in silence.
+    pub(crate) fn only_with_compare(args: &BoundArgs, action: &str) -> Result<()> {
+        match COMPARE_ONLY.into_iter().find(|name| args.is_given(name)) {
+            Some(name) => Err(Error::new(
+                ErrorCode::Arg,
+                format!(
+                    "`{name}` is read only with `action: compare`, not with `action: {action}`"
+                ),
+            )
+            .with_problem("param_of_other_action")
+            .with_detail("param", serde_json::Value::from(name))),
+            None => Ok(()),
         }
     }
 

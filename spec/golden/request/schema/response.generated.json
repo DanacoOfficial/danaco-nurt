@@ -98,7 +98,7 @@
           ]
         },
         "ran": {
-          "description": "Canonical text of the program that ran; present only when corrections\nwere applied.",
+          "description": "Canonical text of the program that ran; present only when corrections\nwere applied or another program ran in place of the written text: the\nreading of a sentence, an accepted candidate or a filled parameter.",
           "type": [
             "string",
             "null"
@@ -2759,6 +2759,11 @@
           "description": "A document has a repeated key; the last occurrence was changed.",
           "type": "string",
           "const": "duplicate_key"
+        },
+        {
+          "description": "A change kept with `validate: warn` adds syntax errors to a file of a\nknown format; `count` gives their number and `detail` the first ones.",
+          "type": "string",
+          "const": "syntax_errors_added"
         },
         {
           "description": "A code operation fell back to syntax analysis; `detail` gives the cause.",

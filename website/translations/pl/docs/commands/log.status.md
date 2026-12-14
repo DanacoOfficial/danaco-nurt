@@ -1,7 +1,7 @@
 ---
 command: log.status
 group: log
-summary: Raportuje liczbę wpisów, zajęte miejsce, najstarszy wpis oraz aktywne limity wraz z ich źródłami.
+summary: Raportuje liczbę wpisów, zajęte miejsce, najstarszy wpis oraz aktywne limity wraz z ich źródłami; limity steps i age wygaszają wpisy sesji dopiero po jej zakończeniu (session_idle), więc entries_in_active_sessions może przekraczać steps.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

@@ -155,6 +155,7 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     }
     let changed = !report.changes.is_empty() || !shaped.folded.is_empty();
     notable(&mut out, report, base, options.verbosity, &first, changed);
+    loop_notes(&mut out, report);
     irreversible(&mut out, report, base, detailed);
     if let Some(path) = &report.result_file {
         out.plain(single_line(&format!("result file {path}")));
@@ -750,9 +751,9 @@ fn expand_cells(page: &RecordsPage) -> Option<RecordsPage> {
 /// rarely needed; the verbosity `detailed` and `fields` give them.
 const INFO_DERIVED: [&str; 6] = ["name", "stem", "extension", "parent", "created", "accessed"];
 
-/// The hunks of a conflict of a file as `1: 2-6, 2: 21-25` (the number of the
-/// hunk and the lines of the file it spans), for a list of maps that has the
-/// fields `number`, `start` and `end`.
+/// The hunks of a conflict of a file as `1: 2-6 ours "a" theirs "b"` (the
+/// number of the hunk, the lines of the file it spans and the start of each
+/// side), for a list of maps that has the fields `number`, `start` and `end`.
 fn conflict_hunks(value: &Value) -> Option<String> {
     let Value::List(items) = value else {
         return None;
@@ -764,14 +765,34 @@ fn conflict_hunks(value: &Value) -> Option<String> {
         };
         let number = fields.get("number")?;
         let (start, end) = (fields.get("start")?, fields.get("end")?);
-        parts.push(format!(
+        let mut part = format!(
             "{}: {}-{}",
             value_text(number),
             value_text(start),
             value_text(end)
-        ));
+        );
+        for side in ["ours", "theirs"] {
+            if let Some(Value::Text(text)) = fields.get(side) {
+                part.push_str(&format!(" {side} {}", side_preview(text)));
+            }
+        }
+        parts.push(part);
     }
     (!parts.is_empty()).then(|| parts.join(", "))
+}
+
+/// Longest number of characters of one side of a conflict in a table cell.
+const SIDE_PREVIEW_CHARS: usize = 40;
+
+/// One side of a conflict in quotes on one line: the line breaks as `\n`,
+/// a longer text cut with `…`; the whole side stays in the JSON form.
+fn side_preview(text: &str) -> String {
+    let flat = text.trim_end_matches('\n');
+    let mut shown: String = flat.chars().take(SIDE_PREVIEW_CHARS).collect();
+    if flat.chars().count() > SIDE_PREVIEW_CHARS {
+        shown.push('…');
+    }
+    format!("{shown:?}")
 }
 
 /// The text without the base directory in front of the paths that lie under
@@ -1232,7 +1253,7 @@ fn row_kind(page: &RecordsPage) -> RecordKind {
 /// to the default columns of the record type (and, for `info`, without the
 /// fields that follow from the path) unless the call names `fields` or the
 /// verbosity is `detailed`.
-fn shown_columns<'a>(
+pub(crate) fn shown_columns<'a>(
     report: &Report,
     page: &'a RecordsPage,
     options: &RenderOptions,
@@ -1578,7 +1599,8 @@ fn bulk(out: &mut Lines, report: &Report) {
 /// Writes the block `notable`. At the verbosities `quiet` and `normal` an
 /// entry that the first line `first` says completely is left out (see
 /// [`headline::says_entry`]), and so is the note `detection_scope` of a run
-/// that changed nothing it could observe. The notes of the severity `info` that
+/// that changed nothing it could observe, unless the note has a higher
+/// severity, as the note that detection was skipped has. The notes of the severity `info` that
 /// tell where the run was observed and not what to do next (`detection_scope`,
 /// `post_stages_deferred`) are written only at the verbosity `detailed`; a
 /// `detection_scope` note that needs action has a higher severity.
@@ -1597,7 +1619,9 @@ fn notable(
         .filter(|entry| {
             !((terse
                 && (headline::says_entry(first, entry)
-                    || (entry.code == Notable::DetectionScope && !changed)
+                    || (entry.code == Notable::DetectionScope
+                        && entry.severity == Severity::Info
+                        && !changed)
                     || is_context_note(entry)))
                 || (verbosity == Verbosity::Quiet && entry.severity == Severity::Info))
         })
@@ -1626,6 +1650,22 @@ fn notable(
             Some(style) => out.styled(text, style),
             None => out.plain(text),
         }
+    }
+}
+
+/// Writes the remark of every loop part that has one, such as the
+/// `parallel: N` of an `each` that ran in order: `each · 3 iterations ·
+/// parallel: …`.
+fn loop_notes(out: &mut Lines, report: &Report) {
+    for part in report.parts.iter().filter(|part| part.kind == "loop") {
+        let Some(note) = &part.note else {
+            continue;
+        };
+        let iterations = part
+            .iterations
+            .map(|count| format!(" · {}", plural(count, "iteration", "iterations")))
+            .unwrap_or_default();
+        out.plain(single_line(&format!("{}{iterations} · {note}", part.at)));
     }
 }
 

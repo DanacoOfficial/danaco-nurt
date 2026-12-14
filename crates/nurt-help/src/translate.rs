@@ -477,6 +477,9 @@ pub fn notable_text(code: Notable) -> Option<&'static str> {
         }
         Notable::KeysCreated => "utworzono klucze pośrednie",
         Notable::DuplicateKey => "dokument ma powtórzony klucz; zmieniono ostatnie wystąpienie",
+        Notable::SyntaxErrorsAdded => {
+            "zmiana zachowana przy validate: warn dodaje błędy składni do pliku znanego formatu"
+        }
         Notable::SemanticFallback => "operacja na kodzie wróciła do analizy składniowej",
         Notable::ReferencesLeft => "po zmianie pozostały tekstowe odwołania do starej nazwy",
         Notable::RenameIncomplete => "zmiana nazwy nie objęła wszystkich odwołań",

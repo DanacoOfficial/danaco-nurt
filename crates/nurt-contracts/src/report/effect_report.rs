@@ -546,7 +546,8 @@ pub struct Report {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub elevation_reason: Option<String>,
     /// Canonical text of the program that ran; present only when corrections
-    /// were applied.
+    /// were applied or another program ran in place of the written text: the
+    /// reading of a sentence, an accepted candidate or a filled parameter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ran: Option<String>,
     /// Hash of the syntax tree: `sha256:` followed by 64 lowercase
@@ -851,11 +852,10 @@ impl Report {
         }
     }
 
-    /// Checks the corrections of the report.
+    /// Checks the corrections of the report. `ran` needs no correction: the
+    /// reading of a sentence and an accepted candidate also name the program
+    /// that ran.
     pub(super) fn validate_corrections(&self) -> Result<(), ReportViolation> {
-        if self.ran.is_some() && self.corrections.is_empty() {
-            return Err(ReportViolation::RanWithoutCorrections);
-        }
         match self
             .corrections
             .iter()
@@ -953,9 +953,6 @@ pub enum ReportViolation {
     /// A report with status `rolled_back` does not carry the error
     /// `E_ROLLED_BACK` with the `cause` that failed the verification.
     RolledBackWithoutCause,
-    /// The canonical program text is present although no correction was
-    /// applied.
-    RanWithoutCorrections,
     /// A correction rule identifier does not have the form of a rule.
     InvalidCorrectionRule {
         /// Rule identifier found in the report.
@@ -1022,9 +1019,6 @@ impl fmt::Display for ReportViolation {
             Self::RolledBackWithoutCause => f.write_str(
                 "a report with status `rolled_back` must carry the error `E_ROLLED_BACK` with a cause",
             ),
-            Self::RanWithoutCorrections => {
-                f.write_str("the canonical program text is present without corrections")
-            }
             Self::InvalidCorrectionRule { rule } => {
                 write!(f, "invalid correction rule identifier `{rule}`")
             }

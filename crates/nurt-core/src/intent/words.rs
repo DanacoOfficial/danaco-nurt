@@ -69,12 +69,16 @@ pub(super) const FILLER: &[&str] = &[
     "niz", "than", "ostatnich", "last",
 ];
 
-/// Names of languages of source code and the extension of their files.
+/// Names of languages of source code and of kinds of files, with the
+/// extension of their files: `pliki txt` means the files `*.txt`.
 #[rustfmt::skip]
 pub(super) const LANGUAGES: &[(&str, &str)] = &[
     ("rust", "rs"), ("rs", "rs"), ("python", "py"), ("py", "py"), ("typescript", "ts"),
     ("ts", "ts"), ("javascript", "js"), ("js", "js"), ("go", "go"), ("golang", "go"),
-    ("java", "java"),
+    ("java", "java"), ("txt", "txt"), ("md", "md"), ("markdown", "md"), ("json", "json"),
+    ("yaml", "yaml"), ("yml", "yml"), ("toml", "toml"), ("csv", "csv"), ("xml", "xml"),
+    ("html", "html"), ("css", "css"), ("sh", "sh"), ("sql", "sql"), ("ini", "ini"),
+    ("pdf", "pdf"), ("png", "png"), ("jpg", "jpg"), ("svg", "svg"),
 ];
 
 /// Units of a size written after a number.

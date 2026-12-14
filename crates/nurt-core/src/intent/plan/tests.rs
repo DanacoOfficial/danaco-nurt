@@ -35,6 +35,10 @@ fn the_largest_files_of_a_place() {
 #[test]
 fn a_count_of_the_files_of_a_language() {
     assert_eq!(
+        programs("ile jest plik\u{f3}w txt w katalogu \"/srv/dane\""),
+        ["find \"/srv/dane\" glob: \"**/*.txt\" type: file |> count"]
+    );
+    assert_eq!(
         programs("ile plik\u{f3}w rust w crates"),
         ["find \"crates\" glob: \"**/*.rs\" type: file |> count"]
     );

@@ -52,7 +52,7 @@ name never appears in the output of a program.
 | `verdict` | `OK`, `ERROR`, `DECISION` | the verdict of the result, section 4.1; set when the report is reduced for a response, absent in a report as the executor builds it |
 | `kind` | text, required | the changing command, or the source command of a reading program (`replace`, `remove`, `run`, `find`); `request` for envelope errors detected before any program is known |
 | `op` | integer from 1 | trash entry of the operation; absent for reading programs, previews and changing programs without targets |
-| `ran` | text | canonical text of the program that ran; present only when corrections were applied |
+| `ran` | text | canonical text of the program that ran; present only when corrections were applied or another program ran in place of the written text: the reading of a sentence, an accepted candidate or a filled parameter |
 | `elevated` | `true` | present only when the operation ran with elevated rights |
 | `backend` | `self`, `broker`, `sudo`, `doas`, `run0` | elevation backend that ran the operation; present only with `elevated` |
 | `as_user` | text | account the operation ran as, when the call gave `as_user` |
@@ -441,6 +441,7 @@ command that observed the condition.
 | `alias_shared` | warning | command | a node referenced by aliases was changed |
 | `keys_created` | info | command | intermediate keys were created |
 | `duplicate_key` | warning | command | a repeated key; the last occurrence was changed |
+| `syntax_errors_added` | warning | command | a change kept with `validate: warn` adds syntax errors to a file of a known format; `count` gives their number |
 | `semantic_fallback` | notice | command | a code operation fell back to syntax analysis |
 | `references_left` | notice | command | textual references to the old name remain |
 | `rename_incomplete` | warning | command | a rename did not reach every reference |

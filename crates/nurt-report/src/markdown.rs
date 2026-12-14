@@ -415,19 +415,14 @@ fn records_block(blocks: &mut Vec<String>, report: &Report, options: &RenderOpti
         blocks.push(format!("{fence}diff\n{body}\n{fence}"));
         return;
     }
-    blocks.push(rows_table(page));
+    blocks.push(rows_table(report, page, options));
 }
 
-/// Renders the rows of the page as a table.
-fn rows_table(page: &RecordsPage) -> String {
-    let mut names: Vec<&str> = Vec::new();
-    for row in &page.rows {
-        for name in row.field_names() {
-            if !names.contains(&name) {
-                names.push(name);
-            }
-        }
-    }
+/// Renders the rows of the page as a table with the columns of the text
+/// form: the default columns of the record type unless the call names
+/// `fields` or the verbosity is `detailed`.
+fn rows_table(report: &Report, page: &RecordsPage, options: &RenderOptions) -> String {
+    let (names, _) = crate::text::shown_columns(report, page, options);
     let rows: Vec<Vec<String>> = page.rows.iter().map(|row| row_cells(row, &names)).collect();
     table(&names, &rows)
 }

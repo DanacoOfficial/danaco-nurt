@@ -53,7 +53,8 @@
 //! # Validation
 //!
 //! Loading checks the header, the rule and class of every entry, that no
-//! written form of `synonyms` and `units` appears twice within one kind, that
+//! written form of `synonyms` and `units` appears twice within one kind (a
+//! parameter name may name several parameters, each in its own entry), that
 //! a synonym differs from its own target and that habit words are unique.
 //! Checks against the catalog names are made by [`Tables::check_names`].
 //!
@@ -252,6 +253,10 @@ pub struct Unit {
 pub struct Tables {
     tables: BTreeMap<String, Table>,
     synonyms: HashMap<(NameKind, String), Synonym>,
+    /// Further targets of a written parameter name that names several
+    /// parameters, such as `name` for `label` or `symbol`; a command that has
+    /// more than one of the targets gets no correction.
+    alternatives: Vec<((NameKind, String), Synonym)>,
     units: HashMap<(UnitKind, String), Unit>,
     habits: BTreeSet<String>,
     revision: String,
@@ -286,13 +291,14 @@ impl Tables {
 
     /// Builds the index of the tables.
     fn index(tables: BTreeMap<String, Table>) -> Result<Self, TableError> {
-        let synonyms = index_synonyms(tables.get(SYNONYMS))?;
+        let (synonyms, alternatives) = index_synonyms(tables.get(SYNONYMS))?;
         let units = index_units(tables.get(UNITS))?;
         let habits = index_habits(&tables)?;
         let revision = revision(&tables);
         Ok(Self {
             tables,
             synonyms,
+            alternatives,
             units,
             habits,
             revision,
@@ -355,6 +361,11 @@ impl Tables {
         let mut entries: Vec<NameEntry> = self
             .synonyms
             .iter()
+            .chain(
+                self.alternatives
+                    .iter()
+                    .map(|(key, synonym)| (key, synonym)),
+            )
             .map(|((kind, word), synonym)| {
                 NameEntry::synonym(word.clone(), *kind, synonym.to.clone())
             })
@@ -389,7 +400,11 @@ impl Tables {
             .map(|entry| (entry.kind, fold(&entry.text)))
             .collect();
         let mut issues = Vec::new();
-        for ((kind, word), synonym) in &self.synonyms {
+        for ((kind, word), synonym) in self.synonyms.iter().chain(
+            self.alternatives
+                .iter()
+                .map(|(key, synonym)| (key, synonym)),
+        ) {
             if known.contains(&(*kind, word.clone())) {
                 issues.push(TableIssue::SynonymIsName {
                     kind: *kind,
@@ -671,13 +686,20 @@ fn line_of_item(text: &str, item: &Item) -> usize {
     item.span().map_or(0, |span| line_of(text, span.start))
 }
 
-/// Builds the index of the synonyms.
-fn index_synonyms(
-    table: Option<&Table>,
-) -> Result<HashMap<(NameKind, String), Synonym>, TableError> {
+/// Synonyms indexed by kind and folded word, and the further targets of the
+/// parameter names that name several parameters.
+type SynonymIndex = (
+    HashMap<(NameKind, String), Synonym>,
+    Vec<((NameKind, String), Synonym)>,
+);
+
+/// Builds the index of the synonyms. A written parameter name may have several
+/// targets; any other written form appears once within its kind.
+fn index_synonyms(table: Option<&Table>) -> Result<SynonymIndex, TableError> {
     let mut index = HashMap::new();
+    let mut alternatives = Vec::new();
     let Some(table) = table else {
-        return Ok(index);
+        return Ok((index, alternatives));
     };
     for entry in &table.entries {
         let error = |message: String| TableError::new(&table.name, entry.line, message);
@@ -706,15 +728,32 @@ fn index_synonyms(
                 rule: entry.rule,
                 class,
             };
-            if index.insert((kind, folded), synonym).is_some() {
-                return Err(error(format!(
-                    "`{word}` appears twice among {} synonyms",
-                    kind.as_str()
-                )));
+            let key = (kind, folded);
+            match index.get(&key) {
+                None => {
+                    index.insert(key, synonym);
+                }
+                Some(first)
+                    if kind == NameKind::Param
+                        && fold(&first.to) != fold(&synonym.to)
+                        && !alternatives.iter().any(
+                            |(other, known): &((NameKind, String), Synonym)| {
+                                *other == key && fold(&known.to) == fold(&synonym.to)
+                            },
+                        ) =>
+                {
+                    alternatives.push((key, synonym));
+                }
+                Some(_) => {
+                    return Err(error(format!(
+                        "`{word}` appears twice among {} synonyms",
+                        kind.as_str()
+                    )));
+                }
             }
         }
     }
-    Ok(index)
+    Ok((index, alternatives))
 }
 
 /// Builds the index of the units.

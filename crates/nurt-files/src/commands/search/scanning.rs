@@ -402,7 +402,8 @@ impl<'a> Run<'a> {
             (None, Some(found)) => found,
             (None, None) => return Ok(scan),
         };
-        let patterns = syntax.compiled(service, &language, self.params.language.is_some())?;
+        let patterns =
+            syntax.compiled(service, &language, self.params.language.is_some(), self.ctx)?;
         let mut found: Vec<(usize, SyntaxMatch)> = Vec::new();
         for (index, pattern) in patterns.iter().enumerate() {
             found.extend(

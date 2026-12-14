@@ -68,9 +68,40 @@ are released with the next version.
 - A listing of entries sorted by another field across several directories
   (`find … |> sort size`) is printed as a table, not as a tree that would group
   the rows by directory and lose their order.
+- The report carries `ran` whenever another program ran in place of the
+  written text: the reading of a sentence and an accepted candidate as well as
+  a correction.
+- A form error offers at most three candidates, the closest to the written
+  word first and those that remove or overwrite last.
+- An `each` whose iterations run programs returns the record of every
+  program, not only of the last one; the text of the result names a loop that
+  ran in order although it asked for `parallel: N`, with the reason.
+- `write`, `replace`, `insert`, `edit` and `patch` with `validate: warn` report
+  the added syntax errors as the notable effect `syntax_errors_added`.
+- `find` and `list` fill `encoding`, `line_ending`, `bom`, `mime` and `binary`
+  when a later stage names them.
+- The text of `git.resolve action: list` shows the start of both sides of each
+  conflict; the Markdown table of records has the columns of the text form.
+- `code.rename` reports the diff of every file it changed.
 
 ### Fixed
 
+- A call `timeout` also stops a stage that waits, such as `run` of a program
+  that does not end.
+- A command of a group written with one path and no named argument
+  (`git.stash "/repo"`) is no longer read as a sentence and run as `find`.
+- `name:` of `git.checkpoint action: create` is no longer corrected to
+  `symbol:`; a parameter of `compare` given to `create` is an error.
+- A sentence that names a kind of files (`ile jest plików txt w …`) keeps it as
+  the glob of the program.
+- The note `detection_scope` that says that the changes of a `run` were not
+  detected is shown at the verbosity `normal`.
+- The preview of an `each` lists a directory that its iterations create once.
+- `diff` of a missing file offers no program that compares the other file with
+  itself, and `format: zstd` of `compress` offers `algorithm: zstd` instead of
+  removing the argument.
+- `search mode: syntax` with a pattern that does not parse for the language of
+  a file says so with the note `nothing_matched` instead of finding nothing.
 - `undo` and `redo` of an operation that changed many targets take time in
   proportion to their number instead of its square; the undo and redo of an
   extraction of 100 000 files take less than half of the time they took.

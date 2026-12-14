@@ -553,11 +553,11 @@ fn corrections_require_the_canonical_text() {
         .unwrap();
     assert_eq!(report.corrections.len(), 1);
     assert_eq!(report.summary.unwrap().bytes_freed, Some(3277));
-    assert_eq!(
+    assert!(
         ReportBuilder::changing(&ctx, "remove", ReportStatus::Ok)
             .ran("remove x")
-            .build(),
-        Err(ReportViolation::RanWithoutCorrections)
+            .build()
+            .is_ok()
     );
 }
 

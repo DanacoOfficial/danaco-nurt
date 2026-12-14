@@ -542,9 +542,9 @@ fn with_compiled<'c>(mut builder: ReportBuilder<'c>, compiled: &Compiled) -> Rep
     }
     if !compiled.corrections.is_empty() {
         builder = builder.corrections(compiled.corrections.clone());
-        if let Some(ran) = &compiled.ran {
-            builder = builder.ran(ran.clone());
-        }
+    }
+    if let Some(ran) = &compiled.ran {
+        builder = builder.ran(ran.clone());
     }
     if let Some(hash) = &compiled.ast_hash {
         builder = builder.ast_hash(hash.clone());
@@ -1112,8 +1112,10 @@ pub(super) fn failure(
         ReportBuilder::reading(ctx, program.kind.clone(), ReportStatus::Failed)
     };
     let mut builder = builder.error(error.clone());
-    if let Some(compiled) = compiled.filter(|compiled| !compiled.corrections.is_empty()) {
-        builder = builder.corrections(compiled.corrections.clone());
+    if let Some(compiled) = compiled {
+        if !compiled.corrections.is_empty() {
+            builder = builder.corrections(compiled.corrections.clone());
+        }
         if let Some(ran) = &compiled.ran {
             builder = builder.ran(ran.clone());
         }
