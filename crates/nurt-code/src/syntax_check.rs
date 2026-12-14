@@ -262,7 +262,8 @@ mod tests {
     /// the broken statement, not at the start of the file.
     #[test]
     fn an_error_after_whole_statements_is_reported_at_the_broken_statement() {
-        let source = "import os\n\n\ndef a():\n    return 1\n\n\ndef suma(a, b)\n    return a + b\n";
+        let source =
+            "import os\n\n\ndef a():\n    return 1\n\n\ndef suma(a, b)\n    return a + b\n";
         let issues = check("python", source);
         assert!(!issues.is_empty());
         let first = &issues[0];
