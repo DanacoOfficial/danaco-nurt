@@ -300,11 +300,13 @@ impl EffectStage for RunStage {
                 plan.irreversible.push(entry);
             }
         }
+        let platform = settings.platform;
         for launch in &launches {
             if launch.unrecorded.is_empty() {
                 continue;
             }
-            plan.irreversible.push(unrecorded_entry(&launch.unrecorded));
+            plan.irreversible
+                .push(unrecorded_entry(&launch.unrecorded, platform));
         }
         Ok(plan.with_state(RunPlan {
             command,
@@ -362,12 +364,12 @@ impl EffectStage for RunStage {
 /// Entry of the plan for a program that removes or overwrites paths outside the
 /// watched directories that are too large or protected to be recorded: the
 /// report marks the call irreversible, because `undo` cannot bring the change
-/// back.
-fn unrecorded_entry(paths: &[std::path::PathBuf]) -> IrreversibleEntry {
+/// back. The paths are listed in the form of the language, with `/`.
+fn unrecorded_entry(paths: &[std::path::PathBuf], platform: Platform) -> IrreversibleEntry {
     let listed: Vec<String> = paths
         .iter()
         .take(UNRECORDED_LISTED)
-        .map(|path| path.display().to_string())
+        .map(|path| spawn::record_path(path, platform).into_string())
         .collect();
     IrreversibleEntry {
         count: u64::try_from(paths.len()).ok(),

@@ -1040,7 +1040,8 @@ mod outside_the_watch {
     #[test]
     fn a_removal_of_a_path_that_cannot_be_recorded_needs_the_approval_of_the_plan() {
         let work = tempfile::tempdir().unwrap();
-        let target = if cfg!(windows) { "C:/etc" } else { "/etc" };
+        // A system directory, which is protected and therefore not recorded.
+        let target = if cfg!(windows) { "C:/Windows" } else { "/etc" };
         let plan = plan_of(&["rm", "-rf", target], work.path());
         assert_eq!(plan.irreversible.len(), 1);
         let entry = &plan.irreversible[0];
