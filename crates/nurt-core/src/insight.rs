@@ -61,6 +61,37 @@ fn error_text(error: &Error) -> String {
     )
 }
 
+/// Whether a failure with this code does not depend on the content of a file
+/// that the session changed: a name that exists, a language without a grammar,
+/// a time limit, a type or a syntax error of the program, an unknown name.
+fn unrelated_to_content(code: &str) -> bool {
+    matches!(
+        code,
+        "E_EXISTS" | "E_UNSUPPORTED_LANGUAGE" | "E_TIMEOUT" | "E_TYPE" | "E_SYNTAX"
+    ) || code.starts_with("E_UNKNOWN_")
+}
+
+/// Whether a character can be part of a path or of a name in it.
+fn is_path_char(character: char) -> bool {
+    character.is_alphanumeric() || matches!(character, '_' | '-' | '/' | '\\' | '.')
+}
+
+/// Whether `text` names the path `path` as a whole: the path is not a part of
+/// a longer path, so a directory that holds the file in the text is not named.
+fn names_path(text: &str, path: &str) -> bool {
+    !path.is_empty()
+        && text.match_indices(path).any(|(start, _)| {
+            let before = text[..start].chars().next_back();
+            let mut after = text[start + path.len()..].chars();
+            let continues = match after.next() {
+                Some('.') => after.next().is_some_and(char::is_alphanumeric),
+                Some(next) => is_path_char(next),
+                None => false,
+            };
+            !before.is_some_and(is_path_char) && !continues
+        })
+}
+
 /// The files that the errors of a known tool name in the detail `exec` of the
 /// error (`diagnostics.first[].file`), as the tool wrote them.
 fn diagnostic_files(error: &Error) -> Vec<String> {
@@ -89,11 +120,24 @@ fn is_named(changed: &str, named: &str) -> bool {
 /// The file changed latest that the error names, in its text or in the
 /// diagnostics of a known tool.
 fn changed_named<'a>(before: &'a SessionFacts, error: &Error) -> Option<&'a ChangedFile> {
+    if unrelated_to_content(error.code().as_str()) {
+        return None;
+    }
     let text = error_text(error);
     let named = diagnostic_files(error);
     before.changed.iter().rev().find(|file| {
-        text.contains(&file.path) || named.iter().any(|name| is_named(&file.path, name))
+        names_path(&text, &file.path) || named.iter().any(|name| is_named(&file.path, name))
     })
+}
+
+/// Whether the failure comes from a process that ran: the error holds the
+/// detail `exec`. A call that stopped before it ran anything, such as a bound
+/// type error, is not explained by the files that the session changed.
+fn process_ran(error: &Error) -> bool {
+    error
+        .details
+        .get("exec")
+        .is_some_and(|exec| !exec.is_null())
 }
 
 /// The conclusions about a failed call, from the facts kept before it. Empty
@@ -130,6 +174,7 @@ pub(crate) fn of_failure(before: &SessionFacts, report: &Report) -> Vec<Insight>
             )),
         });
     } else if RUN_KINDS.contains(&report.kind.as_str())
+        && process_ran(error)
         && let Some(last) = before.changed.last()
     {
         found.push(Insight {
@@ -298,10 +343,61 @@ mod tests {
         assert!(!is_named("/work/xsrc/a.rs", "src/a.rs"));
     }
 
+    /// A failed report of `kind` whose process ran and failed.
+    fn failed_run(kind: &str, message: &str) -> Report {
+        let mut report = failed(kind, message);
+        if let Some(error) = report.error.as_mut() {
+            error
+                .details
+                .insert("exec".to_owned(), serde_json::json!({"exit_code": 1}));
+        }
+        report
+    }
+
+    /// A directory that holds the changed file is not named by a path below it.
+    #[test]
+    fn a_directory_that_is_a_prefix_of_the_path_is_not_named() {
+        let mut before = facts();
+        before.changed[0].path = "/work/src".to_owned();
+        let report = failed("code.outline", "cannot read /work/src/a.rs");
+        assert!(of_failure(&before, &report).is_empty());
+        assert!(names_path(
+            "error in /work/src/a.rs line 3",
+            "/work/src/a.rs"
+        ));
+        assert!(names_path("cannot write /work/src/a.rs.", "/work/src/a.rs"));
+        assert!(names_path("`/work/src/a.rs`: refused", "/work/src/a.rs"));
+        assert!(!names_path("error in /work/src/a.rs2", "/work/src/a.rs"));
+        assert!(!names_path("error in /srv/work/src/a.rs", "/work/src/a.rs"));
+        assert!(!names_path("error in /work/src/a.rs.bak", "/work/src/a.rs"));
+    }
+
+    /// A failure that does not depend on the content of a file names no file.
+    #[test]
+    fn a_failure_unrelated_to_content_names_no_file() {
+        for code in [
+            ErrorCode::Exists,
+            ErrorCode::UnsupportedLanguage,
+            ErrorCode::Type,
+            ErrorCode::Syntax,
+        ] {
+            let mut report = Report::new(ReportStatus::Failed, "write");
+            report.error = Some(Error::new(code, "error in /work/src/a.rs"));
+            assert!(of_failure(&facts(), &report).is_empty(), "{code:?}");
+        }
+    }
+
+    /// A failed call that ran no process is not tied to the last change.
+    #[test]
+    fn a_failed_run_that_ran_nothing_is_not_tied_to_the_last_change() {
+        let found = of_failure(&facts(), &failed("run", "`fields` takes a list"));
+        assert!(found.is_empty(), "{found:?}");
+    }
+
     /// A failed run with no file in its error is tied to the last change.
     #[test]
     fn a_failed_run_is_tied_to_the_last_change() {
-        let found = of_failure(&facts(), &failed("project.check", "build failed"));
+        let found = of_failure(&facts(), &failed_run("project.check", "build failed"));
         assert_eq!(found.len(), 1);
         assert!(
             found[0]
@@ -359,7 +455,7 @@ mod tests {
     /// The conclusions and the programs go to the error without repeating.
     #[test]
     fn the_conclusions_are_attached_to_the_error() {
-        let mut report = failed("project.check", "build failed");
+        let mut report = failed_run("project.check", "build failed");
         let found = of_failure(&facts(), &report);
         attach(&mut report, found.clone());
         attach(&mut report, found);
