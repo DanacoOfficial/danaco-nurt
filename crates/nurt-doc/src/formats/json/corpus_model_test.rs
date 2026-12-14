@@ -102,7 +102,11 @@ pub(super) fn remove_at(model: &Value, segments: &[KeySegment]) -> Value {
 
 /// Path of a new member or element inside the container at `segments`,
 /// and the model after adding `value` there; `None` for scalars.
-pub(super) fn add_below(model: &Value, segments: &[KeySegment], value: &Value) -> (Option<AddedPaths>, Value) {
+pub(super) fn add_below(
+    model: &Value,
+    segments: &[KeySegment],
+    value: &Value,
+) -> (Option<AddedPaths>, Value) {
     let mut result = model.clone();
     let mut slot = &mut result;
     for segment in segments {

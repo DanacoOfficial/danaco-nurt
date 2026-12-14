@@ -192,8 +192,7 @@ mod tests {
         assert_eq!(read(&store, &volume, OpId(7)).unwrap(), Some(tombstone));
         assert_eq!(read(&store, &volume, OpId(8)).unwrap(), None);
 
-        let text =
-            String::from_utf8(store.file(Area::Log(&volume), &file_name(OpId(7)))).unwrap();
+        let text = String::from_utf8(store.file(Area::Log(&volume), &file_name(OpId(7)))).unwrap();
         let fields: serde_json::Map<String, serde_json::Value> =
             serde_json::from_str(&text).unwrap();
         let mut names: Vec<&str> = fields.keys().map(String::as_str).collect();

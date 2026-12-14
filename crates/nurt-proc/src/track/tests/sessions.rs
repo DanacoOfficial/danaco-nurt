@@ -27,11 +27,10 @@ use nurt_contracts::config::Config;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
 use nurt_contracts::log::{
-    BeginRequest, HistoryQuery, ItemDetail, LogState, LogStore, LimitsOutcome,
-    LimitsRequest, MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome, PinRequest,
-    PreserveMode, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest,
-    RollbackReason, StatusRequest, SweepReport, TargetAction, TargetPath, UndoOutcome, UndoRequest,
-    VolumeSpace,
+    BeginRequest, HistoryQuery, ItemDetail, LimitsOutcome, LimitsRequest, LogState, LogStore,
+    MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome, PinRequest, PreserveMode,
+    PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason,
+    StatusRequest, SweepReport, TargetAction, TargetPath, UndoOutcome, UndoRequest, VolumeSpace,
 };
 
 use super::support::{Harness, RecordingTx};

@@ -148,19 +148,16 @@ impl ReclaimCase {
 
     fn perform(self, log: &Log, fs: &CrashFs, failpoints: &SeededFailpoints) -> OpOutcome {
         let purge = |selector| {
-            log
-                .purge(&PurgeRequest {
-                    volume: None,
-                    selector,
-                    scope: nurt_contracts::log::LogScope::AllAccounts,
-                    session: None,
-                })
-                .map(|_| ())
+            log.purge(&PurgeRequest {
+                volume: None,
+                selector,
+                scope: nurt_contracts::log::LogScope::AllAccounts,
+                session: None,
+            })
+            .map(|_| ())
         };
         let result = match self {
-            Self::Whole => {
-                release_entry(log, fs, Some(failpoints), OpId(1), ExpiryReason::Space)
-            }
+            Self::Whole => release_entry(log, fs, Some(failpoints), OpId(1), ExpiryReason::Space),
             Self::Partial => release_items(log, fs, Some(failpoints), OpId(1), PARTIAL_NEED),
             Self::PurgeOne => purge(PurgeSelector::Ids(vec![OpId(1)])),
             Self::PurgeAll => purge(PurgeSelector::All),

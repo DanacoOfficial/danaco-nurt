@@ -295,10 +295,7 @@ fn hides_noindex_directory_and_keys_it_case_insensitively() {
     assert_ne!(meta.flags.unwrap() & u64::from(UF_HIDDEN), 0);
     if !fs.volume(&root).unwrap().features.case_sensitive {
         let spelled = root.join_name(".NURT.NOINDEX").unwrap();
-        assert_eq!(
-            fs.path_key(&log).unwrap(),
-            fs.path_key(&spelled).unwrap()
-        );
+        assert_eq!(fs.path_key(&log).unwrap(), fs.path_key(&spelled).unwrap());
     }
 }
 

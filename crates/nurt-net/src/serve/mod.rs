@@ -455,8 +455,8 @@ mod tests {
     use std::sync::{Arc, Condvar, Mutex};
 
     use nurt_contracts::bound::{BoundArg, BoundExpr, BoundHead, BoundStage, Phase};
-    use nurt_contracts::log::LogStore;
     use nurt_contracts::kinds::EffectKind;
+    use nurt_contracts::log::LogStore;
     use nurt_contracts::stage::{ArgValue, PipelineRunner};
     use nurt_testkit::ctx::TestContext;
 

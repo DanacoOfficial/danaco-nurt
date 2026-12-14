@@ -22,8 +22,8 @@ use nurt_contracts::bound::{
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::FileKind;
 use nurt_contracts::log::{
-    BeginRequest, LogStore, MutationTx, OpHandle, OpKind, RollbackReason, SessionId,
-    TargetAction, TargetOutcome, TargetPath,
+    BeginRequest, LogStore, MutationTx, OpHandle, OpKind, RollbackReason, SessionId, TargetAction,
+    TargetOutcome, TargetPath,
 };
 use nurt_contracts::record::Change;
 use nurt_contracts::report::{
@@ -501,8 +501,8 @@ pub(crate) fn change_facts(changes: Vec<Change>, handle: Option<&OpHandle>) -> V
 mod tests {
     use nurt_contracts::bound::{BoundArg, Phase};
     use nurt_contracts::fs::{AbsPath, FileKind};
-    use nurt_contracts::log::{BeforeState, PreserveMode, TargetIndex, TargetOutcome};
     use nurt_contracts::kinds::EffectKind;
+    use nurt_contracts::log::{BeforeState, PreserveMode, TargetIndex, TargetOutcome};
     use nurt_contracts::record::ChangeAction;
 
     use super::*;

@@ -27,8 +27,8 @@ pub mod index;
 pub mod lock;
 pub mod pathspec;
 pub mod records;
-pub mod revision;
 mod reftable_view;
+pub mod revision;
 
 use std::path::{Path, PathBuf};
 

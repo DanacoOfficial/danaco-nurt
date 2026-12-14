@@ -70,6 +70,7 @@ public sealed class SchemaConformanceTests
             Trace = true,
             Privilege = Privilege.Auto,
             AsUser = "deploy",
+            Answer = true,
         };
 
         JsonElement envelope = EnvelopeOf(Request.FromProgram("count", NotationVariant.C), options);

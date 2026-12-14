@@ -11,24 +11,51 @@
 use super::*;
 
 pub trait OutputDev {
-    fn begin_page(&mut self, page_num: u32, media_box: &MediaBox, art_box: Option<(f64, f64, f64, f64)>)-> Result<(), OutputError>;
-    fn end_page(&mut self)-> Result<(), OutputError>;
-    fn output_character(&mut self, trm: &Transform, width: f64, spacing: f64, font_size: f64, char: &str) -> Result<(), OutputError>;
-    fn begin_word(&mut self)-> Result<(), OutputError>;
-    fn end_word(&mut self)-> Result<(), OutputError>;
-    fn end_line(&mut self)-> Result<(), OutputError>;
-    fn stroke(&mut self, _ctm: &Transform, _colorspace: &ColorSpace, _color: &[f64], _path: &Path)-> Result<(), OutputError> {Ok(())}
-    fn fill(&mut self, _ctm: &Transform, _colorspace: &ColorSpace, _color: &[f64], _path: &Path)-> Result<(), OutputError> {Ok(())}
+    fn begin_page(
+        &mut self,
+        page_num: u32,
+        media_box: &MediaBox,
+        art_box: Option<(f64, f64, f64, f64)>,
+    ) -> Result<(), OutputError>;
+    fn end_page(&mut self) -> Result<(), OutputError>;
+    fn output_character(
+        &mut self,
+        trm: &Transform,
+        width: f64,
+        spacing: f64,
+        font_size: f64,
+        char: &str,
+    ) -> Result<(), OutputError>;
+    fn begin_word(&mut self) -> Result<(), OutputError>;
+    fn end_word(&mut self) -> Result<(), OutputError>;
+    fn end_line(&mut self) -> Result<(), OutputError>;
+    fn stroke(
+        &mut self,
+        _ctm: &Transform,
+        _colorspace: &ColorSpace,
+        _color: &[f64],
+        _path: &Path,
+    ) -> Result<(), OutputError> {
+        Ok(())
+    }
+    fn fill(
+        &mut self,
+        _ctm: &Transform,
+        _colorspace: &ColorSpace,
+        _color: &[f64],
+        _path: &Path,
+    ) -> Result<(), OutputError> {
+        Ok(())
+    }
 }
 
-
-pub struct HTMLOutput<'a>  {
+pub struct HTMLOutput<'a> {
     file: &'a mut dyn std::io::Write,
     flip_ctm: Transform,
     last_ctm: Transform,
     buf_ctm: Transform,
     buf_font_size: f64,
-    buf: String
+    buf: String,
 }
 
 fn insert_nbsp(input: &str) -> String {
@@ -62,18 +89,26 @@ impl<'a> HTMLOutput<'a> {
             buf_font_size: 0.,
         }
     }
-    fn flush_string(&mut self) -> Result<(), OutputError>{
+    fn flush_string(&mut self) -> Result<(), OutputError> {
         if self.buf.len() != 0 {
-
             let position = self.buf_ctm.post_transform(&self.flip_ctm);
-            let transformed_font_size_vec = self.buf_ctm.transform_vector(vec2(self.buf_font_size, self.buf_font_size));
+            let transformed_font_size_vec = self
+                .buf_ctm
+                .transform_vector(vec2(self.buf_font_size, self.buf_font_size));
             // get the length of one sized of the square with the same area with a rectangle of size (x, y)
-            let transformed_font_size = (transformed_font_size_vec.x * transformed_font_size_vec.y).sqrt();
+            let transformed_font_size =
+                (transformed_font_size_vec.x * transformed_font_size_vec.y).sqrt();
             let (x, y) = (position.m31, position.m32);
-            warn!("flush {} {:?}", self.buf, (x,y));
+            warn!("flush {} {:?}", self.buf, (x, y));
 
-            write!(self.file, "<div style='position: absolute; left: {}px; top: {}px; font-size: {}px'>{}</div>\n",
-                   x, y, transformed_font_size, insert_nbsp(&self.buf))?;
+            write!(
+                self.file,
+                "<div style='position: absolute; left: {}px; top: {}px; font-size: {}px'>{}</div>\n",
+                x,
+                y,
+                transformed_font_size,
+                insert_nbsp(&self.buf)
+            )?;
         }
         Ok(())
     }
@@ -82,10 +117,21 @@ impl<'a> HTMLOutput<'a> {
 type ArtBox = (f64, f64, f64, f64);
 
 impl<'a> OutputDev for HTMLOutput<'a> {
-    fn begin_page(&mut self, page_num: u32, media_box: &MediaBox, _: Option<ArtBox>) -> Result<(), OutputError> {
+    fn begin_page(
+        &mut self,
+        page_num: u32,
+        media_box: &MediaBox,
+        _: Option<ArtBox>,
+    ) -> Result<(), OutputError> {
         write!(self.file, "<meta charset='utf-8' /> ")?;
         write!(self.file, "<!-- page {} -->", page_num)?;
-        write!(self.file, "<div id='page{}' style='position: relative; height: {}px; width: {}px; border: 1px black solid'>", page_num, media_box.ury - media_box.lly, media_box.urx - media_box.llx)?;
+        write!(
+            self.file,
+            "<div id='page{}' style='position: relative; height: {}px; width: {}px; border: 1px black solid'>",
+            page_num,
+            media_box.ury - media_box.lly,
+            media_box.urx - media_box.llx
+        )?;
         self.flip_ctm = Transform::row_major(1., 0., 0., -1., 0., media_box.ury - media_box.lly);
         Ok(())
     }
@@ -96,15 +142,25 @@ impl<'a> OutputDev for HTMLOutput<'a> {
         write!(self.file, "</div>")?;
         Ok(())
     }
-    fn output_character(&mut self, trm: &Transform, width: f64, spacing: f64, font_size: f64, char: &str) -> Result<(), OutputError>{
+    fn output_character(
+        &mut self,
+        trm: &Transform,
+        width: f64,
+        spacing: f64,
+        font_size: f64,
+        char: &str,
+    ) -> Result<(), OutputError> {
         if trm.approx_eq(&self.last_ctm) {
             let position = trm.post_transform(&self.flip_ctm);
             let (x, y) = (position.m31, position.m32);
 
-            warn!("accum {} {:?}", char, (x,y));
+            warn!("accum {} {:?}", char, (x, y));
             self.buf += char;
         } else {
-            warn!("flush {} {:?} {:?} {} {} {}", char, trm, self.last_ctm, width, font_size, spacing);
+            warn!(
+                "flush {} {:?} {:?} {} {} {}",
+                char, trm, self.last_ctm, width, font_size, spacing
+            );
             self.flush_string()?;
             self.buf = char.to_owned();
             self.buf_font_size = font_size;
@@ -113,80 +169,125 @@ impl<'a> OutputDev for HTMLOutput<'a> {
         let position = trm.post_transform(&self.flip_ctm);
         let transformed_font_size_vec = trm.transform_vector(vec2(font_size, font_size));
         // get the length of one sized of the square with the same area with a rectangle of size (x, y)
-        let transformed_font_size = (transformed_font_size_vec.x * transformed_font_size_vec.y).sqrt();
+        let transformed_font_size =
+            (transformed_font_size_vec.x * transformed_font_size_vec.y).sqrt();
         let (x, y) = (position.m31, position.m32);
-        write!(self.file, "<div style='position: absolute; color: red; left: {}px; top: {}px; font-size: {}px'>{}</div>",
-               x, y, transformed_font_size, char)?;
-        self.last_ctm = trm.pre_transform(&Transform2D::create_translation(width * font_size + spacing, 0.));
+        write!(
+            self.file,
+            "<div style='position: absolute; color: red; left: {}px; top: {}px; font-size: {}px'>{}</div>",
+            x, y, transformed_font_size, char
+        )?;
+        self.last_ctm = trm.pre_transform(&Transform2D::create_translation(
+            width * font_size + spacing,
+            0.,
+        ));
 
         Ok(())
     }
-    fn begin_word(&mut self) -> Result<(), OutputError> {Ok(())}
-    fn end_word(&mut self) -> Result<(), OutputError> {Ok(())}
-    fn end_line(&mut self) -> Result<(), OutputError> {Ok(())}
+    fn begin_word(&mut self) -> Result<(), OutputError> {
+        Ok(())
+    }
+    fn end_word(&mut self) -> Result<(), OutputError> {
+        Ok(())
+    }
+    fn end_line(&mut self) -> Result<(), OutputError> {
+        Ok(())
+    }
 }
 
-pub struct SVGOutput<'a>  {
-    file: &'a mut dyn std::io::Write
+pub struct SVGOutput<'a> {
+    file: &'a mut dyn std::io::Write,
 }
 impl<'a> SVGOutput<'a> {
     pub fn new(file: &mut dyn std::io::Write) -> SVGOutput {
-        SVGOutput{file}
+        SVGOutput { file }
     }
 }
 
 impl<'a> OutputDev for SVGOutput<'a> {
-    fn begin_page(&mut self, _page_num: u32, media_box: &MediaBox, art_box: Option<(f64, f64, f64, f64)>) -> Result<(), OutputError> {
+    fn begin_page(
+        &mut self,
+        _page_num: u32,
+        media_box: &MediaBox,
+        art_box: Option<(f64, f64, f64, f64)>,
+    ) -> Result<(), OutputError> {
         let ver = 1.1;
         write!(self.file, "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n")?;
         if ver == 1.1 {
-            write!(self.file, r#"<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">"#)?;
+            write!(
+                self.file,
+                r#"<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">"#
+            )?;
         } else {
-            write!(self.file, r#"<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.0//EN" "http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">"#)?;
+            write!(
+                self.file,
+                r#"<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.0//EN" "http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd">"#
+            )?;
         }
         if let Some(art_box) = art_box {
             let width = art_box.2 - art_box.0;
             let height = art_box.3 - art_box.1;
             let y = media_box.ury - art_box.1 - height;
-            write!(self.file, "<svg width=\"{}\" height=\"{}\" xmlns=\"http://www.w3.org/2000/svg\" version=\"{}\" viewBox='{} {} {} {}'>", width, height, ver, art_box.0, y, width, height)?;
+            write!(
+                self.file,
+                "<svg width=\"{}\" height=\"{}\" xmlns=\"http://www.w3.org/2000/svg\" version=\"{}\" viewBox='{} {} {} {}'>",
+                width, height, ver, art_box.0, y, width, height
+            )?;
         } else {
             let width = media_box.urx - media_box.llx;
             let height = media_box.ury - media_box.lly;
-            write!(self.file, "<svg width=\"{}\" height=\"{}\" xmlns=\"http://www.w3.org/2000/svg\" version=\"{}\" viewBox='{} {} {} {}'>", width, height, ver, media_box.llx, media_box.lly, width, height)?;
+            write!(
+                self.file,
+                "<svg width=\"{}\" height=\"{}\" xmlns=\"http://www.w3.org/2000/svg\" version=\"{}\" viewBox='{} {} {} {}'>",
+                width, height, ver, media_box.llx, media_box.lly, width, height
+            )?;
         }
         write!(self.file, "\n")?;
         type Mat = Transform;
 
         let ctm = Mat::create_scale(1., -1.).post_translate(vec2(0., media_box.ury));
-        write!(self.file, "<g transform='matrix({}, {}, {}, {}, {}, {})'>\n",
-               ctm.m11,
-               ctm.m12,
-               ctm.m21,
-               ctm.m22,
-               ctm.m31,
-               ctm.m32,
+        write!(
+            self.file,
+            "<g transform='matrix({}, {}, {}, {}, {}, {})'>\n",
+            ctm.m11, ctm.m12, ctm.m21, ctm.m22, ctm.m31, ctm.m32,
         )?;
         Ok(())
     }
-    fn end_page(&mut self) -> Result<(), OutputError>{
+    fn end_page(&mut self) -> Result<(), OutputError> {
         write!(self.file, "</g>\n")?;
         write!(self.file, "</svg>")?;
         Ok(())
     }
-    fn output_character(&mut self, _trm: &Transform, _width: f64, _spacing: f64, _font_size: f64, _char: &str) -> Result<(), OutputError>{
+    fn output_character(
+        &mut self,
+        _trm: &Transform,
+        _width: f64,
+        _spacing: f64,
+        _font_size: f64,
+        _char: &str,
+    ) -> Result<(), OutputError> {
         Ok(())
     }
-    fn begin_word(&mut self) -> Result<(), OutputError> {Ok(())}
-    fn end_word(&mut self) -> Result<(), OutputError> {Ok(())}
-    fn end_line(&mut self) -> Result<(), OutputError> {Ok(())}
-    fn fill(&mut self, ctm: &Transform, _colorspace: &ColorSpace, _color: &[f64], path: &Path) -> Result<(), OutputError>{
-        write!(self.file, "<g transform='matrix({}, {}, {}, {}, {}, {})'>",
-               ctm.m11,
-               ctm.m12,
-               ctm.m21,
-               ctm.m22,
-               ctm.m31,
-               ctm.m32,
+    fn begin_word(&mut self) -> Result<(), OutputError> {
+        Ok(())
+    }
+    fn end_word(&mut self) -> Result<(), OutputError> {
+        Ok(())
+    }
+    fn end_line(&mut self) -> Result<(), OutputError> {
+        Ok(())
+    }
+    fn fill(
+        &mut self,
+        ctm: &Transform,
+        _colorspace: &ColorSpace,
+        _color: &[f64],
+        path: &Path,
+    ) -> Result<(), OutputError> {
+        write!(
+            self.file,
+            "<g transform='matrix({}, {}, {}, {}, {}, {})'>",
+            ctm.m11, ctm.m12, ctm.m21, ctm.m22, ctm.m31, ctm.m32,
         )?;
 
         /*if path.ops.len() == 1 {
@@ -199,10 +300,12 @@ impl<'a> OutputDev for SVGOutput<'a> {
         let mut d = Vec::new();
         for op in &path.ops {
             match op {
-                &PathOp::MoveTo(x, y) => { d.push(format!("M{} {}", x, y))}
-                &PathOp::LineTo(x, y) => { d.push(format!("L{} {}", x, y))},
-                &PathOp::CurveTo(x1, y1, x2, y2, x, y) => { d.push(format!("C{} {} {} {} {} {}", x1, y1, x2, y2, x, y))},
-                &PathOp::Close => { d.push(format!("Z"))},
+                &PathOp::MoveTo(x, y) => d.push(format!("M{} {}", x, y)),
+                &PathOp::LineTo(x, y) => d.push(format!("L{} {}", x, y)),
+                &PathOp::CurveTo(x1, y1, x2, y2, x, y) => {
+                    d.push(format!("C{} {} {} {} {} {}", x1, y1, x2, y2, x, y))
+                }
+                &PathOp::Close => d.push(format!("Z")),
                 &PathOp::Rect(x, y, width, height) => {
                     d.push(format!("M{} {}", x, y));
                     d.push(format!("L{} {}", x + width, y));
@@ -210,7 +313,6 @@ impl<'a> OutputDev for SVGOutput<'a> {
                     d.push(format!("L{} {}", x, y + height));
                     d.push(format!("Z"));
                 }
-
             }
         }
         write!(self.file, "<path d='{}' />", d.join(" "))?;
@@ -262,7 +364,7 @@ impl<'a> ConvertToFmt for &'a mut File {
     }
 }
 
-pub struct PlainTextOutput<W: ConvertToFmt>   {
+pub struct PlainTextOutput<W: ConvertToFmt> {
     writer: W::Writer,
     last_end: f64,
     last_y: f64,
@@ -272,7 +374,7 @@ pub struct PlainTextOutput<W: ConvertToFmt>   {
 
 impl<W: ConvertToFmt> PlainTextOutput<W> {
     pub fn new(writer: W) -> PlainTextOutput<W> {
-        PlainTextOutput{
+        PlainTextOutput {
             writer: writer.convert(),
             last_end: 100000.,
             first_char: false,
@@ -285,18 +387,31 @@ impl<W: ConvertToFmt> PlainTextOutput<W> {
 /* There are some structural hints that PDFs can use to signal word and line endings:
  * however relying on these is not likely to be sufficient. */
 impl<W: ConvertToFmt> OutputDev for PlainTextOutput<W> {
-    fn begin_page(&mut self, _page_num: u32, media_box: &MediaBox, _: Option<ArtBox>) -> Result<(), OutputError> {
+    fn begin_page(
+        &mut self,
+        _page_num: u32,
+        media_box: &MediaBox,
+        _: Option<ArtBox>,
+    ) -> Result<(), OutputError> {
         self.flip_ctm = Transform2D::row_major(1., 0., 0., -1., 0., media_box.ury - media_box.lly);
         Ok(())
     }
     fn end_page(&mut self) -> Result<(), OutputError> {
         Ok(())
     }
-    fn output_character(&mut self, trm: &Transform, width: f64, _spacing: f64, font_size: f64, char: &str) -> Result<(), OutputError> {
+    fn output_character(
+        &mut self,
+        trm: &Transform,
+        width: f64,
+        _spacing: f64,
+        font_size: f64,
+        char: &str,
+    ) -> Result<(), OutputError> {
         let position = trm.post_transform(&self.flip_ctm);
         let transformed_font_size_vec = trm.transform_vector(vec2(font_size, font_size));
         // get the length of one sized of the square with the same area with a rectangle of size (x, y)
-        let transformed_font_size = (transformed_font_size_vec.x*transformed_font_size_vec.y).sqrt();
+        let transformed_font_size =
+            (transformed_font_size_vec.x * transformed_font_size_vec.y).sqrt();
         let (x, y) = (position.m31, position.m32);
         use std::fmt::Write;
         //dlog!("last_end: {} x: {}, width: {}", self.last_end, x, width);
@@ -311,7 +426,12 @@ impl<W: ConvertToFmt> OutputDev for PlainTextOutput<W> {
             }
 
             if x > self.last_end + transformed_font_size * 0.1 {
-                dlog!("width: {}, space: {}, thresh: {}", width, x - self.last_end, transformed_font_size * 0.1);
+                dlog!(
+                    "width: {}, space: {}, thresh: {}",
+                    width,
+                    x - self.last_end,
+                    transformed_font_size * 0.1
+                );
                 write!(self.writer, " ")?;
             }
         }
@@ -326,8 +446,10 @@ impl<W: ConvertToFmt> OutputDev for PlainTextOutput<W> {
         self.first_char = true;
         Ok(())
     }
-    fn end_word(&mut self) -> Result<(), OutputError> {Ok(())}
-    fn end_line(&mut self) -> Result<(), OutputError>{
+    fn end_word(&mut self) -> Result<(), OutputError> {
+        Ok(())
+    }
+    fn end_line(&mut self) -> Result<(), OutputError> {
         //write!(self.file, "\n");
         Ok(())
     }

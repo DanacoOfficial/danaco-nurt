@@ -179,7 +179,10 @@ fn session_object(connection: &Connection, id: i64, name: &str) -> Value {
             ),
             (
                 "Credential",
-                connection.login.as_ref().map_or(Value::Null, credential_object),
+                connection
+                    .login
+                    .as_ref()
+                    .map_or(Value::Null, credential_object),
             ),
             ("State", Value::from("Opened")),
             ("Availability", Value::from("Available")),
@@ -245,8 +248,8 @@ fn connections(cx: &mut dyn CmdletContext) -> Result<Vec<Connection>, RuntimeErr
         }
     }
     let over_ssh = flag(cx, "SSHTransport");
-    let login = raw(cx, "Credential")
-        .and_then(|credential| remote_wsman::login_of(cx, &credential));
+    let login =
+        raw(cx, "Credential").and_then(|credential| remote_wsman::login_of(cx, &credential));
     let authentication = text(cx, "Authentication");
     hosts.retain(|host| !host.is_empty());
     let named = hosts

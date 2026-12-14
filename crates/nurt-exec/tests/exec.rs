@@ -33,8 +33,8 @@ use nurt_contracts::config::Config;
 use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Etag, FileKind, Follow};
-use nurt_contracts::log::{Expect, FileOp, MutationTx, TargetPath, apply_ops};
 use nurt_contracts::kinds::{EffectKind, Reversibility};
+use nurt_contracts::log::{Expect, FileOp, MutationTx, TargetPath, apply_ops};
 use nurt_contracts::record::{Change, ChangeAction};
 use nurt_contracts::report::{Notable, ReportStatus};
 use nurt_contracts::stage::{
@@ -340,11 +340,7 @@ impl World {
         let vfs = Arc::new(VirtualFs::new(clock.clone()));
         vfs.create_dir_all(&test_path("/data").unwrap()).unwrap();
         let log = Arc::new(RecordingLog::keeping(vfs.clone()));
-        Self {
-            clock,
-            vfs,
-            log,
-        }
+        Self { clock, vfs, log }
     }
 
     fn file(&self, name: &str) -> String {

@@ -1186,14 +1186,23 @@ fn rows_of_two_kinds_are_written_as_two_tables() {
             .with("new_text", Value::Text("beta".to_owned()))
     };
     let summary = Record::new(RecordKind::Map).with("plan", Value::Text("p1".to_owned()));
-    let report = read_report("code.rename", RecordKind::Row, vec![edit(1), summary, edit(2)]);
+    let report = read_report(
+        "code.rename",
+        RecordKind::Row,
+        vec![edit(1), summary, edit(2)],
+    );
     let shown = text_of(&report);
     let heads: Vec<&str> = shown
         .lines()
         .filter(|line| line.contains("line") || line.contains("plan"))
         .collect();
     assert_eq!(heads.len(), 2, "{shown}");
-    assert!(heads.iter().all(|line| !(line.contains("line") && line.contains("plan"))), "{shown}");
+    assert!(
+        heads
+            .iter()
+            .all(|line| !(line.contains("line") && line.contains("plan"))),
+        "{shown}"
+    );
 }
 
 /// The first line names the continuation that `next` takes and never the
@@ -1203,7 +1212,10 @@ fn the_first_line_names_only_the_continuation_that_next_takes() {
     let mut report = Report::new(ReportStatus::Ok, "find");
     report.next_cursor = Some("c_91fe".to_owned());
     let without = text_of(&report);
-    assert!(!without.contains("cursor") && !without.contains("c_91fe"), "{without}");
+    assert!(
+        !without.contains("cursor") && !without.contains("c_91fe"),
+        "{without}"
+    );
     report.continuation = Some(nurt_contracts::continuation::Continuation {
         id: "c3".to_owned(),
         unit: nurt_contracts::continuation::ContinuationUnit::Records,
@@ -1213,7 +1225,10 @@ fn the_first_line_names_only_the_continuation_that_next_takes() {
         older: false,
     });
     let with = text_of(&report);
-    assert!(with.contains("more: next") && !with.contains("c_91fe"), "{with}");
+    assert!(
+        with.contains("more: next") && !with.contains("c_91fe"),
+        "{with}"
+    );
 }
 
 /// The file of the recipes keeps its absolute path under `base`, and the file
@@ -1222,9 +1237,10 @@ fn the_first_line_names_only_the_continuation_that_next_takes() {
 fn the_file_of_the_recipes_is_written_with_its_absolute_path() {
     let with_base = |kind: &str| {
         let mut report = Report::new(ReportStatus::Ok, kind);
-        report
-            .changes
-            .push(Change::new("/srv/app/.nurt.recipes.toml", ChangeAction::Create));
+        report.changes.push(Change::new(
+            "/srv/app/.nurt.recipes.toml",
+            ChangeAction::Create,
+        ));
         let options = RenderOptions {
             base: Some("/srv/app".to_owned()),
             ..RenderOptions::default()
@@ -1971,7 +1987,9 @@ fn the_notes_that_only_tell_the_context_belong_to_the_detailed_text() {
     action.severity = Severity::Notice;
     action.detail = Some("automatic change detection skipped".to_owned());
     let mut report = Report::new(ReportStatus::Ok, "run");
-    report.changes.push(Change::new("/srv/app/a.txt", ChangeAction::Create));
+    report
+        .changes
+        .push(Change::new("/srv/app/a.txt", ChangeAction::Create));
     report.notable = vec![
         scope,
         action,
@@ -1980,7 +1998,10 @@ fn the_notes_that_only_tell_the_context_belong_to_the_detailed_text() {
     let normal = render(&report, &with_verbosity(Verbosity::Normal));
     assert!(!normal.contains("detected only in"), "{normal}");
     assert!(!normal.contains("post_stages_deferred"), "{normal}");
-    assert!(normal.contains("automatic change detection skipped"), "{normal}");
+    assert!(
+        normal.contains("automatic change detection skipped"),
+        "{normal}"
+    );
     let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
     assert!(detailed.contains("detected only in"), "{detailed}");
     assert!(detailed.contains("post_stages_deferred"), "{detailed}");

@@ -1148,11 +1148,7 @@ mod tests {
     }
 
     /// Plans a checkpoint of the fixture for `request`, applies it in a transaction of `log` and returns the record of the checkpoint.
-    fn create(
-        fixture: &Fixture,
-        log: &RecordingLog,
-        request: &CreateRequest,
-    ) -> GitCheckpoint {
+    fn create(fixture: &Fixture, log: &RecordingLog, request: &CreateRequest) -> GitCheckpoint {
         let ctx = test_ctx();
         let plan = plan_create(&fixture.root, request, &ctx).unwrap();
         let mut tx = log.begin(fixture.base());

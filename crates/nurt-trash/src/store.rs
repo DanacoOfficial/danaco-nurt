@@ -30,15 +30,15 @@ use nurt_contracts::fs::{
 };
 use nurt_contracts::log::{
     Admission, BeginRequest, EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason, Forecast,
-    ForecastTarget, HistoryQuery, InactiveReason, LogState, LogStore, LimitsOutcome,
-    LimitsRequest, MarkOutcome, MarkRequest, MutationTx, OpId, OperationDetails, OperationRecord,
-    PinOutcome, PinRequest, PurgeCandidate, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport,
-    RedoRequest, RollbackReason, SessionChanges, SessionChangesQuery, SessionId, SessionMark,
-    SessionReason, StatusRequest, SweepReport, UndoOutcome, UndoPreview, UndoRequest, VolumeSpace,
+    ForecastTarget, HistoryQuery, InactiveReason, LimitsOutcome, LimitsRequest, LogState, LogStore,
+    MarkOutcome, MarkRequest, MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome,
+    PinRequest, PurgeCandidate, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest,
+    RollbackReason, SessionChanges, SessionChangesQuery, SessionId, SessionMark, SessionReason,
+    StatusRequest, SweepReport, UndoOutcome, UndoPreview, UndoRequest, VolumeSpace,
 };
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, NoFailpoints};
 
-use crate::layout::{TrashLayout, StateLayout};
+use crate::layout::{StateLayout, TrashLayout};
 use crate::{catalog, history, pin, recovery, retention, session, tx, undo};
 
 /// Time to wait for a log or account lock before the log is treated

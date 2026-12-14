@@ -388,9 +388,7 @@ fn sets_the_upstream_and_restores_the_configuration_on_undo() {
     let (outcome, mut tx) = push(&local, &request);
     assert_eq!(outcome.upstream.as_deref(), Some("origin/main"));
     let config = std::fs::read_to_string(local.git_dir().join("config")).unwrap();
-    assert!(
-        config.ends_with("[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/main\n")
-    );
+    assert!(config.ends_with("[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/main\n"));
     assert!(
         outcome
             .notable()
@@ -563,7 +561,8 @@ fn edits_the_upstream_configuration_like_git_config() {
         appended,
         b"[core]\n\tbare = false\n[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/main\n"
     );
-    let existing = b"[branch \"main\"]\n\tmerge = refs/heads/old\n\trebase = true\n[core]\n\tbare = false\n";
+    let existing =
+        b"[branch \"main\"]\n\tmerge = refs/heads/old\n\trebase = true\n[core]\n\tbare = false\n";
     let replaced = set_upstream_config(existing, "main", "my remote", "refs/heads/main");
     assert_eq!(
         String::from_utf8(replaced).unwrap(),

@@ -561,11 +561,7 @@ mod jobs_remove {
     }
 
     fn assert_outside_the_log(removal: &Removal) {
-        assert!(
-            removal.log_calls.is_empty(),
-            "{:?}",
-            removal.log_calls
-        );
+        assert!(removal.log_calls.is_empty(), "{:?}", removal.log_calls);
         assert_eq!(removal.planned_irreversible, 0);
         assert_eq!(removal.planned_changes, 0);
         assert_eq!(removal.irreversible, 0);
@@ -618,11 +614,7 @@ mod jobs_remove {
         let second = finished(&ctx, &components, dir.path());
         let removal = remove(&components, &ctx, vec![first.clone(), second.clone()]).unwrap();
         assert!(removal.bulk);
-        assert!(
-            removal.log_calls.is_empty(),
-            "{:?}",
-            removal.log_calls
-        );
+        assert!(removal.log_calls.is_empty(), "{:?}", removal.log_calls);
         let targets: Vec<Option<&str>> = removal
             .records
             .iter()
@@ -1005,8 +997,8 @@ mod process_entries {
 mod jobs_supervisor_survives_cli {
     use std::process::{Command, Stdio};
 
-    use super::process_entries::supervisor_command;
     use super::super::*;
+    use super::process_entries::supervisor_command;
 
     #[test]
     fn job_finishes_after_the_command_line_process_exits() {

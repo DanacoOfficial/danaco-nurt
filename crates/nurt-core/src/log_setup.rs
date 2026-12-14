@@ -48,7 +48,7 @@ use nurt_space::service::{
 };
 use nurt_sys::registry::RegistryProvider;
 use nurt_trash::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
-use nurt_trash::volumes::{TrashDirectories, Registry, log_dir};
+use nurt_trash::volumes::{Registry, TrashDirectories, log_dir};
 use nurt_trash::{ConfiguredLimits, Log, LogBuilder};
 
 use crate::config::LoadedConfig;
@@ -351,10 +351,7 @@ pub(crate) struct OpenedLog {
 /// The file system of the log: the system file system, or, for a process
 /// that writes the log of an account with the rights of the administrator,
 /// one that creates everything below the log with that account.
-fn log_fs(
-    account: Option<&crate::elevation::AccountLog>,
-    _state_root: &Path,
-) -> Arc<dyn FsWrite> {
+fn log_fs(account: Option<&crate::elevation::AccountLog>, _state_root: &Path) -> Arc<dyn FsWrite> {
     #[cfg(unix)]
     if let Some(account) = account
         && let Ok(state_dir) = AbsPath::new(account.state_dir.clone())
@@ -400,10 +397,7 @@ fn check_state_owner(fs: &dyn Fs, state_dir: &AbsPath) -> Result<()> {
 }
 
 /// Adds the registry provider to the log builder when a registry is available and returns the builder unchanged otherwise.
-fn with_providers(
-    builder: LogBuilder,
-    registry: Option<Arc<RegistryProvider>>,
-) -> LogBuilder {
+fn with_providers(builder: LogBuilder, registry: Option<Arc<RegistryProvider>>) -> LogBuilder {
     match registry {
         Some(registry) => builder.provider(registry),
         None => builder,

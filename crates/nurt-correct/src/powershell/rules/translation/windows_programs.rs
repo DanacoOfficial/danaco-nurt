@@ -304,7 +304,11 @@ pub(crate) fn let_name(name: &str) -> Option<String> {
 }
 
 /// The first variant whose conditions hold.
-pub(crate) fn select_variant<'t>(cmdlet: &'t Cmdlet, bound: &Bound<'_>, place: Place) -> Option<&'t Variant> {
+pub(crate) fn select_variant<'t>(
+    cmdlet: &'t Cmdlet,
+    bound: &Bound<'_>,
+    place: Place,
+) -> Option<&'t Variant> {
     cmdlet.variants.iter().find(|variant| {
         variant.when.iter().all(|name| bound.has(name))
             && (variant.when_any.is_empty() || variant.when_any.iter().any(|name| bound.has(name)))

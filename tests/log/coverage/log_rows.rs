@@ -134,10 +134,7 @@ fn reads_change_nothing(fixture: &Fixture, read: impl FnOnce(&Fixture)) {
 pub(crate) fn history_changes_nothing(_case: &Case) {
     reads_change_nothing(&Fixture::standard(), |fixture| {
         let newest = OpId(fixture.history()[0].id);
-        fixture
-            .log
-            .details(newest)
-            .expect("details are readable");
+        fixture.log.details(newest).expect("details are readable");
     });
 }
 
@@ -677,9 +674,8 @@ pub(crate) fn log_limits_user_is_undone_or_marked_irreversible(_case: &Case) {
 /// Writes a result file as `save_to` of a read command: a new entry with one
 /// created or overwritten target.
 fn save_result(fixture: &Fixture, path: &AbsPath, action: TargetAction) -> OpHandle {
-    let mut tx: Box<dyn MutationTx + '_> = fixture
-        .log
-        .begin(request::begin("list", Some("save_to")));
+    let mut tx: Box<dyn MutationTx + '_> =
+        fixture.log.begin(request::begin("list", Some("save_to")));
     tx.preserve(&[spec(path, action, Expect::Unchecked)])
         .expect("result file is preserved");
     tx.apply(TargetIndex(0), Mutation::WriteBytes(AFTER.to_vec()))

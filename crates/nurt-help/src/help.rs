@@ -956,7 +956,11 @@ fn ranked(mut scored: Vec<(u32, String, String)>) -> Vec<(String, String)> {
 }
 
 /// The commands that match the search `words`, best first, with their summaries.
-fn ranked_commands(catalog: &Catalog, words: &[String], language: Language) -> Vec<(String, String)> {
+fn ranked_commands(
+    catalog: &Catalog,
+    words: &[String],
+    language: Language,
+) -> Vec<(String, String)> {
     ranked(
         catalog
             .commands()

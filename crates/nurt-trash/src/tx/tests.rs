@@ -15,9 +15,7 @@ use std::sync::Arc;
 use nurt_contracts::bound::{BoundDocument, BoundProgram};
 use nurt_contracts::config::{OverwriteStrategy, SizeSetting};
 use nurt_contracts::fs::{Fs, MetaChange, ProviderKey, ProviderScheme, ProviderValue};
-use nurt_contracts::log::{
-    EntryState, ExternalChangeKind, InactiveReason, OpKind, RescueSite,
-};
+use nurt_contracts::log::{EntryState, ExternalChangeKind, InactiveReason, OpKind, RescueSite};
 use nurt_fs::failpoint::{FailAction, FailPlan, FailRule, NoFailpoints, SeededFailpoints};
 
 use super::*;
@@ -1531,7 +1529,10 @@ fn staged_content_with_a_read_only_mode_is_switched_in_with_that_mode() {
     assert_eq!(applied.after.hash, Some(manifest::hash_bytes(b"fixed")));
     tx.commit().unwrap();
     assert_eq!(env.read(&target), b"fixed");
-    let mode = std::fs::metadata(target.as_path()).unwrap().permissions().mode();
+    let mode = std::fs::metadata(target.as_path())
+        .unwrap()
+        .permissions()
+        .mode();
     assert_eq!(mode & 0o777, 0o444);
     let leftovers = std::fs::read_dir(target.as_path().parent().unwrap())
         .unwrap()
@@ -1565,7 +1566,10 @@ fn copy_of_a_read_only_file_is_made_with_the_mode_of_the_source() {
     assert_eq!(applied.after.hash, Some(manifest::hash_bytes(b"packed")));
     tx.commit().unwrap();
     assert_eq!(env.read(&target), b"packed");
-    let mode = std::fs::metadata(target.as_path()).unwrap().permissions().mode();
+    let mode = std::fs::metadata(target.as_path())
+        .unwrap()
+        .permissions()
+        .mode();
     assert_eq!(mode & 0o777, 0o444);
 }
 

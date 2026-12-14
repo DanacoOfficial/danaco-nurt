@@ -406,8 +406,7 @@ impl RecordingTx {
         };
         let expect = &target.expect;
         let matches = match expect {
-            nurt_contracts::log::Expect::Unchecked
-            | nurt_contracts::log::Expect::Etag(_) => true,
+            nurt_contracts::log::Expect::Unchecked | nurt_contracts::log::Expect::Etag(_) => true,
             nurt_contracts::log::Expect::Absent => !path.exists(),
             nurt_contracts::log::Expect::Hash(hash) => {
                 std::fs::read(path).is_ok_and(|bytes| content_hash(&bytes) == *hash)
