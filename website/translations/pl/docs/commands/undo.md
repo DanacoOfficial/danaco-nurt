@@ -84,7 +84,11 @@ Zanim cokolwiek zostanie zapisane, każdy element całego wyboru jest
 porównywany ze stanem zapisanym w koszu po operacji: skrót zawartości,
 rodzaj, rozmiar i bity uprawnień, brak usuniętych wpisów, zawartość
 zachowana dla nadpisanych i usuniętych plików oraz późniejsze operacje, które
-zmieniły te same elementy. Różnica niczego nie zmienia i nie zużywa numeru
+zmieniły te same elementy. Zmiana uprawnień jest porównywana tylko według
+rodzaju i bitów uprawnień, a późniejszy zapis, dopisanie lub obcięcie
+zawartości pliku nie jest dla niej konfliktem: uprawnienia wracają, a zawartość
+zostaje. Późniejsza zmiana uprawnień, usunięcie lub przeniesienie pliku nadal
+jest konfliktem. Różnica niczego nie zmienia i nie zużywa numeru
 operacji; zamiast tego o dalszym przebiegu decyduje `on_conflict`:
 
 | `on_conflict` | Zachowanie |

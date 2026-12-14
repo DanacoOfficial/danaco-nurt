@@ -239,6 +239,72 @@ fn undo_op_roundtrip_restores_metadata_append_value_and_rename() {
     assert_eq!(log.world(), prior);
 }
 
+/// The mode of the file in the test world.
+fn mode_of(log: &TestLog, path: &str) -> u32 {
+    match log.get(path) {
+        Some(Node::File { mode, .. } | Node::Dir { mode }) => mode,
+        None => panic!("{path} does not exist"),
+    }
+}
+
+/// A later write of the content is not a conflict for the undo of a change of
+/// the permissions: the permissions are restored and the content stays.
+#[test]
+fn a_later_append_does_not_conflict_with_the_undo_of_a_change_of_attributes() {
+    let log = TestLog::new();
+    log.put("/home/user/m", b"one");
+    let original = mode_of(&log, "/home/user/m");
+    log.op(None).chmod("/home/user/m", 0o600).commit();
+    log.op(None).append("/home/user/m", b"two").commit();
+    undo_op(&log, 1, OnConflict::Report).unwrap();
+    assert_eq!(mode_of(&log, "/home/user/m"), original);
+    assert_eq!(
+        log.get("/home/user/m"),
+        Some(Node::File {
+            content: b"onetwo".to_vec(),
+            mode: original
+        })
+    );
+}
+
+/// A later change of the permissions of the same file is still a conflict for
+/// the undo of an earlier one, and so is a later removal.
+#[test]
+fn a_later_change_of_attributes_or_a_removal_still_conflicts() {
+    let log = TestLog::new();
+    log.put("/home/user/m", b"one");
+    log.op(None).chmod("/home/user/m", 0o600).commit();
+    log.op(None).chmod("/home/user/m", 0o640).commit();
+    assert_eq!(
+        undo_op(&log, 1, OnConflict::Report).unwrap_err().code,
+        ErrorCode::LogConflict
+    );
+    assert_eq!(mode_of(&log, "/home/user/m"), 0o640);
+
+    let log = TestLog::new();
+    log.put("/home/user/n", b"one");
+    log.op(None).chmod("/home/user/n", 0o600).commit();
+    log.op(None).delete("/home/user/n").commit();
+    assert_eq!(
+        undo_op(&log, 1, OnConflict::Report).unwrap_err().code,
+        ErrorCode::LogConflict
+    );
+}
+
+/// A later append conflicts with the undo of an earlier write of the content,
+/// as before.
+#[test]
+fn a_later_append_still_conflicts_with_the_undo_of_a_write() {
+    let log = TestLog::new();
+    log.put("/home/user/w", b"one");
+    log.op(None).write("/home/user/w", b"two").commit();
+    log.op(None).append("/home/user/w", b"!").commit();
+    assert_eq!(
+        undo_op(&log, 1, OnConflict::Report).unwrap_err().code,
+        ErrorCode::LogConflict
+    );
+}
+
 /// Checks that undo of an expired entry says why it expired.
 #[test]
 fn undo_of_an_expired_entry_says_why_it_expired() {
