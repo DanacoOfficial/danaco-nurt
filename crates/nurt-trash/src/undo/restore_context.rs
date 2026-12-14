@@ -296,7 +296,11 @@ impl CtxRestore<'_> {
 /// names the item it reverses once per target, so that target `n` of the
 /// entry reverses `items[n]`; the newer items that a restore supersedes follow
 /// the targets, so that recovery of an interrupted entry marks them undone too.
-pub(super) fn link_of(plan: &RestorePlan, spans: &[std::ops::Range<usize>], steps: &[Step]) -> Link {
+pub(super) fn link_of(
+    plan: &RestorePlan,
+    spans: &[std::ops::Range<usize>],
+    steps: &[Step],
+) -> Link {
     let sources: Vec<ItemSource> = plan.items.iter().flat_map(RestoreItem::sources).collect();
     let (scope, cause) = (plan.scope, plan.cause);
     let superseded = plan.items.iter().flat_map(|item| {
@@ -463,7 +467,12 @@ pub(super) fn rename_over_steps(
 
 /// The step of `item` with the given `path`, `action` and `mutation`, checked by the expectation
 /// of the item and without a tree or recorded metadata.
-pub(super) fn plain_step(item: &RestoreItem, path: TargetPath, action: TargetAction, mutation: Mutation) -> Step {
+pub(super) fn plain_step(
+    item: &RestoreItem,
+    path: TargetPath,
+    action: TargetAction,
+    mutation: Mutation,
+) -> Step {
     Step {
         spec: TargetSpec {
             path,
@@ -514,7 +523,9 @@ pub(super) fn restore_step(
     match target.mode {
         PreserveMode::Append => Ok(append_step(item, record)),
         PreserveMode::Meta => meta_restore_step(ctx, (entry, record), item),
-        PreserveMode::Value | PreserveMode::Ref => provider_restore_step(ctx, (entry, record), item),
+        PreserveMode::Value | PreserveMode::Ref => {
+            provider_restore_step(ctx, (entry, record), item)
+        }
         PreserveMode::Moved
         | PreserveMode::Exchange
         | PreserveMode::ReplaceBackup
@@ -724,7 +735,11 @@ pub(super) fn content_step(ctx: &LogCtx, content: Content, before: &BeforeRecord
 }
 
 /// File of the preserved data of a record.
-pub(super) fn preserved_path(entry: &EntryLayout, record: &TargetRecord, op: OpId) -> Result<AbsPath> {
+pub(super) fn preserved_path(
+    entry: &EntryLayout,
+    record: &TargetRecord,
+    op: OpId,
+) -> Result<AbsPath> {
     let name = record
         .before
         .blob

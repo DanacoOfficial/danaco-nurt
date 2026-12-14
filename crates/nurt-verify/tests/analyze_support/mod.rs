@@ -253,9 +253,7 @@ impl Workspace {
         let log = Arc::new(RecordingLog::new(Arc::new(VirtualFs::new(clock))));
         let store: Arc<dyn LogStore> = log.clone();
         (
-            self.builder(self.bin.path().as_os_str())
-                .log(store)
-                .build(),
+            self.builder(self.bin.path().as_os_str()).log(store).build(),
             log,
         )
     }

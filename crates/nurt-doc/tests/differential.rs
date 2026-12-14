@@ -590,7 +590,11 @@ fn check_format(format: &Format) -> bool {
 }
 
 /// Uses of each known difference, counts per class and the unclassified differences per file.
-type Classification = (Vec<usize>, BTreeMap<String, usize>, BTreeMap<String, Vec<String>>);
+type Classification = (
+    Vec<usize>,
+    BTreeMap<String, usize>,
+    BTreeMap<String, Vec<String>>,
+);
 
 /// Assigns every difference between Nurt and the recorded yq output to a known difference.
 fn classify(format: &Format, known: &[Known], records: &[Record]) -> Classification {

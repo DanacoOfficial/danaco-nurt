@@ -25,8 +25,8 @@ use nurt_contracts::fs::{
     FsWrite, Provider, ProviderWrite, ReadHandle, ScopePurpose, TxScope, WriteHandle,
 };
 use nurt_contracts::log::{
-    Admission, AdmissionDecision, EntryState, Expect, LogStore, MutationTx, OpId, OpKind,
-    OpState, PreserveMode, TargetAction, TargetPath, TargetSpec,
+    Admission, AdmissionDecision, EntryState, Expect, LogStore, MutationTx, OpId, OpKind, OpState,
+    PreserveMode, TargetAction, TargetPath, TargetSpec,
 };
 use nurt_contracts::report::Irreversible;
 use serde_json::json;

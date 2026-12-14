@@ -20,17 +20,16 @@
 use std::path::{Path, PathBuf};
 
 use nurt_contracts::fs::AbsPath;
+use nurt_contracts::keypath::KeyPath;
 use nurt_contracts::log::{
     Expect, Mutation, OpKind, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
-use nurt_contracts::keypath::KeyPath;
 use nurt_contracts::value::Value;
 use nurt_doc::formats::json::{Dialect, JsonFormat};
 use nurt_doc::model::{DocTree, NodeId, SetOptions, Span};
 use nurt_doc::registry::{DocFormat, DocOptions, open_with};
 use nurt_doc::testing::{
-    FileFilter, Guard, HarnessOperation, HarnessOptions, MemoryLog, Summary, Violation,
-    run_corpus,
+    FileFilter, Guard, HarnessOperation, HarnessOptions, MemoryLog, Summary, Violation, run_corpus,
 };
 
 /// Smallest number of authored JSON files expected in the corpus.

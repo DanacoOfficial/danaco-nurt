@@ -111,8 +111,7 @@ fn damaged_sequence_is_rebuilt_without_reusing_numbers() {
         counts_as_step: true,
         parts: Vec::new(),
     };
-    manifest::append_index_row(ctx.fs.as_ref(), &scope, &ctx.state.index().unwrap(), &row)
-        .unwrap();
+    manifest::append_index_row(ctx.fs.as_ref(), &scope, &ctx.state.index().unwrap(), &row).unwrap();
     fixture.write(&ctx.state.seq().unwrap(), b"garbage");
     assert_eq!(allocate(&ctx), Ok(OpId(42)));
     assert_eq!(allocate(&ctx), Ok(OpId(43)));

@@ -25,9 +25,8 @@ use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{AbsPath, Fs as _, FsWrite as _, RenameMode, ScopePurpose, VolumeInfo};
 use nurt_contracts::log::{
     BeginRequest, EntryState, ExpiredEntry, ExpiryReason, FileOp, HistoryQuery, InactiveReason,
-    LogStore, LimitsRequest, LimitsScope, OnConflict, OpHandle, OpId, OpKind, OpState,
-    PinRequest, PurgeRequest, PurgeSelector, RedoRequest, SessionId, UndoRequest, UndoSelector,
-    apply_ops,
+    LimitsRequest, LimitsScope, LogStore, OnConflict, OpHandle, OpId, OpKind, OpState, PinRequest,
+    PurgeRequest, PurgeSelector, RedoRequest, SessionId, UndoRequest, UndoSelector, apply_ops,
 };
 use nurt_fs::clock::VirtualClock;
 use nurt_fs::failpoint::{FailAction, FailPlan, FailPoint, FailRule, SeededFailpoints};
@@ -37,7 +36,7 @@ use serde_json::{Value, json};
 use super::test_support::TestAdmission;
 use super::{EntryCatalog, Log, LogBuilder, TrashLocation, VolumeTrashes, scope};
 use crate::ConfiguredLimits;
-use crate::layout::{self, TrashLayout, StateLayout};
+use crate::layout::{self, StateLayout, TrashLayout};
 use crate::manifest::{self, IndexRow, StateRecord};
 
 const HOME: &str = "/home";
@@ -421,12 +420,7 @@ fn rolling_back_an_incremental_transaction_restores_every_target() {
     assert!(report.failed.is_empty());
     assert_eq!(env.read(&first), b"one");
     assert_eq!(env.read(&second), b"two");
-    assert!(
-        log
-            .history(&HistoryQuery::default())
-            .unwrap()
-            .is_empty()
-    );
+    assert!(log.history(&HistoryQuery::default()).unwrap().is_empty());
 }
 
 #[test]
@@ -854,9 +848,7 @@ fn catalog_releases_items_under_the_entry_lock() {
     let error = log.lock_entry(&home, OpId(1)).err().unwrap();
     assert_eq!(error.code, ErrorCode::InUse);
     let item = log.held_items(&home, OpId(1)).unwrap().remove(0);
-    log
-        .mark_released(&home, OpId(1), &[item.index])
-        .unwrap();
+    log.mark_released(&home, OpId(1), &[item.index]).unwrap();
     let marker = trash_layout().pending(OpId(1)).unwrap();
     assert!(env.exists(&marker));
     assert_eq!(env.state(1), EntryState::Partial);
@@ -1319,8 +1311,7 @@ fn history_and_undo_by_number_see_the_entries_of_the_account_only() {
     let foreign = write(&theirs, &other_file, b"changed").op.unwrap();
 
     let listed = |log: &Log| {
-        log
-            .history(&HistoryQuery::default())
+        log.history(&HistoryQuery::default())
             .unwrap()
             .iter()
             .map(|record| record.id)

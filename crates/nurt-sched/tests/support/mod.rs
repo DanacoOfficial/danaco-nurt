@@ -31,11 +31,11 @@ use nurt_contracts::bound::{BoundArg, BoundExpr, BoundHead, BoundPipeline, Bound
 use nurt_contracts::env::{BootId, Clock, ClockStamp, Host, HostInfo, Os, PathStyle, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::WriteHandle;
+use nurt_contracts::kinds::EffectKind;
 use nurt_contracts::log::{
     Applied, BeforeState, ExemptWrite, ExternalChange, Mutation, MutationTx, OpHandle, OpId,
     PreserveMode, Preserved, RollbackReason, RollbackReport, TargetIndex, TargetPath, TargetSpec,
 };
-use nurt_contracts::kinds::EffectKind;
 use nurt_contracts::report::IrreversibleEntry;
 use nurt_contracts::stage::{
     ArgValue, BoundArgs, CancelReason, CancelToken, EffectStage, ExecCtx, Extensions,

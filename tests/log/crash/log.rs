@@ -644,8 +644,7 @@ impl Scenario for LogCase {
     fn recover(&self, fs: &CrashFs, failpoints: &Arc<SeededFailpoints>) -> FsResult<()> {
         let registry: Arc<dyn Failpoints> = Arc::clone(failpoints) as Arc<dyn Failpoints>;
         let log = log(Arc::new(fs.clone()), fs, Some(registry), self.0.strategy());
-        log
-            .recover()
+        log.recover()
             .map(|_| ())
             .map_err(|error| FsError::new(FsErrorKind::Io, &format!("recover: {error}"), None))
     }

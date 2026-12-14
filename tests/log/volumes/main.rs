@@ -47,8 +47,8 @@ use std::fs;
 use nurt_contracts::config::{SizeOrPercent, SizeSetting};
 use nurt_contracts::fs::AbsPath;
 use nurt_contracts::log::{
-    Expect, InactiveReason, LogNotable, Mutation, MutationTx, OpHandle, PreserveMode,
-    RescueSite, TargetAction, TargetIndex, TargetPath, TargetSpec,
+    Expect, InactiveReason, LogNotable, Mutation, MutationTx, OpHandle, PreserveMode, RescueSite,
+    TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::report::Irreversible;
 

@@ -72,10 +72,7 @@ const PATH_KEYS: &[&str] = &[
 ];
 
 /// Keys whose value is a list of paths that must be absolute.
-const PATH_LIST_KEYS: &[&str] = &[
-    "scope.project_roots",
-    "scope.trusted_projects",
-];
+const PATH_LIST_KEYS: &[&str] = &["scope.project_roots", "scope.trusted_projects"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum FileSet {
@@ -272,8 +269,7 @@ impl LogLimits {
         let from_project = |key: &str| resolved.source(key) == ConfigLevel::Project;
         let mut raised = Vec::new();
         let ops_floor = stronger(
-            log
-                .floor
+            log.floor
                 .max_ops
                 .map(|floor| (floor, FloorSource::Configured)),
             from_project("nurt-log.max_ops")

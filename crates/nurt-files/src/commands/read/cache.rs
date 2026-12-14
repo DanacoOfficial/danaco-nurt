@@ -372,7 +372,12 @@ mod tests {
         cache.deliver("a", &file, &hash(1), Duration::ZERO);
         assert!(cache.latest("a", &file, MINUTE).is_none());
         let small = MemoryReadCache::new(8, DEFAULT_TTL);
-        small.put(&file, &hash(1), "far too long for the budget", Duration::ZERO);
+        small.put(
+            &file,
+            &hash(1),
+            "far too long for the budget",
+            Duration::ZERO,
+        );
         small.deliver("a", &file, &hash(1), Duration::ZERO);
         assert!(small.latest("a", &file, Duration::ZERO).is_none());
     }

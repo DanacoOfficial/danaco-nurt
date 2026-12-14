@@ -675,11 +675,7 @@ fn accepts(action: &TargetAction, mutation: &Mutation, provider: bool) -> bool {
 /// # Errors
 ///
 /// Returns the error of reading the metadata, other than a missing path.
-fn after_record(
-    ctx: &LogCtx,
-    path: &AbsPath,
-    hash: Option<ContentHash>,
-) -> FsResult<AfterRecord> {
+fn after_record(ctx: &LogCtx, path: &AbsPath, hash: Option<ContentHash>) -> FsResult<AfterRecord> {
     match ctx.fs.metadata(path, Follow::NoFollow) {
         Ok(meta) => Ok(AfterRecord {
             exists: true,
@@ -1051,9 +1047,7 @@ impl<'a> Tx<'a> {
     fn renumbered(&mut self, volume: &VolumeInfo) -> std::result::Result<OpId, Located> {
         match self.renumber() {
             Ok(Some(renumbered)) => Ok(renumbered),
-            Ok(None) | Err(Fault::Fs(_)) => {
-                Err(self.mark_failed(volume, Irreversible::TrashError))
-            }
+            Ok(None) | Err(Fault::Fs(_)) => Err(self.mark_failed(volume, Irreversible::TrashError)),
             Err(Fault::Halt) => Err(Located::Halt),
         }
     }

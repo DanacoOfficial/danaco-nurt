@@ -24,7 +24,10 @@ impl<'a> Session<'a> {
     ///   data`.
     /// * `coproc cmd args` starts the program as `run [...] coproc: "COPROC"`;
     ///   `echo TEXT >&"${COPROC[1]}"` sends a line to it.
-    pub(super) fn stream_statement(&self, simple: &Simple) -> Result<Option<Option<Variants>>, Error> {
+    pub(super) fn stream_statement(
+        &self,
+        simple: &Simple,
+    ) -> Result<Option<Option<Variants>>, Error> {
         let first = self.word(simple, 0);
         if first.as_deref() == Some("coproc") {
             return self
@@ -360,7 +363,13 @@ impl<'a> Session<'a> {
     }
 
     /// `run [...] coproc: "NAME" ...` with the working directory of the run.
-    pub(super) fn coproc_call(&self, simple: &Simple, name: &str, command: Expr, extra: Vec<Arg>) -> Variants {
+    pub(super) fn coproc_call(
+        &self,
+        simple: &Simple,
+        name: &str,
+        command: Expr,
+        extra: Vec<Arg>,
+    ) -> Variants {
         let mut args = vec![positional(command)];
         if let Some(directory) = self.cwd.borrow().clone() {
             args.push(named("cwd", plain_text(&directory)));

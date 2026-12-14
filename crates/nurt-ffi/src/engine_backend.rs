@@ -37,14 +37,14 @@ use nurt_contracts::fs::AbsPath;
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_contracts::log::HistoryQuery;
 use nurt_contracts::spec::CORE_GROUP;
+#[cfg(feature = "language")]
+use nurt_core::LanguageFrontend;
 use nurt_core::config::ConfigSources;
 use nurt_core::session::SessionId;
 use nurt_core::{
     CatalogQuery, Engine, EngineConfig, EngineError, EventListener, ExecHandle, Frontend,
     UnavailableFrontend,
 };
-#[cfg(feature = "language")]
-use nurt_core::LanguageFrontend;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 

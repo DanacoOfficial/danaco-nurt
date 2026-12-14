@@ -71,7 +71,10 @@ fn a_script_runs_in_a_pool_on_recorded_answers() {
                 "<rsp:Shell><rsp:ShellId>SH</rsp:ShellId></rsp:Shell>".to_owned(),
                 stream(pool, &[(RUNSPACEPOOL_STATE, opened)]),
                 "<rsp:CommandResponse/>".to_owned(),
-                stream(pool, &[(PIPELINE_OUTPUT, "<S>hello</S>"), (PIPELINE_STATE, ended)]),
+                stream(
+                    pool,
+                    &[(PIPELINE_OUTPUT, "<S>hello</S>"), (PIPELINE_STATE, ended)],
+                ),
                 String::new(),
             ]
             .into(),

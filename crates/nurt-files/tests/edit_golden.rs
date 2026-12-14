@@ -24,8 +24,8 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::log::{LogStore, RollbackReason, TargetIndex, TargetPath};
 use nurt_contracts::keypath::KeyPath;
+use nurt_contracts::log::{LogStore, RollbackReason, TargetIndex, TargetPath};
 use nurt_contracts::record::Change;
 use nurt_contracts::report::Notable;
 use nurt_contracts::services::{

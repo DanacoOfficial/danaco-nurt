@@ -28,8 +28,8 @@ use std::time::Duration;
 use nurt_contracts::bound::{BoundArg, BoundExpr, BoundHead, BoundPipeline, BoundStage, Phase};
 use nurt_contracts::config::Config;
 use nurt_contracts::error::{ErrorCode, Result};
-use nurt_contracts::log::LogStore;
 use nurt_contracts::kinds::EffectKind;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::report::Irreversible;
 use nurt_contracts::spec::StageSpec;
 use nurt_contracts::stage::{

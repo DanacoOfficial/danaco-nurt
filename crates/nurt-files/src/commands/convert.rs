@@ -97,8 +97,7 @@ impl EffectStage for Convert {
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
         let settings = Settings::from_args(args)?;
-        let max_hunks =
-            usize::try_from(ctx.config().report.diff_max_hunks).unwrap_or(usize::MAX);
+        let max_hunks = usize::try_from(ctx.config().report.diff_max_hunks).unwrap_or(usize::MAX);
         let sources = sources(args, input, ctx)?;
         let mut plan = EffectPlan::new();
         if sources.is_empty() {
