@@ -163,6 +163,30 @@ fn path_and_glob_narrow_the_files_and_a_mark_names_the_start() {
     );
 }
 
+/// `since` takes a time as well: the operations committed after it.
+#[test]
+fn a_time_names_the_start_as_well() {
+    let env = Env::new();
+    let a = env.seed("a.txt", b"x\n");
+    env.write(&a, b"y\n");
+    let ctx = env.ctx(NAME);
+    let at = |nanos: i64| {
+        call(
+            NAME,
+            &[(
+                "since",
+                Value::Instant(nurt_contracts::value::Instant::from_unix_nanos(nanos)),
+            )],
+        )
+    };
+    // A time before every operation keeps all of them, a time after every
+    // operation keeps none.
+    let early = changes_of(&read(&Changes, &at(0), &ctx).unwrap());
+    assert_eq!(early.len(), 1);
+    let late = read(&Changes, &at(i64::MAX), &ctx).unwrap();
+    assert!(late.is_empty(), "{late:?}");
+}
+
 #[test]
 fn created_deleted_and_moved_files_are_listed_with_their_counts() {
     let env = Env::new();
