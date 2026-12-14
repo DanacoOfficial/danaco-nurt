@@ -43,6 +43,17 @@ fn the_remainder_is_a_call_of_mod() {
 }
 
 #[test]
+fn a_name_written_with_hyphens_is_printed_as_written() {
+    let joined = printed("find \"/srv\" |> select headers.content-type x-a-b");
+    assert!(
+        joined.ends_with("select headers.content-type x-a-b"),
+        "{joined}"
+    );
+    let spaced = printed("let r = evaluate 7 - 2");
+    assert_eq!(spaced, "let r = evaluate 7 - 2");
+}
+
+#[test]
 fn the_power_is_a_call_of_pow() {
     assert_eq!(printed("let p = 2 ** 8"), "let p = evaluate pow(2, 8)");
 }
