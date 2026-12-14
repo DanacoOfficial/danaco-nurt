@@ -39,7 +39,34 @@ fn depth_of(row: &Record) -> Option<usize> {
 
 /// Whether every row has a depth, so that the rows form a tree.
 pub(crate) fn is_tree(rows: &[Record]) -> bool {
-    !rows.is_empty() && rows.iter().all(|row| depth_of(row).is_some())
+    !rows.is_empty() && rows.iter().all(|row| depth_of(row).is_some()) && keeps_order(rows)
+}
+
+/// Whether the tree lists the rows that are not directories in the order of
+/// the rows. Rows sorted by another field across several directories
+/// (`find |> sort size`) would be grouped by directory and lose their order,
+/// so they are listed as a table; a directory may move in front of its
+/// content.
+fn keeps_order(rows: &[Record]) -> bool {
+    let Some(slots) = layout(rows) else {
+        return true;
+    };
+    let listed: Vec<usize> = slots
+        .iter()
+        .filter_map(|slot| match slot {
+            Slot::Row(index)
+                if rows
+                    .get(*index)
+                    .is_some_and(|row| field_str(row, TYPE_FIELD) != Some(DIRECTORY)) =>
+            {
+                Some(*index)
+            }
+            _ => None,
+        })
+        .collect();
+    listed
+        .windows(2)
+        .all(|pair| matches!(pair, [earlier, later] if earlier < later))
 }
 
 /// Returns the label of the row of the tree.
@@ -163,19 +190,37 @@ fn components_of(row: &Record) -> Option<Vec<&str>> {
     (names.len() == depth).then_some(names)
 }
 
+/// A place of the tree: a listed row by its index, or a directory that rows
+/// pass through without listing it, by its path and depth.
+enum Slot {
+    Row(usize),
+    Directory(String, usize),
+}
+
 /// Rows in the order of a tree, with the directories that they pass through
 /// without listing them. A directory comes before its content and is drawn
-/// once, wherever the rows list it, so that rows in the order of `sort` (a
-/// flat listing of several levels) draw as a tree too. Rows without a path
-/// are completed as [`with_ancestors`] does.
+/// once, wherever the rows list it. Rows without a path are completed as
+/// [`with_ancestors`] does.
 fn arranged(rows: &[Record]) -> Vec<Record> {
-    let Some(names) = rows
-        .iter()
-        .map(components_of)
-        .collect::<Option<Vec<Vec<&str>>>>()
-    else {
+    let Some(slots) = layout(rows) else {
         return with_ancestors(rows);
     };
+    slots
+        .into_iter()
+        .filter_map(|slot| match slot {
+            Slot::Row(index) => rows.get(index).cloned(),
+            Slot::Directory(path, depth) => Some(directory_row(&path, depth)),
+        })
+        .collect()
+}
+
+/// The places of the rows in the order of a tree; `None` when a row has no
+/// path that names its components below the root.
+fn layout(rows: &[Record]) -> Option<Vec<Slot>> {
+    let names = rows
+        .iter()
+        .map(components_of)
+        .collect::<Option<Vec<Vec<&str>>>>()?;
     let mut places = vec![Place::new(String::new(), 0)];
     let mut known: HashMap<(usize, &str), usize> = HashMap::new();
     for (index, (row, parts)) in rows.iter().zip(&names).enumerate() {
@@ -200,24 +245,19 @@ fn arranged(rows: &[Record]) -> Vec<Record> {
             place.rows.push(index);
         }
     }
-    let mut arranged = Vec::with_capacity(places.len() + rows.len());
+    let mut slots = Vec::with_capacity(places.len() + rows.len());
     let mut open = vec![0];
     while let Some(at) = open.pop() {
         let Some(place) = places.get(at) else {
             continue;
         };
         if place.rows.is_empty() && at != 0 {
-            arranged.push(directory_row(&place.path, place.depth));
+            slots.push(Slot::Directory(place.path.clone(), place.depth));
         }
-        arranged.extend(
-            place
-                .rows
-                .iter()
-                .filter_map(|index| rows.get(*index).cloned()),
-        );
+        slots.extend(place.rows.iter().map(|index| Slot::Row(*index)));
         open.extend(place.children.iter().rev());
     }
-    arranged
+    Some(slots)
 }
 
 /// Number of rows that [`draw`] adds to `rows`: the directories that the
