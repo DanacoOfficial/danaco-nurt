@@ -1785,6 +1785,27 @@ mod copy_children_tests {
         assert!(pending.is_empty(), "{pending:#?}\n{log:#?}");
         assert_eq!(std::fs::read(to.as_path().join("sub/y")).unwrap(), b"y");
     }
+
+    /// Checks that two names of one file among the entries of a restored directory stay hard links of one file.
+    #[cfg(unix)]
+    #[test]
+    fn hard_links_among_the_entries_of_a_restored_directory_stay_one_file() {
+        use std::os::unix::fs::MetadataExt;
+
+        let fixture = Fixture::new();
+        let ctx = fixture.ctx();
+        let from = fixture.fs.path("vol-a/preserved");
+        let to = fixture.fs.path("vol-a/restored");
+        std::fs::create_dir_all(from.as_path()).unwrap();
+        std::fs::write(from.as_path().join("file"), b"payload").unwrap();
+        std::fs::hard_link(from.as_path().join("file"), from.as_path().join("hard")).unwrap();
+        std::fs::create_dir_all(to.as_path()).unwrap();
+        copy_children(&ctx, OpId(1), &from, &to).unwrap();
+        let file = std::fs::metadata(to.as_path().join("file")).unwrap();
+        let hard = std::fs::metadata(to.as_path().join("hard")).unwrap();
+        assert_eq!(file.ino(), hard.ino());
+        assert_eq!(file.nlink(), 2);
+    }
 }
 
 #[cfg(test)]

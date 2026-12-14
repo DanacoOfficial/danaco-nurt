@@ -235,12 +235,25 @@ pub(crate) fn copy_entry(
     source: &AbsPath,
     dest: &AbsPath,
 ) -> FsResult<u64> {
-    refuse_special_entries(fs, source)?;
+    copy_entries(fs, scope, vec![(source.clone(), dest.clone())])
+}
+
+/// Copies several entries, each pair from its source to its new path, as
+/// [`copy_entry`] copies one. Names of one file among all the entries stay
+/// hard links of one file. Returns the copied bytes.
+pub(crate) fn copy_entries(
+    fs: &dyn FsWrite,
+    scope: &TxScope,
+    pairs: Vec<(AbsPath, AbsPath)>,
+) -> FsResult<u64> {
+    for (source, _) in &pairs {
+        refuse_special_entries(fs, source)?;
+    }
     let mut copied = 0;
     let mut sealed: Vec<(AbsPath, u32)> = Vec::new();
     // The first copy of each file with more than one name, by its identity.
     let mut linked: HashMap<FileId, AbsPath> = HashMap::new();
-    let mut pending = vec![(source.clone(), dest.clone())];
+    let mut pending = pairs;
     while let Some((from, to)) = pending.pop() {
         let meta = fs.extended_metadata(&from, Follow::NoFollow)?;
         match meta.basic.kind {
