@@ -46,7 +46,7 @@ python3 -I bench/activity/agent_runs.py collect --out runs
 `activity_gaps.py` reads the same transcripts and lists the gaps: the activities that agents do with `bash -c`, the tools Bash and PowerShell and the programs that `run [...]` starts, each with the calls, the characters of the results and the command of Nurt that takes it over. It counts the programs of a shell command and those that `run` starts without a shell (the table gives both), the shapes of the pipelines (only names of known programs, every other name is `other`), the activities that the decision of the topic 18 names (an edit in place and a rename over a list of files with `sed` or `perl`, a build or a test whose output is cut by a pipe, a comparison of the literals of a text before and after a change, `awk`, `sleep`, `jq`), what the scripts of python do (by the words that they hold) and the subcommands of git. It writes no command, path, address or result.
 
 ```sh
-python3 -I bench/activity/activity_gaps.py --root '/danaco-nexus/danaco-cache/accounts/*/code-cli/*/projects'
+python3 -I bench/activity/activity_gaps.py --root '<directory of the transcripts>'
 python3 -I bench/activity/activity_gaps.py --document --date YYYY-MM-DD --root '...' > bench/activity/results/gaps-of-nurt.md
 ```
 

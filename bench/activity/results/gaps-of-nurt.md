@@ -173,7 +173,7 @@ Transcripts: 1672; calls of tools: 88725; calls with an external program (a shel
 ## Regeneration
 
 ```sh
-python3 -I bench/activity/activity_gaps.py --document --date YYYY-MM-DD --root '/danaco-nexus/danaco-cache/accounts/*/code-cli/*/projects' > bench/activity/results/gaps-of-nurt.md
+python3 -I bench/activity/activity_gaps.py --document --date YYYY-MM-DD --root '<directory of the transcripts>' > bench/activity/results/gaps-of-nurt.md
 ```
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
