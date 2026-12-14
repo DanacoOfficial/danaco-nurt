@@ -79,7 +79,7 @@ changes of each release are listed in the [changelog](CHANGELOG.md).
 - The engine is the Rust crate `nurt-core`, which the command line program and
   the Model Context Protocol server link directly. The C interface (`libnurt`,
   `nurt.h`) exposes the same engine to the bindings of other languages and is
-  not used by the command line program or by the server. Up to 0.1.10 the
+  not used by the command line program or by the server. Up to 0.1.9 the
   engine of `libnurt` had no language front end in a production build, so every
   request that needs a program failed there with `E_UNSUPPORTED`; from 0.1.10
   `libnurt` carries the language front end of the executable. The process
