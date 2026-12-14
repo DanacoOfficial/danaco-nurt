@@ -21,11 +21,11 @@ use crate::catalog::{self, Command};
 use crate::table::{self, Coverage, CoverageTable, FORMAT};
 
 /// Commands of the catalog.
-const COMMANDS: usize = 230;
+const COMMANDS: usize = 231;
 /// Commands with at least one row that changes data.
 const CHANGING_COMMANDS: usize = 139;
 /// Commands whose rows only read.
-const READ_ONLY_COMMANDS: usize = 90;
+const READ_ONLY_COMMANDS: usize = 92;
 /// Rows of the table. A source row that lists several catalog actions is
 /// split into one row per action (`http.request` with the methods `post`,
 /// `put`, `patch`, `delete` and `options`).
