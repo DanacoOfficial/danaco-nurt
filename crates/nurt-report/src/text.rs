@@ -598,6 +598,7 @@ fn default_columns(kind: RecordKind) -> Option<&'static [&'static str]> {
         RecordKind::Cell => Some(&["path", "index", "cell_type", "source", "outputs_summary"]),
         RecordKind::Finding => Some(&["path", "line", "severity", "rule", "message"]),
         RecordKind::Job => Some(&["id", "state", "exit_code", "elapsed", "label"]),
+        RecordKind::Exec => Some(&["command", "exit_code", "elapsed", "stdout"]),
         RecordKind::Process => Some(&["pid", "name", "user", "cpu", "memory"]),
         RecordKind::Disk => Some(&["mount", "total", "free", "type"]),
         RecordKind::TestRun => Some(&[
