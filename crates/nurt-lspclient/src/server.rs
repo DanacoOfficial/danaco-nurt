@@ -179,6 +179,8 @@ struct Shared {
     pending: Mutex<HashMap<i64, Pending>>,
     next_id: AtomicI64,
     capabilities: Mutex<Value>,
+    /// Name from `serverInfo` of the `initialize` response.
+    server_name: Mutex<Option<String>>,
     registrations: Mutex<HashSet<String>>,
     progress: ProgressTracker,
     diagnostics: DiagnosticStore,
@@ -259,6 +261,7 @@ impl LanguageServer {
             pending: Mutex::new(HashMap::new()),
             next_id: AtomicI64::new(1),
             capabilities: Mutex::new(Value::Null),
+            server_name: Mutex::new(None),
             registrations: Mutex::new(HashSet::new()),
             progress: ProgressTracker::new(),
             diagnostics: DiagnosticStore::new(),
@@ -315,6 +318,10 @@ impl LanguageServer {
         let result = self.request("initialize", params, timeout, cancel)?;
         *lock(&self.shared.capabilities) =
             result.get("capabilities").cloned().unwrap_or(Value::Null);
+        *lock(&self.shared.server_name) = result
+            .pointer("/serverInfo/name")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
         self.notify("initialized", json!({}));
         Ok(())
     }
@@ -335,6 +342,13 @@ impl LanguageServer {
     #[must_use]
     pub fn pid(&self) -> u32 {
         self.pid
+    }
+
+    /// Name that the server gives in `serverInfo` of its `initialize`
+    /// response; none when it gives none.
+    #[must_use]
+    pub fn server_name(&self) -> Option<String> {
+        lock(&self.shared.server_name).clone()
     }
 
     /// Capabilities from the `initialize` response.

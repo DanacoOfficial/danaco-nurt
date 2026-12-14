@@ -61,6 +61,7 @@ fn running_server_is_reported_with_its_process_and_root() {
             allowed: true,
             running: true,
             pid: Some(4242),
+            server_name: Some("Pyright".to_owned()),
             root: Some(PathBuf::from("/work/app")),
             loading: false,
         }],
@@ -77,6 +78,7 @@ fn running_server_is_reported_with_its_process_and_root() {
     assert!(python.server_found);
     assert_eq!(python.server_running, Some(true));
     assert_eq!(python.server_pid, Some(4242));
+    assert_eq!(python.server_name.as_deref(), Some("Pyright"));
     assert_eq!(
         python.server_root.as_ref().map(|root| root.as_str()),
         Some("/work/app")
@@ -93,6 +95,7 @@ fn server_not_allowed_is_not_reported_as_found() {
             allowed: false,
             running: false,
             pid: None,
+            server_name: None,
             root: None,
             loading: false,
         }],
