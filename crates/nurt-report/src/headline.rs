@@ -186,6 +186,12 @@ fn test_failed(record: &Record) -> bool {
     )
 }
 
+/// Whether the report only reads a stored test run (`test.show`): the run
+/// failed when it ran, and reading its results does not fail.
+fn reads_a_stored_run(report: &Report) -> bool {
+    report.kind == "test.show"
+}
+
 /// Reports whether the analysis record did not pass.
 fn analysis_failed(record: &Record) -> bool {
     matches!(record.get("passed"), Some(Value::Bool(false)))
@@ -241,7 +247,7 @@ pub(crate) fn verdict_of(report: &Report) -> Verdict {
     }
     let failed = run_record(report).is_some_and(exec_failed)
         || finding_counts(report).is_some_and(|counts| counts[0] > 0)
-        || test_record(report).is_some_and(test_failed)
+        || (test_record(report).is_some_and(test_failed) && !reads_a_stored_run(report))
         || record_of(report, RecordKind::Analysis).is_some_and(analysis_failed)
         || crate::check::run_of(report)
             .is_some_and(|run| matches!(run.get("passed"), Some(Value::Bool(false))));

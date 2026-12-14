@@ -190,6 +190,21 @@ fn a_failed_test_names_the_place_and_the_assertion() {
 }
 
 #[test]
+fn reading_a_failed_run_with_test_show_is_not_an_error() {
+    let mut report = test_report(
+        "failed",
+        1,
+        0,
+        vec![result("failed", "tests::bad_one", "assertion failed")],
+    );
+    report.kind = "test.show".to_owned();
+    let shown = text(&report, Verbosity::Normal);
+    assert!(shown.starts_with("OK test.show"), "{shown}");
+    let ran = test_report("failed", 1, 0, Vec::new());
+    assert!(text(&ran, Verbosity::Normal).starts_with("ERROR test.run"));
+}
+
+#[test]
 fn a_build_that_failed_names_the_place_the_code_and_the_text_of_the_error() {
     let message = "   Compiling proj2 v0.1.0 (/x/proj2)\nerror[E0308]: mismatched types\n --> src/lib.rs:1:38\n  |\nerror: could not compile `proj2`";
     let report = test_report("error", 0, 1, vec![result("error", "(run)", message)]);
