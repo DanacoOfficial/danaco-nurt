@@ -133,8 +133,9 @@ release_current_version() {
 # the pull request into main, so a missing release-check.yml is no problem. Arguments:
 # repository, workflow file.
 release_workflow_state() {
-  local state
-  if state="$(gh api "repos/$1/actions/workflows/$2" --jq .state 2>/dev/null)" && [ -n "$state" ]; then
+  local repository="$1" workflow="$2" state
+  state="$(gh api "repos/$repository/actions/workflows/$workflow" --jq .state 2>/dev/null)" || state=""
+  if [ -n "$state" ]; then
     printf '%s\n' "$state"
   else
     printf 'missing\n'

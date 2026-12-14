@@ -20,7 +20,8 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
-## [0.1.10] - 2026-12-10
+The version 0.1.10 was merged into `main` without a release; its changes below
+are released with the next version.
 
 ### Added
 
