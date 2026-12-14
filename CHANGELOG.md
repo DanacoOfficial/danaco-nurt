@@ -124,6 +124,9 @@ are released with the next version.
 - On macOS `remove`, `move` and undo of a named pipe (fifo) no longer wait
   forever for a writer: reading a file opens it without blocking and refuses
   special files, as on Linux.
+- On macOS undo of a copied tree that holds a loop of symbolic links no longer
+  fails with `E_IO`: the volume and the path key of such a link are those of
+  its directory.
 - On Windows the times set on a symbolic link apply to the link itself, not to
   the file it names; undo and redo of a tree with a link no longer change the
   time of that file.
