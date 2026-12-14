@@ -312,12 +312,15 @@ impl WindowsFs {
     /// Applies the basic metadata change to the path.
     fn set_basic(&self, path: &AbsPath, change: &MetaChange) -> FsResult<()> {
         let op = "set_meta";
+        // The entry itself is changed, not the target of a link, as on Linux:
+        // setting the time of a recreated symbolic link must not change the
+        // time of the file it names.
         let file = self.open(
             path,
             op,
             FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES,
             OPEN_EXISTING,
-            FILE_FLAG_BACKUP_SEMANTICS,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
         )?;
         let current = basic_info(&file).map_err(|code| Self::error(code, op, path, &[]))?;
         let mut attributes = current.FileAttributes;
