@@ -859,8 +859,9 @@ pub(crate) mod shared {
             )
         })?;
         let language_of = |path: &Path| match language {
-            Some(wanted) => (code.language_of(Some(path), &[]).as_ref() == Some(wanted))
-                .then(|| wanted.clone()),
+            Some(wanted) => {
+                (code.language_of(Some(path), &[]).as_ref() == Some(wanted)).then(|| wanted.clone())
+            }
             None => code.language_of(Some(path), &[]),
         };
         let accept = |path: &Path| language_of(path).is_some();

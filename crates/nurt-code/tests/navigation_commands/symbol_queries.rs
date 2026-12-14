@@ -116,7 +116,10 @@ pub(super) fn references_from_a_directory_detect_the_language_of_each_file() {
         ],
     );
     let detected = references(run(&CodeReferences::new(None), &detected_args, &ctx).unwrap());
-    assert_eq!(role_list(&project, &detected), role_list(&project, &by_file));
+    assert_eq!(
+        role_list(&project, &detected),
+        role_list(&project, &by_file)
+    );
     std::fs::create_dir_all(project.path("notes")).unwrap();
     std::fs::write(project.path("notes/scale.unknown-extension"), "scale").unwrap();
     let unknown_args = args(
