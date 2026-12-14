@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Security Policy. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.11, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-14 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Security Policy
@@ -76,14 +76,16 @@ otherwise.
 
 Every release has the file `checksums.txt` with the SHA-256 digests of its
 archives and the detached OpenPGP signature `checksums.txt.asc` of that file.
-The signature is made with the key
+The releases from 0.1.8 are signed with the key
 
 ```text
 Danaco Nurt (Danaco Holding Group Sp. z o.o.) <support@danaco-group.pl>
-5BEC C5F4 067A 8392 8961  8DB7 65E3 E606 1204 E0FC
+F6F1 FF0D A87F DE26 E453  7B50 C54E D0C4 ED9C 0643
 ```
 
-The public key is the file `packaging/release/danaco-nurt.asc`. The release is
+and the releases 0.1.0 to 0.1.7 with the key
+`5BEC C5F4 067A 8392 8961  8DB7 65E3 E606 1204 E0FC` of the same name. The file
+`packaging/release/danaco-nurt.asc` holds both public keys. The release is
 verified with:
 
 ```sh
@@ -92,8 +94,7 @@ gpg --verify checksums.txt.asc checksums.txt
 sha256sum --check checksums.txt
 ```
 
-The tag of every release is signed with the same key and is verified with
-`git tag -v`.
+The tag of every release is signed and is verified with `git tag -v`.
 
 ### Verifying the Windows files
 
