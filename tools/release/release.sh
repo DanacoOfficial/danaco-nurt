@@ -127,6 +127,20 @@ release_current_version() {
   cycle_workspace_version
 }
 
+# Prints the state of a workflow on GitHub: active, disabled_manually and the other states
+# of GitHub, or missing when GitHub does not know the file. GitHub knows a workflow once it
+# is on the default branch; the release check of the first release that adds it starts from
+# the pull request into main, so a missing release-check.yml is no problem. Arguments:
+# repository, workflow file.
+release_workflow_state() {
+  local state
+  if state="$(gh api "repos/$1/actions/workflows/$2" --jq .state 2>/dev/null)" && [ -n "$state" ]; then
+    printf '%s\n' "$state"
+  else
+    printf 'missing\n'
+  fi
+}
+
 # Step 1: the checks before anything changes, every problem in one message. Argument:
 # version.
 release_preflight() {
@@ -146,8 +160,12 @@ release_preflight() {
     fi
     repository="$(github_repository)"
     for name in "${release_workflows[@]}"; do
-      state="$(gh api "repos/$repository/actions/workflows/$name" --jq .state 2>/dev/null || echo missing)"
-      [ "$state" = active ] || cycle_problem "the workflow $name is $state on GitHub (gh workflow enable $name)"
+      state="$(release_workflow_state "$repository" "$name")"
+      case "$name:$state" in
+        *:active) ;;
+        release-check.yml:missing) ;;
+        *) cycle_problem "the workflow $name is $state on GitHub (gh workflow enable $name)" ;;
+      esac
     done
     names="$(gh api "repos/$repository/environments/release/secrets" --jq '.secrets[].name' 2>/dev/null || true)"
     for name in "${release_secrets[@]}"; do

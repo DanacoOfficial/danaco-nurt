@@ -172,6 +172,12 @@ class ReleaseFunctionsTest(unittest.TestCase):
         ]
         self.assertEqual(order, sorted(order))
 
+    def test_a_workflow_that_github_does_not_know_is_missing(self):
+        failing = self.call('gh() { printf %s "{\"message\":\"Not Found\"}"; return 1; }; release_workflow_state o/r release-check.yml')
+        self.assertEqual(failing.stdout, "missing\n")
+        active = self.call('gh() { echo active; }; release_workflow_state o/r release.yml')
+        self.assertEqual(active.stdout, "active\n")
+
     def test_the_run_that_is_followed_is_the_run_that_the_call_started(self):
         """The run of an earlier attempt, still the newest while the new run is not registered, is never taken."""
         done = self.with_stub('github_dispatch release.yml v0.1.10 abc123 -f version=0.1.10; echo "run=$github_run_id"')
