@@ -795,7 +795,10 @@ mod tests {
             sign: Some(false),
             signing: None,
         };
-        assert_eq!(plan_create(&repo.open(), unsigned).unwrap().signed_key(), None);
+        assert_eq!(
+            plan_create(&repo.open(), unsigned).unwrap().signed_key(),
+            None
+        );
     }
 
     /// Covers the case: explicit sign overrides the configuration.
