@@ -50,7 +50,7 @@ use crate::symbols::matching::{MatchMode, NameMatcher};
 use crate::symbols::records::{
     FileFacts, RecordFields, semantic_record, service_kind, symbol_record,
 };
-use crate::symbols::{extract, parse_kind};
+use crate::symbols::{extract, parse_kind, symbols_of};
 
 const COMMAND: &str = "code.symbols";
 
@@ -423,10 +423,10 @@ impl CodeSymbols {
         options: &Options,
         symbols: Vec<SemanticSymbol>,
     ) -> Vec<Found> {
-        let mut etags: HashMap<PathBuf, String> = HashMap::new();
+        let mut files: HashMap<PathBuf, FileFacts> = HashMap::new();
         let mut seen = BTreeSet::new();
         let mut found = Vec::new();
-        for symbol in symbols {
+        for mut symbol in symbols {
             let path = symbol.location.path.clone();
             // A server names canonical paths, so a root that reaches its files
             // through a link is compared in both forms.
@@ -462,14 +462,21 @@ impl CodeSymbols {
             if !seen.insert(position) {
                 continue;
             }
-            let etag = etags
-                .entry(path.clone())
-                .or_insert_with(|| {
-                    read_source(ctx, &path)
-                        .map(|source| source.entity_tag())
-                        .unwrap_or_default()
-                })
-                .clone();
+            let facts = files.entry(path.clone()).or_insert_with(|| {
+                let source = read_source(ctx, &path).ok();
+                let syntax = match (&source, &language) {
+                    (Some(source), Some(language)) => {
+                        symbols_of(self.registry, &source.bytes, language).unwrap_or_default()
+                    }
+                    _ => Vec::new(),
+                };
+                FileFacts {
+                    etag: source.map(|source| source.entity_tag()).unwrap_or_default(),
+                    syntax,
+                }
+            });
+            complete_range(&mut symbol, &facts.syntax);
+            let etag = facts.etag.clone();
             let language = language.map(|id| id.to_string()).unwrap_or_default();
             found.push(Found {
                 rank,
@@ -780,11 +787,72 @@ impl ReadStage for CodeSymbols {
     }
 }
 
+/// What the records of the server need of a file: its entity tag and the
+/// symbols of its syntax analysis.
+struct FileFacts {
+    etag: String,
+    syntax: Vec<SymbolInfo>,
+}
+
+/// Extends the range of a symbol that a server gives on one line, as
+/// `workspace/symbol` does with the range of the name only, to the range of the
+/// declaration that the syntax analysis finds with the same name on the same
+/// line, so that `end_line` agrees with `code.outline`.
+fn complete_range(symbol: &mut SemanticSymbol, syntax: &[SymbolInfo]) {
+    if symbol.location.start.line != symbol.location.end.line {
+        return;
+    }
+    let declaration = syntax.iter().find(|info| {
+        info.name == symbol.name && info.name_span.start.line == symbol.name_position.line
+    });
+    if let Some(info) = declaration
+        && info.span.end.line > symbol.location.end.line
+    {
+        symbol.location.end = info.span.end;
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use nurt_contracts::services::TextPosition;
     use nurt_contracts::value::Regex;
 
     use super::*;
+
+    fn server_symbol(name: &str, line: u32, end_line: u32) -> SemanticSymbol {
+        let at = |line| TextPosition { line, column: 7 };
+        SemanticSymbol {
+            name: name.to_owned(),
+            kind: SymbolKind::Class,
+            container: None,
+            depth: 0,
+            location: crate::semantic::Location {
+                path: PathBuf::from("/srv/app/a.py"),
+                start: at(line),
+                end: at(end_line),
+            },
+            name_position: at(line),
+            detail: None,
+        }
+    }
+
+    /// Covers the case: the range of a name from workspace/symbol is extended
+    /// to the declaration.
+    #[test]
+    fn the_range_of_the_name_is_extended_to_the_declaration() {
+        let source = b"import os\n\nclass K:\n    def a(self):\n        pass\n\n    def b(self):\n        pass\n";
+        let language = LanguageId::new("python").unwrap();
+        let syntax = symbols_of(Registry::builtin(), source, &language).unwrap();
+        let mut named = server_symbol("K", 3, 3);
+        complete_range(&mut named, &syntax);
+        assert_eq!(named.location.end.line, 8);
+        let mut whole = server_symbol("K", 3, 5);
+        complete_range(&mut whole, &syntax);
+        assert_eq!(whole.location.end.line, 5);
+        let mut elsewhere = server_symbol("K", 4, 4);
+        complete_range(&mut elsewhere, &syntax);
+        assert_eq!(elsewhere.location.end.line, 4);
+    }
 
     /// Covers the case: name list gives one matcher per name.
     #[test]
