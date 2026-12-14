@@ -1,19 +1,19 @@
 === bind_list_functions
 bind -l | head -5
-bind -l | wc -l
+bind -l | wc -l | tr -d ' '
 bind -l | tail -2
 === bind_print_emacs
 bind -p | head -12
-bind -p | wc -l
+bind -p | wc -l | tr -d ' '
 bind -p | tail -4
 bind -p | grep -c 'not bound'
 === bind_print_summary
 bind -P | head -8
-bind -P | wc -l
+bind -P | wc -l | tr -d ' '
 bind -P | grep -E 'self-insert|backward-char|not bound' | head -6
 === bind_variables
 bind -v | head -4
-bind -v | wc -l
+bind -v | wc -l | tr -d ' '
 bind -V | head -3
 bind -V | tail -3
 === bind_macros_empty
@@ -28,7 +28,7 @@ bind -S
 bind '"\C-xy": "other"'
 bind -s
 === bind_keymaps
-for m in emacs emacs-standard emacs-meta emacs-ctlx vi vi-move vi-command vi-insert; do echo "$m $(bind -m $m -p | grep -vc '^#') $(bind -m $m -P | wc -l)"; done
+for m in emacs emacs-standard emacs-meta emacs-ctlx vi vi-move vi-command vi-insert; do echo "$m $(bind -m $m -p | grep -vc '^#') $(bind -m $m -P | wc -l | tr -d ' ')"; done
 bind -m emacs-meta -p | head -6
 bind -m emacs-ctlx -p | head -6
 bind -m vi-insert -p | head -6

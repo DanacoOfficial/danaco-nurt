@@ -42,7 +42,7 @@ echo not_reached
 === cli_flags_dollar_dash flags=-eu
 echo "$-" | grep -o '[eu]' | sort | tr -d '\n'; echo
 === cli_posix_flag flags=--posix
-echo "$POSIXLY_CORRECT" | wc -c
+echo "$POSIXLY_CORRECT" | wc -c | tr -d ' '
 set -o | grep '^posix'
 f() { echo in_f; }
 type f | head -1
@@ -159,7 +159,7 @@ printf 'echo a\necho b' > nt.sh
 echo $0 | sed 's#.*/##'
 === cli_crlf_script_line
 printf 'echo a\r\n' > crlf.sh
-. ./crlf.sh 2>&1 | od -c | head -2
+. ./crlf.sh 2>&1 | od -An -v -tx1 | tr -d " \n"; echo
 === cli_long_line_and_many_args
 set -- $(seq 1 2000)
 echo $#
@@ -171,5 +171,5 @@ x=$(echo $(echo $(echo $(echo deep))))
 echo $x
 === cli_large_output
 seq 1 20000 | tail -1
-seq 1 20000 | wc -l
-yes | head -5000 | wc -l
+seq 1 20000 | wc -l | tr -d ' '
+yes | head -5000 | wc -l | tr -d ' '

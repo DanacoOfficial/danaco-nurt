@@ -69,14 +69,14 @@ help -d help
 help -d '((' '[[' '{' '%' '.' ':' '!'
 help -s '((' '[[' '{' '%' '.' ':' '!'
 === help_empty_pattern
-help '' | wc -l
-help -d '' | wc -l
+help '' | wc -l | tr -d ' '
+help -d '' | wc -l | tr -d ' '
 help -s '' | head -5
 === help_variables_topic
 help variables | head -12
 help -d variables
 === help_all_synopses
-help -s '*' | wc -l
+help -s '*' | wc -l | tr -d ' '
 help -s '*' | head -20
 help -d '*' | tail -5
 === builtin_help_option

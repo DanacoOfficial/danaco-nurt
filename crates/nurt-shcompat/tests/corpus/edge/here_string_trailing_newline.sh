@@ -1,1 +1,1 @@
-cat <<< 'x' | od -c | head -1
+cat <<< 'x' | od -An -v -tx1 | tr -d " \n"; echo

@@ -135,7 +135,7 @@ echo before
 exec echo replaced
 echo not_reached
 === rw_exec_with_env_and_name
-exec -c /usr/bin/env | wc -l
+exec -c /usr/bin/env | wc -l | tr -d ' '
 === rw_command_builtin_variants
 command -v echo
 command -V cd
@@ -148,7 +148,7 @@ type -t f
 hash -r
 hash -p /bin/ls myls
 hash -t myls
-hash | wc -l
+hash | wc -l | tr -d ' '
 === rw_ulimit_umask
 umask 022; umask
 umask -S
@@ -327,7 +327,7 @@ echo err 2>&1 >/dev/null | cat
 echo out >&2 2>/dev/null; echo "rc=$?"
 ls nonexistent_zzz 2>/dev/null; echo "rc=$?"
 echo both &> both.txt; cat both.txt
-echo more &>> both.txt; wc -l < both.txt
+echo more &>> both.txt; wc -l < both.txt | tr -d ' '
 exec 5<>rw.txt; echo rw >&5; exec 5>&-; cat rw.txt
 === rw_dev_fd_and_proc
 echo hello > /dev/stdout
@@ -346,10 +346,10 @@ unset a b; echo "${a-d1} ${a:-d2} ${a=d3} $a ${b+alt} ${b:+alt2}"
 c=; echo "${c-d1} ${c:-d2} ${c+alt} ${c:+alt2}"
 echo "${a?err}" ; echo "${zz?custom message}" 2>&1; echo "rc=$?"
 === rw_ansi_c_quoting
-echo $'a\tb\nc' | od -c | head -2
-echo $'\x41\101é' | od -c | head -1
+echo $'a\tb\nc' | od -An -v -tx1 | tr -d " \n"; echo
+echo $'\x41\101é' | od -An -v -tx1 | tr -d " \n"; echo
 echo $'it\'s'
-printf '%s\n' $'\e[1m' | od -c | head -1
+printf '%s\n' $'\e[1m' | od -An -v -tx1 | tr -d " \n"; echo
 === rw_special_params
 set -- a b c
 echo "$# $* $@ $1 ${@:2} ${*: -1}"
@@ -421,7 +421,7 @@ mkdir -p a/b
 cd a; pwd | sed 's#.*/##'
 cd b; echo "$OLDPWD" | sed 's#.*/##'
 cd - >/dev/null; pwd | sed 's#.*/##'
-pushd b >/dev/null; dirs | wc -w
+pushd b >/dev/null; dirs | wc -w | tr -d ' '
 popd >/dev/null
 cd ..; cd a/../a/b; pwd | sed 's#.*/##'
 CDPATH=/; cd tmp 2>&1; echo "rc=$?"
@@ -435,10 +435,10 @@ echo $LINENO
 SECONDS=10; echo $((SECONDS >= 10))
 === rw_wait_n_and_jobs_listing
 sleep 0.2 & sleep 0.01 &
-jobs | wc -l
+jobs | wc -l | tr -d ' '
 wait -n; echo "n=$?"
 wait
-jobs | wc -l
+jobs | wc -l | tr -d ' '
 === rw_kill_and_status_codes
 sleep 5 & p=$!
 kill $p

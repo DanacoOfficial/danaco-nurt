@@ -19,7 +19,11 @@
 //! files from real bash 5 and dash, so this test needs neither of them.
 //!
 //! Cases listed in `tests/corpus/KNOWN.txt` (one `module/name: reason` per
-//! line) are differences that cannot be reproduced; they are skipped.
+//! line) are differences that cannot be reproduced; they are skipped. On
+//! macOS the cases listed in `tests/corpus/KNOWN-macos.txt` are skipped as
+//! well: their result depends on the programs and the system of the host (the
+//! BSD tools, the numbers of the signals, the names of the system files),
+//! which differ from the Linux host of the reference shell.
 
 #![allow(
     clippy::unwrap_used,
@@ -84,13 +88,17 @@ fn option<'a>(options: &'a [(String, String)], key: &str) -> Option<&'a str> {
         .map(|(_, value)| value.as_str())
 }
 
-/// Replaces the temporary directory in the output with a fixed placeholder.
+/// Replaces the temporary directory in the output with a fixed placeholder;
+/// the longer of its two names (the physical one where the directory lies
+/// behind a link) is replaced first, so that the shorter one never leaves a
+/// part of it behind.
 fn normalize(bytes: &[u8], directory: &Path) -> String {
     let mut text = String::from_utf8_lossy(bytes).into_owned();
     let mut names = vec![directory.to_string_lossy().into_owned()];
     if let Ok(real) = std::fs::canonicalize(directory) {
         names.push(real.to_string_lossy().into_owned());
     }
+    names.sort_by_key(|name| std::cmp::Reverse(name.len()));
     for name in names {
         text = text.replace(&name, "/TMP");
     }
@@ -111,12 +119,17 @@ fn run_case(script_path: &Path) -> Outcome {
         .map(|text| text.split(',').filter(|part| !part.is_empty()).collect())
         .unwrap_or_default();
     let directory = tempfile::tempdir().unwrap();
-    std::fs::write(directory.path().join("case.sh"), &script).unwrap();
+    // The case runs in the physical path of the directory, as on a system
+    // whose temporary directory lies behind no link: macOS keeps it below
+    // `/var`, a link to `/private/var`, and the shell reports the physical
+    // directory where it starts.
+    let root = std::fs::canonicalize(directory.path()).unwrap();
+    std::fs::write(root.join("case.sh"), &script).unwrap();
     let mut path_value = "/usr/local/bin:/usr/bin:/bin".to_owned();
     if option(&options, "sut").is_some() {
         // The case starts shells by name; here `bash`, `sh` and `rbash` are the
         // interpreter under test.
-        let bin = directory.path().join("bin");
+        let bin = root.join("bin");
         std::fs::create_dir(&bin).unwrap();
         for name in ["bash", "rbash", "sh"] {
             // The example program picks its shell from the name of the link.
@@ -143,12 +156,12 @@ fn run_case(script_path: &Path) -> Outcome {
     }
     command
         .args(&arguments)
-        .current_dir(directory.path())
+        .current_dir(&root)
         .env_clear()
         .env("PATH", &path_value)
-        .env("HOME", directory.path())
+        .env("HOME", &root)
         .env("LC_ALL", "C")
-        .env("TMPDIR", directory.path())
+        .env("TMPDIR", &root)
         .env("INPUTRC", "/dev/null")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -202,14 +215,25 @@ fn run_case(script_path: &Path) -> Outcome {
     }
 }
 
-/// Names of the cases that are known to differ, as `module/name`.
+/// Names of the cases that are known to differ, as `module/name`: the cases
+/// of `KNOWN.txt` and, on macOS, the cases of `KNOWN-macos.txt`, whose
+/// result depends on the programs and the system of the host.
 fn known_differences() -> BTreeSet<String> {
-    let text = std::fs::read_to_string(corpus_dir().join("KNOWN.txt")).unwrap_or_default();
-    text.lines()
-        .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
-        .filter_map(|line| line.split(':').next())
-        .map(|name| name.trim().to_owned())
-        .collect()
+    let mut files = vec!["KNOWN.txt"];
+    if cfg!(target_os = "macos") {
+        files.push("KNOWN-macos.txt");
+    }
+    let mut known = BTreeSet::new();
+    for file in files {
+        let text = std::fs::read_to_string(corpus_dir().join(file)).unwrap_or_default();
+        known.extend(
+            text.lines()
+                .filter(|line| !line.trim().is_empty() && !line.starts_with('#'))
+                .filter_map(|line| line.split(':').next())
+                .map(|name| name.trim().to_owned()),
+        );
+    }
+    known
 }
 
 /// Runs every case of a module and returns the list of differing cases as the error.

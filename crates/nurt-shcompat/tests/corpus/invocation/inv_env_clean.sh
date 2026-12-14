@@ -1,4 +1,4 @@
-env -i /usr/bin/env | wc -l
+env -i /usr/bin/env | wc -l | tr -d ' '
 env -i "$PWD/bin/bash" -c 'echo "[$PATH]"'
 env -i "$PWD/bin/bash" -c 'compgen -v | tr "\n" " "'
 env -i "$PWD/bin/bash" -c 'declare -p | cut -d= -f1 | tr "\n" ";"'

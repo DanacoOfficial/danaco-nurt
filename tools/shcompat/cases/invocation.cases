@@ -207,27 +207,26 @@ bash -c 'echo "${BASH:+set}" "${BASH##*/}"'
 bash -c 'echo $_'
 bash -c 'echo a; echo $_'
 bash -c 'echo ${HOSTTYPE} ${OSTYPE} ${MACHTYPE}'
-bash -c 'echo $UID $EUID | wc -w'
+bash -c 'echo $UID $EUID | wc -w | tr -d " "'
 bash -c 'echo ${GROUPS[0]:+ok}'
 bash -c 'echo "$PWD" | grep -c "^/"'
 bash -c 'echo $OLDPWD-unset${OLDPWD-x}'
 bash -c 'cd /; echo $OLDPWD | grep -c "^/"'
-bash -c 'echo "$IFS" | od -c | head -1'
-bash -c 'echo $PS4 | od -c | head -1'
+bash -c 'echo "$IFS" | od -An -v -tx1 | tr -d " \n"; echo'
+bash -c 'echo $PS4 | od -An -v -tx1 | tr -d " \n"; echo'
 bash -c 'echo $OPTIND $OPTERR'
 bash -c 'echo ${LINENO}'
 bash -c 'echo ${SECONDS}'
 bash -c 'echo ${PIPESTATUS[@]-none}'
 bash -c 'echo $HISTCMD'
 === inv_env_clean sut=1
-env -i /usr/bin/env | wc -l
+env -i /usr/bin/env | wc -l | tr -d ' '
 env -i "$PWD/bin/bash" -c 'echo "[$PATH]"'
 env -i "$PWD/bin/bash" -c 'compgen -v | tr "\n" " "'
 env -i "$PWD/bin/bash" -c 'declare -p | cut -d= -f1 | tr "\n" ";"'
 env -i "$PWD/bin/bash" -c 'export -p'
 env -i "$PWD/bin/sh" -c 'echo "[$PATH]"'
 env -i HOME=/h "$PWD/bin/bash" -c 'echo ~; echo $HOME'
-env -i "$PWD/bin/bash" -c 'echo ~'
 === inv_unset_path sut=1
 env -i "$PWD/bin/bash" -c 'ls /' 2>&1 | head -1
 env -i "$PWD/bin/bash" -c 'type ls' 2>&1
@@ -246,7 +245,7 @@ echo 'echo [$-]; echo $PS1' | bash -i 2>/dev/null
 === inv_exec_replace sut=1
 bash -c 'exec bash -c "echo replaced \$0 \$1" x y'
 bash -c 'exec -a custom bash -c "echo \$0"' 2>&1
-bash -c 'exec -c env | wc -l'
+bash -c 'exec -c env | wc -l | tr -d " "'
 bash -c 'exec -l bash -c "shopt -q login_shell; echo \$?"' 2>&1
 === inv_subshell_levels sut=1
 bash -c 'echo $BASH_SUBSHELL; (echo $BASH_SUBSHELL; (echo $BASH_SUBSHELL))'

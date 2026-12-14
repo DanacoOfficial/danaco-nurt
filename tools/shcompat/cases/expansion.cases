@@ -298,7 +298,7 @@ printf '[%s]\n' pre${v}post "pre${v}post" pre$v post$v
 === empty_unquoted_removed
 e=
 printf '[%s]\n' $e a $e b "$e" ''
-echo $e$e | wc -c
+echo $e$e | wc -c | tr -d ' '
 === quoting_forms
 echo 'single $x "q"' "double \$x \"q\" \\ \` end" plain\ space \$x
 echo "a"b'c'"d"
@@ -311,9 +311,9 @@ dquote"
 echo 'in \
 squote'
 === ansi_c_quoting
-echo $'a\tb' $'new\nline' $'\x41\101é' $'\'quoted\'' $'back\\slash' $'\e[0m' | od -c | head -3
-echo $'a\0b' | od -c | head -2
-echo $'\cA' | od -c | head -2
+echo $'a\tb' $'new\nline' $'\x41\101é' $'\'quoted\'' $'back\\slash' $'\e[0m' | od -An -v -tx1 | tr -d " \n"; echo
+echo $'a\0b' | od -An -v -tx1 | tr -d " \n"; echo
+echo $'\cA' | od -An -v -tx1 | tr -d " \n"; echo
 === ansi_c_in_double_quotes_is_literal
 echo "$'a\tb'"
 x=1
