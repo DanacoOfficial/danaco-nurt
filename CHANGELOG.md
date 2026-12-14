@@ -76,6 +76,10 @@ are released with the next version.
   as the pipeline to join.
 - A `run` of a program that changes a protected path outside the watch names
   the path with `/` on Windows too.
+- On macOS, a server sent to a child process over the IPC channel arrives as
+  a listening handle instead of `null`.
+- The bash interpreter fills `GROUPS` on macOS, and its `--version` and
+  `--help` name the machine type of `MACHTYPE` on every system.
 - On Windows, `git` removes the links to directories of a reftable shadow, and
   the trace of the writes of a `run` follows directories given by their short
   names.
