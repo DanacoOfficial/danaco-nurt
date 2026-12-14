@@ -213,8 +213,7 @@ impl Scenario for ManyOverwrite {
             Some(registry),
             Case::OverwriteByExchange.strategy(),
         );
-        log
-            .recover()
+        log.recover()
             .map(|_| ())
             .map_err(|error| FsError::new(FsErrorKind::Io, &format!("recover: {error}"), None))
     }

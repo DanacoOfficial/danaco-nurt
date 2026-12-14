@@ -217,9 +217,7 @@ fn setup(
     search_path: Option<&Path>,
     overrides: &str,
 ) -> Setup {
-    setup_with(host, administrator, search_path, overrides, |log| {
-        log
-    })
+    setup_with(host, administrator, search_path, overrides, |log| log)
 }
 
 /// Like [`setup`], with the log of the account passed through `wrap`.

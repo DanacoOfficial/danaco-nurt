@@ -140,7 +140,13 @@ pub(super) fn parse(args: &BoundArgs) -> Result<UndoArgs> {
             "give only one of `id`, `to`, `file` and `session` (`since` without `file` selects the session)",
         ));
     }
-    check_scopes(&params, since.as_ref(), file.is_some(), to.is_some(), all_sessions)?;
+    check_scopes(
+        &params,
+        since.as_ref(),
+        file.is_some(),
+        to.is_some(),
+        all_sessions,
+    )?;
     if paths.as_ref().is_some_and(Vec::is_empty) {
         return Err(
             params.invalid("`paths` lists no path; give at least one path or remove `paths`")

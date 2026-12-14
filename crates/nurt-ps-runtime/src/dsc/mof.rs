@@ -132,7 +132,11 @@ impl Reader {
         {
             self.at += 1;
         }
-        self.chars[start..self.at].iter().collect()
+        self.chars
+            .get(start..self.at)
+            .unwrap_or_default()
+            .iter()
+            .collect()
     }
 
     /// Consumes `expected` or reports what was found.

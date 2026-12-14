@@ -94,7 +94,10 @@ fn log_storage_defaults() {
     assert_eq!(config.nurt_log.floor.max_ops, None);
     assert_eq!(trash.floor.max_age, None);
     assert_eq!(trash.pin_max_age, DurationSetting::from_secs(24 * 3600));
-    assert_eq!(config.nurt_log.session_idle, DurationSetting::from_secs(4 * 3600));
+    assert_eq!(
+        config.nurt_log.session_idle,
+        DurationSetting::from_secs(4 * 3600)
+    );
     assert_eq!(trash.overwrite, OverwriteStrategy::Exchange);
     assert_eq!(config.nurt_log.history_keep, 1000);
     assert_eq!(trash.dir_name, ".nurt");

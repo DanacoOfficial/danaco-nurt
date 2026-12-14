@@ -30,15 +30,15 @@ use nurt_fs::failpoint::{
 use nurt_fs::mem::{MemFault, MemFs, VolumeSpec};
 
 use super::{ensure_recovered, recover, recover_detailed};
-use crate::layout::{BlobId, BlobRole, TrashLayout, StateLayout};
+use crate::layout::{BlobId, BlobRole, StateLayout, TrashLayout};
 use crate::manifest::{
     self, AfterRecord, BeforeRecord, FORMAT_VERSION, IndexPart, IndexRow, Integrity, ItemState,
     Items, Manifest, PartRef, StateRecord, TargetRecord, TargetRole,
 };
 use crate::store::test_support::{
-    MemProvider, TestAdmission, TestLogs, TestLimits, default_retention,
+    MemProvider, TestAdmission, TestLimits, TestLogs, default_retention,
 };
-use crate::store::{self, LogCtx, TrashLocation, Settings};
+use crate::store::{self, LogCtx, Settings, TrashLocation};
 
 const VOLUMES: [&str; 2] = ["/a", "/b"];
 const OLD: &[u8] = b"previous content";
@@ -222,11 +222,7 @@ impl World {
 
     /// Reads the state record of the entry `op` in the log number `log`.
     fn state(&self, log: usize, op: u64) -> StateRecord {
-        let path = self.logs[log]
-            .entry(OpId(op))
-            .unwrap()
-            .state()
-            .unwrap();
+        let path = self.logs[log].entry(OpId(op)).unwrap().state().unwrap();
         manifest::read_state(&*self.fs, &path).unwrap()
     }
 
@@ -1012,10 +1008,8 @@ fn missing_index_row_is_appended_once_and_the_fork_is_reported() {
         world.write_entry(0, unindexed, StateRecord::new(EntryState::Committed), true);
     let mut later = entry_of(3, Vec::new(), vec![part.clone()]);
     later.integrity.chain = Some(first);
-    let later_digest =
-        world.write_entry(0, later, StateRecord::new(EntryState::Committed), false);
-    manifest::append_index_row(&*world.fs, &maintenance, &index, &row(3, later_digest))
-        .unwrap();
+    let later_digest = world.write_entry(0, later, StateRecord::new(EntryState::Committed), false);
+    manifest::append_index_row(&*world.fs, &maintenance, &index, &row(3, later_digest)).unwrap();
 
     let outcome = recover_detailed(&world.ctx).unwrap();
     assert_eq!(outcome.index_appended, vec![OpId(2)]);
@@ -1191,10 +1185,7 @@ fn entry_locked_by_live_transaction_is_untouched() {
     overwrite_entry(&world, PreserveMode::Exchange);
     let lock = world
         .fs
-        .lock_exclusive(
-            &world.log().entry_lock(OpId(1)).unwrap(),
-            Duration::ZERO,
-        )
+        .lock_exclusive(&world.log().entry_lock(OpId(1)).unwrap(), Duration::ZERO)
         .unwrap();
     let outcome = recover_detailed(&world.ctx).unwrap();
     assert_eq!(outcome.live, vec![OpId(1)]);
@@ -1601,10 +1592,7 @@ fn superfluous_marker_of_terminal_entry_is_removed() {
     assert_eq!(world.state(0, 1), StateRecord::undone(UndoneCause::Undo));
     let kind = world
         .fs
-        .metadata(
-            world.log().entry(OpId(1)).unwrap().dir(),
-            Follow::NoFollow,
-        )
+        .metadata(world.log().entry(OpId(1)).unwrap().dir(), Follow::NoFollow)
         .unwrap()
         .kind;
     assert_eq!(kind, FileKind::Directory);

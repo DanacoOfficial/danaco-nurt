@@ -23,8 +23,8 @@ use std::hash::{BuildHasher, Hasher, RandomState};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nurt_ps_runtime::{CmdletContext, RuntimeError, Value};
-use nurt_remote::psrp_run::ScriptOutcome;
 use nurt_remote::curl::CurlHttp;
+use nurt_remote::psrp_run::ScriptOutcome;
 use nurt_remote::tls::{TlsHttp, client_config};
 use nurt_remote::winrm::{Auth, Environment, Http, Winrm};
 

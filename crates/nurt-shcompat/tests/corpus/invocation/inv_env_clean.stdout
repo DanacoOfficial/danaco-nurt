@@ -6,4 +6,3 @@ declare -x SHLVL="1"
 [/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin]
 /h
 /h
-/danaco-nexus/danaco-cache/accounts/danaco-official

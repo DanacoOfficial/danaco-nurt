@@ -19,9 +19,12 @@
 
 use nurt_contracts::bound::{BoundExpr, BoundStage};
 
+/// The condition on the bound arguments of a command that needs an approval.
+type Condition = fn(&BoundStage) -> bool;
+
 /// The commands that need an approval, each with the condition on its bound
 /// arguments.
-const CRITICAL: &[(&str, fn(&BoundStage) -> bool)] = &[
+const CRITICAL: &[(&str, Condition)] = &[
     ("git.push", rewrites_the_remote),
     ("disks.format", always),
     ("disks.partition", always),

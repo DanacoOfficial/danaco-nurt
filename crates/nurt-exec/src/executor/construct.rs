@@ -31,10 +31,8 @@ use nurt_contracts::bound::{
     CALL_BY_NAME,
 };
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::log::{
-    BeginRequest, MutationTx, OpHandle, OpKind, RollbackReason, SessionId,
-};
 use nurt_contracts::kinds::{EffectKind, Reversibility};
+use nurt_contracts::log::{BeginRequest, MutationTx, OpHandle, OpKind, RollbackReason, SessionId};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, ReportPart, ReportStatus};
 use nurt_contracts::spec::ParamType;
 use nurt_contracts::stage::{CancelReason, ExecStep, StageInput};
@@ -505,8 +503,7 @@ impl<'e> Execution<'e> {
         operation.result = last;
         operation.notable = notable;
         if changed {
-            let applied =
-                opened && handle.is_some() && failures.rolled.is_none() && !self.preview;
+            let applied = opened && handle.is_some() && failures.rolled.is_none() && !self.preview;
             operation.effect = Some(bulk_effect(
                 name,
                 applied,
@@ -640,7 +637,9 @@ impl<'e> Execution<'e> {
             ConstructShape::OnExit { .. } | ConstructShape::OnSignal { .. } => Err(internal(
                 "a cleanup is registered at the top of the program",
             )),
-            ConstructShape::Return { .. } | ConstructShape::Exit { .. } => self.run_jump(&plan.shape),
+            ConstructShape::Return { .. } | ConstructShape::Exit { .. } => {
+                self.run_jump(&plan.shape)
+            }
             _ => Err(internal("the plan holds a construct of an unknown kind")),
         }
     }
@@ -951,7 +950,12 @@ impl<'e> Execution<'e> {
     /// # Errors
     ///
     /// Returns an error when the plan of an iteration cannot be started.
-    fn disjoint_claims(&self, name: &str, items: &[Value], body: &'e [PlanStatement]) -> Result<bool> {
+    fn disjoint_claims(
+        &self,
+        name: &str,
+        items: &[Value],
+        body: &'e [PlanStatement],
+    ) -> Result<bool> {
         let mut claimed: Vec<(String, usize)> = Vec::new();
         for (index, item) in items.iter().enumerate() {
             let probe = self.fork(true)?;
@@ -1035,7 +1039,11 @@ impl<'e> Execution<'e> {
     /// # Errors
     ///
     /// Returns the failure of a worker or of an iteration.
-    fn merge_iterations(&self, started: Result<()>, results: Vec<Option<Finished>>) -> Result<Option<u64>> {
+    fn merge_iterations(
+        &self,
+        started: Result<()>,
+        results: Vec<Option<Finished>>,
+    ) -> Result<Option<u64>> {
         let mut count = 0;
         let mut failure = started.err();
         for (index, slot) in results.into_iter().enumerate() {

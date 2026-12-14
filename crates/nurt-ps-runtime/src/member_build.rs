@@ -88,7 +88,7 @@ pub(crate) fn build(
         }),
         "propertyset" => Ok(PsMember::PropertySet {
             name,
-            properties: items(value).iter().map(|item| text(item)).collect(),
+            properties: items(value).iter().map(text).collect(),
         }),
         "memberset" => {
             let mut members = Vec::new();

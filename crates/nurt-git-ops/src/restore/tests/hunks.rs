@@ -109,12 +109,7 @@ fn worktree_hunk_is_taken_back_and_other_hunk_stays() {
 fn all_worktree_hunks_restore_the_index_content() {
     let fixture = worktree_fixture();
     let log = RecordingLog::new();
-    restore(
-        &fixture,
-        &log,
-        &request(&["."], &["a.txt#1", "a.txt#2"]),
-    )
-    .expect("restore");
+    restore(&fixture, &log, &request(&["."], &["a.txt#1", "a.txt#2"])).expect("restore");
     assert_eq!(read(&fixture, "a.txt").as_deref(), Some(LINES));
 }
 

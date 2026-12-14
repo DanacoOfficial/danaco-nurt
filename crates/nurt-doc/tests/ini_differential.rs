@@ -290,7 +290,8 @@ fn read_properties(bytes: &[u8]) -> BTreeMap<String, String> {
 
 #[test]
 fn properties_read_as_java_util_properties_does() {
-    let text = String::from_utf8(read(&root().join("data/roundtrip/java-properties.json"))).unwrap();
+    let text =
+        String::from_utf8(read(&root().join("data/roundtrip/java-properties.json"))).unwrap();
     let recorded: serde_json::Value = serde_json::from_str(&text).unwrap();
     let files = recorded["files"].as_object().unwrap();
     assert!(files.len() >= 100, "{} files", files.len());

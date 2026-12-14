@@ -88,8 +88,7 @@ impl Tx<'_> {
                 .get(position)
                 .is_some_and(|target| target.inline)
         });
-        self
-            .ctx
+        self.ctx
             .hit(FailPoint::PlanDecided, None)
             .and_then(|()| {
                 if manifest_waits {
@@ -123,8 +122,7 @@ impl Tx<'_> {
 
     /// The facts of the kept targets of the range that the caller of `preserve` gets back.
     fn preserved_of(&self, range: std::ops::Range<usize>) -> Vec<Preserved> {
-        self
-            .targets
+        self.targets
             .get(range)
             .unwrap_or_default()
             .iter()

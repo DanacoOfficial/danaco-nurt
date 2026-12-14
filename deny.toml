@@ -94,6 +94,9 @@ ignore = true
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+# The crates are unpublished (publish = false), so a crate may name itself by
+# path, without a version, as a development dependency with test features.
+allow-wildcard-paths = true
 highlight = "all"
 deny = [
   { crate = "sequoia-openpgp", reason = "LGPL-2.0-or-later; OpenPGP signatures are made by GnuPG, started as a program" },

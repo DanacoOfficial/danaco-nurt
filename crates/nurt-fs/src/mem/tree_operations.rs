@@ -250,7 +250,12 @@ impl State {
     }
 
     /// Returns the entries of the directory or an error.
-    pub(super) fn entries(&self, vol: usize, ino: u64, at: At<'_>) -> FsResult<&BTreeMap<Vec<u8>, Slot>> {
+    pub(super) fn entries(
+        &self,
+        vol: usize,
+        ino: u64,
+        at: At<'_>,
+    ) -> FsResult<&BTreeMap<Vec<u8>, Slot>> {
         match &self.node(vol, ino, at)?.body {
             Body::Dir(entries) => Ok(entries),
             Body::File(_) | Body::Link { .. } => Err(at.err(FsErrorKind::NotADirectory)),
@@ -465,7 +470,13 @@ impl State {
     }
 
     /// Removes the entry with the key from the parent directory.
-    pub(super) fn remove_entry(&mut self, vol: usize, parent: u64, key: &[u8], at: At<'_>) -> FsResult<Slot> {
+    pub(super) fn remove_entry(
+        &mut self,
+        vol: usize,
+        parent: u64,
+        key: &[u8],
+        at: At<'_>,
+    ) -> FsResult<Slot> {
         let slot = self
             .entries_mut(vol, parent, at)?
             .remove(key)
@@ -494,7 +505,13 @@ impl State {
     }
 
     /// Creates a node at the location.
-    pub(super) fn create_at(&mut self, loc: &Loc, body: Body, mode: u32, at: At<'_>) -> FsResult<u64> {
+    pub(super) fn create_at(
+        &mut self,
+        loc: &Loc,
+        body: Body,
+        mode: u32,
+        at: At<'_>,
+    ) -> FsResult<u64> {
         if loc.ino.is_some() {
             return Err(at.err(FsErrorKind::Exists));
         }
@@ -506,7 +523,12 @@ impl State {
     }
 
     /// Creates the chain of the directories with the names.
-    pub(super) fn create_chain(&mut self, vol: usize, names: &[OsString], at: At<'_>) -> FsResult<u64> {
+    pub(super) fn create_chain(
+        &mut self,
+        vol: usize,
+        names: &[OsString],
+        at: At<'_>,
+    ) -> FsResult<u64> {
         let mut dir = self.volume_ref(vol, at)?.root;
         for name in names {
             let key = self.key_for(vol, name);
@@ -523,7 +545,11 @@ impl State {
     }
 
     /// Creates the parent directories of the path for seeding.
-    pub(super) fn seed_parent(&mut self, path: &AbsPath, at: At<'_>) -> FsResult<(usize, u64, OsString)> {
+    pub(super) fn seed_parent(
+        &mut self,
+        path: &AbsPath,
+        at: At<'_>,
+    ) -> FsResult<(usize, u64, OsString)> {
         let vol = self.volume_index(path.as_path(), at)?;
         let names = relative_names(
             self.volume_ref(vol, at)?.info.mount.as_path(),
@@ -848,7 +874,13 @@ impl State {
     }
 
     /// Changes the stored spelling of the name at the location.
-    pub(super) fn respell(&mut self, src: &Loc, dst: &Loc, spelling: &OsStr, at: At<'_>) -> FsResult<()> {
+    pub(super) fn respell(
+        &mut self,
+        src: &Loc,
+        dst: &Loc,
+        spelling: &OsStr,
+        at: At<'_>,
+    ) -> FsResult<()> {
         if src.parent == dst.parent && src.key == dst.key {
             let parent = src.parent(at)?;
             if let Some(slot) = self.entries_mut(src.vol, parent, at)?.get_mut(&src.key) {
@@ -987,7 +1019,12 @@ impl State {
     }
 
     /// Creates a hard link to the existing file.
-    pub(super) fn hard_link(&mut self, existing: &AbsPath, new: &AbsPath, at: At<'_>) -> FsResult<()> {
+    pub(super) fn hard_link(
+        &mut self,
+        existing: &AbsPath,
+        new: &AbsPath,
+        at: At<'_>,
+    ) -> FsResult<()> {
         let src = self.locate(existing.as_path(), false, at)?;
         let ino = src.existing(at)?;
         if !self.features(src.vol).hardlink {
@@ -1124,7 +1161,12 @@ impl State {
     }
 
     /// Returns whether the account may change the current value to the requested value.
-    pub(super) fn may_change_account(&self, current: u32, requested: Option<u32>, own: u32) -> bool {
+    pub(super) fn may_change_account(
+        &self,
+        current: u32,
+        requested: Option<u32>,
+        own: u32,
+    ) -> bool {
         requested.is_none_or(|value| {
             value == current || self.uid == ROOT_ACCOUNT || (own != u32::MAX && value == own)
         })
@@ -1158,7 +1200,13 @@ impl State {
     }
 
     /// Changes the metadata of the node.
-    pub(super) fn set_meta(&mut self, vol: usize, ino: u64, change: &MetaChange, at: At<'_>) -> FsResult<()> {
+    pub(super) fn set_meta(
+        &mut self,
+        vol: usize,
+        ino: u64,
+        change: &MetaChange,
+        at: At<'_>,
+    ) -> FsResult<()> {
         self.validate_change(vol, self.node(vol, ino, at)?, change, at)?;
         self.copy_up(vol, ino, at)?;
         let now = self.now();
@@ -1366,7 +1414,12 @@ pub(super) fn entry_snapshot(node: &Inode) -> EntrySnapshot {
 }
 
 /// Builds the path that results from redirecting the link.
-pub(super) fn redirect(base: &Path, target: &Path, rest: &[OsString], at: At<'_>) -> FsResult<PathBuf> {
+pub(super) fn redirect(
+    base: &Path,
+    target: &Path,
+    rest: &[OsString],
+    at: At<'_>,
+) -> FsResult<PathBuf> {
     let mut next = if target.is_absolute() {
         target.to_path_buf()
     } else {

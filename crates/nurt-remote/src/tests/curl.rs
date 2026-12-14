@@ -16,12 +16,20 @@ use super::*;
 #[test]
 fn the_arguments_use_the_ticket_and_the_last_answer_is_read() {
     let headers = [("Content-Type".to_owned(), "application/soap+xml".to_owned())];
-    let args = arguments("https://h:5986/wsman", &headers, Duration::from_secs(60), true);
+    let args = arguments(
+        "https://h:5986/wsman",
+        &headers,
+        Duration::from_secs(60),
+        true,
+    );
     assert!(args.windows(2).any(|pair| pair == ["--user", ":"]));
     assert!(args.contains(&"--negotiate".to_owned()));
     assert!(args.contains(&"Content-Type: application/soap+xml".to_owned()));
     assert!(!args.contains(&"--insecure".to_owned()));
-    assert_eq!(args.last().map(String::as_str), Some("https://h:5986/wsman"));
+    assert_eq!(
+        args.last().map(String::as_str),
+        Some("https://h:5986/wsman")
+    );
     let output = b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Negotiate\r\n\r\n\
                    HTTP/1.1 200 OK\r\nWWW-Authenticate: Negotiate abc\r\n\r\n<s:Envelope/>";
     let reply = last_reply(output).unwrap();

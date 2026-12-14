@@ -440,7 +440,7 @@ mod tests {
     use nurt_contracts::log::InactiveReason;
 
     use super::{
-        TrashDirectories, TrashPlace, Registry, RegistryChange, Resolved, maintenance_scope,
+        Registry, RegistryChange, Resolved, TrashDirectories, TrashPlace, maintenance_scope,
         resolve,
     };
     use crate::store::{TrashLocation, VolumeTrashes};
@@ -767,14 +767,8 @@ mod tests {
         let memory = volume_info(3, "/tmp", "tmpfs", VolumeKind::Memory);
         let home_dir = abs(&format!("/home/user/{}", expected_name()));
         let data_dir = abs(&format!("/mnt/data/{}", expected_name()));
-        assert_eq!(
-            logs.locate(&home),
-            TrashLocation::Active(home_dir.clone())
-        );
-        assert_eq!(
-            logs.locate(&data),
-            TrashLocation::Active(data_dir.clone())
-        );
+        assert_eq!(logs.locate(&home), TrashLocation::Active(home_dir.clone()));
+        assert_eq!(logs.locate(&data), TrashLocation::Active(data_dir.clone()));
         assert_eq!(
             logs.locate(&memory),
             TrashLocation::Inactive(InactiveReason::MemoryVolume)

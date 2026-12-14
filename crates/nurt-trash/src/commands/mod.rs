@@ -363,11 +363,7 @@ pub(super) enum Point {
 ///
 /// Fails with `E_INVALID_VALUE` when a mark is named and there is no
 /// session, and with `E_NOT_FOUND` when the session has no such mark.
-fn resolve_point(
-    store: &dyn LogStore,
-    session: Option<&SessionId>,
-    point: &Point,
-) -> Result<OpId> {
+fn resolve_point(store: &dyn LogStore, session: Option<&SessionId>, point: &Point) -> Result<OpId> {
     let name = match point {
         Point::Op(op) => return Ok(*op),
         Point::Mark(name) => name,

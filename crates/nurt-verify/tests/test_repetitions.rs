@@ -39,7 +39,10 @@ fn project(actions: &[&str]) -> Workspace {
     for (call, action) in actions.iter().enumerate() {
         workspace
             .file(&format!("go.{call}.report"), &report(action))
-            .file(&format!("go.{call}.exit"), if *action == "pass" { "0" } else { "1" });
+            .file(
+                &format!("go.{call}.exit"),
+                if *action == "pass" { "0" } else { "1" },
+            );
     }
     workspace.install("go");
     workspace

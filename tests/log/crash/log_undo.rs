@@ -28,8 +28,8 @@ use std::sync::Arc;
 
 use nurt_contracts::fs::{FsError, FsErrorKind, FsResult, FsWrite};
 use nurt_contracts::log::{
-    FileOp, LogStore, OnConflict, OpId, OpState, RedoRequest, TargetPath, UndoOutcome,
-    UndoRequest, UndoSelector,
+    FileOp, LogStore, OnConflict, OpId, OpState, RedoRequest, TargetPath, UndoOutcome, UndoRequest,
+    UndoSelector,
 };
 use nurt_crashfs::crash::{CrashFs, CrashProfile, VolumeSpec};
 use nurt_crashfs::oracle::{

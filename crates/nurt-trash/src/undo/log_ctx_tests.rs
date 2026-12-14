@@ -19,8 +19,8 @@ use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{
     AbsPath, ContentHash, DirEntry, ExtendedMeta, FileLock, FileMeta, Follow, Fs, FsFeatures,
     FsResult, FsWrite, Holder, LinkKind, MetaChange, MetaTransferReport, PathKey, ProviderKey,
-    ProviderScheme, ProviderValue, ReadHandle, RemoveStats, RenameMode, ScopePurpose,
-    SpaceInfo, TxScope, VolumeId, VolumeInfo, WriteHandle,
+    ProviderScheme, ProviderValue, ReadHandle, RemoveStats, RenameMode, ScopePurpose, SpaceInfo,
+    TxScope, VolumeId, VolumeInfo, WriteHandle,
 };
 use nurt_contracts::log::{
     BeginRequest, EntryState, Expect, ExpiryReason, FileOp, HistoryQuery, Mutation, OnConflict,
@@ -34,15 +34,15 @@ use nurt_fs::mem::{MemFs, VolumeSpec};
 use super::testkit::program;
 use super::{apply_source_updates, redo, rollback_committed, undo};
 use crate::history::{details, history};
-use crate::layout::{TrashLayout, StateLayout};
+use crate::layout::{StateLayout, TrashLayout};
 use crate::manifest;
 use crate::pin::{PinSet, pin};
 use crate::retention::ctx::CtxStore;
 use crate::retention::tomb::{self, Tombstone};
 use crate::store::test_support::{
-    MemProvider, TestAdmission, TestLogs, TestLimits, default_retention,
+    MemProvider, TestAdmission, TestLimits, TestLogs, default_retention,
 };
-use crate::store::{self, LogCtx, TrashLocation, Settings};
+use crate::store::{self, LogCtx, Settings, TrashLocation};
 
 /// Mount point of the single test volume.
 const MOUNT: &str = "/a";
@@ -1152,11 +1152,8 @@ fn pin_on_the_log_store_keeps_pins_outside_the_manifest() {
     let outcome = pin(&world.ctx, &request).unwrap();
     assert_eq!(outcome.changed, [op]);
     assert_eq!(outcome.not_available, [OpId(9)]);
-    let file = manifest::read_bytes(
-        &*world.fs,
-        &TrashLayout::new(abs(LOG)).pins().unwrap(),
-    )
-    .unwrap();
+    let file =
+        manifest::read_bytes(&*world.fs, &TrashLayout::new(abs(LOG)).pins().unwrap()).unwrap();
     let now = nurt_contracts::env::Clock::now(&*world.ctx.clock);
     assert!(PinSet::parse(&file).unwrap().is_pinned(op, now));
     let record = history(&world.ctx, &HistoryQuery::default()).unwrap()[0].clone();

@@ -63,7 +63,10 @@ mod tests {
             record_type: RecordKind::Entry,
             matched: None,
             header: None,
-            rows: vec![Record::new(RecordKind::Entry), Record::new(RecordKind::Entry)],
+            rows: vec![
+                Record::new(RecordKind::Entry),
+                Record::new(RecordKind::Entry),
+            ],
         };
         assert!(by_kind(&page).is_none());
     }

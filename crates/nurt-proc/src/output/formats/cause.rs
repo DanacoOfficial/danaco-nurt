@@ -37,7 +37,8 @@ const IDENTIFIER_QUOTE: char = '`';
 const LEADING_PUNCTUATION: &[char] = &['\'', '"', '(', '[', '{', '<'];
 
 /// Characters that close a word without being part of it.
-const TRAILING_PUNCTUATION: &[char] = &['\'', '"', ')', ']', '}', '>', ',', ';', ':', '.', '!', '?'];
+const TRAILING_PUNCTUATION: &[char] =
+    &['\'', '"', ')', ']', '}', '>', ',', ';', ':', '.', '!', '?'];
 
 /// Key of the cause of an error with the given `code` and `message`.
 ///
@@ -164,7 +165,10 @@ mod tests {
     /// Each run of digits becomes one marker.
     #[test]
     fn numbers_become_one_marker_each() {
-        assert_eq!(text("expected 12 items, found 7"), "expected N items, found N");
+        assert_eq!(
+            text("expected 12 items, found 7"),
+            "expected N items, found N"
+        );
         assert_eq!(text("line 4096"), "line N");
     }
 

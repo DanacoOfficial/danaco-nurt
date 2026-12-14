@@ -19,10 +19,10 @@ use std::path::Path;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
+use nurt_contracts::keypath::KeyPath;
 use nurt_contracts::log::{
     Expect, Mutation, OpKind, RollbackReason, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
-use nurt_contracts::keypath::KeyPath;
 use nurt_contracts::services::DocFormatId;
 use nurt_contracts::value::Value;
 use nurt_doc::edit::EditReport;

@@ -588,10 +588,7 @@ fn reader(ctx: &LogCtx) -> &dyn Fs {
 /// # Errors
 ///
 /// Returns a halt fault when a fail point halts the run or when the format of the log cannot be read.
-fn recover_volume(
-    ctx: &LogCtx,
-    log: &TrashLayout,
-) -> std::result::Result<RecoveryOutcome, Fault> {
+fn recover_volume(ctx: &LogCtx, log: &TrashLayout) -> std::result::Result<RecoveryOutcome, Fault> {
     let mut outcome = RecoveryOutcome::default();
     if !version_supported(reader(ctx), log)? {
         outcome.foreign.push(log.root().clone());
@@ -749,10 +746,7 @@ fn lock_entry(
         Err(error) if error.kind == FsErrorKind::NotFound => {}
         other => return Ok(other?),
     }
-    match ctx
-        .fs
-        .create_dir(scope, &log.lock_dir()?, TRASH_DIR_MODE)
-    {
+    match ctx.fs.create_dir(scope, &log.lock_dir()?, TRASH_DIR_MODE) {
         Ok(()) => ctx.fs.sync_dir(scope, log.root())?,
         Err(error) if error.kind == FsErrorKind::Exists => {}
         Err(error) => return Err(error.into()),
@@ -842,8 +836,7 @@ impl Entry<'_> {
                 Err(error) if error.kind == FsErrorKind::NotFound => {}
                 Err(error) => return Err(error.into()),
             }
-            self.fs()
-                .sync_dir(&self.scope, &self.log.pending_dir()?)?;
+            self.fs().sync_dir(&self.scope, &self.log.pending_dir()?)?;
         }
         Ok(result)
     }

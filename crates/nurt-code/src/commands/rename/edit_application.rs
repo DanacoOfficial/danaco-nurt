@@ -551,7 +551,12 @@ pub(super) fn file_contains(ctx: &ExecCtx, path: &FsPath, needle: &[u8]) -> bool
 }
 
 /// Returns the occurrences that remain in the file.
-pub(super) fn leftovers_in(ctx: &ExecCtx, state: &RenameState, path: &FsPath, text: &str) -> Vec<Leftover> {
+pub(super) fn leftovers_in(
+    ctx: &ExecCtx,
+    state: &RenameState,
+    path: &FsPath,
+    text: &str,
+) -> Vec<Leftover> {
     if !text.contains(&state.from) {
         return Vec::new();
     }
@@ -1046,7 +1051,12 @@ impl Applier<'_> {
 /// Problems of `after` that `before` does not have. Messages are compared
 /// with the new name read as the old one, so a message that names the
 /// symbol is not counted as new.
-pub(super) fn new_problems(before: &[Problem], after: &[Problem], from: &str, to: &str) -> Vec<Problem> {
+pub(super) fn new_problems(
+    before: &[Problem],
+    after: &[Problem],
+    from: &str,
+    to: &str,
+) -> Vec<Problem> {
     let mut known: BTreeMap<String, usize> = BTreeMap::new();
     for problem in before {
         *known.entry(problem.message.clone()).or_default() += 1;

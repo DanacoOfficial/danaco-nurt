@@ -72,12 +72,12 @@ use nurt_contracts::fs::{AbsPath, Fs};
 use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::ExecCtx;
 
+use self::attribution::Watch;
 use self::preimage::{Candidate, Limits};
 use self::prepared::{Detection, Prepared, State};
 use self::scan::{
     Bound, Kind, Racy, ScanLimits, Scope, Snapshot, Stop, has_name, racy_cutoff, scan,
 };
-use self::attribution::Watch;
 use self::watch_events::EventWatch;
 use crate::iface::{ChangeTracker, PreparedScan, TrackMode, TrackSpec};
 

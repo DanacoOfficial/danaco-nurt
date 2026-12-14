@@ -206,7 +206,6 @@ impl QjsScope {
             .insert(url.to_owned(), Self::module_pointer(value) as usize);
         Ok(value)
     }
-
 }
 mod buffers_and_host_objects;
 mod modules_and_weak_references;

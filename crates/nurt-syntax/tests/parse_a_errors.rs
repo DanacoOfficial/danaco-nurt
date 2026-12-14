@@ -480,7 +480,10 @@ mod shared_grammar {
             &["each (find \"/a\") as f { info f.path }"],
         );
         assert_eq!(error.expected, ["`)`"]);
-        assert!(parses(Variant::A, "each (find \"/a\") as f { info f.path }"));
+        assert!(parses(
+            Variant::A,
+            "each (find \"/a\") as f { info f.path }"
+        ));
     }
 
     #[test]

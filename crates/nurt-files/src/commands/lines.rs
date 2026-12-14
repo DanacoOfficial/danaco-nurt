@@ -848,9 +848,16 @@ mod tests {
         let started = std::time::Instant::now();
         let lines = source(&ctx, &args(Some(&path), None)).unwrap();
         let elapsed = started.elapsed();
-        assert!(elapsed < std::time::Duration::from_millis(200), "{elapsed:?}");
+        assert!(
+            elapsed < std::time::Duration::from_millis(200),
+            "{elapsed:?}"
+        );
         assert!(lines.len() >= 4);
-        assert!(lines.iter().all(|line| line.text == "a line of text in a large file"));
+        assert!(
+            lines
+                .iter()
+                .all(|line| line.text == "a line of text in a large file")
+        );
     }
 
     /// Checks that the start of a file cut for a demand holds complete lines
