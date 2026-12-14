@@ -95,7 +95,10 @@ fails closes the connection with 1011.
 
 **The pipeline `on_listen`.** It runs once after the server is bound, with the
 fields `address`, `host`, `port`, `secure` and `url`. With `port: 0` it tells
-the program which port the system picked.
+the program which port the system picked. It runs next to the server, so it may
+send requests to the server itself; the records it returns are the field
+`on_listen` of the result. When it fails, the server stops and the call ends
+with its error; when the server stops first, the pipeline is cancelled.
 
 **HTTPS.** `cert` and `key` name PEM files with the certificate chain and the
 private key. The server speaks TLS 1.2 and 1.3 and offers `http/1.1`. A file
@@ -177,6 +180,7 @@ The result is one `map` record:
 | `last_error` | Request or event, code and message of the last pipeline that failed, or `null`; the client only gets `500`, so the cause is read here. |
 | `rejected` | Connections and requests refused by `max_connections` and `rate_limit`. |
 | `websocket_connections`, `websocket_messages` | WebSocket connections opened and messages received. |
+| `on_listen` | Records that the pipeline `on_listen` returned; present when the call has the pipeline and it ended before the server. |
 
 Log events of the level `info` report the address and the stop, of the level
 `warn` the failures of pipelines and of the level `debug` each answered
