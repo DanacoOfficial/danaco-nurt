@@ -270,7 +270,7 @@ Przykłady:
 OK replace · 2 repl · 1 file · undo 19775
 OK remove · nothing matched
 OK git.push · irreversible: remote_ref_updated
-DECISION erase · E_CONFIRM · 30 000 files · confirm: "<token>"
+DECISION erase · E_APPROVAL_REQUIRED · critical command `erase` · next: approve: true
 DECISION git.push · E_APPROVAL_REQUIRED · critical command `git.push` · next: approve: true
 ERROR git.review · 2 errors · 1 warning
 OK git.commit · 4a2da36 "feat: add files" · master · 2 files · lines +6 −0 · undo 5

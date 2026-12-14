@@ -16,12 +16,12 @@ format = "nurt-conformance-cases/1"
 [[case]]
 id = "exec/core/erase/preview"
 kind = "exec"
-summary = "A preview of erase without confirm removes nothing and fails with E_CONFIRM, which carries the token of the permanent removal."
+summary = "A preview of erase removes nothing, needs no approval and is planned."
 fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "x\n" }] }
 program = 'erase "a.txt"'
 options = { preview = true }
 fs_after = "unchanged"
-expect = { report = { status = "failed", kind = "erase", error = { code = "E_CONFIRM", problem = "confirmation_required" } } }
+expect = { report = { status = "planned", kind = "erase" } }
 
 [[case]]
 id = "exec/core/erase/nothing-matched"

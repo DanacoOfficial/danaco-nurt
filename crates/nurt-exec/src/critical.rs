@@ -11,7 +11,7 @@
 
 //! The commands that need an approval whatever their targets.
 //!
-//! An approval is kept only for the five commands of the list approved by
+//! An approval is kept only for the six commands of the list approved by
 //! Danaco Official. The list names each command with the condition on its
 //! arguments; every other command, also one that the catalog marks external
 //! or irreversible, runs without an approval and its result shows what cannot
@@ -30,6 +30,7 @@ const CRITICAL: &[(&str, Condition)] = &[
     ("disks.partition", always),
     ("directory.remove", always),
     ("power.shutdown", always),
+    ("erase", always),
 ];
 
 /// The name of the command of `stage` when the list holds it and its
@@ -115,6 +116,8 @@ mod tests {
             command_of(&stage("power.shutdown", vec![])),
             Some("power.shutdown")
         );
+        assert_eq!(command_of(&stage("erase", vec![])), Some("erase"));
+        assert_eq!(command_of(&stage("remove", vec![])), None);
         assert_eq!(command_of(&stage("power.restart", vec![])), None);
         assert_eq!(command_of(&stage("trash.purge", vec![])), None);
     }
