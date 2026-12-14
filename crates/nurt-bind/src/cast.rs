@@ -525,23 +525,30 @@ impl Binder<'_> {
         }
     }
 
-    /// Casts the expression to the value of a pipeline.
+    /// Casts the expression to the value of a pipeline. A command of the
+    /// catalog named without arguments, `session.changes` in
+    /// `join (session.changes)`, is the pipeline of that command alone, also
+    /// when the parser read its dotted name as a field.
     fn pipeline_value(&mut self, expr: &Expr) -> CastResult {
         let pipeline = match expr {
             Expr::Sub { p, .. } => self.sub_pipeline(p)?,
-            Expr::Ident { v, span } if self.catalog.command(v).is_some() => {
+            _ => {
+                let Some((name, span)) =
+                    dotted_name(expr).filter(|(name, _)| self.catalog.command(name).is_some())
+                else {
+                    return Err(Cast::Mismatch);
+                };
                 let stage = nurt_contracts::ast::Stage {
-                    name: v.clone(),
+                    name,
                     args: Vec::new(),
-                    span: *span,
+                    span,
                 };
                 self.sub_pipeline(&Pipeline {
                     head: nurt_contracts::ast::Head::Stage(stage),
                     stages: Vec::new(),
-                    span: *span,
+                    span,
                 })?
             }
-            _ => return Err(Cast::Mismatch),
         };
         Ok(BoundExpr::Sub { p: pipeline })
     }
@@ -1292,6 +1299,28 @@ fn duplicate_key(entry: &MapEntry) -> BindError {
     )
     .at(entry.span)
     .found(entry.k.clone())
+}
+
+/// The dotted name and the span of a name or of a chain of field reads of
+/// names, `session.changes`; `None` for any other expression.
+fn dotted_name(expr: &Expr) -> Option<(String, Option<Span>)> {
+    match expr {
+        Expr::Ident { v, span } => Some((v.clone(), *span)),
+        Expr::Field {
+            name,
+            of: None,
+            span,
+        } => Some((name.clone(), *span)),
+        Expr::Field {
+            name,
+            of: Some(of),
+            span,
+        } => {
+            let (head, _) = dotted_name(of)?;
+            Some((format!("{head}.{name}"), *span))
+        }
+        _ => None,
+    }
 }
 
 /// The field written with a hyphen in its name, `content-type` or
