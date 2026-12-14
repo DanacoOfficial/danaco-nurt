@@ -491,7 +491,7 @@ def group_rows(b: Coverage) -> None:
                  tree({"in.zip": archive}), 'archive.extract "in.zip" into: "out"', "archive.extract",
                  tree({"in.zip": archive, "out/a.txt": "alpha\n"}))
     b.reversible("archive.extract-overwrite", "Undo of an extraction over existing files restores them.",
-                 tree({"in.zip": archive, "a.txt": "old\n"}), 'archive.extract "in.zip" into: "${base}"',
+                 tree({"in.zip": archive, "a.txt": "old\n"}), 'archive.extract "in.zip" into: "${base}" on_conflict: overwrite',
                  "archive.extract", tree({"in.zip": archive, "a.txt": "alpha\n"}))
     b.reversible("archive.create", "Undo of a created archive removes it.", tree({"dist/a.txt": "a"}),
                  'find "dist" |> archive.create "out.zip" base: "${base}/dist"', "archive.create")

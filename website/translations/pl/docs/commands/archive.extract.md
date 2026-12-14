@@ -49,14 +49,20 @@ nazwa jest pusta, zawiera NUL lub nie jest poprawnym UTF-8, nigdy nie jest
 rozpakowywany. Urządzenia, kolejki FIFO i inne pliki specjalne nigdy nie są
 rozpakowywane i są zgłaszane jako `special_file`.
 
+Składnik, który wychodzi poza `into`, jest pomijany, a pierwszy wiersz wyniku
+to mówi (`skipped 1 unsafe entry`). Przy `strict: true` wywołanie kończy się
+zamiast tego błędem `E_INVALID_VALUE` z problemem `archive_unsafe`, wymienia
+składniki w `sample` i niczego nie rozpakowuje.
+
 `only` wybiera składniki według ich ścieżki w archiwum, według reguł wzorców
 z `archive.list`. `strip_components` usuwa początkowe elementy ze ścieżek
 składników i celów dowiązań twardych; składnik, który pozostał bez elementów,
 jest pomijany. Gdy kilka składników ma ten sam cel, rozpakowywany jest
 ostatni z nich.
 
-Istniejący zwykły plik jest zastępowany, zachowywany lub zgłaszany jako błąd
-zgodnie z `on_conflict`. Istniejący katalog otrzymuje zawartość archiwum.
+Istniejący zwykły plik jest zgłaszany jako błąd, co jest wartością domyślną
+(`on_conflict: error`, tak jak w `copy` i `move`), zastępowany przy
+`on_conflict: overwrite` albo zachowywany przy `on_conflict: skip`. Istniejący katalog otrzymuje zawartość archiwum.
 Istniejący wpis innego typu niż składnik jest zachowywany przy
 `on_conflict: skip`, a w pozostałych przypadkach jest błędem; dowiązanie
 symboliczne o tym samym celu co składnik pozostaje bez zmian.
@@ -85,9 +91,10 @@ zapisaniem czegokolwiek.
 | `into` | `path` | wymagany | Katalog, do którego archiwum jest rozpakowywane; tworzony, gdy brakuje. |
 | `only` | `glob` | brak | Tylko wpisy, których ścieżka pasuje do tego wzorca. |
 | `strip_components` | `int` | `0` | Liczba początkowych elementów ścieżki usuwanych ze ścieżek wpisów. |
-| `on_conflict` | `enum(overwrite\|skip\|error)` | `overwrite` | Zachowanie, gdy plik docelowy już istnieje. |
+| `on_conflict` | `enum(overwrite\|skip\|error)` | `error` | Zachowanie, gdy plik docelowy już istnieje; error odrzuca wywołanie, tak jak copy i move. |
 | `preserve_permissions` | `bool` | `true` | Stosuje uprawnienia zapisane w archiwum. |
 | `allow_outside` | `bool` | `false` | Rozpakowuje wpisy, których rozwiązana ścieżka leży poza katalogiem docelowym. |
+| `strict` | `bool` | `false` | Kończy się błędem z problemem archive_unsafe, niczego nie rozpakowując, gdy wpis wychodzi poza katalog docelowy, zamiast go pomijać. |
 
 ## Wejście i wyjście {#input-and-output}
 

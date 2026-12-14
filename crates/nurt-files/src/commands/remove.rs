@@ -44,6 +44,7 @@ use crate::common::params::{EncodingParam, OnMissing, on_missing_param};
 use crate::common::path::{PATH_FIELD, path_list_arg_for_change, record_path};
 use crate::common::protect;
 use crate::common::text::{TextFile, encode_preserving, read_text, text_change};
+use crate::common::text_diff::TextDiff;
 use crate::registry;
 
 const COMMAND: &str = "remove";
@@ -173,7 +174,7 @@ impl EffectStage for Remove {
         let mut steps = state.steps;
         for edit in &state.edits {
             let file = edit.read_current(ctx)?;
-            let (step, _) = edit.step(&file)?;
+            let (step, _) = edit.step(&file, max_hunks(ctx))?;
             steps.push(step);
         }
         let mut changes = run_steps(tx, steps, fs)?;
@@ -187,6 +188,11 @@ impl EffectStage for Remove {
         outcome.changes = changes;
         Ok(outcome)
     }
+}
+
+/// Most hunks of a text difference that the report of the call carries.
+fn max_hunks(ctx: &ExecCtx) -> usize {
+    usize::try_from(ctx.config().report.diff_max_hunks).unwrap_or(usize::MAX)
 }
 
 /// Entries, text edits and registry paths of the input.
@@ -367,7 +373,7 @@ impl Planner<'_> {
                 edit.etag.as_ref(),
             )?;
             edit.etag = Some(file.etag());
-            let (step, counts) = edit.step(&file)?;
+            let (step, counts) = edit.step(&file, max_hunks(self.ctx))?;
             self.summary.lines += counts.lines;
             self.summary.matches += counts.matches;
             self.edit_changes.push(step);
@@ -490,10 +496,11 @@ impl TextEdit {
     }
 
     /// Step that writes the file without the removed text.
-    fn step(&self, file: &TextFile) -> Result<(Step, Counts)> {
+    fn step(&self, file: &TextFile, max_hunks: usize) -> Result<(Step, Counts)> {
         let (text, counts) = self.apply(&file.text)?;
         let bytes = encode_preserving(&text, file)?;
         let mut change = text_change(file, &bytes);
+        change.diff = Some(TextDiff::between(&file.path, &file.text, &text, max_hunks).hunks);
         change.removed = (counts.lines > 0).then_some(counts.lines);
         change.replacements = (counts.matches > 0).then_some(counts.matches);
         let step = Step::new(file.target(), vec![Mutation::WriteBytes(bytes)]).with_detail(change);
@@ -1071,6 +1078,32 @@ mod tests {
         );
         assert_eq!(run.changes[0].replacements, Some(2));
         assert_eq!(run.summary("matches"), Some(2));
+    }
+
+    /// The change of removed matched text carries the difference of the file.
+    #[test]
+    fn removed_matches_carry_the_difference_of_the_file() {
+        let test = TestContext::new();
+        let path = file(&test, "/data/a.txt", b"ok\nERROR x slow\nnext\n");
+        let records = vec![found(&test, &path, 2, 1, "ERROR x")];
+        let run = run(&Remove, &test, &BoundArgs::new(COMMAND), Some(records)).unwrap();
+        let hunks = run.changes[0].diff.as_ref().expect("the change has a diff");
+        assert_eq!(hunks.len(), 1);
+        assert!(hunks[0].lines.contains(&"-ERROR x slow".to_owned()));
+        assert!(hunks[0].lines.contains(&"+ slow".to_owned()));
+    }
+
+    /// The change of removed lines carries the difference of the file.
+    #[test]
+    fn removed_lines_carry_the_difference_of_the_file() {
+        let test = TestContext::new();
+        let path = file(&test, "/data/a.txt", b"one\ntwo\nthree\n");
+        let records = vec![line(&test, &path, 2)];
+        let run = run(&Remove, &test, &BoundArgs::new(COMMAND), Some(records)).unwrap();
+        let hunks = run.changes[0].diff.as_ref().expect("the change has a diff");
+        assert_eq!(hunks.len(), 1);
+        assert!(hunks[0].lines.contains(&"-two".to_owned()));
+        assert_eq!(run.changes[0].removed, Some(1));
     }
 
     /// Covers the case: line records of a changed file are stale.

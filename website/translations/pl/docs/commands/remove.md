@@ -62,7 +62,7 @@ Rekord z `etag` musi nadal mieć ten znacznik jednostki; zmieniony wpis lub plik
 | `source` | `none` | `effect` |
 | `stage` | `entry`, `registry_value`, `line`, `match`, `item`, `node`, `job` | `effect` |
 
-Rekord `effect` ma jedną zmianę `change` z akcją `delete` dla każdego usuniętego wpisu; katalog usunięty wraz z zawartością ma flagę `recursive`. Plik edytowany przez rekordy `line` lub `match` ma jedną zmianę `change` z akcją `modify` i liczbą usuniętych wierszy lub dopasowań. Podsumowanie `summary` zlicza `removed`, `files`, `directories`, `links`, `bytes`, `missing`, `lines` i `matches`.
+Rekord `effect` ma jedną zmianę `change` z akcją `delete` dla każdego usuniętego wpisu; katalog usunięty wraz z zawartością ma flagę `recursive`. Plik edytowany przez rekordy `line` lub `match` ma jedną zmianę `change` z akcją `modify`, liczbą usuniętych wierszy lub dopasowań oraz różnicą `diff` pliku, tak jak podają ją `write`, `edit` i `patch`; rekordy `match` usuwają dopasowany tekst, a nie cały wiersz, więc całe wiersze usuwa `lines ... |> remove`. Podsumowanie `summary` zlicza `removed`, `files`, `directories`, `links`, `bytes`, `missing`, `lines` i `matches`.
 
 ## Skutek {#effect}
 

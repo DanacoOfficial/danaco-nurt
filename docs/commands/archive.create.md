@@ -37,7 +37,9 @@ the entry `base` itself adds its content without a member of its own.
 
 Members are stored in byte order of their names, with the permissions and
 modification times of the files and without account names, so the same tree
-always produces the same archive. Symbolic links are stored as links; with
+always produces the same archive. A tar archive stores the user and group ids
+of the files (`owner: preserve`, the default) or `0/0` with `owner: root`; zip
+and 7z store no owner. Symbolic links are stored as links; with
 `follow_links: true` the files and directories they lead to are stored
 instead, and a link that leads back into a directory being stored is skipped
 and reported with `link_loop_skipped`. Devices, FIFOs and other special
@@ -62,6 +64,7 @@ An empty input creates an empty archive.
 | `base` | `path` | none | Directory that entry names in the archive are relative to. |
 | `level` | `int` | none | Compression level of the format. |
 | `follow_links` | `bool` | `false` | Store the targets of symbolic links instead of the links. |
+| `owner` | `enum(preserve\|root)` | `preserve` | Owner stored in a tar archive: preserve writes the user and group ids of the files, root writes 0/0. Other formats store no owner. |
 
 ## Input and output
 

@@ -47,13 +47,19 @@ empty, contains NUL or is not valid UTF-8 is never extracted. Devices, FIFOs
 and other special files are never extracted and are reported with
 `special_file`.
 
+A member that leaves `into` is skipped and the first line of the result says
+so (`skipped 1 unsafe entry`). With `strict: true` the call fails instead,
+with `E_INVALID_VALUE` and the problem `archive_unsafe`, names the members in
+`sample` and extracts nothing.
+
 `only` selects members by their path in the archive, with the pattern rules
 of `archive.list`. `strip_components` removes leading components from member
 paths and hard link targets; a member left without components is skipped.
 When several members have the same destination, the last one is extracted.
 
-An existing regular file is replaced, kept or reported as an error according
-to `on_conflict`. An existing directory receives the content of the archive.
+An existing regular file is reported as an error, which is the default
+(`on_conflict: error`, as for `copy` and `move`), replaced with
+`on_conflict: overwrite` or kept with `on_conflict: skip`. An existing directory receives the content of the archive.
 An existing entry of another type than the member is kept with
 `on_conflict: skip` and is an error otherwise; a symbolic link with the same
 target as the member is left unchanged.
@@ -81,9 +87,10 @@ declares more fails before anything is written.
 | `into` | `path` | required | Directory to extract into; created when missing. |
 | `only` | `glob` | none | Only entries whose path matches this pattern. |
 | `strip_components` | `int` | `0` | Number of leading path components removed from entry paths. |
-| `on_conflict` | `enum(overwrite\|skip\|error)` | `overwrite` | Behaviour when a target file already exists. |
+| `on_conflict` | `enum(overwrite\|skip\|error)` | `error` | Behaviour when a target file already exists; error refuses the call, as copy and move do. |
 | `preserve_permissions` | `bool` | `true` | Apply the permissions stored in the archive. |
 | `allow_outside` | `bool` | `false` | Extract entries whose resolved path lies outside the target directory. |
+| `strict` | `bool` | `false` | Fail with the problem archive_unsafe, extracting nothing, when an entry resolves outside the target directory, instead of skipping it. |
 
 ## Input and output
 
