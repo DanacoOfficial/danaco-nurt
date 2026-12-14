@@ -7,7 +7,7 @@
 # Responsibility:   Runs the full check of a release branch: the workflow release-check.yml on GitHub Actions, or with --local the program danaco-git-test with the scope release.
 # Dependencies:     tools/release/github-runs.sh, .github/workflows/release-check.yml, gh, git; with --local tools/verify/verify.py, danaco-git-test, tests/run-all.sh
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-14
+# Version:          0.1.11, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -euo pipefail
