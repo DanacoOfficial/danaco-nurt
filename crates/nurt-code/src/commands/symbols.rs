@@ -423,7 +423,7 @@ impl CodeSymbols {
         options: &Options,
         symbols: Vec<SemanticSymbol>,
     ) -> Vec<Found> {
-        let mut files: HashMap<PathBuf, FileFacts> = HashMap::new();
+        let mut files: HashMap<PathBuf, ServerFile> = HashMap::new();
         let mut seen = BTreeSet::new();
         let mut found = Vec::new();
         for mut symbol in symbols {
@@ -470,7 +470,7 @@ impl CodeSymbols {
                     }
                     _ => Vec::new(),
                 };
-                FileFacts {
+                ServerFile {
                     etag: source.map(|source| source.entity_tag()).unwrap_or_default(),
                     syntax,
                 }
@@ -789,7 +789,7 @@ impl ReadStage for CodeSymbols {
 
 /// What the records of the server need of a file: its entity tag and the
 /// symbols of its syntax analysis.
-struct FileFacts {
+struct ServerFile {
     etag: String,
     syntax: Vec<SymbolInfo>,
 }
