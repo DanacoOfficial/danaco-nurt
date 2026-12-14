@@ -55,6 +55,8 @@ Cel złożony z kroków zależnych (zbuduj, potem przetestuj, potem pierwsza prz
 project.check path: "/srv/app" steps: [build, test]
 ```
 
+## Ciąg dowolnych programów {#a-chain-of-any-programs}
+
 `steps` jest ciągiem dowolnych programów. Wykonuje kroki po kolei i zatrzymuje się na pierwszym kroku, który się nie udał; wcześniejsze zmiany plików są cofane, a błąd wskazuje nieudany krok i niesie polecenie, kod zakończenia, pierwsze błędy zapisane przez znane narzędzie (`diagnostics`) oraz ostatnie wiersze wyjścia. Skrypt (`script: true`) także zatrzymuje się na pierwszym potoku, który się nie udał, i wymienia potoki, które się nie wykonały.
 
 ```nurt
@@ -68,11 +70,13 @@ steps {
 
 Pliki, które program zmienia, są wykrywane tylko w ścieżkach wskazanych przez `watch`; wartością domyślną jest katalog roboczy programu. `track_changes` wybiera `scan`, `events`, `auto` lub `none`. Zmiana dokonana przez program jest rejestrowana w koszu, a gdy jej poprzedniego stanu nie udało się zachować, jest oznaczana jako nieodwracalna.
 
-`watch` obserwuje katalogi: moduł śledzenia zmian porównuje obserwowane katalogi przed programem i po nim. Gdy wywołanie może użyć systemowego mechanizmu do tego, moduł poznaje też proces, który zapisał każdy plik, i pomija zmianę, którą zapisały wyłącznie procesy spoza drzewa procesów programu. Mechanizmem jest fanotify w Linuksie (uprawnienie `CAP_SYS_ADMIN`), ślad zdarzeń dostawców plików i procesów w Windows (uprawnienia administratora) oraz `fs_usage` w macOS (root). Zapis procesu, którego nie da się rozpoznać, pozostaje przypisany programowi. Bez uprawnień żaden proces nie jest przypisywany: plik, który inny proces zmienia w obserwowanym katalogu w czasie działania programu, na przykład kompilacja uruchomiona gdzie indziej, jest zgłaszany jako zmiana tego uruchomienia, a uwaga `detection_scope` to mówi. Pomijana i liczona w `other_sessions` jest tylko zmiana, którą kosz zapisał w operacji innej sesji, zatwierdzonej w czasie działania programu. Gdy obserwowany katalog jest współdzielony (katalog tymczasowy systemu albo katalog, w którym zmieniały pliki inne sesje), raport zawiera `changes_scope: shared` i uwagę `detection_scope`; zawęź `watch` do katalogu, który program zmienia.
-
 ```nurt
 run ["./build.sh"] cwd: "/srv/app" watch: ["/srv/app/dist"] track_changes: scan
 ```
+
+## Procesy, które zapisały pliki {#the-processes-that-wrote-the-files}
+
+`watch` obserwuje katalogi: moduł śledzenia zmian porównuje obserwowane katalogi przed programem i po nim. Gdy wywołanie może użyć systemowego mechanizmu do tego, moduł poznaje też proces, który zapisał każdy plik, i pomija zmianę, którą zapisały wyłącznie procesy spoza drzewa procesów programu. Mechanizmem jest fanotify w Linuksie (uprawnienie `CAP_SYS_ADMIN`), ślad zdarzeń dostawców plików i procesów w Windows (uprawnienia administratora) oraz `fs_usage` w macOS (root). Zapis procesu, którego nie da się rozpoznać, pozostaje przypisany programowi. Bez uprawnień żaden proces nie jest przypisywany: plik, który inny proces zmienia w obserwowanym katalogu w czasie działania programu, na przykład kompilacja uruchomiona gdzie indziej, jest zgłaszany jako zmiana tego uruchomienia, a uwaga `detection_scope` to mówi. Pomijana i liczona w `other_sessions` jest tylko zmiana, którą kosz zapisał w operacji innej sesji, zatwierdzonej w czasie działania programu. Gdy obserwowany katalog jest współdzielony (katalog tymczasowy systemu albo katalog, w którym zmieniały pliki inne sesje), raport zawiera `changes_scope: shared` i uwagę `detection_scope`; zawęź `watch` do katalogu, który program zmienia.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

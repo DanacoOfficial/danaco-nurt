@@ -302,6 +302,11 @@ The exit code is 0 on success, 1 after a terminating error or when the last stat
 | administration | `ScheduledTasks`, `NetSecurity`, `Storage`, `NetTCPIP`, `NetAdapter`, `DnsClient`, `CimCmdlets`, `Get-WinEvent`, `ActiveDirectory`, `Hyper-V`, `IISAdministration`, `WebAdministration`; each cmdlet calls the native Nurt command of the same task |
 | .NET types | an emulation of the frequently used types of `System`, `System.IO`, `System.Text`, `System.Collections`, `System.Net`, `System.Security.Cryptography`, `System.Xml`, `System.Diagnostics` and `System.Threading`, for example `[System.IO.File]::ReadAllText()`, `[Math]::Round()`, `[DateTime]::UtcNow`, `[Convert]::ToBase64String()` |
 | COM on Windows | `WScript.Shell`, `Scripting.FileSystemObject` and `Shell.Application` through `New-Object -ComObject` and `[Activator]::CreateInstance([type]::GetTypeFromProgID(…))` |
+
+## Modules, jobs and remote execution
+
+| Area | Coverage |
+|---|---|
 | modules | `Import-Module`, `.psd1` manifests, `.psm1` scripts, `Export-ModuleMember`, `$env:PSModulePath`, `Install-Module` from the PowerShell Gallery |
 | jobs | `Start-Job`, `Start-ThreadJob`, `ForEach-Object -Parallel`, `Receive-Job`, `Wait-Job` |
 | remote execution | `Invoke-Command`, `New-PSSession` and `Enter-PSSession`: `-ComputerName` with the remoting protocol over WS-Management (HTTPS, NTLM, Basic or the Kerberos ticket), `-HostName` and `-SSHTransport` through the native remote commands of Nurt over SSH |

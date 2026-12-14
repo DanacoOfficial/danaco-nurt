@@ -28,16 +28,21 @@ między procesami.
 | `@changed` | pliki zmienione w sesji, najpóźniej zmieniony na końcu, najwyżej 500 |
 | `@failed` | wywołania zakończone błędem, najpóźniejsze pierwsze, najwyżej 20 |
 
-Każdy program czyta je bez `let`, a `context` podsumowuje je w jednym rekordzie:
-liczba wywołań, ostatni wynik, liczby zmienionych plików i nieudanych wywołań,
-ostatni błąd i działające zadania.
-
-```nurt
-context
-```
+Każdy program czyta je bez `let`, na przykład pliki zmienione w sesji,
+posortowane według ścieżki:
 
 ```nurt
 @changed |> sort path
+```
+
+## Podsumowanie sesji {#the-summary-of-a-session}
+
+`context` podsumowuje fakty w jednym rekordzie: liczba wywołań, ostatni wynik,
+liczby zmienionych plików i nieudanych wywołań, ostatni błąd i działające
+zadania.
+
+```nurt
+context
 ```
 
 ## Parametr, który uzupełnia sesja {#a-parameter-that-the-session-fills}
