@@ -413,7 +413,7 @@ name = "kind"
 type = "enum(inner|left)"
 default = "inner"
 values = ["inner", "left"]
-summary = "inner drops records without a match; left keeps them with an empty list."
+summary = "`inner` drops records without a match; `left` keeps them with an empty list."
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
