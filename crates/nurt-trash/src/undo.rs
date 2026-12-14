@@ -1273,7 +1273,12 @@ where
     for planned in &plan.items {
         for (path, expected) in conflict::expected_after(&planned.item.target, planned.item.role) {
             let key = store.item_key(&path)?;
-            if let Some(&op) = later.get(&key).filter(|&&op| op > planned.op) {
+            let blocking = if planned.item.target.action == TargetAction::Attributes {
+                &later.beyond_content
+            } else {
+                &later.any
+            };
+            if let Some(&op) = blocking.get(&key).filter(|&&op| op > planned.op) {
                 let actual = conflict::current_hash(store, &path)?;
                 conflicts.push(Conflict {
                     op: planned.op,
@@ -1378,13 +1383,36 @@ fn changed_inside_later(view: &View, plan: &Plan, op: OpId, dir: &TargetPath) ->
         })
 }
 
+/// The later entries that change an address, newest per address key.
+#[derive(Debug, Default)]
+struct LaterChanges {
+    /// Entries of any kind of change.
+    any: HashMap<ItemKey, OpId>,
+    /// Entries that do more than replace or extend the content: a change of
+    /// attributes, a removal, a rename or the creation of an entry. A change
+    /// of attributes conflicts only with these; a later write of the content
+    /// leaves the attributes that it recorded as they were.
+    beyond_content: HashMap<ItemKey, OpId>,
+}
+
+/// Whether the action only replaces, extends or cuts the content of a file.
+fn changes_content_only(action: &TargetAction) -> bool {
+    matches!(
+        action,
+        TargetAction::Modify
+            | TargetAction::Append
+            | TargetAction::Truncate
+            | TargetAction::ExternalWrite
+    )
+}
+
 /// Newest entry outside the plan, newer than its oldest entry, whose change
 /// of an address is still in effect, per address key.
-fn later_changes<S>(store: &S, view: &View, plan: &Plan) -> Result<HashMap<ItemKey, OpId>>
+fn later_changes<S>(store: &S, view: &View, plan: &Plan) -> Result<LaterChanges>
 where
     S: TargetProbe + ?Sized,
 {
-    let mut later = HashMap::new();
+    let mut later = LaterChanges::default();
     let Some(oldest) = plan.items.iter().map(|planned| planned.op).min() else {
         return Ok(later);
     };
@@ -1400,8 +1428,13 @@ where
             .iter()
             .filter(|item| item.is_in_effect() && net_applied(view, item, bound));
         for item in in_effect {
+            let beyond = !changes_content_only(&item.target.action);
             for address in conflict::addresses(&item.target, item.role) {
-                later.entry(store.item_key(&address)?).or_insert(entry.op);
+                let key = store.item_key(&address)?;
+                later.any.entry(key.clone()).or_insert(entry.op);
+                if beyond {
+                    later.beyond_content.entry(key).or_insert(entry.op);
+                }
             }
         }
     }

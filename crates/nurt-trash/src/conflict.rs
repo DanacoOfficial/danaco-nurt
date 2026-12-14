@@ -385,6 +385,21 @@ pub(crate) fn expected_after(
     let Some(after) = &target.after else {
         return Vec::new();
     };
+    if target.action == TargetAction::Attributes {
+        // A change of attributes records the kind and the permissions only;
+        // the size and the content are not its business, and a later write
+        // of the content does not make it a conflict.
+        let expected = match Expected::after(after) {
+            Expected::Present { kind, mode, .. } => Expected::Present {
+                kind,
+                size: None,
+                mode,
+                hash: None,
+            },
+            absent => absent,
+        };
+        return vec![(target.path.clone(), expected)];
+    }
     match local_rename(target, role) {
         Some(to) => vec![
             (target.path.clone(), Expected::Absent),
