@@ -117,6 +117,28 @@ fn counts_the_directories_that_no_row_lists() {
 }
 
 #[test]
+fn files_sorted_across_directories_are_not_drawn_as_a_tree() {
+    let sorted = [
+        found("/srv/app/src/c.go", 2, false, 300),
+        found("/srv/app/lib/x/a.go", 3, false, 200),
+        found("/srv/app/src/d.go", 2, false, 100),
+    ];
+    assert!(!is_tree(&sorted));
+    let one_directory = [
+        found("/srv/app/src/c.go", 2, false, 300),
+        found("/srv/app/src/d.go", 2, false, 100),
+        found("/srv/app/src/a.go", 2, false, 50),
+    ];
+    assert!(is_tree(&one_directory));
+    let directory_after_content = [
+        found("/srv/app/a.txt", 1, false, 4),
+        found("/srv/app/sub/deep", 2, true, 0),
+        found("/srv/app/sub", 1, true, 0),
+    ];
+    assert!(is_tree(&directory_after_content));
+}
+
+#[test]
 fn draws_matches_of_different_directories_under_each_directory() {
     let rows = [
         found("/srv/app/lib/x/a.go", 3, false, 1),
