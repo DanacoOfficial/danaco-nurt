@@ -12,7 +12,7 @@
 # Deployment
 
 This directory holds the recipe by which `danaco-release` builds and releases
-the website `https://nurt.danaco-group.pl/` on the server danaco-nexus.
+the website `https://nurt.danaco-group.pl/` on the deployment server.
 
 | Path | Content |
 |---|---|
@@ -21,7 +21,7 @@ the website `https://nurt.danaco-group.pl/` on the server danaco-nexus.
 
 ## Commands
 
-Run in the project directory `/danaco-nexus/danaco-projects/danaco-nurt`:
+Run in the project directory of the deployment server:
 
 ```sh
 sudo danaco-release build website            # release of origin/main in releases/website/

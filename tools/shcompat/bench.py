@@ -32,7 +32,7 @@ import sys
 import tempfile
 
 BASH = "/usr/bin/bash"
-HYPERFINE = shutil.which("hyperfine") or "/danaco-nexus/danaco-programs/bin/hyperfine"
+HYPERFINE = shutil.which("hyperfine") or "hyperfine"
 RATIO_LIMIT = 2.0
 START_EXTRA_LIMIT = 0.005
 

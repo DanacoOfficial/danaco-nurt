@@ -142,10 +142,15 @@ fn send_first(
     header.msg_iov = &raw mut vector;
     header.msg_iovlen = 1;
     header.msg_control = control.as_mut_ptr().cast();
+    #[allow(
+        clippy::useless_conversion,
+        reason = "the type of msg_controllen differs between the platforms"
+    )]
     // SAFETY: `CMSG_SPACE` only computes a size.
-    header.msg_controllen = unsafe { libc::CMSG_SPACE(fd_size()) }
+    let control_length = unsafe { libc::CMSG_SPACE(fd_size()) }
         .try_into()
         .unwrap_or_default();
+    header.msg_controllen = control_length;
     // SAFETY: `msg_control` points to `control`, which is aligned to 8 bytes
     // and larger than the space of one `SCM_RIGHTS` message, so the first
     // header and its data lie inside it.
@@ -153,7 +158,12 @@ fn send_first(
         let message = libc::CMSG_FIRSTHDR(&raw const header);
         (*message).cmsg_level = libc::SOL_SOCKET;
         (*message).cmsg_type = libc::SCM_RIGHTS;
-        (*message).cmsg_len = libc::CMSG_LEN(fd_size()).try_into().unwrap_or_default();
+        #[allow(
+            clippy::useless_conversion,
+            reason = "the type of cmsg_len differs between the platforms"
+        )]
+        let length = libc::CMSG_LEN(fd_size()).try_into().unwrap_or_default();
+        (*message).cmsg_len = length;
         std::ptr::write_unaligned(libc::CMSG_DATA(message).cast::<i32>(), fd);
     }
     loop {
@@ -291,7 +301,7 @@ pub(crate) fn adopt(scope: &mut dyn Scope, received: Received) -> JsResult<Value
 
 /// A handle cannot be received on Windows.
 #[cfg(not(unix))]
-pub(crate) fn adopt(scope: &mut dyn Scope, received: Received) -> JsResult<Value> {
+pub(crate) fn adopt(_scope: &mut dyn Scope, received: Received) -> JsResult<Value> {
     match received {}
 }
 
