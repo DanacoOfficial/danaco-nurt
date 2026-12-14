@@ -1049,12 +1049,11 @@ fn unsafe_error(notable: &[NotableEntry], rejected: u64) -> Error {
         .filter_map(|entry| entry.path.clone())
         .collect();
     let mut error = Error::new(
-        ErrorCode::InvalidValue,
+        ErrorCode::ArchiveUnsafe,
         format!(
             "the archive holds {rejected} unsafe member(s) that resolve outside `{INTO}`; nothing was extracted: remove `{STRICT}: true` to skip them"
         ),
     )
-    .with_problem("archive_unsafe")
     .with_detail("rejected", Json::from(rejected));
     for member in members {
         error = error.with_sample(member);
@@ -1278,8 +1277,7 @@ mod tests {
             ..NotableEntry::new(Notable::ArchivePathEscape)
         }];
         let error = unsafe_error(&notable, 1);
-        assert_eq!(error.code(), ErrorCode::InvalidValue);
-        assert_eq!(error.problem.as_deref(), Some("archive_unsafe"));
+        assert_eq!(error.code(), ErrorCode::ArchiveUnsafe);
         assert_eq!(error.sample, ["archive:/in/a.zip!/../evil.txt"]);
     }
 

@@ -51,8 +51,8 @@ rozpakowywane i są zgłaszane jako `special_file`.
 
 Składnik, który wychodzi poza `into`, jest pomijany, a pierwszy wiersz wyniku
 to mówi (`skipped 1 unsafe entry`). Przy `strict: true` wywołanie kończy się
-zamiast tego błędem `E_INVALID_VALUE` z problemem `archive_unsafe`, wymienia
-składniki w `sample` i niczego nie rozpakowuje.
+zamiast tego błędem `E_ARCHIVE_UNSAFE`, wymienia składniki w `sample` i
+niczego nie rozpakowuje.
 
 `only` wybiera składniki według ich ścieżki w archiwum, według reguł wzorców
 z `archive.list`. `strip_components` usuwa początkowe elementy ze ścieżek
@@ -94,7 +94,7 @@ zapisaniem czegokolwiek.
 | `on_conflict` | `enum(overwrite\|skip\|error)` | `error` | Zachowanie, gdy plik docelowy już istnieje; error odrzuca wywołanie, tak jak copy i move. |
 | `preserve_permissions` | `bool` | `true` | Stosuje uprawnienia zapisane w archiwum. |
 | `allow_outside` | `bool` | `false` | Rozpakowuje wpisy, których rozwiązana ścieżka leży poza katalogiem docelowym. |
-| `strict` | `bool` | `false` | Kończy się błędem z problemem archive_unsafe, niczego nie rozpakowując, gdy wpis wychodzi poza katalog docelowy, zamiast go pomijać. |
+| `strict` | `bool` | `false` | Kończy się błędem E_ARCHIVE_UNSAFE, niczego nie rozpakowując, gdy wpis wychodzi poza katalog docelowy, zamiast go pomijać. |
 
 ## Wejście i wyjście {#input-and-output}
 
@@ -149,6 +149,7 @@ archive.extract "/srv/dl/release.tar" into: "/srv/app" on_conflict: skip
 | `E_NOT_FOUND` | `path` nie istnieje | Sprawdź ścieżkę. |
 | `E_FORMAT` | plik nie jest archiwum obsługiwanego formatu albo archiwum jest uszkodzone | Sprawdź plik. |
 | `E_ENCRYPTED` | wybrany składnik jest zaszyfrowany | Odszyfruj archiwum jego własnym narzędziem albo wyłącz składnik za pomocą `only`. |
+| `E_ARCHIVE_UNSAFE` | `strict` ma wartość `true`, a składnik wychodzi poza `into` | Usuń `strict: true`, aby pominąć składnik, albo rozpakuj zaufane archiwum. |
 | `E_LIMIT` | deklarowany rozmiar po rozpakowaniu lub stopień kompresji przekracza limit | Sprawdź archiwum; może to być bomba dekompresyjna. |
 | `E_EXISTS` | cel istnieje, a `on_conflict` ma wartość `error`, istniejący wpis ma inny typ niż składnik albo `into` nie jest katalogiem | Ustaw `on_conflict`, usuń wpis albo wybierz inny `into`. |
 | `E_STALE` | archiwum lub cel zmienił się po sporządzeniu planu | Uruchom polecenie ponownie. |

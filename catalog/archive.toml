@@ -93,7 +93,7 @@ summary = "Extract entries whose resolved path lies outside the target directory
 name = "strict"
 type = "bool"
 default = "false"
-summary = "Fail with the problem archive_unsafe, extracting nothing, when an entry resolves outside the target directory, instead of skipping it."
+summary = "Fail with E_ARCHIVE_UNSAFE, extracting nothing, when an entry resolves outside the target directory, instead of skipping it."
 
 [[command]]
 name = "archive.create"
