@@ -23,7 +23,7 @@
 
 use std::collections::HashMap;
 use std::os::windows::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -107,7 +107,7 @@ impl Watch {
         Some(Self {
             name,
             log,
-            roots: roots.to_vec(),
+            roots: roots.iter().map(|root| long_path(root.as_path())).collect(),
             snapshot: running_parents(),
         })
     }
@@ -162,6 +162,21 @@ impl Watch {
         };
         collect(&events, &self.roots, std::process::id(), &parent)
     }
+}
+
+/// The directory in the long form of its names, `C:\Users\runneradmin` for
+/// `C:\Users\RUNNER~1`, because the trace names the files in that form; a
+/// directory that cannot be resolved stays as it is.
+fn long_path(root: &Path) -> PathBuf {
+    let Ok(resolved) = std::fs::canonicalize(root) else {
+        return root.to_path_buf();
+    };
+    let local = resolved
+        .to_str()
+        .and_then(|text| text.strip_prefix(r"\\?\"))
+        .filter(|rest| rest.as_bytes().get(1) == Some(&b':'))
+        .map(PathBuf::from);
+    local.unwrap_or(resolved)
 }
 
 /// Runs a program of the system without a window and says whether it ended
