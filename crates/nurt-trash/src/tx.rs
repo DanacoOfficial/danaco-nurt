@@ -139,6 +139,17 @@ pub(crate) fn begin_linked(ctx: &LogCtx, request: BeginRequest, link: Link) -> T
     Tx::new(ctx, request, link)
 }
 
+/// Entries that an undo or a redo restores from, sorted and without
+/// repetition.
+fn link_sources(link: &Link) -> Vec<OpId> {
+    let mut sources: Vec<OpId> = link.items.iter().map(|item| item.op).collect();
+    sources.extend(link.undo_of.iter().copied());
+    sources.extend(link.redo_of);
+    sources.sort_unstable();
+    sources.dedup();
+    sources
+}
+
 /// Relation of an undo or redo entry to its source entries.
 #[derive(Default)]
 pub(crate) struct Link {
@@ -335,6 +346,9 @@ pub(crate) struct Tx<'a> {
     ctx: &'a LogCtx,
     request: BeginRequest,
     link: Link,
+    /// Entries that an undo or a redo restores from, sorted and without
+    /// repetition; computed once, because admission asks for them per target.
+    sources: Vec<OpId>,
     phase: Phase,
     op: Option<OpId>,
     unavailable: Option<Irreversible>,
@@ -381,6 +395,10 @@ pub(crate) struct Tx<'a> {
     /// Numbers of targets declared when each open savepoint was set, the
     /// innermost last.
     savepoints: Vec<usize>,
+    /// Bytes of the content after the change that the records of the targets
+    /// keep, summed over the targets; `finish` keeps it up to date, so the
+    /// budget of the kept content is checked without a pass over the targets.
+    kept_after_bytes: u64,
     /// A crash was injected while the cascade of preservation paths opened a
     /// part; the transaction stops at the next check.
     halt_pending: bool,
@@ -704,6 +722,7 @@ impl<'a> Tx<'a> {
             ast_hash: ast_hash(&ast),
             ast,
             request,
+            sources: link_sources(&link),
             link,
             phase: Phase::Open,
             op: None,
@@ -727,6 +746,7 @@ impl<'a> Tx<'a> {
             unsynced: Unsynced::default(),
             incremental: false,
             savepoints: Vec::new(),
+            kept_after_bytes: 0,
             halt_pending: false,
         }
     }

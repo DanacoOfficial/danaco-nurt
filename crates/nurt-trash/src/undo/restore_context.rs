@@ -156,15 +156,20 @@ impl<'a> RestoreTx for CtxRestore<'a> {
             .iter()
             .map(|(op, parts)| (*op, record_index(parts)))
             .collect();
+        let roles: HashMap<OpId, RoleIndex<'_>> = sources
+            .iter()
+            .map(|(op, parts)| (*op, role_index(parts)))
+            .collect();
         let mut steps = Vec::with_capacity(self.plan.items.len());
         let mut spans = Vec::with_capacity(self.plan.items.len());
         for item in &self.plan.items {
             // A rename across volumes keeps one record per role under one
             // index; the role of the item selects the record whose preserved
             // content belongs to the address being restored.
-            let found = sources
+            let found = roles
                 .get(&item.source.op)
-                .and_then(|parts| record_for(parts, item.source.index, item.role))
+                .and_then(|roles| roles.get(&(item.source.index, item.role)))
+                .copied()
                 .or_else(|| {
                     records
                         .get(&item.source.op)

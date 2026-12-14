@@ -218,7 +218,7 @@ pub struct TargetRecord {
 }
 
 /// Role of a target record.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TargetRole {
     /// The record describes the whole target.

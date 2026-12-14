@@ -529,12 +529,7 @@ impl Tx<'_> {
     /// release them to make room for the entry of the restore, because the
     /// restore reads their content after it.
     pub(super) fn sources(&self) -> Vec<OpId> {
-        let mut sources: Vec<OpId> = self.link.items.iter().map(|item| item.op).collect();
-        sources.extend(self.link.undo_of.iter().copied());
-        sources.extend(self.link.redo_of);
-        sources.sort_unstable();
-        sources.dedup();
-        sources
+        self.sources.clone()
     }
 
     /// Records that this operation released the trash entries of earlier

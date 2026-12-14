@@ -445,19 +445,26 @@ pub(crate) fn record_index(parts: &[StoredPart]) -> RecordIndex<'_> {
     index
 }
 
-/// Record of target `index` in the given role, with the directory of its
-/// part. A rename across volumes keeps one record per role under one index,
-/// so the role decides which preserved content belongs to which address.
-pub(crate) fn record_for(
-    parts: &[StoredPart],
-    index: TargetIndex,
-    role: TargetRole,
-) -> Option<(&EntryLayout, &TargetRecord)> {
-    parts.iter().find_map(|part| {
-        part.manifest
-            .target(index, role)
-            .map(|record| (&part.entry, record))
-    })
+/// Records of the targets of an entry by target index and role, with the
+/// directory of their part.
+pub(crate) type RoleIndex<'a> =
+    HashMap<(TargetIndex, TargetRole), (&'a EntryLayout, &'a TargetRecord)>;
+
+/// Index of the records among the parts of an entry by target index and
+/// role; the first record of a pair in the order of the parts is taken. A
+/// rename across volumes keeps one record per role under one index, so the
+/// role decides which preserved content belongs to which address. The index
+/// is built once, because a restore of many targets looks up each of them.
+pub(crate) fn role_index(parts: &[StoredPart]) -> RoleIndex<'_> {
+    let mut index = RoleIndex::new();
+    for part in parts {
+        for record in &part.manifest.targets {
+            index
+                .entry((record.index, record.role))
+                .or_insert((&part.entry, record));
+        }
+    }
+    index
 }
 
 /// Preserved content of one target.
@@ -989,7 +996,7 @@ mod tests {
     fn the_record_of_a_rename_across_volumes_is_found_by_its_role() {
         use nurt_contracts::log::TargetAction;
 
-        use super::{StoredPart, record_for, record_index};
+        use super::{StoredPart, record_index, role_index};
         use crate::layout::EntryLayout;
         use crate::manifest::tests::sample;
         use crate::manifest::{Items, StateRecord, TargetRole};
@@ -1015,8 +1022,11 @@ mod tests {
             items: Items::default(),
         };
         let parts = [part];
+        let roles = role_index(&parts);
         let blob = |role| {
-            record_for(&parts, index, role).and_then(|(_, record)| record.before.blob.clone())
+            roles
+                .get(&(index, role))
+                .and_then(|(_, record)| record.before.blob.clone())
         };
         assert_eq!(blob(TargetRole::Source).as_deref(), Some("source-blob"));
         assert_eq!(

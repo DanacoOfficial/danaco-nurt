@@ -54,8 +54,8 @@ use sha2::{Digest, Sha256};
 use crate::blob;
 use crate::conflict::{self, Expected, ItemKey, MergeSource, Refusal, Refused, TargetProbe};
 use crate::history::{
-    EntryItem, EntrySource, ItemSource, LogEntry, RecordIndex, StoredPart, record_for,
-    record_index, stored_parts,
+    EntryItem, EntrySource, ItemSource, LogEntry, RecordIndex, RoleIndex, StoredPart, record_index,
+    role_index, stored_parts,
 };
 use crate::layout::EntryLayout;
 use crate::manifest::{

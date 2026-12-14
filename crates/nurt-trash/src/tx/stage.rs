@@ -387,7 +387,13 @@ impl Tx<'_> {
             },
         };
         let state = after.to_state();
-        table_at_mut(&mut self.targets, position)?.record.after = Some(after);
+        let record = &mut table_at_mut(&mut self.targets, position)?.record;
+        let previous = record.after.as_ref().map_or(0, kept_len);
+        self.kept_after_bytes = self
+            .kept_after_bytes
+            .saturating_sub(previous)
+            .saturating_add(kept_len(&after));
+        record.after = Some(after);
         Ok(Applied {
             index,
             after: state,
@@ -412,13 +418,7 @@ impl Tx<'_> {
             return None;
         }
         let size = after.size.filter(|size| *size <= AFTER_CONTENT_LIMIT)?;
-        let kept: u64 = self
-            .targets
-            .iter()
-            .filter_map(|target| target.record.after.as_ref()?.content.as_ref())
-            .map(|content| u64::try_from(content.len()).unwrap_or(u64::MAX))
-            .sum();
-        if kept.saturating_add(size) > AFTER_CONTENT_BUDGET {
+        if self.kept_after_bytes.saturating_add(size) > AFTER_CONTENT_BUDGET {
             return None;
         }
         let bytes = manifest::read_bytes(self.ctx.fs.as_ref(), path).ok()?;
@@ -485,6 +485,13 @@ impl Tx<'_> {
             .map_err(|error| target_error(index, error))?;
         self.finish(position, None)
     }
+}
+
+/// Length of the content after the change that the record keeps.
+fn kept_len(after: &AfterRecord) -> u64 {
+    after.content.as_ref().map_or(0, |content| {
+        u64::try_from(content.len()).unwrap_or(u64::MAX)
+    })
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
