@@ -94,6 +94,23 @@ expect = { report = { status = "failed", error = { code = "E_ENCRYPTED" } } }
 fs_after = "unchanged"
 
 [[case]]
+id = "errors/injected/archive-unsafe"
+kind = "error"
+class = "optional:testkit"
+code = "E_ARCHIVE_UNSAFE"
+summary = "A strict extraction of an archive with a member outside the target extracts nothing."
+
+[[case.step]]
+method = "testkit.failpoint.set"
+params = { stage = "plan", code = "E_ARCHIVE_UNSAFE" }
+expect = {}
+
+[[case.step]]
+program = 'archive.extract "a.zip" into: "out" strict: true'
+expect = { report = { status = "failed", error = { code = "E_ARCHIVE_UNSAFE" } } }
+fs_after = "unchanged"
+
+[[case]]
 id = "errors/injected/unsupported-construct"
 kind = "error"
 class = "optional:testkit"

@@ -49,8 +49,7 @@ and other special files are never extracted and are reported with
 
 A member that leaves `into` is skipped and the first line of the result says
 so (`skipped 1 unsafe entry`). With `strict: true` the call fails instead,
-with `E_INVALID_VALUE` and the problem `archive_unsafe`, names the members in
-`sample` and extracts nothing.
+with `E_ARCHIVE_UNSAFE`, names the members in `sample` and extracts nothing.
 
 `only` selects members by their path in the archive, with the pattern rules
 of `archive.list`. `strip_components` removes leading components from member
@@ -90,7 +89,7 @@ declares more fails before anything is written.
 | `on_conflict` | `enum(overwrite\|skip\|error)` | `error` | Behaviour when a target file already exists; error refuses the call, as copy and move do. |
 | `preserve_permissions` | `bool` | `true` | Apply the permissions stored in the archive. |
 | `allow_outside` | `bool` | `false` | Extract entries whose resolved path lies outside the target directory. |
-| `strict` | `bool` | `false` | Fail with the problem archive_unsafe, extracting nothing, when an entry resolves outside the target directory, instead of skipping it. |
+| `strict` | `bool` | `false` | Fail with E_ARCHIVE_UNSAFE, extracting nothing, when an entry resolves outside the target directory, instead of skipping it. |
 
 ## Input and output
 
@@ -145,6 +144,7 @@ archive.extract "/srv/dl/release.tar" into: "/srv/app" on_conflict: skip
 | `E_NOT_FOUND` | `path` does not exist | Check the path. |
 | `E_FORMAT` | the file is not an archive of a supported format, or the archive is damaged | Check the file. |
 | `E_ENCRYPTED` | a selected member is encrypted | Decrypt the archive with its own tool, or exclude the member with `only`. |
+| `E_ARCHIVE_UNSAFE` | `strict` is `true` and a member resolves outside `into` | Remove `strict: true` to skip the member, or extract a trusted archive. |
 | `E_LIMIT` | the declared extracted size or compression ratio exceeds the limit | Check the archive; it may be a decompression bomb. |
 | `E_EXISTS` | a target exists and `on_conflict` is `error`, an existing entry has another type than the member, or `into` is not a directory | Set `on_conflict`, remove the entry, or choose another `into`. |
 | `E_STALE` | the archive or a target changed after the plan | Run the command again. |

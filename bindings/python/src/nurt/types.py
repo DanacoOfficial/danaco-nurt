@@ -542,6 +542,7 @@ ErrorCode = Literal[
     "E_DOC_PARSE",
     "E_FORMAT",
     "E_ENCRYPTED",
+    "E_ARCHIVE_UNSAFE",
     "E_UNSUPPORTED_CONSTRUCT",
     "E_KEY_NOT_FOUND",
     "E_KEY_CONFLICT",

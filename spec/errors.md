@@ -113,6 +113,7 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_DOC_PARSE` | 2, 5 | `NURT_E_ARG` | A file is not a valid document of its format; `location` shows where. |
 | `E_FORMAT` | 2, 4, 5 | `NURT_OK` | A format is damaged or not supported, for example an archive or a notebook. |
 | `E_ENCRYPTED` | 2 | `NURT_OK` | An archive or a document is encrypted. |
+| `E_ARCHIVE_UNSAFE` | 4 | `NURT_OK` | A member of an archive resolves outside the target directory and the call has `strict: true`; nothing was extracted. |
 | `E_UNSUPPORTED_CONSTRUCT` | 4, 5 | `NURT_OK` | A construct of a document cannot be changed without losing its layout; the construct is named in `found`; nothing changed. |
 | `E_KEY_NOT_FOUND` | 2, 5 | `NURT_OK` | A key path does not exist in the document. |
 | `E_KEY_CONFLICT` | 5 | `NURT_OK` | A key path passes through a value of another kind, for example an index into a map. |

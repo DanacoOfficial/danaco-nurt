@@ -239,6 +239,11 @@ pub const NOTES: &[ErrorNote] = &[
         "decrypt it with a program outside the console",
     ),
     note(
+        ErrorCode::ArchiveUnsafe,
+        "a member of an archive resolves outside the target directory and `strict` is set",
+        "extract without `strict: true` to skip the members, or extract a trusted archive",
+    ),
+    note(
         ErrorCode::UnsupportedConstruct,
         "a construct of the document cannot be changed without losing its layout",
         "change the construct named in found by another command",

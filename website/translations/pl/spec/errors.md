@@ -113,6 +113,7 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_DOC_PARSE` | 2, 5 | `NURT_E_ARG` | Plik nie jest prawidłowym dokumentem swojego formatu; `location` pokazuje miejsce. |
 | `E_FORMAT` | 2, 4, 5 | `NURT_OK` | Format jest uszkodzony lub nieobsługiwany, na przykład archiwum lub notatnik. |
 | `E_ENCRYPTED` | 2 | `NURT_OK` | Archiwum lub dokument jest zaszyfrowany. |
+| `E_ARCHIVE_UNSAFE` | 4 | `NURT_OK` | Element archiwum wskazuje poza katalog docelowy, a wywołanie ma `strict: true`; nic nie zostało wypakowane. |
 | `E_UNSUPPORTED_CONSTRUCT` | 4, 5 | `NURT_OK` | Konstrukcji dokumentu nie można zmienić bez utraty jego układu; konstrukcja jest nazwana w `found`; nic się nie zmieniło. |
 | `E_KEY_NOT_FOUND` | 2, 5 | `NURT_OK` | Ścieżka kluczy nie istnieje w dokumencie. |
 | `E_KEY_CONFLICT` | 5 | `NURT_OK` | Ścieżka kluczy przechodzi przez wartość innego rodzaju, na przykład indeks w mapie. |

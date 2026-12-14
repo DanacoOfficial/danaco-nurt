@@ -187,6 +187,10 @@ const ERROR_TEXTS: &[(ErrorCode, &str)] = &[
         "archiwum lub dokument jest zaszyfrowany",
     ),
     (
+        ErrorCode::ArchiveUnsafe,
+        "element archiwum wskazuje poza katalog docelowy, a `strict` jest ustawione",
+    ),
+    (
         ErrorCode::UnsupportedConstruct,
         "konstrukcji dokumentu nie można zmienić bez utraty jego układu",
     ),

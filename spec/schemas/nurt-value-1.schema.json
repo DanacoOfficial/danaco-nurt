@@ -14007,6 +14007,11 @@
         },
         {
           "type": "string",
+          "const": "E_ARCHIVE_UNSAFE",
+          "description": "A member of an archive resolves outside the target directory and the\ncall has `strict: true`; nothing was extracted."
+        },
+        {
+          "type": "string",
           "const": "E_UNSUPPORTED_CONSTRUCT",
           "description": "A construct of a document cannot be changed without losing its\nlayout; the construct is named in `found`; nothing changed."
         },
