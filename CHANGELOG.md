@@ -114,8 +114,16 @@ are released with the next version.
 - `test.show` of a stored failed run is no longer headed as an error.
 - Undo of a Windows ACL keeps the flags auto-inherited of the restored
   descriptor; undo of `attributes` restores the Windows attributes.
-- Undo of a removed tree keeps the hard links between the files of the tree
+- Undo of a removed tree keeps the hard links between the files of the tree,
+  also when undo recreates the directory and copies its entries into it
   (Windows).
+- Undo of a `run` that created a directory, such as `npm install` creating
+  `node_modules`, removes the directory with what the program wrote into it
+  instead of failing with `E_LOG_CONFLICT` on every file inside. It is still
+  refused when a later entry changed something inside the directory.
+- On macOS `remove`, `move` and undo of a named pipe (fifo) no longer wait
+  forever for a writer: reading a file opens it without blocking and refuses
+  special files, as on Linux.
 - On Windows the times set on a symbolic link apply to the link itself, not to
   the file it names; undo and redo of a tree with a link no longer change the
   time of that file.
