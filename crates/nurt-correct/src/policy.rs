@@ -434,8 +434,9 @@ pub enum PathCheck {
 ///
 /// The allowed rewrites are `\` to `/`, repeated `/` to one (except the `//`
 /// of a UNC path), removal of a trailing `/` (except of a root), an
-/// upper-case drive letter, resolution of a relative path against an
-/// explicit `base`, and resolution of `~` to a home directory. The case of
+/// upper-case drive letter, removal of a `..` segment together with the
+/// segment it leaves (as binding does), resolution of a relative path against
+/// an explicit `base`, and resolution of `~` to a home directory. The case of
 /// path segments is never changed.
 ///
 /// # Examples
@@ -446,6 +447,7 @@ pub enum PathCheck {
 /// assert_eq!(path_check("c:\\proj\\src\\", "C:/proj/src", None), PathCheck::Preserved);
 /// assert_eq!(path_check("./src", "/srv/app/src", Some("/srv/app")), PathCheck::Preserved);
 /// assert_eq!(path_check("src", "/srv/app/src", None), PathCheck::BaseChosen);
+/// assert_eq!(path_check("/srv/app/../app/src", "/srv/app/src", None), PathCheck::Preserved);
 /// assert_eq!(path_check("/Srv/App", "/srv/app", None), PathCheck::Changed);
 /// ```
 /// The example shows the use of `path_check`.
@@ -453,7 +455,7 @@ pub enum PathCheck {
 pub fn path_check(written: &str, bound: &str, base: Option<&str>) -> PathCheck {
     let normalized = normalize_path(written);
     if is_absolute(&normalized) {
-        return if normalized == bound {
+        return if collapse_parent_segments(&normalized) == bound {
             PathCheck::Preserved
         } else {
             PathCheck::Changed
