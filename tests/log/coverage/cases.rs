@@ -193,6 +193,7 @@ coverage_cases! {
     redo_is_undone_and_redone => Table(&[("redo", None)]), Plain, log_rows::redo_is_undone_and_redone;
     redo_paths_is_undone_and_redone => Table(&[("redo", None)]), Plain, log_rows::redo_paths_is_undone_and_redone;
     help_changes_nothing => Table(&[("help", None)]), Plain, procedure::round_trip;
+    context_changes_nothing => Table(&[("context", None)]), Plain, procedure::round_trip;
     next_changes_nothing => Table(&[("next", None)]), Plain, procedure::round_trip;
     set_existing_is_undone_and_redone => Table(&[("set", None)]), Plain, procedure::round_trip;
     set_values_is_undone_and_redone => Table(&[("set", None)]), Plain, procedure::round_trip;

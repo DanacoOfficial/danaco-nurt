@@ -29,18 +29,18 @@ const READ_ONLY_COMMANDS: usize = 90;
 /// Rows of the table. A source row that lists several catalog actions is
 /// split into one row per action (`http.request` with the methods `post`,
 /// `put`, `patch`, `delete` and `options`).
-const ROWS: usize = 320;
+const ROWS: usize = 322;
 /// Rows per coverage value.
 const ROWS_FULL: usize = 138;
 const ROWS_PARTIAL: usize = 27;
 const ROWS_NONE: usize = 53;
-const ROWS_NO_EFFECT: usize = 102;
+const ROWS_NO_EFFECT: usize = 104;
 /// Distinct row sets exercised by the cases: one per source row of the
 /// table, and one per parameter common to every command.
-const SOURCE_ROWS: usize = 316;
+const SOURCE_ROWS: usize = 318;
 const COMMON_PARAMETERS: usize = 5;
 /// Coverage cases, one per test function.
-const CASE_COUNT: usize = 362;
+const CASE_COUNT: usize = 364;
 
 fn rows_by_command(table: &CoverageTable) -> BTreeMap<&str, Vec<&table::Row>> {
     let mut by_command: BTreeMap<&str, Vec<&table::Row>> = BTreeMap::new();
