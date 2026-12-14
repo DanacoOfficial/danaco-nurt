@@ -482,7 +482,7 @@ fn summary_result_lists_groups_with_counts() {
     assert_eq!(result["format"], CATALOG_RESULT_FORMAT);
     assert_eq!(result["total"], 231);
     assert_eq!(result["groups"][0]["name"], "core");
-    assert_eq!(result["groups"][0]["commands"], 37);
+    assert_eq!(result["groups"][0]["commands"], 38);
     assert_eq!(result["groups"][0]["origin"], "core");
     assert_eq!(result["catalog_rev"], registry.catalog_rev().unwrap());
 }
