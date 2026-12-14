@@ -905,7 +905,14 @@ mod tests {
         );
         Counters::bump(&shared.counters.requests);
         let local: SocketAddr = "127.0.0.1:8080".parse().unwrap();
-        let report = result_record(&shared, local, Duration::from_millis(1500), "duration");
+        let report = result_record(
+            &shared,
+            local,
+            Duration::from_millis(1500),
+            "duration",
+            None,
+        );
+        assert_eq!(report.get("on_listen"), None);
         assert_eq!(
             report.get("url"),
             Some(&Value::Text("http://127.0.0.1:8080".to_owned()))
