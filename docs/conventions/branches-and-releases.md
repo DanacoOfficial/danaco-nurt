@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the branches, the order of a release and the state of main. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-07 -->
+<!-- Version:          0.1.10, 2026-12-14 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Branches and releases
@@ -103,22 +103,27 @@ are allowed on it without checks, for as long as its pull request into
    `release-X.Y.Z` by a pull request: the version in `Cargo.toml` and the other version fields,
    the file headers of the changed files, and the section `[X.Y.Z]` of
    [CHANGELOG.md](../../CHANGELOG.md) made from `[Unreleased]`.
-4. The full check passes for the head of `release-X.Y.Z`. The full check is
-   [tools/release/full-check.sh](../../tools/release/full-check.sh) (see
-   [The full check](#the-full-check)); its summary has no `FAIL`. The full
-   run of continuous integration is started manually, once, on that head;
-   it runs in parallel with the release and does not hold it.
-5. The release artifacts are built from that commit and signed, as
-   [tools/release/README.md](../../tools/release/README.md) describes, and
-   checked: sums, signatures, a run on each supported system.
-6. The release is approved. Then, in one step:
-   - the signed annotated tag `vX.Y.Z` is created on the head of
-     `release-X.Y.Z` and pushed;
-   - the pull request `release-X.Y.Z` → `main` is merged with a merge commit,
+4. The release command `tools/release/release.sh X.Y.Z --publish` opens the
+   pull request `release-X.Y.Z` → `main`. Its opening starts the full check on
+   GitHub Actions (see [The full check](#the-full-check)), which posts the
+   commit status `nurt/release-check` of the head of `release-X.Y.Z`. A failed
+   check is fixed by a pull request into `release-X.Y.Z`; the change of the
+   branch runs the check again.
+5. When the head has the status `nurt/release-check` with the state `success`,
+   the signed annotated tag `vX.Y.Z` is created on that head and pushed, and
+   the workflow [release.yml](../../.github/workflows/release.yml) builds the
+   archives of every target on GitHub runners, signs `nurt.exe`, the setup
+   wizards and `checksums.txt` with the keys of the environment `release`, and
+   uploads them as a draft GitHub Release, as
+   [tools/release/README.md](../../tools/release/README.md) describes.
+6. The release command then, in one step:
+   - publishes the draft GitHub Release `vX.Y.Z`, which starts the workflows
+     that publish the packages;
+   - merges the pull request `release-X.Y.Z` → `main` with a merge commit,
      so that the tree of `main` equals the tree of `vX.Y.Z` and the tag stays
      in the history of `main`;
-   - the GitHub Release `vX.Y.Z` is published from the tag with the
-     artifacts.
+   - verifies the signature of `checksums.txt` and the sum of every published
+     file.
 7. The pull requests merged through the release and the work branches they
    came from are closed and deleted.
 8. The branch `release-X.Y.Z` is deleted after the merge into `main`, and
@@ -131,87 +136,73 @@ published without the merge into `main`.
 
 ## The full check
 
-The checks have two levels.
+The checks have two levels, and no level builds or tests on the server of the
+project.
 
 The local verification is done by the Danaco program `danaco-git-test`
-(engine `danaco_git_test`), which checks pull requests, commits, branches and
-merges on the machine of the contributor. The git hook `pre-commit` in
-`.githooks` starts it for the staged files (`core.hooksPath=.githooks`), the
-hook `pre-push` runs only gitleaks and refuses a push to `main`, the script
-`tools/verify/verify.py` is its entry point, the configuration is
-`.github/verify.json` (mode `report`) and the accepted exceptions are in
-`.github/verify-exceptions.tsv`. The agent runs it by hand with
-`danaco-git-test --level pre-push` (or with the MCP tool GitTest),
-and after the level `full` or `release` it posts the commit status
-`danaco/git-test` (`--post-status`). On GitHub remain the workflow
-`branch-policy.yml`, the workflows that publish packages
-(`release: published`) and the full run below.
+(engine `danaco_git_test`) with its static checks only: the git hook
+`pre-commit` in `.githooks` starts it for the staged files
+(`core.hooksPath=.githooks`) and reports its findings without blocking the
+commit, the hook `pre-push` runs gitleaks on the pushed commits and refuses a
+push to `main`, and the hook `commit-msg` checks the trailers of the work
+branches. None of them compiles. The script `tools/verify/verify.py` is the
+entry point, the configuration is `.github/verify.json` and the accepted
+exceptions are in `.github/verify-exceptions.tsv`.
 
-The full run runs only for a release. It consists of the whole workflow
-[ci.yml](../../.github/workflows/ci.yml): the hygiene scan, ShellCheck,
+The full check runs only for a release, on GitHub Actions. It is the workflow
+[release-check.yml](../../.github/workflows/release-check.yml), which starts
+when the pull request `release-X.Y.Z` → `main` is opened or its branch
+changes, and on request on a release branch:
+
+```sh
+tools/release/full-check.sh release-X.Y.Z
+```
+
+The script follows the run of the open pull request of the branch (a failed
+run is run again) or starts the workflow on request, and ends with exit code
+0 only when the head has the status `nurt/release-check` with the state
+`success`. The workflow calls the whole workflow
+[ci.yml](../../.github/workflows/ci.yml) (the hygiene scan, ShellCheck,
 actionlint, the commit check of `origin/main..HEAD`, the formatting, Clippy,
 the tests on Linux, macOS and Windows, the coverage, the differential tests,
-the documentation build, the dependency policy with the security advisories,
-the cross-target checks and the acceptance run of the Node.js host, and of the
-workflows of the bindings, of the integrations and of the benchmark oracles.
-The workflows are started only manually (`workflow_dispatch`), once, at the
-release, on the head of `release-X.Y.Z`. The run goes in parallel with the
-release and does not hold it; a defect that its result shows is fixed by a new
-pull request:
-
-```sh
-gh workflow run ci.yml --ref release-X.Y.Z
-```
-
-The same command with the file name of each workflow of the bindings
-(`bindings-*.yml`), of the integrations (`integrations-*.yml`) and of the
-benchmark oracles (`bench-oracles.yml`) starts it. A pull request, a push, a
-merge group and a schedule start none of these workflows, and a new security
-advisory stops the run. The workflows that publish packages (`bindings-python`,
-`bindings-dotnet`, `bindings-java`, `integrations-containers`,
-`integrations-devcontainer` and `integrations-vscode`) also run when a release
-is published. The property tests with their full number of cases run locally
-with `NURT_PROPTEST_FULL=1`.
-
-The full check repeats the checks of the full run locally on the head of the
-release branch, adds the refresh of the patterns and the checks of every
-binding whatever paths the release changes, and records the result in one
-summary, so that the release is merged into `main` with the evidence of one
-run on one commit. The release 0.1.5 merged with a
-stale `bindings/python/src/nurt/types.py`, and the workflow `python-binding`
-failed on `main`; the hygiene job `Repository content` exceeded its time limit
-there as well.
+the documentation build, the dependency policy with the security advisories
+and the cross-target checks) and the workflows of the five bindings
+(`bindings-*.yml`), runs the steps of `tests/run-all.sh` that those workflows
+do not run (`patterns`, `unused-dependencies`, `duplicate-dependencies`,
+`size-budget`, `release-tests` and `generated-files`), scans the commits of the
+release for secrets with gitleaks, and its job `Gate` posts the commit status
+`nurt/release-check`: `success` when every job passed, `failure` with the
+names of the failed jobs otherwise. The release 0.1.5 merged with a stale
+`bindings/python/src/nurt/types.py`, and the workflow `python-binding` failed
+on `main`; the full check runs every binding whatever paths the release
+changes, so that the release is merged into `main` with the evidence of one
+run on one commit.
 
 The rule: **a release is merged into `main` only after the full check has
-passed on the head of `release-X.Y.Z`.** The full check is the script
-`tools/release/full-check.sh`, run on a clean tree of that head. It calls the
-program `danaco-git-test` with the scope `release`, and the program runs the
-steps that belong to Nurt with `tests/run-all.sh`:
+passed on the head of `release-X.Y.Z`**, that is with the status
+`nurt/release-check` in the state `success`. The workflow
+[release.yml](../../.github/workflows/release.yml) refuses to build a tag
+whose commit has no such status. The workflows of the integrations
+(`integrations-*.yml`) and of the oracles (`bench-oracles.yml`,
+`cmd-oracle.yml`, `ps-oracle.yml`, `undo-acceptance.yml`) are started on
+request (`gh workflow run <file> --ref release-X.Y.Z`) and do not hold the
+release. The workflows that publish packages (`bindings-python`,
+`bindings-dotnet`, `bindings-java`, `integrations-containers`,
+`integrations-devcontainer` and `integrations-vscode`) run when the release is
+published. The property tests with their full number of cases run with
+`NURT_PROPTEST_FULL=1`.
 
-```sh
-tools/release/full-check.sh
-```
-
-The script `tests/run-all.sh` runs the steps `head`, `fmt`, `patterns` (the refresh of the contract,
-golden, corpus, hash and tool definition patterns, which must change nothing),
-`clippy`, `build`, `test`, `doctest`, `differential`, `doc`,
-`docgen-repository`, `deny`, `advisories`, `hygiene-content`, `hygiene-style`,
-`hygiene-headers`, `shell-scripts`,
-`actionlint`, `release-tests`, then the checks that the binding workflows run
-(`bindings-python-types`, `bindings-python-test`,
-`bindings-python-mypy`, `bindings-python-ruff`, `bindings-node`, `bindings-go`,
-`bindings-dotnet`, `bindings-java`) and `generated-files`, which fails when a
-`--check` option of a generator is used in `tools`, in the workflows or in
-`bindings/*/tools` without a step that runs it. Each step writes
-`<step>.log` to the output directory; `summary.txt` has one line per step
-(`PASS`, `FAIL` or `SKIP`) and `exit-code.txt` holds the exit code, which is 0
-only when no step failed. A step is skipped only when a tool that it needs is
-not installed, and the summary names the tool; the person who merges accepts
-every `SKIP` or installs the tool and runs the step again.
-
-A new workflow of the full run of a release, a new generated file with a `--check`
-option and a new bindings workflow are added to tests/run-all.sh in the same pull
-request; `packaging/tests/test_run_all.py` fails otherwise.
+The script `tests/run-all.sh` keeps every step of the check (`head`, `fmt`,
+`patterns`, `clippy`, `build`, `test`, `doctest`, `differential`, `doc`,
+`docgen-repository`, `deny`, `advisories`, `hygiene-content`,
+`hygiene-style`, `hygiene-headers`, `shell-scripts`, `actionlint`,
+`release-tests`, the checks of the bindings and `generated-files`) for a run on
+the machine of a contributor, which `tools/release/full-check.sh --local` starts
+through `danaco-git-test` with the scope `release`; a release does not need
+it. A new workflow of the full check, a new generated file with a `--check`
+option and a new bindings workflow are added to tests/run-all.sh and to
+`release-check.yml` in the same pull request; `packaging/tests/test_run_all.py`
+fails otherwise.
 
 ## Fix of a published release
 

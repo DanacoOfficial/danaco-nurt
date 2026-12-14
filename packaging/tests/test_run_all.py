@@ -6,7 +6,7 @@
 # Responsibility:   Tests of tests/run-all.sh and tools/release/full-check.sh: the list of steps, the coverage of the workflows of the bindings, the arguments, the log files, the summary and the exit code.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-09
+# Version:          0.1.10, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the steps of the check of the repository, tests/run-all.sh, and of the full check, tools/release/full-check.sh.
@@ -31,6 +31,16 @@ import packaging_support as support
 
 ROOT = support.PACKAGING.parent
 SCRIPT = ROOT / "tests" / "run-all.sh"
+
+
+def script_limit(name):
+    """Returns the number that tests/run-all.sh assigns to the limit `name`; the limits only fall, so the tests read them."""
+    match = re.search(rf"(?m)^{name}=(\d+)$", SCRIPT.read_text(encoding="utf-8"))
+    if match is None:
+        raise AssertionError(f"{name} is not set in tests/run-all.sh")
+    return int(match.group(1))
+
+
 FULL_CHECK = ROOT / "tools" / "release" / "full-check.sh"
 WORKFLOWS = ROOT / ".github" / "workflows"
 
@@ -365,18 +375,20 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.log.read_text().count("cargo fmt"), 2)
 
     def test_the_unused_dependencies_may_not_exceed_the_limit(self):
-        passing = self.run_script("--only", "unused-dependencies", "--no-cache", STUB_UNUSED=11)
+        limit = script_limit("UNUSED_DEPENDENCIES_LIMIT")
+        passing = self.run_script("--only", "unused-dependencies", "--no-cache", STUB_UNUSED=limit)
         self.assertEqual(passing.returncode, 0, passing.stdout + passing.stderr)
         shutil.rmtree(self.out)
-        failing = self.run_script("--only", "unused-dependencies", "--no-cache", STUB_UNUSED=12)
+        failing = self.run_script("--only", "unused-dependencies", "--no-cache", STUB_UNUSED=limit + 1)
         self.assertEqual(failing.returncode, 1, failing.stdout + failing.stderr)
         self.assertEqual(self.summary()["unused-dependencies"][0], "FAIL")
 
     def test_the_packages_in_two_versions_may_not_exceed_the_limit(self):
-        passing = self.run_script("--only", "duplicate-dependencies", "--no-cache", STUB_DUPLICATES=50)
+        limit = script_limit("DUPLICATE_DEPENDENCIES_LIMIT")
+        passing = self.run_script("--only", "duplicate-dependencies", "--no-cache", STUB_DUPLICATES=limit)
         self.assertEqual(passing.returncode, 0, passing.stdout + passing.stderr)
         shutil.rmtree(self.out)
-        failing = self.run_script("--only", "duplicate-dependencies", "--no-cache", STUB_DUPLICATES=51)
+        failing = self.run_script("--only", "duplicate-dependencies", "--no-cache", STUB_DUPLICATES=limit + 1)
         self.assertEqual(failing.returncode, 1, failing.stdout + failing.stderr)
 
     def test_a_missing_tool_skips_the_step_with_the_tool_in_the_reason(self):

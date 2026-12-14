@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Contributing to Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-07 -->
+<!-- Version:          0.1.10, 2026-12-14 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Contributing to Danaco Nurt
@@ -193,10 +193,9 @@ branches and merges on the machine of the contributor. The git hooks `pre-commit
 `.github/verify.json` (mode `report`) and the accepted exceptions are in
 `.github/verify-exceptions.tsv`. The agent runs it by hand with
 `danaco-git-test --level pre-push` (or with the MCP tool GitTest),
-and after the level `full` or `release` it posts the commit status
-`danaco/git-test` (`--post-status`). Only the workflow `branch-policy.yml`
-and the workflows that publish packages (`release: published`) run on GitHub
-for every change.
+and its checks of a change are static: they compile nothing. No build and no
+test of a release runs on the server of the project; they run on GitHub
+Actions.
 
 Every stage runs its own check once, and a later stage does not repeat the check
 of an earlier one:
@@ -205,9 +204,9 @@ of an earlier one:
 |---|---|
 | Commit | the static checks of the changed files, in at most 30 seconds (hook `pre-commit`) |
 | Push | gitleaks on the pushed commits and the refusal of a push to `main` (hook `pre-push`); no check of the code |
-| Pull request | the check of the head of the pull request, once; the agent does not wait for it |
-| Merge | the valid result of that check for the same tree of files: `tests/run-all.sh` records a passed step under the hash of the git tree and does not run it again for the same content |
-| Release | the build from the same commit, without the tests again; only the run of the built programs |
+| Pull request into `release-X.Y.Z` | the static checks of the changed files; the agent does not wait for a full check |
+| Release | the release check on GitHub Actions (`release-check.yml`), once, on the head of `release-X.Y.Z`, when the pull request `release-X.Y.Z` → `main` is opened; it posts the commit status `nurt/release-check` |
+| Publication | the build and the signature of every archive on GitHub Actions (`release.yml`) from the checked commit, without the tests again; only the run of the built programs |
 
 Work with the code. While the code changes, run only the incremental check of the
 crates that the change touches, from the warm build directory, which takes seconds
@@ -220,28 +219,25 @@ tests/run-all.sh --scope changed      # the same for every touched crate and its
 ```
 
 The full check (`tools/release/full-check.sh`) and the build of the release run once,
-in the release command and on the pull request, not after each fix. Build in the
+on GitHub Actions, from the release command, not after each fix. Build in the
 build directory of the project configuration (`.cargo/config.toml`) and do not set
 `CARGO_TARGET_DIR`: one directory keeps the compiled dependencies for every checkout.
 The scripts of `tools/release` remove their temporary files and their results when
 they end; remove what you create besides them.
 
-The check of a pull request is the commit status `danaco/git-test` of its head: the
-check runs once, on this machine, with `tools/release/full-check.sh --post-status`, and
-posts its result as the status; the agent does not wait for it. The protection of the
-branches `release-*` and `main` requires that status (a setting of the GitHub repository),
-so a pull request is merged on the result of that check and the merge runs none again.
-GitHub runs for a pull request only the workflow `branch-policy.yml`.
-
-The second level is the full run (`ci.yml` and the workflows of the bindings,
-of the integrations and of the benchmark oracles): it compiles, lints and tests
-on Linux, macOS and Windows. It is started manually, once, at the release, on
-the head of the branch `release-X.Y.Z`
-(`gh workflow run <file> --ref release-X.Y.Z`); a pull request, a push, a merge
-group and a schedule do not start it. It runs in parallel with the release and
-does not hold it; a defect that its result shows is fixed by a new pull
-request. The local check `tools/release/full-check.sh` (the program `danaco-git-test` with the scope `release`) runs the same checks
-before that run.
+The second level is the release check: the workflow `release-check.yml` on GitHub
+Actions. It starts when the pull request `release-X.Y.Z` → `main` is opened or its
+branch changes, calls `ci.yml` (it compiles, lints and tests on Linux, macOS and
+Windows) and the workflows of the five bindings, runs the steps of
+`tests/run-all.sh` that they do not run and the scan of secrets, and posts the commit
+status `nurt/release-check` of the head of the release branch. The tag, the build of
+the release (`release.yml`, also on GitHub Actions) and the merge into `main` need that
+status in the state `success`; a defect that the check shows is fixed by a pull request
+into the release branch, whose merge runs the check again. The workflows of the
+integrations and of the oracles run on request
+(`gh workflow run <file> --ref release-X.Y.Z`) and do not hold the release. A run of
+the same checks on the machine of a contributor is
+`tools/release/full-check.sh --local`; a release does not need it.
 
 ```sh
 cargo fmt --all --check

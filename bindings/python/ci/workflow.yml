@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or workflow definition of bindings/python/ci/workflow.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-07
+# Version:          0.1.10, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: python-binding
@@ -16,6 +16,7 @@ name: python-binding
 # The event release publishes the packages of a published release.
 on:
   workflow_dispatch:
+  workflow_call:
   release:
     types: [published]
 

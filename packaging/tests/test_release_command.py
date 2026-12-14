@@ -3,19 +3,18 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           packaging/tests/test_release_command.py
-# Responsibility:   Tests of tools/release/release.sh: the arguments, the refusals before any change and the functions of the notes and of the checksums.
-# Dependencies:     bash, git
+# Responsibility:   Tests of tools/release/release.sh and tools/release/github-runs.sh: the arguments, the refusals before any change, the order of the steps, the notes and the choice and the result of the runs of GitHub Actions.
+# Dependencies:     bash, git, jq
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-10
+# Version:          0.1.10, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-"""Tests of tools/release/release.sh.
+"""Tests of tools/release/release.sh and tools/release/github-runs.sh.
 
-The command is sourced for the functions that build the notes of the release and the file of
-the checksums; the refusals before any change run the command itself.
+The command is sourced for its functions; the refusals before any change run the command
+itself. The GitHub CLI is replaced by a shell function, so no test reaches GitHub.
 """
 
-import hashlib
 import shutil
 import stat
 import subprocess
@@ -26,17 +25,19 @@ from pathlib import Path
 import packaging_support as support
 
 SCRIPT = support.PACKAGING.parent / "tools" / "release" / "release.sh"
+RUNS = support.PACKAGING.parent / "tools" / "release" / "github-runs.sh"
 
 # Stand-in for the GitHub CLI: the run list holds only the run of an earlier attempt until the
-# second poll after `workflow run`, then the new run 101 for the commit of the tag.
+# second poll after `workflow run`, then the new run 101 for the given commit. `run view` reports
+# the run as complete with the conclusion of the file conclusion (success when it is missing).
 GITHUB_CLI_STUB = r'''
-root="$1"; dir="$2"; sha="$3"
+dir="$1"; sha="$2"
 sleep() { :; }
 gh() {
+  local filter="" data
   case "$1 $2" in
     "workflow run") touch "$dir/started" ;;
     "run list")
-      local filter="" data
       while [ $# -gt 0 ]; do if [ "$1" = --jq ]; then filter="$2"; fi; shift; done
       if [ ! -e "$dir/started" ]; then
         data='[{"databaseId":100,"headSha":"old"}]'
@@ -50,11 +51,23 @@ gh() {
       fi
       printf '%s' "$data" | jq -r "$filter" ;;
     "run watch") echo "$3" > "$dir/watched" ;;
-    "run download") mkdir -p "$5/x"; touch "$5/x/nurt-0.1.10-aarch64-apple-darwin.tar.gz" ;;
+    "run rerun") echo "$3" > "$dir/rerun"; echo success > "$dir/conclusion" ;;
+    "run view")
+      while [ $# -gt 0 ]; do if [ "$1" = --json ]; then filter="$2"; fi; shift; done
+      case "$filter" in
+        url) echo "https://example.invalid/run" ;;
+        status) echo completed ;;
+        conclusion) cat "$dir/conclusion" 2>/dev/null || echo success ;;
+      esac ;;
   esac
 }
-release_macos_archives 0.1.10 "$dir/macos"
 '''
+
+# A changelog with the sections Unreleased, 0.1.10 and 0.1.9; \x23 is the number sign.
+CHANGELOG = (
+    "\x23 Changelog\n\n\x23# [Unreleased]\n\n\x23# [0.1.10] - 2026-12-11\n\n\x23## Changed\n\n- a change\n\n"
+    "\x23# [0.1.9] - 2026-12-09\n\n- older\n"
+)
 
 
 @unittest.skipIf(shutil.which("bash") is None, "bash is not installed")
@@ -62,9 +75,11 @@ class ReleaseArgumentsTest(unittest.TestCase):
     def run_script(self, *arguments):
         return subprocess.run(["bash", str(SCRIPT), *arguments], capture_output=True, text=True, check=False)
 
-    def test_the_script_is_valid_bash_and_executable(self):
-        done = subprocess.run(["bash", "-n", str(SCRIPT)], capture_output=True, text=True, check=False)
-        self.assertEqual(done.returncode, 0, done.stderr)
+    def test_the_scripts_are_valid_bash_and_the_command_is_executable(self):
+        for script in (SCRIPT, RUNS):
+            with self.subTest(script=script.name):
+                done = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True, check=False)
+                self.assertEqual(done.returncode, 0, done.stderr)
         self.assertTrue(SCRIPT.stat().st_mode & stat.S_IXUSR)
 
     def test_the_usage_names_the_option_and_the_version(self):
@@ -85,7 +100,14 @@ class ReleaseArgumentsTest(unittest.TestCase):
 
     def test_the_steps_of_the_release_are_in_the_documented_order(self):
         text = SCRIPT.read_text(encoding="utf-8")
-        order = [text.index(marker) for marker in ('release_step "preflight"', 'release_step "version', 'release_step "push of the branch"', 'release_step "full check and build', 'release_step "publish"')]
+        markers = (
+            'release_step "preflight"',
+            'release_step "version',
+            'release_step "pull request into main"',
+            'release_step "release check on GitHub"',
+            'release_step "publish"',
+        )
+        order = [text.index(marker) for marker in markers]
         self.assertEqual(order, sorted(order))
 
     def test_nothing_is_published_without_the_option(self):
@@ -93,8 +115,16 @@ class ReleaseArgumentsTest(unittest.TestCase):
         self.assertIn('if [ "$publish" -eq 1 ]; then', text)
         self.assertIn("nothing is published without --publish", text)
 
+    def test_the_command_builds_and_tests_nothing_on_the_machine_that_runs_it(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        for local in ("cargo ", "build-release.sh", "full-check.sh", "--detach-sign", "--codesign", "osslsigncode"):
+            with self.subTest(local=local):
+                self.assertNotIn(local, text)
+        for workflow in ("release-prepare.yml", "release.yml"):
+            self.assertIn(f"github_dispatch {workflow}", text)
 
-@unittest.skipIf(shutil.which("bash") is None, "bash is not installed")
+
+@unittest.skipIf(shutil.which("bash") is None or shutil.which("jq") is None, "bash or jq is not installed")
 class ReleaseFunctionsTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -105,75 +135,73 @@ class ReleaseFunctionsTest(unittest.TestCase):
         script = f'. "{SCRIPT}"; {body}'
         return subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
 
+    def with_stub(self, body, sha="abc123"):
+        stub = self.dir / "stub.sh"
+        stub.write_text(GITHUB_CLI_STUB, encoding="utf-8")
+        return self.call(f'. "{stub}" "{self.dir}" "{sha}"; {body}')
+
     def test_the_notes_are_the_section_of_the_version_without_its_heading(self):
         done = self.call(f'root="{self.dir}"; release_notes 0.1.10')
         self.assertEqual(done.stdout, "")
-        (self.dir / "CHANGELOG.md").write_text(
-            "# Changelog\n\n## [Unreleased]\n\n## [0.1.10] - 2026-12-11\n\n### Changed\n\n- a change\n\n## [0.1.9] - 2026-12-09\n\n- older\n",
-            encoding="utf-8",
-        )
+        (self.dir / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
         done = self.call(f'root="{self.dir}"; release_notes 0.1.10')
-        self.assertEqual(done.stdout, "\n### Changed\n\n- a change\n\n")
+        self.assertEqual(done.stdout, "\n\x23## Changed\n\n- a change\n\n")
 
-    def test_the_merge_needs_the_status_danaco_git_test_with_the_state_success(self):
+    def test_the_publication_needs_the_status_nurt_release_check_with_the_state_success(self):
         override = 'release_head() { echo abc123; }; release_status_state() { echo "$STATE"; }; '
-        passing = subprocess.run(["bash", "-c", f'. "{SCRIPT}"; {override} STATE=success release_require_status; echo done'], capture_output=True, text=True, check=False)
+        passing = self.call(f'{override} STATE=success release_require_status; echo done')
         self.assertEqual(passing.returncode, 0, passing.stderr)
         self.assertIn("done", passing.stdout)
         for state in ("failure", "pending", "missing"):
             with self.subTest(state=state):
-                failing = subprocess.run(["bash", "-c", f'. "{SCRIPT}"; {override} STATE={state} release_require_status; echo done'], capture_output=True, text=True, check=False)
+                failing = self.call(f'{override} STATE={state} release_require_status; echo done')
                 self.assertEqual(failing.returncode, 1)
-                self.assertIn(f"has the status danaco/git-test {state}, not success", failing.stderr)
+                self.assertIn(f"has the status nurt/release-check {state}, not success", failing.stderr)
                 self.assertNotIn("done", failing.stdout)
 
-    def test_the_check_of_a_release_that_is_published_posts_its_status(self):
+    def test_the_publication_checks_tags_builds_publishes_and_merges_in_this_order(self):
         text = SCRIPT.read_text(encoding="utf-8")
-        self.assertIn("release_check_arguments=(--post-status)", text)
-        self.assertIn('"${release_check_arguments[@]}" >"$logs/check.log"', text)
         publish = text[text.index("release_publish() {"):]
-        self.assertLess(publish.index("release_require_status"), publish.index('tag -s "v$version"'))
-        self.assertLess(publish.index('tag -s "v$version"'), publish.index("gh release create"))
-        self.assertNotIn('push origin "$branch"', publish)
+        order = [
+            publish.index("release_require_status"),
+            publish.index('release_tag "$version"'),
+            publish.index("github_dispatch release.yml"),
+            publish.index("--draft=false"),
+            publish.index('gh pr merge "$branch"'),
+            publish.index("release_verify_published"),
+        ]
+        self.assertEqual(order, sorted(order))
 
-
-    def test_the_macos_archives_come_from_the_run_that_the_call_started(self):
+    def test_the_run_that_is_followed_is_the_run_that_the_call_started(self):
         """The run of an earlier attempt, still the newest while the new run is not registered, is never taken."""
-        repo = self.dir / "repo"
-        repo.mkdir()
-        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-C", str(repo)]
-        for command in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"], ["tag", "v0.1.10"]):
-            subprocess.run([*git, *command], check=True, capture_output=True)
-        sha = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
-        stub = self.dir / "stub.sh"
-        stub.write_text(GITHUB_CLI_STUB, encoding="utf-8")
-        done = self.call(f'. "{stub}" "{repo}" "{self.dir}" "{sha}"')
+        done = self.with_stub('github_dispatch release.yml v0.1.10 abc123 -f version=0.1.10; echo "run=$github_run_id"')
         self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("run=101", done.stdout)
         self.assertEqual((self.dir / "watched").read_text().strip(), "101")
-        self.assertTrue((self.dir / "macos" / "nurt-0.1.10-aarch64-apple-darwin.tar.gz").is_file())
 
-    def test_the_macos_archives_replace_their_lines_and_the_checksums_stay_sorted_and_valid(self):
-        output = self.dir / "output"
-        macos = self.dir / "macos"
-        output.mkdir()
-        macos.mkdir()
-        linux = output / "nurt-0.1.10-x86_64-unknown-linux-gnu.tar.gz"
-        linux.write_bytes(b"linux")
-        stale = output / "nurt-0.1.10-aarch64-apple-darwin.tar.gz"
-        stale.write_bytes(b"stale")
-        (macos / "nurt-0.1.10-aarch64-apple-darwin.tar.gz").write_bytes(b"new arm")
-        (macos / "nurt-0.1.10-x86_64-apple-darwin.tar.gz").write_bytes(b"new intel")
-        lines = [f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}" for path in (linux, stale)]
-        (output / "checksums.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-        done = self.call(f'root="{self.dir}"; release_merge_checksums "{output}" "{macos}"')
-        self.assertEqual(done.returncode, 0, done.stderr)
-        text = (output / "checksums.txt").read_text(encoding="utf-8")
-        names = [line.split("  ")[1] for line in text.splitlines()]
-        self.assertEqual(names, sorted(names))
-        self.assertEqual(len(names), 3)
-        self.assertEqual(stale.read_bytes(), b"new arm")
-        self.assertIn(hashlib.sha256(b"new intel").hexdigest(), text)
-        self.assertNotIn(hashlib.sha256(b"stale").hexdigest(), text)
+    def test_a_failed_run_fails_the_dispatch(self):
+        (self.dir / "conclusion").write_text("failure\n", encoding="utf-8")
+        done = self.with_stub("if github_dispatch release.yml v0.1.10 abc123 -f version=0.1.10; then echo returned=0; else echo returned=1; fi")
+        self.assertIn("returned=1", done.stdout)
+
+    def test_the_release_check_runs_a_failed_run_of_the_pull_request_again(self):
+        (self.dir / "started").touch()
+        (self.dir / "polls").write_text("5\n", encoding="utf-8")
+        (self.dir / "conclusion").write_text("failure\n", encoding="utf-8")
+        override = (
+            'github_release_pull_request() { echo 42; }; '
+            f'github_status_state() {{ if [ -e "{self.dir}/rerun" ]; then echo success; else echo failure; fi; }}; '
+        )
+        done = self.with_stub(f"{override} github_release_check release-0.1.10 abc123; echo returned=$?")
+        self.assertIn("returned=0", done.stdout, done.stderr)
+        self.assertEqual((self.dir / "rerun").read_text().strip(), "101")
+
+    def test_a_passed_check_is_not_run_again(self):
+        override = 'github_status_state() { echo success; }; '
+        done = self.with_stub(f"{override} github_release_check release-0.1.10 abc123; echo returned=$?")
+        self.assertIn("returned=0", done.stdout)
+        self.assertFalse((self.dir / "started").exists())
+        self.assertFalse((self.dir / "rerun").exists())
 
 
 if __name__ == "__main__":
