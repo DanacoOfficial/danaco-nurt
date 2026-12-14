@@ -6754,16 +6754,19 @@
           "program": "erase \"a.txt\"",
           "expect": {
             "report": {
-              "status": "failed",
+              "status": "planned",
               "error": {
-                "code": "E_CONFIRM"
+                "code": "E_APPROVAL_REQUIRED"
               }
             }
           },
           "fs_after": "unchanged"
         },
         {
-          "program": "erase \"a.txt\" confirm: \"${step1/report/error/details/token}\"",
+          "program": "erase \"a.txt\"",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",

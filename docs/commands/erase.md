@@ -34,13 +34,19 @@ a full disk. Use `remove` for everything that should stay recoverable;
 `remove` keeps its targets in the trash, `undo` brings them back, and
 `remove` is not changed by `erase`.
 
-The call removes the targets at once; the engine keeps nothing between calls.
-The targets are scanned and checked first, and a target that fails a check
-stops the whole call before anything is removed. The result gives what was
-removed permanently: the numbers of files, directories and links, the total
-size and the paths, and marks the operation irreversible: `undo` cannot bring
-the targets back. A call in preview mode (`preview: true`) scans and checks
-the targets and shows the same numbers without removing anything.
+`erase` is a critical command. A call without `preview` needs the approval of
+the call, `approve: true` (command line `--approve`): without it the call
+removes nothing, stops with `E_APPROVAL_REQUIRED` and the status `planned`, and
+shows the plan of the removal as a preview does; the `fix` holds the same
+program. With the approval the call removes the targets at once; the engine
+keeps nothing between calls. The targets are scanned and checked first, and a
+target that fails a check stops the whole call before anything is removed. The
+result gives what was removed permanently: the numbers of files, directories
+and links, the total size and the absolute paths of the targets (also when the
+call has a `base`), and marks the operation irreversible: `undo` cannot bring
+the targets back. A call in preview mode (`preview: true`) needs no approval:
+it scans and checks the targets and shows the same numbers without removing
+anything.
 
 The optional `confirm` binds the call to a known set of targets. Its token is
 the first 16 hexadecimal digits of the SHA-256 of the canonical list of the
@@ -94,7 +100,7 @@ is counted as `unreadable` in the preview already, and the token covers it.
 | Content | kept in the trash | not kept |
 | `undo` | brings it back | fails with `E_LOG_NOOP` |
 | Disk space | not freed until the trash is purged | freed at once |
-| Confirmation | none | none; an optional token |
+| Approval | none | `approve: true` for a call without `preview`; an optional token `confirm` |
 | Protected targets | reported as notable effects | refused |
 | Records | `entry`, `line`, `match`, `item`, `node`, `job`, registry | `entry` |
 
@@ -148,8 +154,10 @@ counts `erased` (units), `files`, `directories`, `links`, `bytes` (freed),
 
 ## Examples
 
-Erase a tree in one call; the result gives the numbers, the size and the
-paths that were removed permanently:
+Erase a tree in one approved call (`approve: true` is an option of the call,
+not a parameter of the program); the result gives the numbers, the size and the
+absolute paths that were removed permanently. Without the approval the call
+shows the plan and fails with `E_APPROVAL_REQUIRED`:
 
 ```nurt example
 erase "/home/user/build-cache"
@@ -183,6 +191,7 @@ erase "/home/user/build-cache" confirm: "3f9c1a7e52b04d68"
 
 | Code | Meaning | Typical fix |
 |---|---|---|
+| `E_APPROVAL_REQUIRED` | a call without `preview` and without the approval of the call; nothing was removed and the status is `planned` | repeat the same program with the call option `approve: true` |
 | `E_CONFIRM` | the token of `confirm` does not match the targets as they are now; nothing was removed | repeat the call with the token of the error, after reading the numbers, or without `confirm` |
 | `E_INVALID_VALUE` | the target is the root, a mount point, the home directory, a system path or a trash directory; `problem` names the check | name a narrower target |
 | `E_PATH_RELATIVE` | a relative path | give the absolute path |

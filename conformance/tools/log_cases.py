@@ -907,8 +907,9 @@ def host_rows(b: Coverage) -> None:
     text = tree(TEXT)
     erased = changed(TEXT, a_dot_txt=REMOVED)
     b.steps("erase", "Erase keeps no copy: the report names the reason and undo finds nothing to restore.", text, [
-        call('erase "a.txt"', report=failed("E_CONFIRM"), after=UNCHANGED),
-        call('erase "a.txt" confirm: "${step1/report/error/details/token}"',
+        call('erase "a.txt"', report={"status": "planned", "error": {"code": "E_APPROVAL_REQUIRED"}},
+             after=UNCHANGED),
+        call('erase "a.txt"', options=APPROVED,
              report=irreversible("erase", "previous_content_not_kept"), after=erased),
         call(f"undo {op(2)}", report=failed("E_LOG_NOOP"), after=UNCHANGED),
     ])

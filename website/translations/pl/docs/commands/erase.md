@@ -34,14 +34,18 @@ opróżnienia zapełnionego dysku. Użyj `remove` dla wszystkiego, co ma pozosta
 możliwe do odzyskania; `remove` zachowuje swoje cele w koszu, `undo`
 przywraca je, a `erase` nie zmienia `remove`.
 
-Wywołanie usuwa cele od razu; silnik niczego nie przechowuje między
-wywołaniami. Cele są najpierw skanowane i sprawdzane, a cel, który nie
-przechodzi kontroli, zatrzymuje całe wywołanie, zanim cokolwiek zostanie
-usunięte. Wynik podaje, co usunięto trwale: liczby plików, katalogów i
-dowiązań, łączny rozmiar i ścieżki, i oznacza operację jako nieodwracalną:
-`undo` nie może przywrócić celów. Wywołanie w trybie podglądu
-(`preview: true`) skanuje i sprawdza cele i pokazuje te same liczby, niczego
-nie usuwając.
+`erase` jest poleceniem krytycznym. Wywołanie bez `preview` wymaga
+zatwierdzenia wywołania, `approve: true` (wiersz poleceń `--approve`): bez niego
+wywołanie niczego nie usuwa, kończy się błędem `E_APPROVAL_REQUIRED` ze statusem
+`planned` i pokazuje plan usunięcia tak jak podgląd; `fix` zawiera ten sam
+program. Z zatwierdzeniem wywołanie usuwa cele od razu; silnik niczego nie
+przechowuje między wywołaniami. Cele są najpierw skanowane i sprawdzane, a cel,
+który nie przechodzi kontroli, zatrzymuje całe wywołanie, zanim cokolwiek
+zostanie usunięte. Wynik podaje, co usunięto trwale: liczby plików, katalogów i
+dowiązań, łączny rozmiar i ścieżki bezwzględne celów (także gdy wywołanie ma
+`base`), i oznacza operację jako nieodwracalną: `undo` nie może przywrócić
+celów. Wywołanie w trybie podglądu (`preview: true`) nie wymaga zatwierdzenia:
+skanuje i sprawdza cele i pokazuje te same liczby, niczego nie usuwając.
 
 Opcjonalny `confirm` wiąże wywołanie ze znanym zbiorem celów. Token to
 pierwsze 16 cyfr szesnastkowych SHA-256 kanonicznej listy celów, liczb plików,
@@ -96,7 +100,7 @@ próbką wpisów oraz przyczyn. Wpis, którego nie można odczytać, jest liczon
 | Zawartość | zachowana w koszu | niezachowana |
 | `undo` | przywraca ją | kończy się błędem `E_LOG_NOOP` |
 | Miejsce na dysku | niezwolnione do czyszczenia kosza | zwolnione od razu |
-| Potwierdzenie | brak | brak; opcjonalny token |
+| Zatwierdzenie | brak | `approve: true` dla wywołania bez `preview`; opcjonalny token `confirm` |
 | Chronione cele | zgłaszane jako godne uwagi skutki | odrzucane |
 | Rekordy | `entry`, `line`, `match`, `item`, `node`, `job`, rejestr | `entry` |
 
@@ -150,8 +154,10 @@ jednostki; katalog usunięty wraz z zawartością ma flagę `recursive`. Podsumo
 
 ## Przykłady {#examples}
 
-Usunięcie drzewa w jednym wywołaniu; wynik podaje liczby, rozmiar i ścieżki
-usunięte trwale:
+Usunięcie drzewa w jednym zatwierdzonym wywołaniu (`approve: true` jest opcją
+wywołania, a nie parametrem programu); wynik podaje liczby, rozmiar i ścieżki
+bezwzględne usunięte trwale. Bez zatwierdzenia wywołanie pokazuje plan i kończy
+się błędem `E_APPROVAL_REQUIRED`:
 
 ```nurt example
 erase "/home/user/build-cache"
@@ -186,6 +192,7 @@ erase "/home/user/build-cache" confirm: "3f9c1a7e52b04d68"
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
+| `E_APPROVAL_REQUIRED` | wywołanie bez `preview` i bez zatwierdzenia wywołania; nic nie zostało usunięte, a status to `planned` | powtórz ten sam program z opcją wywołania `approve: true` |
 | `E_CONFIRM` | token z `confirm` nie zgadza się z celami w ich bieżącym stanie; nic nie zostało usunięte | powtórz wywołanie z tokenem z błędu, po przeczytaniu liczb, albo bez `confirm` |
 | `E_INVALID_VALUE` | cel jest korzeniem, punktem montowania, katalogiem domowym, ścieżką systemową lub katalogiem kosza; `problem` wskazuje kontrolę | wskaż węższy cel |
 | `E_PATH_RELATIVE` | ścieżka względna | podaj ścieżkę bezwzględną |
