@@ -6,7 +6,7 @@
 // Responsibility:   The `run` command and tool runs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-08
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `run` command and tool runs.
@@ -792,13 +792,13 @@ fn run_single<'a>(
     let mut run_ctx = ctx.clone();
     // Held to the return of the run: the marker file tells an interpreter of
     // Nurt that the program started that this run still records its changes.
-    let mut _marker = None;
+    let mut watch_marker = None;
     if ctx.foreground() && state.wait.is_none() {
         let (prepared, without_log, marker) =
             join_transaction(ctx, tx, &mut request, &irreversible)?;
         scan = Some(prepared);
         run_ctx = without_log;
-        _marker = marker;
+        watch_marker = marker;
     }
     loop {
         match host.run(&run_ctx, request.clone(), state.wait)? {
@@ -807,7 +807,7 @@ fn run_single<'a>(
                 if cause.is_none()
                     && let Some(prepared) = scan.take()
                 {
-                    record_changes(prepared, ctx, tx, &mut result)?;
+                    record_changes(prepared, watch_marker.as_mut(), ctx, tx, &mut result)?;
                 }
                 let mut exec = exec_record(&launch.request, &result, launch.info.platform);
                 if let Some(error) = record::deadline_error(ctx, &result.end, &exec)
@@ -893,16 +893,23 @@ fn join_transaction(
 /// transaction. A program that a limit ended may have changed files as well: they are recorded,
 /// so that the rollback of the entry that holds this run restores them. The end of the program
 /// is reported by the caller, so a scan that the end itself cut short is not an error of its own.
+/// An interpreter of Nurt that left its changes to the run of `marker`, also one that the program
+/// left running, ends before the scan; a cancelled wait scans at once. The marker keeps the lock
+/// of its users until it is dropped, so an interpreter that starts after the scan records itself.
 ///
 /// # Errors
 ///
 /// Returns the error of the scan when the program was not ended by a limit or a signal.
 fn record_changes(
     prepared: Box<dyn PreparedScan>,
+    marker: Option<&mut spawn::WatchMarker>,
     ctx: &ExecCtx,
     tx: &mut dyn MutationTx,
     result: &mut RunResult,
 ) -> Result<()> {
+    if let Some(marker) = marker {
+        marker.wait_for_users(ctx).ok();
+    }
     match prepared.finish(ctx, tx) {
         Ok(track) => result.track = track,
         Err(error) if result.end.killed_by.is_none() => return Err(error),

@@ -257,6 +257,7 @@ fn time(ctx: &ExecCtx, role: Role) -> Result<gix::date::Time> {
     let seconds =
         i64::try_from(ctx.clock().now().unix_nanos() / NANOSECONDS_PER_SECOND).unwrap_or(0);
     let offset = jiff::tz::TimeZone::get(&ctx.host().info().timezone)
+        .or_else(|_| jiff::tz::TimeZone::posix(&ctx.host().info().timezone))
         .ok()
         .zip(jiff::Timestamp::from_second(seconds).ok())
         .map_or(0, |(zone, stamp)| zone.to_offset(stamp).seconds());

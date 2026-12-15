@@ -108,9 +108,16 @@ w sposób opisany wyżej. Razem z obserwowanymi katalogami `run` przekazuje
 `NURT_RUN_MARKER`, ścieżkę pliku znacznika, który `run` trzyma zablokowany do
 swojego końca; npm zostawia zmiany `run` tylko wtedy, gdy `run` trzyma tę
 blokadę, więc npm uruchomiony później przez proces, który przeżył `run`, albo
-po awarii `run` tworzy własny wpis. npm, który skończył po `run`, pisze
-ostrzeżenie na standardowe wyjście błędów: jego zmiany po ostatnim skanie
-`run` nie trafiły do żadnego wpisu.
+po awarii `run` tworzy własny wpis. Znacznikiem jest tylko ścieżka w postaci,
+którą nadaje `run` (`…/run-markers/<pid>-<n>.run`, zwykły plik); innej
+wartości npm nie blokuje ani nie usuwa. Podczas pracy npm trzyma blokadę
+współdzieloną na pliku użytkowników obok znacznika, a `run` przed ostatnim
+skanem czeka na tę blokadę do 10 minut, także na npm, który program zostawił
+uruchomiony. `run` trzyma blokadę do usunięcia znacznika, więc npm, który
+startuje od ostatniego skanu, tworzy własny wpis. Dopiero gdy `run` przestał
+czekać (uwaga `detection_scope`; `run` od razu usuwa znacznik), npm, który
+nadal pracuje, pisze ostrzeżenie na standardowe wyjście błędów: jego zmiany
+po ostatnim skanie `run` nie trafiły do żadnego wpisu.
 
 Poprzednia treść `node_modules` nie jest zachowywana. `run`, który usunął albo
 zmienił tam ścieżki, na przykład `npm uninstall`, oznacza swój wpis jako

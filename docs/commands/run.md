@@ -95,9 +95,17 @@ holds that lock. A process that the program leaves running after the run
 ends keeps the variables, but the marker file is gone or no longer locked
 (after a crash of the run): npm of Nurt that it starts later records the
 changes in an entry of its own, and a marker that no run holds is removed.
-npm that started while the run recorded and ended after the run writes a
-warning on the standard error, as its changes after the last scan of the run
-are in no entry.
+Only a path of the shape that `run` gives (`…/run-markers/<pid>-<n>.run`, a
+regular file) is a marker; another value is neither locked nor removed. npm
+that leaves its changes to the run holds a shared lock on the file of the
+users beside the marker (`<pid>-<n>.users`) while it works, and the run takes
+the exclusive lock of that file before its last scan, so it waits for such
+npm, also npm that the program left running, up to 10 minutes. The run keeps
+that lock until its marker file is removed, so npm that starts from the last
+scan on records its own entry. When the run stops waiting it removes its
+marker at once and gives the note `detection_scope`, and npm still at work
+writes a warning on the standard error, as its changes after the last scan of
+the run are in no entry.
 
 The previous content of the paths of `run.preimage_exclude` (`node_modules` by
 default) is not kept, and their changes are not log items. A deletion or a

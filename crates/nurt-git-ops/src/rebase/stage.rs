@@ -208,6 +208,7 @@ fn committer(repo: &gix::Repository, ctx: &ExecCtx) -> gix::actor::Signature {
     )
     .unwrap_or_default();
     let offset = jiff::tz::TimeZone::get(&info.timezone)
+        .or_else(|_| jiff::tz::TimeZone::posix(&info.timezone))
         .ok()
         .zip(jiff::Timestamp::from_second(seconds).ok())
         .map_or(0, |(zone, instant)| zone.to_offset(instant).seconds());

@@ -4,9 +4,9 @@
 //
 // Module:           nurt-shcompat::tests::conformance
 // Responsibility:   Runs the conformance corpus: scripts with the output that real bash and dash produced.
-// Dependencies:     examples/shell, tests/corpus, tools/shcompat/conformance.py
+// Dependencies:     examples/shell, tests/corpus, tests/support/host.rs, tools/shcompat/conformance.py
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-08
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runs the conformance corpus of the interpreter.
@@ -24,6 +24,19 @@
 //! well: their result depends on the programs and the system of the host (the
 //! BSD tools, the numbers of the signals, the names of the system files),
 //! which differ from the Linux host of the reference shell.
+//!
+//! The result must not depend on the host that runs the test:
+//!
+//! - A case listed in `tests/corpus/HOST.txt` (`module/name: requirement`)
+//!   runs only on a host that meets its requirement: `program <name>` needs
+//!   the program on the search path of the cases, `distinct-timestamps` a
+//!   file system and a kernel that give a file written after a directory was
+//!   made a later modification time.
+//! - The text of an error that a program of the host writes (`mkdir`, `touch`,
+//!   `ln`) differs between the implementations of the program (GNU, uutils, BSD), so
+//!   only the fact that the program wrote an error is compared.
+//! - The cases start with the default action of the signals that the process
+//!   that started the test may have ignored (`nohup`, a background job).
 
 #![allow(
     clippy::unwrap_used,
@@ -32,6 +45,9 @@
     reason = "test code"
 )]
 #![cfg(unix)]
+
+#[path = "support/host.rs"]
+mod host;
 
 use std::collections::BTreeSet;
 use std::io::{Read, Write};
@@ -42,6 +58,9 @@ use std::time::{Duration, Instant};
 
 /// Longest time a single case may run.
 const CASE_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// Search path of the cases.
+const CASE_PATH: &str = "/usr/local/bin:/usr/bin:/bin";
 
 /// Result of one run of a script.
 struct Outcome {
@@ -125,7 +144,7 @@ fn run_case(script_path: &Path) -> Outcome {
     // directory where it starts.
     let root = std::fs::canonicalize(directory.path()).unwrap();
     std::fs::write(root.join("case.sh"), &script).unwrap();
-    let mut path_value = "/usr/local/bin:/usr/bin:/bin".to_owned();
+    let mut path_value = CASE_PATH.to_owned();
     if option(&options, "sut").is_some() {
         // The case starts shells by name; here `bash`, `sh` and `rbash` are the
         // interpreter under test.
@@ -173,6 +192,7 @@ fn run_case(script_path: &Path) -> Outcome {
     if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
         command.env("LLVM_PROFILE_FILE", profile);
     }
+    host::with_default_signals(&mut command);
     let mut child = command.spawn().unwrap();
     let mut stdin = child.stdin.take().unwrap();
     let writer = std::thread::spawn(move || {
@@ -245,7 +265,11 @@ fn known_differences() -> BTreeSet<String> {
 /// Runs every case of a module and returns the list of differing cases as the error.
 fn run_module(module: &str) -> Result<(), String> {
     let directory = corpus_dir().join(module);
-    let known = known_differences();
+    let mut known = known_differences();
+    known.extend(host::unmet_requirements(
+        &corpus_dir().join("HOST.txt"),
+        CASE_PATH,
+    ));
     let mut scripts: Vec<PathBuf> = std::fs::read_dir(&directory)
         .unwrap_or_else(|error| panic!("module {module}: {error}"))
         .filter_map(Result::ok)
@@ -289,7 +313,10 @@ fn run_module(module: &str) -> Result<(), String> {
         if got.status != want_status {
             problems.push(format!("status want {want_status} got {}", got.status));
         }
-        if compare_stderr && got.stderr != want_stderr {
+        if compare_stderr
+            && host::without_program_messages(&got.stderr)
+                != host::without_program_messages(&want_stderr)
+        {
             problems.push(format!(
                 "stderr\n  want: {want_stderr:?}\n  got:  {:?}",
                 got.stderr

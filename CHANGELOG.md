@@ -30,6 +30,25 @@ are released with the next version.
 - A smoke test of the result of a background job (`background_result` of
   `nurt-cli`): the result of the job in the answer `done` and in the answer of
   an error.
+- The tests no longer depend on the host that runs them. The conformance
+  corpus of the shell runs a case listed in `tests/corpus/HOST.txt` only
+  where the host meets its requirement (the program `bc`; distinct
+  modification times of a file and a directory made one after the other,
+  which a file system in memory does not give), compares only the fact, not
+  the text, of an error of `mkdir`, `touch` and `ln` (GNU and uutils word
+  them differently), and starts each case with the default action of the
+  signals `INT`, `HUP` and `QUIT`, which a test started under `nohup` or in
+  the background inherits ignored. The differential test against `git` skips,
+  with the reason, the scenarios whose `git` side runs `fetch` or `pull` with
+  a `git` older than 2.48 (which does not set `refs/remotes/<remote>/HEAD`)
+  and `rebase` with one older than 2.50 (which writes no `# <subject>` in its
+  list of steps); Debian 13 ships `git` 2.47. A scenario without a Nurt side
+  is not skipped, as nothing is compared in it. The test of `undo` after a
+  `run` with `fds` (`run_descriptors` of `nurt-cli`) keeps its state in the
+  build directory: the log is not kept on a volume in memory, which `/tmp` is
+  on Debian 13. The test of the 50 ms limit of a ping of the service repeats
+  the ping up to 10 s until one meets the limit, as a busy host delays any
+  answer.
 - `run.denied_shells` (default `bash`, `sh`, `dash`, `ash`, the shells that Nurt
   replaces): `run` refuses to start a denied shell with the new error
   `E_SHELL_DENIED` before anything runs, also behind `env`, `sudo`,
@@ -238,12 +257,18 @@ are released with the next version.
   table is deleted only when that listing still shows it empty.
 - `firewall.allow`, `firewall.deny`, `firewall.remove` and their undo hold one
   exclusive lock of the host while they change the rules (the file
-  `nurt-firewall.lock` in `/run` or `/var/run`, on Windows in
-  `%ProgramData%\Nurt`), so the changes of two sessions do not interleave. A
-  change waits up to 60 seconds for the lock and then ends with `E_IN_USE`. An
-  account that may not create the lock file, and a system without those
-  directories, run the change without the lock, and the report carries the
-  new note `lock_skipped` (warning) with the path and the reason.
+  `nurt-firewall.lock` in `/run` or `/var/run`, where only the administrator
+  writes; on Windows the mutex `NurtFirewall\Changes` in a private namespace
+  whose boundary carries the SID of the administrators, so only a process of
+  an administrator or of `SYSTEM` makes or opens it, since any account may
+  write to `%ProgramData%` and may make a mutex in `Global\` and could hold
+  such a lock for ever), so the changes of two sessions
+  do not interleave. A change waits up to 60 seconds for a lock that another
+  change holds and then ends with `E_IN_USE`; a lock that cannot be opened
+  (a missing directory) ends with `E_IO`. An account that may not make the
+  lock, and a system without those directories, run the change without the
+  lock, and the report carries the new note `lock_skipped` (warning) with the
+  place of the lock and the reason.
 - An `undo` by inverse programs that cannot mark its entry `undone` in the
   log, and an entry with nothing to restore that cannot be expired as
   irreversible, give the new note `log_state_not_recorded` (warning) with the
@@ -265,10 +290,21 @@ are released with the next version.
   the lock makes no entry of its own and leaves the changes to the entry of
   the run; npm started later by a process that outlived the run, or after a
   crash of the run, finds the marker gone or unlocked and makes its own entry.
-  A marker that no run holds is removed by npm and by the next run. npm that
-  started while the run recorded and ended after it writes a warning on the
-  standard error, as its changes after the last scan of the run are in no
-  entry.
+  A marker that no run holds is removed by npm and by the next run. Only a
+  value of the shape that `run` gives (an absolute path
+  `…/run-markers/<pid>-<n>.run` naming a regular file, not a link) is taken
+  for a marker, so a variable `NURT_RUN_MARKER` set to another file neither
+  locks nor removes it. npm that leaves its changes to the run holds a shared
+  lock on the file of the users beside the marker (`<pid>-<n>.users`) while
+  it works; before its last scan the run takes the exclusive lock of that
+  file and so waits for such npm, also npm that the program left running in
+  the background, up to 10 minutes. The run keeps that lock until its marker
+  file is removed, so npm that starts during or after the last scan finds the
+  lock taken or no marker and makes its own entry. When the run stops waiting
+  it removes the marker at once, so npm that starts later makes its own entry
+  as well, and gives the note `detection_scope`; npm that was still at work
+  writes a warning on the standard error, as its changes after the last scan
+  of the run are in no entry.
 - `run` with change detection marks its entry irreversible once per
   `node_modules` directory in which the program deleted or changed paths: the
   previous content of `node_modules` is not kept (`run.preimage_exclude`), so
@@ -288,6 +324,23 @@ are released with the next version.
 
 ### Fixed
 
+- The time zone of the host reads the variable `TZ` as `git` and the C
+  library do: a name of the time zone database (`Europe/Warsaw`,
+  `:Europe/Warsaw`), the path of a zone file such as `:/etc/localtime` or
+  `/usr/share/zoneinfo/Europe/Warsaw` (read as the zone it points to), or a
+  rule of POSIX (`UTC0`, `CET-1CEST,M3.5.0,M10.5.0/3`), which the commits of
+  `git.*` and the schedule now obey. A text that is neither is passed over,
+  and the zone of the system is read: the link `/etc/localtime`, then
+  `/etc/timezone`. On a host without a time zone database (no `tzdata`) a
+  text of the shape `Area/Location` is taken as it is. Before, any value was
+  taken unchecked, and `TZ=:/etc/localtime`, a common setting, or a rule of
+  POSIX made `git`, the schedule and the clock count time in UTC instead of
+  the zone of the host.
+- A rollback of a `run` no longer skips a file that the program was allowed
+  to write when the content that the log kept of it cannot be read: before,
+  the size and the modification time alone decided then, and a file
+  rewritten with the same size and time stayed as the program left it. Such
+  a file is now restored, or reported as not restored.
 - A hyphen joined to the words around it after a path is part of the key in
   an expression, as in a field list: `filter headers.content-type == "x"`
   reads the header `content-type`; before, it subtracted the field `type`, and

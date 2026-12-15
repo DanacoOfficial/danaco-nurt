@@ -332,7 +332,7 @@ fn parse_duration(text: &str) -> Option<Duration> {
 /// RFC 3339 form of `instant` with the offset of the time zone `zone`.
 #[must_use]
 pub fn format_local(instant: Instant, zone: &str) -> Option<String> {
-    let zone = TimeZone::get(zone).ok()?;
+    let zone = zone::get(zone).ok()?;
     let zoned = time::timestamp(instant)?.to_zoned_datetime(zone);
     Some(zoned.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string())
 }

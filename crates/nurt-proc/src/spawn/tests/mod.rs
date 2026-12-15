@@ -6,7 +6,7 @@
 // Responsibility:   Tests of program resolution, arguments and environment.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-05
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of program resolution, arguments and environment.
@@ -899,6 +899,76 @@ mod markers {
         assert!(path.exists(), "the marker of the live run stays");
         drop(marker);
         assert!(!path.exists());
+    }
+
+    /// The context of the waits.
+    fn ctx() -> nurt_contracts::stage::ExecCtx {
+        crate::spawn::testing::context(
+            crate::spawn::testing::TestHost::current(&[]),
+            nurt_contracts::config::Config::default(),
+            nurt_contracts::envelope::RequestOptions::default(),
+        )
+    }
+
+    /// Covers the case: the run waits for an interpreter that left its
+    /// changes to it (a shared lock of the users), then keeps new ones out.
+    #[test]
+    fn the_run_waits_for_the_users_of_its_marker() {
+        let state = tempfile::tempdir().unwrap();
+        let mut marker = make_marker(&state.path().join(MARKER_DIR)).unwrap();
+        let users = std::fs::File::open(marker.users_path()).unwrap();
+        users.lock_shared().unwrap();
+        let released = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            drop(users);
+        });
+        let started = std::time::Instant::now();
+        let ctx = ctx();
+        marker
+            .wait_for_users_up_to(&ctx, std::time::Duration::from_secs(30))
+            .unwrap();
+        assert!(started.elapsed() >= std::time::Duration::from_millis(250));
+        released.join().unwrap();
+        assert!(ctx.take_notes().is_empty());
+        // A later interpreter finds the run finishing for as long as the
+        // marker file exists: the lock goes only after the marker.
+        let late = std::fs::File::open(marker.users_path()).unwrap();
+        assert!(matches!(
+            late.try_lock_shared(),
+            Err(std::fs::TryLockError::WouldBlock)
+        ));
+        assert!(marker.path().exists());
+        let path = marker.path().to_path_buf();
+        drop(marker);
+        assert!(!path.exists());
+        late.try_lock_shared().unwrap();
+    }
+
+    /// Covers the case: after the longest wait the run goes on and says that
+    /// later changes are in no entry.
+    #[test]
+    fn the_run_stops_waiting_after_the_limit_and_says_so() {
+        let state = tempfile::tempdir().unwrap();
+        let mut marker = make_marker(&state.path().join(MARKER_DIR)).unwrap();
+        let users = std::fs::File::open(marker.users_path()).unwrap();
+        users.lock_shared().unwrap();
+        let ctx = ctx();
+        marker
+            .wait_for_users_up_to(&ctx, std::time::Duration::ZERO)
+            .unwrap();
+        let notes = ctx.take_notes();
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert!(
+            notes
+                .first()
+                .is_some_and(|note| note.code == nurt_contracts::report::Notable::DetectionScope)
+        );
+        // The marker file is gone at once: an interpreter that starts now
+        // records its changes itself.
+        assert!(!marker.path().exists());
+        let users_path = marker.users_path().to_path_buf();
+        drop(marker);
+        assert!(!users_path.exists());
     }
 }
 
