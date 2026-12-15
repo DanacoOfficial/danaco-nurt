@@ -16,7 +16,9 @@
 //! encodes the converted text, so a character the target encoding cannot
 //! represent fails with `E_ENCODING`, with its line and column, before
 //! anything changes. A file already in the requested form is reported as
-//! `unchanged` and not written. The apply step reads each file again, checks
+//! `unchanged` and not written; so is a file whose bytes are the same in the
+//! requested encoding, as a text of ASCII characters converted from UTF-8 to
+//! a single-byte encoding. The apply step reads each file again, checks
 //! that it still has the entity tag seen by the plan and writes the new
 //! content through the transaction, which repeats the check atomically.
 //!
@@ -39,6 +41,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, RecordKind, Size};
 use nurt_text::codec::{Codec, CodecError, encode};
 use nurt_text::codec_service::line_ending;
+use nurt_text::hash::content_hash;
 
 use crate::common::etag::stale_error;
 use crate::common::mutation::{apply_changes, planned_change};
@@ -253,7 +256,7 @@ impl Settings {
     }
 
     /// Converted content of a file; `None` when the file already has the
-    /// requested form.
+    /// requested form, or when the conversion gives the bytes the file has.
     ///
     /// Fails with `E_ENCODING` at the first character the target encoding
     /// cannot represent.
@@ -265,6 +268,11 @@ impl Settings {
         }
         let bytes = encode(&text, &encoding)
             .map_err(|error| error.into_error(Some(&file.path.to_language_string())))?;
+        // The source and the target encoding may write the text with the same
+        // bytes; a write of them would be an operation that changes nothing.
+        if content_hash(&bytes) == file.hash {
+            return Ok(None);
+        }
         Ok(Some(Converted {
             text: text.into_owned(),
             bytes,
@@ -1127,6 +1135,17 @@ mod tests {
             test.fs().read_file(&abs("/data/a.txt")).unwrap(),
             b"\xef\xbb\xbfa\n"
         );
+    }
+
+    /// Covers the case: a text that the requested encoding writes with the
+    /// bytes the file has is reported as unchanged and not written.
+    #[test]
+    fn an_encoding_that_gives_the_same_bytes_changes_nothing() {
+        let test = with_files(&[("/data/a.txt", b"plain ascii\n")]);
+        let given = args(&["/data/a.txt"], &[("encoding", text("windows-1250"))]);
+        let run = run(&test, &given).unwrap();
+        assert!(run.changes.is_empty());
+        assert_eq!(codes(&run.notable), [Notable::Unchanged]);
     }
 
     /// Covers the case: utf8 with invalid bytes is refused and not encoded a second time.

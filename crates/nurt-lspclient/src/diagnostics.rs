@@ -175,6 +175,7 @@ impl DiagnosticStore {
     /// assert!(store.wait_unless("file:///a.py", 1, &wait, || false, || true).is_none());
     /// assert!(started.elapsed() < Duration::from_secs(5));
     /// ```
+    /// The example shows the use of `wait_unless`.
     pub fn wait_unless(
         &self,
         uri: &str,

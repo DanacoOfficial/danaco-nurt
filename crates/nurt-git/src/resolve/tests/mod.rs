@@ -247,6 +247,28 @@ fn hunks_chosen_by_side_resolve_the_file_and_stage_it() {
     );
 }
 
+/// Covers the case: the change of a resolved file counts the hunks replaced
+/// as replacements and gives no counts of lines.
+#[test]
+fn the_change_of_a_resolved_file_counts_its_hunks_as_replacements() {
+    let fixture = conflicted(TWO_HUNKS);
+    let ctx = test_ctx();
+    let bound = args(
+        fixture.root(),
+        &[
+            action("resolve"),
+            text("path", "f.txt"),
+            hunks(&[("1", "ours"), ("2", "theirs")]),
+        ],
+    );
+    let effect = GitResolveCommand
+        .plan(&bound, StageInput::none(), &ctx)
+        .unwrap();
+    let file = &effect.changes[0];
+    assert_eq!(file.replacements, Some(2));
+    assert_eq!((file.added, file.removed), (None, None));
+}
+
 #[test]
 fn the_report_gives_the_next_step_of_the_operation_in_progress() {
     let fixture = conflicted(TWO_HUNKS);

@@ -34,7 +34,7 @@ use nurt_contracts::value::{Record, RecordKind, Value};
 use serde_json::Value as Json;
 
 use crate::common::etag::{Observed, check_if_match_hashed, observe, parse_etag};
-use crate::common::mutation::{applied_change, planned_change};
+use crate::common::mutation::{applied_change, note_directory, planned_change};
 use crate::common::notable::at_path;
 use crate::common::path::{
     PATH_FIELD, base_dir, path_arg_for_change, path_field, path_list_arg, path_list_arg_for_change,
@@ -860,6 +860,13 @@ impl Step {
                 change.path = to.clone();
                 change.raw_path = change.raw_to.clone();
             }
+        }
+        if self
+            .mutations
+            .iter()
+            .any(|mutation| matches!(mutation, Mutation::CreateDir { .. }))
+        {
+            note_directory(&mut change);
         }
         change
     }

@@ -75,7 +75,7 @@ use serde_json::Value as Json;
 use crate::commands::validate::{Validate, check_change, validate_param};
 use crate::common::access::ensure_parents_writable;
 use crate::common::etag::{Observed, check_expectation_hashed, observe};
-use crate::common::mutation::{applied_change, fs_target, planned_change};
+use crate::common::mutation::{applied_change, fs_target, note_directory, planned_change};
 use crate::common::notable::{at_path, preserved_text};
 use crate::common::params::{
     EncodingParam, IfMatch, LineEndingParam, encoding_param, if_match_param, line_ending_param,
@@ -242,7 +242,10 @@ pub(crate) struct PlannedOp {
 impl PlannedOp {
     /// Planned operation of a file operation.
     pub(crate) fn from_op(op: FileOp) -> Self {
-        let change = planned_change(&op.target);
+        let mut change = planned_change(&op.target);
+        if matches!(op.mutation, Mutation::CreateDir { .. }) {
+            note_directory(&mut change);
+        }
         Self {
             target: op.target,
             work: Work::Apply(op.mutation),
