@@ -185,7 +185,7 @@ impl ReadStage for History {
             deleted_only: parsed.deleted,
             session: session_filter(&parsed, super::session(ctx)),
         };
-        let operations = store.history(&query)?;
+        let operations = store.listing(&query)?;
         if parsed.details
             && operations.is_empty()
             && let Some(id) = parsed.id

@@ -28,8 +28,9 @@ use nurt_contracts::env::WallTime;
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::{AbsPath, ContentHash, Follow, FsErrorKind, VolumeId};
 use nurt_contracts::log::{
-    EntryState, ExpiryReason, HistoryQuery, ItemDetail, OpId, OpKind, OpState, OperationDetails,
-    OperationRecord, SessionId, TargetAction, TargetIndex, TargetOutcome, TargetPath, UndoScope,
+    EntryStanding, EntryState, ExpiryReason, HistoryQuery, ItemDetail, OpId, OpKind, OpState,
+    OperationDetails, OperationRecord, SessionId, TargetAction, TargetIndex, TargetOutcome,
+    TargetPath, UndoScope,
 };
 use nurt_contracts::report::IrreversibleEntry;
 use nurt_contracts::value::{Instant, Size};
@@ -686,6 +687,101 @@ pub(crate) fn history(ctx: &LogCtx, query: &HistoryQuery) -> Result<Vec<Operatio
         protect_sessions_of(ctx, &mut records, idle, now);
     }
     Ok(records)
+}
+
+/// Lists entries as [`history`] does, with the states that the host gives
+/// through `standing` applied before the filter of the state: an entry that
+/// the log keeps as available is `undone` or `expired` when the host says so,
+/// so `state: available` does not list it and `state: undone` or
+/// `state: expired` does. The other filters stay in the log; a query with one
+/// of these states reads the entries without the filter of the state, in
+/// growing pages from the newest, until the limit is filled after the states
+/// or the log has no more entries.
+///
+/// Fails as [`history`].
+pub(crate) fn history_standing(
+    ctx: &LogCtx,
+    query: &HistoryQuery,
+    standing: &dyn EntryStanding,
+) -> Result<Vec<OperationRecord>> {
+    listed_with(query, standing, |query| history(ctx, query))
+}
+
+/// The listing of [`history_standing`] over the history `list`.
+fn listed_with(
+    query: &HistoryQuery,
+    standing: &dyn EntryStanding,
+    list: impl Fn(&HistoryQuery) -> Result<Vec<OperationRecord>>,
+) -> Result<Vec<OperationRecord>> {
+    let wanted = query.state;
+    let relaxed = matches!(
+        wanted,
+        Some(OpState::Available | OpState::Undone | OpState::Expired)
+    );
+    if !relaxed {
+        let mut records = list(query)?;
+        apply_standing(&mut records, standing);
+        return Ok(records);
+    }
+    let limit = query.limit.unwrap_or(DEFAULT_LIMIT);
+    let mut page = limit.max(1);
+    loop {
+        let mut records = list(&HistoryQuery {
+            state: None,
+            limit: Some(page),
+            ..query.clone()
+        })?;
+        let exhausted = records.len() < usize::try_from(page).unwrap_or(usize::MAX);
+        apply_standing(&mut records, standing);
+        records.retain(|record| Some(record.state) == wanted);
+        let wanted_count = usize::try_from(limit).unwrap_or(usize::MAX);
+        if exhausted || records.len() >= wanted_count || page == u32::MAX {
+            records.truncate(wanted_count);
+            return Ok(records);
+        }
+        page = page.saturating_mul(PAGE_GROWTH);
+    }
+}
+
+/// Factor by which the page of entries read grows while a filter of the state
+/// that the host gives leaves fewer entries than the limit.
+const PAGE_GROWTH: u32 = 4;
+
+/// Gives the available `records` the states that `standing` knows, asked for
+/// all of them at once. An entry that can no longer be undone has no time of
+/// expiry.
+fn apply_standing(records: &mut [OperationRecord], standing: &dyn EntryStanding) {
+    let asked: Vec<(OpId, u64, bool)> = records
+        .iter()
+        .filter(|record| record.state == OpState::Available)
+        .map(|record| {
+            (
+                OpId(record.id),
+                record.files,
+                !record.irreversible.is_empty(),
+            )
+        })
+        .collect();
+    if asked.is_empty() {
+        return;
+    }
+    let mut states = standing.states_of(&asked).into_iter();
+    for record in records
+        .iter_mut()
+        .filter(|record| record.state == OpState::Available)
+    {
+        let Some(found) = states.next() else {
+            break;
+        };
+        let Some((state, reason)) = found else {
+            continue;
+        };
+        record.state = state;
+        record.expires = None;
+        if state == OpState::Expired {
+            record.expired_by = reason.map(|reason| reason.as_str().to_owned());
+        }
+    }
 }
 
 /// Moves `expires` of the records of sessions that have not ended, the newest
@@ -1765,6 +1861,87 @@ mod tests {
         assert_eq!(listed(OpState::Available), [2]);
         assert_eq!(listed(OpState::Expired), [1]);
         assert!(listed(OpState::Partial).is_empty());
+    }
+
+    /// The states of the host in the test: entry 3 was undone by inverse
+    /// programs and entry 2 left nothing to restore.
+    #[derive(Default)]
+    struct HostStates {
+        /// How many times the log asked for states.
+        asked: std::sync::atomic::AtomicUsize,
+    }
+
+    impl nurt_contracts::log::EntryStanding for HostStates {
+        /// The states of entries 2 and 3; the others stay available. Each
+        /// listing asks once, with every available entry of the page.
+        fn states_of(
+            &self,
+            entries: &[(OpId, u64, bool)],
+        ) -> Vec<Option<(OpState, Option<nurt_contracts::log::ExpiryReason>)>> {
+            self.asked
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            entries
+                .iter()
+                .map(|(op, _, _)| match op.0 {
+                    3 => Some((OpState::Undone, None)),
+                    2 => Some((
+                        OpState::Expired,
+                        Some(nurt_contracts::log::ExpiryReason::Irreversible),
+                    )),
+                    _ => None,
+                })
+                .collect()
+        }
+    }
+
+    /// Checks that the states of the host apply before the filter of the state
+    /// and the limit, and that an expired entry names why.
+    #[test]
+    fn the_states_of_the_host_apply_before_the_filter_of_the_state() {
+        let log = TestLog::new();
+        for name in ["a", "b", "c", "d"] {
+            log.op(None)
+                .create(&format!("/home/user/{name}"), b"x")
+                .commit();
+        }
+        let host = HostStates::default();
+        let listed = |state: Option<OpState>, limit: Option<u32>| {
+            super::listed_with(
+                &HistoryQuery {
+                    state,
+                    limit,
+                    ..query()
+                },
+                &host,
+                |query| history(&log, query),
+            )
+            .unwrap()
+        };
+        assert_eq!(ids(&listed(Some(OpState::Available), None)), [4, 1]);
+        assert_eq!(ids(&listed(Some(OpState::Available), Some(1))), [4]);
+        assert_eq!(ids(&listed(Some(OpState::Undone), None)), [3]);
+        let expired = listed(Some(OpState::Expired), None);
+        assert_eq!(ids(&expired), [2]);
+        assert_eq!(expired[0].expired_by.as_deref(), Some("irreversible"));
+        assert_eq!(expired[0].expires, None);
+        let all = listed(None, None);
+        let states: Vec<OpState> = all.iter().map(|record| record.state).collect();
+        assert_eq!(
+            states,
+            [
+                OpState::Available,
+                OpState::Undone,
+                OpState::Expired,
+                OpState::Available
+            ]
+        );
+        let before = host.asked.load(std::sync::atomic::Ordering::Relaxed);
+        listed(None, None);
+        assert_eq!(
+            host.asked.load(std::sync::atomic::Ordering::Relaxed),
+            before + 1,
+            "one listing asks the host once"
+        );
     }
 }
 

@@ -631,7 +631,10 @@ impl LogBuilder {
                 ),
             ));
         }
-        Ok(Log { ctx: self.ctx })
+        Ok(Log {
+            ctx: self.ctx,
+            standing: std::sync::OnceLock::new(),
+        })
     }
 }
 
@@ -654,6 +657,9 @@ impl LogBuilder {
 /// service at start, and in [`LogStore::sweep`].
 pub struct Log {
     ctx: LogCtx,
+    /// Source of the states of the entries that the host knows and the log
+    /// does not, applied by `history`; set once by the host.
+    standing: std::sync::OnceLock<std::sync::Arc<dyn nurt_contracts::log::EntryStanding>>,
 }
 
 impl Log {
@@ -752,6 +758,31 @@ impl LogStore for Log {
     /// Returns the operation records that match the query.
     fn history(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>> {
         history::history(&self.ctx, query)
+    }
+
+    /// Returns the operation records that match the query, with the states
+    /// that the host knows applied before the filter of the state.
+    fn listing(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>> {
+        match self.standing.get() {
+            Some(standing) => history::history_standing(&self.ctx, query, standing.as_ref()),
+            None => history::history(&self.ctx, query),
+        }
+    }
+
+    /// Keeps the source of the states that the host knows; a second source is
+    /// ignored.
+    fn set_standing(&self, standing: std::sync::Arc<dyn nurt_contracts::log::EntryStanding>) {
+        self.standing.set(standing).ok();
+    }
+
+    /// Records that inverse programs undid the committed entry.
+    fn mark_undone(&self, op: OpId) -> Result<()> {
+        crate::standing::mark_undone(&self.ctx, op)
+    }
+
+    /// Expires at once the committed entry that holds nothing to restore.
+    fn mark_expired(&self, op: OpId, reason: ExpiryReason) -> Result<()> {
+        crate::standing::mark_expired(&self.ctx, op, reason)
     }
 
     /// Returns the newest operation when there is one.

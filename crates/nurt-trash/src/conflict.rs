@@ -780,6 +780,7 @@ pub(crate) fn expiry_cause(reason: ExpiryReason) -> &'static str {
         }
         ExpiryReason::Space => "it was released to give free space on the volume to other programs",
         ExpiryReason::Purge => "it was released by trash.purge",
+        ExpiryReason::Irreversible => "it left nothing to restore",
         _ => "it expired",
     }
 }
