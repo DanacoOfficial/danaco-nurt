@@ -87,10 +87,59 @@ const UNIDENTIFIED_ZONE: &str = "Etc/Unknown";
 /// the answer is the IANA name of the same zone (`Europe/Warsaw`).
 #[must_use]
 pub fn system_time_zone() -> Option<String> {
-    let zone = jiff::tz::TimeZone::try_system().ok()?;
-    zone.iana_name()
-        .filter(|name| *name != UNIDENTIFIED_ZONE)
-        .map(str::to_owned)
+    jiff::tz::TimeZone::try_system()
+        .ok()
+        .and_then(|zone| {
+            zone.iana_name()
+                .filter(|name| *name != UNIDENTIFIED_ZONE)
+                .map(str::to_owned)
+        })
+        .or_else(localtime_zone)
+}
+
+/// Link of the zone of the system on Linux and macOS.
+const LOCALTIME_LINK: &str = "/etc/localtime";
+
+/// Name of the zone that the link [`LOCALTIME_LINK`] points to, read without
+/// the variable `TZ`: the zone of the system when `TZ` holds a rule of POSIX
+/// that names no zone.
+fn localtime_zone() -> Option<String> {
+    if cfg!(windows) {
+        return None;
+    }
+    let target = std::fs::canonicalize(LOCALTIME_LINK).ok()?;
+    zone_name(target.to_str()?)
+}
+
+/// The IANA name of the zone that `value` names, in the forms of the variable
+/// `TZ`: a name (`Europe/Warsaw`), the same with a leading colon
+/// (`:Europe/Warsaw`), or the path of a zone file
+/// (`/usr/share/zoneinfo/Europe/Warsaw`, `:/etc/localtime`). `None` for a
+/// rule of POSIX (`CET-1CEST,M3.5.0,M10.5.0/3`), an empty value and a name
+/// that the time zone database does not know, so the caller reads the next
+/// source instead of counting time in UTC.
+#[must_use]
+pub fn zone_name(value: &str) -> Option<String> {
+    let value = value.trim();
+    let value = value.strip_prefix(':').unwrap_or(value).trim();
+    if value.is_empty() {
+        return None;
+    }
+    let known = |name: &str| {
+        (name != UNIDENTIFIED_ZONE && jiff::tz::db().get(name).is_ok()).then(|| name.to_owned())
+    };
+    let path = std::path::Path::new(value);
+    if !path.is_absolute() {
+        return known(value);
+    }
+    let resolved = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let text = resolved.to_str()?.replace('\\', "/");
+    let (_, name) = text.split_once("/zoneinfo/")?;
+    let name = name
+        .strip_prefix("posix/")
+        .or_else(|| name.strip_prefix("right/"))
+        .unwrap_or(name);
+    known(name)
 }
 
 /// Values about the host that change while the program runs, read from the

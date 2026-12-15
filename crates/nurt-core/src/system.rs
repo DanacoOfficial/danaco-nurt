@@ -6,7 +6,7 @@
 // Responsibility:   Clock and host of the running process, read from the operating system.
 // Dependencies:     nurt_contracts, nurt_sys
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-04
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Clock and host of the running process, read from the operating system.
@@ -222,8 +222,11 @@ impl Host for SystemHost {
 
 /// Name of the time zone of the host in the IANA database.
 ///
-/// The sources, in order: the variable `TZ`; the zone the system is set to
-/// (the link `/etc/localtime` on Linux and macOS, the registry on Windows);
+/// The sources, in order: the variable `TZ` when it names a zone that the time
+/// zone database knows (`Europe/Warsaw`, `:Europe/Warsaw`, the path of a zone
+/// file such as `:/etc/localtime`; a rule of POSIX names none); the zone the
+/// system is set to (the link `/etc/localtime` on Linux and macOS, the
+/// registry on Windows);
 /// the file `/etc/timezone`, which names the zone where `/etc/localtime` is a
 /// copy of the zone file and not a link to it. The answer is `UTC` when none
 /// of them names a zone.
@@ -235,9 +238,11 @@ impl Host for SystemHost {
 #[must_use]
 pub fn host_time_zone() -> String {
     first_zone(
-        std::env::var("TZ").ok(),
+        std::env::var("TZ")
+            .ok()
+            .and_then(|value| nurt_sys::host::zone_name(&value)),
         nurt_sys::host::system_time_zone,
-        || read_trimmed(TIMEZONE_FILE),
+        || read_trimmed(TIMEZONE_FILE).and_then(|value| nurt_sys::host::zone_name(&value)),
     )
 }
 

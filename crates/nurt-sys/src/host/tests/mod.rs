@@ -540,6 +540,32 @@ fn it_host_matches_uname_id_differential() {
     assert_eq!(found, expected);
 }
 
+/// Covers the case: the variable `TZ` gives a zone only in the forms that name
+/// one; a rule of POSIX and an unknown name give none, so the next source is
+/// read instead of UTC.
+#[test]
+fn the_variable_tz_names_a_zone_only_in_its_named_forms() {
+    use super::zone_name;
+    assert_eq!(zone_name("Europe/Warsaw").as_deref(), Some("Europe/Warsaw"));
+    assert_eq!(zone_name(" :Europe/Warsaw ").as_deref(), Some("Europe/Warsaw"));
+    assert_eq!(zone_name("CET-1CEST,M3.5.0,M10.5.0/3"), None);
+    assert_eq!(zone_name("Mars/Olympus"), None);
+    assert_eq!(zone_name(":"), None);
+    assert_eq!(zone_name(""), None);
+    #[cfg(unix)]
+    {
+        assert_eq!(
+            zone_name(":/nonexistent/zoneinfo/Europe/Warsaw").as_deref(),
+            Some("Europe/Warsaw")
+        );
+        assert_eq!(
+            zone_name("/nonexistent/zoneinfo/posix/Asia/Tokyo").as_deref(),
+            Some("Asia/Tokyo")
+        );
+        assert_eq!(zone_name("/nonexistent/localtime"), None);
+    }
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl
