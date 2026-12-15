@@ -61,7 +61,11 @@ impl Interpreter {
     /// Executes `left | right`: the two sides run at the same time and each
     /// leaves the environment as it was.
     pub(super) fn execute_pipe(&mut self, compound: &Compound) -> Flow {
-        let Ok((reader, writer)) = std::io::pipe() else {
+        let created = {
+            let _guard = crate::launch::lock_spawn();
+            std::io::pipe()
+        };
+        let Ok((reader, writer)) = created else {
             self.write_error(PIPE_UNAVAILABLE);
             return self.finish(LEVEL_FAILURE);
         };

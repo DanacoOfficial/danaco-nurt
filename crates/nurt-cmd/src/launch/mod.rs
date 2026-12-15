@@ -54,6 +54,8 @@ mod resolve;
 pub(crate) mod start;
 mod words;
 
+pub(crate) use process::lock_spawn;
+
 use std::path::PathBuf;
 
 use crate::interp::{CommandLauncher, Interpreter, LEVEL_FAILURE, LaunchOutcome, LaunchRequest};
