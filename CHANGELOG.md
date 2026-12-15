@@ -44,8 +44,9 @@ are released with the next version.
   and `rebase` with one older than 2.50 (which writes no `# <subject>` in its
   list of steps); Debian 13 ships `git` 2.47. A scenario without a Nurt side
   is not skipped, as nothing is compared in it. The test of `undo` after a
-  `run` with `fds` (`run_descriptors` of `nurt-cli`) keeps its state in the
-  build directory: the log is not kept on a volume in memory, which `/tmp` is
+  `run` with `fds` (`run_descriptors` of `nurt-cli`) and the tests of
+  `commit_line` and `steps_run_foreground` of `nurt-core` keep their state in
+  the build directory: the log is not kept on a volume in memory, which `/tmp` is
   on Debian 13. The test of the 50 ms limit of a ping of the service repeats
   the ping up to 10 s until one meets the limit, as a busy host delays any
   answer.
@@ -324,6 +325,11 @@ are released with the next version.
 
 ### Fixed
 
+- `status` of the service keeps the reason of the last failure of a module
+  while the module starts again: the supervisor cleared it at every restart,
+  so a module that failed again and again reported no reason exactly then.
+  The test `module_panic_isolated_other_keeps_running` failed now and then
+  for this reason.
 - The time zone of the host reads the variable `TZ` as `git` and the C
   library do: a name of the time zone database (`Europe/Warsaw`,
   `:Europe/Warsaw`), the path of a zone file such as `:/etc/localtime` or
@@ -331,8 +337,12 @@ are released with the next version.
   rule of POSIX (`UTC0`, `CET-1CEST,M3.5.0,M10.5.0/3`), which the commits of
   `git.*` and the schedule now obey. A text that is neither is passed over,
   and the zone of the system is read: the link `/etc/localtime`, then
-  `/etc/timezone`. On a host without a time zone database (no `tzdata`) a
-  text of the shape `Area/Location` is taken as it is. Before, any value was
+  `/etc/timezone`. A name is taken only when the time zone database that
+  Nurt reads knows it, as only then can Nurt count its time: on a host
+  without a database (no `tzdata`) `TZ=Europe/Warsaw` is passed over, so the
+  report does not name a zone in which `git` would record the offset 0 and
+  the schedule `local` would fail; a rule of POSIX needs no database and is
+  taken. Before, any value was
   taken unchecked, and `TZ=:/etc/localtime`, a common setting, or a rule of
   POSIX made `git`, the schedule and the clock count time in UTC instead of
   the zone of the host.

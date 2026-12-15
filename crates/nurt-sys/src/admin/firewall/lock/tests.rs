@@ -88,25 +88,57 @@ fn the_mutex_of_windows_excludes_a_second_holder() {
     assert!(again.join().unwrap());
 }
 
-/// Covers the case: the namespace of the lock admits an account of the
-/// administrators and refuses any other account, which then cannot hold
-/// the lock against a change.
+/// Whether the token of this process holds the group of the administrators
+/// enabled, as Windows itself decides it, independent of the namespace.
+#[cfg(windows)]
+fn token_holds_the_administrators() -> bool {
+    use windows_sys::Win32::Security::{
+        CheckTokenMembership, CreateWellKnownSid, SECURITY_MAX_SID_SIZE,
+        WinBuiltinAdministratorsSid,
+    };
+    let mut sid = [0_u8; SECURITY_MAX_SID_SIZE as usize];
+    let mut size = SECURITY_MAX_SID_SIZE;
+    let mut member = 0;
+    // SAFETY: `sid` has the largest size of a SID and `size` names it; a null
+    // token asks about the token of the calling thread.
+    let checked = unsafe {
+        CreateWellKnownSid(
+            WinBuiltinAdministratorsSid,
+            std::ptr::null_mut(),
+            sid.as_mut_ptr().cast(),
+            &raw mut size,
+        ) != 0
+            && CheckTokenMembership(
+                std::ptr::null_mut(),
+                sid.as_mut_ptr().cast(),
+                &raw mut member,
+            ) != 0
+    };
+    assert!(checked, "{}", std::io::Error::last_os_error());
+    member != 0
+}
+
+/// Covers the case: the namespace of the lock admits the account when its
+/// token holds the group of the administrators, and refuses it with
+/// `PermissionDenied` otherwise, so that such an account cannot hold the lock
+/// against a change. The expected outcome comes from Windows, not from the
+/// namespace under test.
 #[cfg(windows)]
 #[test]
 fn the_namespace_of_the_lock_admits_the_administrators_alone() {
     let name = format!("Probe{}", std::process::id());
-    match named::open(named::ADMINISTRATORS, &name) {
-        Ok(mutex) => {
-            assert!(mutex.try_own().unwrap());
-            drop(named::OwnedMutex(mutex));
-        }
-        Err(error) => {
-            assert_eq!(
-                error.kind(),
-                std::io::ErrorKind::PermissionDenied,
-                "{error}"
-            );
-        }
+    let opened = named::open(named::ADMINISTRATORS, &name);
+    if token_holds_the_administrators() {
+        let mutex = opened.unwrap();
+        assert!(mutex.try_own().unwrap());
+        drop(named::OwnedMutex(mutex));
+    } else {
+        let error = opened.unwrap_err();
+        assert_eq!(
+            error.kind(),
+            std::io::ErrorKind::PermissionDenied,
+            "{error}"
+        );
     }
 }
 

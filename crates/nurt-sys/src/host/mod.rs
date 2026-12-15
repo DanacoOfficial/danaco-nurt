@@ -120,29 +120,15 @@ fn localtime_zone() -> Option<String> {
 /// that is neither, so the caller reads the next source instead of counting
 /// time in UTC.
 ///
-/// A name is checked against the time zone database of the host. A host
-/// without one (a container without the package `tzdata`) cannot check it;
-/// there a text of the shape of a name (`Area/Location`) is taken as it is.
+/// A name is taken only when the time zone database that Nurt reads knows
+/// it, since only then can Nurt count the time of the zone: the offset that
+/// `git` records and the times of the scheduler come from the same database.
+/// On a host without one (a container without the package `tzdata`) a name
+/// is therefore not taken, and a rule of POSIX, which needs no database, is.
 #[must_use]
 pub fn zone_name(value: &str) -> Option<String> {
     let database = jiff::tz::db();
-    if database.is_definitively_empty() {
-        zone_name_with(value, shaped_as_a_name)
-    } else {
-        zone_name_with(value, |name| database.get(name).is_ok())
-    }
-}
-
-/// Whether `name` has the shape of a name of the time zone database:
-/// `Area/Location` of letters, digits, `_`, `-` and `+`.
-fn shaped_as_a_name(name: &str) -> bool {
-    name.contains('/')
-        && name.split('/').all(|part| {
-            part.starts_with(|first: char| first.is_ascii_alphabetic())
-                && part
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '+'))
-        })
+    zone_name_with(value, |name| database.get(name).is_ok())
 }
 
 /// [`zone_name`] with `known`, which tells whether a name is one of the time

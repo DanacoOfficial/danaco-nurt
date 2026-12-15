@@ -144,6 +144,13 @@ impl Supervisor {
         status.reason = reason;
     }
 
+    /// Sets the state of the module and keeps the reason of the last failure:
+    /// a module that starts again after a failure still reports why it
+    /// failed, also when it fails again and again before it runs.
+    fn set_keeping_reason(&self, state: ModuleState) {
+        self.status().state = state;
+    }
+
     /// Records that the module could not be started at all, so that `status`
     /// and the heartbeat report it as failed.
     pub(crate) fn mark_failed(&self, reason: String) {
@@ -184,7 +191,7 @@ impl Supervisor {
         let mut attempt = 0_u32;
         let mut recent: VecDeque<Duration> = VecDeque::new();
         while !stop.is_cancelled() {
-            self.set(ModuleState::Starting, None);
+            self.set_keeping_reason(ModuleState::Starting);
             let started = shared.clock.monotonic();
             let reason = match self.run_once(shared, stop) {
                 None => break,

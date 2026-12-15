@@ -120,7 +120,7 @@ fn changed_paths(response: &Response) -> Vec<&str> {
 
 #[test]
 fn a_preview_counts_the_files_of_the_commit() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let repo = temp.path().join("repo");
     std::fs::create_dir(&repo).unwrap();
     repository(&repo, &["a.txt", "b.txt"]);
@@ -144,7 +144,7 @@ fn a_preview_counts_the_files_of_the_commit() {
 
 #[test]
 fn a_preview_of_a_staged_commit_does_not_count_the_message_and_the_reference() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let repo = temp.path().join("repo");
     std::fs::create_dir(&repo).unwrap();
     repository(&repo, &["a.txt", "b.txt"]);
@@ -164,7 +164,7 @@ fn a_preview_of_a_staged_commit_does_not_count_the_message_and_the_reference() {
 
 #[test]
 fn the_commit_counts_its_files_and_the_log_keeps_the_files_inside_git() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let repo = temp.path().join("repo");
     std::fs::create_dir(&repo).unwrap();
     repository(&repo, &["a.txt", "b.txt"]);

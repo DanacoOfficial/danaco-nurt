@@ -574,18 +574,50 @@ fn the_variable_tz_names_a_zone_or_gives_a_rule() {
     }
 }
 
-/// Covers the case: a host without a time zone database takes a text of the
-/// shape of a name as it is, and nothing else.
+/// Covers the case: a host without a time zone database takes no name, as
+/// Nurt could not count its time, and still takes a rule of POSIX.
 #[test]
-fn a_name_is_taken_by_its_shape_without_a_database() {
-    use super::shaped_as_a_name;
-    assert!(shaped_as_a_name("Europe/Warsaw"));
-    assert!(shaped_as_a_name("America/Argentina/Buenos_Aires"));
-    assert!(shaped_as_a_name("Etc/GMT+1"));
-    assert!(!shaped_as_a_name("Warsaw"));
-    assert!(!shaped_as_a_name("Europe/"));
-    assert!(!shaped_as_a_name("../etc/passwd"));
-    assert!(!shaped_as_a_name("Europe/War saw"));
+fn without_a_database_a_name_is_not_taken_and_a_rule_is() {
+    let zone = |value: &str| super::zone_name_with(value, |_| false);
+    assert_eq!(zone("Europe/Warsaw"), None);
+    assert_eq!(zone(":Europe/Warsaw"), None);
+    assert_eq!(zone("UTC0").as_deref(), Some("UTC0"));
+    assert_eq!(
+        zone("EST5EDT,J60,J300").as_deref(),
+        Some("EST5EDT,J60,J300")
+    );
+    #[cfg(unix)]
+    assert_eq!(zone("/nonexistent/zoneinfo/Europe/Warsaw"), None);
+}
+
+/// Covers the case: every zone that the host gives can be counted, as a
+/// name of the database of the host or as a rule of POSIX, whatever the
+/// host has installed.
+#[test]
+fn every_zone_taken_from_the_host_can_be_counted() {
+    let values = [
+        "Europe/Warsaw",
+        ":Asia/Tokyo",
+        "UTC",
+        "UTC0",
+        "EST5EDT,J60,J300",
+        "/usr/share/zoneinfo/Europe/Warsaw",
+        "Mars/Olympus",
+    ];
+    for value in values
+        .into_iter()
+        .map(str::to_owned)
+        .chain(super::system_time_zone())
+    {
+        if let Some(zone) = super::zone_name(&value) {
+            let counted =
+                jiff::tz::TimeZone::get(&zone).or_else(|_| jiff::tz::TimeZone::posix(&zone));
+            assert!(
+                counted.is_ok(),
+                "{value} gave {zone}, which cannot be counted"
+            );
+        }
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

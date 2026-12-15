@@ -69,7 +69,7 @@ fn quoted(path: &Path) -> String {
 
 #[test]
 fn a_step_after_a_long_run_starts_when_the_run_has_ended() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let work = temp.path().join("work");
     std::fs::create_dir(&work).unwrap();
     let file = work.join("f");
@@ -88,7 +88,7 @@ fn a_step_after_a_long_run_starts_when_the_run_has_ended() {
 
 #[test]
 fn a_check_longer_than_the_wait_passes_when_the_program_exits_with_zero() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let file = temp.path().join("f");
     let engine = engine(temp.path());
     let report = run(
@@ -105,7 +105,7 @@ fn a_check_longer_than_the_wait_passes_when_the_program_exits_with_zero() {
 
 #[test]
 fn a_check_of_a_steps_block_longer_than_the_wait_decides_by_its_exit_code() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let file = temp.path().join("f");
     let engine = engine(temp.path());
     let block = |code: u8| {
@@ -125,7 +125,7 @@ fn a_check_of_a_steps_block_longer_than_the_wait_decides_by_its_exit_code() {
 
 #[test]
 fn the_time_limit_stops_the_processes_of_the_run_before_the_rollback() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let work = temp.path().join("work");
     std::fs::create_dir(&work).unwrap();
     let kept = work.join("f");
@@ -165,7 +165,7 @@ fn a_read_of_a_running_job_in_a_script_returns_at_once() {
         format!("{start}\neach (list DIR) as entry {{\n  {read}\n}}"),
     ];
     for program in programs {
-        let temp = tempfile::tempdir().unwrap();
+        let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
         let work = temp.path().join("work");
         std::fs::create_dir(&work).unwrap();
         std::fs::write(work.join("f"), "x\n").unwrap();
@@ -185,7 +185,7 @@ fn a_read_of_a_running_job_in_a_script_returns_at_once() {
 /// background has the status `running` and names the job in its report.
 #[test]
 fn a_script_that_ends_in_a_background_run_reports_its_job() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let work = temp.path().join("work");
     std::fs::create_dir(&work).unwrap();
     std::fs::write(work.join("f"), "x\n").unwrap();
@@ -203,7 +203,7 @@ fn a_script_that_ends_in_a_background_run_reports_its_job() {
 
 #[test]
 fn a_run_with_a_failed_assertion_in_steps_rolls_back_the_earlier_steps() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let work = temp.path().join("work");
     std::fs::create_dir(&work).unwrap();
     let kept = work.join("f");
@@ -222,7 +222,7 @@ fn a_run_with_a_failed_assertion_in_steps_rolls_back_the_earlier_steps() {
 
 #[test]
 fn the_changes_of_a_run_in_steps_are_undone_with_the_entry_of_steps() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let work = temp.path().join("work");
     std::fs::create_dir(&work).unwrap();
     let first = work.join("f");
@@ -252,7 +252,7 @@ fn the_changes_of_a_run_in_steps_are_undone_with_the_entry_of_steps() {
 
 #[test]
 fn a_rollback_of_steps_restores_the_files_a_run_changed() {
-    let temp = tempfile::tempdir().unwrap();
+    let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let work = temp.path().join("work");
     std::fs::create_dir(&work).unwrap();
     let changed = work.join("g");
