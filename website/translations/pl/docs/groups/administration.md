@@ -298,7 +298,7 @@ wyprowadza polecenie odwrotne z tych stanów:
 
 | Polecenie | Cofnięcie |
 |---|---|
-| `accounts.create` | `accounts.remove` z `keep_home: true` |
+| `accounts.create` | `accounts.remove`; z `keep_home: true`, chyba że utworzenie konta utworzyło katalog domowy |
 | `accounts.remove` | `accounts.create` z zapisanymi wartościami; katalog domowy wraca z koszem |
 | `accounts.modify` | `accounts.modify` z zapisanymi wartościami |
 | `accounts.password` | nieodwracalne |

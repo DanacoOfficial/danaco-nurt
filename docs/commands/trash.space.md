@@ -29,6 +29,8 @@ Reports one `volume` record per trash volume: free space as other programs
 see it, the space the trash holds and could release, and the thresholds that
 protect user space. Without `volume` the command reports every volume known to
 the space service; with `volume` it reports the volume that contains the path.
+A file system mounted in several places, as a bind mount is, is one volume: it
+has one row, with its first mount point, so the rows can be added up.
 
 The sizes are those of `log.status` for every account of the volume
 (`scope: all_accounts`): `trash_bytes` is the logical bytes of the entries,

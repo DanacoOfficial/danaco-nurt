@@ -40,8 +40,8 @@ known tool), `tail` (the last at most 10 lines of the output) and
 
 | Condition | Holds when |
 |---|---|
-| `count` | the number of records is in the range |
-| `paths` | the number of distinct `path` values is in the range |
+| `count` | the number of records is in the range; after a change, the number of its targets |
+| `paths` | the number of distinct `path` values is in the range; after a change, of the paths of its changes |
 | `exit_code` | every record has an `exit_code` in the range; fails when no program ran |
 | `all` | the expression is `true` for every record |
 | `any` | the expression is `true` for at least one record |
@@ -53,6 +53,17 @@ Before an effect (stage `3`) a failed assertion changes nothing. After an
 effect (stage `5a`), for example after `run`, the effect stays, the report is
 complete and the error has the stage `5a`; only `verify` rolls an effect
 back.
+
+After a change the input is one record `effect` whatever the number of
+targets. When that record states `targets`, `count` checks that number and
+`paths` the distinct paths of its changes: `replace "a" "b" in: "/f" |>
+assert count: 1` fails with `E_ASSERT` when nothing matched. A target is an
+entry that the change altered, for `replace` a file: several replacements in
+one file are one target, and a match replaced by the same text alters
+nothing. The number of replacements is checked with `expect` of `replace`.
+The stage `count` after a change still returns the number of records. After
+a run of a program (`run`, a job, a test run), and after a change whose
+record states no `targets`, `count` counts the records, as before an effect.
 
 A range is written as `5`, `1..5`, `40..` or `..9`; both bounds are included.
 

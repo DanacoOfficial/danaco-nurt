@@ -46,7 +46,7 @@ potoki.
    `404`.
 
 **Potok `handler`.** Działa raz na żądanie, z jednym rekordem wejściowym rodzaju
-`map`:
+`serve_request`:
 
 | Pole | Typ | Zawartość |
 |---|---|---|
@@ -92,6 +92,31 @@ klienta: `text` wysyła wiadomość tekstową, `json` wysyła wartość jako tek
 połączenie z kodem `code` (domyślnie 1000) i powodem `reason`, a rekord bez
 żadnego z tych pól jest wysyłany jako tekst JSON. Potok, który kończy się
 błędem, zamyka połączenie kodem 1011.
+
+Potok działa dla zdarzenia `open` tak samo jak dla wiadomości: rekordy zwrócone
+dla `open` są pierwszymi wiadomościami, które otrzymuje klient, więc potok
+odpowiadający tylko na wiadomości zaczyna się od `filter type == "text"`.
+Rekordy zwrócone dla `close` nie są wysyłane, ponieważ połączenie jest już
+zakończone.
+
+**Nazwy pól w potokach.** Rekord wejściowy potoku `handler` jest rodzaju
+`serve_request`, potoku `websocket` rodzaju `serve_message`, a potoku
+`on_listen` rodzaju `serve_listen`; katalog wskazuje te rodzaje, więc pola
+odczytywane przez potok, ich typy, nazwy poleceń i parametry są sprawdzane
+przed startem serwera. Pole, którego rekord nie ma (`filter colour == "red"`),
+kończy wywołanie błędem `E_UNKNOWN_FIELD`, a serwer nie startuje. Potok, który
+zaczyna się od źródła, takiego jak `evaluate`, nie odczytuje rekordu
+wejściowego i nie jest względem niego sprawdzany. Sprawdzany jest tylko
+pierwszy segment ścieżki: klucze `headers`, `query` i `json` pochodzą
+z żądania, więc `headers.authorization`, `query.page` i `json.name` są
+przyjmowane. Myślnik połączony ze słowami po obu stronach za ścieżką jest
+częścią klucza, tak samo na liście pól i w wyrażeniu:
+`select headers.content-type` i `filter headers.content-type == "x"`
+odczytują nagłówek `content-type`. Odejmowanie zapisuje się ze spacjami
+(`size - 1`). Klucz można też zapisać po kropce jako tekst w cudzysłowie albo
+w nawiasach kwadratowych: `filter headers."content-type" ~ /json/` lub
+`filter headers["content-type"] ~ /json/`. Nazwy nagłówków są zapisane małymi
+literami; nagłówek, którego żądanie nie ma, daje `null`.
 
 **Potok `on_listen`.** Działa raz po związaniu adresu, z polami `address`,
 `host`, `port`, `secure` i `url`. Z `port: 0` mówi programowi, jaki port wybrał

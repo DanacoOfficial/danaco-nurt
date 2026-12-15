@@ -25,7 +25,7 @@ między procesami.
 | Odwołanie | Rekordy |
 |---|---|
 | `@last` | rekordy ostatniego wywołania, które zwróciło rekordy, najwyżej 200 |
-| `@changed` | pliki zmienione w sesji, najpóźniej zmieniony na końcu, najwyżej 500 |
+| `@changed` | pliki zmienione w sesji, najpóźniej zmieniony na końcu, najwyżej 500; tylko zmiany, które zaszły: podgląd, zmiana czekająca na `approve`, błąd przed skutkiem i wycofanie niczego nie dodają |
 | `@failed` | wywołania zakończone błędem, najpóźniejsze pierwsze, najwyżej 20 |
 
 Każdy program czyta je bez `let`, na przykład pliki zmienione w sesji,
@@ -47,11 +47,15 @@ context
 
 ## Parametr, który uzupełnia sesja {#a-parameter-that-the-session-fills}
 
-Wywołanie jednego etapu, w którym brakuje tylko parametru `path`, wykonuje się
-z plikiem zmienionym w sesji jako ostatni, a tekst wyniku zaczyna się wierszem
-`ran: info path: "/src/a.rs"`, więc uzupełniona wartość nigdy nie jest ukryta
-(pole `ran` raportu zostaje dla korekt). Wywołanie bez
-sesji albo sesja bez zmienionego pliku zachowuje błąd `E_MISSING_PARAM`.
+Wywołanie jednego etapu, które tylko czyta i w którym brakuje tylko parametru
+`path`, wykonuje się z plikiem zmienionym w sesji jako ostatni, a tekst wyniku
+zaczyna się wierszem `ran: info path: "/src/a.rs"`, więc uzupełniona wartość
+nigdy nie jest ukryta (pole `ran` raportu zostaje dla korekt). Wywołanie, które
+zmienia pliki albo uruchamia program (`remove`, `rename`, `write`, `run` i inne
+zmiany), nigdy nie wykonuje się ze ścieżką, której nie podało: zachowuje błąd
+`E_MISSING_PARAM`, a program z plikiem zmienionym jako ostatni jest jego
+następnym krokiem do wysłania po sprawdzeniu. Wywołanie bez sesji albo sesja
+bez zmienionego pliku zachowuje błąd `E_MISSING_PARAM` bez następnego kroku.
 Katalogiem bazowym sesji jest ten, który ustawiło `session`.
 
 ## Wnioski z faktów {#conclusions-from-the-facts}

@@ -31,7 +31,7 @@ The firewall is chosen by `backend`. With `auto` the command takes the first tha
 
 | Backend | System | Notes |
 |---|---|---|
-| `nftables` | Linux | Rules live in the chains `input` and `output` of the table `table` (default `nurt`, family `inet`); the table and the chain are created when absent. The comment of a rule holds its key. `zone` is not available. |
+| `nftables` | Linux | Rules live in the chains `input` and `output` of the table `table` (default `nurt`, family `inet`); the table and the chain are created when absent, and the table is deleted when the removal of a rule leaves it with no rule and only accepting filter chains. The comment of a rule holds its key. `zone` is not available. |
 | `firewalld` | Linux | A rule is added to the runtime configuration and to the permanent one. Plain allow rules are ports; rules with `source` and every deny rule are rich rules. `zone` defaults to the default zone of firewalld; only incoming traffic is supported. |
 | `ufw` | Linux | Rules are added and deleted with `ufw`; `zone` is not available. |
 | `pf` | macOS | Rules live in the anchor `nurt`, which holds only rules of Nurt and is loaded as a whole with `pfctl -a nurt -f -`. The anchor takes effect when `pf.conf` refers to it with `anchor "nurt"`. `zone` is not available. |

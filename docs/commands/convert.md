@@ -35,7 +35,9 @@ configuration key `text.legacy_encodings`. The whole conversion is checked
 before any file changes: a character the target encoding cannot represent
 fails with `E_ENCODING`, with the path, line and column of the character,
 and no file is written. A file that already has the requested form is not
-written and is reported as `unchanged`.
+written and is reported as `unchanged`. So is a file whose bytes are the same
+in the requested encoding: a text of ASCII characters is the same file in
+UTF-8 and in `windows-1250`, so no operation is recorded for it.
 
 `line_ending` converts every line ending, also in files with mixed line
 endings; a missing line ending at the end of the file stays missing. Without

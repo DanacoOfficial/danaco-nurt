@@ -68,6 +68,8 @@ deleted the path, the file is removed and its entries leave the index.
 The file and the index change through one log operation, so one `undo`
 restores the markers, the file and the conflict stages. The command does not
 create commits, does not move a branch and does not continue the operation.
+The change of the file counts the hunks it settled as replacements (`2 repl`
+for two hunks); a file settled as a whole has no such count.
 
 The `effect` record of a resolution reports what is left: `conflicts` holds
 the paths that still have conflict stages, `conflicts_left` their number,

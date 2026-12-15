@@ -41,7 +41,7 @@ Powłoka usuwa własne cudzysłowy, zanim uruchomi program, więc tekst języka 
 | `--version` | flaga | | Wypisz wersję wraz z danymi kompilacji, prawami autorskimi i licencją. |
 | `-h`, `--help` | flaga | | Wypisz sposób użycia. Jako pierwszy argument po nazwie podpolecenia wypisuje sposób użycia tego podpolecenia i kończy działanie z kodem wyjścia 0, bez jego uruchamiania. |
 
-Opcje programu (`--variant`, `--preview`, `--approve`, `--trace`, `--answer`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) są przyjmowane przed pierwszym słowem programu, więc `nurt --preview remove ...` jest równoważne `nurt exec --preview remove ...`. Słowa po pierwszym słowie programu należą do programu. Język nie ma opcji z myślnikiem.
+Opcje programu (`--variant`, `--preview`, `--approve`, `--trace`, `--answer`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) są przyjmowane przed pierwszym słowem programu, więc `nurt --preview remove ...` jest równoważne `nurt exec --preview remove ...`. Słowa po pierwszym słowie programu należą do programu. Język nie ma opcji z myślnikiem, więc opcja zapisana po programie, jak w `nurt 'evaluate 1' --format=json`, jest odrzucana jako część programu; wiersz poleceń wskazuje wtedy tę opcję na standardowym wyjściu błędów i podaje, że jej miejsce jest przed programem.
 
 ## Wyjście i kolor {#output-and-colour}
 
