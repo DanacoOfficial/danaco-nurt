@@ -938,6 +938,16 @@ impl Engine {
         self.inner.state.as_ref()
     }
 
+    /// The volume that holds the state directory, as the file system of the
+    /// engine describes it; `None` when the engine has no file system or no
+    /// state directory, or when the volume does not answer.
+    #[must_use]
+    pub fn state_volume(&self) -> Option<nurt_contracts::fs::VolumeInfo> {
+        let fs = self.inner.fs.as_ref()?;
+        let root = nurt_contracts::fs::AbsPath::new(self.inner.state.as_ref()?.root()).ok()?;
+        fs.volume(&root).ok()
+    }
+
     /// The error of the start of the log of the process, when the start
     /// failed: an entry that could not be recovered or a log directory
     /// that could not be read. The engine is open all the same; a change then

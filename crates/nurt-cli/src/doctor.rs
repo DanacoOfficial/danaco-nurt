@@ -167,11 +167,7 @@ fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
         "language front end",
         engine.describe("core", None).map(|_| ()),
     ));
-    checks.push(check(
-        "file system features",
-        Verdict::Unavailable,
-        "not reported by this build",
-    ));
+    checks.push(file_system_features(engine));
     checks.extend(
         SUBCOMMANDS
             .iter()
@@ -179,6 +175,40 @@ fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
             .map(|name| unconnected(name)),
     );
     checks
+}
+
+/// The check of the file system of the state directory: its type and the
+/// features that the trash and the atomic writes use, or unavailable when the
+/// engine cannot describe the volume.
+fn file_system_features(engine: &Engine) -> Check {
+    const NAME: &str = "file system features";
+    let Some(volume) = engine.state_volume() else {
+        return check(
+            NAME,
+            Verdict::Unavailable,
+            "the volume of the state directory is not described",
+        );
+    };
+    let features = volume.features;
+    let present: Vec<&str> = [
+        (features.exchange, "exchange"),
+        (features.rename_noreplace, "rename_noreplace"),
+        (features.hardlink, "hardlink"),
+        (features.reflink, "reflink"),
+        (features.xattr, "xattr"),
+        (features.acl, "acl"),
+        (features.durable_metadata, "durable_metadata"),
+        (features.case_sensitive, "case_sensitive"),
+    ]
+    .into_iter()
+    .filter_map(|(has, name)| has.then_some(name))
+    .collect();
+    let listed = if present.is_empty() {
+        "none".to_owned()
+    } else {
+        present.join(", ")
+    };
+    check(NAME, Verdict::Ok, format!("{}: {listed}", volume.fs_type))
 }
 
 /// The check of the service groups of the engine: unavailable when it reports none.
