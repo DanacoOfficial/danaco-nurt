@@ -25,6 +25,7 @@ export const sectionPages: Record<SectionKey, readonly string[]> = {
     'migration',
     'platforms',
     'integrations',
+    'at-a-glance',
   ],
   ai: ['overview', 'model-labs', 'agent-engines', 'training-packages', 'benchmark'],
   quality: [

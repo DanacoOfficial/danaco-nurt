@@ -175,7 +175,7 @@ export const sectionPagesPl: SectionPagesContent = {
       table: {
         columns: ['Kontrola', 'Co weryfikuje', 'Wynik'],
         rows: [
-          ['Testy jednostkowe i integracyjne', 'działanie modułów i poleceń zgodnie ze specyfikacją', '20 619 zaliczonych (wersja 0.1.9, Linux, 9 grudnia 2026)'],
+          ['Testy jednostkowe i integracyjne', 'działanie modułów i poleceń zgodnie ze specyfikacją', '21 081 zaliczonych (wersja 0.1.11, Linux, 15 grudnia 2026)'],
           ['Testy porównawcze z Git', 'polecenia `git.*` dają ten sam stan repozytorium co `git`, a ich wycofanie przywraca stan początkowy', '778 z 778 zgodnych (wersja 0.1.9)'],
           ['Scenariusze na czystym systemie', 'działanie archiwów wydania w minimalnej instalacji Debian 13', '19 z 19 scenariuszy linuksowych zaliczonych, 3 pominięte, bo wymagają Windows, z archiwum `gnu` (wersja 0.1.9)'],
           ['Pokrycie kodu', 'udział wierszy kodu wykonywanych przez testy', 'wymagane 80 procent dla całego projektu i 90 procent dla sześciu modułów krytycznych'],
