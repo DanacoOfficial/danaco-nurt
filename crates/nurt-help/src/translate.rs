@@ -6,7 +6,7 @@
 // Responsibility:   Polish texts of the messages, notes and irreversible effects of a report.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-10
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Polish texts of the messages, notes and irreversible effects of a report.
@@ -595,7 +595,7 @@ pub fn notable_text(code: Notable) -> Option<&'static str> {
             "podgląd zmiany, którą wywołanie zastosuje tylko z opcją approve: true: polecenia krytycznego albo uruchomienia z podniesionymi uprawnieniami; szczegół podaje przyczynę"
         }
         Notable::LockSkipped => {
-            "nie wzięto blokady, która wyklucza równoczesne zmiany hosta, bo konto nie może utworzyć jej pliku; ścieżka wskazuje plik, a szczegół przyczynę"
+            "nie wzięto blokady, która wyklucza równoczesne zmiany hosta, bo konto nie może utworzyć jej pliku (w Windows: jej muteksu); ścieżka wskazuje plik albo muteks, a szczegół przyczynę"
         }
         Notable::LogStateNotRecorded => {
             "dziennik nie zapisał stanu, który operacja nadała wpisowi (cofnięty programami odwrotnymi albo wygasły jako nieodwracalny); szczegół podaje wpis i błąd"

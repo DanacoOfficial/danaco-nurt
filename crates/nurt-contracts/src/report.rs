@@ -6,7 +6,7 @@
 // Responsibility:   Effect report `nurt-report/1`.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-05
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Effect report `nurt-report/1`.
@@ -591,8 +591,8 @@ pub enum Notable {
     /// `detail` is the reason.
     ApprovalNeeded,
     /// A lock that excludes concurrent changes of the host was not taken, as
-    /// the account may not create its file; `path` names the file and
-    /// `detail` the reason.
+    /// the account may not create its file (on Windows its mutex); `path`
+    /// names the file or the mutex and `detail` the reason.
     LockSkipped,
     /// The log did not record the state that the operation gave an entry
     /// (undone by inverse programs, expired as irreversible); `detail` names
