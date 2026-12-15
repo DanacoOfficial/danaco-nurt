@@ -19,3 +19,6 @@ e700caa81a811780e7ba8350e85be913186c3650 test(report): leave the step number out
 2ca1b68d645dbbc5a26084bee82ccc2c38f5bc4a fix(help): prefer a whole template to a template with places in Polish details
 c138e658763d565f9ab0d72d26a0e65228bed609 docs(roadmap): publish the development plan up to 1.0.0
 c572daf4fe84a30c32314e637872926729554aeb docs(changelog): describe the fixes of the second audit
+# Release 0.1.11, the last fixes: a subject of 73 characters in a commit
+# already on GitHub.
+2505af3242708978ed4d5ed35de7df952b47e15c docs(release): describe the header rule of bump_version and the expiry fix
