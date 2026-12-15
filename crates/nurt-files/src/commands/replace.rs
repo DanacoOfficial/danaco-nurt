@@ -580,9 +580,23 @@ fn record_target(path: AbsPath, kind: RecordKind) -> Target {
 fn absorb_record(target: &mut Target, kind: RecordKind, record: value::Record) -> Result<()> {
     match (kind, &mut target.work) {
         (RecordKind::Match, Work::Matches(matches)) => {
-            let found = record::Match::try_from(record)?;
+            let mut found = record::Match::try_from(record)?;
             target.etag.get_or_insert_with(|| found.etag.clone());
-            matches.push(found);
+            // A record of a line carries the further matches of the line;
+            // each is replaced as a match of its own.
+            let others = found.others.take().unwrap_or_default();
+            let line = found.no;
+            matches.push(found.clone());
+            for other in others {
+                matches.push(record::Match {
+                    no: line,
+                    column: other.column,
+                    text: other.text,
+                    groups: other.groups,
+                    named: other.named,
+                    ..found.clone()
+                });
+            }
         }
         (RecordKind::Line, Work::Pattern(region)) => {
             let line = record::Line::try_from(record)?;
@@ -1361,8 +1375,10 @@ impl<'o> Run<'o> {
         effect_plan(ctx, COMMAND, options.validate, self.edits, self.notable)
     }
 
-    /// Notes that several replacements were made although `expect` did not
-    /// require their number: the call replaces every match by default.
+    /// Notes that a file received several replacements although `expect` did
+    /// not require their number: the call replaces every match by default. One
+    /// replacement in each of several files is not noted, since no file holds
+    /// more than the one match the call named.
     fn note_unchecked_count(&mut self) {
         let changed: Vec<&FileEdit> = self
             .edits
@@ -1370,7 +1386,10 @@ impl<'o> Run<'o> {
             .filter(|edit| edit.text != edit.file.text)
             .collect();
         let total: u64 = changed.iter().filter_map(|edit| edit.replacements).sum();
-        if total > 1 {
+        let several_in_a_file = changed
+            .iter()
+            .any(|edit| edit.replacements.is_some_and(|count| count > 1));
+        if several_in_a_file {
             let path = match changed.as_slice() {
                 [only] => Some(&only.file.path),
                 _ => None,

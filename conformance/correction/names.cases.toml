@@ -505,6 +505,31 @@ ran = 'remove "/home/user/app/old.log"'
 corrections = [{ rule = "L06", class = "C", from = "delete", to = "remove" }]
 
 [[case]]
+id = "correction/names/l06-rm-quoted"
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = "rm with a quoted path and without a feature of the shell is the synonym of remove (L06): the bash table (B01) and its on_missing: error do not apply."
+method = "correct"
+program = 'rm "/home/user/app/old.log"'
+
+[case.expect]
+ran = 'remove "/home/user/app/old.log"'
+corrections = [{ rule = "L06", class = "C", from = "rm", to = "remove" }]
+
+[[case]]
+id = "correction/names/b13-ls-quoted"
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = "ls with a quoted path is translated by the bash table (B13), not as a synonym of list: ls hides the names that start with a dot."
+method = "correct"
+program = 'ls "/home/user/app"'
+
+[case.expect]
+ran = 'list "/home/user/app" hidden: false'
+
+[[case]]
 id = "correction/names/l06-head"
 kind = "correction"
 class = "mandatory"

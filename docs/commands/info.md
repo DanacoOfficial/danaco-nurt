@@ -45,6 +45,11 @@ A regular file, and a link that resolves to one, also carries `mime`,
 content, then, for text, from the file name; otherwise it is `text/plain`
 or `application/octet-stream`.
 
+The text view of an existing entry shows `path`, `type`, `size`, `modified`,
+`link_target`, `real_path` and the fields that the call asked for (`lines`,
+`hash`, `details`); the other fields are in the JSON form and in the text with
+`verbosity: detailed` or `fields`.
+
 `lines`, `hash` and the `details` groups read more of the content and are
 computed only when requested. Files larger than the text limit of the
 execution get no line count and no `text`, `pdf` or `symbols` details.

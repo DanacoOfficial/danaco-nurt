@@ -134,6 +134,7 @@ LineEnding = Literal["lf", "crlf", "cr", "mixed", "none"]
 IrreversibleReason = Literal[
     "external_effect",
     "remote_ref_updated",
+    "remote_refs_fetched",
     "network",
     "database",
     "process_stopped",
@@ -452,6 +453,9 @@ NotableCode = Literal[
     "native_fallback",
     "deprecated_shell",
     "session_conclusion",
+    "approval_needed",
+    "lock_skipped",
+    "log_state_not_recorded",
 ]
 
 

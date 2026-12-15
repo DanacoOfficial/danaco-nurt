@@ -790,10 +790,15 @@ fn run_single<'a>(
     let mut request = launch.request.clone();
     let mut scan = None;
     let mut run_ctx = ctx.clone();
+    // Held to the return of the run: the marker file tells an interpreter of
+    // Nurt that the program started that this run still records its changes.
+    let mut _marker = None;
     if ctx.foreground() && state.wait.is_none() {
-        let (prepared, without_log) = join_transaction(ctx, tx, &mut request, &irreversible)?;
+        let (prepared, without_log, marker) =
+            join_transaction(ctx, tx, &mut request, &irreversible)?;
         scan = Some(prepared);
         run_ctx = without_log;
+        _marker = marker;
     }
     loop {
         match host.run(&run_ctx, request.clone(), state.wait)? {
@@ -852,7 +857,8 @@ fn retry_cause(
 /// Joins the run to the transaction: the previous content of the files that it may change is
 /// kept before the start, the effect that it has outside the files is marked as irreversible,
 /// and the request is changed so that the run itself tracks and logs nothing. Returns the scan
-/// to finish after the run and the context to run in.
+/// to finish after the run, the context to run in and the marker file that exists while the
+/// run records the changes of its watched directories.
 ///
 /// # Errors
 ///
@@ -862,16 +868,25 @@ fn join_transaction(
     tx: &mut dyn MutationTx,
     request: &mut RunRequest,
     irreversible: &[IrreversibleEntry],
-) -> Result<(Box<dyn PreparedScan>, ExecCtx)> {
+) -> Result<(Box<dyn PreparedScan>, ExecCtx, Option<spawn::WatchMarker>)> {
     let scan = crate::api::components()
         .tracker
         .prepare(ctx, &request.track, tx)?;
     for entry in irreversible {
         tx.mark_irreversible(entry.clone());
     }
+    // An interpreter of Nurt started by the program (the npm of Nurt) leaves
+    // the changes in these directories to the entry of this run, only when
+    // the run keeps their previous content and while its marker file exists.
+    let (env, marker) = spawn::mark_watch(
+        Arc::clone(&request.spawn.env),
+        &scan.kept_watch(),
+        ctx.state_dir(),
+    );
+    request.spawn.env = env;
     request.track.mode = TrackMode::None;
     request.track.exact = None;
-    Ok((scan, ctx.without_log()))
+    Ok((scan, ctx.without_log(), marker))
 }
 
 /// Compares the watched files with their state before the run and records the changes in the

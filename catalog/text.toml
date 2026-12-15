@@ -128,7 +128,7 @@ summary = "Number of context lines that may differ when a hunk is placed."
 name = "strip"
 type = "int"
 default = "0"
-summary = "Number of leading path components removed from the paths in the diff."
+summary = "Number of leading path components removed from the paths in the diff; without it 1 for the `a/` and `b/` prefixes of git."
 
 [[command.param]]
 name = "validate"

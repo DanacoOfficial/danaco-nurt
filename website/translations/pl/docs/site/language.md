@@ -89,7 +89,7 @@ Argumenty pozycyjne występują w kolejności pozycji w katalogu. Argumenty nazw
 
 ## Wyrażenia {#expressions}
 
-`filter`, `sort`, `select`, `assert` i `evaluate` przyjmują wyrażenia obliczane dla każdego rekordu. Operatory, od wiążącego najsłabiej, to `or`, `and`, `not`, `== != < <= > >= ~ !~ in`, `+ -`, `* / %`, `**` oraz jednoargumentowy `-`. `~` dopasowuje wyrażenie regularne. `%` jest resztą z dzielenia ze znakiem lewego argumentu, a `**` potęgowaniem, które jest prawostronnie łączne (`2 ** 3 ** 2` oznacza `2 ** 9`) i działa na argument zanegowany tak, jak zapisano (`-2 ** 2` oznacza `(-2) ** 2`). Żaden z tych operatorów nie ma własnego węzła w drzewie składni: `a % b` jest wywołaniem `mod(a, b)`, a `a ** b` wywołaniem `pow(a, b)`; drukarka zapisuje wywołanie. Pole, którego nazwa zawiera myślnik, zapisuje się jako tekst po kropce, `headers."content-type"`, ponieważ `headers.content-type` odejmuje pole `type` od `headers.content`; zapis w cudzysłowie działa w `select` i `filter`.
+`filter`, `sort`, `select`, `assert` i `evaluate` przyjmują wyrażenia obliczane dla każdego rekordu. Operatory, od wiążącego najsłabiej, to `or`, `and`, `not`, `== != < <= > >= ~ !~ in`, `+ -`, `* / %`, `**` oraz jednoargumentowy `-`. `~` dopasowuje wyrażenie regularne. `%` jest resztą z dzielenia ze znakiem lewego argumentu, a `**` potęgowaniem, które jest prawostronnie łączne (`2 ** 3 ** 2` oznacza `2 ** 9`) i działa na argument zanegowany tak, jak zapisano (`-2 ** 2` oznacza `(-2) ** 2`). Żaden z tych operatorów nie ma własnego węzła w drzewie składni: `a % b` jest wywołaniem `mod(a, b)`, a `a ** b` wywołaniem `pow(a, b)`; drukarka zapisuje wywołanie. Myślnik połączony ze słowami po obu stronach za ścieżką jest częścią klucza: `headers.content-type` to klucz `content-type` w `headers`, tak samo w `select` i w `filter`, a samo `content-type` to pole o tej nazwie, gdy rekordy wejściowe je mają; w przeciwnym razie to odejmowanie. Odejmowanie zapisuje się ze spacjami (`end - start`). Klucz można też zapisać jako tekst po kropce, `headers."content-type"`, albo w nawiasach, `headers["content-type"]`.
 
 ### Funkcje liczbowe {#numeric-functions}
 
@@ -151,6 +151,7 @@ Polecenia `sort` i `summarize` działają na rekordach; te funkcje działają na
 | `sort(list)`, `sort(list, "desc")` | elementy w porządku rosnącym lub malejącym; elementy z różnych rodzin typów to `E_TYPE` |
 | `reverse(list)` | elementy w odwrotnej kolejności |
 | `at(list, index)`, `list[index]` | element na pozycji liczonej od 0, od końca dla liczby ujemnej, `null` poza listą; `@xs[0]` zapisane tuż po wartości to `at(@xs, 0)` |
+| `at(map, key)`, `map[key]` | wartość pod kluczem tekstowym mapy albo pole rekordu, `null` przy braku; `headers["content-type"]` odczytuje klucz, który nie jest nazwą |
 | `format_time(instant, layout)`, `format_time(instant, layout, zone)` | chwila zapisana układem `strftime`, na przykład `%Y-%m-%d %H:%M`; strefa to nazwa IANA, na przykład `"Europe/Warsaw"`, bez niej UTC |
 | `time_parts(instant)`, `time_parts(instant, zone)` | mapa z polami `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday` (1 to poniedziałek), `day_of_year` i `unix` |
 | `tz()` | nazwa IANA strefy czasowej obliczenia, `"UTC"`, chyba że środowisko wskazuje inną |

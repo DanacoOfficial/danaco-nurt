@@ -71,6 +71,18 @@ Z `id` polecenie zwraca jeden rekord zadania, wypełniony zgodnie z `view`:
   samymi parametrami. Dla zadania `test.*` lub `analyze.*` nagłówek strumienia
   zawiera końcowy rekord narzędzia, czyli `test_run` lub `analysis`.
 
+Werdyktem wyniku jest werdykt odczytu zadania, `OK`, także dla zadania
+zakończonego kodem innym niż 0, sygnałem, limitem czasu albo zastojem: pierwszy
+wiersz podaje wynik zadania, jego stan i kod zakończenia
+(`OK jobs · job j6 · failed · exit_code 1 · 4s`), a wyjście i błędy
+rozpoznanego narzędzia są wypisane pod nim. Raport ma status `ok`, a proces
+`nurt` kończy się kodem 0. Program uruchomiony na pierwszym planie zachowuje
+przy takim zakończeniu werdykt `ERROR`. Program, który ma zakończyć się błędem
+przy porażce zadania, dodaje sprawdzenie:
+`jobs "j6" wait: 5m |> assert exit_code: 0` kończy się błędem `E_ASSERT` dla
+każdego innego kodu zakończenia, a także wtedy, gdy zadanie po 5 minutach
+nadal działa (jego `exit_code` ma wtedy wartość `null`).
+
 `wait` blokuje wywołanie do zakończenia zadania albo upływu czasu, zależnie od
 tego, co nastąpi wcześniej; rekord zadania jest wtedy zwracany w stanie, w jakim
 jest. Bez `wait` wywołanie zwraca stan zadania od razu, także wewnątrz skryptu,

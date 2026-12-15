@@ -70,8 +70,8 @@ const MAX_NAME_DISTANCE: usize = 2;
 /// is offered only at an edit distance of 1; a longer name is offered at 2.
 const SHORT_PROGRAM_NAME: usize = 5;
 
-/// Most entries of a directory that a refusal lists as the accepted paths.
-const MAX_LISTED: usize = 8;
+/// Most entries of a directory that a refusal lists as the accepted names.
+const MAX_LISTED: usize = 3;
 
 /// The refusals that get a program or the accepted values here.
 const REFUSALS: [ErrorCode; 15] = [
@@ -807,8 +807,11 @@ impl Engine {
         }
     }
 
-    /// The entries of the nearest directory above `missing` that exists, the
-    /// ones with the most similar name first: the paths that are accepted.
+    /// The names of the entries of the nearest directory above `missing` that
+    /// exists, the most similar first, at most [`MAX_LISTED`]. Only names
+    /// within half the length of the written name (at least 2 edits) are
+    /// listed, so an unrelated file of the directory is not offered; the
+    /// directory itself stands in the message, so the names are bare.
     fn entries_of_existing_parent(&self, missing: &str) -> Fixed {
         let Some(fs) = self.inner.fs.as_deref() else {
             return Fixed::default();
@@ -838,10 +841,12 @@ impl Engine {
             .map(|name| (edit_distance(&wanted, &name.to_lowercase()), name))
             .collect();
         names.sort();
+        let reach = (wanted.chars().count() / 2).max(2);
         let listed: Vec<String> = names
             .into_iter()
+            .filter(|(distance, _)| *distance <= reach)
             .take(MAX_LISTED)
-            .map(|(_, name)| display_path(&parent.join(name).to_string_lossy()))
+            .map(|(_, name)| name)
             .collect();
         if listed.is_empty() {
             Fixed::default()
@@ -882,14 +887,23 @@ impl Engine {
 
     /// Prints a program in variant A without the trailing line break; a
     /// program of one pipeline is printed in one line, and a program with a
-    /// block keeps the line breaks that separate its statements.
+    /// block keeps the line breaks that separate its statements. A program on
+    /// one line quotes a text with a line break with escapes, because a raw
+    /// literal `r#"…"#` shown on one line would read back with the two
+    /// characters `\` and `n`.
     fn print_program(&self, document: &AstDocument) -> Option<String> {
-        let text = self.inner.frontend.print(document, SyntaxVariant::A).ok()?;
-        let text = text.trim_end();
         let flat = matches!(
             document.program.statements.as_slice(),
             [Statement::Pipeline(_) | Statement::Let(_)]
         );
+        let frontend = &self.inner.frontend;
+        let text = if flat {
+            frontend.print_on_one_line(document, SyntaxVariant::A)
+        } else {
+            frontend.print(document, SyntaxVariant::A)
+        }
+        .ok()?;
+        let text = text.trim_end();
         Some(if flat {
             one_line(text)
         } else {

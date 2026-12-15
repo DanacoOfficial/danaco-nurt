@@ -164,9 +164,9 @@ fn numbers_rows_per_statement_of_several_statements() {
     assert_eq!(
         numbered,
         [
-            (Some("1".to_owned()), 1),
-            (Some("2".to_owned()), 1),
-            (Some("2".to_owned()), 2),
+            (Some("statement 1".to_owned()), 1),
+            (Some("statement 2".to_owned()), 1),
+            (Some("statement 2".to_owned()), 2),
         ]
     );
 }

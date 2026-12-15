@@ -49,7 +49,8 @@ pub fn positional_label(param: &ParamSpec, required: bool) -> String {
 
 /// The values a named parameter accepts: the default first, then the other
 /// enumeration values, or the literal default when the type is not an
-/// enumeration.
+/// enumeration. An enumeration without a default is written in parentheses,
+/// `(list|add|unstage)`, so that its first value is not read as a default.
 #[must_use]
 pub fn value_hint(param: &ParamSpec) -> String {
     let default = param.default.as_ref().map(|value| value.as_str().trim());
@@ -70,7 +71,12 @@ pub fn value_hint(param: &ParamSpec) -> String {
             .map(String::as_str)
             .filter(|value| Some(*value) != default),
     );
-    items.join(ALTERNATIVE_SEPARATOR)
+    let joined = items.join(ALTERNATIVE_SEPARATOR);
+    if default.is_some() {
+        joined
+    } else {
+        format!("({joined})")
+    }
 }
 
 /// A list or map literal without the spaces after its separators, so that

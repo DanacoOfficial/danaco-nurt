@@ -564,6 +564,12 @@ pub(crate) struct Inner {
     /// Sessions whose report already carried the note `deprecated_shell`; the
     /// note is given once for each session.
     pub(crate) shell_noticed: Mutex<BTreeSet<Option<String>>>,
+    /// Notes `detection_scope` of the severity `notice` that a session already
+    /// received, by session and detail; a repeated one is given as `info`.
+    pub(crate) scope_noticed: Mutex<BTreeSet<(Option<String>, String)>>,
+    /// Results of the calls and jobs that ended in the background, kept for
+    /// the next answer of their session.
+    pub(crate) background: background::Background,
     pub(crate) requests: AtomicU64,
     pub(crate) results: AtomicU64,
     pub(crate) elevation: Setup,
@@ -827,6 +833,13 @@ impl Engine {
         let inverses = state
             .as_ref()
             .map(|state| InverseLog::in_state(state.root()));
+        if let (Some(log), Some(inverses)) = (&log, &inverses) {
+            // `history` lists an entry undone by inverse programs as undone,
+            // before its filter of the state.
+            log.set_standing(Arc::new(crate::inverse::InverseStanding::new(
+                inverses.clone(),
+            )));
+        }
         let default_session = config
             .session
             .map(SessionId::new)
@@ -892,6 +905,8 @@ impl Engine {
             continuations,
             console: Mutex::new(None),
             shell_noticed: Mutex::new(BTreeSet::new()),
+            scope_noticed: Mutex::new(BTreeSet::new()),
+            background: background::Background::default(),
             requests: AtomicU64::new(0),
             results: AtomicU64::new(0),
             inverses,
@@ -1250,6 +1265,17 @@ impl Engine {
     /// Returns `E_UNSUPPORTED` without a log and the error of the
     /// log otherwise.
     pub fn history(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>, Error> {
+        self.log()?.listing(query)
+    }
+
+    /// Operations recorded in the log, in the states of the log itself: an
+    /// entry that inverse programs undid is still available there, and the
+    /// choice of the entry of a bare `undo` follows these states.
+    ///
+    /// # Errors
+    ///
+    /// As [`Engine::history`].
+    pub(crate) fn log_history(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>, Error> {
         self.log()?.history(query)
     }
 
@@ -1664,8 +1690,25 @@ impl Engine {
         if !shell_notes.is_empty() && self.first_shell_notice(prepared) {
             report.notable.extend(shell_notes);
         }
+        self.repeated_scope_notes(prepared, &mut report);
+        crate::scope_notice::note_removed_base(prepared.options.base.as_deref(), &mut report);
         report.sort_notable();
         Ok((report, stages))
+    }
+
+    /// Gives a note `detection_scope` of the severity `notice` that the session
+    /// already received with the same detail the severity `info`: the first
+    /// report of the session says that the changes of a run are not detected
+    /// in the watched directories, and the next runs in the same directories do
+    /// not repeat it at the verbosity `normal`; `detailed` still shows it.
+    fn repeated_scope_notes(&self, prepared: &Prepared, report: &mut Report) {
+        let session = self.continuation_session(prepared);
+        let mut noticed = self
+            .inner
+            .scope_noticed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        crate::scope_notice::demote_repeated(&mut noticed, session.as_ref(), &mut report.notable);
     }
 
     /// Whether this is the first note `deprecated_shell` of the session of the
@@ -1747,6 +1790,18 @@ impl Engine {
         }
         if let Some(state) = &self.inner.state {
             env = env.with_state_dir(state.root().to_path_buf());
+            // The schedule commands of the program reach the service of the
+            // account through this link; without it they run every action in
+            // the console even when the service is running.
+            #[cfg(feature = "schedule")]
+            if let Some(link) = crate::service_link::link_for(
+                state.root(),
+                Duration::from_millis(u64::from(
+                    prepared.config.config().space.heartbeat_max_age_ms,
+                )),
+            ) {
+                env = env.with_extension::<dyn nurt_sched::module::ServiceLink>(link);
+            }
         }
         Ok(env)
     }
@@ -1776,7 +1831,7 @@ impl Engine {
     /// # Errors
     ///
     /// Returns an error when the engine was opened without an operation log.
-    fn log(&self) -> Result<&dyn LogStore, Error> {
+    pub(crate) fn log(&self) -> Result<&dyn LogStore, Error> {
         self.inner.log.as_deref().ok_or_else(|| unavailable("log"))
     }
 
@@ -1801,8 +1856,13 @@ impl Engine {
         )
     }
 }
+mod background;
 mod deadline;
 mod finishing;
+#[cfg(feature = "schedule")]
+mod scheduled;
+#[cfg(feature = "schedule")]
+pub use self::scheduled::ScheduledRuns;
 
 mod report;
 pub(crate) use self::report::*;

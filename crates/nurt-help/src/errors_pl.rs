@@ -201,7 +201,7 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
     ),
     note(
         ErrorCode::Assert,
-        "asercja nie zachodzi; przed skutkiem nic się nie zmieniło, po skutku skutek pozostaje",
+        "asercja nie zachodzi; przed skutkiem nic się nie zmieniło, po skutku skutek pozostaje, chyba że asercja stoi w sprawdzeniu `verify`, które go wycofuje",
         "sprawdź rzeczywistą wartość podaną w błędzie i popraw program albo oczekiwanie",
     ),
     note(
@@ -361,8 +361,8 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
     ),
     note(
         ErrorCode::RolledBack,
-        "weryfikacja nie powiodła się, a skutek został wycofany",
-        "sprawdź wynik weryfikacji i popraw zmianę",
+        "weryfikacja albo część konstrukcji (`steps`, `atomic`) nie powiodła się, a skutek został wycofany",
+        "przeczytaj przyczynę w błędzie, a potem popraw zmianę albo część, która zawiodła",
     ),
     note(
         ErrorCode::RollbackFailed,

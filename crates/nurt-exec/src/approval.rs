@@ -229,6 +229,21 @@ fn refusal(command: &str, sizes: Sizes, limits: Limits, verdict: &Verdict) -> Er
     )
 }
 
+/// The note of a preview whose change needs an approval that the call does not
+/// give: a critical command or a run with elevated rights. The call that
+/// applies it needs `approve: true`.
+pub(crate) fn needed_in_preview(ctx: &ExecCtx, stage: &PlannedStage) -> Option<NotableEntry> {
+    let verdict = zones::review(ctx, stage)?;
+    if policy_of(ctx).is_granted() {
+        return None;
+    }
+    let reasons: Vec<String> = verdict.reasons.iter().map(Reason::text).collect();
+    Some(NotableEntry {
+        detail: Some(reasons.join("; ")),
+        ..NotableEntry::new(Notable::ApprovalNeeded)
+    })
+}
+
 /// Whether the verdict names a critical command, a change that `undo` does not
 /// restore; the other reasons concern where or with which rights a change
 /// runs.

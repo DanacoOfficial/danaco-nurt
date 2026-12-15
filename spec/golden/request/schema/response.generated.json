@@ -331,6 +331,13 @@
           "items": {
             "type": "string"
           }
+        },
+        "background": {
+          "description": "Results of earlier calls of the session that ended in the background\nsince the previous answer of the session, each given once: a call that\ntook longer than the wait of the host continued in the background, or a\nprogram of `run` that continued as a job.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BackgroundResult"
+          }
         }
       },
       "required": [
@@ -1101,9 +1108,14 @@
           "const": "external_effect"
         },
         {
-          "description": "References of a remote repository were updated or fetched.",
+          "description": "References of a remote repository were updated.",
           "type": "string",
           "const": "remote_ref_updated"
+        },
+        {
+          "description": "References and objects of a remote repository were fetched into the\nlocal repository; the transfer cannot be taken back.",
+          "type": "string",
+          "const": "remote_refs_fetched"
         },
         {
           "description": "A network request that changes remote state was sent.",
@@ -1958,6 +1970,21 @@
           "description": "One step of a project check (`project.check`).",
           "type": "string",
           "const": "check_step"
+        },
+        {
+          "description": "Request handed to the pipeline `handler` of `http.serve`.",
+          "type": "string",
+          "const": "serve_request"
+        },
+        {
+          "description": "WebSocket event handed to the pipeline `websocket` of `http.serve`.",
+          "type": "string",
+          "const": "serve_message"
+        },
+        {
+          "description": "Listening address handed to the pipeline `on_listen` of `http.serve`.",
+          "type": "string",
+          "const": "serve_listen"
         },
         {
           "description": "Record of computed or source-defined fields without a fixed kind\n(`select` with computed fields, `parse`, `windows.cim`).",
@@ -3069,6 +3096,21 @@
           "description": "A conclusion that joins the result with the facts of its session, for\nexample a run that took longer than the one before it; `detail` is the\nsentence and, after `; next: `, the program of the next step.",
           "type": "string",
           "const": "session_conclusion"
+        },
+        {
+          "description": "A preview of a change that the call applies only with the call option\n`approve: true`: a critical command or a run with elevated rights;\n`detail` is the reason.",
+          "type": "string",
+          "const": "approval_needed"
+        },
+        {
+          "description": "A lock that excludes concurrent changes of the host was not taken, as\nthe account may not create its file; `path` names the file and\n`detail` the reason.",
+          "type": "string",
+          "const": "lock_skipped"
+        },
+        {
+          "description": "The log did not record the state that the operation gave an entry\n(undone by inverse programs, expired as irreversible); `detail` names\nthe entry and the error.",
+          "type": "string",
+          "const": "log_state_not_recorded"
         }
       ]
     },
@@ -4191,6 +4233,55 @@
         "at",
         "kind",
         "ok"
+      ]
+    },
+    "BackgroundResult": {
+      "description": "The result of an earlier call of the session that ended in the background.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Identifier of the call (`c1`) or of the job (`j3`) that ended.",
+          "type": "string"
+        },
+        "program": {
+          "description": "Program of the call, or the command of the job.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Kind of the report of the call that ended.",
+          "type": "string"
+        },
+        "status": {
+          "description": "Status of the report of the call that ended.",
+          "$ref": "#/$defs/ReportStatus"
+        },
+        "elapsed_ms": {
+          "description": "Milliseconds from the start of the call to its end.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "op": {
+          "description": "Operation of the change, for `undo`, when the call changed something.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "text": {
+          "description": "The result in the text form, as the call would have answered.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "program",
+        "kind",
+        "status",
+        "elapsed_ms",
+        "text"
       ]
     },
     "Rendered": {

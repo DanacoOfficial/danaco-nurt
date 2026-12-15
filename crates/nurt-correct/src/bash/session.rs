@@ -173,7 +173,12 @@ impl Variants {
 struct Pending {
     rule: String,
     class: CorrectionClass,
+    /// Place of the corrected command; it orders the corrections.
     span: Span,
+    /// Place the correction shows instead of `span`: the pipe sign for the
+    /// rule of a pipe, so that the correction does not repeat the one of the
+    /// command after the sign.
+    shown: Option<Span>,
     to: String,
     kind: &'static str,
 }
@@ -1014,13 +1019,7 @@ impl<'a> Session<'a> {
                 (Some(previous), _) => {
                     let kind = previous.primary().kind.clone();
                     let stage = self.after_output(simple, &kind, &own)?;
-                    self.record(
-                        "B24",
-                        CorrectionClass::Certain,
-                        simple.span,
-                        piece_text(stage.primary()),
-                        "pipe",
-                    );
+                    self.record_pipe(simple.span, piece_text(stage.primary()));
                     previous.then(stage)
                 }
             });

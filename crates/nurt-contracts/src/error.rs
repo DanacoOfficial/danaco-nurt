@@ -759,6 +759,19 @@ pub struct Candidate {
 /// or values while the line is short, else their names alone.
 pub const USAGE_DETAIL: &str = "usage";
 
+/// Name of the member of `details` with which the error of an effect states
+/// whether the effect started. An effect that failed before anything ran in
+/// the world, as a remote engine that could not be started, gives `false`;
+/// the executor then leaves the irreversible marks of the plan out of the
+/// report, because nothing happened that could not be undone.
+pub const STARTED_DETAIL: &str = "started";
+
+/// Name of the member of `details` with which the refusal of a parameter
+/// names the option of the call that was written as that parameter (`format`,
+/// `limit`, `save_to`). The caller reads it to say where its own form of the
+/// option belongs, as the command line does for `--format`.
+pub const CALL_OPTION_DETAIL: &str = "call_option";
+
 /// Content of an [`Error`].
 ///
 /// [`Error`] dereferences to this structure, so the fields are read as

@@ -45,6 +45,11 @@ Zwykły plik, a także dowiązanie, które do niego prowadzi, zawiera również
 tekstu następnie z nazwy pliku; w pozostałych przypadkach jest to `text/plain`
 lub `application/octet-stream`.
 
+Widok tekstowy istniejącego wpisu pokazuje `path`, `type`, `size`,
+`modified`, `link_target`, `real_path` i pola, o które prosiło wywołanie
+(`lines`, `hash`, `details`); pozostałe pola są w postaci JSON oraz w tekście
+przy `verbosity: detailed` albo `fields`.
+
 `lines`, `hash` i grupy `details` odczytują więcej zawartości i są obliczane
 tylko na żądanie. Pliki większe niż limit tekstu wykonania nie mają liczby
 wierszy ani szczegółów `text`, `pdf` i `symbols`.

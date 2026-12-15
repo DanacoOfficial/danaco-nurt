@@ -210,6 +210,59 @@ pub fn detect(input: &str) -> bool {
     lex(input).is_ok_and(|tokens| detect::is_habit(table, &tokens))
 }
 
+/// Whether the reading command `word` of the shell means, without its
+/// options, something other than the Nurt command of the same meaning: an
+/// option of the table gives the default of Nurt (`default`) and names other
+/// arguments for the call without it (`absent`). `ls` without `-a` hides the
+/// entries whose name starts with a dot, `list` shows them. Such a word is
+/// translated by the table also without a feature of the shell, so that the
+/// arguments are not lost.
+///
+/// The word reads when no stage of its templates in the table is a command
+/// that changes the world or runs a program (`[effects]` of the table, which
+/// lists the commands of Nurt, not the words of the shell). Of the entries
+/// with such an option (`rm`, `cp`, `mkdir`, `ls`, `curl`, `gzip`, `gunzip`,
+/// `xz`, `bzip2`) only `ls` reads: its templates are `list` and `find`. The
+/// others keep the translation of their name, as do `head` and `tail`, whose
+/// option names a number of lines for the call without `-n`, which is no
+/// default of Nurt.
+///
+/// # Examples
+///
+/// ```
+/// use nurt_correct::bash::default_differs;
+///
+/// assert!(default_differs("ls"));
+/// assert!(!default_differs("cat"));
+/// assert!(!default_differs("head"));
+/// for changing in ["rm", "cp", "mkdir", "curl", "gzip", "gunzip", "xz", "bzip2"] {
+///     assert!(!default_differs(changing), "{changing}");
+/// }
+/// ```
+/// The example shows the use of `default_differs`.
+#[must_use]
+pub fn default_differs(word: &str) -> bool {
+    let Ok(table) = BashTable::embedded() else {
+        return false;
+    };
+    table.command(&[word.to_owned()]).is_some_and(|entry| {
+        // The effects of the table are names of commands of Nurt, so the
+        // stages of the templates are asked, never the word of the shell.
+        let mut stages = entry
+            .template
+            .iter()
+            .chain(entry.forms.iter().map(|form| &form.template))
+            .flat_map(|template| &template.stages)
+            .peekable();
+        stages.peek().is_some()
+            && !stages.any(|stage| table.has_effect(&stage.name))
+            && entry
+                .options
+                .iter()
+                .any(|option| option.default && !option.absent.is_empty())
+    })
+}
+
 /// Whether the text starts with a word of the habit word set and shows no
 /// Nurt notation, whether or not it shows a feature of the shell.
 ///
@@ -464,6 +517,34 @@ mod tests {
         translate_with(input, &TranslateContext::default())
             .expect("a bash habit")
             .expect_err("an error")
+    }
+
+    /// Covers the case: of the words of the table only ls reads and means another thing without its options.
+    #[test]
+    fn only_ls_reads_and_differs_from_its_nurt_command_without_options() {
+        let table = BashTable::embedded().expect("the embedded table");
+        let differing: Vec<&str> = table
+            .commands
+            .iter()
+            .filter_map(|entry| match entry.words.as_slice() {
+                [word] => Some(word.as_str()),
+                _ => None,
+            })
+            .filter(|word| default_differs(word))
+            .collect();
+        assert_eq!(differing, ["ls"]);
+        // The entries with the same kind of option that change the world.
+        for word in ["rm", "cp", "mkdir", "curl", "gzip", "gunzip", "xz", "bzip2"] {
+            let entry = table.command(&[word.to_owned()]).expect("an entry");
+            assert!(
+                entry
+                    .options
+                    .iter()
+                    .any(|option| option.default && !option.absent.is_empty()),
+                "{word}"
+            );
+            assert!(!default_differs(word), "{word}");
+        }
     }
 
     /// Covers the case: sed with several expressions is not translated.

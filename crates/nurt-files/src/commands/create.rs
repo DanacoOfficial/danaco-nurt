@@ -831,6 +831,38 @@ mod tests {
         assert_every_change_declared(&test);
     }
 
+    /// Covers the case: the plan states that a directory to create, and each
+    /// parent it creates, is a directory, and says nothing of the kind of a file.
+    #[test]
+    fn the_plan_marks_the_directories_it_creates() {
+        let test = TestContext::new();
+        let directories = Create
+            .plan(
+                &args(&["/data/a/b"], "directory"),
+                StageInput::none(),
+                &test.ctx(),
+            )
+            .unwrap();
+        assert_eq!(directories.changes.len(), 3);
+        for change in &directories.changes {
+            assert_eq!(
+                change.flags.as_deref(),
+                Some(&["directory".to_owned()][..]),
+                "{:?}",
+                change.path
+            );
+        }
+        let file = Create
+            .plan(
+                &args(&["/data/a/f.txt"], "file"),
+                StageInput::none(),
+                &test.ctx(),
+            )
+            .unwrap();
+        let last = file.changes.last().unwrap();
+        assert_eq!(last.flags, None);
+    }
+
     /// Covers the case: nested new directories are created once.
     #[test]
     fn nested_new_directories_are_created_once() {

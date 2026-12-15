@@ -300,6 +300,23 @@ fn the_result_of_a_job_without_the_fields_is_written_as_before() {
     assert!(text(&running, Verbosity::Normal).contains("job j7"));
 }
 
+/// Covers the case: reading a job that failed is no failure of `jobs`. The
+/// verdict is `OK`, and the first line names the job, its state and its exit
+/// code; a run that failed itself keeps the verdict `ERROR`.
+#[test]
+fn reading_a_failed_job_is_ok_and_the_line_shows_the_failure() {
+    let shown = text(&job_result(job_record(false)), Verbosity::Normal);
+    let first = shown.lines().next().unwrap_or_default();
+    assert!(first.starts_with("OK jobs"), "{shown}");
+    assert!(first.contains("job j7"), "{shown}");
+    assert!(first.contains("failed"), "{shown}");
+    assert!(first.contains("101"), "{shown}");
+    let mut run = job_result(job_record(false));
+    run.kind = "run".to_owned();
+    let shown = text(&run, Verbosity::Normal);
+    assert!(shown.starts_with("ERROR run"), "{shown}");
+}
+
 #[test]
 fn the_output_of_a_finished_job_is_written_below_the_line_and_not_in_a_cell() {
     let job = Record::new(RecordKind::Job)

@@ -1,7 +1,7 @@
 ---
 command: session
 group: core
-summary: Show or change the state of the session: base directory, environment variables and virtual environment.
+summary: Show or change the state of the session: base directory, environment variables, virtual environment and the form of the results.
 since: 0.1.5
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -9,7 +9,7 @@ since: 0.1.5
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/session.md -->
-<!-- Responsibility:   Reference of the `session` command: show or change the state of the session: base directory, environment variables and virtual environment. -->
+<!-- Responsibility:   Reference of the `session` command: show or change the state of the session: base directory, environment variables, virtual environment and the form of the results. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.11, 2026-12-08 -->
@@ -51,7 +51,14 @@ the session do not repeat them:
   parameters of `run` of the same names (see `run`); a parameter of the call
   of `run` has precedence. On Windows a mask, a limit of open files, of the size
   of a file and of the stack fail with `E_OS_ONLY`. `limits` lists what the
-  programs inherit.
+  programs inherit;
+* `defaults`: the form of the results. Its keys `verbosity` (`quiet`,
+  `normal`, `detailed`), `diff` (`none`, `stat`, `unified`) and `format`
+  (`text`, `json`, `markdown`, `compact`) apply to every later call of the
+  session that does not give the call parameter of the same name, so that a
+  client does not repeat them in every call. A call parameter given in the call
+  has precedence: after `session defaults: {verbosity: "quiet"}` a call with
+  `verbosity: detailed` is detailed. An empty value removes the setting.
 
 The parameters apply together and add to the state, so
 `session env: {"A": "1"}` followed by `session env: {"B": "2"}` keeps both
@@ -64,7 +71,8 @@ is the base directory of the call.
 
 The result is one record with the session, `base`, `venv`, `env_keys` (the
 names of the variables; a name with a leading `-` is a variable that is
-removed), `limits` (the limits that are set, as `name=value` texts) and
+removed), `limits` (the limits that are set, as `name=value` texts), `verbosity`,
+`diff`, `format` (the form of the results that is set, or null) and
 `changed`. Values of variables are never part of a result, a
 report, an event or the trash, which hold names only; the state file is
 readable only by the account of the engine and its name is a hash of the
@@ -91,6 +99,7 @@ without a session fails with `E_MISSING_PARAM`.
 | `max_memory` | `size` | none | Limit of memory of the programs of the session (ulimit -v). |
 | `core_dump` | `bool` | none | false forbids core files of the programs of the session (ulimit -c 0). |
 | `priority` | `enum(low\|normal\|high) \| int` | none | Scheduling priority of the programs of the session: low, normal, high, or a niceness from -20 to 19. |
+| `defaults` | `map<text>` | none | Call parameters verbosity, diff and format of the later calls of the session that do not give them, for example {verbosity: "quiet", diff: "stat"}; an empty value removes the setting. |
 | `reset` | `bool` | `false` | Forget the state of the session before the other parameters apply. |
 
 ## Input and output
@@ -141,6 +150,13 @@ Limit the open files of the later runs and forbid core files, as `ulimit -n
 
 ```nurt example
 session max_open_files: 4096 core_dump: false
+```
+
+Keep short results for the later calls of the session: less detail, the
+statistics of a diff instead of its lines, the compact form:
+
+```nurt example
+session defaults: {verbosity: "quiet", diff: "stat", format: "compact"}
 ```
 
 ## Errors

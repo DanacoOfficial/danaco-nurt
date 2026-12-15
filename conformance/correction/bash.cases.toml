@@ -344,12 +344,12 @@ id = "correction/bash/b13-ls"
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = "ls of a directory is list of that directory."
+summary = "ls of a directory is list of that directory without the entries whose name starts with a dot, which ls hides."
 method = "correct"
 program = "ls /home/user/app"
 
 [case.expect]
-ran = "list \"/home/user/app\""
+ran = "list \"/home/user/app\" hidden: false"
 
 [[case]]
 id = "correction/bash/b13-ls-la"

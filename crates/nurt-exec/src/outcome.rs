@@ -143,6 +143,12 @@ pub struct ConstructOutcome {
     pub name: String,
     /// Parts in order: the chosen branch, every iteration, every step.
     pub parts: Vec<nurt_contracts::report::ReportPart>,
+    /// The construct ended by the condition of a loop that reads
+    /// `exit_code` (`repeat until: exit_code == 1`), so the exit code of its
+    /// last program is the one the program waited for. The report then lists
+    /// that program among its records and does not take its exit code as the
+    /// outcome of the whole program.
+    pub exit_accepted: bool,
 }
 
 impl OperationOutcome {

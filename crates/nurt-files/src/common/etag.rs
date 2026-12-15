@@ -276,7 +276,7 @@ pub fn stale_expectation(
     let message = match actual {
         Some(_) => {
             format!(
-                "`{path}` changed since it was read: read it again and use the new etag, the `etag` field of `read` or `info` or `actual` of this error; a tag with or without `-sha256:` is accepted"
+                "`{path}` changed since it was read: read it again and use the new etag, the `etag` field of `read` or `info` or `actual` of this error; the tag is accepted with or without its content hash (the ending `-sha256:<hex>`)"
             )
         }
         None => format!("`{path}` no longer exists: read it again before changing it"),

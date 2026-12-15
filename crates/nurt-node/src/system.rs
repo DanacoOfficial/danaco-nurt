@@ -25,8 +25,6 @@ use nurt_contracts::stage::{CancelReason, CancelToken};
 const BOOT_ID_FILE: &str = "/proc/sys/kernel/random/boot_id";
 const KERNEL_RELEASE_FILE: &str = "/proc/sys/kernel/osrelease";
 const HOSTNAME_FILE: &str = "/proc/sys/kernel/hostname";
-const TIMEZONE_FILE: &str = "/etc/timezone";
-const DEFAULT_TIMEZONE: &str = "UTC";
 const UNKNOWN: &str = "unknown";
 
 /// Clock of the operating system.
@@ -138,9 +136,7 @@ impl SystemHost {
             } else {
                 PathStyle::Posix
             },
-            timezone: first_variable(&["TZ"])
-                .or_else(|| read_trimmed(TIMEZONE_FILE))
-                .unwrap_or_else(|| DEFAULT_TIMEZONE.to_owned()),
+            timezone: nurt_core::system::host_time_zone(),
             locale: first_variable(&["LC_ALL", "LC_MESSAGES", "LANG"]),
             cpus: thread::available_parallelism()
                 .map_or(1, |count| u32::try_from(count.get()).unwrap_or(u32::MAX)),

@@ -68,6 +68,21 @@ fn counts_processes_by_command_line() {
     let mut by_line = probe("process");
     by_line.pattern = Some("sleep 7.25".into());
     let env = [("HOME".to_owned(), home_text.clone())];
+    // A process just spawned shows its command line only after its exec;
+    // under load that takes a while, so the test waits until all three
+    // processes show it or ten seconds pass.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let shown = || {
+        std::fs::read_dir("/proc")
+            .unwrap()
+            .flatten()
+            .filter_map(|entry| std::fs::read(entry.path().join("cmdline")).ok())
+            .filter(|line| line.as_slice() == b"sleep\x007.25\x00")
+            .count()
+    };
+    while shown() < 3 && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
     let counted = collect(&by_line, root.path(), &env, HostOs::Linux).unwrap();
     let without_home = collect(&by_line, root.path(), &[], HostOs::Linux).unwrap();
     for child in [&mut own, &mut foreign, &mut by_home] {

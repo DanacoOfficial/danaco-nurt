@@ -280,6 +280,13 @@ impl JobRun {
         let sink: Arc<dyn OutputSink> = store.clone();
         // The time limit covers the preparation of the run as well.
         let mut spawn = request.spawn.clone();
+        // An interpreter of Nurt started by the program (the npm of Nurt)
+        // leaves the changes in these directories to the entry of this run,
+        // only when the run keeps their previous content and while the marker
+        // file exists; the marker is held to the end of the job.
+        let (env, _marker) =
+            crate::spawn::mark_watch(Arc::clone(&spawn.env), &scan.kept_watch(), ctx.state_dir());
+        spawn.env = env;
         spawn.limits.timeout = spawn
             .limits
             .timeout

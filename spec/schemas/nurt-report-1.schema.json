@@ -46,9 +46,24 @@
     "parts": { "type": "array", "description": "The parts of a control construct in order: the chosen branch, every iteration, every step.", "items": { "$ref": "#/$defs/part" } },
     "parts_total": { "type": "integer", "minimum": 0, "description": "Number of parts of the construct when `parts` is shortened to the first 200." },
     "exit": { "type": "integer", "minimum": 0, "maximum": 255, "description": "Exit code of the process `nurt` that the program asked for with `exit N`; absent when the program did not end with `exit`." },
-    "trace": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "description": "Lines of the trace of the execution, in the order of the execution; present only when the call gave trace or the program holds a block with trace." }
+    "trace": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "description": "Lines of the trace of the execution, in the order of the execution; present only when the call gave trace or the program holds a block with trace." },
+    "background": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/background_result" }, "description": "Results of earlier calls of the session that ended in the background since the previous answer of the session, each given once." }
   },
   "$defs": {
+    "background_result": {
+      "type": "object",
+      "required": ["id", "program", "kind", "status", "elapsed_ms", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "x-nurt-volatile": true, "description": "Identifier of the call (c1) or of the job (j3) that ended." },
+        "program": { "type": "string", "description": "Program of the call, or the command of the job." },
+        "kind": { "type": "string", "minLength": 1, "description": "Kind of the report of the call that ended." },
+        "status": { "$ref": "#/$defs/status" },
+        "elapsed_ms": { "type": "integer", "minimum": 0, "x-nurt-volatile": true, "description": "Milliseconds from the start of the call to its end." },
+        "op": { "type": "integer", "minimum": 1, "x-nurt-volatile": true, "description": "Number of the log entry of the change, for undo." },
+        "text": { "type": "string", "description": "The result in the text form, as the call would have answered." }
+      }
+    },
     "part": {
       "type": "object",
       "required": ["at", "kind", "ok"],
@@ -322,7 +337,8 @@
         "push_status_unknown", "host_key_unverified", "match_exec_ignored",
         "signing_program_ignored", "credentials_in_url", "limit_reached",
         "interactive_program", "opaque_script", "low_space", "native_fallback",
-        "deprecated_shell", "session_conclusion"
+        "deprecated_shell", "session_conclusion", "approval_needed", "lock_skipped",
+                "log_state_not_recorded"
       ]
     },
     "irreversible": {
@@ -338,7 +354,7 @@
     },
     "irreversible_reason": {
       "enum": [
-        "external_effect", "remote_ref_updated", "network", "database", "process_stopped",
+        "external_effect", "remote_ref_updated", "remote_refs_fetched", "network", "database", "process_stopped",
         "service_changed", "package_changed", "previous_content_not_kept", "no_space_for_copy",
         "trash_inactive", "network_volume", "removable_volume", "purged", "special_file",
         "too_large_for_trash", "released_for_space", "job_output_removed", "process_state_changed",

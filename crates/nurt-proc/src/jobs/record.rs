@@ -176,7 +176,8 @@ pub(crate) fn exec_record(request: &RunRequest, result: &RunResult, platform: Pl
         limit_hit: end.limit_hit,
         finished: Some(instant(end.finished)),
         cpu_time: Some(duration_value(end.usage.cpu_time)),
-        max_rss: Some(Size::from_bytes(end.usage.max_rss)),
+        // 0 is a size that was not measured; the field is then absent.
+        max_rss: (end.usage.max_rss > 0).then(|| Size::from_bytes(end.usage.max_rss)),
         shown: Some(output.shown.clone()),
         output_file: output.output_file.as_deref().map(path),
         stdout_file: output.stdout_file.as_deref().map(path),

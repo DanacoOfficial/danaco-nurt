@@ -41,7 +41,7 @@ The shell removes the quotes of its own before it starts the program, so a text 
 | `--version` | flag | | Print the version with the build data, the copyright and the license. |
 | `-h`, `--help` | flag | | Print the usage. As the first argument after the name of a subcommand it prints the usage of that subcommand and ends with exit code 0, without running it. |
 
-The options of a program (`--variant`, `--preview`, `--approve`, `--trace`, `--answer`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) are accepted before the first word of a program, so `nurt --preview remove ...` equals `nurt exec --preview remove ...`. Words after the first word of a program belong to the program. The language has no options with a dash.
+The options of a program (`--variant`, `--preview`, `--approve`, `--trace`, `--answer`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) are accepted before the first word of a program, so `nurt --preview remove ...` equals `nurt exec --preview remove ...`. Words after the first word of a program belong to the program. The language has no options with a dash, so an option written after the program, as in `nurt 'evaluate 1' --format=json`, is refused as a part of the program; the command line then names the option on the standard error output and says that it stands before the program.
 
 ## Output and colour
 

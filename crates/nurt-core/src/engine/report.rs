@@ -887,13 +887,14 @@ pub(super) fn with_engine_edits<'c>(
     builder.engine_edits(lsp, syntax)
 }
 
-/// Adds the effect of an operation to the report: its notes, the irreversible entries, the changes (unless the effect was not applied and the program failed), the number of the log operation and, for the last operation, the records of the effect.
+/// Adds the effect of an operation to the report: its notes, the irreversible entries, the changes (unless the effect was not applied and the program failed), the number of the log operation and, for the last operation, the records of the effect. With `rows` the programs that ran are rows of the records and none of them is the `exec` of the report.
 fn add_effect<'c>(
     mut builder: ReportBuilder<'c>,
     effect: nurt_exec::EffectReport,
     result: &ResultData,
     status: ReportStatus,
     is_last: bool,
+    rows: bool,
 ) -> ReportBuilder<'c> {
     let undone =
         matches!(status, ReportStatus::Failed | ReportStatus::RolledBack) && !effect.applied;
@@ -916,7 +917,7 @@ fn add_effect<'c>(
         builder = builder.op(op);
     }
     if is_last {
-        builder = add_effect_records(builder, &result.records);
+        builder = add_effect_records(builder, &result.records, rows);
     }
     builder
 }
@@ -946,9 +947,13 @@ fn add_changes<'c>(
     }))
 }
 
-/// Adds the records of the last operation that the first line of the report states: the program that ran, the job, and the effect of a repository operation (the move of the head, the conflicts left).
-fn add_effect_records<'c>(mut builder: ReportBuilder<'c>, records: &[Record]) -> ReportBuilder<'c> {
-    let one_program = !several_programs(records);
+/// Adds the records of the last operation that the first line of the report states: the program that ran (unless the programs are `rows` of the records), the job, and the effect of a repository operation (the move of the head, the conflicts left).
+fn add_effect_records<'c>(
+    mut builder: ReportBuilder<'c>,
+    records: &[Record],
+    rows: bool,
+) -> ReportBuilder<'c> {
+    let one_program = !rows;
     for record in records {
         builder = match record.kind {
             RecordKind::Exec if one_program => builder.exec(record.clone()),
@@ -986,6 +991,7 @@ pub(super) fn add_operation<'c>(
         result,
         effect,
         notable,
+        construct,
         ..
     } = operation;
     builder = builder.notes(notable);
@@ -994,14 +1000,19 @@ pub(super) fn add_operation<'c>(
     }
     let is_last = last == Some(index);
     // The programs of the iterations of a loop are listed as rows; one
-    // program is the `exec` of the report.
-    let skip: &[RecordKind] = match (effect.is_some(), several_programs(&result.records)) {
+    // program is the `exec` of the report, and its exit code the outcome of
+    // the program. A program whose exit code the condition of a loop waited
+    // for (`repeat until: exit_code == 1`) is a row as well: the loop ended
+    // as the program asked, so that exit code is not a failure.
+    let accepted = construct.is_some_and(|construct| construct.exit_accepted);
+    let rows = accepted || several_programs(&result.records);
+    let skip: &[RecordKind] = match (effect.is_some(), rows) {
         (true, false) => &[RecordKind::Effect, RecordKind::Exec, RecordKind::Job],
         (true, true) => &[RecordKind::Effect, RecordKind::Job],
         (false, _) => &[],
     };
     if let Some(effect) = effect {
-        builder = add_effect(builder, effect, &result, status, is_last);
+        builder = add_effect(builder, effect, &result, status, is_last, rows);
     }
     if is_last && let Some(page) = records_page(&result, skip, empty_kind) {
         builder = builder.records(page);
@@ -1098,11 +1109,28 @@ pub(super) fn preview_conflicts(record: &Record) -> Option<NotableEntry> {
         })
         .take(5)
         .collect();
+    // `include_later` undoes later entries of the log; for a change made
+    // outside the log it fails with the same conflict, so it is offered only
+    // when a later entry changed an item.
+    let later = conflicts.iter().any(|conflict| match conflict {
+        Value::Map(fields) => match fields.get("kind") {
+            Some(Value::Map(kind)) => {
+                matches!(kind.get("kind"), Some(Value::Text(name)) if name == "later_entry")
+            }
+            Some(Value::Text(name)) => name == "later_entry",
+            _ => false,
+        },
+        _ => false,
+    });
+    let choices = if later {
+        "`on_conflict: include_later`, `force` or `restore` decide what to do"
+    } else {
+        "`on_conflict: force` or `restore` decide what to do"
+    };
     let mut entry = NotableEntry::new(Notable::Conflicts);
     entry.count = u64::try_from(conflicts.len()).ok();
     entry.detail = Some(format!(
-        "the undo would be refused with E_LOG_CONFLICT: {} item(s) differ from the log{}{}; \
-         `on_conflict: include_later`, `force` or `restore` decide what to do",
+        "the undo would be refused with E_LOG_CONFLICT: {} item(s) differ from the log{}{}; {choices}",
         conflicts.len(),
         if paths.is_empty() { "" } else { ": " },
         paths.join(", ")
@@ -1207,23 +1235,41 @@ pub(super) fn default_part(request: &ContinuationRequest, prepared: &Prepared) -
 /// so far out of all, the lines of the first part when `lines` gives them, and
 /// the calls that read the next part and the whole rest. A part that ends the
 /// text while a continuation of another unit is left names only that call.
-pub(super) fn part_summary(continuation: &Continuation, lines: Option<(usize, usize)>) -> String {
+/// The words are Polish for a response in Polish; the calls (`more: next`)
+/// stay as they are, since they are programs.
+pub(super) fn part_summary(
+    continuation: &Continuation,
+    lines: Option<(usize, usize)>,
+    polish: bool,
+) -> String {
     let more = continuation.more_text();
     let call = more.strip_prefix("more: ").unwrap_or(&more);
     if continuation.unit != ContinuationUnit::Chars {
-        return format!("[end of this text; {more}]");
+        return if polish {
+            format!("[koniec tego tekstu; {more}]")
+        } else {
+            format!("[end of this text; {more}]")
+        };
     }
     let total = continuation
         .shown
         .saturating_add(u64::try_from(continuation.remaining).unwrap_or(0));
-    let counted = match lines {
-        Some((shown, all)) => format!(
-            "{} of {total} chars, {shown} of {all} lines",
-            continuation.shown
-        ),
-        None => format!("{} of {total} chars", continuation.shown),
+    let shown = continuation.shown;
+    let counted = match (lines, polish) {
+        (Some((lines_shown, all)), false) => {
+            format!("{shown} of {total} chars, {lines_shown} of {all} lines")
+        }
+        (Some((lines_shown, all)), true) => {
+            format!("{shown} z {total} znaków, {lines_shown} z {all} wierszy")
+        }
+        (None, false) => format!("{shown} of {total} chars"),
+        (None, true) => format!("{shown} z {total} znaków"),
     };
-    format!("[{counted}; {more}, the rest: {call} all]")
+    if polish {
+        format!("[{counted}; {more}, reszta: {call} all]")
+    } else {
+        format!("[{counted}; {more}, the rest: {call} all]")
+    }
 }
 
 /// Response with the result rendered for the options of the request; the

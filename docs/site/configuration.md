@@ -55,7 +55,7 @@ Later levels override earlier ones:
 | `correction.enabled` | `NURT_CORRECTION` | `true` | corrections of the form |
 | `nurt-trash.enabled` | `NURT_TRASH` | `true` | trash of changes |
 | `nurt-log.max_ops` | `NURT_LOG_MAX_OPS` | `30` | operations kept |
-| `nurt-trash.max_age` | `NURT_TRASH_MAX_AGE` | `"30m"` | age of the operations kept |
+| `nurt-trash.max_age` | `NURT_TRASH_MAX_AGE` | `"24h"` | age of the operations kept |
 | `nurt-log.session_idle` | none | `"4h"` | time without an operation after which a session has ended; the limits above do not apply to a session that has not ended |
 | `run.timeout` | `NURT_RUN_TIMEOUT` | `"0s"` | time limit of `run`; `0s` is no limit |
 | `output.language` | `NURT_LANGUAGE` | `"en"` | language of `help`, `describe`, the messages of errors and the notes of a result (`en` or `pl`); codes and programs are never translated |

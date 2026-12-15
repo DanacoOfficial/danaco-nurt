@@ -6257,7 +6257,6 @@ dependencies = [
  "chardetng",
  "encoding_rs",
  "fancy-regex",
- "ignore",
  "libc",
  "memchr",
  "nix 0.32.0",

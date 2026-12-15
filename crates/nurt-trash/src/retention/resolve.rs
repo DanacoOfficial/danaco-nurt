@@ -664,7 +664,7 @@ mod tests {
         let resolved = merged(&[], false);
         let limits = effective(&resolved, None);
         assert_eq!(limits.max_ops.value, StepLimit::Limited(30));
-        assert_eq!(limits.max_age.value, minutes(30));
+        assert_eq!(limits.max_age.value, minutes(24 * 60));
         assert_eq!(limits.max_size.value, SizeLimit::Unlimited);
         assert_eq!(limits.max_size_bytes, None);
         assert_eq!(limits.oversize.value, Oversize::Skip);

@@ -189,7 +189,7 @@ pub struct ScopeConfig {
     /// Key `scope.zones`: the rule of the zones of risk. With `true` a
     /// program needs an approval, whatever its size, when it runs a critical
     /// command (`git.push` with force or delete, `disks.format`,
-    /// `disks.partition`, `directory.remove`, `power.shutdown`) or runs with
+    /// `disks.partition`, `directory.remove`, `power.shutdown`, `erase`) or runs with
     /// elevated rights; `false` turns the approval off. Not a key of a
     /// project file. Default `true`.
     pub zones: bool,
@@ -220,7 +220,7 @@ pub struct NurtTrashConfig {
     pub enabled: bool,
     /// Key `nurt-trash.max_age`, variable `NURT_TRASH_MAX_AGE`: how long the
     /// trash keeps previous content (`10s..365d` or `unlimited`). Default
-    /// `30m`.
+    /// `24h`.
     pub max_age: AgeLimit,
     /// Key `nurt-trash.max_size`, variable `NURT_TRASH_MAX_SIZE`: size budget
     /// per volume (size, percentage of capacity, percentage of free space or
@@ -268,7 +268,7 @@ impl Default for NurtTrashConfig {
     fn default() -> Self {
         Self {
             enabled: true,
-            max_age: AgeLimit::Limited(DurationSetting::from_secs(30 * 60)),
+            max_age: AgeLimit::Limited(DurationSetting::from_secs(24 * 3600)),
             max_size: SizeLimit::Unlimited,
             max_size_min: SizeSetting::from_gib(2),
             max_size_max: SizeSetting::from_gib(50),

@@ -164,10 +164,13 @@ those of the last run of the enclosing function.
 ## 6. Script parameters
 
 ```ebnf
-params      = "params" , "{" , { NL } , param , { NL , { NL } , param } , { NL } , "}" ;
+params      = "params" , "{" , { NL } , param , { param_sep , param } , { NL } , "}" ;
+param_sep   = { NL } | "," , { NL } ;
 ```
 
-`params` is the first statement of a file.
+`params` is the first statement of a file. Its parameters stand one per line,
+or on one line separated by spaces or commas:
+`params { dir: path  days: int = 30 }`.
 
 ## 6a. Facts of the session
 

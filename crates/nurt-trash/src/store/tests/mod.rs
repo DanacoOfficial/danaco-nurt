@@ -24,10 +24,12 @@ use nurt_contracts::config::{ConfigLayer, ConfigLevel, StepLimit};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{AbsPath, Fs as _, FsWrite as _, RenameMode, ScopePurpose, VolumeInfo};
 use nurt_contracts::log::{
-    BeginRequest, EntryState, ExpiredEntry, ExpiryReason, FileOp, HistoryQuery, InactiveReason,
-    LimitsRequest, LimitsScope, LogStore, OnConflict, OpHandle, OpId, OpKind, OpState, PinRequest,
-    PurgeRequest, PurgeSelector, RedoRequest, SessionId, UndoRequest, UndoSelector, apply_ops,
+    BeginRequest, EntryState, ExemptWrite, ExpiredEntry, ExpiryReason, FileOp, HistoryQuery,
+    InactiveReason, LimitsRequest, LimitsScope, LogStore, OnConflict, OpHandle, OpId, OpKind,
+    OpState, PinRequest, PurgeRequest, PurgeSelector, RedoRequest, SessionId, UndoRequest,
+    UndoSelector, apply_ops,
 };
+use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_fs::clock::VirtualClock;
 use nurt_fs::failpoint::{FailAction, FailPlan, FailPoint, FailRule, SeededFailpoints};
 use nurt_fs::mem::{MemFs, VolumeSpec};
@@ -45,10 +47,10 @@ const OTHER_STATE_DIR: &str = "/home/other/.local/state/nurt";
 const OTHER_FILE: &str = "/home/user/docs/other.txt";
 const NOTES: &str = "/home/user/docs/notes.txt";
 const USER_CONFIG: &str = "/home/user/.config/nurt/config.toml";
-/// One minute over the built-in age limit of 30 minutes.
-const PAST_AGE_LIMIT: Duration = Duration::from_secs(31 * 60);
+/// One minute over the built-in age limit of 24 hours.
+const PAST_AGE_LIMIT: Duration = Duration::from_secs(24 * 3600 + 60);
 /// Review interval of the logs that repeat the expiry review rarely.
-const REVIEW_INTERVAL: Duration = Duration::from_secs(60 * 60);
+const REVIEW_INTERVAL: Duration = Duration::from_secs(48 * 3600);
 /// Short lock wait, so that a held entry lock fails a second taker at once.
 const LOCK_TIMEOUT: Duration = Duration::from_millis(20);
 
@@ -284,6 +286,14 @@ impl Env {
         manifest::read_state(self.fs.as_ref(), &entry.state().unwrap())
             .unwrap()
             .state
+    }
+
+    /// The entry is still committed; an entry that a review is reclaiming,
+    /// or has reclaimed, no longer has a state to read.
+    fn still_committed(&self, op: u64) -> bool {
+        let entry = trash_layout().entry(OpId(op)).unwrap();
+        manifest::read_state(self.fs.as_ref(), &entry.state().unwrap())
+            .is_ok_and(|record| record.state == EntryState::Committed)
     }
 
     fn set_state(&self, op: u64, state: EntryState) {
@@ -1077,6 +1087,30 @@ fn a_commit_applies_the_limits_once_the_review_interval_has_passed() {
 }
 
 #[test]
+fn a_review_in_the_background_does_not_hold_the_commit_and_still_applies_the_limits() {
+    let env = Env::new(&json!({}));
+    let log = env
+        .builder()
+        .review_interval(REVIEW_INTERVAL)
+        .review_in_background(true)
+        .build()
+        .unwrap();
+    let a = env.seed("/home/user/docs/a.txt", b"a");
+    write(&log, &a, b"A");
+    env.clock.advance(PAST_AGE_LIMIT);
+    env.clock.advance(REVIEW_INTERVAL);
+    let b = env.seed("/home/user/docs/b.txt", b"b");
+    assert_eq!(write(&log, &b, b"B").op, Some(OpId(2)));
+    // The review runs on its own thread and expires the first entry soon
+    // after the commit returned.
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while env.still_committed(1) && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(!env.still_committed(1));
+}
+
+#[test]
 fn a_commit_without_a_review_interval_leaves_the_limits_to_the_sweep() {
     let env = Env::new(&json!({}));
     let log = env.log();
@@ -1719,6 +1753,90 @@ fn undo_of_a_move_over_a_file_across_two_volumes_keeps_each_content_at_its_own_a
     log.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&from), b"moved content");
     assert_eq!(env.read(&to), b"displaced content");
+}
+
+/// Commits an operation of `command` whose only effect lies outside the file
+/// system (as `sysctl.set` or `restart`), with a reason of irreversibility
+/// when `irreversible`.
+fn external_only(log: &Log, command: &str, irreversible: bool) -> OpId {
+    let mut tx = log.begin(request(command));
+    let reason = if irreversible {
+        Irreversible::ExternalEffect
+    } else {
+        Irreversible::ServiceChanged
+    };
+    tx.mark_irreversible(IrreversibleEntry::new(reason));
+    tx.record_exempt(ExemptWrite::ObjectStore { repo: path(HOME) });
+    tx.commit().unwrap().op.unwrap()
+}
+
+/// Covers the case: an entry that inverse programs undid is recorded as
+/// undone in the log, so `history`, its filter and a bare `undo` read the
+/// state from the log itself.
+#[test]
+fn an_entry_undone_by_inverse_programs_is_undone_in_the_log() {
+    let env = Env::new(&json!({}));
+    let log = env.log();
+    let op = external_only(&log, "sysctl.set", false);
+    log.mark_undone(op).unwrap();
+    assert_eq!(env.state(op.0), EntryState::Undone);
+    let listed = log.history(&HistoryQuery::default()).unwrap();
+    assert_eq!(listed[0].state, OpState::Undone);
+    let available = HistoryQuery {
+        state: Some(OpState::Available),
+        ..HistoryQuery::default()
+    };
+    assert!(log.history(&available).unwrap().is_empty());
+    // A second record changes nothing.
+    log.mark_undone(op).unwrap();
+    // The log has nothing left to undo, instead of failing on the entry.
+    let error = log.undo(&undo_last()).unwrap_err();
+    assert_eq!(error.code, ErrorCode::LogNoop, "{error}");
+}
+
+/// Covers the case: an entry with content that the log restores keeps the
+/// state of the log.
+#[test]
+fn an_entry_with_restorable_content_is_not_marked() {
+    let env = Env::new(&json!({}));
+    let notes = env.seed(NOTES, b"one");
+    let log = env.log();
+    let op = write(&log, &notes, b"two").op.unwrap();
+    let error = log.mark_undone(op).unwrap_err();
+    assert_eq!(error.code, ErrorCode::LogNoop, "{error}");
+    let error = log
+        .mark_expired(op, ExpiryReason::Irreversible)
+        .unwrap_err();
+    assert_eq!(error.code, ErrorCode::LogNoop, "{error}");
+    assert_eq!(env.state(op.0), EntryState::Committed);
+    assert_eq!(
+        log.mark_undone(OpId(99)).unwrap_err().code,
+        ErrorCode::LogNoop
+    );
+}
+
+/// Covers the case: an irreversible entry with nothing to restore expires at
+/// once with the reason `irreversible`.
+#[test]
+fn an_irreversible_entry_with_nothing_to_restore_expires_at_once() {
+    let env = Env::new(&json!({}));
+    let log = env.log();
+    let op = external_only(&log, "restart", true);
+    log.mark_expired(op, ExpiryReason::Irreversible).unwrap();
+    let listed = log
+        .history(&HistoryQuery {
+            id: Some(op),
+            ..HistoryQuery::default()
+        })
+        .unwrap();
+    assert_eq!(listed[0].state, OpState::Expired);
+    assert_eq!(listed[0].expired_by.as_deref(), Some("irreversible"));
+    let expired = HistoryQuery {
+        state: Some(OpState::Expired),
+        limit: Some(1),
+        ..HistoryQuery::default()
+    };
+    assert_eq!(log.history(&expired).unwrap().len(), 1);
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

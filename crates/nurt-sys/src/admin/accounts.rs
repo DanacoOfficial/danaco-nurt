@@ -27,6 +27,11 @@
 //!
 //! The home directory of a removed account is not deleted by the system
 //! program: it is removed through the log, so that `undo` restores it.
+//!
+//! The state of a created account is read from the system after the programs
+//! ran, so the log records the values that the system chose and whether the
+//! creation made the home directory. The undo of the creation removes the
+//! home directory only when the creation made it.
 
 use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};
@@ -36,7 +41,7 @@ use nurt_contracts::stage::BoundArgs;
 use serde::{Deserialize, Serialize};
 
 use super::native::{NativeOp, Secret};
-use super::sys::{Call, Sys, attempt};
+use super::sys::{Call, PathKind, Sys, attempt};
 use super::{Plan, StateChange, args};
 
 /// State of an account as recorded in the log.
@@ -60,6 +65,10 @@ pub(crate) struct AccountState {
     /// The account is locked.
     #[serde(default)]
     pub locked: bool,
+    /// The creation of the account made its home directory, so the undo of
+    /// the creation removes the directory with the account.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub home_made: bool,
 }
 
 impl AccountState {
@@ -74,9 +83,19 @@ impl AccountState {
     }
 }
 
+/// The area of the target of the change of an account, with its separator.
+const TARGET_AREA: &str = "account:";
+
+/// The directory of the home directories of macOS.
+const HOMES_MACOS: &str = "/Users";
+
+/// The key of the directory of the home directories in the output of
+/// `useradd -D`.
+const USERADD_HOME_KEY: &str = "HOME=";
+
 /// Target of the change of an account.
 pub(crate) fn target(name: &str) -> String {
-    format!("account:{name}")
+    format!("{TARGET_AREA}{name}")
 }
 
 /// Plans the administration of an account.
@@ -237,6 +256,8 @@ fn create(sys: &dyn Sys, args: &BoundArgs, name: &str) -> Result<Plan> {
         Os::Macos => create_macos(&wanted),
         _ => create_linux(&wanted),
     };
+    let home_absent =
+        expected_home(sys, &wanted).filter(|path| sys.path_kind(path) == Some(PathKind::Missing));
     let after = AccountState {
         uid: uid.and_then(|uid| u32::try_from(uid).ok()),
         shell,
@@ -244,12 +265,89 @@ fn create(sys: &dyn Sys, args: &BoundArgs, name: &str) -> Result<Plan> {
         groups,
         comment: comment.unwrap_or_default(),
         locked: false,
+        home_made: false,
     };
     Ok(Plan {
         calls,
         changes: vec![StateChange::new(target(name), None, Some(after.to_text()))],
+        home_absent,
         ..Plan::default()
     })
+}
+
+/// The path at which the system program makes the home directory of the new
+/// account: the given one, otherwise the directory named after the account in
+/// the directory of the home directories (`/Users` on macOS, the default of
+/// `useradd` on Linux). `None` when the program is not asked for a home
+/// directory, when the default of `useradd` cannot be read, and on Windows,
+/// which makes the profile at the first logon of the account.
+fn expected_home(sys: &dyn Sys, w: &Wanted<'_>) -> Option<String> {
+    let homes = match sys.os() {
+        Os::Windows => return None,
+        Os::Macos => HOMES_MACOS.to_owned(),
+        _ if w.create_home && !w.system => match w.home {
+            Some(home) => return Some(home.to_owned()),
+            None => useradd_homes(sys)?,
+        },
+        _ => return None,
+    };
+    Some(
+        w.home
+            .map_or_else(|| format!("{homes}/{}", w.name), str::to_owned),
+    )
+}
+
+/// The directory in which `useradd` makes the home directory of a new account,
+/// the value `HOME=` of `useradd -D` (read from `/etc/default/useradd` by the
+/// program); `None` when the program fails or gives no absolute directory.
+fn useradd_homes(sys: &dyn Sys) -> Option<String> {
+    let defaults = sys.run(&Call::new("useradd", ["-D"])).ok()?;
+    if !defaults.ok() {
+        return None;
+    }
+    defaults
+        .stdout
+        .lines()
+        .find_map(|line| line.trim().strip_prefix(USERADD_HOME_KEY))
+        .map(|home| home.trim().trim_end_matches('/').to_owned())
+        .filter(|home| home.starts_with('/'))
+}
+
+/// The changes of `planned` as the system holds them after its programs ran.
+/// The state of a created account is read back, so that the log records the
+/// values that the system chose (identifier, shell, home directory, lock) and
+/// whether the creation made the home directory. A state that cannot be read
+/// stays as planned.
+pub(crate) fn observed(sys: &dyn Sys, planned: &Plan) -> Vec<StateChange> {
+    planned
+        .changes
+        .iter()
+        .map(|change| {
+            created(sys, change, planned.home_absent.as_deref()).unwrap_or_else(|| change.clone())
+        })
+        .collect()
+}
+
+/// The change of a created account with the state read from the system;
+/// `None` when `change` is not the creation of an account or the account
+/// cannot be read. The creation made the home directory when no entry stood
+/// at `home_absent` before and the home directory of the account is a
+/// directory at that path now.
+fn created(sys: &dyn Sys, change: &StateChange, home_absent: Option<&str>) -> Option<StateChange> {
+    let name = change.target.strip_prefix(TARGET_AREA)?;
+    if change.before.is_some() || change.after.is_none() {
+        return None;
+    }
+    let mut state = read(sys, name).ok()??;
+    let made = home_absent.is_some_and(|path| {
+        state.home.as_deref() == Some(path) && sys.path_kind(path) == Some(PathKind::Directory)
+    });
+    state.home_made = made;
+    Some(StateChange::new(
+        change.target.clone(),
+        None,
+        Some(state.to_text()),
+    ))
 }
 
 /// The fields of an account to change.
@@ -534,6 +632,7 @@ pub(crate) fn parse_passwd(line: &str) -> Option<AccountState> {
         shell: Some(shell.to_owned()),
         groups: Vec::new(),
         locked: false,
+        home_made: false,
     })
 }
 

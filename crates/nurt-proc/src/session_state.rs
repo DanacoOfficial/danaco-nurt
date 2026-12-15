@@ -54,6 +54,51 @@ pub struct SessionState {
     /// session; the parameters of a call have precedence.
     #[serde(default, skip_serializing_if = "SessionLimits::is_empty")]
     pub limits: SessionLimits,
+    /// Form of the results of the calls of the session that do not give it.
+    #[serde(default, skip_serializing_if = "SessionOutput::is_empty")]
+    pub output: SessionOutput,
+}
+
+/// Form of the results of a session: the call parameters `verbosity`, `diff`
+/// and `format` that apply to every call of the session that does not give
+/// them, so that a client does not repeat them in every call. The values are
+/// the names of the call parameters (`quiet`, `stat`, `compact`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionOutput {
+    /// `quiet`, `normal` or `detailed`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verbosity: Option<String>,
+    /// `none`, `stat` or `unified`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diff: Option<String>,
+    /// `text`, `json`, `markdown` or `compact`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+}
+
+impl SessionOutput {
+    /// Names of the settings and the values each accepts.
+    pub const SETTINGS: [(&'static str, &'static [&'static str]); 3] = [
+        ("verbosity", &["quiet", "normal", "detailed"]),
+        ("diff", &["none", "stat", "unified"]),
+        ("format", &["text", "json", "markdown", "compact"]),
+    ];
+
+    /// The output sets nothing.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The slot of the setting `name`; `None` for another name.
+    pub fn slot(&mut self, name: &str) -> Option<&mut Option<String>> {
+        match name {
+            "verbosity" => Some(&mut self.verbosity),
+            "diff" => Some(&mut self.diff),
+            "format" => Some(&mut self.format),
+            _ => None,
+        }
+    }
 }
 
 /// Limits that apply to every program of a session, in the way of `ulimit`,
@@ -102,7 +147,11 @@ impl SessionState {
     /// The state sets nothing.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.base.is_none() && self.env.is_empty() && self.venv.is_none() && self.limits.is_empty()
+        self.base.is_none()
+            && self.env.is_empty()
+            && self.venv.is_none()
+            && self.limits.is_empty()
+            && self.output.is_empty()
     }
 }
 
@@ -246,6 +295,7 @@ mod tests {
             ]),
             venv: Some("/work/.venv".to_owned()),
             limits: SessionLimits::default(),
+            output: SessionOutput::default(),
         }
     }
 

@@ -41,6 +41,18 @@ jobs state: running
 run ["npm", "run", "build"] cwd: "/srv/app" show: errors tail: 40
 ```
 
+## Długie wywołania agenta {#long-calls-of-an-agent}
+
+`nurt serve` (serwer bibliotek i narzędzia Nurt w Danaco Code CLI) i `nurt mcp` nie trzymają wywołania agenta dłużej niż 3,5 s; na podgląd i anulowane wywołanie czekają do końca. Wywołanie, które do tego czasu się nie skończyło, także `run` z potokiem albo przekierowaniem, blok `steps` czy `verify`, odpowiada od razu statusem `running` i identyfikatorem wywołania (`c1`), a dalej trwa w tle. Zwykły `run` po swoim `wait` (domyślnie 3 s) staje się zadaniem (`j3`) i jest śledzony tak samo. Wynik wywołania albo zadania przychodzi raz z następną odpowiedzią tej samej sesji, przed wynikiem tej odpowiedzi:
+
+```text
+finished in the background: c1 · 41.2s · run ["cargo", "test"] cwd: "/srv/app" show: errors
+  OK run · exit_code 0 · 41.2s
+OK read · matched 1 · shown 1
+```
+
+Agent może więc zająć się inną pracą i nie musi odpytywać `jobs`; raport JSON niesie ten sam wynik w `background`. Takie wyniki niesie tylko odpowiedź oddana klientowi, więc wynik wywołania, które samo przeszło w tło, nigdy nie zawiera innego. Wyniki są przechowywane w pamięci serwera: serwer, który się kończy, traci te jeszcze nieoddane.
+
 ## Kody zakończenia {#exit-codes}
 
 Program, który kończy się kodem niezerowym, nie jest błędem `run`: kod jest polem wyniku. `assert exit_code: 0` zamienia nieoczekiwany kod w `E_ASSERT`, a `E_TIMEOUT` zgłasza program zatrzymany przez swój limit.

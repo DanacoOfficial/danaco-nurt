@@ -586,6 +586,18 @@ pub enum Notable {
     /// example a run that took longer than the one before it; `detail` is the
     /// sentence and, after `; next: `, the program of the next step.
     SessionConclusion,
+    /// A preview of a change that the call applies only with the call option
+    /// `approve: true`: a critical command or a run with elevated rights;
+    /// `detail` is the reason.
+    ApprovalNeeded,
+    /// A lock that excludes concurrent changes of the host was not taken, as
+    /// the account may not create its file; `path` names the file and
+    /// `detail` the reason.
+    LockSkipped,
+    /// The log did not record the state that the operation gave an entry
+    /// (undone by inverse programs, expired as irreversible); `detail` names
+    /// the entry and the error.
+    LogStateNotRecorded,
 }
 
 impl Notable {
@@ -694,6 +706,9 @@ impl Notable {
         Self::NativeFallback,
         Self::DeprecatedShell,
         Self::SessionConclusion,
+        Self::ApprovalNeeded,
+        Self::LockSkipped,
+        Self::LogStateNotRecorded,
     ];
 
     /// Returns the stable code, as written in JSON.
@@ -808,6 +823,9 @@ impl Notable {
             Self::NativeFallback => "native_fallback",
             Self::DeprecatedShell => "deprecated_shell",
             Self::SessionConclusion => "session_conclusion",
+            Self::ApprovalNeeded => "approval_needed",
+            Self::LockSkipped => "lock_skipped",
+            Self::LogStateNotRecorded => "log_state_not_recorded",
         }
     }
 
@@ -860,6 +878,8 @@ impl Notable {
             | Self::HostKeyUnverified
             | Self::CredentialsInUrl
             | Self::LowSpace
+            | Self::LockSkipped
+            | Self::LogStateNotRecorded
             | Self::DeprecatedShell => Severity::Warning,
             Self::DeleteTree
             | Self::ManyPerFile
@@ -922,6 +942,7 @@ impl Notable {
             | Self::Signed
             | Self::PackWithoutDeltas
             | Self::SessionConclusion
+            | Self::ApprovalNeeded
             | Self::LimitReached => Severity::Info,
         }
     }

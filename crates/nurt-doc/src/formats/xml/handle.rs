@@ -869,19 +869,23 @@ impl DocHandle for XmlHandle {
 
     /// Nodes selected by `key`, in model form (`+@id`, `+content`) or in
     /// the key syntax of [`XmlTree::resolve`] (`@id`, `#text`, prefixes and
-    /// `{uri}name`).
+    /// `{uri}name`). The key of a found node is in the key syntax, in which a
+    /// key of an XML document is written: `a.@id`, not `a.+@id`.
     fn get(&self, key: &KeyPath) -> Result<Vec<Resolved>> {
-        let Some(xml_key) = xml_key(key) else {
+        let Some(translated) = xml_key(key) else {
             return self.model.resolve(key, &SEMANTICS);
         };
         Ok(self
             .xml
-            .resolve(&xml_key)?
+            .resolve(&translated)?
             .into_iter()
             .filter_map(|target| self.node_of(target))
-            .map(|node| Resolved {
-                node,
-                key: self.model.path_of(node, &SEMANTICS),
+            .map(|node| {
+                let key = self.model.path_of(node, &SEMANTICS);
+                Resolved {
+                    node,
+                    key: xml_key(&key).unwrap_or(key),
+                }
             })
             .collect())
     }

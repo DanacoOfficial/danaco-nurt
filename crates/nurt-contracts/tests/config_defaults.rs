@@ -76,7 +76,7 @@ fn log_limit_defaults() {
     assert_eq!(config.nurt_log.max_ops, StepLimit::Limited(30));
     assert_eq!(
         trash.max_age,
-        AgeLimit::Limited(DurationSetting::from_secs(30 * 60))
+        AgeLimit::Limited(DurationSetting::from_secs(24 * 3600))
     );
     assert_eq!(trash.max_size, SizeLimit::Unlimited);
     assert_eq!(trash.max_size_min, SizeSetting::from_gib(2));

@@ -164,10 +164,13 @@ ostatniego uruchomienia funkcji otaczającej.
 ## 6. Parametry skryptu {#6-script-parameters}
 
 ```ebnf
-params      = "params" , "{" , { NL } , param , { NL , { NL } , param } , { NL } , "}" ;
+params      = "params" , "{" , { NL } , param , { param_sep , param } , { NL } , "}" ;
+param_sep   = { NL } | "," , { NL } ;
 ```
 
-`params` jest pierwszą instrukcją pliku.
+`params` jest pierwszą instrukcją pliku. Parametry stoją po jednym w wierszu
+albo w jednym wierszu, rozdzielone spacjami lub przecinkami:
+`params { dir: path  days: int = 30 }`.
 
 ## 6a. Fakty sesji {#6a-facts-of-the-session}
 

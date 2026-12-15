@@ -527,7 +527,7 @@ implementation = "system_program"
 input = ["none"]
 output = ["effect"]
 summary = "Create a user account."
-reversibility_note = "Undo removes the account and keeps its home directory."
+reversibility_note = "Undo removes the account, and its home directory when the creation made it; a home directory that stood before the account is kept."
 external = { kind = "system_program", programs = ["useradd", "sysadminctl", "net"], note = "Accounts are created with useradd on Linux, sysadminctl on macOS and net user on Windows." }
 
 [[command.param]]

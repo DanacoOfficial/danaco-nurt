@@ -29,7 +29,9 @@ Raportuje jeden rekord `volume` na wolumin kosza: wolne miejsce widziane
 przez inne programy, miejsce, które kosz zajmuje i mógłby zwolnić, oraz
 progi chroniące miejsce użytkownika. Bez `volume` polecenie raportuje każdy
 wolumin znany usłudze miejsca; z `volume` raportuje wolumin, który zawiera
-ścieżkę.
+ścieżkę. System plików zamontowany w kilku miejscach, jak montowanie typu bind,
+jest jednym woluminem: ma jeden wiersz, z pierwszym punktem montowania, więc
+wiersze można sumować.
 
 Rozmiary są takie jak w `log.status` dla każdego konta woluminu
 (`scope: all_accounts`): `trash_bytes` to bajty logiczne wpisów, czyli `bytes`

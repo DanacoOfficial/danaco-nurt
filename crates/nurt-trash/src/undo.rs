@@ -318,7 +318,20 @@ where
             }
             (plan, expired)
         }
-        _ => (select(store, &view, request)?, Vec::new()),
+        _ => {
+            let mut plan = select(store, &view, request)?;
+            // A mode that decides the differences gives the preview the
+            // outcome of the undo itself: the error the undo would fail
+            // with, or the plan it settles on, with the later entries that
+            // `include_later` adds.
+            if matches!(
+                request.on_conflict,
+                OnConflict::IncludeLater | OnConflict::Force | OnConflict::Abort
+            ) {
+                settle(store, &view, &mut plan, request.on_conflict)?;
+            }
+            (plan, Vec::new())
+        }
     };
     let conflicts = check_plan(store, &view, &plan)?;
     let warnings = preview_warnings(store, &plan, &conflicts, request.on_conflict)?;

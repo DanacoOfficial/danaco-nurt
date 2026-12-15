@@ -875,6 +875,53 @@ fn external_writes_are_copied_before_and_observed_after() {
     assert!(!env.fixture.exists(&env.blob(0, 1, 1, BlobRole::Previous)));
 }
 
+/// Covers the case: a rollback puts back the external write that a program
+/// changed and neither rewrites nor reports the one it did not touch.
+#[test]
+fn a_rollback_restores_only_the_external_writes_that_changed() {
+    let env = Env::new();
+    let db = env.file("vol-a/db.sqlite", b"old db");
+    let untouched = env.file("vol-a/untouched", b"same");
+    let mut tx = begin(&env.ctx, request("run"));
+    tx.preserve(&[
+        spec(&db, TargetAction::ExternalWrite),
+        spec(&untouched, TargetAction::ExternalWrite),
+    ])
+    .unwrap();
+    env.fixture.write(&db, b"a new and longer db");
+    let report = tx.rollback(RollbackReason::TargetFailed).unwrap();
+    assert_eq!(report.restored.len(), 1);
+    assert!(report.failed.is_empty());
+    assert_eq!(env.read(&db), b"old db");
+    assert_eq!(env.read(&untouched), b"same");
+}
+
+/// Covers the case: a program that rewrites a file with the same size and
+/// puts its modification time back (`cp -p`, `touch -r`, `rsync -t`) does not
+/// hide the change from a rollback: the content decides.
+#[test]
+fn a_rollback_restores_an_external_write_that_kept_the_size_and_the_time() {
+    let env = Env::new();
+    let kept = env.file("vol-a/kept-time", b"same");
+    let modified = std::fs::metadata(kept.as_path())
+        .unwrap()
+        .modified()
+        .unwrap();
+    let mut tx = begin(&env.ctx, request("run"));
+    tx.preserve(&[spec(&kept, TargetAction::ExternalWrite)])
+        .unwrap();
+    env.fixture.write(&kept, b"diff");
+    std::fs::File::options()
+        .write(true)
+        .open(kept.as_path())
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+    let report = tx.rollback(RollbackReason::TargetFailed).unwrap();
+    assert_eq!(report.restored.len(), 1);
+    assert_eq!(env.read(&kept), b"same");
+}
+
 /// Covers the case: an undeclared created entry is not irreversible.
 #[test]
 fn an_undeclared_created_entry_is_not_irreversible() {

@@ -112,7 +112,7 @@ so that a user file cannot lower a floor set in the system file.
 | size | number with `b`, `kb`, `mb`, `gb`, `tb` (powers of 1000) or `kib`, `mib`, `gib`, `tib` (powers of 1024); a fraction is allowed; an integer means bytes | `"256mib"`, `"1.5tb"`, `4096` |
 | percentage | number with up to two decimal places followed by `%` | `"15%"`, `"12.5%"` |
 | step limit | integer `1` to `100000`, or `"unlimited"`; `0` is not accepted | `30`, `"unlimited"` |
-| age limit | duration from `10s` to `365d`, or `"unlimited"` | `"30m"` |
+| age limit | duration from `10s` to `365d`, or `"unlimited"` | `"24h"` |
 | size budget | size of at least `1mib`, percentage of the volume capacity (`1%` to `90%`), percentage of the free space including trash data (`1%free` to `100%free`), or `"unlimited"` | `"20gib"`, `"10%"`, `"50%free"` |
 | byte limit | size or `"unlimited"` | `"unlimited"` |
 | size or percentage | size, or percentage of the volume capacity | `"5gib"`, `"15%"` |
@@ -222,7 +222,7 @@ Without the approval the answer is the same as for a threshold: the status `plan
 |---|---|---|---|
 | `nurt-trash.enabled` | boolean | `true` | record changes in the trash |
 | `nurt-log.max_ops` | step limit | `30` | number of recent changing operations that can be undone |
-| `nurt-trash.max_age` | age limit | `30m` | how long previous content is kept |
+| `nurt-trash.max_age` | age limit | `24h` | how long previous content is kept |
 | `nurt-trash.max_size` | size budget | `unlimited` | size budget per volume; the space reserve always applies |
 | `nurt-trash.max_size_min` | size | `2gib` | lower clamp of percentage budgets |
 | `nurt-trash.max_size_max` | size | `50gib` | upper clamp of percentage budgets |

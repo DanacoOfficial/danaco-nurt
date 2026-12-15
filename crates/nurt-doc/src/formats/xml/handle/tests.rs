@@ -64,6 +64,19 @@ fn model_and_xml_keys_select_the_same_nodes() {
     assert_eq!(handle.tree()[chunk[0].node].name, None);
 }
 
+/// Covers the case: the key of a found attribute and of a found text is in the
+/// key syntax of XML, whichever form the key was asked in.
+#[test]
+fn found_keys_are_in_the_key_syntax_of_xml() {
+    let handle = open("<a id=\"7\"><b>x<!-- c -->y</b></a>");
+    for asked in ["a.+@id", "a.@id"] {
+        let found = handle.get(&key(asked)).unwrap();
+        assert_eq!(found[0].key, key("a.@id"), "{asked}");
+    }
+    let chunk = handle.get(&key("a.b.+content[1]")).unwrap();
+    assert_eq!(chunk[0].key, key("a.b.#text[1]"));
+}
+
 /// Covers the case: sets text attributes and creates elements.
 #[test]
 fn sets_text_attributes_and_creates_elements() {

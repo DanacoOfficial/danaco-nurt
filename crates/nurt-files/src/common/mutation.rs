@@ -27,6 +27,7 @@ use nurt_contracts::log::{
     TargetSpec, apply_ops,
 };
 use nurt_contracts::record::{Change, ChangeAction};
+use nurt_contracts::report::FLAG_DIRECTORY;
 use nurt_contracts::value::{self, Size};
 
 use super::path::path_field;
@@ -98,6 +99,19 @@ pub fn planned_change(target: &TargetSpec) -> Change {
     }
     change.size_before = target.size_hint.map(Size::from_bytes);
     change
+}
+
+/// States in the planned `change` of a directory that the plan creates that
+/// the target is a directory.
+///
+/// The directory is not on disk while a preview is shown and has no log entry
+/// yet, so nothing else tells its kind; without the flag the report counts it
+/// as a file.
+pub fn note_directory(change: &mut Change) {
+    let flags = change.flags.get_or_insert_with(Vec::new);
+    if !flags.iter().any(|flag| flag == FLAG_DIRECTORY) {
+        flags.push(FLAG_DIRECTORY.to_owned());
+    }
 }
 
 /// `change` record of an applied target: [`planned_change`] with the sizes

@@ -463,6 +463,10 @@ fn bare_undo_runs_the_kept_inverse_programs_of_the_entry_that_the_log_chooses() 
     assert!(kept.contains("\"undone\":true"), "{kept}");
 }
 
+/// An entry that inverse programs wrote (an undo) is skipped by a bare
+/// `undo`; with no other entry the answer is `E_LOG_NOOP` with the program
+/// that undoes it by its number. Expectation changed with item 90: before,
+/// the bare `undo` let the log undo such an entry.
 #[test]
 fn bare_undo_leaves_an_entry_that_inverse_programs_wrote_to_the_log() {
     let world = world();
@@ -471,9 +475,12 @@ fn bare_undo_leaves_an_entry_that_inverse_programs_wrote_to_the_log() {
         &world,
         &json!({"op": z, "kind": "start", "programs": ["rm y"], "undone": false, "restores": 1}),
     );
-    let undone = world.bare("undo");
-    assert_eq!(undone.report.status, ReportStatus::Ok, "{undone:?}");
-    assert!(world.file("z").exists(), "the log restored the entry");
+    let refused = world.bare("undo");
+    assert_eq!(refused.report.status, ReportStatus::Failed, "{refused:?}");
+    let error = refused.report.error.as_ref().unwrap();
+    assert_eq!(error.code(), nurt_contracts::error::ErrorCode::LogNoop);
+    assert_eq!(error.data().next_steps, [format!("undo {z}")]);
+    assert!(!world.file("z").exists(), "the log restored nothing");
     assert!(world.file("y").exists(), "the inverse program did not run");
     let numbered = world.undo(z);
     assert_eq!(numbered.report.status, ReportStatus::Ok, "{numbered:?}");

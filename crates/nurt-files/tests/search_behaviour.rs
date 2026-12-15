@@ -168,6 +168,28 @@ fn a_match_record_holds_the_whole_line_and_the_matched_text() {
 }
 
 #[test]
+fn a_record_of_a_line_carries_its_further_matches() {
+    let test = tree(&[("/t/a.txt", b"see v1/a and v2/b\none v3/c\n")]);
+    let lines = found(&test.ctx(), regex(r"v(\d)/"), "/t", vec![]);
+    assert_eq!(lines.len(), 2);
+    let others = lines[0]
+        .others
+        .as_ref()
+        .expect("the second match of the line");
+    assert_eq!(others.len(), 1);
+    assert_eq!((others[0].column, others[0].text.as_str()), (14, "v2/"));
+    assert_eq!(lines[1].others, None);
+    let only = found(
+        &test.ctx(),
+        regex(r"v(\d)/"),
+        "/t",
+        vec![("only_matching", Value::Bool(true))],
+    );
+    assert_eq!(only.len(), 3);
+    assert!(only.iter().all(|record| record.others.is_none()));
+}
+
+#[test]
 fn whole_word_respects_unicode_letters() {
     let test = tree(&[("/t/a.txt", "\u{17c}abc abc\n".as_bytes())]);
     let found = found(

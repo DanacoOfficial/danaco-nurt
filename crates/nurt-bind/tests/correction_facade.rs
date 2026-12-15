@@ -268,8 +268,10 @@ fn reports_an_unknown_field_without_correction() {
     let error = bind(&document, catalog(), &linux()).unwrap_err();
     assert_eq!(error.code(), ErrorCode::UnknownField);
     let names = expected_names(&error);
-    // `expected` lists every field of the records, as the message does.
-    assert!(names.len() > 8 && names.iter().any(|name| name == "path"));
+    // `expected` lists the closest fields; the message lists every field.
+    assert!(!names.is_empty() && names.len() <= 8, "{names:?}");
+    let message = &error.error().message;
+    assert!(message.contains("path"), "{message}");
 }
 
 #[test]
@@ -636,6 +638,17 @@ fn reads_a_long_flag_with_a_value_as_a_named_argument() {
     let outcome = corrected("list \"/srv/app\" --depth=2").unwrap();
     assert_eq!(rules(&outcome), ["L16"]);
     assert_eq!(outcome.canonical, "list \"/srv/app\" depth: 2");
+}
+
+#[test]
+fn a_synonym_with_arguments_adds_them_unless_the_stage_gives_them() {
+    let outcome = corrected("ls \"/srv/app\"").unwrap();
+    assert_eq!(outcome.canonical, "list \"/srv/app\" hidden: false");
+    assert_eq!(outcome.corrections[0].to, "list \"/srv/app\" hidden: false");
+    let given = corrected("ls \"/srv/app\" hidden: true").unwrap();
+    assert_eq!(given.canonical, "list \"/srv/app\" hidden: true");
+    let plain = corrected("list \"/srv/app\"").unwrap();
+    assert!(plain.corrections.is_empty());
 }
 
 #[test]

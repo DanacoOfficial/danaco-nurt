@@ -719,6 +719,9 @@ typed_records! {
     GitTrashEntry(GitTrashEntry) = "git_trash_entry",
     CheckRun(CheckRun) = "check_run",
     CheckStep(CheckStep) = "check_step",
+    ServeRequest(ServeRequest) = "serve_request",
+    ServeMessage(ServeMessage) = "serve_message",
+    ServeListen(ServeListen) = "serve_listen",
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -74,7 +74,7 @@ według dnia autora, od najczęstszych.
 | `repo` | `path` | wymagany | Repozytorium lub ścieżka wewnątrz niego. |
 | `count` | `int` | `20` | Maksymalna liczba rewizji. |
 | `skip` | `int` | `0` | Liczba rewizji do pominięcia. |
-| `path` | `list<path>` | brak | Tylko rewizje, które zmieniają te pliki lub katalogi. |
+| `path` | `list<path>` | brak | Tylko rewizje, które zmieniają te pliki lub katalogi; ścieżka względna jest liczona od korzenia repozytorium. |
 | `revision` | `text` | `"HEAD"` | Wersja lub zakres do wyświetlenia. |
 | `author` | `text` | brak | Tylko rewizje, których autor pasuje do tego tekstu. |
 | `since` | `instant` | brak | Tylko rewizje z tej chwili lub późniejsze. |

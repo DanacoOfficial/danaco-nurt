@@ -96,6 +96,27 @@ variable `NURT_NPM_TRASH=off` turns the trash off; on memory-backed volumes
 such as `tmpfs` the previous content is kept in the trash of the volume of the
 state directory of the account, so `nurt undo` works there too.
 
+npm started by a program `run` of Nurt whose watched directories hold the
+project (`watch`, by default the working directory of the program) makes no
+entry of its own: `run` passes its watched directories in the variable
+`NURT_RUN_WATCH`, and the changes are recorded once, in the entry of the run
+and in its session. `run` passes the variable only when it kept the previous
+content of every watched file; with `track_changes: none`, `run.preimage: off`,
+a skipped automatic detection or a reached limit of the previous content, npm
+makes its own entry. A project outside the watched directories is recorded by
+npm as described above. With the watched directories `run` passes
+`NURT_RUN_MARKER`, the path of a marker file that the run holds locked until
+it ends; npm leaves its changes to the run only while the run holds that
+lock, so npm started later by a process that outlived the run, or after a
+crash of the run, records its own entry. npm that ended after the run writes
+a warning on the standard error: its changes after the last scan of the run
+are in no entry.
+
+The previous content of `node_modules` is not kept. A `run` that deleted or
+changed paths there, for example `npm uninstall`, marks its entry irreversible
+with the number of paths: `undo` restores `package.json` and
+`package-lock.json`, and `npm install` installs the packages again.
+
 ## Executables and scripts
 
 The executables of a package (`bin`, or the files of `directories.bin`) are

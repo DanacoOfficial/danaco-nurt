@@ -32,7 +32,7 @@ use nurt_help::help::{HelpQuery, TopicKind, render};
 use nurt_help::variant::CatalogNames;
 use nurt_syntax::fmt::convert;
 use nurt_syntax::parse::{ParseOptions, parse};
-use nurt_syntax::print::{PrintError, name_positional, print_keys_as_text};
+use nurt_syntax::print::{PrintError, name_positional, print_keys_as_text, print_on_one_line};
 use serde_json::json;
 
 use crate::frontend::{Compiled, Corrected, Frontend, bound_hash};
@@ -197,6 +197,20 @@ impl Frontend for LanguageFrontend {
         let catalog = self.help_catalog()?;
         let named = name_positional(ast, &CatalogNames(&catalog)).map_err(print_error)?;
         print_keys_as_text(&named, variant).map_err(print_error)
+    }
+
+    /// Prints the syntax tree in the variant with every text literal on one line.
+    fn print_on_one_line(
+        &self,
+        ast: &AstDocument,
+        variant: SyntaxVariant,
+    ) -> Result<String, Error> {
+        if variant != SyntaxVariant::C {
+            return print_on_one_line(ast, variant).map_err(print_error);
+        }
+        let catalog = self.help_catalog()?;
+        let named = name_positional(ast, &CatalogNames(&catalog)).map_err(print_error)?;
+        print_on_one_line(&named, variant).map_err(print_error)
     }
 
     /// Formats the text in the target variant.

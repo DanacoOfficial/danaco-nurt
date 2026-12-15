@@ -484,6 +484,26 @@ fn conflict_writes_nothing() {
     }
 }
 
+/// Checks that the preview of an undo with a mode that decides the
+/// differences fails as the undo does, and otherwise reports them.
+#[test]
+fn preview_of_include_later_fails_as_the_undo_for_a_change_outside_the_log() {
+    let log = TestLog::new();
+    log.op(None).create("/home/user/a", b"x").commit();
+    log.put("/home/user/a", b"y");
+    let selector = UndoSelector::Op(OpId(1));
+    let previewed = super::preview_with(
+        &log,
+        &request(selector.clone(), OnConflict::IncludeLater, None),
+    )
+    .unwrap_err();
+    let applied = undo_op(&log, 1, OnConflict::IncludeLater).unwrap_err();
+    assert_eq!(previewed.code, ErrorCode::LogConflict);
+    assert_eq!(previewed.message, applied.message);
+    let reported = super::preview_with(&log, &request(selector, OnConflict::Report, None)).unwrap();
+    assert_eq!(reported.conflicts.len(), 1);
+}
+
 /// Checks that on conflict report lists conflicts and ready programs.
 #[test]
 fn on_conflict_report_lists_conflicts_and_ready_programs() {
@@ -492,11 +512,15 @@ fn on_conflict_report_lists_conflicts_and_ready_programs() {
     log.put("/home/user/a", b"y");
     let error = undo_op(&log, 1, OnConflict::Report).unwrap_err();
     assert!(error.fix.contains(&"undo 1 on_conflict: force".to_owned()));
+    // The file was changed outside the log: `include_later` has no later
+    // entry to undo and would fail with the same conflict.
     assert!(
-        error
+        !error
             .fix
             .contains(&"undo 1 on_conflict: include_later".to_owned())
     );
+    let again = undo_op(&log, 1, OnConflict::IncludeLater).unwrap_err();
+    assert_eq!(again.code, ErrorCode::LogConflict);
     let file = undo(
         &log,
         &request(
@@ -1726,12 +1750,14 @@ fn paths_conflict_offers_ready_programs_with_quoted_paths() {
     )
     .unwrap_err();
     assert_eq!(error.code, ErrorCode::LogConflict);
+    // A file changed outside the log is not an operation of the log, so
+    // `include_later` would fail with the same conflict and is not offered.
     assert_eq!(
         error.fix,
-        ["include_later", "force"].map(|mode| format!(
-            "undo 1 paths: [\"{}\"] on_conflict: {mode}",
+        [format!(
+            "undo 1 paths: [\"{}\"] on_conflict: force",
             nurt_testkit::paths::abs("/home/user/a")
-        ))
+        )]
     );
 }
 

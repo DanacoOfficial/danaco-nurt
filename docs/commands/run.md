@@ -83,7 +83,28 @@ interpreter `cmd` of Nurt when `%SystemRoot%\System32\cmd.exe` does not exist or
 `NURT_PREFER_INTERNAL=1` is set. The result names the Nurt executable as the
 program. A process that is not the Nurt executable, for example a library of
 the C interface loaded by another program, has no interpreter to start and
-ends with `E_PROGRAM_NOT_FOUND` as before.
+ends with `E_PROGRAM_NOT_FOUND` as before. When changes are detected and the
+previous content of every watched file was kept (the automatic detection was
+not skipped, `run.preimage` is not `off` and no limit of the previous content
+was reached), the program receives the variable `NURT_RUN_WATCH` with the
+watched directories, joined as `PATH` is, and the variable `NURT_RUN_MARKER`
+with the path of a marker file in the state directory that the run holds
+locked until it ends; npm of Nurt started under the run leaves the changes of
+a project inside these directories to the entry of the run while the run
+holds that lock. A process that the program leaves running after the run
+ends keeps the variables, but the marker file is gone or no longer locked
+(after a crash of the run): npm of Nurt that it starts later records the
+changes in an entry of its own, and a marker that no run holds is removed.
+npm that started while the run recorded and ended after the run writes a
+warning on the standard error, as its changes after the last scan of the run
+are in no entry.
+
+The previous content of the paths of `run.preimage_exclude` (`node_modules` by
+default) is not kept, and their changes are not log items. A deletion or a
+change in a `node_modules` directory marks the entry irreversible, one reason
+per directory with the number of paths: `undo` of `npm uninstall` restores
+`package.json` and `package-lock.json`, and `npm install` installs the
+packages again.
 
 The environment is built in layers, each overriding the earlier ones: the
 environment of the console (`inherit_env: all`), the table `run.env_defaults`,
@@ -851,6 +872,9 @@ added. A program that removes or overwrites such a path (`rm`, `rmdir`, `unlink`
 `mv`, `shred`, `truncate`, `dd`, `sed`, `tee`) is announced in the plan as
 `irreversible: previous_content_not_kept` and starts without an approval, as
 described above.
+A device, a pipe, a socket and a path below `/proc` or `/sys` is not a place of
+the scope at all: `curl -o /dev/null` names no file whose content could be kept,
+so `/dev/null` is neither watched nor reported as left out.
 A path that the program computes itself, for example inside a script file, cannot
 be known beforehand: only the `detection_scope` note tells that changes there are
 not recorded. Recording every change in the file system would need a trace of every

@@ -619,8 +619,49 @@ impl Session<'_> {
         }
     }
 
-    /// Waits for the diagnostics published for the file.
-    fn published(&self, path: &Path, timeout: Duration) -> SemanticResult<Option<Vec<Diagnostic>>> {
+    /// Diagnostics of the file. A server that offers pull diagnostics, in its
+    /// capabilities or by a registration, is asked with
+    /// `textDocument/diagnostic`; otherwise the publication of the file is
+    /// waited for up to `timeout`. A registration that arrives during that
+    /// wait ends it and the server is asked at once: pyright registers pull
+    /// diagnostics only after the document is opened and then publishes
+    /// nothing. `None` when the server published nothing in time.
+    fn file_diagnostics(
+        &self,
+        path: &Path,
+        timeout: Duration,
+    ) -> SemanticResult<Option<Vec<Diagnostic>>> {
+        let pulls = || {
+            self.server
+                .supports("diagnosticProvider", "textDocument/diagnostic")
+        };
+        if !pulls() {
+            if let Some(items) = self.published(path, timeout, &pulls)? {
+                return Ok(Some(items));
+            }
+            if !pulls() {
+                return Ok(None);
+            }
+        }
+        let params = json!({"textDocument": {"uri": self.uri(path)?}});
+        let report = self.ask("textDocument/diagnostic", &params)?;
+        Ok(Some(
+            report
+                .get("items")
+                .and_then(Value::as_array)
+                .map(|items| crate::diagnostics::parse_items(items))
+                .unwrap_or_default(),
+        ))
+    }
+
+    /// Waits for the diagnostics published for the file; `give_up` ends the
+    /// wait early with `None`.
+    fn published(
+        &self,
+        path: &Path,
+        timeout: Duration,
+        give_up: &dyn Fn() -> bool,
+    ) -> SemanticResult<Option<Vec<Diagnostic>>> {
         let uri = self.uri(path)?;
         let version = self.server.document_version(path).unwrap_or(0);
         let wait = QuietWait {
@@ -629,10 +670,13 @@ impl Session<'_> {
             cancel: self.cancel(),
         };
         let progress = self.server.progress();
-        Ok(self
-            .server
-            .published_diagnostics()
-            .wait(&uri, version, &wait, || progress.busy()))
+        Ok(self.server.published_diagnostics().wait_unless(
+            &uri,
+            version,
+            &wait,
+            || progress.busy(),
+            give_up,
+        ))
     }
 
     /// Converts the item of the call hierarchy to an edge.
@@ -860,7 +904,7 @@ impl SemanticProvider for LspProvider {
         let first = range.start.line.saturating_sub(1);
         let last = range.end.line.saturating_sub(1).max(first);
         let known: Vec<Value> = session
-            .published(&range.path, wait)?
+            .file_diagnostics(&range.path, wait)?
             .unwrap_or_default()
             .iter()
             .filter(|item| item.range.start.line <= last && item.range.end.line >= first)
@@ -891,22 +935,9 @@ impl SemanticProvider for LspProvider {
     ) -> SemanticResult<Vec<SemanticDiagnostic>> {
         let session = self.session(ctx, scope, path)?;
         session.open(path, text)?;
-        let items = if session
-            .server
-            .supports("diagnosticProvider", "textDocument/diagnostic")
-        {
-            let params = json!({"textDocument": {"uri": session.uri(path)?}});
-            let report = session.ask("textDocument/diagnostic", &params)?;
-            report
-                .get("items")
-                .and_then(Value::as_array)
-                .map(|items| crate::diagnostics::parse_items(items))
-                .unwrap_or_default()
-        } else {
-            session
-                .published(path, session.remaining())?
-                .ok_or_else(|| session.loading_error_for_diagnostics())?
-        };
+        let items = session
+            .file_diagnostics(path, session.remaining())?
+            .ok_or_else(|| session.loading_error_for_diagnostics())?;
         Ok(items
             .iter()
             .map(|item| session.diagnostic(path, item))

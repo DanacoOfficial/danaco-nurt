@@ -1134,9 +1134,62 @@ impl<'a> Session<'a> {
             rule: rule.to_owned(),
             class,
             span,
+            shown: None,
             to,
             kind,
         });
+    }
+
+    /// Records the correction of a pipe (`B24`) for the command at `span`
+    /// that became the stage `stage`. The correction shows the pipe sign
+    /// before the command and its Nurt form `|>`: the command itself is the
+    /// correction of its own rule. When the sign is not on the line of the
+    /// command, the correction shows the command and the stage.
+    pub(crate) fn record_pipe(&self, span: Span, stage: String) {
+        const RULE: &str = "B24";
+        let sign = self.pipe_sign(span);
+        let mut log = self.log.borrow_mut();
+        if log
+            .corrections
+            .iter()
+            .any(|known| known.rule == RULE && known.span == span)
+        {
+            return;
+        }
+        log.corrections.push(Pending {
+            rule: RULE.to_owned(),
+            class: CorrectionClass::Certain,
+            span,
+            shown: sign,
+            to: if sign.is_some() {
+                "|>".to_owned()
+            } else {
+                stage
+            },
+            kind: "pipe",
+        });
+    }
+
+    /// Span of the pipe sign written before the command at `span`, on its
+    /// line and with only spaces between them.
+    fn pipe_sign(&self, span: Span) -> Option<Span> {
+        let chars = self.lines.get(span.line.checked_sub(1)? as usize)?;
+        let before = chars.get(..span.column.checked_sub(1)? as usize)?;
+        let at = before.iter().rposition(|sign| *sign == '|')?;
+        if !before
+            .get(at + 1..)?
+            .iter()
+            .all(|space| space.is_whitespace())
+        {
+            return None;
+        }
+        let column = u32::try_from(at + 1).ok()?;
+        Some(Span {
+            line: span.line,
+            column,
+            end_line: span.line,
+            end_column: column + 1,
+        })
     }
 
     /// Records an assumption of the rule for the key.
@@ -1444,7 +1497,7 @@ impl<'a> Session<'a> {
         pending: &Pending,
         alternatives: &[String],
     ) -> Option<Correction> {
-        let span = pending.span;
+        let span = pending.shown.unwrap_or(pending.span);
         let length =
             (span.line == span.end_line).then(|| span.end_column.saturating_sub(span.column));
         let written = report::Correction {

@@ -521,6 +521,7 @@ fn build(
     .log_dir(command_log_dir)
     .user_config(user_limits)
     .review_interval(REVIEW_INTERVAL)
+    .review_in_background(true)
     .space_reporter(admission_handle.clone());
     let log = Arc::new(with_providers(builder, registry).build()?);
     catalog.bind(&log);

@@ -117,7 +117,7 @@ systemowym.
 | rozmiar | liczba z `b`, `kb`, `mb`, `gb`, `tb` (potęgi 1000) lub `kib`, `mib`, `gib`, `tib` (potęgi 1024); dozwolony jest ułamek; liczba całkowita oznacza bajty | `"256mib"`, `"1.5tb"`, `4096` |
 | procent | liczba z co najwyżej dwoma miejscami po przecinku, po której następuje `%` | `"15%"`, `"12.5%"` |
 | limit kroków | liczba całkowita od `1` do `100000` albo `"unlimited"`; `0` nie jest akceptowane | `30`, `"unlimited"` |
-| limit wieku | czas trwania od `10s` do `365d` albo `"unlimited"` | `"30m"` |
+| limit wieku | czas trwania od `10s` do `365d` albo `"unlimited"` | `"24h"` |
 | budżet rozmiaru | rozmiar co najmniej `1mib`, procent pojemności woluminu (`1%` do `90%`), procent wolnego miejsca łącznie z danymi kosza (`1%free` do `100%free`) albo `"unlimited"` | `"20gib"`, `"10%"`, `"50%free"` |
 | limit bajtów | rozmiar albo `"unlimited"` | `"unlimited"` |
 | rozmiar lub procent | rozmiar albo procent pojemności woluminu | `"5gib"`, `"15%"` |
@@ -227,7 +227,7 @@ Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, pla
 |---|---|---|---|
 | `nurt-trash.enabled` | wartość logiczna | `true` | zapisywanie zmian w koszu |
 | `nurt-log.max_ops` | limit kroków | `30` | liczba ostatnich operacji zmieniających, które można cofnąć |
-| `nurt-trash.max_age` | limit wieku | `30m` | jak długo poprzednia zawartość jest przechowywana |
+| `nurt-trash.max_age` | limit wieku | `24h` | jak długo poprzednia zawartość jest przechowywana |
 | `nurt-trash.max_size` | budżet rozmiaru | `unlimited` | budżet rozmiaru na wolumin; rezerwa miejsca zawsze obowiązuje |
 | `nurt-trash.max_size_min` | rozmiar | `2gib` | dolne ograniczenie budżetów procentowych |
 | `nurt-trash.max_size_max` | rozmiar | `50gib` | górne ograniczenie budżetów procentowych |

@@ -123,7 +123,10 @@ impl EffectStage for GitResolveCommand {
                 ChangeAction::Modify
             };
             let mut change = Change::new(file.to_string_lossy().into_owned(), kind);
-            change.added = Some(planned.hunks_resolved());
+            // A resolved hunk is a block of the file replaced by the chosen
+            // side, so it counts as a replacement; the counts of lines belong
+            // to the difference of the content.
+            change.replacements = Some(planned.hunks_resolved()).filter(|hunks| *hunks > 0);
             effect.changes.push(change);
             index_changes |= planned.resolves_file();
             plans.push(planned);

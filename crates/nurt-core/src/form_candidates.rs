@@ -85,10 +85,21 @@ impl Engine {
         let mut values = accepted(error);
         if !insert {
             let found = &text[range.clone()];
+            // A name of which the written word is a whole part (`id` of
+            // `checkpoint_id`) is the likeliest meaning, though far by
+            // spelling, so it goes before the names that are only near.
             values.sort_by_cached_key(|value| {
                 let destructive = DESTRUCTIVE.contains(&value.as_str());
-                (destructive, crate::refusal::edit_distance(found, value))
+                (
+                    destructive,
+                    !is_whole_part(found, value),
+                    crate::refusal::edit_distance(found, value),
+                )
             });
+            if error.code() == ErrorCode::UnknownField {
+                let stage = stage_around(text, &range);
+                values.retain(|value| !selects_already(stage, value));
+            }
         }
         let programs: Vec<(String, String)> = values
             .into_iter()
@@ -102,6 +113,7 @@ impl Engine {
                     .compile(program, variant, &config)
                     .is_ok()
             })
+            .map(|(value, program)| (value, self.on_one_line(program, variant, &config)))
             .take(MAX_PROGRAMS)
             .collect();
         let found = text[range].to_owned();
@@ -119,6 +131,64 @@ impl Engine {
             });
         }
     }
+}
+
+impl Engine {
+    /// The program printed on one line when its text spans several lines
+    /// only because a text literal holds a line break: a report shows a ready
+    /// program on one line with the line break written `\n`, which in a raw
+    /// literal `r#"…"#` would read back as the two characters `\` and `n`.
+    /// The printed form quotes such a literal with escapes. The program stays
+    /// as written when it does not parse or its printed form has several
+    /// lines too.
+    pub(crate) fn on_one_line(
+        &self,
+        program: String,
+        variant: Option<SyntaxVariant>,
+        config: &nurt_contracts::config::Config,
+    ) -> String {
+        if !program.trim_end().contains('\n') {
+            return program;
+        }
+        let frontend = &self.inner.frontend;
+        let Ok(tree) = frontend.parse(&program, variant, config) else {
+            return program;
+        };
+        match frontend.print_on_one_line(&tree, variant.unwrap_or(config.syntax.variant)) {
+            Ok(printed) if !printed.trim_end().contains('\n') => printed.trim_end().to_owned(),
+            _ => program,
+        }
+    }
+}
+
+/// Whether `written` is a whole part of the name `name`, whose parts are
+/// joined with `_`: `id` of `checkpoint_id`, not `id` of `hidden`.
+fn is_whole_part(written: &str, name: &str) -> bool {
+    name != written && name.split('_').any(|part| part == written)
+}
+
+/// The text of the stage that holds `range`: from the pipe sign before it, or
+/// the start of its line, to the pipe sign after it, or the end of its line.
+fn stage_around<'t>(text: &'t str, range: &Range<usize>) -> &'t str {
+    let before = text.get(..range.start).unwrap_or_default();
+    let piped = before.rfind("|>").map_or(0, |at| at + 2);
+    let line = before.rfind('\n').map_or(0, |at| at + 1);
+    let start = piped.max(line);
+    let after = text.get(range.end..).unwrap_or_default();
+    let piped = after.find("|>").unwrap_or(after.len());
+    let line = after.find('\n').unwrap_or(after.len());
+    let end = range.end + piped.min(line);
+    text.get(start..end).unwrap_or_default()
+}
+
+/// Whether the stage `stage` is a `select` that already names the field
+/// `field`: writing the field once more in place of an unknown one would
+/// give a program that lists it twice.
+fn selects_already(stage: &str, field: &str) -> bool {
+    let mut words = stage
+        .split(|sign: char| !(sign.is_alphanumeric() || sign == '_' || sign == '.'))
+        .filter(|word| !word.is_empty());
+    words.next() == Some("select") && words.any(|word| word == field)
 }
 
 /// Byte range of `found` at the line and the column of the error in `text`;
@@ -163,6 +233,48 @@ fn accepted(error: &Error) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Covers the case: a written word is a whole part of a name joined with underscores.
+    #[test]
+    fn a_written_word_is_a_whole_part_of_a_name() {
+        assert!(is_whole_part("id", "checkpoint_id"));
+        assert!(is_whole_part("type", "start_type"));
+        assert!(!is_whole_part("id", "hidden"));
+        assert!(!is_whole_part("id", "id"));
+    }
+
+    /// Covers the case: the stage around a place ends at the pipe signs and the line ends.
+    #[test]
+    fn the_stage_around_a_place_ends_at_the_pipe_signs() {
+        let text = "services |> select name state enabled |> first 3";
+        let at = text.find("enabled").unwrap();
+        let stage = stage_around(text, &(at..at + "enabled".len()));
+        assert_eq!(stage.trim(), "select name state enabled");
+        let lines = "services\nfind \"/a\" sort: nmae\ncount";
+        let at = lines.find("nmae").unwrap();
+        assert_eq!(stage_around(lines, &(at..at + 4)), "find \"/a\" sort: nmae");
+    }
+
+    /// Covers the case: a field that a select already names is not offered a second time.
+    #[test]
+    fn a_field_that_a_select_names_is_not_offered_again() {
+        let stage = " select name state enabled ";
+        assert!(selects_already(stage, "name"));
+        assert!(selects_already(stage, "state"));
+        assert!(!selects_already(stage, "start_type"));
+        // A part of a longer word is not the field.
+        assert!(!selects_already(" select file_name size ", "name"));
+        // Another stage may name a field twice: a condition compares it.
+        assert!(!selects_already(
+            " filter name == \"a\" and nmae != \"b\" ",
+            "name"
+        ));
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

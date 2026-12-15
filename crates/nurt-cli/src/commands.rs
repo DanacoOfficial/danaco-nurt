@@ -13,6 +13,7 @@
 
 use nurt_contracts::ast::AstDocument;
 use nurt_contracts::envelope::{OutputFormat, Request, RequestOptions};
+use nurt_contracts::error::{CALL_OPTION_DETAIL, ErrorCode};
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_contracts::stage::CancelToken;
 use serde_json::Value as Json;
@@ -227,7 +228,42 @@ fn run_with(
     let response = context.engine.run_cancellable(request, cancel);
     let text = output::render(&response, format.unwrap_or_default(), context.out_style);
     writeln!(io.out, "{text}")?;
+    let misplaced = response.report.error.as_ref().and_then(|error| {
+        let named = error.details.get(CALL_OPTION_DETAIL).and_then(Json::as_str);
+        option_in_the_program(error.code, error.found.as_deref(), named)
+    });
+    if let Some(option) = misplaced {
+        writeln!(
+            io.err,
+            "nurt: `{option}` is an option of the command line and stands before the program; every word after the first word of the program is read as the program"
+        )?;
+    }
     Ok(exit::for_report(&response.report))
+}
+
+/// Option of the command line that an error found inside the program: a flag
+/// that the language refused (`found` of `E_LEXICAL`, as `--preview`), or a
+/// parameter that is an option of the call (`named`, as `format`, which the
+/// command line writes `--format`).
+///
+/// The command line reads options only before the program, so
+/// `nurt 'evaluate 1' --format=json` gives the option to the program, where it
+/// is refused; the answer lets the caller say where the option belongs. An
+/// option that the command line does not have gives `None`.
+fn option_in_the_program(
+    code: ErrorCode,
+    found: Option<&str>,
+    named: Option<&str>,
+) -> Option<&'static str> {
+    let flag = found.filter(|_| code == ErrorCode::Lexical).map(|flag| {
+        flag.split_once('=')
+            .map_or(flag, |(name, _)| name)
+            .to_owned()
+    });
+    let option = named
+        .map(|name| format!("--{}", name.replace('_', "-")))
+        .or(flag)?;
+    EXEC_FLAGS.iter().copied().find(|known| *known == option)
 }
 
 /// Replaces this process by the program of `exec`. Where the system replaces
@@ -734,6 +770,40 @@ mod tests {
         assert_eq!(request.variant, Some(SyntaxVariant::B));
         assert_eq!(request.options.limit, Some(3));
         assert_eq!(request.cursor, None);
+    }
+
+    /// Covers the case: an option of the command line that the program
+    /// received is named, and a flag or a parameter that the command line
+    /// does not have is not.
+    #[test]
+    fn an_option_written_after_the_program_is_named() {
+        let lexical = ErrorCode::Lexical;
+        let unknown = ErrorCode::UnknownParam;
+        assert_eq!(
+            option_in_the_program(lexical, Some("--preview"), None),
+            Some("--preview")
+        );
+        assert_eq!(
+            option_in_the_program(lexical, Some("--format=json"), None),
+            Some("--format")
+        );
+        assert_eq!(
+            option_in_the_program(unknown, Some("format"), Some("format")),
+            Some("--format")
+        );
+        assert_eq!(
+            option_in_the_program(unknown, Some("as_user"), Some("as_user")),
+            Some("--as-user")
+        );
+        assert_eq!(option_in_the_program(lexical, Some("--force"), None), None);
+        assert_eq!(
+            option_in_the_program(unknown, Some("save_to"), Some("save_to")),
+            None
+        );
+        assert_eq!(
+            option_in_the_program(unknown, Some("--preview"), None),
+            None
+        );
     }
 
     /// Covers the case: program words are joined with single spaces.

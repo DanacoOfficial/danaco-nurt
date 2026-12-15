@@ -92,7 +92,7 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_ARITY` | 1 | `NURT_E_ARG` | Nieprawidłowa liczba argumentów. |
 | `E_INVALID_VALUE` | 1 | `NURT_E_ARG` | Wartość ma właściwy typ, ale nie jest prawidłowa dla miejsca, na przykład wyrażenie cron, strefa czasowa lub zbyt krótki interwał. |
 | `E_CONFIG` | 0, 1 | `NURT_E_ARG` | Konfiguracja jest nieprawidłowa: nieznany klucz, wartość nieprawidłowego typu lub poza zakresem albo plik, który się nie parsuje; `location` wskazuje miejsce w pliku. |
-| `E_PATH_RELATIVE` | 1 | `NURT_E_ARG` | Podano ścieżkę względną bez parametru wywołania `base`. |
+| `E_PATH_RELATIVE` | 1 | `NURT_E_ARG` | Podano ścieżkę względną bez parametru wywołania `base`. Wyjątkiem są `paths` poleceń `git.stage`, `git.restore`, `git.commit` i `git.review`: ścieżka względna leży tam wewnątrz repozytorium polecenia, jak w `git add`, także przy `base`. |
 | `E_PATH_FOREIGN` | 1 | `NURT_E_ARG` | Ścieżka jest zapisana w postaci obcej dla systemu, na przykład litera dysku w systemie Linux lub nazwa, której system Windows nie dopuszcza. |
 | `E_ONE_EFFECT` | 1 | `NURT_E_ARG` | Więcej niż jeden etap zmieniający lub uruchamiający albo etap po skutku, który nie jest tam dozwolony; `next_steps` dzieli program. |
 | `E_OS_ONLY` | 1 | `NURT_E_ARG` | Polecenie istnieje tylko w innym systemie operacyjnym. |
@@ -108,7 +108,7 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_EXTERNAL_FAILED` | 2, 5 | `NURT_OK` | Program zewnętrzny używany przez polecenie, taki jak serwer języka, zawiódł lub złamał swój protokół. |
 | `E_PROGRAM_NOT_FOUND` | 1, 5 | `NURT_OK` | Program do uruchomienia nie został znaleziony w ścieżce wyszukiwania; `candidates` wymienia podobne nazwy. `fix` proponuje program ze ścieżki wyszukiwania tylko w odległości do 1 edycji dla nazwy do 5 znaków i do 2 edycji dla dłuższej, a dla nazwy działającego pliku wykonywalnego (`nurt`) jego pełną ścieżkę. |
 | `E_SPAWN` | 5 | `NURT_OK` | Nie udało się uruchomić programu: brak uprawnienia do wykonania, nieznany format, brakujący interpreter lub katalog roboczy. |
-| `E_ASSERT` | 3, 4, 5a | `NURT_OK` | Asercja nie jest spełniona. Przed skutkiem nic się nie zmieniło; po skutku skutek pozostaje, a raport jest kompletny. |
+| `E_ASSERT` | 3, 4, 5a | `NURT_OK` | Asercja nie jest spełniona. Przed skutkiem nic się nie zmieniło; po skutku skutek pozostaje, a raport jest kompletny, chyba że asercja stoi w sprawdzeniu `verify`, które wycofuje skutek (`E_ROLLED_BACK`). |
 | `E_BINARY` | 2, 5 | `NURT_OK` | Zawartość binarna tam, gdzie wymagany jest tekst. |
 | `E_DOC_PARSE` | 2, 5 | `NURT_E_ARG` | Plik nie jest prawidłowym dokumentem swojego formatu; `location` pokazuje miejsce. |
 | `E_FORMAT` | 2, 4, 5 | `NURT_OK` | Format jest uszkodzony lub nieobsługiwany, na przykład archiwum lub notatnik. |
@@ -140,7 +140,7 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_APPROVAL_REQUIRED` | 4 | `NURT_OK` | Skutek zatrzymuje reguła stref ryzyka (`scope.zones`: polecenie krytyczne, podwyższone uprawnienia), a wywołanie go nie zatwierdza: status to `planned`, plan jest wypisany, a ten skutek niczego nie zmienił. Progi `scope.approve_targets` i `scope.approve_bytes` nie dają tego błędu. `fix` zawiera ten sam program, który powtarza się z opcją wywołania `approve: true` (wiersz poleceń `--approve`); `details.approve` wskazuje opcję, flagę i zmienną hosta. Polecenie `erase` nie używa tego błędu. |
 | `E_SHELL_DENIED` | 4 | `NURT_OK` | `run` uruchamia powłokę, której zabrania `run.denied_shells` (domyślnie `bash`, `sh`, `dash` i `ash`, które zastępuje Nurt): lista polecenia wymienia ją jako pierwszą, także po `env`, `sudo`, `doas`, `nice`, `nohup`, `timeout`, `stdbuf`, `setsid` albo `time`, albo wskazuje ją parametr `shell`. Nic nie zostało uruchomione. `found` wskazuje powłokę; `fix` zawiera program Nurt zastępujący wiersz `-c`, gdy korekta go zna. Potok powłoki zastępuje `run ["program", "argument"]` z `|> lines`, `filter` i `first`. |
 | `E_STAGE_FAILED` | 2, 5, 6 | `NURT_OK` | Etap zakończył się niepowodzeniem; `partial_read` w `details` może zawierać to, co odczytano. |
-| `E_ROLLED_BACK` | 2, 5, 6 | `NURT_OK` | Weryfikacja się nie powiodła, a skutek został wycofany. |
+| `E_ROLLED_BACK` | 2, 5, 6 | `NURT_OK` | Weryfikacja albo część konstrukcji (`steps`, `atomic`) nie powiodła się, a skutek został wycofany; przyczyna wskazuje, co zawiodło. |
 | `E_ROLLBACK_FAILED` | 2, 5, 6 | `NURT_OK` | Wycofanie nie mogło przywrócić wszystkiego; pliki są wymienione wraz z instrukcjami. |
 | `E_LOG_NOOP` | 4 | `NURT_OK` | Brak takiej operacji w koszu albo nic do cofnięcia lub ponowienia. |
 | `E_TRASH_EXPIRED` | 4 | `NURT_OK` | Wpis kosza wygasł; nic się nie zmieniło. |

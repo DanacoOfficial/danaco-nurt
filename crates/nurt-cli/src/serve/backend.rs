@@ -39,6 +39,13 @@ const LOG_FEATURE: &str = "log";
 /// Interval at which a running request checks whether it was cancelled.
 const CANCEL_POLL: Duration = Duration::from_millis(10);
 
+/// Time after which a request that has not ended continues in the background
+/// and the server answers at once with the status `running` and the call
+/// `c1`; the result comes with the next answer of the session. It is longer
+/// than the default `wait` of `run` (3 s), so that a plain program becomes a
+/// job of its own first. A preview and a cancelled request are waited for.
+const BACKGROUND_AFTER: Duration = Duration::from_millis(3_500);
+
 /// What `initialize` reports about an engine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Summary {
@@ -178,12 +185,22 @@ impl EngineBackend {
     fn run(&self, request: &Request, context: &CallContext<'_>) -> Result<Value, RpcError> {
         let listener: Arc<dyn EventListener> = Arc::clone(context.events) as Arc<dyn EventListener>;
         let handle = self.engine.start(request, listener);
+        let started = std::time::Instant::now();
+        let may_continue = !request.options.preview();
+        let mut cancelled = false;
         loop {
-            if context.cancel.is_cancelled() {
+            if !cancelled && context.cancel.is_cancelled() {
                 context.events.mark_cancelled();
                 handle.cancel();
+                cancelled = true;
             }
             if let Some(response) = handle.wait(Some(CANCEL_POLL)) {
+                let response = self.engine.finish_call(request, response);
+                return call::run_result(call::to_json(&response)?);
+            }
+            let waited = started.elapsed();
+            if may_continue && !cancelled && waited >= BACKGROUND_AFTER {
+                let response = self.engine.continue_in_background(request, &handle, waited);
                 return call::run_result(call::to_json(&response)?);
             }
         }

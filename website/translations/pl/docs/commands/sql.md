@@ -27,7 +27,9 @@ sql <path> <query> [name: value]...
 
 `sql` wykonuje instrukcje SQL z `query` na pliku bazy danych SQLite `path` i
 daje jeden rekord `row` na każdy wiersz wyniku. Instrukcje są wykonywane po
-kolei; instrukcje bez kolumn wyniku nie dają rekordów.
+kolei; instrukcje bez kolumn wyniku nie dają rekordów. Gdy `query` zawiera
+kilka instrukcji, pole `table` wiersza wskazuje instrukcję, która go dała, w
+postaci `statement 3`; przy jednej instrukcji pola nie ma.
 
 Wywołanie, którego instrukcje tylko odczytują (`SELECT`, `VALUES`, `EXPLAIN`,
 `WITH` bez `INSERT`, `UPDATE` lub `DELETE`, pragma, która tylko odczytuje),

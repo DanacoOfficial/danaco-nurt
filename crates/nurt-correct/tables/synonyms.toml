@@ -35,6 +35,8 @@ class = "C"
 kind = "command"
 from = ["ls", "dir", "gci"]
 to = "list"
+# `ls`, `dir` and `Get-ChildItem` do not list hidden entries; `list` does.
+with = { hidden = false }
 
 [[entry]]
 rule = "L06"
@@ -360,6 +362,20 @@ class = "C"
 kind = "param"
 from = ["follow_symlinks", "dereference"]
 to = "follow_links"
+
+[[entry]]
+rule = "L06"
+class = "C"
+kind = "param"
+from = ["op", "operation"]
+to = "action"
+
+[[entry]]
+rule = "L06"
+class = "C"
+kind = "param"
+from = ["title"]
+to = "label"
 
 [[entry]]
 rule = "L06"
@@ -724,6 +740,13 @@ class = "C"
 kind = "field"
 from = ["bytes", "length", "filesize", "file_size"]
 to = "size"
+
+[[entry]]
+rule = "V02"
+class = "C"
+kind = "field"
+from = ["enabled", "startup_type", "start_mode"]
+to = "start_type"
 
 [[entry]]
 rule = "V02"

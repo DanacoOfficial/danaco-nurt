@@ -198,6 +198,7 @@ impl Env {
                 lock_timeout: LOCK_TIMEOUT,
                 reference_schemes: Vec::new(),
                 review_interval: std::time::Duration::ZERO,
+                review_in_background: false,
             },
             space: None,
             startup: OnceLock::new(),
@@ -418,7 +419,7 @@ fn sweep_expires_the_entry_over_the_step_limit() {
 /// Covers the case: sweep measures age by the wall clock including suspend.
 #[test]
 fn sweep_measures_age_by_the_wall_clock_including_suspend() {
-    let env = Env::new(json!({}));
+    let env = Env::new(json!({ "max_age": "30m" }));
     env.commit(1, &[(HOME, MIB)]);
     let ctx = env.ctx();
     env.clock.advance(Duration::from_secs(30 * MINUTE - 1));
@@ -440,7 +441,7 @@ fn sweep_measures_age_by_the_wall_clock_including_suspend() {
 /// Covers the case: sweep measures age by running time with the active clock.
 #[test]
 fn sweep_measures_age_by_running_time_with_the_active_clock() {
-    let env = Env::new(json!({ "age_clock": "active" }));
+    let env = Env::new(json!({ "age_clock": "active", "max_age": "30m" }));
     env.commit(1, &[(HOME, MIB)]);
     let ctx = env.ctx();
     env.clock.suspend(Duration::from_secs(2 * HOUR));

@@ -19,7 +19,7 @@ use nurt_contracts::error::Result;
 use nurt_contracts::fs::AbsPath;
 use nurt_contracts::log::{ExternalChange, ExternalChangeKind, MutationTx, TargetIndex};
 use nurt_contracts::record::{Change, ChangeAction};
-use nurt_contracts::report::Irreversible;
+use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_contracts::value::{Path as ValuePath, Size};
 
 use super::diff::{Action, Detected};
@@ -31,6 +31,51 @@ const STORE_CREATED: &str = "created";
 
 /// Store name of a change without kept content.
 const STORE_NONE: &str = "none";
+
+/// Name of the directory of installed dependencies: its content is left out of
+/// the log as disposable, but its deletion or change is not undone with the
+/// manifests that the log restores, so the entry is marked irreversible.
+const DEPENDENCY_DIRECTORY: &str = "node_modules";
+
+/// The outermost directory of installed dependencies that holds `path`.
+fn dependency_directory(path: &Path) -> Option<&Path> {
+    path.ancestors()
+        .filter(|ancestor| {
+            ancestor
+                .file_name()
+                .is_some_and(|name| name == DEPENDENCY_DIRECTORY)
+        })
+        .last()
+}
+
+/// One reason of irreversibility per directory of installed dependencies in
+/// which `left_out` holds a deleted or changed path whose previous content was
+/// not kept: `undo` restores the manifests of the project, not the installed
+/// packages, which the package manager installs again.
+fn dependency_markers(left_out: &[&Path]) -> Vec<IrreversibleEntry> {
+    let mut counts: std::collections::BTreeMap<&Path, u64> = std::collections::BTreeMap::new();
+    for directory in left_out
+        .iter()
+        .filter_map(|path| dependency_directory(path))
+    {
+        let count = counts.entry(directory).or_default();
+        *count = count.saturating_add(1);
+    }
+    counts
+        .into_iter()
+        .map(|(directory, count)| {
+            let shown = directory.to_string_lossy().replace('\\', "/");
+            IrreversibleEntry {
+                path: Some(shown.clone()),
+                count: Some(count),
+                detail: Some(format!(
+                    "the program deleted or changed {count} paths in {shown} without a copy in the trash; `undo` restores the files of the project, and the package manager installs the dependencies again (`npm install`)"
+                )),
+                ..IrreversibleEntry::new(Irreversible::PreviousContentNotKept)
+            }
+        })
+        .collect()
+}
 
 /// The log changes without the created entries inside a directory that
 /// the same run created: the log records the directory as one target, and
@@ -64,7 +109,7 @@ pub(super) struct Recorder<'a> {
     /// Flag of a change record of a file without kept content.
     pub(super) not_kept: &'a dyn Fn(&Path) -> Option<&'static str>,
     /// Whether a path is one whose lost content the report does not announce
-    /// (a cache, a build product, a path of a `.gitignore` file).
+    /// (a known cache or a name of `run.preimage_exclude`).
     pub(super) disposable: &'a dyn Fn(&Path) -> bool,
 }
 
@@ -90,6 +135,22 @@ impl Recorder<'_> {
             kind,
             declared,
         })
+    }
+
+    /// The paths of one detected change that [`Recorder::external`] leaves
+    /// out of the log: deleted or changed disposable paths without kept
+    /// content.
+    fn left_out<'c>(&self, change: &'c Detected) -> Vec<&'c Path> {
+        let path = change.path.as_path();
+        let candidates: Vec<&Path> = match &change.action {
+            Action::Create => Vec::new(),
+            Action::Rename { from, .. } => vec![from.as_path()],
+            _ => vec![path],
+        };
+        candidates
+            .into_iter()
+            .filter(|candidate| self.index(candidate).is_none() && (self.disposable)(candidate))
+            .collect()
     }
 
     /// Log changes of one detected change. A file renamed without kept
@@ -142,7 +203,15 @@ impl Recorder<'_> {
             return Ok(Vec::new());
         }
         // The changes of disposable paths are not reported to the log,
-        // but their change records stay in the report.
+        // but their change records stay in the report. Those in a directory of
+        // installed dependencies mark the entry irreversible.
+        let left_out: Vec<&Path> = detected
+            .iter()
+            .flat_map(|change| self.left_out(change))
+            .collect();
+        for marker in dependency_markers(&left_out) {
+            tx.mark_irreversible(marker);
+        }
         let applied = if externals.is_empty() {
             Vec::new()
         } else {
@@ -238,6 +307,45 @@ fn file_size(state: Option<&EntryState>) -> Option<Size> {
     state
         .filter(|state| state.kind == Kind::File)
         .map(|state| Size::from_bytes(state.size))
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(
+        clippy::indexing_slicing,
+        reason = "tests report failures by panicking"
+    )]
+
+    use super::*;
+
+    /// Covers the case: the paths left out in a directory of installed
+    /// dependencies give one reason of irreversibility per directory, counted
+    /// at the outermost `node_modules`; other paths give none.
+    #[test]
+    fn left_out_dependencies_mark_the_entry_once_per_directory() {
+        let left_out = [
+            Path::new("/srv/app/node_modules/dep/index.js"),
+            Path::new("/srv/app/node_modules/dep/node_modules/inner/a.js"),
+            Path::new("/srv/app/node_modules/.package-lock.json"),
+            Path::new("/srv/web/node_modules/x/y.js"),
+            Path::new("/srv/app/__pycache__/m.pyc"),
+        ];
+        let markers = dependency_markers(&left_out);
+        assert_eq!(markers.len(), 2, "{markers:?}");
+        let first = &markers[0];
+        assert_eq!(first.reason, Irreversible::PreviousContentNotKept);
+        assert_eq!(first.path.as_deref(), Some("/srv/app/node_modules"));
+        assert_eq!(first.count, Some(3));
+        assert!(
+            first
+                .detail
+                .as_deref()
+                .is_some_and(|detail| detail.contains("npm install"))
+        );
+        assert_eq!(markers[1].path.as_deref(), Some("/srv/web/node_modules"));
+        assert_eq!(markers[1].count, Some(1));
+        assert!(dependency_markers(&[Path::new("/srv/app/target/x")]).is_empty());
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

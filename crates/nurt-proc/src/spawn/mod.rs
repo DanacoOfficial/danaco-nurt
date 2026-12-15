@@ -144,6 +144,123 @@ impl Launch {
     }
 }
 
+/// Directory of the marker files of the runs below the state directory.
+const MARKER_DIR: &str = "run-markers";
+
+/// Extension of a marker file of a live run.
+const MARKER_EXTENSION: &str = "run";
+
+/// Extension of a marker file that is being made and is not locked yet.
+const MARKER_NEW_EXTENSION: &str = "new";
+
+/// Number of the next marker file of this process.
+static NEXT_MARKER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The marker file of a run that tracks its changes. The run holds an
+/// exclusive lock of the operating system on the file, which ends with the
+/// process, so an interpreter tells a live run from a marker that a crashed
+/// run left; the file is removed when the marker is dropped, at the end of
+/// the run.
+#[derive(Debug)]
+pub(crate) struct WatchMarker {
+    path: PathBuf,
+    /// The open file that holds the lock; closing it releases the lock.
+    _held: std::fs::File,
+}
+
+impl WatchMarker {
+    /// Path of the marker file.
+    #[cfg(test)]
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for WatchMarker {
+    /// Removes the marker file.
+    fn drop(&mut self) {
+        std::fs::remove_file(&self.path).ok();
+    }
+}
+
+/// Removes the marker files in `dir` that no process locks: runs that ended
+/// without removing them (a crash) left them. A file that is still being made
+/// has another extension and is left alone.
+fn sweep_markers(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path
+            .extension()
+            .is_none_or(|extension| extension != MARKER_EXTENSION)
+        {
+            continue;
+        }
+        let Ok(file) = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+        else {
+            continue;
+        };
+        if file.try_lock().is_ok() {
+            std::fs::remove_file(&path).ok();
+        }
+    }
+}
+
+/// Makes the locked marker file `<pid>-<n>.run` in `dir`: the file is made
+/// and locked under a temporary name and then renamed, so that a sweep never
+/// takes the file of a live run for a stale one.
+fn make_marker(dir: &Path) -> std::io::Result<WatchMarker> {
+    std::fs::create_dir_all(dir)?;
+    sweep_markers(dir);
+    let number = NEXT_MARKER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let stem = format!("{}-{number}", std::process::id());
+    let fresh = dir.join(format!("{stem}.{MARKER_NEW_EXTENSION}"));
+    let path = dir.join(format!("{stem}.{MARKER_EXTENSION}"));
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(&fresh)?;
+    let locked = file
+        .try_lock()
+        .map_err(|error| std::io::Error::other(error.to_string()))
+        .and_then(|()| std::fs::rename(&fresh, &path));
+    if let Err(error) = locked {
+        std::fs::remove_file(&fresh).ok();
+        return Err(error);
+    }
+    Ok(WatchMarker { path, _held: file })
+}
+
+/// The environment `env` with the variables that name the directories `watch`
+/// whose changes the run records and the marker file of the run, created and
+/// locked in `state_dir`, for an interpreter of Nurt that the program starts;
+/// the marker lives as long as the returned value. `env` unchanged and no
+/// marker when there is no directory to watch, no state directory or the file
+/// cannot be made: the interpreter then records its changes itself.
+pub(crate) fn mark_watch(
+    env: Arc<[(OsString, OsString)]>,
+    watch: &[PathBuf],
+    state_dir: Option<&Path>,
+) -> (Arc<[(OsString, OsString)]>, Option<WatchMarker>) {
+    let Some(state_dir) = state_dir.filter(|_| !watch.is_empty()) else {
+        return (env, None);
+    };
+    let Ok(marker) = make_marker(&state_dir.join(MARKER_DIR)) else {
+        return (env, None);
+    };
+    match internal::with_watch_marker(&env, watch, marker.path.as_os_str()) {
+        Some(changed) => (changed, Some(marker)),
+        None => (env, None),
+    }
+}
+
 /// Resolves the program of `command` and prepares its arguments.
 ///
 /// # Errors

@@ -253,6 +253,8 @@ pub(super) struct Printer {
     issue: Option<PrintError>,
     /// Whether a structured key is written as text without an issue.
     keys_as_text: bool,
+    /// Whether text literals are written on one line.
+    one_line: bool,
 }
 
 impl Printer {
@@ -262,7 +264,14 @@ impl Printer {
             variant,
             issue: None,
             keys_as_text: false,
+            one_line: false,
         }
+    }
+
+    /// Writes text literals on one line.
+    pub(super) fn on_one_line(mut self) -> Self {
+        self.one_line = true;
+        self
     }
 
     /// Accepts a structured key written as text in canonical key notation.
@@ -358,7 +367,7 @@ impl Printer {
     /// Writes the expression that has no operands, a literal or a reference, into `out`.
     fn scalar(&mut self, expr: &Expr, out: &mut Out) {
         match expr {
-            Expr::Text { v, .. } => out.push(&literal::text_value(v)),
+            Expr::Text { v, .. } => out.push(&literal::text_value(v, self.one_line)),
             Expr::Bytes { v, .. } => out.push(&literal::bytes_value(v.as_slice())),
             Expr::Ident { v, span } => {
                 if !literal::is_identifier(v) {

@@ -215,7 +215,7 @@ pub const NOTES: &[ErrorNote] = &[
     ),
     note(
         ErrorCode::Assert,
-        "an assertion does not hold; before the effect nothing changed, after the effect the effect stays",
+        "an assertion does not hold; before the effect nothing changed, after the effect the effect stays, except in a `verify` check, which rolls it back",
         "inspect the actual value in the error and correct the program or the expectation",
     ),
     note(
@@ -375,8 +375,8 @@ pub const NOTES: &[ErrorNote] = &[
     ),
     note(
         ErrorCode::RolledBack,
-        "the verification failed and the effect was rolled back",
-        "inspect the verification result and correct the change",
+        "a verification or a part of a construct (`steps`, `atomic`) failed and the effect was rolled back",
+        "read the cause in the error, then correct the change or the failed part",
     ),
     note(
         ErrorCode::RollbackFailed,

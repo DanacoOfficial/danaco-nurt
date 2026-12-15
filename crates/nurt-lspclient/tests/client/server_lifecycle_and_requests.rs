@@ -706,6 +706,33 @@ pub(super) fn pull_diagnostics_are_requested_from_servers_that_offer_them() {
 }
 
 #[test]
+pub(super) fn pull_diagnostics_registered_after_the_document_opens_are_requested_at_once() {
+    // pyright announces no diagnosticProvider, registers textDocument/diagnostic
+    // after didOpen and then publishes nothing: the wait for a publication
+    // has to end with the registration, not with the time limit.
+    let s = setup();
+    s.mock.script.lock().unwrap().register_pull_after_open = Some(Duration::from_millis(200));
+    s.mock.handle("textDocument/diagnostic", |_| Ok(json!({"kind": "full", "items": [{"range": range(2, 0, 1), "message": "pulled late", "severity": 1}]})));
+    let ctx = context(CancelToken::new());
+    let started = std::time::Instant::now();
+    let items = s
+        .provider
+        .diagnostics(
+            &ctx,
+            &s.project.scope(),
+            &s.project.path("pkg/use.py"),
+            None,
+        )
+        .unwrap();
+    assert_eq!(items[0].message, "pulled late");
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
 pub(super) fn diagnostics_of_text_in_memory_are_replaced_by_the_disk_content_later() {
     let s = setup();
     s.mock.script.lock().unwrap().publish = Some(Vec::new());

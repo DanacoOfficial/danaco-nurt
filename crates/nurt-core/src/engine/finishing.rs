@@ -101,7 +101,8 @@ impl Engine {
         {
             // The program is the same; the approval is the call option
             // `approve: true`, named in `details.approve`.
-            report.error = Some(error.with_fix(text));
+            let program = self.on_one_line(text.to_owned(), None, prepared.config.config());
+            report.error = Some(error.with_fix(program));
         }
     }
 
@@ -249,7 +250,10 @@ impl Engine {
                         .filter(|continuation| continuation.has_more());
                     rendered.text = match left {
                         Some(continuation) => {
-                            format!("{part}\n{}", part_summary(continuation, None))
+                            format!(
+                                "{part}\n{}",
+                                part_summary(continuation, None, polish(prepared))
+                            )
                         }
                         None => part,
                     };
@@ -388,6 +392,7 @@ impl Engine {
                     head.lines().count().saturating_sub(header),
                     lines.saturating_sub(header),
                 )),
+                polish(prepared),
             );
             rendered.text = format!("{head}\n{summary}");
             response.report.continuation = Some(continuation);
@@ -423,9 +428,12 @@ impl Engine {
     /// Records the call in the facts of its session, so that `@last`,
     /// `@changed` and `@failed` of the later calls can name what it produced.
     /// A call without a session or without a state directory records nothing.
-    /// The error of a failed call first gets the conclusions that join it with
-    /// the facts the session kept before the call, and a run that took much
-    /// longer than the earlier one gets the entry `session_conclusion`.
+    /// With the verbosity `detailed`, the error of a failed call first gets the
+    /// conclusions that join it with the facts the session kept before the
+    /// call, and a run that took much longer than the earlier one gets the
+    /// entry `session_conclusion`; the other verbosities leave them out, so
+    /// that an error is not followed by sentences and programs that repeat
+    /// what the session already shows.
     fn keep_facts(&self, report: &mut Report, prepared: &Prepared, program: Option<&ProgramRef>) {
         if let (Some(state), Some(session)) = (self.inner.state.as_ref(), prepared.session.as_ref())
         {
@@ -433,7 +441,11 @@ impl Engine {
                 .and_then(|program| program.text.as_deref())
                 .or(prepared.asked_program.as_deref());
             let timed = crate::timing::TIMED_KINDS.contains(&report.kind.as_str());
-            if (report.error.is_some() || timed) && report.kind != crate::context::CONTEXT_COMMAND {
+            let detailed = prepared.options.verbosity == Some(Verbosity::Detailed);
+            if detailed
+                && (report.error.is_some() || timed)
+                && report.kind != crate::context::CONTEXT_COMMAND
+            {
                 let before = crate::context::load(state, session.as_str());
                 crate::insight::attach(report, crate::insight::of_failure(&before, report));
                 crate::insight::attach_notable(report, crate::insight::of_timing(&before, report));
@@ -462,8 +474,12 @@ impl Engine {
                 if let Some(compiled) = self.auto_accept_case(&error, text, variant, prepared) {
                     return Ok(compiled);
                 }
-                if let Some(compiled) = self.fill_from_context(&error, text, variant, prepared) {
-                    return Ok(compiled);
+                match self.fill_from_context(&error, text, variant, prepared) {
+                    Some(crate::context_fill::Filled::Ready(compiled)) => return Ok(*compiled),
+                    Some(crate::context_fill::Filled::Offered(program)) => {
+                        error.next_steps.push(program);
+                    }
+                    None => {}
                 }
                 match self.natural_language(&error, text, variant, prepared) {
                     Understood::Program(compiled) => return Ok(*compiled),
@@ -576,14 +592,18 @@ impl Engine {
         let mut config = self.config_for(request.options.base.as_deref())?;
         let session = self.session_for(&request.options, config.config())?;
         // A call without `base` takes the base directory of the state of its
-        // session, kept by the command `session`.
+        // session, kept by the command `session`; a call without `verbosity`,
+        // `diff` or `format` takes the form of the results kept there.
         let mut asked = request.options.clone();
-        if asked.base.is_none()
-            && let (Some(id), Some(state)) = (session.as_ref(), self.inner.state.as_ref())
-            && let Some(base) = nurt_proc::session_state::load(state.root(), id.as_str()).base
-        {
-            config = self.config_for(Some(&base))?;
-            asked.base = Some(base);
+        if let (Some(id), Some(state)) = (session.as_ref(), self.inner.state.as_ref()) {
+            let kept = nurt_proc::session_state::load(state.root(), id.as_str());
+            if asked.base.is_none()
+                && let Some(base) = kept.base
+            {
+                config = self.config_for(Some(&base))?;
+                asked.base = Some(base);
+            }
+            session_output(&mut asked, &kept.output);
         }
         let options = effective_options(&asked, config.config(), session.as_ref());
         let timeout = options
@@ -654,6 +674,16 @@ impl Engine {
 
     /// Builds the execution context of a prepared request from its configuration, options, timeout and limits, adding the services and the optional facilities of the engine.
     pub(super) fn build_context(&self, prepared: &Prepared, cancel: CancelToken) -> ExecCtx {
+        self.context_builder(prepared, cancel).build()
+    }
+
+    /// The builder of [`Engine::build_context`], to which a caller can add the
+    /// evaluator and the pipeline runner of a run.
+    pub(super) fn context_builder(
+        &self,
+        prepared: &Prepared,
+        cancel: CancelToken,
+    ) -> nurt_contracts::stage::ExecCtxBuilder {
         let config = prepared.config.config();
         let mut limits = Limits::default();
         limits.max_records = config.limits.max_records;
@@ -701,7 +731,7 @@ impl Engine {
         if let Some(state) = &self.inner.state {
             builder = builder.state_dir(state.root().to_path_buf());
         }
-        builder.build()
+        builder
     }
 }
 
@@ -718,6 +748,33 @@ fn respond_first(report: &Report, prepared: &Prepared, limit: u32, advanced: boo
         options.limit = Some(limit);
         options.budget_chars = None;
         respond_with(report, &options)
+    }
+}
+
+/// Whether the request asks for the messages in Polish.
+fn polish(prepared: &Prepared) -> bool {
+    prepared.options.language == Some(nurt_contracts::envelope::Language::Pl)
+}
+
+/// Gives the call the form of the results that its session keeps
+/// (`session verbosity: quiet diff: stat format: compact`) where the call
+/// gives none; a word that is no longer a value of the call parameter is
+/// ignored.
+fn session_output(
+    asked: &mut nurt_contracts::envelope::RequestOptions,
+    kept: &nurt_proc::session_state::SessionOutput,
+) {
+    fn word<T: serde::de::DeserializeOwned>(word: Option<&String>) -> Option<T> {
+        serde_json::from_value(serde_json::Value::String(word?.clone())).ok()
+    }
+    if asked.verbosity.is_none() {
+        asked.verbosity = word(kept.verbosity.as_ref());
+    }
+    if asked.diff.is_none() {
+        asked.diff = word(kept.diff.as_ref());
+    }
+    if asked.format.is_none() {
+        asked.format = word(kept.format.as_ref());
     }
 }
 

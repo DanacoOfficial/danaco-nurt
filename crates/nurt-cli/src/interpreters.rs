@@ -152,11 +152,15 @@ fn run_npm(invocation: Invocation) -> Result<i32, CliError> {
     #[cfg(feature = "node")]
     {
         let logged = nurt_npm::logged_project(&invocation)
-            .and_then(|project| crate::npm_log::run_logged(&invocation, &project));
-        match logged {
-            Some(code) => Ok(code),
-            None => Ok(nurt_npm::run(invocation)),
+            .map_or(crate::npm_log::NpmRun::Direct, |project| {
+                crate::npm_log::run_logged(&invocation, &project)
+            });
+        if let crate::npm_log::NpmRun::Recorded(code) = logged {
+            return Ok(code);
         }
+        let code = nurt_npm::run(invocation);
+        logged.finish();
+        Ok(code)
     }
     #[cfg(not(feature = "node"))]
     {

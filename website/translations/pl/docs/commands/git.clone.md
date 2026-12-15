@@ -97,7 +97,7 @@ git.clone "https://example.com/org/app.git" "/home/user/app"
 ```
 
 ```text expected
-OK git.clone · main · irreversible: remote_ref_updated
+OK git.clone · main · irreversible: remote_refs_fetched
 ```
 
 Klonowanie tylko ostatniej rewizji gałęzi `release`.

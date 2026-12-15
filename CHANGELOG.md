@@ -27,6 +27,9 @@ are released with the next version.
 
 ### Added
 
+- A smoke test of the result of a background job (`background_result` of
+  `nurt-cli`): the result of the job in the answer `done` and in the answer of
+  an error.
 - `run.denied_shells` (default `bash`, `sh`, `dash`, `ash`, the shells that Nurt
   replaces): `run` refuses to start a denied shell with the new error
   `E_SHELL_DENIED` before anything runs, also behind `env`, `sudo`,
@@ -34,6 +37,23 @@ are released with the next version.
   `line`; `fix` holds the program of Nurt for a line of `-c`. `[]` allows
   every shell. The description of the tool names `run line: "a | b"` and
   `run [...] |> lines` as the forms without a shell.
+- The notable effect `approval_needed` (severity `info`): the preview of a
+  critical command or of a run with elevated rights names that applying it
+  needs `approve: true`, and the next step of the result is
+  `preview: false approve: true`.
+- The irreversible effect `remote_refs_fetched` of `git.clone`, `git.fetch` and
+  `git.pull`: it names the repository whose references were written and the
+  remote they came from. It replaces `remote_ref_updated` on these commands,
+  which marked the source repository as changed.
+- `git.stage`, `git.restore`, `git.commit` and `git.review` read a relative
+  path in `paths` as a path inside the repository, also with the call
+  parameter `base`; `git.stage <repo> action: add paths: ["."]` stages every
+  change, as `git add -A` does, and the bash habit `git add -A` is corrected to
+  it.
+- `params { … }` of a script may be written on one line, with the parameters
+  separated by `,` or by a space.
+- The parameter names `op` and `operation` are corrected to `action`, and
+  `title` and `name` to `label` in commands that have `label`.
 - `code.languages` gives `server_name`: the name that the running language
   server reports in its answer to `initialize`.
 - `http.serve` runs its `on_listen` pipeline once the server listens, so the
@@ -53,9 +73,81 @@ are released with the next version.
   kind of record: `jobs "j1" |> stop`, `processes pid: 4242 |> stop` or
   `services "nginx" |> stop`, by the shape of the identifier; a list of mixed
   kinds gets one program per identifier.
+- The record kinds `serve_request`, `serve_message` and `serve_listen` and the
+  catalog key `input` of a parameter of type `pipeline`, which names the kind
+  of the record the pipeline receives.
+- `history` gives `expired_by: irreversible` to an operation that left nothing
+  to restore, as an immediate `restart` or `disks.format`.
 
 ### Changed
 
+- **Breaking:** `jobs "<id>"` of a job that ended with an exit code other than
+  0, by a signal, a time limit or a stall has the verdict `OK` instead of
+  `ERROR`: reading the job succeeded, and the first line states the state and
+  the exit code of the job, with its output and errors below. A program run in
+  the foreground keeps the verdict `ERROR`.
+- **Breaking:** the records that `http.serve` hands to its pipelines `handler`,
+  `websocket` and `on_listen` are of kind `serve_request`, `serve_message` and
+  `serve_listen` instead of `map`, and the binder checks the fields the pipeline
+  reads against the kind: a field the record does not have ends the call with
+  `E_UNKNOWN_FIELD` before the server starts. Before, such a program started
+  the server and the field was missing at the first request or message. Only
+  the first segment of a path is checked, so `headers.authorization`,
+  `query.page` and `json.name` bind with any key.
+- **Breaking:** the default of `nurt-trash.max_age` is `24h` instead of `30m`,
+  so the entries of the log can be undone for a day. The entries of a session
+  that has not ended do not expire, and `history` gives in `expires` the end of
+  the session when it comes later than the age limit.
+- **Breaking:** after a change `assert count:` checks the number of targets of
+  the change and `assert paths:` the distinct paths of its changes, when the
+  record `effect` of the change states `targets`. Before, both counted the one
+  record `effect`, so `replace "a" "b" in: "/f" |> assert count: 1` passed
+  also when nothing matched, and a `steps` block with such a check was not
+  rolled back. A target is an entry that the change altered; the number of
+  replacements is checked with `expect` of `replace`. After a run of a program
+  and in the stage `count` the records are counted as before.
+- **Breaking:** `ls` with an argument and without a feature of the shell
+  (`ls /srv/app`, `ls "/srv/app"`) is translated by the bash table (B13) to
+  `list "/srv/app" hidden: false`, as a migrated script already was: `ls`
+  hides the names that start with a dot. Before, the name alone was corrected
+  (L06) to `list "/srv/app"`, which shows them. A form that the table does not
+  translate keeps the correction of the name. Only `ls` changes: a word of
+  the shell whose command changes the world (`rm`, `cp`, `mkdir`, `curl`,
+  `gzip`, `gunzip`, `xz`, `bzip2`) and `head` and `tail` keep the correction of
+  the name, so `rm "/x"` is still `remove "/x"`. The conformance cases
+  `correction/bash/b13-ls`, `correction/names/b13-ls-quoted` and
+  `correction/names/l06-rm-quoted` and the corpus case `bind-l06-0002` state
+  the result.
+- The automatic change detection of `run` names the directories it did not
+  scan in the reason of `detection_scope`, and the notice is given once per
+  session; a tree found to hold more entries than the limit is not scanned
+  again for 10 minutes.
+- `rename` with a pattern that is a whole name (`rename "calc.py" "kalk.py"`)
+  renames only the entry of that name; the names that only contain it are
+  listed as unchanged. `check_references` also reads the other renamed files.
+- `patch` without `strip` removes the prefixes `a/` and `b/` of a patch made by
+  `git diff`; `strip: 0` keeps them. A hunk whose old lines start at line 1 is
+  tied to the start of the file, as in `git apply`, and the error says so.
+- `sql` with several statements names the statement of each row in `table` as
+  `statement N`.
+- `schedule.run` returns the `schedule_run` record of the run when the action
+  gives no output, and `schedule.run` and `schedule.history` take the label of
+  a schedule as well as its identifier.
+- The candidates for an unknown command of a group list the reading commands
+  first; the expected names of an unknown field are the closest ones, with a
+  name that the written word contains first.
+- A program offered as a fix or a candidate is printed on one line, with the
+  line breaks of a text written as `\n`.
+- The result of `copy`, `move` and `rename` that skipped every target with
+  `on_conflict: skip` says that the targets were left unchanged instead of
+  `nothing matched`.
+- The diff of `code.rename` shows one hunk per changed place instead of one
+  hunk from the first change to the last.
+- `replace` gives the notable effect `many_per_file` only for a file with
+  more than one replacement, and `shown N` in the first line of a result counts
+  the records shown.
+- Rule 8 of the help names `erase` among the commands that need
+  `approve: true`.
 - **Breaking:** `erase` is a critical command: a call without `preview` needs
   the approval of the call (`approve: true`, command line `--approve`) and
   otherwise fails with `E_APPROVAL_REQUIRED` and removes nothing. The result of
@@ -90,9 +182,226 @@ are released with the next version.
 - The text of `git.resolve action: list` shows the start of both sides of each
   conflict; the Markdown table of records has the columns of the text form.
 - `code.rename` reports the diff of every file it changed.
+- Shorter results for agents. With `language: pl` the English message of an
+  error (`message_en`) is shown only with `verbosity: detailed`; the JSON form
+  keeps it. The conclusions of a failed call that join it with the facts of the
+  session, and their `next` programs, are given only with `verbosity:
+  detailed`. The line `defaulted …` of a change is shown only with
+  `verbosity: detailed`. `E_NOT_FOUND` of a missing path lists at most three
+  names of the nearest directory that resemble the written one, without the
+  directory, and no unrelated names. A problem that the translated message
+  already states is not repeated in the line `problem`.
+- With `base` (call parameter or `session base:`) the paths of an error in the
+  text form (message, `location`, `found`, `expected`, `sample` and the
+  details) are written relative to `base`, like the records, the changes and
+  the diff; the programs of `fix`, `next` and the candidates stay as they are.
+- The text form of `info` shows the path, type, size and time of change and
+  the fields the call asked for (`hash`, `details`); `exists` appears when a
+  path does not exist. The other fields come with `verbosity: detailed` or
+  `fields`.
+- `nurt serve` and `nurt mcp` do not hold a call longer than 3.5 s: a call
+  that has not ended by then answers with the status `running` and the
+  identifier of the call (`c1`) and goes on in the background, also when it
+  holds a pipe, a redirection, `steps` or `verify`; a preview and a cancelled
+  call are waited for. A program of `run` that continued as a job is followed
+  as well. The result of the call or job comes once with the next answer of
+  the session, in the new member `background` of the report and, in the text
+  forms, as `finished in the background: c1 · 41.2s · <program>` before the
+  result of that answer; the agent no longer has to poll `jobs`. Only an
+  answer given to the client carries these results, so the result of a call
+  that itself went on in the background never holds another one. The results
+  are kept in the memory of the server and end with it. A client of
+  `nurt serve` (the libraries of the languages) that runs a program longer
+  than 3.5 s receives `running` and the result with its next call.
+- A `match` record of `search` that stands for a line with several matches
+  carries the further ones in the new field `others`, and `replace` after
+  `search` replaces every match of the line; before, only the first match of a
+  line was replaced (`blob/v0.1.9/` twice in one line).
+- `session defaults: {verbosity: "quiet", diff: "stat", format: "compact"}`
+  keeps the form of the results for the later calls of the session that do not
+  give these call parameters.
+- **Breaking:** a loop that ends by a condition that reads `exit_code`
+  (`repeat until: exit_code == 1`, or a `while exit_code == 0` whose condition
+  stops holding) accepts the exit code of the last program when it is not 0:
+  the program is a row of the records, the report has no `exec`, the verdict is
+  `OK` and the process `nurt` ends with 0. A loop that ends with a program that
+  exited with 0 keeps the program in `exec`.
+- `git.resolve` counts the resolved hunks of a file as `replacements`, not as
+  added lines.
+- The preview and the result of `create type: directory`, of `write` into a new
+  directory and of the steps of a conflict mark the directories they create
+  (`flags: ["directory"]`), so the first line counts them as directories.
+- `firewall.remove` with `backend: nftables` deletes the table (`inet nurt`)
+  when the removal leaves it with no rule and only accepting filter chains, as
+  `firewall.allow` created it; the undo of the first rule leaves the ruleset as
+  it was. The ruleset is listed again after the rules are deleted, and the
+  table is deleted only when that listing still shows it empty.
+- `firewall.allow`, `firewall.deny`, `firewall.remove` and their undo hold one
+  exclusive lock of the host while they change the rules (the file
+  `nurt-firewall.lock` in `/run` or `/var/run`, on Windows in
+  `%ProgramData%\Nurt`), so the changes of two sessions do not interleave. A
+  change waits up to 60 seconds for the lock and then ends with `E_IN_USE`. An
+  account that may not create the lock file, and a system without those
+  directories, run the change without the lock, and the report carries the
+  new note `lock_skipped` (warning) with the path and the reason.
+- An `undo` by inverse programs that cannot mark its entry `undone` in the
+  log, and an entry with nothing to restore that cannot be expired as
+  irreversible, give the new note `log_state_not_recorded` (warning) with the
+  entry and the error, instead of dropping the failure. The state of an entry
+  undone by inverse programs is read again under the locks of its parts
+  before it is written, so a concurrent expiry or undo is not overwritten.
+- `accounts.create` records the state of the account as the system holds it
+  after the creation (identifier, shell, home directory, lock) and whether the
+  creation made the home directory; `undo` of the creation removes that home
+  directory through the trash, and keeps one that stood before the account.
+  On Linux the default home directory is read from `useradd -D` (`HOME=`).
+- `run` passes its watched directories to the program in the variable
+  `NURT_RUN_WATCH` when it detects changes and kept the previous content of
+  every watched file (automatic detection not skipped, `run.preimage` not
+  `off`, no limit of the previous content reached), together with
+  `NURT_RUN_MARKER`, the path of a marker file in the state directory that the
+  run holds under an exclusive lock of the operating system until it ends. npm
+  of Nurt that finds its project inside these directories while the run holds
+  the lock makes no entry of its own and leaves the changes to the entry of
+  the run; npm started later by a process that outlived the run, or after a
+  crash of the run, finds the marker gone or unlocked and makes its own entry.
+  A marker that no run holds is removed by npm and by the next run. npm that
+  started while the run recorded and ended after it writes a warning on the
+  standard error, as its changes after the last scan of the run are in no
+  entry.
+- `run` with change detection marks its entry irreversible once per
+  `node_modules` directory in which the program deleted or changed paths: the
+  previous content of `node_modules` is not kept (`run.preimage_exclude`), so
+  `undo` of `npm uninstall` restores `package.json` and `package-lock.json` and
+  the reason names the number of paths and `npm install`. Before, these changes
+  had neither a log item nor a reason of irreversibility.
+- `at(map, key)` and `map[key]` read the value under a text key of a map or the
+  field of a record (`null` when absent), so `headers["content-type"]` reads a
+  header whose name has a hyphen in an expression; `headers."content-type"`
+  does the same.
+- The programs of the administration commands run with `LC_ALL=C` together with
+  the variables of the call; before, the variables of the call replaced it.
+- A directory restored by `undo` or `redo` has no size of its own in the
+  changes of the result: the size that a file system gives a directory
+  depends on the host (4096 on ext4, 0 on NTFS), so only the bytes of the files
+  below it count.
 
 ### Fixed
 
+- A hyphen joined to the words around it after a path is part of the key in
+  an expression, as in a field list: `filter headers.content-type == "x"`
+  reads the header `content-type`; before, it subtracted the field `type`, and
+  `headers.x-size` silently subtracted the field `size`. A subtraction is
+  written with spaces.
+- A change or removal by `run` of a path that a `.gitignore` file lists is
+  marked irreversible when no copy of its previous content was kept. Only the
+  explicit list of caches (`__pycache__`, `.pytest_cache`, `.mypy_cache`,
+  `.ruff_cache`, `.tox`, `.hypothesis`) and the names of
+  `run.preimage_exclude` stay unannounced; the rules of `.gitignore` files are
+  no longer read for this decision. Before, a removed `.env` or `*.db` left no
+  trace in the report or the log.
+- `ls`, `dir` and `gci` written as a command are corrected into
+  `list ... hidden: false`, as `ls` hides the names that start with a dot.
+  The table of synonyms takes the key `with` (arguments that a command
+  synonym adds); the binder adds them unless the stage gives the parameter,
+  and the correction shows the stage with them (`list "/x" hidden: false`).
+  Before, `ls "/x" |> count` counted hidden entries too.
+- `@changed` and the session context hold only the files of a change that was
+  applied. A change that was only planned, was refused with
+  `E_APPROVAL_REQUIRED` or was rolled back no longer enters them; before, an
+  `erase` refused for want of an approval made its target the last changed
+  file.
+- A command that changes files and is called without its path is not run on
+  the last file of the session: `remove` or `rename to: "b.txt"` without a
+  path ends with `E_MISSING_PARAM`, and the next steps give the program with
+  the path filled in. The path is still filled in for a command that only
+  reads.
+- The text of `E_STALE` says that the tag is accepted with or without its
+  content hash (the ending `-sha256:<hex>`) instead of the unclear "with or
+  without `-sha256:`".
+- In Polish the note `deprecated_shell` is translated as a whole: a template
+  equal to the detail goes before a template with a place, so `use: run [...]
+  or a command of Nurt` is no longer left half in English.
+- `join` checks `right_on` against the records of the right side, not of the
+  input.
+- `ws.connect` to a `wss://` server that answers the TLS handshake slowly no
+  longer fails with `EAGAIN`.
+- A commit, tag or reflog entry made by `git.worktree`, `git.branch`, `git.tag`,
+  `git.clone` and `git.fetch` takes the identity of the configuration file of
+  `$XDG_CONFIG_HOME/git` (by default `~/.config/git/config`) and of
+  `GIT_CONFIG_GLOBAL`, not only of `~/.gitconfig`, instead of
+  `nurt <nurt@localhost>`.
+- `schedule.run`, `schedule.create` and the other schedule commands of a
+  console program reach the running background service of the account; before,
+  the link to the service was missing from the context of the program, so
+  `schedule.run` ran the action in the console (`run by the console, without
+  the service`) even when `nurt service status` reported the service running.
+- `nurt service run` runs the pipelines of the schedules: a run in the service
+  failed with `the service has no runner for scheduled pipelines`. The action
+  runs as an operation of the session `schedule:<id>` in the base directory of
+  the schedule, and `history` and `undo` see its change.
+- `git.stage`, `git.restore`, `git.commit` and `git.review` with a relative
+  path in `paths` no longer fail with `E_INTERNAL_CORRECTION` (`the literal …
+  does not appear in the program`); the check of the corrections keeps a path
+  that binding leaves relative to the repository.
+- `git.log path:` reads a relative path against the root of the repository,
+  as `git log -- <path>` does, and not against the `base` of the session.
+- The error `E_LOG_CONFLICT` of an `undo` whose file was changed outside the
+  log no longer offers `on_conflict: include_later`, which failed with the same
+  conflict; it offers `force` and `restore`. The preview of an `undo` with
+  `on_conflict: include_later`, `force` or `abort` gives the outcome of the
+  undo itself, and the preview of a refused undo names the choice of
+  `on_conflict` as the next step instead of `preview: false`.
+- `max_rss` of `run` is the size of the program and not of the process that
+  started it: on Linux a program inherits the peak of its parent through
+  `fork`, which gave 223 MiB for `/usr/bin/true`; a size that cannot be told
+  apart from the inherited one is left out.
+- `select` after `run` shows the selected fields in the text form.
+- `code.diagnostics` with pyright no longer waits for the time limit and falls
+  back to syntax diagnostics: pyright registers pull diagnostics
+  (`textDocument/diagnostic`) only after the document is opened and then
+  publishes nothing; the wait for a publication now ends at such a
+  registration and the server is asked at once. `code.actions` uses the same
+  path.
+- The expiry review after a commit runs on a thread of its own in the engine,
+  one at a time, so a call that commits (`undo`, `redo`, a change) no longer
+  waits while the review reads every entry of a large log; the review at the
+  start of a program and after a commit spends at most 300 ms on reclaiming
+  entries and leaves the rest to the following reviews.
+- The notes of a result in Polish (`language: pl`) translate their details,
+  also the reasons of an irreversible change, the size of a mass deletion and
+  the limits of the trash; before, a Polish sentence was followed by an
+  English detail.
+- With `base`, a path of an error that only holds the base inside it
+  (`/data/app/x` for the base `/app`) stays whole; before, the base was taken
+  out of the middle of the path.
+- A ready program of `fix` shown in one line writes a text with a line break
+  and a quote with escapes; before, a raw literal `r#"…"#` with `\n` in it read
+  back with the two characters `\` and `n`.
+- The tool description lists `run [...] |> lines |> filter text ~ /x/ |> first
+  5` as the form that replaces a pipe of a shell.
+- The expected parameters of an unknown one list first a parameter of which
+  the written name is a part (`checkpoint_id` for `id`).
+- The Polish texts of `E_ROLLED_BACK` and `E_ASSERT` name a failed part of
+  `steps` or `atomic` and the rollback in `verify` instead of a verification
+  that did not take place.
+- The first line of the preview of `code.rename` counts the edits and not the
+  summary of the plan.
+- The help writes an enumeration without a default in parentheses,
+  `action:(list|add|unstage)*`, so that its first value is not read as one.
+- `E_TIMEOUT` and the other errors of a stopped run say `the program ran`
+  instead of `effect applied`.
+- The changes of a run no longer list the files of the state directory of
+  Nurt (log, trash, jobs) when the watched directory holds it.
+- The note `detection_scope` that a directory is too large to scan is given
+  once for a session; the seconds in it made every note new.
+- Reading a job that `stop` ended is no longer an `ERROR`.
+- The answer to a sentence about the files of a directory says that it counts
+  the subdirectories too and that `depth: 1` gives the first level.
+- Deleting the `base` directory of the call, or a directory that holds it,
+  gives a warning, and the list of changes names it in full instead of `.`.
+- The line that ends a part of a long text is in Polish for a response in
+  Polish; the calls `more: next` stay as they are.
 - A call `timeout` also stops a stage that waits, such as `run` of a program
   that does not end.
 - A command of a group written with one path and no named argument
@@ -184,6 +493,76 @@ are released with the next version.
 - On Windows the times set on a symbolic link apply to the link itself, not to
   the file it names; undo and redo of a tree with a link no longer change the
   time of that file.
+- A rollback of a construct that ran a program (`repeat`, `while`, `each`,
+  `steps` with `run`) restores only the files of the watched directory that the
+  program changed. Before, it rewrote every file it had declared as a possible
+  external write, up to the budget of preserved content, and ended with
+  `E_ROLLBACK_FAILED` for the files above the budget. A file counts as
+  unchanged when its kind, size and modification time are those it had and its
+  content is the content kept of it, so a rewrite that keeps the time
+  (`cp -p`, `touch -r`, `rsync -t`) is still restored.
+- The correction of `cat … | wc -l` names the pipe (`|` → `|>`) and no longer
+  reports `wc -l → count` twice.
+- The counts of the first line of the result of `each … copy` and of `steps`
+  count the directories as directories: the kind of an entry changed inside a
+  construct is taken from the committed log entry.
+- The report of a loop no longer lists a file both as created and as
+  `unchanged … identical` when a later iteration wrote the same content.
+- The text of `E_STALE` says that the ending `-sha256:<hex>` of a tag is its
+  content hash.
+- Text in windows-1250 with letters such as `ż` (byte `0xBF`) is no longer
+  taken for damaged UTF-8: `read` decodes it instead of failing with
+  `E_ENCODING`.
+- The counts of `undo` and `redo` count a directory that the entry lists with
+  its content once: the content is not counted again as the tree of the
+  directory.
+- `convert` to an encoding that gives the same bytes (ASCII text to
+  windows-1250) reports `unchanged` and records no operation.
+- The error of `params` for a JSON text value no longer calls it a bare word:
+  the text is bound as a text.
+- The candidates of an unknown parameter or field name the parameter or field
+  of which the written word is a part first (`checkpoint_id` for `id`,
+  `start_type` for `enabled`) and no longer repeat a field already selected.
+- `run` no longer takes a device (`/dev/null` in `curl -o /dev/null`) or a path
+  of `/proc` or `/sys` for a directory to watch.
+- `read … key:` of an XML document gives the keys of the found nodes in the key
+  syntax (`cfg.host.@name`), not in the form of the document model
+  (`cfg.host.+@name`).
+- `trash.space` lists a volume mounted at several places once.
+- `remote.run` starts `nurt serve --stdio` on the remote host; before, the
+  remote Nurt refused to serve and the call ended with `E_EXTERNAL_FAILED`. A
+  failed start names the first line of the error of the remote program, gives
+  the detail `started: false` and is no longer marked as an irreversible
+  external effect; the message is one line and names its code once.
+- `history` lists an operation outside the file system that `undo` reversed
+  with its inverse programs (`unmount`, `stop`, `disable`, `sysctl.set`) as
+  `undone`, and an irreversible operation that left nothing to restore
+  (`restart`, `disks.format`) as `expired`; `undo` without a number passes both
+  by. The states are given before the filter `state` and the later stages, so
+  `history state: undone` and `filter state == "undone"` list such an
+  operation and `state: available` does not. The log records both states in the
+  entry itself (`LogStore::mark_undone`, `LogStore::mark_expired`), so the
+  filter, the limit and the choice of `undo` without a number read them without
+  a scan of the file of the inverse operations; that file answers only for
+  entries written before this version. `undo` without a number reads the log
+  page by page until it finds an entry to undo, and an entry that inverse
+  programs wrote is undone by its number; when only such entries are left,
+  `undo` says so (`E_LOG_NOOP`, `next_step: undo <N>`).
+- `host` reads the time zone of the system (`/etc/localtime` on Linux and
+  macOS, the zone of Windows) when `TZ` is not set; before, it gave `UTC`.
+- A comma between the arguments of a stage in a nested pipeline
+  (`websocket: (select a, b)`) is removed as at the top level, instead of
+  ending with `E_SYNTAX`.
+- A command line option written after the program (`nurt 'evaluate 1'
+  --format=json`) is named in the message: it is an option of the command line
+  and stands before the program.
+- The message of an administration program that fails with several lines of
+  output (`mount`) joins the lines, with the lines in the detail `output`,
+  instead of showing `\n`.
+- The background calls `c1`, `c2` of a session are told apart from jobs:
+  `jobs "c2"` says that the call continues in the background and that its
+  result comes with the next answer of the session; the result of a background
+  call without a command shows its program.
 
 ### Security
 

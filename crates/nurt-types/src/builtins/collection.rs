@@ -114,9 +114,13 @@ fn reverse(args: &Args) -> Result<Value> {
 }
 
 /// `at(list, index)`: the item at a position counted from 0, from the end
-/// when negative; `null` outside the list. This is `xs[0]`.
+/// when negative; `null` outside the list. This is `xs[0]`. With a text key,
+/// `at(map, key)` is the value under the key (see [`by_key`]).
 fn at(args: &Args) -> Result<Value> {
     args.exactly("at", 2)?;
+    if let Value::Text(key) = args.get(1) {
+        return by_key(key, args.get(0).clone());
+    }
     let Value::Int(index) = args.get(1) else {
         return Err(type_error(&context("at"), &["int"], args.get(1)));
     };
@@ -129,6 +133,27 @@ fn at(args: &Args) -> Result<Value> {
         .ok()
         .and_then(|position| items.get(position).cloned())
         .unwrap_or(Value::Null))
+}
+
+/// `at(map, key)`: the value under a key of a map, or the field of a record,
+/// `null` when absent; this is `headers["content-type"]`, the way to a key
+/// that is not a name (a hyphen in an expression is a subtraction). A list of
+/// exactly one record, the result of a `let`, is that record.
+fn by_key(key: &str, of: Value) -> Result<Value> {
+    let of = match of {
+        Value::List(mut items)
+            if items.len() == 1 && matches!(items.first(), Some(Value::Record(_))) =>
+        {
+            items.pop().unwrap_or(Value::Null)
+        }
+        other => other,
+    };
+    match of {
+        Value::Null => Ok(Value::Null),
+        Value::Map(fields) => Ok(fields.get(key).cloned().unwrap_or(Value::Null)),
+        Value::Record(record) => Ok(record.get(key).cloned().unwrap_or(Value::Null)),
+        other => Err(type_error(&context("at"), &["map", "record"], &other)),
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

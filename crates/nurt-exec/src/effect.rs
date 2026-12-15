@@ -448,6 +448,34 @@ pub(crate) fn target_text(path: &TargetPath) -> String {
     }
 }
 
+/// Kind of the entry that the log reported for a target: its kind before the
+/// change, or after the change when the target did not exist.
+fn logged_kind(target: &TargetOutcome) -> Option<FileKind> {
+    if target.before.exists {
+        target.before.kind
+    } else {
+        target.after.as_ref().and_then(|after| after.kind)
+    }
+}
+
+/// Gives the changes whose kind of entry is not known the kind that the log
+/// reported for their targets. The parts of a control construct change the
+/// world inside its transaction, so their changes get no kind until the
+/// transaction is committed; without the kind a directory counts as a file.
+pub(crate) fn fill_entry_kinds(changes: &mut [ChangeFacts], handle: &OpHandle) {
+    let mut by_text: std::collections::HashMap<String, &TargetOutcome> =
+        std::collections::HashMap::with_capacity(handle.targets.len());
+    for target in &handle.targets {
+        by_text.entry(target_text(&target.path)).or_insert(target);
+    }
+    for facts in changes.iter_mut().filter(|facts| facts.entry.is_none()) {
+        facts.entry = by_text
+            .get(facts.change.path.as_str())
+            .copied()
+            .and_then(logged_kind);
+    }
+}
+
 /// Changes of an effect with the facts the log reported for their
 /// targets.
 ///
@@ -471,13 +499,7 @@ pub(crate) fn change_facts(changes: Vec<Change>, handle: Option<&OpHandle>) -> V
                 .as_ref()
                 .is_some_and(|flags| flags.iter().any(|flag| flag == OVERWROTE_EXISTING));
             let target = by_text.get(change.path.as_str()).copied();
-            let logged = target.and_then(|target| {
-                if target.before.exists {
-                    target.before.kind
-                } else {
-                    target.after.as_ref().and_then(|after| after.kind)
-                }
-            });
+            let logged = target.and_then(logged_kind);
             let noted_directory = change
                 .flags
                 .as_ref()
@@ -562,6 +584,28 @@ mod tests {
         assert!(!facts[1].replaced_existing);
         assert_eq!(facts[2].entry, None);
         assert!(facts[2].replaced_existing);
+    }
+
+    /// Checks that a change without a kind of entry takes it from the committed log entry.
+    #[test]
+    fn changes_without_a_kind_take_it_from_the_log_entry() {
+        let handle = handle(vec![
+            outcome("/d", TargetAction::Replace, FileKind::Directory),
+            outcome("/d/f", TargetAction::Modify, FileKind::File),
+        ]);
+        let mut facts = change_facts(
+            vec![
+                Change::new(nurt_testkit::paths::abs("/d"), ChangeAction::Create),
+                Change::new(nurt_testkit::paths::abs("/d/f"), ChangeAction::Create),
+                Change::new(nurt_testkit::paths::abs("/other"), ChangeAction::Create),
+            ],
+            None,
+        );
+        assert!(facts.iter().all(|fact| fact.entry.is_none()));
+        fill_entry_kinds(&mut facts, &handle);
+        assert_eq!(facts[0].entry, Some(FileKind::Directory));
+        assert_eq!(facts[1].entry, Some(FileKind::File));
+        assert_eq!(facts[2].entry, None);
     }
 
     /// Checks that an effect of one change gets the path of that change and an effect of two changes gets none.

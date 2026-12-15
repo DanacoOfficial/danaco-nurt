@@ -14,7 +14,7 @@
 //!
 //! | Command | Recorded state | Undo |
 //! |---|---|---|
-//! | `accounts.create` | absent before | `accounts.remove` with `keep_home` |
+//! | `accounts.create` | absent before | `accounts.remove`; with `keep_home` unless the creation made the home directory |
 //! | `accounts.remove` | account before | `accounts.create` with the recorded values and `accounts.modify lock` |
 //! | `accounts.modify` | account before and after | `accounts.modify` with the recorded values of the fields that changed |
 //! | `accounts.password` | none | irreversible |
@@ -118,13 +118,18 @@ fn programs(items: impl IntoIterator<Item = Option<String>>, what: &str) -> Deri
 /// Derives the inverse of a change of an account.
 fn account(kind: &str, name: &str, before: Option<&str>, after: Option<&str>) -> Derived {
     match (before, after) {
-        (None, Some(_)) => programs(
-            [Program::new("accounts.remove")
-                .text("name", name)
-                .flag("keep_home", true)
-                .finish()],
-            name,
-        ),
+        (None, Some(after)) => {
+            // The home directory goes with the account only when the creation
+            // made it; a directory that stood before the account stays.
+            let home_made = AccountState::from_text(after).is_some_and(|state| state.home_made);
+            programs(
+                [Program::new("accounts.remove")
+                    .text("name", name)
+                    .flag("keep_home", !home_made)
+                    .finish()],
+                name,
+            )
+        }
         (Some(before), None) => {
             let Some(state) = AccountState::from_text(before) else {
                 return Derived::Irreversible(format!("the state of `{name}` is not readable"));

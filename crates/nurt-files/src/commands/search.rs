@@ -54,7 +54,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Follow, FsError, FsErrorKind, ReadHandle};
 use nurt_contracts::record::{
-    self, Content, Entry, EntryType, Line, Match, MatchContainer, RegexEngine,
+    self, Content, Entry, EntryType, Line, Match, MatchContainer, MatchPart, RegexEngine,
 };
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::services::{

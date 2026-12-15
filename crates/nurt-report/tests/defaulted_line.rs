@@ -12,9 +12,9 @@
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-//! The line `defaulted` of the text report: written at verbosity `normal`
-//! and `detailed`, left out at `quiet`, and absent when nothing took a
-//! default.
+//! The line `defaulted` of the text report: written at verbosity
+//! `detailed`, left out at `normal` and `quiet`, and absent when nothing took
+//! a default.
 
 use nurt_contracts::envelope::Verbosity;
 use nurt_contracts::report::{DefaultedParam, Report, ReportStatus};
@@ -42,12 +42,12 @@ fn text(report: &Report, verbosity: Verbosity) -> String {
 fn names_the_parameter_and_the_value_it_took() {
     let mut report = Report::new(ReportStatus::Ok, "write");
     report.defaulted = vec![defaulted("write", "mode", "create")];
-    let shown = text(&report, Verbosity::Normal);
+    let shown = text(&report, Verbosity::Detailed);
     assert!(
         shown.lines().any(|line| line == "defaulted mode=create"),
         "{shown}"
     );
-    assert!(text(&report, Verbosity::Detailed).contains("defaulted mode=create"));
+    assert!(!text(&report, Verbosity::Normal).contains("defaulted"));
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn lists_several_parameters_on_one_line() {
         defaulted("write", "mode", "create"),
         defaulted("run", "cwd", "/home/user/app"),
     ];
-    let shown = text(&report, Verbosity::Normal);
+    let shown = text(&report, Verbosity::Detailed);
     assert!(
         shown
             .lines()

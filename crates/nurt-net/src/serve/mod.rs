@@ -34,7 +34,7 @@ pub(crate) mod http_wire;
 mod mapping;
 mod runtime;
 mod spec;
-mod tls;
+pub(crate) mod tls;
 pub(crate) mod websocket;
 
 use std::net::{SocketAddr, TcpListener, ToSocketAddrs};
@@ -234,7 +234,7 @@ impl Engine<'_> {
     fn on_listen(&self, local: SocketAddr, token: CancelToken) -> Result<Vec<Record>> {
         let spec = &self.shared.spec;
         let scheme = if spec.secure() { "https" } else { "http" };
-        let record = Record::new(RecordKind::Map)
+        let record = Record::new(RecordKind::ServeListen)
             .with("address", Value::Text(local.to_string()))
             .with("host", Value::Text(local.ip().to_string()))
             .with("port", Value::Int(i64::from(local.port())))

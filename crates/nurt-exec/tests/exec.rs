@@ -31,12 +31,12 @@ use nurt_contracts::bound::{
 };
 use nurt_contracts::config::Config;
 use nurt_contracts::envelope::RequestOptions;
-use nurt_contracts::error::{Error, ErrorCode, Result};
+use nurt_contracts::error::{Error, ErrorCode, Result, STARTED_DETAIL};
 use nurt_contracts::fs::{AbsPath, Etag, FileKind, Follow};
 use nurt_contracts::kinds::{EffectKind, Reversibility};
 use nurt_contracts::log::{Expect, FileOp, MutationTx, TargetPath, apply_ops};
 use nurt_contracts::record::{Change, ChangeAction};
-use nurt_contracts::report::{Notable, ReportStatus};
+use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, ReportStatus};
 use nurt_contracts::stage::{
     BoundArgs, CancelReason, CancelToken, DeliveredEvent, Demand, EffectOutcome, EffectPlan,
     EffectStage, Event, ExecCtx, ExecStep, InputKinds, ReadStage, RecordStream, StageDescriptor,
@@ -298,6 +298,51 @@ impl EffectStage for Runner {
         let mut outcome = EffectOutcome::new(StageOutput::records(RecordStream::once(record)));
         outcome.detached = self.detached;
         Ok(outcome)
+    }
+}
+
+/// An effect outside the file system whose plan marks it irreversible and
+/// whose apply step fails: with `started` the error states whether the effect
+/// started.
+struct Unreachable {
+    started: Option<bool>,
+}
+
+impl StageImpl for Unreachable {
+    fn descriptor(&self) -> StageDescriptor {
+        descriptor(RUN, true, InputKinds::None)
+    }
+
+    fn as_effect(&self) -> Option<&dyn EffectStage> {
+        Some(self)
+    }
+}
+
+impl EffectStage for Unreachable {
+    fn plan<'a>(
+        &'a self,
+        _args: &'a BoundArgs,
+        _input: StageInput<'a>,
+        _ctx: &'a ExecCtx,
+    ) -> Result<EffectPlan> {
+        let mut plan = EffectPlan::new();
+        plan.irreversible
+            .push(IrreversibleEntry::new(Irreversible::ExternalEffect));
+        Ok(plan)
+    }
+
+    fn apply<'a>(
+        &'a self,
+        _args: &'a BoundArgs,
+        _plan: EffectPlan,
+        _tx: &mut dyn MutationTx,
+        _ctx: &'a ExecCtx,
+    ) -> Result<EffectOutcome<'a>> {
+        let error = Error::new(ErrorCode::ExternalFailed, "the host gave no answer");
+        Err(match self.started {
+            Some(started) => error.with_detail(STARTED_DETAIL, serde_json::json!(started)),
+            None => error,
+        })
     }
 }
 
@@ -709,6 +754,25 @@ fn failed_assertion_after_a_run_keeps_the_effect() {
     let transactions = world.log.transactions();
     assert_eq!(transactions.len(), 1);
     assert_eq!(transactions[0].state, TxState::Committed);
+}
+
+#[test]
+fn an_effect_that_did_not_start_leaves_no_irreversible_mark() {
+    let marks = |started: Option<bool>| {
+        let world = World::new();
+        let env = world.env(vec![Arc::new(Unreachable { started })]);
+        let outcome = Executor::new().run(&single(vec![stage(RUN, Phase::Run, Vec::new())]), &env);
+        assert_eq!(error_of(&outcome).code(), ErrorCode::ExternalFailed);
+        let operation = outcome.last().unwrap();
+        let effect = operation.effect.as_ref().unwrap();
+        assert!(!effect.applied);
+        effect.irreversible.len()
+    };
+    // Nothing ran in the world: the mark of the plan is left out.
+    assert_eq!(marks(Some(false)), 0);
+    // An effect that started, or that does not say, keeps the mark.
+    assert_eq!(marks(Some(true)), 1);
+    assert_eq!(marks(None), 1);
 }
 
 #[test]

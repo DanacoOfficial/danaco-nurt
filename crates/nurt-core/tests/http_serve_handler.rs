@@ -71,7 +71,7 @@ fn get(port: u16, path: &str) -> (String, String) {
     stream.set_read_timeout(Some(LIMIT)).unwrap();
     write!(
         stream,
-        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nUser-Agent: nurt-test\r\nConnection: close\r\n\r\n"
     )
     .unwrap();
     let mut answer = String::new();
@@ -132,6 +132,31 @@ fn a_handler_of_the_documentation_answers_through_the_real_runner() {
     assert_eq!(record.get("last_error"), Some(&Value::Null));
 }
 
+/// A header whose name has a hyphen is written as a quoted text after the dot
+/// in an expression: `headers.user-agent` would be a subtraction.
+#[test]
+fn a_header_with_a_hyphen_is_read_by_its_text() {
+    let ((status, body), record) = serve_once(
+        "filter headers.\"user-agent\" == \"nurt-test\" |> select status: 200 body: \"ok\"",
+        "/any",
+    );
+    assert_eq!(status, "HTTP/1.1 200 OK", "{record:?}");
+    assert_eq!(body, "ok");
+    assert_eq!(int(&record, "failures"), 0, "{record:?}");
+}
+
+/// The same header read by its key in brackets, `at(headers, "user-agent")`.
+#[test]
+fn a_header_with_a_hyphen_is_read_by_its_key_in_brackets() {
+    let ((status, body), record) = serve_once(
+        "filter headers[\"user-agent\"] == \"nurt-test\" |> select status: 200 body: \"ok\"",
+        "/any",
+    );
+    assert_eq!(status, "HTTP/1.1 200 OK", "{record:?}");
+    assert_eq!(body, "ok");
+    assert_eq!(int(&record, "failures"), 0, "{record:?}");
+}
+
 #[test]
 fn the_simplest_handler_answers() {
     let ((status, body), record) = serve_once("select status: 201 body: \"made\"", "/any");
@@ -140,9 +165,13 @@ fn the_simplest_handler_answers() {
     assert_eq!(int(&record, "failures"), 0, "{record:?}");
 }
 
+/// A handler that fails while it runs (a check that does not hold) is
+/// answered with 500. Before the records of `http.serve` were typed, a field
+/// that the request does not have was such a failure; now the call refuses it
+/// before the server starts (see the next test).
 #[test]
 fn a_failing_handler_is_answered_with_500_and_its_error_is_in_the_result() {
-    let ((status, body), record) = serve_once("filter missing_field == 1", "/any");
+    let ((status, body), record) = serve_once("assert count: 2", "/any");
     assert_eq!(status, "HTTP/1.1 500 Internal Server Error");
     assert_eq!(body, "internal server error");
     assert_eq!(int(&record, "failures"), 1, "{record:?}");
@@ -151,5 +180,28 @@ fn a_failing_handler_is_answered_with_500_and_its_error_is_in_the_result() {
         other => panic!("`last_error` is {other:?}"),
     };
     assert!(error.contains("GET /any"), "{error}");
-    assert!(error.contains("missing_field"), "{error}");
+}
+
+/// A field that the request does not have ends the call with
+/// `E_UNKNOWN_FIELD` before the server starts.
+#[test]
+fn a_handler_that_reads_a_missing_field_is_refused_before_the_server_starts() {
+    let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let engine = engine(&temp.path().join("state"));
+    let port = free_port();
+    let program = format!(
+        "http.serve {port} handler: (filter missing_field == 1) max_requests: 1 duration: 5s"
+    );
+    let options = RequestOptions {
+        approve: Some(true),
+        ..RequestOptions::default()
+    };
+    let response = engine.run(&Request::program(program).with_options(options));
+    let error = response.report.error.as_ref().expect("the call is refused");
+    assert_eq!(
+        error.code,
+        nurt_contracts::error::ErrorCode::UnknownField,
+        "{error:?}"
+    );
+    assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
 }

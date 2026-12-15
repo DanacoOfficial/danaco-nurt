@@ -42,6 +42,7 @@
 //! | `entry.kind` | string | kind of the written element; in `synonyms` a name kind (`command`, `param`, `value`, `field`, `function`), in `units` one of `size`, `size_letter`, `duration`, `bool`, `instant` |
 //! | `entry.from` | array of strings | written forms, compared after folding |
 //! | `entry.to` | string | canonical form |
+//! | `entry.with` | table | `synonyms` of commands only: arguments that the synonym adds when the program does not give them, each a bool or a string (`with = { hidden = false }`) |
 //! | `entry.alternative` | string | `units` only: the other reading of a probable unit |
 //! | `entry.problem` | string | `units` only: explanation of an error entry |
 //!
@@ -172,8 +173,20 @@ pub struct Entry {
     pub alternative: Option<String>,
     /// Explanation of an error entry.
     pub problem: Option<String>,
+    /// Arguments that a synonym of a command adds when the program does not
+    /// give them, in file order.
+    pub with: Vec<(String, SynonymArg)>,
     /// Line of the entry header in the table file, from 1.
     pub line: usize,
+}
+
+/// The value of an argument that a synonym of a command adds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SynonymArg {
+    /// A truth value, `hidden: false`.
+    Bool(bool),
+    /// A text.
+    Text(String),
 }
 
 /// A loaded table: its document and its entries.
@@ -229,6 +242,10 @@ pub struct Synonym {
     pub rule: RuleId,
     /// Certainty class.
     pub class: Class,
+    /// Arguments that the synonym of a command adds when the program does
+    /// not give them: `ls` adds `hidden: false`, because `ls` of a shell does
+    /// not list hidden entries and `list` does.
+    pub with: Vec<(String, SynonymArg)>,
 }
 
 /// A unit word with its canonical form.
@@ -626,6 +643,10 @@ fn parse_entry(name: &str, text: &str, table: &toml_edit::Table) -> Result<Entry
         Some(item) => strings(name, line, item, "from")?,
         None => Vec::new(),
     };
+    let with = match table.get("with") {
+        Some(item) => arguments(name, line, item)?,
+        None => Vec::new(),
+    };
     Ok(Entry {
         rule,
         class,
@@ -635,8 +656,41 @@ fn parse_entry(name: &str, text: &str, table: &toml_edit::Table) -> Result<Entry
         to: string(name, line, table, "to")?,
         alternative: string(name, line, table, "alternative")?,
         problem: string(name, line, table, "problem")?,
+        with,
         line,
     })
+}
+
+/// Returns the arguments of the key `with`: a table of parameter names with a
+/// truth value or a text each.
+fn arguments(
+    name: &str,
+    line: usize,
+    item: &Item,
+) -> Result<Vec<(String, SynonymArg)>, TableError> {
+    let invalid = || {
+        TableError::new(
+            name,
+            line,
+            "`with` must be a table of parameter names with a bool or a string each".to_owned(),
+        )
+    };
+    let table = item.as_table_like().ok_or_else(invalid)?;
+    let mut found = Vec::new();
+    for (key, value) in table.iter() {
+        let value = if let Some(flag) = value.as_bool() {
+            SynonymArg::Bool(flag)
+        } else if let Some(text) = value.as_str() {
+            SynonymArg::Text(text.to_owned())
+        } else {
+            return Err(invalid());
+        };
+        found.push((key.to_owned(), value));
+    }
+    if found.is_empty() {
+        return Err(invalid());
+    }
+    Ok(found)
 }
 
 /// Returns the string of the key of the table.
@@ -718,6 +772,11 @@ fn index_synonyms(table: Option<&Table>) -> Result<SynonymIndex, TableError> {
         let class = entry
             .class
             .ok_or_else(|| error("a synonym needs `class`".into()))?;
+        if !entry.with.is_empty() && kind != NameKind::Command {
+            return Err(error(
+                "`with` is allowed for synonyms of commands only".into(),
+            ));
+        }
         for word in &entry.from {
             let folded = fold(word);
             if folded == fold(&to) {
@@ -727,6 +786,7 @@ fn index_synonyms(table: Option<&Table>) -> Result<SynonymIndex, TableError> {
                 to: to.clone(),
                 rule: entry.rule,
                 class,
+                with: entry.with.clone(),
             };
             let key = (kind, folded);
             match index.get(&key) {

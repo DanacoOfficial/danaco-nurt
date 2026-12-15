@@ -778,6 +778,12 @@ pub fn expected(s: &str, index: &NameIndex, kind: NameKind, limit: usize) -> Vec
                 .any(|window| window == folded.as_slice())
             {
                 CLASS_CONTAINS
+            } else if candidate.folded.len() >= MIN_RELATED_LEN
+                && folded
+                    .windows(candidate.folded.len())
+                    .any(|window| window == candidate.folded.as_slice())
+            {
+                CLASS_INSIDE
             } else {
                 CLASS_OTHER
             };
@@ -803,8 +809,11 @@ const CLASS_PREFIX: usize = 0;
 /// Class of a name that contains the written name.
 const CLASS_CONTAINS: usize = 1;
 
+/// Class of a name that the written name contains, as `name` in `filename`.
+const CLASS_INSIDE: usize = 2;
+
 /// Class of every other name.
-const CLASS_OTHER: usize = 2;
+const CLASS_OTHER: usize = 3;
 
 /// Pair of entries of the same kind that lie close to each other.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -1228,6 +1237,16 @@ mod tests {
         );
     }
 
+    /// Covers the case: a name that the written word holds comes before
+    /// closer unrelated names, as `name` for `filename`.
+    #[test]
+    fn expected_names_inside_the_word_come_before_closer_unrelated_names() {
+        let index = NameIndex::new(
+            ["line", "mode", "name", "size"].map(|name| NameEntry::name(name, NameKind::Field)),
+        );
+        let names = expected("filename", &index, NameKind::Field, 2);
+        assert_eq!(names.first().map(String::as_str), Some("name"));
+    }
     /// Covers the case: short words are ranked by distance only.
     #[test]
     fn short_words_are_ranked_by_distance_only() {

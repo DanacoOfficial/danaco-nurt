@@ -989,6 +989,12 @@ impl Editor<'_> {
         {
             stage.name = name;
         }
+        if let Some(Change::Synonym { name, extra }) = self.take(stage.span, |change| {
+            matches!(change, Change::Synonym { .. })
+        }) {
+            stage.name = name;
+            stage.args.extend(extra);
+        }
         for arg in &mut stage.args {
             if arg.name.is_some()
                 && let Some(Change::Param(name)) =

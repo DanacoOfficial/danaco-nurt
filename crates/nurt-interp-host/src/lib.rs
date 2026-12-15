@@ -26,7 +26,7 @@ mod os;
 pub mod personality;
 
 pub use invocation::{IFEO_ENTRY, Invocation};
-pub use personality::{PERSONALITY_VARIABLE, Personality};
+pub use personality::{MARKER_VARIABLE, PERSONALITY_VARIABLE, Personality, WATCH_VARIABLE};
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

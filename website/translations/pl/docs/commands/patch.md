@@ -41,9 +41,16 @@ Kolejne sekcje plików widzą wynik wcześniejszych, a każdy plik jest zapisywa
 raz z jego końcową zawartością, w jednej operacji, którą `undo` cofa w całości.
 
 Ścieżki w różnicy są względne wobec `root`; `strip: n` usuwa `n` początkowych
-składowych, jak `patch -p n` (różnice git wymagają `strip: 1` ze względu na
-przedrostki `a/` i `b/`; wiersze `rename` i `copy` tracą o jedną składową
-mniej). Ścieżki bezwzględne i ścieżki z `..` są odrzucane.
+składowych, jak `patch -p n` (wiersze `rename` i `copy` tracą o jedną
+składową mniej). Bez `strip` różnica, której wszystkie stare ścieżki zaczynają
+się od `a/`, a nowe od `b/`, tak jak zapisuje je `git diff`, jest stosowana ze
+`strip: 1`, jak robi to `git apply`; każda inna różnica ze `strip: 0`. Ścieżki
+bezwzględne i ścieżki z `..` są odrzucane.
+
+Fragment jest umieszczany w wierszu z nagłówka, a gdy jego wierszy tam nie ma,
+w najbliższym miejscu, w którym są, bez `fuzz`. Jak w `git apply`, fragment,
+którego stare wiersze zaczynają się w wierszu 1, jest przywiązany do początku
+pliku, a fragment bez kontekstu po zmianie do jego końca.
 
 Zmieniony plik zachowuje swoje kodowanie, znacznik kolejności bajtów i
 zakończenia wierszy: różnica z zakończeniami wierszy `lf` stosuje się do pliku
@@ -88,7 +95,7 @@ documents i code nic nie jest sprawdzane.
 | `from` | `path` | jeden z `patch_source` | Plik zawierający różnicę. |
 | `reverse` | `bool` | `false` | Stosuje różnicę w odwrotnym kierunku. |
 | `fuzz` | `int` | `0` | Liczba wierszy kontekstu, które mogą się różnić przy umieszczaniu fragmentu. |
-| `strip` | `int` | `0` | Liczba początkowych składowych ścieżki usuwanych ze ścieżek w różnicy. |
+| `strip` | `int` | `0` | Liczba początkowych składowych ścieżki usuwanych ze ścieżek w różnicy; bez niej 1 dla przedrostków `a/` i `b/` gita. |
 | `validate` | `enum(off\|warn\|reject)` | `reject` | Wycofuje zmianę, gdy wprowadza nowy błąd składni. |
 | `if_match` | `text \| map<text>` | brak | Oczekiwany etag łatanego pliku albo mapa ścieżki na etag dla kilku plików; inny plik nie jest zmieniany. |
 

@@ -198,24 +198,30 @@ fn refusal(engine: &Engine, program: &str) -> nurt_contracts::error::Error {
 }
 
 #[test]
-fn a_missing_entry_without_a_similar_one_lists_the_entries_of_its_directory() {
+fn a_missing_entry_lists_only_similar_names_of_its_directory() {
     let temp = tempfile::tempdir().unwrap();
-    for name in ["notes.txt", "todo.md"] {
+    for name in ["notes.txt", "todo.md", "note.txt", "evil.tar", "db.sqlite"] {
         std::fs::write(temp.path().join(name), "x").unwrap();
     }
     let engine = engine(temp.path(), "");
-    let missing = temp.path().join("zzzzzz.toml");
-    let error = refusal(&engine, &format!("read {}", quoted(&missing)));
+    let unrelated = temp.path().join("zzzzzz.toml");
+    let error = refusal(&engine, &format!("read {}", quoted(&unrelated)));
     assert_eq!(error.code(), ErrorCode::NotFound, "{error:?}");
     assert!(error.fix.is_empty(), "{error:?}");
-    let listed = error.expected.clone().expect("the accepted paths");
-    let listed = listed.as_array().unwrap();
-    assert!(
-        listed
+    assert!(error.expected.is_none(), "no unrelated name: {error:?}");
+    let close = temp.path().join("nots.md");
+    let error = refusal(&engine, &format!("read {}", quoted(&close)));
+    if let Some(listed) = error.expected.clone() {
+        let listed: Vec<&str> = listed
+            .as_array()
+            .unwrap()
             .iter()
-            .any(|path| path.as_str().unwrap().ends_with("/notes.txt")),
-        "{listed:?}"
-    );
+            .map(|name| name.as_str().unwrap())
+            .collect();
+        assert!(listed.len() <= 3, "{listed:?}");
+        assert!(!listed.iter().any(|name| name.contains('/')), "{listed:?}");
+        assert!(!listed.contains(&"evil.tar"), "{listed:?}");
+    }
 }
 
 #[cfg(unix)]
@@ -314,6 +320,31 @@ fn edit_with_old_and_new_offers_a_program_with_replace_and_with() {
     let fixed = run(&engine, &error.fix[0]);
     assert_eq!(fixed.status, ReportStatus::Ok, "{fixed:?}");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "gamma\nbeta\n");
+}
+
+#[test]
+fn the_offered_program_quotes_a_text_with_a_line_break_and_a_quote_on_one_line() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("a.rs");
+    std::fs::write(&file, "f(\"1\");\nf(\"2\");\n").unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(
+        &engine,
+        &format!(
+            r#"edit {} changes: [{{old: "f(\"1\");\nf(\"2\");", new: "g(\"1\");\ng(\"2\");"}}]"#,
+            quoted(&file)
+        ),
+    );
+    assert_eq!(error.code(), ErrorCode::InvalidValue, "{error:?}");
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    let fix = &error.fix[0];
+    assert!(!fix.contains('\n') && !fix.contains("r#"), "{fix}");
+    let fixed = run(&engine, fix);
+    assert_eq!(fixed.status, ReportStatus::Ok, "{fixed:?}");
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "g(\"1\");\ng(\"2\");\n"
+    );
 }
 
 #[test]

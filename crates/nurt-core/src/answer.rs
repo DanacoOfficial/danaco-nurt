@@ -176,7 +176,21 @@ impl Engine {
                 (_, Some(Language::Pl)) => Tongue::Polish,
                 _ => Tongue::English,
             };
-            lines.extend(answer_of(&response.report, tongue));
+            let mut answer = answer_of(&response.report, tongue);
+            // A sentence about the files of a directory searches its whole
+            // tree; the answer says so, since `in the directory` may mean its
+            // first level only.
+            if let Some(text) = answer.as_mut()
+                && response.report.error.is_none()
+                && ran.as_deref().is_some_and(searches_the_whole_tree)
+            {
+                text.push_str(if tongue == Tongue::Polish {
+                    " Wynik obejmuje podkatalogi; tylko pierwszy poziom daje depth: 1."
+                } else {
+                    " The result includes subdirectories; depth: 1 gives the first level only."
+                });
+            }
+            lines.extend(answer);
         }
         if let (None, Some(program)) = (&response.report.ran, &prepared.shown_program) {
             lines.push(format!("ran: {program}"));
@@ -188,6 +202,12 @@ impl Engine {
             rendered.text = format!("{}\n{}", lines.join("\n"), rendered.text);
         }
     }
+}
+
+/// Whether the program finds files in the whole tree of a directory: a
+/// `find` with a glob of every depth and no `depth`.
+fn searches_the_whole_tree(program: &str) -> bool {
+    program.starts_with("find ") && program.contains("glob: \"**/") && !program.contains("depth:")
 }
 
 /// Whether the response is the result of a sentence: the program that ran, or

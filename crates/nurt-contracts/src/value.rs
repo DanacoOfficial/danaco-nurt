@@ -816,6 +816,12 @@ record_kinds! {
     CheckRun = "check_run",
     /// One step of a project check (`project.check`).
     CheckStep = "check_step",
+    /// Request handed to the pipeline `handler` of `http.serve`.
+    ServeRequest = "serve_request",
+    /// WebSocket event handed to the pipeline `websocket` of `http.serve`.
+    ServeMessage = "serve_message",
+    /// Listening address handed to the pipeline `on_listen` of `http.serve`.
+    ServeListen = "serve_listen",
     /// Record of computed or source-defined fields without a fixed kind
     /// (`select` with computed fields, `parse`, `windows.cim`).
     Map = "map",

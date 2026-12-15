@@ -470,6 +470,7 @@ mod tests {
             secret: false,
             report_default: false,
             shape: None,
+            input: None,
         }
     }
 
