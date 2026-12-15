@@ -14,3 +14,8 @@ e700caa81a811780e7ba8350e85be913186c3650 test(report): leave the step number out
 7500fcd442cfee98a23f960527d1f5fb57fe308a fix(git): remove the links to directories of a reftable shadow on Windows
 26d89008eda805874b3da905a6afacac914d586c fix(proc): watch the long form of the directories in the trace of Windows
 2678cccdc53ec93b0284ce5b7c1d683349db2617 test(repo): refresh the bound golden trees for the descriptions of the catalog
+# Release 0.1.11, after the hold: a subject longer than 72 characters and two
+# scopes outside the list of the check, in commits already on GitHub.
+2ca1b68d645dbbc5a26084bee82ccc2c38f5bc4a fix(help): prefer a whole template to a template with places in Polish details
+c138e658763d565f9ab0d72d26a0e65228bed609 docs(roadmap): publish the development plan up to 1.0.0
+c572daf4fe84a30c32314e637872926729554aeb docs(changelog): describe the fixes of the second audit
