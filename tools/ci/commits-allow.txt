@@ -22,3 +22,5 @@ c572daf4fe84a30c32314e637872926729554aeb docs(changelog): describe the fixes of 
 # Release 0.1.11, the last fixes: a subject of 73 characters in a commit
 # already on GitHub.
 2505af3242708978ed4d5ed35de7df952b47e15c docs(release): describe the header rule of bump_version and the expiry fix
+# Release 0.1.11, the pull request 765: a scope outside the list of the check.
+3c6e8d67775772996664198317632b19865796b7 chore(branding): keep each picture of the identity once
