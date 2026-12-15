@@ -1,0 +1,23 @@
+{
+  "description": "Danaco Nurt: a command shell and language where every change can be undone.",
+  "homepage": "https://nurt.danaco-group.pl",
+  "topics": [
+    "ai-agents",
+    "bash",
+    "bash-alternative",
+    "cli",
+    "command-line",
+    "cross-platform",
+    "danaco",
+    "developer-tools",
+    "git",
+    "journal",
+    "mcp",
+    "nurt",
+    "powershell",
+    "pwsh",
+    "rust",
+    "shell",
+    "undo"
+  ]
+}

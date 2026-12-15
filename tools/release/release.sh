@@ -4,8 +4,8 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           tools/release/release.sh
-# Responsibility:   The command of the release: preflight, version, pull request into main, release check, build, signing, tag, GitHub Release and merge into main, every build and test on GitHub Actions.
-# Dependencies:     tools/release/cycle-lib.sh, tools/release/github-runs.sh, .github/workflows/release-prepare.yml, .github/workflows/release-check.yml, .github/workflows/release.yml, git, gh, gpg
+# Responsibility:   The command of the release: preflight, version, pull request into main, release check, build, signing, tag, GitHub Release, merge into main and the steps after the publication, every build and test on GitHub Actions.
+# Dependencies:     tools/release/cycle-lib.sh, tools/release/github-runs.sh, tools/release/after-publish.sh, .github/workflows/release-prepare.yml, .github/workflows/release-check.yml, .github/workflows/release.yml, git, gh, gpg
 # Author:           Danaco Official
 # Version:          0.1.11, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
@@ -36,6 +36,14 @@ set -euo pipefail
 #                       Release, the draft is published (which starts the workflows that
 #                       publish the packages), the pull request is merged into main and
 #                       the sums of the published files are verified
+#   6. after            only with --publish: tools/release/after-publish.sh checks the
+#                       published files and their signatures, follows winget, sets the
+#                       repository on GitHub, announces the release, builds the website,
+#                       runs the program of the host (deployment of the website, search
+#                       engines, installation on the machines of the maintainer), opens
+#                       the next release branch and checks the order of the repository;
+#                       a failed step there leaves the publication in place and is
+#                       repeated with tools/release/after-publish.sh <version>
 #
 # Without --publish the command stops after the step 4 and publishes nothing. A failed
 # check leaves everything in place: fix the fault by a pull request into the release
@@ -61,8 +69,12 @@ cycle_name=release
 # shellcheck source=tools/release/github-runs.sh
 . "$root/tools/release/github-runs.sh"
 
-# The secrets of the environment release that the workflow release.yml needs.
-release_secrets=(NURT_CODESIGN_P12 NURT_CODESIGN_PASSWORD NURT_RELEASE_GPG_KEY)
+# The secrets of the environment release that the workflows release.yml and
+# packaging-winget.yml need.
+release_secrets=(NURT_CODESIGN_P12 NURT_CODESIGN_PASSWORD NURT_RELEASE_GPG_KEY WINGET_PUBLISH_TOKEN)
+
+# The programs that the steps after the publication need on the machine of the release.
+release_after_programs=(jq osslsigncode unzip sha256sum gpg)
 
 # The workflows that the release starts.
 release_workflows=(release-check.yml release.yml)
@@ -164,6 +176,9 @@ release_preflight() {
   if ! gh auth status >/dev/null 2>&1; then
     cycle_problem "gh is not logged in to GitHub (gh auth login)"
   fi
+  for name in "${release_after_programs[@]}"; do
+    command -v "$name" >/dev/null 2>&1 || cycle_problem "the program $name of the steps after the publication is not installed"
+  done
   cycle_check_changelog "$version"
   if [ "${#cycle_problems[@]}" -eq 0 ]; then
     remote="$(release_remote_head "$branch")"
@@ -311,6 +326,13 @@ release_publish() {
   release_verify_published "$version" "$work"
 }
 
+# Step 6: the steps after the publication (tools/release/after-publish.sh). Arguments:
+# version, work directory.
+release_after() {
+  "$root/tools/release/after-publish.sh" "$1" --work "$2/after" \
+    || release_die "a step after the publication failed; the release is published; repeat with tools/release/after-publish.sh $1"
+}
+
 # The steps that ran: seconds and name, in order.
 release_steps=()
 
@@ -367,6 +389,7 @@ release_main() {
   release_step "release check on GitHub" release_check "$version"
   if [ "$publish" -eq 1 ]; then
     release_step "publish" release_publish "$version" "$work"
+    release_step "after the publication" release_after "$version" "$work"
   else
     release_log "ready; nothing is published without --publish"
   fi

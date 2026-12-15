@@ -189,7 +189,11 @@ request (`gh workflow run <file> --ref release-X.Y.Z`) and do not hold the
 release. The workflows that publish packages (`bindings-python`,
 `bindings-dotnet`, `bindings-java`, `integrations-containers`,
 `integrations-devcontainer` and `integrations-vscode`) run when the release is
-published. The property tests with their full number of cases run with
+published. After the publication `tools/release/after-publish.sh` checks the
+published files and their signatures, follows winget, sets the repository on
+GitHub, announces the release, builds the website (`website.yml`), runs the
+program of the host and opens the next release branch `release-X.Y.(Z+1)`.
+The property tests with their full number of cases run with
 `NURT_PROPTEST_FULL=1`.
 
 The script `tests/run-all.sh` keeps every step of the check (`head`, `fmt`,
