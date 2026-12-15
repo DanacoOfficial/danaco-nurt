@@ -6,7 +6,7 @@
 // Responsibility:   Selection of the compatibility interpreter and the shared invocation record.
 // Dependencies:     command_line, invocation, os, personality
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-04
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shared layer of the compatibility interpreters of Danaco Nurt.
@@ -26,7 +26,10 @@ mod os;
 pub mod personality;
 
 pub use invocation::{IFEO_ENTRY, Invocation};
-pub use personality::{MARKER_VARIABLE, PERSONALITY_VARIABLE, Personality, WATCH_VARIABLE};
+pub use personality::{
+    MARKER_DIRECTORY, MARKER_EXTENSION, MARKER_USERS_EXTENSION, MARKER_VARIABLE, PERSONALITY_VARIABLE,
+        Personality, WATCH_VARIABLE, marker_file,
+};
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

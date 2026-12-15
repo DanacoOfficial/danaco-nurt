@@ -6,7 +6,7 @@
 // Responsibility:   Selection of the interpreter by the program name and by the override variable.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-04
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of the interpreter for one start of the Nurt executable.
@@ -29,6 +29,49 @@ pub const WATCH_VARIABLE: &str = "NURT_RUN_WATCH";
 /// variables, finds the file gone: its interpreter of Nurt then records its
 /// changes in an entry of its own.
 pub const MARKER_VARIABLE: &str = "NURT_RUN_MARKER";
+
+/// Extension of the file of the users of a marker, next to the marker file
+/// (`<pid>-<n>.users` beside `<pid>-<n>.run`): an interpreter that leaves its
+/// changes to the run holds a shared lock on it while it works, and the run
+/// waits for the exclusive lock before its last scan.
+pub const MARKER_USERS_EXTENSION: &str = "users";
+
+/// Name of the directory of the marker files below the state directory.
+pub const MARKER_DIRECTORY: &str = "run-markers";
+
+/// Extension of the marker file of a live run.
+pub const MARKER_EXTENSION: &str = "run";
+
+/// The marker file that `value`, the value of [`MARKER_VARIABLE`], names,
+/// when it has the shape that `run` gives: an absolute path in a directory
+/// [`MARKER_DIRECTORY`], with the name `<pid>-<n>.run`.
+///
+/// The variable is inherited and can be set by anyone, and an interpreter
+/// removes a marker that no run locks any more; a value of another shape is
+/// therefore no marker, so no other file is ever locked or removed.
+#[must_use]
+pub fn marker_file(value: &std::ffi::OsStr) -> Option<&std::path::Path> {
+    let path = std::path::Path::new(value);
+    if !path.is_absolute() {
+        return None;
+    }
+    let in_directory = path
+        .parent()
+        .and_then(std::path::Path::file_name)
+        .is_some_and(|name| name == MARKER_DIRECTORY);
+    let named = path
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .and_then(|name| name.strip_suffix(MARKER_EXTENSION))
+        .and_then(|stem| stem.strip_suffix('.'))
+        .and_then(|stem| stem.split_once('-'))
+        .is_some_and(|(pid, n)| {
+            [pid, n]
+                .iter()
+                .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+        });
+    (in_directory && named).then_some(path)
+}
 
 /// Interpreter selected for one start of the Nurt executable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

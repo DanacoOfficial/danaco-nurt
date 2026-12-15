@@ -6,7 +6,7 @@
 // Responsibility:   The `run` command and tool runs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-08
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `run` command and tool runs.
@@ -807,6 +807,12 @@ fn run_single<'a>(
                 if cause.is_none()
                     && let Some(prepared) = scan.take()
                 {
+                    // An interpreter that left its changes to this run, also
+                    // one that the program left running, ends before the scan;
+                    // a cancelled wait scans at once.
+                    let _users = _marker
+                        .as_ref()
+                        .and_then(|marker| marker.wait_for_users(ctx).ok());
                     record_changes(prepared, ctx, tx, &mut result)?;
                 }
                 let mut exec = exec_record(&launch.request, &result, launch.info.platform);

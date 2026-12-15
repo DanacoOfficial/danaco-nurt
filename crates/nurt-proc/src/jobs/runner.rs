@@ -6,7 +6,7 @@
 // Responsibility:   The cycle of one run, executed by a job thread.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-05
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cycle of one run, executed by a job thread.
@@ -325,6 +325,12 @@ impl JobRun {
             &cancel,
         );
         output.pump(ctx, store.as_ref(), true);
+        // An interpreter that left its changes to this job, also one that the
+        // program left running, ends before the scan; a cancelled wait scans
+        // at once.
+        let _users = _marker
+            .as_ref()
+            .and_then(|marker| marker.wait_for_users(ctx).ok());
         self.finish(supervised, process.as_ref(), end, scan, tx, store.as_ref());
         Ok(())
     }
