@@ -33,7 +33,7 @@ processes and the operating system. Programs are pipelines of typed records;
 each program is checked before it runs, and each run is described by a
 structured report of its effects.
 
-<img src="branding/readme/undo.gif" width="720" alt="Terminal recording of nurt 0.1.8: nurt replace changes mode = production to mode = staging in app.conf and reports an operation identifier; nurt history lists the operation; nurt undo with that identifier restores mode = production, which nurt read confirms.">
+<img src="branding/readme/undo.gif" width="720" alt="Terminal recording of nurt: nurt replace changes mode = production to mode = staging in app.conf and reports an operation identifier; nurt history lists the operation; nurt undo with that identifier restores mode = production, which nurt read confirms.">
 
 The recording shows a change to a file, the operation in the history and its
 undo. The script `branding/readme/record-undo-demo.py` runs the commands with

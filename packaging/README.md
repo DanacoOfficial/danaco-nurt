@@ -82,6 +82,7 @@ The program archive of Linux and macOS contains the directory `nurt-<version>-<t
 | `nurt` | executable | yes |
 | `sh`, `bash`, `pwsh`, `node`, `npm`, `npx` | symbolic links to `nurt`, the names of the compatibility interpreters | yes |
 | `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md` | texts | yes |
+| `branding/` | the images that `README.md` shows, under the paths of the repository | yes |
 | `man/man1/*.1` | manual pages | no |
 | `completions/nurt.bash`, `completions/_nurt`, `completions/nurt.fish` | shell completions | no |
 | `doc/` | the documentation site | no |
