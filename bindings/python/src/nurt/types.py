@@ -587,6 +587,7 @@ ErrorCode = Literal[
     "E_HASH_MISMATCH",
     "E_SERVICE",
     "E_SERVICE_NOT_RUNNING",
+    "E_SHELL_DENIED",
     "E_CATALOG",
     "E_CONFIG",
     "E_GIT_NOT_REPOSITORY",

@@ -1969,7 +1969,7 @@ name = "shell"
 type = "enum(none|sh|bash|powershell|cmd)"
 default = "none"
 values = ["none", "sh", "bash", "powershell", "cmd"]
-summary = "Deprecated. Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. Replacement: `run [\"program\", \"argument\"]` without a shell, or a command of Nurt; the report carries the note `deprecated_shell`."
+summary = "Deprecated. Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. Replacement: `run [\"program\", \"argument\"]` without a shell, or a command of Nurt; the report carries the note `deprecated_shell`. A shell named in `run.denied_shells` (by default `sh` and `bash`) is refused with `E_SHELL_DENIED` before anything runs."
 
 [[command.param]]
 name = "stdin_file"

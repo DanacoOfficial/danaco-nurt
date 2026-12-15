@@ -147,6 +147,7 @@ unit that represents the value exactly: `"120s"` is written as `"2m"`,
 | `NURT_SPACE_POLL_MS` | `space.poll_ms` | integer |
 | `NURT_RUN_TIMEOUT` | `run.timeout` | text |
 | `NURT_RUN_WAIT` | `run.wait` | text |
+| `NURT_RUN_DENIED_SHELLS` | `run.denied_shells` | list |
 | `NURT_LANGUAGE` | `output.language` | text |
 | `NURT_COLOR` | `output.color` | text |
 | `NURT_RESULTS_DIR` | `output.results_dir` | text |
@@ -282,6 +283,7 @@ Without the approval the answer is the same as for a threshold: the status `plan
 | `run.supervisor` | `auto`, `none` | `auto` | supervision of programs that continue in the background after the command line exits; `none` allows background programs only inside a long-lived process |
 | `run.waits_threshold` | duration | `3s` | waiting time above which a program is listed among the waits of a checked program |
 | `run.max_wait` | duration | `10m` | longest time one call of `jobs` waits for jobs (`wait` with `until`); a longer `wait` is shortened to it and the result carries a note |
+| `run.denied_shells` | list of names | `["bash", "sh", "dash", "ash"]` | shells that `run` does not start, by the name of the program without its directory and `.exe`; a run of one of them (`run ["bash", "-c", "…"]`, a script `run ["sh", "build.sh"]`, `shell: bash`, also after `env`, `sudo`, `doas`, `nice`, `nohup`, `timeout`, `stdbuf`, `setsid`, `time`) is refused with `E_SHELL_DENIED` before anything runs, and `fix` holds the program of Nurt that replaces the line when the correction has one; Nurt replaces these shells; `[]` allows every shell |
 
 ### 7.7 `[output]`
 

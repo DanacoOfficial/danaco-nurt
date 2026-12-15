@@ -253,6 +253,10 @@ const ERROR_TEXTS: &[(ErrorCode, &str)] = &[
         ErrorCode::ApprovalRequired,
         "polecenie krytyczne albo uruchomienie z podniesionymi uprawnieniami nie jest zatwierdzone przez wywołanie; plan został zwrócony, nic się nie zmieniło",
     ),
+    (
+        ErrorCode::ShellDenied,
+        "run uruchamia powłokę, której konfiguracja zabrania; nic nie zostało uruchomione",
+    ),
     (ErrorCode::StageFailed, "etap zakończył się błędem"),
     (
         ErrorCode::RolledBack,

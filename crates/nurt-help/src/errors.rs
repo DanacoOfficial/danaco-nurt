@@ -364,6 +364,11 @@ pub const NOTES: &[ErrorNote] = &[
         "read the reason, then repeat the same program with the call option approve: true (command line: --approve)",
     ),
     note(
+        ErrorCode::ShellDenied,
+        "a run starts a shell that the configuration denies (run.denied_shells); nothing ran",
+        "use the program in fix, or commands of Nurt: run [\"program\", \"argument\"] cwd: with |> lines |> filter |> first, search, lines",
+    ),
+    note(
         ErrorCode::StageFailed,
         "a stage failed",
         "read the cause in the error and the partial result, if any",

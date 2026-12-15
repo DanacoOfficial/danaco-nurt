@@ -536,6 +536,11 @@ error_codes! {
     /// the call; the plan is returned and nothing was changed. `fix` holds the same program, to be repeated with the
     /// approval (`approve: true`, in the command line `--approve`).
     ApprovalRequired = "E_APPROVAL_REQUIRED", [Plan], Ok;
+    /// A `run` starts a shell that the configuration denies (`run.denied_shells`,
+    /// by default `bash`, `sh`, `dash` and `ash`, which Nurt replaces); nothing
+    /// ran. `fix` holds the program of Nurt that replaces the line, when the
+    /// correction has one.
+    ShellDenied = "E_SHELL_DENIED", [Plan], Ok;
     /// A stage failed; `partial_read` in `details` may carry what was read.
     StageFailed = "E_STAGE_FAILED", [Read, Apply, Verify], Ok;
     /// The verification failed and the effect was rolled back.

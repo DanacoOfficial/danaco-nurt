@@ -162,7 +162,7 @@ To run a machine without the programs:
 
 1. Install Nurt and check that the names answer: `node --version`, `pwsh -Command 1+1`, `bash -c "echo ok"`, `cmd /C ver` print the answers of Nurt. `nurt doctor` lists a subcommand that the build does not contain.
 2. Remove the programs with the tool that installed them: `apt remove nodejs npm`, `brew uninstall node`, `winget uninstall OpenJS.NodeJS` for Node.js; `winget uninstall Microsoft.PowerShell` or `apt remove powershell` for PowerShell 7. Windows PowerShell 5.1 and `cmd.exe` are parts of Windows: their files stay on the disk, and with the installation for all users and the option "Replace cmd.exe (IFEO)" no start of them takes place. `bash` and `sh` of a Linux distribution are required by its own packages; remove them only on a system whose packages do not need them.
-3. Programs that run a batch file or a shell line through `run` need no program of the system either: `run ["bash", "-c", "..."]` and `run ["cmd", "/C", "..."]` start the interpreter of Nurt when `PATH` has no such program.
+3. Programs that run a batch file or a shell line through `run` need no program of the system either: `run ["bash", "-c", "..."]` and `run ["cmd", "/C", "..."]` start the interpreter of Nurt when `PATH` has no such program; `bash`, `sh`, `dash` and `ash` run only when `run.denied_shells` does not name them (by default it names them).
 
 `install.ps1`, winget, Scoop and Chocolatey install `nurt.exe` only; the names, `ComSpec` and the file types are made by the setup wizard (or its silent mode).
 

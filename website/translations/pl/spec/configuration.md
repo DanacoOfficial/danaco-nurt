@@ -152,6 +152,7 @@ rozmiary używają największej jednostki, która dokładnie reprezentuje warto�
 | `NURT_SPACE_POLL_MS` | `space.poll_ms` | liczba całkowita |
 | `NURT_RUN_TIMEOUT` | `run.timeout` | tekst |
 | `NURT_RUN_WAIT` | `run.wait` | tekst |
+| `NURT_RUN_DENIED_SHELLS` | `run.denied_shells` | lista |
 | `NURT_LANGUAGE` | `output.language` | tekst |
 | `NURT_COLOR` | `output.color` | tekst |
 | `NURT_RESULTS_DIR` | `output.results_dir` | tekst |
@@ -287,6 +288,7 @@ Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, pla
 | `run.supervisor` | `auto`, `none` | `auto` | nadzór nad programami, które kontynuują w tle po zakończeniu wiersza poleceń; `none` dopuszcza programy w tle wyłącznie wewnątrz długo żyjącego procesu |
 | `run.waits_threshold` | czas trwania | `3s` | czas oczekiwania, powyżej którego program jest wymieniany wśród oczekiwań sprawdzanego programu |
 | `run.max_wait` | czas trwania | `10m` | najdłuższy czas, przez który jedno wywołanie `jobs` czeka na zadania (`wait` z `until`); dłuższy `wait` jest skracany do tej wartości, a wynik zawiera notatkę |
+| `run.denied_shells` | lista nazw | `["bash", "sh", "dash", "ash"]` | powłoki, których `run` nie uruchamia, według nazwy programu bez katalogu i `.exe`; uruchomienie jednej z nich (`run ["bash", "-c", "…"]`, skrypt `run ["sh", "build.sh"]`, `shell: bash`, także po `env`, `sudo`, `doas`, `nice`, `nohup`, `timeout`, `stdbuf`, `setsid`, `time`) jest odrzucane błędem `E_SHELL_DENIED`, zanim cokolwiek się uruchomi, a `fix` zawiera program Nurt zastępujący wiersz, gdy korekta go zna; Nurt zastępuje te powłoki; `[]` dopuszcza każdą powłokę |
 
 ### 7.7 `[output]` {#77-output}
 

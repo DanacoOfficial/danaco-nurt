@@ -3596,6 +3596,11 @@
           "const": "E_APPROVAL_REQUIRED"
         },
         {
+          "description": "A `run` starts a shell that the configuration denies (`run.denied_shells`,\nby default `bash`, `sh`, `dash` and `ash`, which Nurt replaces); nothing\nran. `fix` holds the program of Nurt that replaces the line, when the\ncorrection has one.",
+          "type": "string",
+          "const": "E_SHELL_DENIED"
+        },
+        {
           "description": "A stage failed; `partial_read` in `details` may carry what was read.",
           "type": "string",
           "const": "E_STAGE_FAILED"

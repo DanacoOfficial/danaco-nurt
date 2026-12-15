@@ -63,6 +63,9 @@ impl Account {
         command
             .arg(program)
             .env_clear()
+            // The programs of these tests start `sh`, which `run.denied_shells`
+            // denies by default.
+            .env("NURT_RUN_DENIED_SHELLS", "")
             .env("HOME", self.home.path())
             .env("XDG_STATE_HOME", self.home.path().join("state"))
             .env("XDG_CONFIG_HOME", self.home.path().join("config"))

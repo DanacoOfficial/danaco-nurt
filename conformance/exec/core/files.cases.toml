@@ -864,6 +864,7 @@ expect = { report = { status = "ok", notable = [{ code = "mass_delete" }] } }
 
 [[case]]
 id = "exec/core/remove/job-irreversible"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "Removing a finished job deletes its entry and output, which are internal state of the console, so the removal is not marked irreversible."
 requires = ["os:unix"]

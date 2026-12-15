@@ -28,7 +28,12 @@ fn engine(state: &Path) -> Engine {
     let frontend = LanguageFrontend::new().expect("embedded front end");
     Engine::open(
         EngineConfig::system()
-            .with_sources(ConfigSources::isolated())
+            .with_sources(
+                ConfigSources::isolated().with_embedded(
+                    nurt_core::config::toml_table("[run]\ndenied_shells = []\n", "test")
+                        .expect("the configuration of the test is a table"),
+                ),
+            )
             .with_state_dir(state)
             .with_frontend(Arc::new(frontend)),
     )

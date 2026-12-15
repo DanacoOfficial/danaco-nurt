@@ -733,6 +733,7 @@ expect = { report = { status = "failed", error = { code = "E_TIMEOUT" } } }
 
 [[case]]
 id = "exec/system/suspend/job"
+config = "config/shells-allowed.toml"
 kind = "exec"
 summary = "suspend stops a running job until it is resumed and reports the change of process state."
 requires = ["os:unix"]
@@ -751,6 +752,7 @@ expect = { report = { records = { rows = [{ kind = "job", fields = { state = { t
 
 [[case]]
 id = "exec/system/resume/job"
+config = "config/shells-allowed.toml"
 kind = "exec"
 summary = "resume continues a suspended job; resuming a running job is not allowed."
 requires = ["os:unix"]

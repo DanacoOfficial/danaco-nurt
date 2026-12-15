@@ -766,6 +766,7 @@ pub const ENV_VARS: &[EnvVar] = &[
     env("NURT_SPACE_POLL_MS", "space.poll_ms", EnvKind::Integer),
     env("NURT_RUN_TIMEOUT", "run.timeout", EnvKind::Text),
     env("NURT_RUN_WAIT", "run.wait", EnvKind::Text),
+    env("NURT_RUN_DENIED_SHELLS", "run.denied_shells", EnvKind::List),
     env("NURT_LANGUAGE", "output.language", EnvKind::Text),
     env("NURT_COLOR", "output.color", EnvKind::Text),
     env("NURT_RESULTS_DIR", "output.results_dir", EnvKind::Text),

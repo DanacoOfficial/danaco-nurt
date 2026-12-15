@@ -1660,6 +1660,7 @@
     {
       "id": "log/coverage/remove-job",
       "kind": "log",
+      "config": "../exec/config/shells-allowed.toml",
       "class": "optional:log",
       "requires": [
         "os:unix"
@@ -2429,6 +2430,7 @@
     {
       "id": "log/coverage/run",
       "kind": "log",
+      "config": "../exec/config/shells-allowed.toml",
       "class": "optional:log",
       "requires": [
         "os:unix"
@@ -2530,6 +2532,7 @@
     {
       "id": "log/coverage/stop",
       "kind": "log",
+      "config": "../exec/config/shells-allowed.toml",
       "class": "optional:log",
       "requires": [
         "os:unix"
@@ -2561,6 +2564,7 @@
     {
       "id": "log/coverage/retry",
       "kind": "log",
+      "config": "../exec/config/shells-allowed.toml",
       "class": "optional:log",
       "requires": [
         "os:unix"
@@ -4125,6 +4129,7 @@
     {
       "id": "log/coverage/suspend",
       "kind": "log",
+      "config": "../exec/config/shells-allowed.toml",
       "class": "optional:log",
       "requires": [
         "os:unix"
@@ -4160,6 +4165,7 @@
     {
       "id": "log/coverage/resume",
       "kind": "log",
+      "config": "../exec/config/shells-allowed.toml",
       "class": "optional:log",
       "requires": [
         "os:unix"
@@ -5783,6 +5789,7 @@
     {
       "id": "log/coverage/run-background",
       "kind": "log",
+      "config": "../exec/config/shells-allowed.toml",
       "class": "optional:log",
       "requires": [
         "os:unix"
@@ -6805,6 +6812,7 @@
     {
       "id": "log/coverage/signal",
       "kind": "log",
+      "config": "../exec/config/shells-allowed.toml",
       "class": "optional:log",
       "requires": [
         "os:unix"
@@ -6836,6 +6844,7 @@
     {
       "id": "log/coverage/renice",
       "kind": "log",
+      "config": "../exec/config/shells-allowed.toml",
       "class": "optional:log",
       "requires": [
         "os:unix"
@@ -6871,6 +6880,7 @@
     {
       "id": "log/coverage/disown",
       "kind": "log",
+      "config": "../exec/config/shells-allowed.toml",
       "class": "optional:log",
       "requires": [
         "os:unix"
@@ -8798,6 +8808,40 @@
       "step": [
         {
           "program": "help \"find\"",
+          "expect": {
+            "report": {
+              "status": "ok"
+            }
+          },
+          "absent": [
+            "/report/op"
+          ]
+        },
+        {
+          "program": "undo",
+          "expect": {
+            "report": {
+              "status": "failed",
+              "error": {
+                "code": "E_LOG_NOOP"
+              }
+            }
+          },
+          "fs_after": "unchanged"
+        }
+      ]
+    },
+    {
+      "id": "log/coverage/context",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "The command context only reads and creates no log entry.",
+      "fs_before": {
+        "entries": []
+      },
+      "step": [
+        {
+          "program": "context",
           "expect": {
             "report": {
               "status": "ok"
@@ -11022,6 +11066,7 @@
     {
       "id": "log/coverage/jobs",
       "kind": "log",
+      "config": "../exec/config/shells-allowed.toml",
       "class": "optional:log",
       "requires": [
         "os:unix"

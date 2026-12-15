@@ -40,7 +40,7 @@ fn engine(state: &Path, project: &Path) -> Engine {
     let frontend = LanguageFrontend::new().expect("embedded front end");
     let scope = nurt_core::config::toml_table(
         &format!(
-            "[scope]\nproject_roots = [{:?}]\n[space]\nreserve = \"1mib\"\n",
+            "[scope]\nproject_roots = [{:?}]\n[space]\nreserve = \"1mib\"\n[run]\ndenied_shells = []\n",
             project.to_string_lossy()
         ),
         "test",

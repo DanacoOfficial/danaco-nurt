@@ -350,6 +350,11 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
         "przeczytaj powód, a potem powtórz ten sam program z opcją wywołania approve: true (wiersz poleceń: --approve)",
     ),
     note(
+        ErrorCode::ShellDenied,
+        "run uruchamia powłokę, której konfiguracja zabrania (run.denied_shells); nic nie zostało uruchomione",
+        "użyj programu z fix albo poleceń Nurt: run [\"program\", \"argument\"] cwd: z |> lines |> filter |> first, search, lines",
+    ),
+    note(
         ErrorCode::StageFailed,
         "etap zakończył się błędem",
         "przeczytaj przyczynę w błędzie oraz wynik częściowy, jeśli jest",
