@@ -35,7 +35,9 @@ use nurt_correct::distance::{
     EXPECTED_LIMIT, NameEntry, NameIndex, NameKind, Options, expected, osa,
 };
 use nurt_correct::lexical::Rule;
-use nurt_correct::lexical::paths::{EscapePlace, LiteralFix, normalize_path, read_escapes_at_on};
+use nurt_correct::lexical::paths::{
+    EscapePlace, LiteralFix, normalize_path, read_escapes_at_on, written_glued_path,
+};
 use nurt_correct::policy::{Class, MODE_PARAMS, is_effecting};
 use nurt_correct::record::{Correction, CorrectionKind, RuleFamily, RuleId};
 use nurt_correct::tables::{SynonymArg, Tables};
@@ -136,6 +138,10 @@ pub(crate) enum PathReading {
     Text,
     /// A regular expression written in a path place (`L22`).
     Regex,
+    /// A path without quotes that the lexer read as an expression led by a
+    /// regular expression (`/tmp/.cache/a.txt`); the place admits no other
+    /// reading (`L22`).
+    Glued,
     /// A text with escapes, read as written (`L24`).
     Escapes,
 }
@@ -223,6 +229,9 @@ pub(crate) struct Applied {
     /// correction: the regular expression written in a path place (`L22`),
     /// or the characters of a text with escapes (`L24`).
     pub(crate) reading: Option<String>,
+    /// The correction is the only reading its place admits; without it the
+    /// value fails with `E_TYPE`.
+    pub(crate) sole: bool,
 }
 
 impl Applied {
@@ -234,6 +243,7 @@ impl Applied {
             alternatives: Vec::new(),
             effecting: false,
             reading: None,
+            sole: false,
         }
     }
 
@@ -1053,6 +1063,27 @@ impl<'a> Binder<'a> {
         nurt_correct::lexical::paths::regex_to_path(&written, at).map(|_| written)
     }
 
+    /// Returns the path written without quotes that the lexer read as an
+    /// expression led by a regular expression (`/tmp/.cache/a.txt`), as the
+    /// text of the path (`L22`); `None` for any other expression.
+    pub(crate) fn glued_path(&self, expr: &Expr) -> Option<String> {
+        let corrector = self.active()?;
+        let mut leftmost = expr;
+        loop {
+            leftmost = match leftmost {
+                Expr::Bin { l, .. } => l,
+                Expr::Field { of: Some(of), .. } => of,
+                Expr::Regex { .. } => break,
+                _ => return None,
+            };
+        }
+        let span = match expr {
+            Expr::Bin { span, .. } | Expr::Field { span, .. } => (*span)?,
+            _ => return None,
+        };
+        written_glued_path(corrector.source, span).map(str::to_owned)
+    }
+
     /// Reads a text literal that has escapes changing a pattern or a path
     /// (`L24`) according to the place of its type; `None` when the literal
     /// needs no other reading, or when correction is off.
@@ -1100,7 +1131,7 @@ impl<'a> Binder<'a> {
             span: None,
         });
         let mut chain = Vec::new();
-        if reading == PathReading::Regex {
+        if matches!(reading, PathReading::Regex | PathReading::Glued) {
             chain.push((Rule::L22, written.to_owned(), quoted(written)));
         }
         let absolute = PathHost {
@@ -1140,6 +1171,7 @@ impl<'a> Binder<'a> {
             if reading != PathReading::Text {
                 applied.reading = Some(written.to_owned());
             }
+            applied.sole = reading == PathReading::Glued;
             self.record(applied);
         }
     }

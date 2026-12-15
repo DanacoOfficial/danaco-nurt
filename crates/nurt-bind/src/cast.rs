@@ -254,12 +254,16 @@ impl Binder<'_> {
         {
             return Ok(self.output_pipeline(p, *span)?);
         }
-        if place.per_record && is_record_expression(expr) {
+        // `/tmp/.cache/a.txt` parses as a regular expression with fields and
+        // divisions; a place that takes a path reads it as the path.
+        let glued = takes_path(ty) && self.glued_path(expr).is_some();
+        if !glued && place.per_record && is_record_expression(expr) {
             return Ok(self.expression(expr)?);
         }
-        if is_computed_from_names(expr)
-            || self.calls_a_defined_function(expr)
-            || (takes_text(ty) && matches!(expr, Expr::Bin { .. }) && is_text_join(expr))
+        if !glued
+            && (is_computed_from_names(expr)
+                || self.calls_a_defined_function(expr)
+                || (takes_text(ty) && matches!(expr, Expr::Bin { .. }) && is_text_join(expr)))
         {
             return Ok(self.expression(expr)?);
         }
@@ -442,6 +446,10 @@ impl Binder<'_> {
             Expr::Text { v, span } => (v.clone(), *span, PathReading::Text),
             Expr::Regex { v, flags, span } => match self.regex_as_path(v, flags) {
                 Some(written) => (written, *span, PathReading::Regex),
+                None => return Err(Cast::Mismatch),
+            },
+            Expr::Bin { span, .. } | Expr::Field { span, .. } => match self.glued_path(expr) {
+                Some(written) => (written, *span, PathReading::Glued),
                 None => return Err(Cast::Mismatch),
             },
             _ => return Err(Cast::Mismatch),
@@ -1519,6 +1527,17 @@ fn builtin_named_arguments(function: &str, names: &[String], span: Option<Span>)
     )
     .at(span)
     .found(name)
+}
+
+/// Whether the type takes a path: the scalar `path`, a list of it or a union
+/// with it.
+fn takes_path(ty: &ParamType) -> bool {
+    match ty {
+        ParamType::Scalar(ScalarType::Path) => true,
+        ParamType::List(inner) => takes_path(inner),
+        ParamType::Union(alternatives) => alternatives.iter().any(takes_path),
+        _ => false,
+    }
 }
 
 /// Returns the source range of an expression.
