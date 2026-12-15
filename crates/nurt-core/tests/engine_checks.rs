@@ -10,8 +10,9 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks around an effect, end to end through the engine: `assert` before
-//! the effect (step 3) and after it (step 5a), and `verify` with the rollback
-//! of the effect when the check fails.
+//! the effect (step 3) and after it (step 5a), where `count` is the number of
+//! targets of the change, and `verify` with the rollback of the effect when
+//! the check fails.
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -28,7 +29,8 @@ use support::{
 
 const BEFORE: &str = "find /data |> assert count: 3 |> remove";
 const BEFORE_WRONG: &str = "find /data |> assert count: 2 |> remove";
-const AFTER: &str = "find /data |> remove |> assert count: 1";
+// After a change `count` is the number of its targets: the three files.
+const AFTER: &str = "find /data |> remove |> assert count: 3";
 const AFTER_WRONG: &str = "find /data |> remove |> assert count: 2";
 const VERIFIED: &str = "find /data |> remove |> verify check: (find /data |> assert count: 0)";
 const VERIFIED_WRONG: &str =
@@ -64,7 +66,7 @@ fn programs() -> Programs {
         )
         .with(
             AFTER,
-            program(find_stage(), vec![remove_stage(), assert_stage("after", 1)]),
+            program(find_stage(), vec![remove_stage(), assert_stage("after", 3)]),
         )
         .with(
             AFTER_WRONG,

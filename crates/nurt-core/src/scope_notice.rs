@@ -90,6 +90,8 @@ fn stable_detail(detail: Option<&str>) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: a note that differs only in its numbers is the same
+    /// note.
     #[test]
     fn a_note_that_differs_only_in_its_numbers_is_the_same_note() {
         let mut noticed = BTreeSet::new();
@@ -109,6 +111,7 @@ mod tests {
         assert_eq!(later[0].severity, Severity::Info);
     }
 
+    /// The note of a skipped automatic detection of changes.
     fn skipped() -> NotableEntry {
         NotableEntry {
             severity: Severity::Notice,
@@ -117,6 +120,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the note keeps its severity once for a session.
     #[test]
     fn the_note_keeps_its_severity_once_for_a_session() {
         let mut noticed = BTreeSet::new();
@@ -133,6 +137,7 @@ mod tests {
         assert_eq!(other[0].severity, Severity::Notice);
     }
 
+    /// Covers the case: other notes keep their severity.
     #[test]
     fn other_notes_keep_their_severity() {
         let mut noticed = BTreeSet::new();

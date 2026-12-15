@@ -9,8 +9,47 @@
 // Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-use super::{overlapping, trace_text};
+use super::{overlapping, trace_text, without_unchanged_of_changed};
+use nurt_contracts::record::{Change, ChangeAction};
+use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::value::Value;
+
+/// Covers the case: the note unchanged of a path that the construct changed is left out.
+#[test]
+fn the_note_unchanged_of_a_changed_path_is_left_out() {
+    let changes = crate::effect::change_facts(
+        vec![Change::new(
+            nurt_testkit::paths::abs("/srv/f.txt"),
+            ChangeAction::Create,
+        )],
+        None,
+    );
+    let at = |code: Notable, path: &str| NotableEntry {
+        path: Some(path.to_owned()),
+        ..NotableEntry::new(code)
+    };
+    let kept = without_unchanged_of_changed(
+        vec![
+            at(Notable::Unchanged, "/srv/f.txt"),
+            at(Notable::Unchanged, "/srv/other.txt"),
+            at(Notable::NothingMatched, "/srv/f.txt"),
+            NotableEntry::new(Notable::Unchanged),
+        ],
+        &changes,
+    );
+    let shown: Vec<(&str, Option<&str>)> = kept
+        .iter()
+        .map(|entry| (entry.code.as_str(), entry.path.as_deref()))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("unchanged", Some("/srv/other.txt")),
+            ("nothing_matched", Some("/srv/f.txt")),
+            ("unchanged", None),
+        ]
+    );
+}
 
 /// Covers the case: trace text shows scalars lists and types.
 #[test]

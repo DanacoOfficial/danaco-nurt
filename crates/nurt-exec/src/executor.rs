@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use nurt_contracts::bound::{BoundParam, Phase};
 use nurt_contracts::env::Clock;
-use nurt_contracts::error::{Error, ErrorCode, Result};
+use nurt_contracts::error::{Error, ErrorCode, Result, STARTED_DETAIL};
 use nurt_contracts::log::{MutationTx, RollbackReason};
 use nurt_contracts::report::{IrreversibleEntry, Notable, NotableEntry, ReportPart, ReportStatus};
 use nurt_contracts::stage::{
@@ -368,6 +368,10 @@ struct RunState {
     last_value: Option<nurt_contracts::value::Value>,
     /// Exit code of the last program run.
     exit_code: Option<i64>,
+    /// The condition of a loop that reads `exit_code` ended the loop after
+    /// the last program run, so the program accepted that exit code: the
+    /// run is not the failure of the construct. A later run clears it.
+    exit_accepted: bool,
     /// Place of the running part in the construct.
     path: Vec<String>,
     /// Nesting of the calls of functions.
@@ -1025,6 +1029,7 @@ impl<'e> Execution<'e> {
         let mut applied = match applied {
             Ok(applied) => applied,
             Err(error) => {
+                drop_marks_of_an_effect_that_did_not_start(&mut report, &error);
                 outcome.effect = Some(report);
                 return outcome.fail(error);
             }
@@ -1315,6 +1320,16 @@ fn record_applied(
     }
     report.detached = applied.detached;
     report.handle = handle;
+}
+
+/// Leaves the irreversible marks of the plan out of the report of an effect
+/// whose error states that it did not start (`started: false`, as a remote
+/// engine that could not be started): nothing happened in the world, so the
+/// marks would report an effect that does not exist.
+fn drop_marks_of_an_effect_that_did_not_start(report: &mut EffectReport, error: &Error) {
+    if error.details.get(STARTED_DETAIL) == Some(&serde_json::Value::Bool(false)) {
+        report.irreversible.clear();
+    }
 }
 
 /// Builds the error of a check that failed after the changes were restored.

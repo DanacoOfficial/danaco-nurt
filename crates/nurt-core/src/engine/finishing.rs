@@ -474,8 +474,12 @@ impl Engine {
                 if let Some(compiled) = self.auto_accept_case(&error, text, variant, prepared) {
                     return Ok(compiled);
                 }
-                if let Some(compiled) = self.fill_from_context(&error, text, variant, prepared) {
-                    return Ok(compiled);
+                match self.fill_from_context(&error, text, variant, prepared) {
+                    Some(crate::context_fill::Filled::Ready(compiled)) => return Ok(*compiled),
+                    Some(crate::context_fill::Filled::Offered(program)) => {
+                        error.next_steps.push(program);
+                    }
+                    None => {}
                 }
                 match self.natural_language(&error, text, variant, prepared) {
                     Understood::Program(compiled) => return Ok(*compiled),

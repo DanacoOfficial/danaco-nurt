@@ -550,10 +550,13 @@ fn job_block(out: &mut Lines, report: &Report) {
     if let Some(pid) = field_u64(job, "pid") {
         parts.push(format!("pid {pid}"));
     }
-    parts.push(format!(
-        "command {}",
-        json_array(&field_texts(job, "command"))
-    ));
+    // A call that continues in the background runs a program of the
+    // language, kept in `label`, and has no command line of a process.
+    let command = field_texts(job, "command");
+    match field_str(job, "label").filter(|_| command.is_empty()) {
+        Some(program) => parts.push(format!("program {program}")),
+        None => parts.push(format!("command {}", json_array(&command))),
+    }
     for (label, name) in [("cwd", "cwd"), ("started", "started")] {
         if let Some(value) = job.get(name) {
             parts.push(format!("{label} {}", value_text(value)));

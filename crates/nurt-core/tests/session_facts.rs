@@ -151,6 +151,51 @@ fn an_omitted_path_is_the_file_changed_last() {
     assert!(other.report.error.is_some());
 }
 
+/// A change that waits for approval does not join `@changed`, and a change
+/// that omits `path` is not run with a path nobody wrote: its error names the
+/// program with the file changed last as the next step, and the file stays.
+#[test]
+fn a_change_without_path_is_offered_and_not_run() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path());
+    let kept = temp.path().join("kept.txt");
+    std::fs::write(&kept, "keep\n").unwrap();
+    let refused = run(&engine, &format!("erase \"{}\"", text(&kept)), "s-1");
+    assert_eq!(
+        refused
+            .report
+            .error
+            .as_ref()
+            .map(|error| error.code().as_str()),
+        Some("E_APPROVAL_REQUIRED")
+    );
+    let facts = nurt_core::context::load(engine.state_dir().unwrap(), "s-1");
+    assert!(facts.changed.is_empty(), "{facts:?}");
+
+    let target = temp.path().join("last.txt");
+    let written = run(
+        &engine,
+        &format!("write \"{}\" \"x\\n\"", text(&target)),
+        "s-1",
+    );
+    assert!(written.report.error.is_none(), "{:?}", written.report.error);
+    for program in ["remove", "rename to: \"other.txt\""] {
+        let offered = run(&engine, program, "s-1");
+        let error = offered.report.error.as_ref().expect("the path is missing");
+        assert_eq!(error.code().as_str(), "E_MISSING_PARAM", "{program}");
+        assert!(
+            error
+                .next_steps
+                .iter()
+                .any(|step| step.contains("last.txt")),
+            "{program}: {:?}",
+            error.next_steps
+        );
+        assert!(target.exists(), "{program} changed the file");
+    }
+    assert!(kept.exists());
+}
+
 /// With the verbosity `detailed`, the second call that fails with the same
 /// error names the first, and offers the program that lists the failed calls;
 /// the other verbosities leave the conclusions out.

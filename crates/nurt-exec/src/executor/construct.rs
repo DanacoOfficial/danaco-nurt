@@ -34,7 +34,9 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::kinds::{EffectKind, Reversibility};
 use nurt_contracts::log::{BeginRequest, MutationTx, OpHandle, OpKind, RollbackReason, SessionId};
 use nurt_contracts::record::ChangeAction;
-use nurt_contracts::report::{Irreversible, IrreversibleEntry, ReportPart, ReportStatus};
+use nurt_contracts::report::{
+    Irreversible, IrreversibleEntry, Notable, NotableEntry, ReportPart, ReportStatus,
+};
 use nurt_contracts::spec::ParamType;
 use nurt_contracts::stage::{CancelReason, ExecStep, StageInput};
 use nurt_contracts::value::{Fields, Record, RecordKind, Value};
@@ -150,14 +152,17 @@ fn record_failures(
     }
 }
 
-/// The report of the effect of an entry of a construct: one operation for all the changes of its parts.
+/// The report of the effect of an entry of a construct: one operation for all the changes of its parts. The changes get the kinds of their entries from the committed log entry, so that a directory is counted as a directory.
 fn bulk_effect(
     name: &str,
     applied: bool,
-    changes: Vec<crate::outcome::ChangeFacts>,
+    mut changes: Vec<crate::outcome::ChangeFacts>,
     irreversible: Vec<IrreversibleEntry>,
     handle: Option<OpHandle>,
 ) -> EffectReport {
+    if let Some(handle) = &handle {
+        crate::effect::fill_entry_kinds(&mut changes, handle);
+    }
     EffectReport {
         command: name.to_owned(),
         applied,
@@ -170,6 +175,37 @@ fn bulk_effect(
         handle,
         rollback: None,
     }
+}
+
+/// Whether a condition reads `exit_code`, the exit code of the last program
+/// run: by itself, or inside a comparison, a negation, a call or a list.
+fn reads_exit_code(condition: &BoundExpr) -> bool {
+    match condition {
+        BoundExpr::Ref(reference) => reference.name == EXIT_CODE,
+        BoundExpr::Un { x, .. } | BoundExpr::Spread { x, .. } => reads_exit_code(x),
+        BoundExpr::Bin { l, r, .. } => reads_exit_code(l) || reads_exit_code(r),
+        BoundExpr::Call { args, .. } => args.iter().any(reads_exit_code),
+        BoundExpr::List { items, .. } => items.iter().any(reads_exit_code),
+        _ => false,
+    }
+}
+
+/// The notes of an entry of a construct without the note `unchanged` of a path that a part of the entry changed: a loop that creates a file and then writes the same content again changed the file, as the list of changes says, so the note would contradict it.
+fn without_unchanged_of_changed(
+    notable: Vec<NotableEntry>,
+    changes: &[crate::outcome::ChangeFacts],
+) -> Vec<NotableEntry> {
+    notable
+        .into_iter()
+        .filter(|entry| {
+            entry.code != Notable::Unchanged
+                || !entry.path.as_deref().is_some_and(|path| {
+                    changes
+                        .iter()
+                        .any(|facts| facts.change.path.as_str() == path)
+                })
+        })
+        .collect()
 }
 
 /// The irreversible entries of an entry of a construct: the parts that the plan marks irreversible are listed whether or not they ran, and the entries that the parts reported are added.
@@ -370,6 +406,7 @@ impl<'e> Execution<'e> {
         let mut kept = outer;
         kept.last_value = finished.last_value.clone();
         kept.exit_code = finished.exit_code;
+        kept.exit_accepted = finished.exit_accepted;
         kept.completed = finished.completed.or(kept.completed);
         kept.handle = finished.handle.clone().or(kept.handle.take());
         self.restore_state(kept);
@@ -496,13 +533,14 @@ impl<'e> Execution<'e> {
             last,
             handle: kept_handle,
             completed,
+            exit_accepted,
             ..
         } = state;
         let handle = handle.or(kept_handle);
         let irreversible = listed_irreversible(announced, irreversible);
         let changed = !changes.is_empty() || !irreversible.is_empty() || handle.is_some();
         operation.result = last;
-        operation.notable = notable;
+        operation.notable = without_unchanged_of_changed(notable, &changes);
         if changed {
             let applied = opened && handle.is_some() && failures.rolled.is_none() && !self.preview;
             operation.effect = Some(bulk_effect(
@@ -527,6 +565,7 @@ impl<'e> Execution<'e> {
             operation.construct = Some(ConstructOutcome {
                 name: name.to_owned(),
                 parts: std::mem::take(parts),
+                exit_accepted,
             });
         }
     }
@@ -1203,7 +1242,11 @@ impl<'e> Execution<'e> {
                 }
                 Control::Next | Control::Continue => {}
             }
-            if self.preview || self.evaluate_condition(until)? {
+            if self.preview {
+                break;
+            }
+            if self.evaluate_condition(until)? {
+                self.accept_exit_code(until);
                 break;
             }
             if let Some(interval) = every_ms {
@@ -1243,6 +1286,9 @@ impl<'e> Execution<'e> {
                 break;
             }
             if !self.evaluate_condition(cond)? {
+                if count > 0 && !self.preview {
+                    self.accept_exit_code(cond);
+                }
                 break;
             }
             count += 1;
@@ -1268,6 +1314,19 @@ impl<'e> Execution<'e> {
         part.note = note;
         self.push_part(part);
         Ok(ended)
+    }
+
+    /// Notes that the condition of a loop ended the loop and that it reads
+    /// `exit_code`: the program stated which exit code it waits for, so the
+    /// last program run did not fail the construct. Only an exit code other
+    /// than 0 is noted: a run that ended with 0 fails nothing, and its report
+    /// keeps the usual shape (`repeat until: exit_code == 0`).
+    fn accept_exit_code(&self, condition: &BoundExpr) {
+        if reads_exit_code(condition) {
+            self.with_state(|state| {
+                state.exit_accepted = state.exit_code.is_some_and(|code| code != 0);
+            });
+        }
     }
 
     /// Returns the time that has passed since the moment.
@@ -1836,6 +1895,7 @@ impl<'e> Execution<'e> {
             state.notable.extend(outcome.notable.clone());
             if let Some(code) = exit {
                 state.exit_code = Some(code);
+                state.exit_accepted = false;
             }
             state.last_value = Some(outcome.result.to_value());
             state.last = outcome.result.clone();

@@ -320,6 +320,40 @@ fn each_runs_the_block_per_record_in_one_entry_and_one_undo_reverses_it() {
 }
 
 #[test]
+fn a_construct_counts_the_directories_of_its_parts_as_directories() {
+    let world = world();
+    let response = world.run(&format!(
+        "steps {{\n    create \"{sub}\" type: directory parents: true\n    write \"{a}\" \"a\"\n    write \"{b}\" \"b\"\n}}\n",
+        sub = world.at("tree/src/sub"),
+        a = world.at("tree/src/sub/a.txt"),
+        b = world.at("tree/src/b.txt"),
+    ));
+    assert_ok(&response);
+    // The parts change the world inside the transaction of the construct:
+    // the kinds of their entries come from the committed log entry.
+    let targets = response.report.targets.as_ref().unwrap();
+    assert_eq!(
+        (targets.files, targets.directories),
+        (Some(2), Some(3)),
+        "{targets:?}"
+    );
+    world.put("logs/a.log", "a");
+    world.put("logs/b.log", "b");
+    let copied = world.run(&format!(
+        "each (find \"{src}\" glob: \"*.log\") as f {{\n    copy f.path into: \"{dst}\"\n}}\n",
+        src = world.at("logs"),
+        dst = world.at("copies"),
+    ));
+    assert_ok(&copied);
+    let targets = copied.report.targets.as_ref().unwrap();
+    assert_eq!(
+        (targets.files, targets.directories),
+        (Some(2), Some(1)),
+        "{targets:?}"
+    );
+}
+
+#[test]
 fn each_in_read_mode_returns_the_records_of_all_iterations() {
     let world = world();
     for name in ["a", "b", "c", "d"] {
@@ -743,6 +777,10 @@ fn script_parameters_are_checked_before_any_effect() {
         declaration.to_string().contains("times: int = 2"),
         "{declaration}"
     );
+    // The value was given as a JSON text: the error names a text, not a
+    // bare word of the language.
+    let message = &wrong.report.error.as_ref().unwrap().message;
+    assert!(!message.contains("bare word"), "{message}");
     assert!(world.read("out").is_none());
     let given = world.with_params(&program, json!({"name": "hello", "times": "3"}));
     assert_ok(&given);

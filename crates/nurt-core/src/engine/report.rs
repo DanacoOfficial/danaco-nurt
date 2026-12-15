@@ -887,13 +887,14 @@ pub(super) fn with_engine_edits<'c>(
     builder.engine_edits(lsp, syntax)
 }
 
-/// Adds the effect of an operation to the report: its notes, the irreversible entries, the changes (unless the effect was not applied and the program failed), the number of the log operation and, for the last operation, the records of the effect.
+/// Adds the effect of an operation to the report: its notes, the irreversible entries, the changes (unless the effect was not applied and the program failed), the number of the log operation and, for the last operation, the records of the effect. With `rows` the programs that ran are rows of the records and none of them is the `exec` of the report.
 fn add_effect<'c>(
     mut builder: ReportBuilder<'c>,
     effect: nurt_exec::EffectReport,
     result: &ResultData,
     status: ReportStatus,
     is_last: bool,
+    rows: bool,
 ) -> ReportBuilder<'c> {
     let undone =
         matches!(status, ReportStatus::Failed | ReportStatus::RolledBack) && !effect.applied;
@@ -916,7 +917,7 @@ fn add_effect<'c>(
         builder = builder.op(op);
     }
     if is_last {
-        builder = add_effect_records(builder, &result.records);
+        builder = add_effect_records(builder, &result.records, rows);
     }
     builder
 }
@@ -946,9 +947,13 @@ fn add_changes<'c>(
     }))
 }
 
-/// Adds the records of the last operation that the first line of the report states: the program that ran, the job, and the effect of a repository operation (the move of the head, the conflicts left).
-fn add_effect_records<'c>(mut builder: ReportBuilder<'c>, records: &[Record]) -> ReportBuilder<'c> {
-    let one_program = !several_programs(records);
+/// Adds the records of the last operation that the first line of the report states: the program that ran (unless the programs are `rows` of the records), the job, and the effect of a repository operation (the move of the head, the conflicts left).
+fn add_effect_records<'c>(
+    mut builder: ReportBuilder<'c>,
+    records: &[Record],
+    rows: bool,
+) -> ReportBuilder<'c> {
+    let one_program = !rows;
     for record in records {
         builder = match record.kind {
             RecordKind::Exec if one_program => builder.exec(record.clone()),
@@ -986,6 +991,7 @@ pub(super) fn add_operation<'c>(
         result,
         effect,
         notable,
+        construct,
         ..
     } = operation;
     builder = builder.notes(notable);
@@ -994,14 +1000,19 @@ pub(super) fn add_operation<'c>(
     }
     let is_last = last == Some(index);
     // The programs of the iterations of a loop are listed as rows; one
-    // program is the `exec` of the report.
-    let skip: &[RecordKind] = match (effect.is_some(), several_programs(&result.records)) {
+    // program is the `exec` of the report, and its exit code the outcome of
+    // the program. A program whose exit code the condition of a loop waited
+    // for (`repeat until: exit_code == 1`) is a row as well: the loop ended
+    // as the program asked, so that exit code is not a failure.
+    let accepted = construct.is_some_and(|construct| construct.exit_accepted);
+    let rows = accepted || several_programs(&result.records);
+    let skip: &[RecordKind] = match (effect.is_some(), rows) {
         (true, false) => &[RecordKind::Effect, RecordKind::Exec, RecordKind::Job],
         (true, true) => &[RecordKind::Effect, RecordKind::Job],
         (false, _) => &[],
     };
     if let Some(effect) = effect {
-        builder = add_effect(builder, effect, &result, status, is_last);
+        builder = add_effect(builder, effect, &result, status, is_last, rows);
     }
     if is_last && let Some(page) = records_page(&result, skip, empty_kind) {
         builder = builder.records(page);

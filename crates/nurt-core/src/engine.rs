@@ -833,6 +833,13 @@ impl Engine {
         let inverses = state
             .as_ref()
             .map(|state| InverseLog::in_state(state.root()));
+        if let (Some(log), Some(inverses)) = (&log, &inverses) {
+            // `history` lists an entry undone by inverse programs as undone,
+            // before its filter of the state.
+            log.set_standing(Arc::new(crate::inverse::InverseStanding::new(
+                inverses.clone(),
+            )));
+        }
         let default_session = config
             .session
             .map(SessionId::new)
@@ -1258,6 +1265,17 @@ impl Engine {
     /// Returns `E_UNSUPPORTED` without a log and the error of the
     /// log otherwise.
     pub fn history(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>, Error> {
+        self.log()?.listing(query)
+    }
+
+    /// Operations recorded in the log, in the states of the log itself: an
+    /// entry that inverse programs undid is still available there, and the
+    /// choice of the entry of a bare `undo` follows these states.
+    ///
+    /// # Errors
+    ///
+    /// As [`Engine::history`].
+    pub(crate) fn log_history(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>, Error> {
         self.log()?.history(query)
     }
 
@@ -1813,7 +1831,7 @@ impl Engine {
     /// # Errors
     ///
     /// Returns an error when the engine was opened without an operation log.
-    fn log(&self) -> Result<&dyn LogStore, Error> {
+    pub(crate) fn log(&self) -> Result<&dyn LogStore, Error> {
         self.inner.log.as_deref().ok_or_else(|| unavailable("log"))
     }
 

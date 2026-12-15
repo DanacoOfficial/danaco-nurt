@@ -197,6 +197,13 @@ fn reads_a_stored_run(report: &Report) -> bool {
     report.kind == "test.show"
 }
 
+/// Whether the report only reads a job (`jobs`): a job that failed is shown
+/// in the content of the result (its state, exit code and output), and
+/// reading it does not fail.
+fn reads_a_job(report: &Report) -> bool {
+    report.kind == "jobs" && report.exec.is_none()
+}
+
 /// Reports whether the analysis record did not pass.
 fn analysis_failed(record: &Record) -> bool {
     matches!(record.get("passed"), Some(Value::Bool(false)))
@@ -231,7 +238,8 @@ fn conflict_count(record: &Record) -> usize {
 }
 
 /// Computes the verdict of a report: `ERROR` when the answer carries an error
-/// or a run, a test run, an analysis or a check did not succeed, `DECISION`
+/// or a run, a test run, an analysis or a check did not succeed (reading a job
+/// or a stored test run is not such a run), `DECISION`
 /// when the result is a plan, a refusal that waits for an approval or a
 /// choice, or a repository that holds conflicts to resolve, and `OK`
 /// otherwise.
@@ -250,7 +258,7 @@ pub(crate) fn verdict_of(report: &Report) -> Verdict {
         ReportStatus::Planned => return Verdict::Decision,
         _ => {}
     }
-    let failed = run_record(report).is_some_and(exec_failed)
+    let failed = (run_record(report).is_some_and(exec_failed) && !reads_a_job(report))
         || finding_counts(report).is_some_and(|counts| counts[0] > 0)
         || (test_record(report).is_some_and(test_failed) && !reads_a_stored_run(report))
         || record_of(report, RecordKind::Analysis).is_some_and(analysis_failed)

@@ -40,6 +40,9 @@ pub(crate) type Early = Result<Compiled, Error>;
 /// Time allowed to a backend beyond the time limit of the request.
 const BACKEND_GRACE: Duration = Duration::from_secs(30);
 
+/// Entries read at once when the entry of a bare `undo` is chosen.
+const CHOICE_PAGE: u32 = 200;
+
 /// How [`Engine::run_elevated`] picks the backends and what it reports.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Route {
@@ -476,7 +479,7 @@ impl Engine {
             return false;
         };
         let record = |id: u64| {
-            self.history(&nurt_contracts::log::HistoryQuery {
+            self.log_history(&nurt_contracts::log::HistoryQuery {
                 id: Some(nurt_contracts::log::OpId(id)),
                 ..nurt_contracts::log::HistoryQuery::default()
             })
@@ -504,7 +507,7 @@ impl Engine {
         let compiled = self.compile_early(request, prepared)?.ok()?;
         let id = entry_id(&compiled.bound)?;
         let record = |id: u64| {
-            self.history(&nurt_contracts::log::HistoryQuery {
+            self.log_history(&nurt_contracts::log::HistoryQuery {
                 id: Some(nurt_contracts::log::OpId(id)),
                 ..nurt_contracts::log::HistoryQuery::default()
             })
@@ -538,7 +541,7 @@ impl Engine {
     ) -> Option<(&'static str, u64)> {
         let name = bare_stage(bound)?;
         let records = self
-            .history(&nurt_contracts::log::HistoryQuery::default())
+            .log_history(&nurt_contracts::log::HistoryQuery::default())
             .ok()?;
         let by_id = |id: u64| records.iter().find(|record| record.id == id);
         let elevated = |action: &Option<String>| {
@@ -566,10 +569,71 @@ impl Engine {
         if bare_stage(bound) != Some("undo") {
             return None;
         }
-        let records = self
-            .history(&nurt_contracts::log::HistoryQuery::default())
+        // The listing gives the states that the log records for entries undone
+        // by inverse programs or expired as irreversible, and for the entries
+        // written before those records the states of the file of the inverse
+        // operations. An entry that inverse programs wrote is itself an undo
+        // and is undone only by its number.
+        let inverses = self.inner.inverses.as_ref();
+        let written_by_programs = |id: u64| {
+            inverses
+                .and_then(|log| log.newest(id))
+                .is_some_and(|kept| kept.restores.is_some())
+        };
+        self.newest_choice(true, |records| {
+            records
+                .iter()
+                .filter(|record| !written_by_programs(record.id))
+                .find(|record| {
+                    bare_choice(std::slice::from_ref(*record), "undo", session).is_some()
+                })
+                .map(|record| record.id)
+        })
+    }
+
+    /// The entry that the log alone chooses for a bare `undo`: the newest
+    /// available entry of the session in the states of the log itself, also
+    /// one that inverse programs wrote.
+    pub(crate) fn bare_log_target(
+        &self,
+        session: Option<&crate::session::SessionId>,
+    ) -> Option<u64> {
+        self.newest_choice(false, |records| {
+            bare_choice(records, "undo", session).map(|record| record.id)
+        })
+    }
+
+    /// The first answer of `choose` over the entries of the log, newest
+    /// first, read page by page until it answers or the log has no more
+    /// entries: a choice does not stop at the first page when the newest
+    /// entries were all undone. `listed` reads the states of `history` (with
+    /// those that the host gives), otherwise the states of the log itself.
+    fn newest_choice(
+        &self,
+        listed: bool,
+        choose: impl Fn(&[nurt_contracts::log::OperationRecord]) -> Option<u64>,
+    ) -> Option<u64> {
+        let mut before = None;
+        loop {
+            let query = nurt_contracts::log::HistoryQuery {
+                before,
+                limit: Some(CHOICE_PAGE),
+                ..nurt_contracts::log::HistoryQuery::default()
+            };
+            let page = if listed {
+                self.history(&query)
+            } else {
+                self.log_history(&query)
+            }
             .ok()?;
-        bare_choice(&records, "undo", session).map(|record| record.id)
+            if let Some(found) = choose(&page) {
+                return Some(found);
+            }
+            if page.len() < usize::try_from(CHOICE_PAGE).unwrap_or(usize::MAX) {
+                return None;
+            }
+            before = Some(nurt_contracts::log::OpId(page.last()?.id));
+        }
     }
 
     /// The request that carries the call parameters written on the stages of
@@ -724,7 +788,7 @@ fn bare_choice<'r>(
 
 /// `undo` or `redo` when the program has such a stage that names no entry and
 /// no other selector.
-fn bare_stage(bound: &BoundDocument) -> Option<&'static str> {
+pub(crate) fn bare_stage(bound: &BoundDocument) -> Option<&'static str> {
     const SELECTORS: [&str; 6] = ["id", "to", "file", "paths", "since", "all_sessions"];
     for statement in &bound.program.statements {
         let BoundStatement::Pipeline(pipeline) = statement else {

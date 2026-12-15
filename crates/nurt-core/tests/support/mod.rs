@@ -151,10 +151,13 @@ impl EffectStage for Remove {
         let Targets(targets) = plan
             .take_state::<Targets>()
             .ok_or_else(|| Error::new(ErrorCode::Internal, "the plan has no targets"))?;
+        // As the commands of files do, the record states the number of targets.
+        let count = i64::try_from(targets.len()).unwrap_or(i64::MAX);
         apply_ops(tx, targets.into_iter().map(FileOp::remove).collect())?;
         let effect = Record::new(RecordKind::Effect)
             .with("status", Value::Enum("ok".to_owned()))
-            .with("kind", Value::Text("remove".to_owned()));
+            .with("kind", Value::Text("remove".to_owned()))
+            .with("targets", Value::Int(count));
         let mut outcome = EffectOutcome::new(StageOutput::records(RecordStream::once(effect)));
         outcome.changes = plan.changes;
         Ok(outcome)

@@ -66,6 +66,8 @@ fn an_each_that_reads_returns_the_records_of_every_iteration() {
     assert_eq!(rows, Some(3));
 }
 
+/// Runs `sh`, which only Unix systems carry.
+#[cfg(unix)]
 #[test]
 fn exit_code_is_known_after_a_program_run_by_its_own_statement() {
     let response =
@@ -75,5 +77,59 @@ fn exit_code_is_known_after_a_program_run_by_its_own_statement() {
         ReportStatus::Ok,
         "{:?}",
         response.report.error
+    );
+}
+
+/// Runs one statement and returns the answer; `{dir}` in the program is a new
+/// directory, the working directory of the programs that the statement runs.
+#[cfg(unix)]
+fn run_one(program: &str) -> Response {
+    let temp = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let work = temp.path().join("work");
+    std::fs::create_dir(&work).unwrap();
+    let engine = engine(&temp.path().join("state"));
+    let dir = work.display().to_string().replace('\\', "/");
+    let response = engine.run(&Request::program(program.replace("{dir}", &dir)));
+    response.validate().unwrap();
+    response
+}
+
+/// Covers the case: a loop that ends by the exit code its condition waits for
+/// lists the program among its records and does not take that exit code as the
+/// outcome of the program; a loop that ends by another condition still does.
+/// Runs `sh`, which only Unix systems carry.
+#[cfg(unix)]
+#[test]
+fn a_loop_that_waits_for_an_exit_code_does_not_fail_by_it() {
+    let body = "{\n    run [\"sh\", \"-c\", \"exit 3\"] cwd: \"{dir}\"\n}\n";
+    let waited = run_one(&format!("repeat until: exit_code == 3 limit: 3 {body}"));
+    let report = &waited.report;
+    assert_eq!(report.status, ReportStatus::Ok, "{:?}", report.error);
+    assert!(report.error.is_none(), "{:?}", report.error);
+    assert!(report.exec.is_none(), "{:?}", report.exec);
+    let rows = report.records.as_ref().map(|page| page.rows.len());
+    assert_eq!(rows, Some(1));
+
+    let other = run_one(&format!("repeat until: exists \"{{dir}}\" limit: 3 {body}"));
+    let exec = other.report.exec.as_ref().expect("the program of the loop");
+    assert_eq!(
+        exec.get("exit_code"),
+        Some(&nurt_contracts::value::Value::Int(3))
+    );
+
+    // A loop that waits for the exit code 0 keeps the usual shape: the
+    // program stays in `exec`.
+    let body = "{\n    run [\"sh\", \"-c\", \"exit 0\"] cwd: \"{dir}\"\n}\n";
+    let zero = run_one(&format!("repeat until: exit_code == 0 limit: 3 {body}"));
+    assert_eq!(
+        zero.report.status,
+        ReportStatus::Ok,
+        "{:?}",
+        zero.report.error
+    );
+    let exec = zero.report.exec.as_ref().expect("the program of the loop");
+    assert_eq!(
+        exec.get("exit_code"),
+        Some(&nurt_contracts::value::Value::Int(0))
     );
 }
