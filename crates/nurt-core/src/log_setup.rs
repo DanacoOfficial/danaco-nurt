@@ -24,6 +24,14 @@
 //! [`START_WAIT_FACTOR`] times that limit. A start that does not finish in
 //! time is reported as a problem of the log, as a failed start is, and
 //! admission finds the service down until the helper thread finishes.
+//!
+//! A volume in memory (tmpfs) holds no trash, because its content does not
+//! survive a restart. The volume of the state directory is the exception:
+//! when the state itself lies in memory, a trash there lasts exactly as long
+//! as the state, so it holds the trash unless the configuration names the
+//! volume ([`trash_settings`]). A change is then undone the same way on every
+//! host, instead of running without undo or waiting for an approval only
+//! where the temporary directory is in memory.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -32,13 +40,13 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError, Wea
 use std::thread;
 use std::time::Duration;
 
-use nurt_contracts::config::ConfigLayer;
+use nurt_contracts::config::{ConfigLayer, NurtTrashConfig, VolumeOverride};
 use nurt_contracts::env::Clock;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileLock, Follow, Fs, FsWrite, VolumeId, VolumeInfo};
 use nurt_contracts::log::{
-    Eligibility, ExpiredEntry, ExpiryReason, LogStore, OpId, RecoveryReport, ServiceLiveness,
-    SweepReport, VolumeState,
+    Eligibility, ExpiredEntry, ExpiryReason, InactiveReason, LogStore, OpId, RecoveryReport,
+    ServiceLiveness, SweepReport, VolumeState,
 };
 use nurt_fs::failpoint::NoFailpoints;
 use nurt_space::admission::{ServiceLink, SpaceAdmission};
@@ -48,7 +56,7 @@ use nurt_space::service::{
 };
 use nurt_sys::registry::RegistryProvider;
 use nurt_trash::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
-use nurt_trash::volumes::{Registry, TrashDirectories, log_dir};
+use nurt_trash::volumes::{Registry, TrashDirectories, evaluate_eligibility, log_dir};
 use nurt_trash::{ConfiguredLimits, Log, LogBuilder};
 
 use crate::config::LoadedConfig;
@@ -419,6 +427,7 @@ fn space_admission(
     fs: &Arc<dyn FsWrite>,
     clock: &Arc<dyn Clock>,
     settings: &nurt_contracts::config::Config,
+    trash: &NurtTrashConfig,
     state_dir: &AbsPath,
 ) -> SpaceParts {
     let reader: Arc<dyn Fs> = fs.clone();
@@ -438,7 +447,7 @@ fn space_admission(
         inner: RegistryLink::new(
             reader.clone(),
             clock.clone(),
-            settings.nurt_trash.clone(),
+            trash.clone(),
             settings.space.clone(),
             Registry::new(state_dir.clone()),
             Arc::new(ProcessProbe {
@@ -489,7 +498,8 @@ fn build(
     check_state_owner(fs.as_ref(), &state_dir)?;
     let reader: Arc<dyn Fs> = fs.clone();
     let settings = loaded.config();
-    let admission = space_admission(&fs, &clock, settings, &state_dir);
+    let trash = trash_settings(reader.as_ref(), &settings.nurt_trash, &state_dir);
+    let admission = space_admission(&fs, &clock, settings, &trash, &state_dir);
     let SpaceParts {
         catalog,
         worker,
@@ -501,7 +511,7 @@ fn build(
     let limits = ConfiguredLimits::new(layers, project_trusted, reader, &state_dir)?;
     let logs = TrashDirectories::new(
         fs.clone(),
-        settings.nurt_trash.clone(),
+        trash,
         Registry::new(state_dir.clone()),
         vec![state_dir.clone()],
     )
@@ -528,6 +538,34 @@ fn build(
     worker.admission.set(Arc::downgrade(&admission_handle)).ok();
     let problem = start_module(settings, &module, &starting);
     Ok((log, problem, volumes))
+}
+
+/// The trash settings of the log: the configured ones, and, when the state
+/// directory lies on a volume in memory that the configuration does not name,
+/// that volume enabled for the trash (see the module documentation). An
+/// explicit `nurt-trash.volume."<mount point>".enabled` and a disabled trash
+/// keep their meaning; a volume that does not answer changes nothing.
+fn trash_settings(
+    fs: &dyn Fs,
+    configured: &NurtTrashConfig,
+    state_dir: &AbsPath,
+) -> NurtTrashConfig {
+    let mut settings = configured.clone();
+    let Ok(volume) = fs.volume(state_dir) else {
+        return settings;
+    };
+    // A volume that the configuration names, or a disabled trash, never gives
+    // `MemoryVolume`: the setting decides before the class of the volume.
+    if evaluate_eligibility(&volume, &settings)
+        == Eligibility::Inactive(InactiveReason::MemoryVolume)
+    {
+        let mut enabled = VolumeOverride::default();
+        enabled.enabled = Some(true);
+        settings
+            .volume
+            .insert(volume.mount.to_language_string(), enabled);
+    }
+    settings
 }
 
 /// The directory of the command log (`nurt.log`): the system directory of the account or the place next to the trash; a failure to select it keeps the state directory.
