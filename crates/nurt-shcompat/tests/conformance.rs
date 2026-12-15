@@ -121,7 +121,36 @@ fn normalize(bytes: &[u8], directory: &Path) -> String {
     for name in names {
         text = text.replace(&name, "/TMP");
     }
-    text
+    without_profile_variables(&text)
+}
+
+/// Variables that a build measured for coverage adds to the environment of
+/// the shell under test; the reference shell has none of them.
+const PROFILE_VARIABLES: [&str; 2] = ["LLVM_PROFILE_FILE", "__LLVM_PROFILE_RT_INIT_ONCE"];
+
+/// Removes the variables of the coverage runtime from a listing of variables:
+/// one name per line, names separated by spaces, `declare -p` and `export -p`.
+fn without_profile_variables(text: &str) -> String {
+    let mut kept = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let exported = PROFILE_VARIABLES
+            .iter()
+            .any(|name| line.starts_with(&format!("declare -x {name}=")));
+        if !exported {
+            kept.push_str(line);
+        }
+    }
+    for name in PROFILE_VARIABLES {
+        for form in [
+            format!("declare -x {name};"),
+            format!("declare -- {name};"),
+            format!("{name}\n"),
+            format!("{name} "),
+        ] {
+            kept = kept.replace(&form, "");
+        }
+    }
+    kept
 }
 
 /// Runs one case with the example shell in a fresh directory.
@@ -336,6 +365,20 @@ fn run_module(module: &str) -> Result<(), String> {
             failures.join("\n")
         ))
     }
+}
+
+/// The variables of the coverage runtime are removed from every form of a
+/// listing of variables and nothing else is.
+#[test]
+fn profile_variables_are_removed_from_listings() {
+    let names = "LINENO\nLLVM_PROFILE_FILE\nMACHTYPE\n__LLVM_PROFILE_RT_INIT_ONCE\n";
+    assert_eq!(without_profile_variables(names), "LINENO\nMACHTYPE\n");
+    let spaced = "SHLVL TERM _ __LLVM_PROFILE_RT_INIT_ONCE declare -- BASH;";
+    assert_eq!(without_profile_variables(spaced), "SHLVL TERM _ declare -- BASH;");
+    let declared = "declare -- _;declare -x __LLVM_PROFILE_RT_INIT_ONCE;declare -x OLDPWD";
+    assert_eq!(without_profile_variables(declared), "declare -- _;declare -x OLDPWD");
+    let exported = "declare -x LLVM_PROFILE_FILE=\"/p\"\ndeclare -x SHLVL=\"1\"\n";
+    assert_eq!(without_profile_variables(exported), "declare -x SHLVL=\"1\"\n");
 }
 
 /// Every directory of the corpus must be run by a test of this file.
