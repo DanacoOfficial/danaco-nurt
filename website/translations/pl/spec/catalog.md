@@ -104,6 +104,7 @@ summary = "Document to change."
 | `secret` | bool | nie | wartość jest poufna (poświadczenia w adresie lub nagłówku); jest maskowana w koszu, w raporcie i w drukowanym drzewie powiązanym |
 | `shape` | tabela `{ value, output }` | nie | z tą wartością parametru polecenie zwraca rekordy rodzajów z `output`, czyli podzbioru wyjścia polecenia (`git.show hunks` z `false` zwraca same rewizje); błąd dotyczący pola, które ma tylko ta postać, niesie jako `fix` program z parametrem ustawionym na `value` |
 | `report_default` | bool | nie | wartość domyślna tego parametru decyduje o skutku polecenia zmieniającego (`write mode`, `run cwd`, `copy on_conflict`); gdy wywołanie nie podaje parametru, raport tekstowy o szczegółowości `normal` nazywa go w wierszu `defaulted mode=create` |
+| `input` | text | nie | dla parametru typu `pipeline`: rodzaj rekordu, który otrzymuje potok (`http.serve handler` otrzymuje `serve_request`); binder sprawdza względem tego rodzaju nazwy i typy pól odczytywanych przez potok, więc nieznane pole daje `E_UNKNOWN_FIELD` przed uruchomieniem polecenia |
 
 Domyślna wartość w postaci gołego słowa (`asc`, `auto`) jest jedną z `values`;
 słowo `all` jest też akceptowane dla parametrów, których typ zawiera `range`

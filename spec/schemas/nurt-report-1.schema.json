@@ -337,7 +337,8 @@
         "push_status_unknown", "host_key_unverified", "match_exec_ignored",
         "signing_program_ignored", "credentials_in_url", "limit_reached",
         "interactive_program", "opaque_script", "low_space", "native_fallback",
-        "deprecated_shell", "session_conclusion", "approval_needed"
+        "deprecated_shell", "session_conclusion", "approval_needed", "lock_skipped",
+                "log_state_not_recorded"
       ]
     },
     "irreversible": {

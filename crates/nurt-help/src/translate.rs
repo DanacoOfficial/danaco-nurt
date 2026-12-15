@@ -594,6 +594,12 @@ pub fn notable_text(code: Notable) -> Option<&'static str> {
         Notable::ApprovalNeeded => {
             "podgląd zmiany, którą wywołanie zastosuje tylko z opcją approve: true: polecenia krytycznego albo uruchomienia z podniesionymi uprawnieniami; szczegół podaje przyczynę"
         }
+        Notable::LockSkipped => {
+            "nie wzięto blokady, która wyklucza równoczesne zmiany hosta, bo konto nie może utworzyć jej pliku; ścieżka wskazuje plik, a szczegół przyczynę"
+        }
+        Notable::LogStateNotRecorded => {
+            "dziennik nie zapisał stanu, który operacja nadała wpisowi (cofnięty programami odwrotnymi albo wygasły jako nieodwracalny); szczegół podaje wpis i błąd"
+        }
         _ => return None,
     })
 }

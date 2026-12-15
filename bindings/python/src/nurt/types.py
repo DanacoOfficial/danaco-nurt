@@ -454,6 +454,8 @@ NotableCode = Literal[
     "deprecated_shell",
     "session_conclusion",
     "approval_needed",
+    "lock_skipped",
+    "log_state_not_recorded",
 ]
 
 

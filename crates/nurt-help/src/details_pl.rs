@@ -852,6 +852,7 @@ fn literal_parts(template: &str) -> Vec<String> {
 mod tests {
     use super::*;
 
+    /// Covers the case: a detail with values is translated with its values.
     #[test]
     fn a_detail_with_values_is_translated_with_its_values() {
         assert_eq!(
@@ -864,6 +865,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a detail of parts is translated part by part.
     #[test]
     fn a_detail_of_parts_is_translated_part_by_part() {
         assert_eq!(
@@ -877,6 +879,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a value that is a detail is translated too.
     #[test]
     fn a_value_that_is_a_detail_is_translated_too() {
         let detail = "operations 4, 5 can no longer be undone: this operation needed room in the trash (the size budget of the trash) and released their entries";
@@ -888,11 +891,13 @@ mod tests {
         );
     }
 
+    /// Covers the case: an unknown detail has no translation.
     #[test]
     fn an_unknown_detail_has_no_translation() {
         assert!(detail_pl("something nobody wrote").is_none());
     }
 
+    /// Covers the case: every template matches itself and has its places.
     #[test]
     fn every_template_matches_itself_and_has_its_places() {
         for (english, polish) in DETAILS {
@@ -908,6 +913,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a number place takes only a number.
     #[test]
     fn a_number_place_takes_only_a_number() {
         assert_eq!(detail_pl("12 files").as_deref(), Some("plików: 12"));
@@ -919,6 +925,8 @@ mod tests {
         assert!(detail_pl("kept 3 lines and 200 bytes").is_none());
     }
 
+    /// Covers the case: the reason of an irreversible change is translated
+    /// inside a detail.
     #[test]
     fn the_reason_of_an_irreversible_change_is_translated_inside_a_detail() {
         assert_eq!(
@@ -932,6 +940,8 @@ mod tests {
         );
     }
 
+    /// Covers the case: a template equal to a part goes before a template with
+    /// a place.
     #[test]
     fn a_template_equal_to_a_part_goes_before_a_template_with_a_place() {
         assert_eq!(

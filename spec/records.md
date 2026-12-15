@@ -121,6 +121,9 @@ The records of the file system commands (`entry`, `content`, `line`, `match`, `h
 | [`git_trash_entry`](#git_trash_entry) | Preserved copy of a deleted branch or a dropped stash entry. |
 | [`check_run`](#check_run) | Verdict of a project check. |
 | [`check_step`](#check_step) | One step of a project check. |
+| [`serve_request`](#serve_request) | Request handed to the pipeline `handler` of `http.serve`. |
+| [`serve_message`](#serve_message) | WebSocket event handed to the pipeline `websocket` of `http.serve`. |
+| [`serve_listen`](#serve_listen) | Listening address handed to the pipeline `on_listen` of `http.serve`. |
 | `map` | Record of computed or source-defined fields without a fixed kind, for example the result of `select` with computed fields. |
 
 ### entry
@@ -866,7 +869,7 @@ operation (`expires`) and the reason why an expired operation expired
 | `chain` | text | no | Hash of the manifest of the previous entry of the account; absent for the first entry. |
 | `pinned` | bool | yes | Protected from expiry by steps, age and size, but not from the need for space. |
 | `expires` | instant | no | Earliest time at which the age limit (`nurt-trash.max_age`) expires the operation, so that `undo` stops working; absent for an operation that is not available, for a pinned one and when the age is unlimited. The step limit, the size budget and the need for space can expire it earlier, and the entries of a session that has not ended expire later. |
-| `expired_by` | text | no | Why an expired operation expired: `ops` (step limit), `time` (age limit), `size` (size budget), `space` (free space for other programs) or `purge` (`trash.purge`); absent for other operations. |
+| `expired_by` | text | no | Why an expired operation expired: `ops` (step limit), `time` (age limit), `size` (size budget), `space` (free space for other programs), `purge` (`trash.purge`) or `irreversible` (an irreversible operation that left nothing to restore); absent for other operations. |
 | `items` | list<object [`OperationItem`](#operationitem)> | no | Items of the entry; present only when details are requested, and empty for an expired entry. |
 
 #### OperationItem
@@ -1630,6 +1633,48 @@ One step of a project check.
 | `first` | list<text> | no | First diagnostics as `file:line:column code message`. |
 | `command` | list<text> | no | Command of the step. |
 | `output_file` | path | no | File with the complete output of the step. |
+
+### serve_request
+
+Request that `http.serve` hands to its pipeline `handler`.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `method` | text | yes | Method in upper case. |
+| `path` | text | yes | Path without the query, with percent escapes decoded. |
+| `target` | text | yes | Request target as sent. |
+| `query` | map<any> | yes | Parameters of the query; a repeated name keeps the last value. |
+| `headers` | map<any> | yes | Headers by lower-case name; repeated headers joined with `, `. |
+| `body` | text | no | Body as text; absent when it is not valid UTF-8. |
+| `size` | int | yes | Length of the body in bytes. |
+| `json` | any | no | Body parsed as JSON when `Content-Type` names JSON and the body is valid. |
+| `remote` | text | yes | Address of the client. |
+| `version` | text | yes | Protocol version. |
+| `secure` | bool | yes | The request came over HTTPS. |
+
+### serve_message
+
+Event of a WebSocket connection that `http.serve` hands to its pipeline `websocket`.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `type` | text | yes | `open`, `text`, `binary` or `close`. |
+| `data` | text | yes | Text of the message, or its content in base64. |
+| `path` | text | yes | Path of the WebSocket endpoint. |
+| `remote` | text | yes | Address of the client. |
+| `connection` | int | yes | Number of the connection. |
+
+### serve_listen
+
+Address that `http.serve` listens on, handed to its pipeline `on_listen`.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `address` | text | yes | Address and port. |
+| `host` | text | yes | Address without the port. |
+| `port` | int | yes | Port. |
+| `secure` | bool | yes | The server answers over HTTPS. |
+| `url` | text | yes | URL of the server. |
 
 ## Nested objects
 

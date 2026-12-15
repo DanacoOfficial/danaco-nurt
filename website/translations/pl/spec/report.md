@@ -244,9 +244,19 @@ same słowo w polu `verdict`.
 
 | Werdykt | Kiedy |
 |---|---|
-| `ERROR` | raport zawiera błąd, który nie prosi o decyzję; uruchomienie, które nie zakończyło się kodem 0 (albo zakończyło się sygnałem, limitem czasu lub zablokowaniem), przebieg testów, który zawiódł albo się nie odbył, analiza, która nie przeszła, i kontrola projektu, która zawiodła, chociaż sam program się zakończył; lista ustaleń (`git.review`), która zawiera ustalenie o wadze `error` |
+| `ERROR` | raport zawiera błąd, który nie prosi o decyzję; uruchomienie, które nie zakończyło się kodem 0 (albo zakończyło się sygnałem, limitem czasu lub zablokowaniem), przebieg testów, który zawiódł albo się nie odbył, analiza, która nie przeszła, i kontrola projektu, która zawiodła, chociaż sam program się zakończył (odczyt zadania przez `jobs` albo zapisanego przebiegu testów przez `test.show` nie jest takim uruchomieniem: werdykt to `OK`, a pierwszy wiersz podaje stan i kod zakończenia zadania); lista ustaleń (`git.review`), która zawiera ustalenie o wadze `error` |
 | `DECISION` | wynik czeka na zatwierdzenie lub wybór: status `planned`; błąd `E_CONFIRM`, `E_APPROVAL_REQUIRED` lub `E_AMBIGUOUS`; `E_LIMIT` z problemem `approval_required`; operacja repozytorium, która zatrzymała się z konfliktami do rozstrzygnięcia |
 | `OK` | każdy inny wynik |
+
+Pętla, której warunek czyta `exit_code`, podaje kod zakończenia, na który
+czeka. Gdy ten warunek kończy pętlę (`repeat until: exit_code == 1` albo
+`while exit_code == 0`, którego warunek przestaje być spełniony), ostatni
+program jest wierszem rekordów, raport nie ma pola `exec`, a kod zakończenia
+tego programu nie jest wynikiem programu: werdykt to `OK`, a proces `nurt`
+kończy się kodem 0. Dotyczy to wyłącznie kodu zakończenia różnego od 0: pętla
+zakończona programem, który zakończył się kodem 0 (`repeat until: exit_code ==
+0`), zachowuje ten program w `exec`. Pętla zakończona innym warunkiem, przez
+`break` albo przez limit podlega regule powyżej.
 
 Reszta wiersza to, w tej kolejności, to, co wynik zawiera:
 
@@ -517,6 +527,8 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `native_fallback` | notice | command | polecenie administracyjne uruchomiło program systemu, ponieważ interfejs natywny (wywołanie systemowe, netlink albo D-Bus) nie jest dostępny w tym systemie (`path` wskazuje cel, `detail` ma postać `fallback: program` z przyczyną) |
 | `approval_needed` | info | command | podgląd zmiany, którą wywołanie zastosuje tylko z opcją wywołania `approve: true`: polecenia krytycznego albo uruchomienia z podniesionymi uprawnieniami; `detail` podaje przyczynę, a pierwszy wiersz tekstu kończy się `next: preview: false approve: true` |
 | `session_conclusion` | info | command | wniosek łączący wynik z faktami sesji (`detail` to jedno zdanie, a po `; next: ` program następnego kroku): przebieg `run`, test albo kontrola, który trwał co najmniej o 50% dłużej niż wcześniejszy tego samego rodzaju w sesji (i co najmniej 2 s), z programem `session.changes diff: true`, gdy między nimi zmieniły się pliki |
+| `lock_skipped` | warning | command | nie wzięto blokady, która wyklucza równoczesne zmiany hosta, bo konto nie może utworzyć jej pliku: `firewall.allow`, `firewall.deny` i `firewall.remove` bez prawa zapisu w `/run` (albo `%ProgramData%\Nurt`) działają bez blokady hosta; `path` wskazuje plik blokady, a `detail` przyczynę |
+| `log_state_not_recorded` | warning | command | dziennik nie zapisał stanu, który operacja nadała wpisowi: `undo` programami odwrotnymi nie oznaczyło wpisu jako `undone` albo wpis bez niczego do przywrócenia nie wygasł jako nieodwracalny; `detail` podaje wpis i błąd, a `history` pokazuje wpis jako `available` do następnego cofnięcia albo przebiegu wygasania |
 | `deprecated_shell` | warning | command | uruchomienie użyło powłoki: parametru `shell` albo wywołania `bash -c`, `sh -c`, `pwsh -Command` lub `cmd /C`; postać pozostaje dla zgodności, a `detail` zawiera `deprecated: shell` oraz zamiennik: gdy wiersz ma tłumaczenie, program Nurt, który go zastępuje, gdy mieści się w jednym wierszu do 120 znaków (w przeciwnym razie wskazanie `help skill: "bash-migration"`), a gdy go nie ma, zamiennik ogólny `use: run ["program", "argument"] or a command of Nurt`; nota jest podawana raz dla sesji, w jednym wierszu |
 
 ## 7. Skutki nieodwracalne (`irreversible`) {#7-irreversible-effects-irreversible}
@@ -553,9 +565,11 @@ Cel jest wymieniony raz: wpis zmiany i wpis dziennika o tej samej przyczynie i
 utworzony przez operację nie miał poprzedniej zawartości do utracenia i nie ma
 wpisu. Zmiana ścieżki pod nazwą z `run.preimage_exclude`, pod katalogiem
 pamięci podręcznej narzędzia (`__pycache__`, `.pytest_cache`, `.mypy_cache`,
-`.ruff_cache`, `.tox`, `.hypothesis`) albo ignorowanej przez plik `.gitignore`
-jej repozytorium nie jest ogłaszana jako nieodwracalna, gdy jej poprzednia
-zawartość nie została zachowana; zmiana zostaje w `changes`. Postać JSON i
+`.ruff_cache`, `.tox`, `.hypothesis`) nie jest ogłaszana jako nieodwracalna,
+gdy jej poprzednia zawartość nie została zachowana; zmiana zostaje w
+`changes`. Ścieżka wymieniona tylko w pliku `.gitignore` jest ogłaszana jak
+każda inna, bo takie pliki wymieniają też konfigurację i dane (`.env`,
+`*.db`). Postać JSON i
 szczegółowość `detailed` wymieniają każdy wpis z jego opisem. Pozostałe postaci
 tekstowe i zwarta zapisują jeden wiersz na przyczynę:
 `irreversible  <przyczyna>  <N> files  (first: <ścieżka>)`, samą ścieżkę przy

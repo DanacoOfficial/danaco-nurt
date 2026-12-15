@@ -883,6 +883,21 @@
         },
         {
           "type": "string",
+          "const": "serve_request",
+          "description": "Request handed to the pipeline `handler` of `http.serve`."
+        },
+        {
+          "type": "string",
+          "const": "serve_message",
+          "description": "WebSocket event handed to the pipeline `websocket` of `http.serve`."
+        },
+        {
+          "type": "string",
+          "const": "serve_listen",
+          "description": "Listening address handed to the pipeline `on_listen` of `http.serve`."
+        },
+        {
+          "type": "string",
           "const": "map",
           "description": "Record of computed or source-defined fields without a fixed kind\n(`select` with computed fields, `parse`, `windows.cim`)."
         }
@@ -2114,6 +2129,60 @@
           ],
           "additionalProperties": false,
           "description": "Record of kind `check_step`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "serve_request"
+            },
+            "record": {
+              "$ref": "#/$defs/ServeRequest"
+            }
+          },
+          "required": [
+            "kind",
+            "record"
+          ],
+          "additionalProperties": false,
+          "description": "Record of kind `serve_request`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "serve_message"
+            },
+            "record": {
+              "$ref": "#/$defs/ServeMessage"
+            }
+          },
+          "required": [
+            "kind",
+            "record"
+          ],
+          "additionalProperties": false,
+          "description": "Record of kind `serve_message`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "serve_listen"
+            },
+            "record": {
+              "$ref": "#/$defs/ServeListen"
+            }
+          },
+          "required": [
+            "kind",
+            "record"
+          ],
+          "additionalProperties": false,
+          "description": "Record of kind `serve_listen`."
         }
       ],
       "description": "Typed record of any kind.\n\nThe JSON form is `{\"kind\": \"entry\", \"record\": {…}}`."
@@ -8700,7 +8769,7 @@
               "type": "null"
             }
           ],
-          "description": "Earliest time at which the age limit (`nurt-trash.max_age`) expires\nthe operation, so that `undo` stops working; absent for an\noperation that is not available, for a pinned one and when the age\nis unlimited. The step limit, the size budget and the need for\nspace can expire it earlier, and the entries of a session that has\nnot ended expire later."
+          "description": "Earliest time at which the age limit (`nurt-trash.max_age`) expires\nthe operation, so that `undo` stops working; absent for an\noperation that is not available, for a pinned one and when the age\nis unlimited. The step limit, the size budget and the need for\nspace can expire it earlier. An entry of a session that has not\nended does not expire before the session ends\n(`nurt-log.session_idle` after its newest entry): the field then\nholds the later of the two times."
         },
         "expired_by": {
           "type": [
@@ -13747,6 +13816,155 @@
         "warnings"
       ],
       "description": "One step of a project check."
+    },
+    "ServeRequest": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "description": "Method in upper case."
+        },
+        "path": {
+          "type": "string",
+          "description": "Path without the query, with percent escapes decoded."
+        },
+        "target": {
+          "type": "string",
+          "description": "Request target as sent."
+        },
+        "query": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Value"
+          },
+          "description": "Parameters of the query; a repeated name keeps the last value."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Value"
+          },
+          "description": "Headers by lower-case name; repeated headers joined with `, `."
+        },
+        "body": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Body as text; absent when it is not valid UTF-8."
+        },
+        "size": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Length of the body in bytes."
+        },
+        "json": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Value"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Body parsed as JSON when `Content-Type` names JSON and the body is\nvalid."
+        },
+        "remote": {
+          "type": "string",
+          "description": "Address of the client."
+        },
+        "version": {
+          "type": "string",
+          "description": "Protocol version."
+        },
+        "secure": {
+          "type": "boolean",
+          "description": "The request came over HTTPS."
+        }
+      },
+      "required": [
+        "method",
+        "path",
+        "target",
+        "query",
+        "headers",
+        "size",
+        "remote",
+        "version",
+        "secure"
+      ],
+      "description": "Request that `http.serve` hands to its pipeline `handler`."
+    },
+    "ServeMessage": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "`open`, `text`, `binary` or `close`."
+        },
+        "data": {
+          "type": "string",
+          "description": "Text of the message, or its content in base64."
+        },
+        "path": {
+          "type": "string",
+          "description": "Path of the WebSocket endpoint."
+        },
+        "remote": {
+          "type": "string",
+          "description": "Address of the client."
+        },
+        "connection": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of the connection."
+        }
+      },
+      "required": [
+        "type",
+        "data",
+        "path",
+        "remote",
+        "connection"
+      ],
+      "description": "Event of a WebSocket connection that `http.serve` hands to its pipeline\n`websocket`."
+    },
+    "ServeListen": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "description": "Address and port."
+        },
+        "host": {
+          "type": "string",
+          "description": "Address without the port."
+        },
+        "port": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Port."
+        },
+        "secure": {
+          "type": "boolean",
+          "description": "The server answers over HTTPS."
+        },
+        "url": {
+          "type": "string",
+          "description": "URL of the server."
+        }
+      },
+      "required": [
+        "address",
+        "host",
+        "port",
+        "secure",
+        "url"
+      ],
+      "description": "Address that `http.serve` listens on, handed to its pipeline\n`on_listen`."
     },
     "Error": {
       "$ref": "#/$defs/ErrorData"

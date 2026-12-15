@@ -238,9 +238,19 @@ JSON form carries the same word in the field `verdict`.
 
 | Verdict | When |
 |---|---|
-| `ERROR` | the report carries an error that asks for no decision; a run that did not end with the exit code 0 (or ended by a signal, a time limit or a stall), a test run that failed or did not run, an analysis that did not pass and a project check that failed, although the program itself finished; a list of findings (`git.review`) that holds a finding of the severity `error` |
+| `ERROR` | the report carries an error that asks for no decision; a run that did not end with the exit code 0 (or ended by a signal, a time limit or a stall), a test run that failed or did not run, an analysis that did not pass and a project check that failed, although the program itself finished (reading a job with `jobs` or a stored test run with `test.show` is not such a run: the verdict is `OK` and the first line states the state and the exit code of the job); a list of findings (`git.review`) that holds a finding of the severity `error` |
 | `DECISION` | the result waits for an approval or a choice: the status `planned`; an error `E_CONFIRM`, `E_APPROVAL_REQUIRED` or `E_AMBIGUOUS`; `E_LIMIT` with the problem `approval_required`; a repository operation (`git.merge`, `git.rebase`, `git.pull`) that stopped with conflicts to resolve, error `E_GIT_CONFLICT` with the effect applied |
 | `OK` | every other result |
+
+A loop whose condition reads `exit_code` states which exit code it waits for.
+When that condition ends the loop (`repeat until: exit_code == 1`, or a `while
+exit_code == 0` whose condition stops holding), the last program is a row of
+the records, the report has no `exec`, and the exit code of that program is
+not the outcome of the program: the verdict is `OK` and the process `nurt`
+ends with 0. This applies only when that exit code is not 0: a loop that ends
+with a program that exited with 0 (`repeat until: exit_code == 0`) keeps the
+program in `exec`. A loop that ends by another condition, by `break` or by its
+limit keeps the rule above.
 
 The rest of the line is, in this order, where the result has it:
 
@@ -525,6 +535,8 @@ command that observed the condition.
 | `native_fallback` | notice | command | an administration command ran the program of the system because the native interface (system call, netlink or D-Bus) is not available on this system (`path` names the target, `detail` is `fallback: program` with the reason) |
 | `approval_needed` | info | command | a preview of a change that the call applies only with the call option `approve: true`: a critical command or a run with elevated rights; `detail` is the reason, and the first line of the text ends with `next: preview: false approve: true` |
 | `session_conclusion` | info | command | a conclusion that joins the result with the facts of its session (`detail` is one sentence and, after `; next: `, the program of the next step): a run, a test run or a check that took at least 50% longer than the earlier one of the same kind in the session (and at least 2 s), with the program `session.changes diff: true` when files changed between the two |
+| `lock_skipped` | warning | command | a lock that excludes concurrent changes of the host was not taken, as the account may not create its file: `firewall.allow`, `firewall.deny` and `firewall.remove` without the right to write in `/run` (or `%ProgramData%\Nurt`) run without the host lock; `path` names the lock file and `detail` the reason |
+| `log_state_not_recorded` | warning | command | the log did not record the state that the operation gave an entry: an `undo` by inverse programs that could not mark the entry `undone`, or an entry with nothing to restore that could not be expired as irreversible; `detail` names the entry and the error, and `history` keeps the entry `available` until the next undo or expiry pass |
 | `deprecated_shell` | warning | command | a run used a shell: the parameter `shell`, or a call of `bash -c`, `sh -c`, `pwsh -Command` or `cmd /C`; the form stays for compatibility, and `detail` holds `deprecated: shell` and the replacement: when the line has a translation, the program of Nurt that replaces it when it fits in one line of at most 120 characters (a pointer to `help skill: "bash-migration"` otherwise), and when it has none, the general replacement `use: run ["program", "argument"] or a command of Nurt`; the note is given once for a session, in one line |
 
 ## 7. Irreversible effects (`irreversible`)
@@ -562,9 +574,10 @@ with a path already name that many targets. A file that the operation created
 has no previous content to lose and has no entry. A change of a path below a
 name of `run.preimage_exclude`, below a cache directory of a tool
 (`__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`,
-`.hypothesis`) or ignored by a `.gitignore` file of its repository is not
-announced as irreversible when its previous content was not kept; the change
-stays in `changes`. The JSON form and the verbosity `detailed` list every entry
+`.hypothesis`) is not announced as irreversible when its previous content was
+not kept; the change stays in `changes`. A path that only a `.gitignore` file
+lists is announced like any other path, since such files also list
+configuration and data (`.env`, `*.db`). The JSON form and the verbosity `detailed` list every entry
 with its description. The other text and compact forms write one line per
 reason: `irreversible  <reason>  <N> files  (first: <path>)`, with the path alone
 when there is one file and `(under: <directory>)` when only the common

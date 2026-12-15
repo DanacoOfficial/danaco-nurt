@@ -1972,6 +1972,21 @@
           "const": "check_step"
         },
         {
+          "description": "Request handed to the pipeline `handler` of `http.serve`.",
+          "type": "string",
+          "const": "serve_request"
+        },
+        {
+          "description": "WebSocket event handed to the pipeline `websocket` of `http.serve`.",
+          "type": "string",
+          "const": "serve_message"
+        },
+        {
+          "description": "Listening address handed to the pipeline `on_listen` of `http.serve`.",
+          "type": "string",
+          "const": "serve_listen"
+        },
+        {
           "description": "Record of computed or source-defined fields without a fixed kind\n(`select` with computed fields, `parse`, `windows.cim`).",
           "type": "string",
           "const": "map"
@@ -3086,6 +3101,16 @@
           "description": "A preview of a change that the call applies only with the call option\n`approve: true`: a critical command or a run with elevated rights;\n`detail` is the reason.",
           "type": "string",
           "const": "approval_needed"
+        },
+        {
+          "description": "A lock that excludes concurrent changes of the host was not taken, as\nthe account may not create its file; `path` names the file and\n`detail` the reason.",
+          "type": "string",
+          "const": "lock_skipped"
+        },
+        {
+          "description": "The log did not record the state that the operation gave an entry\n(undone by inverse programs, expired as irreversible); `detail` names\nthe entry and the error.",
+          "type": "string",
+          "const": "log_state_not_recorded"
         }
       ]
     },

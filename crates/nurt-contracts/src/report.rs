@@ -590,6 +590,14 @@ pub enum Notable {
     /// `approve: true`: a critical command or a run with elevated rights;
     /// `detail` is the reason.
     ApprovalNeeded,
+    /// A lock that excludes concurrent changes of the host was not taken, as
+    /// the account may not create its file; `path` names the file and
+    /// `detail` the reason.
+    LockSkipped,
+    /// The log did not record the state that the operation gave an entry
+    /// (undone by inverse programs, expired as irreversible); `detail` names
+    /// the entry and the error.
+    LogStateNotRecorded,
 }
 
 impl Notable {
@@ -699,6 +707,8 @@ impl Notable {
         Self::DeprecatedShell,
         Self::SessionConclusion,
         Self::ApprovalNeeded,
+        Self::LockSkipped,
+        Self::LogStateNotRecorded,
     ];
 
     /// Returns the stable code, as written in JSON.
@@ -814,6 +824,8 @@ impl Notable {
             Self::DeprecatedShell => "deprecated_shell",
             Self::SessionConclusion => "session_conclusion",
             Self::ApprovalNeeded => "approval_needed",
+            Self::LockSkipped => "lock_skipped",
+            Self::LogStateNotRecorded => "log_state_not_recorded",
         }
     }
 
@@ -866,6 +878,8 @@ impl Notable {
             | Self::HostKeyUnverified
             | Self::CredentialsInUrl
             | Self::LowSpace
+            | Self::LockSkipped
+            | Self::LogStateNotRecorded
             | Self::DeprecatedShell => Severity::Warning,
             Self::DeleteTree
             | Self::ManyPerFile

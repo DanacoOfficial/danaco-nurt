@@ -66,7 +66,10 @@ pub use crate::record::UndoScope;
 /// The log fills it from its entry: the number, the kind split into
 /// `kind` (command) and `action`, hashes in the text form `sha256:<hex>`. Its
 /// field `expires` is the earliest time at which the age limit expires an
-/// available entry; it holds no other quantity of the retention state.
+/// available entry, moved to the end of the session (`nurt-log.session_idle`
+/// after its newest entry) for an entry of a session that has not ended,
+/// when that end comes later; it holds no other quantity of the retention
+/// state.
 pub type OperationRecord = crate::record::Operation;
 
 /// State of an operation as shown to the language (`operation.state`).
@@ -237,6 +240,10 @@ pub enum ExpiryReason {
     Space,
     /// Released by `trash.purge`.
     Purge,
+    /// Left nothing to restore and carries reasons of irreversibility, as an
+    /// immediate `restart` or `disks.format`; recorded at once by
+    /// [`LogStore::mark_expired`].
+    Irreversible,
 }
 
 impl ExpiryReason {
@@ -250,6 +257,7 @@ impl ExpiryReason {
             Self::Size => "size",
             Self::Space => "space",
             Self::Purge => "purge",
+            Self::Irreversible => "irreversible",
         }
     }
 }
