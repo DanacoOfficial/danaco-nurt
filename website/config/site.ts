@@ -39,7 +39,7 @@ export const site = {
 
 export const product = {
   version: '0.1.11',
-  releaseDate: '2026-12-14',
+  releaseDate: '2026-12-15',
   stability: 'pre-stable',
   platforms: ['Linux', 'Windows', 'macOS'],
 } as const;

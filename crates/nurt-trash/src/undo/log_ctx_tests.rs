@@ -1390,6 +1390,31 @@ fn undo_of_an_append_restores_the_previous_modification_time() {
     assert_eq!(restored.modified_ns, OLD_MTIME_NS);
 }
 
+/// Covers the case: the expiry of an irreversible entry that keeps nothing
+/// reads that entry alone and not the manifests of the other entries of the
+/// log, so the call that made the entry does not wait longer as the log of
+/// the volume grows.
+#[test]
+fn the_expiry_of_an_entry_that_keeps_nothing_reads_that_entry_alone() {
+    let (world, counter) = World::with_read_counter();
+    let removed = abs("/a/other");
+    world.fs.seed_file(&removed, b"kept").unwrap();
+    let other = world.run(vec![FileOp::remove(removed)]);
+    let mut tx = crate::tx::begin(&world.ctx, begin("restart"));
+    tx.mark_irreversible(nurt_contracts::report::IrreversibleEntry::new(
+        nurt_contracts::report::Irreversible::ExternalEffect,
+    ));
+    tx.record_exempt(nurt_contracts::log::ExemptWrite::ObjectStore { repo: abs(MOUNT) });
+    let op = tx.commit().unwrap().op.unwrap();
+    let layout = TrashLayout::new(abs(LOG));
+    let other_manifest = layout.entry(other).unwrap().manifest().unwrap();
+    counter.reset();
+    crate::standing::mark_expired(&world.ctx, op, ExpiryReason::Irreversible).unwrap();
+    assert_eq!(counter.reads_of(&other_manifest), 0);
+    let state = layout.entry(op).unwrap().state().unwrap();
+    assert!(manifest::read_state(&*world.fs, &state).is_err());
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

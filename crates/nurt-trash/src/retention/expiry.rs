@@ -339,6 +339,17 @@ fn evict(
     }
 }
 
+/// The entries that a [`Snapshot`] reads.
+#[derive(Debug, Clone, Copy)]
+enum Entries {
+    /// Every entry of every volume.
+    All,
+    /// Every entry, as an expiry review reads them.
+    Review,
+    /// The parts of one entry.
+    One(OpId),
+}
+
 /// Configuration, clock and entries read once for a retention call.
 pub(crate) struct Snapshot {
     /// Merged configuration.
@@ -367,7 +378,7 @@ impl Snapshot {
     /// Returns `E_CONFIG` for an invalid configuration and `E_IO` when the
     /// store cannot be read.
     pub(crate) fn load(store: &dyn RetentionStore) -> Result<Self> {
-        Self::read(store, false)
+        Self::read(store, Entries::All)
     }
 
     /// Reads the state of the store for an expiry review, which expires only
@@ -378,11 +389,22 @@ impl Snapshot {
     ///
     /// As [`Snapshot::load`].
     pub(crate) fn load_for_review(store: &dyn RetentionStore) -> Result<Self> {
-        Self::read(store, true)
+        Self::read(store, Entries::Review)
+    }
+
+    /// Reads the state of the store with the parts of the entry `op` alone,
+    /// for the expiry of that one entry: its cost does not grow with the
+    /// number of entries of the log, which every account on the volume shares.
+    ///
+    /// # Errors
+    ///
+    /// As [`Snapshot::load`].
+    pub(crate) fn load_entry(store: &dyn RetentionStore, op: OpId) -> Result<Self> {
+        Self::read(store, Entries::One(op))
     }
 
     /// Reads the input of the expiry from the store.
-    fn read(store: &dyn RetentionStore, review: bool) -> Result<Self> {
+    fn read(store: &dyn RetentionStore, selection: Entries) -> Result<Self> {
         let resolved = resolve_config(store)?;
         let now = store.clock();
         let runtime = runtime_limits(store, &resolved, &now)?;
@@ -393,10 +415,10 @@ impl Snapshot {
         let volumes = store.volumes()?;
         let mut entries = Vec::new();
         for volume in &volumes {
-            entries.extend(if review {
-                store.review_entries(&volume.mount)?
-            } else {
-                store.entries(&volume.mount)?
+            entries.extend(match selection {
+                Entries::All => store.entries(&volume.mount)?,
+                Entries::Review => store.review_entries(&volume.mount)?,
+                Entries::One(op) => store.entry_parts(&volume.mount, op)?,
             });
         }
         Ok(Self {

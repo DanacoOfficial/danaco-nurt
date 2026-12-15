@@ -103,7 +103,9 @@ pub(crate) fn mark_undone(ctx: &LogCtx, op: OpId) -> Result<()> {
 }
 
 /// Expires at once the entry `op`, which holds nothing to restore, with
-/// `reason`; the entry leaves its tombstone as any expired entry.
+/// `reason`; the entry leaves its tombstone as any expired entry. Only the
+/// entry itself is read: the call that made it waits for this, and the log of
+/// a volume that many processes share may hold tens of thousands of entries.
 ///
 /// The expiry takes the locks of the parts itself and moves each part only
 /// when it is still there (`E_LOG_NOOP` of a part that another pass took is
@@ -116,7 +118,7 @@ pub(crate) fn mark_undone(ctx: &LogCtx, op: OpId) -> Result<()> {
 pub(crate) fn mark_expired(ctx: &LogCtx, op: OpId, reason: ExpiryReason) -> Result<()> {
     settled_entry(ctx, op)?;
     let store = CtxStore(ctx);
-    let mut snapshot = Snapshot::load(&store)?;
+    let mut snapshot = Snapshot::load_entry(&store, op)?;
     snapshot.execute(&store, &[ExpiredEntry { op, reason }])?;
     Ok(())
 }

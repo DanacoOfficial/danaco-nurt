@@ -305,14 +305,14 @@ export const sectionPagesPl: SectionPagesContent = {
       eyebrow: 'Bieżące wydanie',
       title: 'Wersja 0.1.11',
       version: '0.1.11',
-      date: '14 grudnia 2026',
+      date: '15 grudnia 2026',
       text: 'erase wymaga zatwierdzenia wywołania, archive.extract domyślnie nie nadpisuje pliku, each zwraca rekord każdego programu uruchomionego w iteracjach, a validate: warn zgłasza błędy składni dodane przez zmianę. Wydanie zawiera zmiany wersji 0.1.10: zdalne sesje PowerShell, warstwy TLS, IPC i uprawnień Node.js oraz repozytoria Git w formacie reftable. To pierwsze wydanie z archiwami dla macOS.',
       actions: [
         { label: 'Wydania', path: '/project/releases/' },
         { label: 'Stan bieżący', path: '/project/status/' },
       ],
               timeline: [
-                { label: '2026-12-14', title: 'Wersja 0.1.11', text: 'Zatwierdzenie erase, bezpieczne rozpakowywanie archiwów, rekord każdego programu w each, błędy składni przy validate: warn oraz pierwsze archiwa dla macOS; razem ze zmianami wersji 0.1.10.' },
+                { label: '2026-12-15', title: 'Wersja 0.1.11', text: 'Zatwierdzenie erase, bezpieczne rozpakowywanie archiwów, rekord każdego programu w each, błędy składni przy validate: warn oraz pierwsze archiwa dla macOS; razem ze zmianami wersji 0.1.10.' },
                 { label: '2026-12-09', title: 'Wersja 0.1.9', text: 'Zapis ścieżek, które run wskazuje poza watch, zatwierdzenie nieodwracalnego skutku, wpisy w dzienniku dla poleceń administracji systemem w Linuksie oraz zgodność interpretera sh i bash.' },
         { label: '2026-12-06', title: 'Wersja 0.1.8 (wydana razem z 0.1.9)', text: 'Log operacji i kosz jako dwa magazyny, nurt setup, git.init, argumenty nazwane w wyrażeniach, argument params narzędzia nurt oraz podpisane scalanie, przebazowanie i pobieranie.' },
       ],

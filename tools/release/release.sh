@@ -86,6 +86,18 @@ release_notes() {
   awk -v heading="$heading" 'index($0, heading) == 1 { found = 1; next } found && /^## \[/ { exit } found { print }' "$root/CHANGELOG.md"
 }
 
+# Ends with an error when the section of the version in CHANGELOG.md is not dated
+# with the day of the publication (UTC): the date is part of the tree of the tag,
+# so it is set by a pull request into the release branch before --publish.
+# Argument: version.
+release_check_changelog_date() {
+  local version="$1" dated today
+  dated="$(sed -n "s/^## \[${version//./\\.}\] - \([0-9-]*\)\$/\1/p" "$root/CHANGELOG.md" | head -n 1)"
+  today="$(date -u +%Y-%m-%d)"
+  [ "$dated" = "$today" ] \
+    || release_die "the section [$version] of CHANGELOG.md is dated '${dated:-none}', not $today; set the date of the publication by a pull request into release-$version"
+}
+
 # Prints the name of the current branch.
 release_branch() {
   git -C "$root" rev-parse --abbrev-ref HEAD
@@ -346,6 +358,9 @@ release_main() {
   work="$cycle_temp_dir"
   old="$(release_current_version)"
 
+  if [ "$publish" -eq 1 ]; then
+    release_check_changelog_date "$version"
+  fi
   release_step "preflight" release_preflight "$version"
   release_step "version $old -> $version" release_prepare_version "$old" "$version" "$work"
   release_step "pull request into main" release_open_pull_request "$version"

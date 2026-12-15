@@ -161,6 +161,22 @@ pub(crate) trait RetentionStore {
         self.entries(volume)
     }
 
+    /// Parts of the entry `op` on a volume, in every state except `expired`;
+    /// empty when the volume holds no part of it. The expiry of one entry
+    /// reads only that entry, so its cost does not grow with the log. The
+    /// default implementation filters [`RetentionStore::entries`].
+    ///
+    /// # Errors
+    ///
+    /// Returns `E_IO` when the entry cannot be read.
+    fn entry_parts(&self, volume: &AbsPath, op: OpId) -> Result<Vec<EntryFacts>> {
+        Ok(self
+            .entries(volume)?
+            .into_iter()
+            .filter(|part| part.op == op)
+            .collect())
+    }
+
     /// Identifier of the account that runs the retention call, compared with
     /// `EntryFacts::account`; `None` when the store does not tell, and then
     /// every entry counts as the account's own.

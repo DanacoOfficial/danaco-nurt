@@ -17,7 +17,7 @@
 # Dependencies:   google-api-python-client, google-auth (environment
 #                 web/searchconsole), the service account key of Search Console
 # Author:         Danaco Official
-# Version:        0.1.0, 2026-12-04
+# Version:        0.1.11, 2026-12-04
 # License:        see the LICENSE file or https://www.danaco-group.pl
 #
 # Usage: tools/website/search-console-report.py [--key PATH] --output DIRECTORY [--no-submit]

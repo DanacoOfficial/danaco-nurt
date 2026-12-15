@@ -193,7 +193,7 @@ published. The property tests with their full number of cases run with
 `NURT_PROPTEST_FULL=1`.
 
 The script `tests/run-all.sh` keeps every step of the check (`head`, `fmt`,
-`patterns`, `clippy`, `build`, `test`, `doctest`, `differential`, `doc`,
+`patterns`, `clippy`, `build`, `test`, `doctest`, `differential`, `conformance`, `doc`,
 `docgen-repository`, `deny`, `advisories`, `hygiene-content`,
 `hygiene-style`, `hygiene-headers`, `shell-scripts`, `actionlint`,
 `release-tests`, the checks of the bindings and `generated-files`) for a run on
