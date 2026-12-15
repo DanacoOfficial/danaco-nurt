@@ -27,6 +27,16 @@ are released with the next version.
 
 ### Added
 
+- The release command runs the steps after the publication
+  (`tools/release/after-publish.sh`, also alone for a published release): it
+  checks the signature of `checksums.txt`, the sum of every downloaded file and
+  the Authenticode signature of the setup wizards and of `nurt.exe`, follows the
+  winget workflow, sets the description and the topics of the repository from
+  `.github/repository.json`, announces the release in GitHub Discussions,
+  builds and checks the website of the tag (workflow `website.yml`), runs the
+  program of the host of the release (deployment of the website and the search
+  engines), opens the next release branch and reports the state of the
+  repository in an issue.
 - A smoke test of the result of a background job (`background_result` of
   `nurt-cli`): the result of the job in the answer `done` and in the answer of
   an error.
