@@ -133,6 +133,7 @@ def bump_headers(text, old, new, older=True):
     target = version_key(new)
 
     def raise_older(match):
+        """Return the header line with NEW when its version is OLD or, with `older`, any older version."""
         found = match.group(2)
         if found == old or (older and version_key(found) < target):
             return match.group(1) + new + match.group(3)

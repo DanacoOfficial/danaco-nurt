@@ -332,8 +332,8 @@ are released with the next version.
   its temporary directory `.tmpXXXXXX` is sometimes all lower case.
 - A failed conformance case names the error of the report even when the case
   does not expect an error.
-- A change that keeps nothing and is irreversible (the stop of a job, a run of a
-  program, `restart`) expires its entry by reading that entry alone; before, it
+- A change that keeps nothing and is irreversible (for example the stop of a
+  job or `restart`) expires its entry by reading that entry alone; before, it
   read every entry of the trash of the volume, which all the accounts and
   processes on the volume share. With tens of thousands of entries such a call
   took seconds, and `nurt serve` and `nurt mcp` answered it with `running`.
