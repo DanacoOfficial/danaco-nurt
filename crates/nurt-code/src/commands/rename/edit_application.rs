@@ -882,12 +882,12 @@ impl Applier<'_> {
         let mut outcome = self.outcome();
         for ((change, base), content) in outcome.changes.iter_mut().zip(&bases).zip(&contents) {
             if let (Some(base), Some((after, _))) = (base, content)
-                && let Some((hunk, added, removed)) =
-                    crate::commands::edit::difference(change.path.as_str(), base, after)
+                && let Some((hunks, added, removed)) =
+                    crate::commands::edit::differences(change.path.as_str(), base, after)
             {
                 change.added = Some(added);
                 change.removed = Some(removed);
-                change.diff = Some(vec![hunk]);
+                change.diff = Some(hunks);
             }
         }
         Ok(outcome)

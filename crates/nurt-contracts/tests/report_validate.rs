@@ -113,6 +113,7 @@ fn reports_enumerations_contain_the_documented_values() {
     for reason in [
         "external_effect",
         "remote_ref_updated",
+        "remote_refs_fetched",
         "network",
         "database",
         "process_stopped",
@@ -134,7 +135,8 @@ fn reports_enumerations_contain_the_documented_values() {
     ] {
         assert!(reasons.contains(reason), "{reason}");
     }
-    assert_eq!(Notable::ALL.len(), 103);
+    assert_eq!(Notable::ALL.len(), 104);
+    assert_eq!(Notable::ApprovalNeeded.as_str(), "approval_needed");
     assert_eq!(Notable::NativeFallback.as_str(), "native_fallback");
     assert_eq!(Notable::NativeFallback.default_severity(), Severity::Notice);
     assert!(!Notable::NativeFallback.computed_by_report());

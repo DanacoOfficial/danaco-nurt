@@ -1098,11 +1098,28 @@ pub(super) fn preview_conflicts(record: &Record) -> Option<NotableEntry> {
         })
         .take(5)
         .collect();
+    // `include_later` undoes later entries of the log; for a change made
+    // outside the log it fails with the same conflict, so it is offered only
+    // when a later entry changed an item.
+    let later = conflicts.iter().any(|conflict| match conflict {
+        Value::Map(fields) => match fields.get("kind") {
+            Some(Value::Map(kind)) => {
+                matches!(kind.get("kind"), Some(Value::Text(name)) if name == "later_entry")
+            }
+            Some(Value::Text(name)) => name == "later_entry",
+            _ => false,
+        },
+        _ => false,
+    });
+    let choices = if later {
+        "`on_conflict: include_later`, `force` or `restore` decide what to do"
+    } else {
+        "`on_conflict: force` or `restore` decide what to do"
+    };
     let mut entry = NotableEntry::new(Notable::Conflicts);
     entry.count = u64::try_from(conflicts.len()).ok();
     entry.detail = Some(format!(
-        "the undo would be refused with E_LOG_CONFLICT: {} item(s) differ from the log{}{}; \
-         `on_conflict: include_later`, `force` or `restore` decide what to do",
+        "the undo would be refused with E_LOG_CONFLICT: {} item(s) differ from the log{}{}; {choices}",
         conflicts.len(),
         if paths.is_empty() { "" } else { ": " },
         paths.join(", ")
@@ -1207,23 +1224,41 @@ pub(super) fn default_part(request: &ContinuationRequest, prepared: &Prepared) -
 /// so far out of all, the lines of the first part when `lines` gives them, and
 /// the calls that read the next part and the whole rest. A part that ends the
 /// text while a continuation of another unit is left names only that call.
-pub(super) fn part_summary(continuation: &Continuation, lines: Option<(usize, usize)>) -> String {
+/// The words are Polish for a response in Polish; the calls (`more: next`)
+/// stay as they are, since they are programs.
+pub(super) fn part_summary(
+    continuation: &Continuation,
+    lines: Option<(usize, usize)>,
+    polish: bool,
+) -> String {
     let more = continuation.more_text();
     let call = more.strip_prefix("more: ").unwrap_or(&more);
     if continuation.unit != ContinuationUnit::Chars {
-        return format!("[end of this text; {more}]");
+        return if polish {
+            format!("[koniec tego tekstu; {more}]")
+        } else {
+            format!("[end of this text; {more}]")
+        };
     }
     let total = continuation
         .shown
         .saturating_add(u64::try_from(continuation.remaining).unwrap_or(0));
-    let counted = match lines {
-        Some((shown, all)) => format!(
-            "{} of {total} chars, {shown} of {all} lines",
-            continuation.shown
-        ),
-        None => format!("{} of {total} chars", continuation.shown),
+    let shown = continuation.shown;
+    let counted = match (lines, polish) {
+        (Some((lines_shown, all)), false) => {
+            format!("{shown} of {total} chars, {lines_shown} of {all} lines")
+        }
+        (Some((lines_shown, all)), true) => {
+            format!("{shown} z {total} znaków, {lines_shown} z {all} wierszy")
+        }
+        (None, false) => format!("{shown} of {total} chars"),
+        (None, true) => format!("{shown} z {total} znaków"),
     };
-    format!("[{counted}; {more}, the rest: {call} all]")
+    if polish {
+        format!("[{counted}; {more}, reszta: {call} all]")
+    } else {
+        format!("[{counted}; {more}, the rest: {call} all]")
+    }
 }
 
 /// Response with the result rendered for the options of the request; the

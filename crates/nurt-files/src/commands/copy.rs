@@ -434,8 +434,12 @@ impl Planner<'_> {
     fn finish(self) -> EffectPlan {
         let (mut steps, mut notable) = self.placer.finish();
         steps.extend(self.steps);
-        if steps.is_empty() && self.summary.skipped == 0 {
-            notable.push(NotableEntry::new(Notable::NothingMatched));
+        if steps.is_empty() {
+            notable.push(if self.summary.skipped == 0 {
+                NotableEntry::new(Notable::NothingMatched)
+            } else {
+                super::conflict::all_skipped(self.summary.skipped)
+            });
         }
         let changes = steps.iter().map(Step::change).collect();
         let bulk = steps.len() > 1;
@@ -617,7 +621,13 @@ mod tests {
             choice_arg("skip"),
         );
         let skipped = run(&Copy, &test, &skipping, None).unwrap();
-        assert!(skipped.codes().is_empty());
+        assert_eq!(skipped.codes(), [Notable::Unchanged]);
+        let kept = skipped
+            .notable
+            .iter()
+            .find(|entry| entry.code == Notable::Unchanged)
+            .unwrap();
+        assert_eq!(kept.count, Some(1));
     }
 
     /// Covers the case: an existing directory is never replaced by a file.

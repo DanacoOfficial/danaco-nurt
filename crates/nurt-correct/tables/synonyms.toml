@@ -365,6 +365,20 @@ to = "follow_links"
 rule = "L06"
 class = "C"
 kind = "param"
+from = ["op", "operation"]
+to = "action"
+
+[[entry]]
+rule = "L06"
+class = "C"
+kind = "param"
+from = ["title"]
+to = "label"
+
+[[entry]]
+rule = "L06"
+class = "C"
+kind = "param"
 from = ["if_exists"]
 to = "on_exists"
 

@@ -24,7 +24,7 @@ use nurt_contracts::ast::{BinOp, Expr, KeySeg, MapEntry, Pipeline, Span, UnOp, j
 use nurt_contracts::bound::{BoundExpr, BoundMapEntry};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::keypath::KeyPath;
-use nurt_contracts::spec::{ParamType, ScalarType};
+use nurt_contracts::spec::{Os, ParamType, ScalarType};
 use nurt_correct::lexical::paths::LiteralFix;
 use nurt_types::{Operand, ValueType, function_error, operation_error};
 
@@ -441,6 +441,17 @@ impl Binder<'_> {
             base: self.context.base.as_deref(),
             home: self.context.home.as_deref(),
         };
+        if names_paths_of_a_repository(place) {
+            let without_base = PathHost { base: None, ..host };
+            if resolve(written, without_base) == Err(PathProblem::Relative) {
+                let v = if self.context.host_os == Os::Windows {
+                    written.replace('\\', "/")
+                } else {
+                    written.to_owned()
+                };
+                return Ok(BoundExpr::Path { v });
+            }
+        }
         let path = resolve(written, host)
             .map_err(|problem| Cast::Failed(path_error(written, problem, span, place)))?;
         self.record_path(written, &path, span, reading);
@@ -560,10 +571,14 @@ impl Binder<'_> {
     /// `headers.content-type`, is one field, not a subtraction.
     fn field(&mut self, expr: &Expr, place: Place<'_>) -> CastResult {
         match expr {
-            Expr::Ident { v, .. } if self.groups_by_directory(v, place) => Ok(BoundExpr::Field {
-                name: v.clone(),
-                of: None,
-            }),
+            Expr::Ident { v, .. }
+                if self.groups_by_directory(v, place) || names_a_field_of_another_stream(place) =>
+            {
+                Ok(BoundExpr::Field {
+                    name: v.clone(),
+                    of: None,
+                })
+            }
             Expr::Ident { v, span } => Ok(BoundExpr::Field {
                 name: self.field_name(v, *span)?,
                 of: None,
@@ -1321,6 +1336,29 @@ fn dotted_name(expr: &Expr) -> Option<(String, Option<Span>)> {
         }
         _ => None,
     }
+}
+
+/// The paths of the `git` commands that resolve a relative path against the
+/// root of their repository, as `git add calc.py` and `git log -- calc.py` do,
+/// also with the call parameter base; `.` is the whole working tree.
+fn names_paths_of_a_repository(place: Place<'_>) -> bool {
+    REPOSITORY_PATHS.contains(&(place.command, place.param))
+}
+
+/// The commands and their parameters whose paths lie inside the repository.
+const REPOSITORY_PATHS: [(&str, &str); 5] = [
+    ("git.stage", "paths"),
+    ("git.restore", "paths"),
+    ("git.commit", "paths"),
+    ("git.review", "paths"),
+    ("git.log", "path"),
+];
+
+/// A parameter that names a field of records other than the input of the
+/// stage, such as `right_on` of `join`, which names a field of the right
+/// side: the input records do not check it.
+fn names_a_field_of_another_stream(place: Place<'_>) -> bool {
+    place.command == "join" && place.param == "right_on"
 }
 
 /// The field written with a hyphen in its name, `content-type` or

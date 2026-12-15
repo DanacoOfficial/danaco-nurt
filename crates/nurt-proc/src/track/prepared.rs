@@ -374,6 +374,11 @@ impl PreparedScan for Prepared {
         }
         let attributed = attribution.is_some();
         let mut detected = diff::compare(&state.snapshot, &after);
+        // The state directory of Nurt (log, trash, jobs) changes with every
+        // call; its files are never changes of the program that ran.
+        if let Some(own) = ctx.state_dir() {
+            detected.retain(|change| !change.path.starts_with(own));
+        }
         if let Some(writers) = attribution.map(Watch::finish) {
             // A file that only processes outside the tree of Nurt wrote is not
             // a change of the run.

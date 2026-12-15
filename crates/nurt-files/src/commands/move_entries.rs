@@ -346,8 +346,12 @@ impl Planner<'_> {
     fn finish(self) -> EffectPlan {
         let (mut steps, mut notable) = self.placer.finish();
         steps.extend(self.steps);
-        if steps.is_empty() && self.summary.skipped == 0 {
-            notable.push(NotableEntry::new(Notable::NothingMatched));
+        if steps.is_empty() {
+            notable.push(if self.summary.skipped == 0 {
+                NotableEntry::new(Notable::NothingMatched)
+            } else {
+                super::conflict::all_skipped(self.summary.skipped)
+            });
         }
         let changes = steps.iter().map(Step::change).collect();
         let bulk = steps.len() > 1;

@@ -45,8 +45,8 @@ const OTHER_STATE_DIR: &str = "/home/other/.local/state/nurt";
 const OTHER_FILE: &str = "/home/user/docs/other.txt";
 const NOTES: &str = "/home/user/docs/notes.txt";
 const USER_CONFIG: &str = "/home/user/.config/nurt/config.toml";
-/// One minute over the built-in age limit of 30 minutes.
-const PAST_AGE_LIMIT: Duration = Duration::from_secs(31 * 60);
+/// One minute over the built-in age limit of 24 hours.
+const PAST_AGE_LIMIT: Duration = Duration::from_secs(24 * 3600 + 60);
 /// Review interval of the logs that repeat the expiry review rarely.
 const REVIEW_INTERVAL: Duration = Duration::from_secs(60 * 60);
 /// Short lock wait, so that a held entry lock fails a second taker at once.

@@ -445,6 +445,32 @@ fn occurrence_selects_one_match_in_every_file() {
     assert_eq!(outcome.changes.len(), 1);
 }
 
+/// Covers the case: one replacement in each of several files is not noted as
+/// many per file.
+#[test]
+fn one_replacement_in_each_file_is_not_noted_as_many_per_file() {
+    let (test, first) = with_file("/data/a.txt", b"x\n");
+    let second = abs("/data/b.txt");
+    test.fs().write_file(&second, b"x\n").unwrap();
+    let given = args(text("x"), "y", &[in_paths(&[&first, &second])]);
+    let planned = plan(&test, &given, StageInput::none()).unwrap();
+    assert_eq!(planned.changes.len(), 2);
+    assert!(
+        planned
+            .notable
+            .iter()
+            .all(|entry| entry.code != Notable::ManyPerFile)
+    );
+    test.fs().write_file(&second, b"x x\n").unwrap();
+    let several = plan(&test, &given, StageInput::none()).unwrap();
+    let noted = several
+        .notable
+        .iter()
+        .find(|entry| entry.code == Notable::ManyPerFile)
+        .expect("a note when one file holds several replacements");
+    assert_eq!(noted.count, Some(3));
+}
+
 /// Covers the case: expect counts matches of all files.
 #[test]
 fn expect_counts_matches_of_all_files() {

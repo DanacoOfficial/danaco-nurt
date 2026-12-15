@@ -59,6 +59,7 @@ pub mod readcache;
 mod recipe;
 mod refusal;
 pub mod registry;
+mod scope_notice;
 #[cfg(feature = "schedule")]
 pub mod service_link;
 pub mod session;
@@ -69,6 +70,8 @@ mod system_services;
 pub mod timing;
 
 pub use elevation::{AccountLog, ElevatedEnvelope, ElevatedOwner, parse_envelope, verify_owner};
+#[cfg(feature = "schedule")]
+pub use engine::ScheduledRuns;
 pub use engine::{CheckReport, Engine, EngineConfig, EngineInfo, ExecHandle, Formats};
 pub use error::EngineError;
 pub use events::{DeliveredEvent, EventBody, EventListener, Lifecycle};

@@ -242,7 +242,26 @@ pub fn try_print(document: &AstDocument, variant: Variant) -> Result<String, Pri
 /// key: a node outside the parser image, a positional argument in variant C
 /// or nesting deeper than [`MAX_NESTING_DEPTH`].
 pub fn print_keys_as_text(document: &AstDocument, variant: Variant) -> Result<String, PrintError> {
-    let mut printer = Printer::new(variant).with_keys_as_text();
+    print_with(Printer::new(variant).with_keys_as_text(), document)
+}
+
+/// Prints a surface tree as [`print_keys_as_text`] does, with every text
+/// literal on one line: a text with a tab or a line feed is quoted with
+/// escapes instead of the raw form. A message that shows a ready program on
+/// one line then shows it as it reads back.
+///
+/// # Errors
+///
+/// As [`print_keys_as_text`].
+pub fn print_on_one_line(document: &AstDocument, variant: Variant) -> Result<String, PrintError> {
+    print_with(
+        Printer::new(variant).with_keys_as_text().on_one_line(),
+        document,
+    )
+}
+
+/// Prints the document with the printer.
+fn print_with(mut printer: Printer, document: &AstDocument) -> Result<String, PrintError> {
     let statements = printer.program(&document.program);
     if let Some(error) = printer.finish() {
         return Err(error);

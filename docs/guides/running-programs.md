@@ -41,6 +41,18 @@ jobs state: running
 run ["npm", "run", "build"] cwd: "/srv/app" show: errors tail: 40
 ```
 
+## Long calls of an agent
+
+`nurt mcp` does not hold a call of an agent longer than 3.5 s. A call that has not ended by then, a `run` with a pipe or a redirection, a `steps` block or a `verify` as well, answers at once with the status `running` and the identifier of the call (`c1`), and goes on in the background. A plain `run` becomes a job (`j3`) after its `wait` (3 s by default) and is followed the same way. The result of the call or of the job comes once with the next answer of the same session, before the result of that answer:
+
+```text
+finished in the background: c1 · 41.2s · run ["cargo", "test"] cwd: "/srv/app" show: errors
+  OK run · exit_code 0 · 41.2s
+OK read · matched 1 · shown 1
+```
+
+The agent therefore goes on with other work and does not poll `jobs`; the JSON report carries the same result in `background`.
+
 ## Exit codes
 
 A program that exits with a non-zero code is not an error of `run`: the code is a field of the result. `assert exit_code: 0` turns an unexpected code into `E_ASSERT`, and `E_TIMEOUT` reports a program stopped by its limit.

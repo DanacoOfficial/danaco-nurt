@@ -106,6 +106,26 @@ fn text_of_a_preview_follows_the_specified_layout() {
 }
 
 #[test]
+fn the_preview_of_a_critical_command_names_the_approval_of_the_call_that_applies_it() {
+    let mut report = golden_report("planned-replace");
+    report.kind = "power.shutdown".to_owned();
+    report
+        .notable
+        .push(nurt_contracts::report::NotableEntry::new(
+            nurt_contracts::report::Notable::ApprovalNeeded,
+        ));
+    let first = text_of(&report)
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .to_owned();
+    assert!(
+        first.ends_with("next: preview: false approve: true"),
+        "{first}"
+    );
+}
+
+#[test]
 fn text_of_a_read_follows_the_specified_layout() {
     assert_eq!(text_of(&golden_report("ok-read")), fixture("ok-read"));
 }
@@ -520,7 +540,7 @@ fn matches_are_drawn_under_the_directories_of_their_paths() {
         found("/srv/app/src/sub/b.go", 3, 8192),
     ]);
     let expected = [
-        "OK tree \u{b7} matched 2 \u{b7} shown 4",
+        "OK tree \u{b7} matched 2 \u{b7} shown 2",
         "`-- src/",
         "    |-- a.go  1.1kib",
         "    `-- sub/",
@@ -626,7 +646,7 @@ fn a_fence_in_the_output_does_not_close_the_markdown_block() {
 fn directories_between_the_root_and_a_deep_match_are_drawn_in_every_format() {
     let report = listing(vec![found("/abs/a/b/c/d.txt", 3, 1)]);
     let expected = [
-        "OK tree \u{b7} matched 1 \u{b7} shown 3",
+        "OK tree \u{b7} matched 1 \u{b7} shown 1",
         "`-- b/",
         "    `-- c/",
         "        `-- d.txt  1b",
@@ -1115,6 +1135,20 @@ fn a_failed_check_after_the_effect_shows_the_effect_and_the_error() {
     assert_eq!(text.matches("E_ASSERT").count(), 1, "{text}");
     assert_eq!(text.matches("effect applied").count(), 1, "{text}");
     assert!(text.contains("\n  /srv/app/src/a.go "), "{text}");
+}
+
+#[test]
+fn a_stopped_run_says_that_the_program_ran_and_not_that_an_effect_applied() {
+    let mut report = golden_report("ok-replace");
+    report.error = Some(
+        nurt_contracts::error::Error::new(ErrorCode::Timeout, "the program reached its time limit")
+            .with_effect_applied(true)
+            .with_detail("command", serde_json::json!(["sleep", "10"]))
+            .with_detail("elapsed", serde_json::json!("1s")),
+    );
+    let text = text_of(&report);
+    assert!(text.contains("the program ran"), "{text}");
+    assert!(!text.contains("effect applied"), "{text}");
 }
 
 fn report_with_result_file() -> Report {
@@ -2071,6 +2105,159 @@ fn compact_and_markdown_write_the_continuation_and_the_hint() {
         markdown.lines().next().unwrap().ends_with("more: next c3"),
         "{markdown}"
     );
+}
+
+#[test]
+fn with_a_base_the_paths_of_an_error_are_relative_and_the_detailed_text_keeps_them() {
+    let report = full_error_report(ErrorCode::Assert);
+    let relative = render(
+        &report,
+        &RenderOptions {
+            base: Some("/srv/app".to_owned()),
+            ..RenderOptions::default()
+        },
+    );
+    assert!(relative.contains("  location data.json:4:9"), "{relative}");
+    assert!(relative.contains("  sample (1) a.go"), "{relative}");
+    // A program stays as it is, so that it can be sent again.
+    assert!(
+        relative.contains("candidate 1 c1  remove \"/srv/app/a.log\""),
+        "{relative}"
+    );
+    let detailed = render(
+        &report,
+        &RenderOptions {
+            base: Some("/srv/app".to_owned()),
+            verbosity: Verbosity::Detailed,
+            ..RenderOptions::default()
+        },
+    );
+    assert!(detailed.contains("  location /srv/app/data.json:4:9"), "{detailed}");
+    let json = render(
+        &report,
+        &RenderOptions {
+            base: Some("/srv/app".to_owned()),
+            ..options(OutputFormat::Json)
+        },
+    );
+    assert!(json.contains("/srv/app/data.json"), "{json}");
+}
+
+#[test]
+fn a_path_that_holds_the_base_inside_it_stays_whole_in_an_error() {
+    let mut report = full_error_report(ErrorCode::Assert);
+    if let Some(error) = report.error.as_mut() {
+        error.message = "copy /data/app/x.txt to /app/y.txt or `/app/z.txt`".to_owned();
+    }
+    let text = render(
+        &report,
+        &RenderOptions {
+            base: Some("/app".to_owned()),
+            ..RenderOptions::default()
+        },
+    );
+    assert!(
+        text.contains("copy /data/app/x.txt to y.txt or `z.txt`"),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_english_message_of_a_translated_error_is_in_the_detailed_text_only() {
+    let mut report = Report::new(ReportStatus::Failed, "read");
+    let mut error = nurt_contracts::error::Error::new(ErrorCode::NotFound, "nie ma takiego pliku");
+    error
+        .details
+        .insert("message_en".to_owned(), json!("metadata failed (not_found)"));
+    report.error = Some(error);
+    let normal = render(&report, &RenderOptions::default());
+    assert!(!normal.contains("message_en"), "{normal}");
+    let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
+    assert!(detailed.contains("detail message_en"), "{detailed}");
+}
+
+#[test]
+fn the_text_of_info_shows_the_path_type_size_and_time_of_change() {
+    let row = Record::new(RecordKind::Entry)
+        .with("path", Value::Path("/srv/app/a.go".to_owned()))
+        .with("type", Value::Enum("file".to_owned()))
+        .with("exists", Value::Bool(true))
+        .with("size", Value::Size(Size::from_bytes(1127)))
+        .with("mode", Value::Text("0644".to_owned()))
+        .with("owner", Value::Text("app (1000)".to_owned()))
+        .with("file_id", Value::Int(1_446_569))
+        .with("etag", Value::Text("1b6-18f1442c94e63db2".to_owned()))
+        .with("encoding", Value::Text("utf-8".to_owned()))
+        .with("hash", Value::Text("sha256:1a2b3c4d".to_owned()));
+    let mut report = listing(vec![row]);
+    report.kind = "info".to_owned();
+    let text = render(&report, &RenderOptions::default());
+    for hidden in ["mode", "owner", "file_id", "etag", "encoding", "exists"] {
+        assert!(!text.contains(hidden), "{hidden} in {text}");
+    }
+    for shown in ["a.go", "file", "1.1kib", "sha256:1a2b3c4d"] {
+        assert!(text.contains(shown), "{shown} not in {text}");
+    }
+    let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
+    assert!(detailed.contains("file_id"), "{detailed}");
+}
+
+#[test]
+fn the_defaults_of_a_change_are_in_the_detailed_text_only() {
+    let mut report = golden_report("ok-replace");
+    report.defaulted = vec![nurt_contracts::report::DefaultedParam {
+        command: "replace".to_owned(),
+        param: "mode".to_owned(),
+        value: "auto".to_owned(),
+    }];
+    let normal = render(&report, &RenderOptions::default());
+    assert!(!normal.contains("defaulted"), "{normal}");
+    let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
+    assert!(detailed.contains("defaulted mode="), "{detailed}");
+}
+
+#[test]
+fn the_results_that_ended_in_the_background_come_before_the_result_of_the_call() {
+    let mut report = Report::new(ReportStatus::Ok, "read");
+    report.background = vec![nurt_contracts::report::BackgroundResult {
+        id: "c1".to_owned(),
+        program: r#"run ["cargo", "test"] |> assert exit_code: 0"#.to_owned(),
+        kind: "run".to_owned(),
+        status: ReportStatus::Ok,
+        elapsed_ms: 41_200,
+        op: None,
+        text: "OK run \u{b7} exit_code 0 \u{b7} 41.2s\nstdout\n  test result: ok".to_owned(),
+    }];
+    let text = render(&report, &RenderOptions::default());
+    let expected = [
+        r#"finished in the background: c1 · 41.2s · run ["cargo", "test"] |> assert exit_code: 0"#,
+        "  OK run \u{b7} exit_code 0 \u{b7} 41.2s",
+        "  stdout",
+        "    test result: ok",
+        "",
+        "OK read",
+    ]
+    .join("\n");
+    assert_eq!(text, expected);
+    let json = render(&report, &options(OutputFormat::Json));
+    let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(value["background"][0]["id"], "c1");
+}
+
+#[test]
+fn a_running_call_whose_result_comes_with_the_next_answer_says_so() {
+    let mut report = Report::new(ReportStatus::Running, "program");
+    report.job = Some(
+        Record::new(RecordKind::Job)
+            .with("id", Value::Text("c1".to_owned()))
+            .with("state", Value::Enum("running".to_owned()))
+            .with("delivery", Value::Text("next_answer".to_owned())),
+    );
+    let text = render(&report, &RenderOptions::default());
+    let first = text.lines().next().unwrap();
+    assert!(first.contains("job c1"), "{text}");
+    assert!(first.contains("result with the next answer"), "{text}");
+    assert!(!first.contains("next: jobs"), "{text}");
 }
 
 #[test]

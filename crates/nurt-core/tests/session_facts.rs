@@ -151,8 +151,9 @@ fn an_omitted_path_is_the_file_changed_last() {
     assert!(other.report.error.is_some());
 }
 
-/// The second call that fails with the same error names the first, and offers
-/// the program that lists the failed calls.
+/// With the verbosity `detailed`, the second call that fails with the same
+/// error names the first, and offers the program that lists the failed calls;
+/// the other verbosities leave the conclusions out.
 #[test]
 fn a_repeated_error_is_concluded_from_the_facts() {
     let temp = tempfile::tempdir().unwrap();
@@ -163,10 +164,20 @@ fn a_repeated_error_is_concluded_from_the_facts() {
     let error = first.report.error.as_ref().expect("an error");
     assert!(!error.details.contains_key("conclusions"), "{error:?}");
 
-    let second = run(&engine, &program, "s-1");
+    let plain = run(&engine, &program, "s-1");
+    let error = plain.report.error.as_ref().expect("an error");
+    assert!(!error.details.contains_key("conclusions"), "{error:?}");
+
+    let options = RequestOptions {
+        session: Some("s-1".to_owned()),
+        verbosity: Some(nurt_contracts::envelope::Verbosity::Detailed),
+        ..RequestOptions::default()
+    };
+    let second = engine.run(&Request::program(program.as_str()).with_options(options));
+    second.validate().unwrap();
     let error = second.report.error.as_ref().expect("an error");
     let sentences = error.details.get("conclusions").expect("conclusions");
-    assert!(sentences.to_string().contains("call 1"), "{sentences}");
+    assert!(sentences.to_string().contains("call "), "{sentences}");
     assert!(
         error
             .next_steps

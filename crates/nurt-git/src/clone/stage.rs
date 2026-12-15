@@ -70,9 +70,14 @@ impl EffectStage for GitCloneCommand {
     ) -> Result<EffectPlan> {
         let request = request(args)?;
         check_destination(&request)?;
-        layout::stored_url(&request.url)?;
         let mut plan = EffectPlan::new();
-        plan.irreversible = vec![IrreversibleEntry::new(Irreversible::RemoteRefUpdated)];
+        let mut marker = IrreversibleEntry::new(Irreversible::RemoteRefsFetched);
+        marker.path = Some(request.to.to_string_lossy().replace('\\', "/"));
+        marker.detail = Some(format!(
+            "from {}",
+            crate::fetch::head::anonymize(&layout::stored_url(&request.url)?)
+        ));
+        plan.irreversible = vec![marker];
         Ok(plan.with_state(Planned { request }))
     }
 
@@ -91,8 +96,9 @@ impl EffectStage for GitCloneCommand {
             )
         })?;
         let outcome = clone(&planned.request, tx, ctx)?;
-        let mut marker = IrreversibleEntry::new(Irreversible::RemoteRefUpdated);
-        marker.detail = Some(outcome.url.clone());
+        let mut marker = IrreversibleEntry::new(Irreversible::RemoteRefsFetched);
+        marker.path = Some(outcome.root.to_string_lossy().replace('\\', "/"));
+        marker.detail = Some(format!("from {}", outcome.url));
         let change = Change {
             path: RecordPath::new(outcome.root.display().to_string()),
             action: ChangeAction::Create,

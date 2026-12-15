@@ -187,7 +187,7 @@ fn changes_block(blocks: &mut Vec<String>, shaped: &Shaped, base: Option<&str>) 
         .map(|change| {
             let cells = change_cells(change);
             vec![
-                code(relative_to(change.path.as_str(), base)),
+                code(crate::facts::changed_path(change.path.as_str(), base)),
                 cells.detail,
                 cells.sizes,
                 cells.hashes,

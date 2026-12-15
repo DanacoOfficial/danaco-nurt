@@ -219,7 +219,7 @@ translated	cat /var/log/app.log | sort | uniq -c	lines "/var/log/app.log" |> sor
 translated	git -C /srv/app status	git.status "/srv/app"
 translated	git -C /srv/app diff	git.diff "/srv/app"
 translated	git -C /srv/app log --oneline	git.log "/srv/app"
-translated	git -C /srv/app add -A	git.stage "/srv/app" action: add
+translated	git -C /srv/app add -A	git.stage "/srv/app" action: add paths: ["."]
 translated	git -C /srv/app commit -m "fix build"	git.commit "/srv/app" message: "fix build"
 failed	git -C /srv/app push	E_UNCORRECTABLE: `git push` with these flags has no translation (no_translation)
 translated	git -C /srv/app pull	git.pull "/srv/app"

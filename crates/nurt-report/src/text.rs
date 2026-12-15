@@ -86,18 +86,16 @@ fn corrections(out: &mut Lines, report: &Report, verbosity: Verbosity) {
 }
 
 /// Writes the parameters of changing commands that took their default, as
-/// `defaulted mode=create`. Verbosity `quiet` leaves the line out.
-fn defaults(out: &mut Lines, report: &Report, verbosity: Verbosity, base: Option<&str>) {
-    if verbosity == Verbosity::Quiet || report.defaulted.is_empty() {
+/// `defaulted mode=create`. Only the detailed text writes the line: the
+/// defaults are the documented values of the parameters, and the report keeps
+/// them in `defaulted` for every format.
+fn defaults(out: &mut Lines, report: &Report, verbosity: Verbosity) {
+    if verbosity != Verbosity::Detailed || report.defaulted.is_empty() {
         return;
     }
     let parts: Vec<String> = report
         .defaulted
         .iter()
-        .filter(|given| {
-            verbosity == Verbosity::Detailed
-                || !(given.param == "cwd" && Some(given.value.to_string().as_str()) == base)
-        })
         .map(|given| format!("{}={}", given.param, given.value))
         .collect();
     if parts.is_empty() {
@@ -120,9 +118,17 @@ fn trace(out: &mut Lines, report: &Report) {
 /// step follows it (the cause of a failure, the records, the changes), and the
 /// counters and the other facts about the call come last.
 pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
-    let report = &shaped.report;
     let base = options.base.as_deref();
     let detailed = options.verbosity == Verbosity::Detailed;
+    // The paths of an error are written relative to `base` as the records and
+    // changes are; the detailed text keeps them whole.
+    let relative = match base {
+        Some(base) if !detailed && shaped.report.error.is_some() => {
+            Some(crate::facts::with_relative_error(&shaped.report, base))
+        }
+        _ => None,
+    };
+    let report = relative.as_ref().unwrap_or(&shaped.report);
     let mut out = Lines::new();
     if crate::check::render(&mut out, report) {
         return out.finish(options.width, options.color);
@@ -141,7 +147,7 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
         exec_place(&mut out, report, options.verbosity);
     }
     corrections(&mut out, report, options.verbosity);
-    defaults(&mut out, report, options.verbosity, base);
+    defaults(&mut out, report, options.verbosity);
     trace(&mut out, report);
     targets(&mut out, report, options.verbosity);
     for (label, record, detailed_only) in [
@@ -258,8 +264,27 @@ fn exec_output(out: &mut Lines, report: &Report, folded: &[FoldedDirectory], bas
     let Some(exec) = &report.exec else {
         return;
     };
+    if report.projected {
+        projected_run(out, exec);
+    }
     run_result(out, exec);
     run_changes(out, report, folded, exec, base);
+}
+
+/// Writes the fields of a run that a `select` kept, other than its output,
+/// as name and value pairs: the blocks of the output show none of them.
+fn projected_run(out: &mut Lines, exec: &Record) {
+    let parts: Vec<String> = exec
+        .field_names()
+        .filter(|name| !matches!(*name, "stdout" | "stderr"))
+        .filter_map(|name| {
+            exec.get(name)
+                .map(|value| format!("{name} {}", value_text(value)))
+        })
+        .collect();
+    if !parts.is_empty() {
+        out.plain(single_line(&parts.join("  ")));
+    }
 }
 
 /// Writes where a run happened and how much it wrote. The place (`cwd`,
@@ -497,7 +522,7 @@ fn marker_row(change: &Change, base: Option<&str>) -> Vec<String> {
         format!(
             "{} {}",
             change_marker(change.action),
-            relative_to(change.path.as_str(), base)
+            crate::facts::changed_path(change.path.as_str(), base)
         ),
         cells.sizes,
         cells.hashes,
@@ -748,9 +773,40 @@ fn expand_cells(page: &RecordsPage) -> Option<RecordsPage> {
     })
 }
 
-/// Fields of the answer of `info` that follow from its `path` or that are
-/// rarely needed; the verbosity `detailed` and `fields` give them.
-const INFO_DERIVED: [&str; 6] = ["name", "stem", "extension", "parent", "created", "accessed"];
+/// Fields of the answer of `info` that follow from its `path` or that describe
+/// the file beyond its type, size and time of change; the verbosity
+/// `detailed` and `fields` give them. A field that the call asked for (`hash`,
+/// `details`) is not in the list and stays.
+const INFO_DERIVED: [&str; 24] = [
+    "name",
+    "stem",
+    "extension",
+    "parent",
+    "created",
+    "accessed",
+    "mode",
+    "owner",
+    "group",
+    "readonly",
+    "hidden",
+    "links",
+    "volume",
+    "file_id",
+    "language",
+    "mime",
+    "binary",
+    "encoding",
+    "line_ending",
+    "bom",
+    "etag",
+    "acl",
+    "xattrs",
+    "streams",
+];
+
+/// Field of the answer of `info` that is shown only when some path does not
+/// exist.
+const INFO_EXISTS: &str = "exists";
 
 /// The hunks of a conflict of a file as `1: 2-6 ours "a" theirs "b"` (the
 /// number of the hunk, the lines of the file it spans and the start of each
@@ -1284,7 +1340,11 @@ pub(crate) fn shown_columns<'a>(
         }
     }
     if narrowed && report.kind == "info" {
-        names.retain(|name| !INFO_DERIVED.contains(name));
+        let all_exist = page
+            .rows
+            .iter()
+            .all(|row| matches!(row.get(INFO_EXISTS), Some(Value::Bool(true))));
+        names.retain(|name| !INFO_DERIVED.contains(name) && !(all_exist && *name == INFO_EXISTS));
     }
     (names, narrowed)
 }
@@ -1472,7 +1532,7 @@ fn changes(out: &mut Lines, shaped: &Shaped, verbosity: Verbosity, base: Option<
             .map(|change| {
                 let cells = change_cells(change);
                 vec![
-                    relative_to(change.path.as_str(), base).to_owned(),
+                    crate::facts::changed_path(change.path.as_str(), base).to_owned(),
                     strip_base(&cells.detail, base),
                     cells.sizes,
                     cells.hashes,
@@ -1642,7 +1702,7 @@ fn notable(
         shown.path = entry
             .path
             .as_deref()
-            .map(|path| relative_to(path, base).to_owned());
+            .map(|path| crate::facts::changed_path(path, base).to_owned());
         let text = format!(
             "{INDENT}{mark} {}",
             single_line(&notable_parts(&shown).join("  "))
@@ -1687,7 +1747,7 @@ fn irreversible(out: &mut Lines, report: &Report, base: Option<&str>, detailed: 
     if report.irreversible.is_empty() {
         return;
     }
-    let show = |path: &str| relative_to(path, base).to_owned();
+    let show = |path: &str| crate::facts::changed_path(path, base).to_owned();
     if detailed {
         out.plain("irreversible");
         for entry in &report.irreversible {

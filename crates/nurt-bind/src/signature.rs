@@ -186,7 +186,14 @@ impl<'s> Accepted<'s> {
                 .iter()
                 .map(|name| NameEntry::name(*name, NameKind::Param)),
         );
-        expected(written, &index, NameKind::Param, self.names.len())
+        let mut names = expected(written, &index, NameKind::Param, self.names.len());
+        // A parameter of which the written name is a whole part (`id` of
+        // `checkpoint_id`) is the likeliest meaning, though far by spelling;
+        // it comes first. The sort is stable, so the rest keep their order.
+        let whole_part =
+            |name: &str| name != written && name.split('_').any(|part| part == written);
+        names.sort_by_key(|name| !whole_part(name));
+        names
     }
 }
 

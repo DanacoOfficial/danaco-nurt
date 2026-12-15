@@ -557,6 +557,9 @@ pub(crate) struct Tree {
     /// The leader was collected or its collection failed: the group
     /// identifier may name an unrelated group and is never signalled again.
     collected: AtomicBool,
+    /// Largest resident size of this process when it started the program,
+    /// which the program inherits in `ru_maxrss`.
+    inherited_rss: u64,
 }
 
 impl Tree {
@@ -623,6 +626,7 @@ impl Tree {
                 command.pre_exec(move || install_descriptors(&moves));
             }
         }
+        let inherited_rss = own_max_rss();
         let mut child = command
             .spawn()
             .map_err(|error| spawn_error(&request.program, &error))?;
@@ -645,6 +649,7 @@ impl Tree {
             cpu_limit: request.limits.max_cpu,
             membership,
             collected: AtomicBool::new(false),
+            inherited_rss,
         };
         let streams = match wiring {
             Wiring::Terminal(mut pty) => {
@@ -900,7 +905,7 @@ impl Tree {
         let exit = decode_status(status);
         let mut measured = ResourceUsage {
             cpu_time: timeval(usage.ru_utime).saturating_add(timeval(usage.ru_stime)),
-            max_rss: max_rss_bytes(usage.ru_maxrss),
+            max_rss: measured_max_rss(max_rss_bytes(usage.ru_maxrss), self.inherited_rss),
         };
         if let Some(cpu_time) = self.membership.cpu_time() {
             measured.cpu_time = measured.cpu_time.max(cpu_time);
@@ -1095,6 +1100,27 @@ fn timeval(value: libc::timeval) -> Duration {
     Duration::from_secs(seconds).saturating_add(Duration::from_micros(micros))
 }
 
+/// Largest resident size of this process so far, in bytes; 0 when it cannot
+/// be read.
+fn own_max_rss() -> u64 {
+    let mut usage = std::mem::MaybeUninit::<libc::rusage>::zeroed();
+    // SAFETY: `usage` is a valid, writable location that `getrusage` fills.
+    if unsafe { libc::getrusage(libc::RUSAGE_SELF, usage.as_mut_ptr()) } != 0 {
+        return 0;
+    }
+    // SAFETY: `getrusage` succeeded, so it filled `usage`.
+    let usage = unsafe { usage.assume_init() };
+    max_rss_bytes(usage.ru_maxrss)
+}
+
+/// `ru_maxrss` of a collected program, or 0 (not measured) when it does not
+/// exceed the largest resident size of the process that started it: the
+/// program inherits that size through `fork` and keeps it through `exec`, so
+/// such a value is the size of the starting process, not of the program.
+fn measured_max_rss(reported: u64, inherited: u64) -> u64 {
+    if reported > inherited { reported } else { 0 }
+}
+
 /// `ru_maxrss` is in kibibytes on Linux and in bytes on macOS.
 fn max_rss_bytes(value: libc::c_long) -> u64 {
     let value = u64::try_from(value).unwrap_or(0);
@@ -1260,6 +1286,9 @@ mod tests {
         assert_eq!(time(0, 0), Duration::ZERO);
         assert_eq!(time(-1, -1), Duration::ZERO);
         assert_eq!(max_rss_bytes(-1), 0);
+        assert_eq!(measured_max_rss(230 << 20, 230 << 20), 0);
+        assert_eq!(measured_max_rss(4 << 20, 230 << 20), 0);
+        assert_eq!(measured_max_rss(300 << 20, 230 << 20), 300 << 20);
         assert_eq!(max_rss_bytes(0), 0);
         if cfg!(target_os = "macos") {
             assert_eq!(max_rss_bytes(4096), 4096);

@@ -34,7 +34,7 @@ pub(crate) mod http_wire;
 mod mapping;
 mod runtime;
 mod spec;
-mod tls;
+pub(crate) mod tls;
 pub(crate) mod websocket;
 
 use std::net::{SocketAddr, TcpListener, ToSocketAddrs};

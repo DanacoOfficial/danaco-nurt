@@ -31,8 +31,11 @@ use super::*;
 pub enum Irreversible {
     /// A program with an effect outside the local file system was run.
     ExternalEffect,
-    /// References of a remote repository were updated or fetched.
+    /// References of a remote repository were updated.
     RemoteRefUpdated,
+    /// References and objects of a remote repository were fetched into the
+    /// local repository; the transfer cannot be taken back.
+    RemoteRefsFetched,
     /// A network request that changes remote state was sent.
     Network,
     /// A database was changed without a preserved copy.
@@ -79,6 +82,7 @@ impl Irreversible {
     pub const ALL: &'static [Self] = &[
         Self::ExternalEffect,
         Self::RemoteRefUpdated,
+        Self::RemoteRefsFetched,
         Self::Network,
         Self::Database,
         Self::ProcessStopped,
@@ -105,6 +109,7 @@ impl Irreversible {
         match self {
             Self::ExternalEffect => "external_effect",
             Self::RemoteRefUpdated => "remote_ref_updated",
+            Self::RemoteRefsFetched => "remote_refs_fetched",
             Self::Network => "network",
             Self::Database => "database",
             Self::ProcessStopped => "process_stopped",
@@ -639,11 +644,37 @@ pub struct Report {
     /// `with trace: true`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub trace: Vec<String>,
+    /// Results of earlier calls of the session that ended in the background
+    /// since the previous answer of the session, each given once: a call that
+    /// took longer than the wait of the host continued in the background, or a
+    /// program of `run` that continued as a job.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub background: Vec<BackgroundResult>,
     /// Whether the program has a `select` stage, so the records hold exactly the
     /// fields the program named and the text view shows all of them. It is a
     /// hint for the text view and is not part of the serialized report.
     #[serde(skip)]
     pub projected: bool,
+}
+
+/// The result of an earlier call of the session that ended in the background.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BackgroundResult {
+    /// Identifier of the call (`c1`) or of the job (`j3`) that ended.
+    pub id: String,
+    /// Program of the call, or the command of the job.
+    pub program: String,
+    /// Kind of the report of the call that ended.
+    pub kind: String,
+    /// Status of the report of the call that ended.
+    pub status: ReportStatus,
+    /// Milliseconds from the start of the call to its end.
+    pub elapsed_ms: u64,
+    /// Operation of the change, for `undo`, when the call changed something.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub op: Option<u64>,
+    /// The result in the text form, as the call would have answered.
+    pub text: String,
 }
 
 /// One part of a control construct in a report.
@@ -758,6 +789,7 @@ impl Report {
             parts_total: None,
             exit: None,
             trace: Vec::new(),
+            background: Vec::new(),
             projected: false,
         }
     }

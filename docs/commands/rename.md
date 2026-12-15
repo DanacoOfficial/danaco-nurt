@@ -51,7 +51,14 @@ another existing name only in letter case is a conflict reported as
 `case_collision`.
 
 `check_references: true` reports whole-word occurrences of the old names in
-other files as `references_left`, with the same rules as `remove`.
+other files as `references_left`, with the same rules as `remove`; the renamed
+files are read as well, for the old names of the other renamed files.
+
+A text pattern that is the whole name of one of the entries renames only the
+entries of that name: `rename "calc.py" "kalk.py"` on a directory renames
+`calc.py` and keeps `test_calc.py`, which the note `unchanged` lists. Any
+other text pattern replaces every occurrence in every name: `rename "calc"
+"kalk"` renames both files.
 
 An entry record with `etag` must still have that entity tag; a changed entry
 fails with `E_STALE` before anything changes.

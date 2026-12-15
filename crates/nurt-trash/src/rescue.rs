@@ -764,8 +764,9 @@ pub(crate) fn reason_text(reason: Irreversible) -> &'static str {
         Irreversible::ExternalEffect => {
             "a program with an effect outside the local file system was run"
         }
-        Irreversible::RemoteRefUpdated => {
-            "references of a remote repository were updated or fetched"
+        Irreversible::RemoteRefUpdated => "references of a remote repository were updated",
+        Irreversible::RemoteRefsFetched => {
+            "references of a remote repository were fetched into the local repository"
         }
         Irreversible::Network => "a network request that changes remote state was sent",
         Irreversible::Database => "a database was changed without a preserved copy",

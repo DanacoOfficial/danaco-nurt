@@ -26,7 +26,10 @@ schedule.run <id>
 ## Description
 
 `schedule.run` runs the action of a schedule once and returns the output
-records of the action, for example the `exec` record of a `run` stage. The
+records of the action, for example the `exec` record of a `run` stage. An
+action without output records, such as `write`, gives the `schedule_run`
+record of the run instead, with its state and message, as
+`schedule.history` lists it. The
 run does not change the next run time and does not count against `max_runs`.
 Paused, completed and expired schedules can be run as well.
 
@@ -57,7 +60,7 @@ A definition whose action no longer matches its integrity hash is not run.
 
 | Form | Input | Output |
 |---|---|---|
-| default | `none` | `exec`, `job` |
+| default | `none` | `exec`, `job`, `schedule_run` |
 
 ## Effect
 

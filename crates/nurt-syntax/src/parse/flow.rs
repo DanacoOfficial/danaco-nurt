@@ -549,9 +549,16 @@ fn parse_params(p: &mut Parser<'_>) -> Result<Statement, SyntaxError> {
             return Err(p.unexpected(&["a parameter", "`}`"]));
         }
         params.push(parse_param(p, &no_syntax)?);
+        // Parameters stand one per line, or on one line separated by spaces
+        // or commas: `params { dir: path  days: int = 30 }`.
         match p.kind() {
             TokenKind::Nl => skip_line_breaks(p)?,
             TokenKind::RBrace => {}
+            TokenKind::Comma => {
+                p.bump(LexContext::Value)?;
+                skip_line_breaks(p)?;
+            }
+            TokenKind::Ident if p.current().glued == Glued::Colon => {}
             _ => return Err(super::error::statement_end(p)),
         }
     }

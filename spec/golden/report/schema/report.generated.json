@@ -1065,9 +1065,14 @@
           "const": "external_effect"
         },
         {
-          "description": "References of a remote repository were updated or fetched.",
+          "description": "References of a remote repository were updated.",
           "type": "string",
           "const": "remote_ref_updated"
+        },
+        {
+          "description": "References and objects of a remote repository were fetched into the\nlocal repository; the transfer cannot be taken back.",
+          "type": "string",
+          "const": "remote_refs_fetched"
         },
         {
           "description": "A network request that changes remote state was sent.",
@@ -3033,6 +3038,11 @@
           "description": "A conclusion that joins the result with the facts of its session, for\nexample a run that took longer than the one before it; `detail` is the\nsentence and, after `; next: `, the program of the next step.",
           "type": "string",
           "const": "session_conclusion"
+        },
+        {
+          "description": "A preview of a change that the call applies only with the call option\n`approve: true`: a critical command or a run with elevated rights;\n`detail` is the reason.",
+          "type": "string",
+          "const": "approval_needed"
         }
       ]
     },

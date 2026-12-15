@@ -44,6 +44,27 @@ impl Drop for Tree {
 }
 
 #[test]
+fn a_pattern_that_names_nothing_is_not_a_path() {
+    let tree = Tree::new("pattern");
+    let pattern = format!("{}/tests?", tree.root.join("other").to_string_lossy());
+    let named = outside(
+        &command(&["grep", "-rn", "/^#\\[cfg", &pattern, "src"]),
+        &tree.work(),
+        &[tree.work()],
+    );
+    assert!(named.tracked.is_empty(), "{:?}", named.tracked);
+    assert!(named.skipped.is_empty(), "{:?}", named.skipped);
+    let odd = tree.other("a(1).txt");
+    std::fs::write(&odd, b"x").unwrap();
+    let named = outside(
+        &command(&["rm", &odd.to_string_lossy()]),
+        &tree.work(),
+        &[tree.work()],
+    );
+    assert_eq!(named.tracked, vec![odd], "an existing file keeps its name");
+}
+
+#[test]
 fn a_file_outside_the_watch_is_tracked_and_one_inside_is_not() {
     let tree = Tree::new("outside");
     let old = tree.other("old.log");

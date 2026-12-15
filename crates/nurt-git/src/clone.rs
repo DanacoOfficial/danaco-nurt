@@ -176,8 +176,9 @@ pub fn clone(
     if let Some(reservation) = &reservation {
         reservation.record(tx, &host_keys)?;
     }
-    let mut marker = IrreversibleEntry::new(Irreversible::RemoteRefUpdated);
-    marker.detail = Some(head::anonymize(&stored));
+    let mut marker = IrreversibleEntry::new(Irreversible::RemoteRefsFetched);
+    marker.path = Some(request.to.to_string_lossy().replace('\\', "/"));
+    marker.detail = Some(format!("from {}", head::anonymize(&stored)));
     tx.mark_irreversible(marker);
     Ok(outcome)
 }

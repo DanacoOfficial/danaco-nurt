@@ -1400,7 +1400,7 @@ output = "effect"
 option = [{ flags = ["-A", "--all"] }]
 form = [
   { when = { min_operands = 1 }, template = "git.stage $repo action: add paths: [$all]" },
-  { when = { options = ["A"], operands = 0 }, template = "git.stage $repo action: add" },
+  { when = { options = ["A"], operands = 0 }, template = "git.stage $repo action: add paths: [\".\"]" },
 ]
 
 [[entry]]

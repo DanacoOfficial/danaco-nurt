@@ -4661,7 +4661,12 @@
         {
           "type": "string",
           "const": "remote_ref_updated",
-          "description": "References of a remote repository were updated or fetched."
+          "description": "References of a remote repository were updated."
+        },
+        {
+          "type": "string",
+          "const": "remote_refs_fetched",
+          "description": "References and objects of a remote repository were fetched into the\nlocal repository; the transfer cannot be taken back."
         },
         {
           "type": "string",

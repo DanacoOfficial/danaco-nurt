@@ -28,10 +28,12 @@ use nurt_contracts::ast::{Arg, BinOp, Expr, Ref, Span, Stage};
 use nurt_contracts::bound::BoundExpr;
 use nurt_contracts::config::CorrectionConfig;
 use nurt_contracts::error::ErrorCode;
-use nurt_contracts::kinds::SyntaxVariant;
+use nurt_contracts::kinds::{EffectKind, SyntaxVariant};
 use nurt_contracts::report::TextPosition;
 use nurt_contracts::spec::{ParamType, ScalarType, StageSpec};
-use nurt_correct::distance::{EXPECTED_LIMIT, NameEntry, NameIndex, NameKind, Options, expected};
+use nurt_correct::distance::{
+    EXPECTED_LIMIT, NameEntry, NameIndex, NameKind, Options, expected, osa,
+};
 use nurt_correct::lexical::Rule;
 use nurt_correct::lexical::paths::{EscapePlace, LiteralFix, normalize_path, read_escapes_at_on};
 use nurt_correct::policy::{Class, MODE_PARAMS, is_effecting};
@@ -400,6 +402,37 @@ fn is_mode(place: Place<'_>) -> bool {
         || (place.command == CREATE_COMMAND && place.param == CREATE_TYPE)
 }
 
+/// Returns the commands of the group that an unknown dotted name names before
+/// its last dot (`documents.get` names the group `documents`), split into those
+/// that only read and those that change, each with the one whose last part is
+/// nearest to the part after the dot first. Both lists are empty when the name
+/// has no dot or the part before it names no group.
+fn group_commands(catalog: &Catalog, name: &str) -> (Vec<String>, Vec<String>) {
+    let Some((group, leaf)) = name.rsplit_once('.') else {
+        return (Vec::new(), Vec::new());
+    };
+    let leaf = leaf.to_ascii_lowercase();
+    let mut ranked: Vec<(bool, usize, &str)> = catalog
+        .commands()
+        .iter()
+        .filter(|command| command.group.eq_ignore_ascii_case(group))
+        .map(|command| {
+            let last = command.name.rsplit('.').next().unwrap_or(&command.name);
+            let changes = command.effect != EffectKind::Read;
+            (changes, osa(&leaf, last), command.name.as_str())
+        })
+        .collect();
+    ranked.sort_unstable();
+    let (changing, reading): (Vec<_>, Vec<_>) = ranked.into_iter().partition(|entry| entry.0);
+    let names = |entries: Vec<(bool, usize, &str)>| {
+        entries
+            .into_iter()
+            .map(|(_, _, name)| name.to_owned())
+            .collect::<Vec<_>>()
+    };
+    (names(reading), names(changing))
+}
+
 /// Joins the names of a tie and the nearest names, without repetition, up to
 /// `limit` names.
 fn nearest_first(tie: Vec<String>, nearest: Vec<String>, limit: usize) -> Vec<String> {
@@ -560,11 +593,20 @@ impl<'a> Binder<'a> {
                         .map(|function| NameEntry::name(function.name.clone(), NameKind::Command)),
                 ),
         );
-        let nearest = nearest_first(
-            tie,
-            expected(&stage.name, &index, NameKind::Command, EXPECTED_LIMIT),
+        // The commands of the group that only read come first, then those
+        // that change, then the nearest names of the whole catalog: a
+        // mistyped `documents.get` is offered a reading command before
+        // `documents.set`, and both before names of other groups.
+        let (reading, changing) = group_commands(self.catalog, &stage.name);
+        let mut candidates = reading;
+        candidates.extend(changing);
+        candidates.extend(expected(
+            &stage.name,
+            &index,
+            NameKind::Command,
             EXPECTED_LIMIT,
-        );
+        ));
+        let nearest = nearest_first(tie, candidates, EXPECTED_LIMIT);
         let function = nearest
             .first()
             .is_some_and(|name| self.functions.iter().any(|function| &function.name == name));
@@ -767,8 +809,8 @@ impl<'a> Binder<'a> {
         .found(written.to_owned())
         .expected(&nearest_first(
             tie,
-            expected(written, &index, NameKind::Field, known.len()),
-            known.len(),
+            expected(written, &index, NameKind::Field, EXPECTED_LIMIT),
+            EXPECTED_LIMIT,
         ))
         .help("records"))
     }

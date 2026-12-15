@@ -90,6 +90,34 @@ fn entries_of_a_session_that_has_not_ended_ignore_the_step_and_age_limits() {
     assert_eq!(report.expired.len(), 40, "the session ended after 4 hours");
 }
 
+/// Covers the case: a review with a spent time budget reclaims one entry per
+/// pass and reports the pass as incomplete until every entry is handled.
+#[test]
+fn a_review_with_a_time_budget_leaves_the_rest_for_later_passes() {
+    let store = store();
+    for op in 1..=40 {
+        store.add(of_session(op, Some("s1"), op), StepKind::Operation);
+    }
+    store.set_clock(5 * HOUR);
+    let first = sweep_store_within(&store, Some(Duration::ZERO)).unwrap();
+    let first_ops: Vec<u64> = expired(&first.report).iter().map(|(op, _)| *op).collect();
+    assert_eq!(first_ops, vec![1], "the oldest entry goes first");
+    assert!(!first.complete, "39 entries are left for later passes");
+    let mut passes = 1;
+    let mut total = first.report.expired.len();
+    loop {
+        let pass = sweep_store_within(&store, Some(Duration::ZERO)).unwrap();
+        total += pass.report.expired.len();
+        passes += 1;
+        if pass.complete {
+            break;
+        }
+        assert!(passes <= 41, "every pass reclaims at least one entry");
+    }
+    assert_eq!(total, 40);
+    assert!(sweep_store(&store).unwrap().expired.is_empty());
+}
+
 /// Covers the case: only the session that has not ended is exempt.
 #[test]
 fn only_the_session_that_has_not_ended_is_exempt() {

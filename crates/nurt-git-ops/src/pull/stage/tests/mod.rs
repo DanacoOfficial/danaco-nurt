@@ -396,7 +396,7 @@ fn fast_forwards_in_one_transaction_that_undo_restores() {
     let effect = effect(&records);
     assert_eq!(
         effect.irreversible.unwrap()[0].reason,
-        Irreversible::RemoteRefUpdated
+        Irreversible::RemoteRefsFetched
     );
     assert_eq!(effect.target.as_deref(), Some("remote:origin"));
     let git = effect.git.unwrap();

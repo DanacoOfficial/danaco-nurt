@@ -268,8 +268,10 @@ fn reports_an_unknown_field_without_correction() {
     let error = bind(&document, catalog(), &linux()).unwrap_err();
     assert_eq!(error.code(), ErrorCode::UnknownField);
     let names = expected_names(&error);
-    // `expected` lists every field of the records, as the message does.
-    assert!(names.len() > 8 && names.iter().any(|name| name == "path"));
+    // `expected` lists the closest fields; the message lists every field.
+    assert!(!names.is_empty() && names.len() <= 8, "{names:?}");
+    let message = &error.error().message;
+    assert!(message.contains("path"), "{message}");
 }
 
 #[test]

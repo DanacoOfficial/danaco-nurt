@@ -398,8 +398,14 @@ impl fmt::Display for PatchError {
             Self::Exists { path } => write!(f, "file to create already exists: {path}"),
             Self::Rejected { path, rejection } => write!(
                 f,
-                "hunk {} does not apply to {path} at line {}; check the file version or raise fuzz",
-                rejection.hunk, rejection.line
+                "hunk {} does not apply to {path} at line {}; check the file version or raise fuzz{}",
+                rejection.hunk,
+                rejection.line,
+                if rejection.line <= 1 {
+                    "; a hunk whose old lines start at line 1 is tied to the start of the file, as in `git apply`"
+                } else {
+                    ""
+                }
             ),
             Self::Leftover { path } => write!(
                 f,

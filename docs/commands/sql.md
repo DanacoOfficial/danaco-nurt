@@ -27,7 +27,9 @@ sql <path> <query> [name: value]...
 
 `sql` runs the SQL statements of `query` on the SQLite database file `path`
 and produces one `row` record per result row. Statements run in order;
-statements without result columns produce no records.
+statements without result columns produce no records. When `query` holds
+several statements, the field `table` of a row names the statement that gave
+it, as `statement 3`; a single statement leaves the field out.
 
 A call whose statements only read (`SELECT`, `VALUES`, `EXPLAIN`, a `WITH`
 without `INSERT`, `UPDATE` or `DELETE`, a pragma that only reads) opens the

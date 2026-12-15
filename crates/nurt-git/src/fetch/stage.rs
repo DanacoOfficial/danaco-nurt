@@ -101,8 +101,9 @@ impl EffectStage for GitFetchCommand {
         let fetched = fetch(&repo, &planned.request, tx)?;
         let changes = changes(&repo, &fetched);
         let up_to_date = fetched.is_up_to_date();
-        let mut marker = IrreversibleEntry::new(Irreversible::RemoteRefUpdated);
-        marker.detail = Some(fetched.url.clone());
+        let mut marker = IrreversibleEntry::new(Irreversible::RemoteRefsFetched);
+        marker.path = Some(repo.root().to_string_lossy().replace('\\', "/"));
+        marker.detail = Some(format!("from {}", fetched.url));
         let markers = if up_to_date { Vec::new() } else { vec![marker] };
         let branch = repo
             .head_ref()?

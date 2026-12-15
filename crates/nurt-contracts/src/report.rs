@@ -586,6 +586,10 @@ pub enum Notable {
     /// example a run that took longer than the one before it; `detail` is the
     /// sentence and, after `; next: `, the program of the next step.
     SessionConclusion,
+    /// A preview of a change that the call applies only with the call option
+    /// `approve: true`: a critical command or a run with elevated rights;
+    /// `detail` is the reason.
+    ApprovalNeeded,
 }
 
 impl Notable {
@@ -694,6 +698,7 @@ impl Notable {
         Self::NativeFallback,
         Self::DeprecatedShell,
         Self::SessionConclusion,
+        Self::ApprovalNeeded,
     ];
 
     /// Returns the stable code, as written in JSON.
@@ -808,6 +813,7 @@ impl Notable {
             Self::NativeFallback => "native_fallback",
             Self::DeprecatedShell => "deprecated_shell",
             Self::SessionConclusion => "session_conclusion",
+            Self::ApprovalNeeded => "approval_needed",
         }
     }
 
@@ -922,6 +928,7 @@ impl Notable {
             | Self::Signed
             | Self::PackWithoutDeltas
             | Self::SessionConclusion
+            | Self::ApprovalNeeded
             | Self::LimitReached => Severity::Info,
         }
     }

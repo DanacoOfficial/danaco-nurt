@@ -36,6 +36,7 @@ pub mod catalog;
 pub mod commands;
 pub mod consistency;
 pub mod describe;
+pub mod details_pl;
 pub mod docs;
 pub mod errors;
 mod errors_pl;

@@ -102,6 +102,7 @@ impl Engine {
                     .compile(program, variant, &config)
                     .is_ok()
             })
+            .map(|(value, program)| (value, self.on_one_line(program, variant, &config)))
             .take(MAX_PROGRAMS)
             .collect();
         let found = text[range].to_owned();
@@ -117,6 +118,34 @@ impl Engine {
                 program,
                 why: Some(format!("Writes `{value}` {place} `{found}`.")),
             });
+        }
+    }
+}
+
+impl Engine {
+    /// The program printed on one line when its text spans several lines
+    /// only because a text literal holds a line break: a report shows a ready
+    /// program on one line with the line break written `\n`, which in a raw
+    /// literal `r#"…"#` would read back as the two characters `\` and `n`.
+    /// The printed form quotes such a literal with escapes. The program stays
+    /// as written when it does not parse or its printed form has several
+    /// lines too.
+    pub(crate) fn on_one_line(
+        &self,
+        program: String,
+        variant: Option<SyntaxVariant>,
+        config: &nurt_contracts::config::Config,
+    ) -> String {
+        if !program.trim_end().contains('\n') {
+            return program;
+        }
+        let frontend = &self.inner.frontend;
+        let Ok(tree) = frontend.parse(&program, variant, config) else {
+            return program;
+        };
+        match frontend.print_on_one_line(&tree, variant.unwrap_or(config.syntax.variant)) {
+            Ok(printed) if !printed.trim_end().contains('\n') => printed.trim_end().to_owned(),
+            _ => program,
         }
     }
 }

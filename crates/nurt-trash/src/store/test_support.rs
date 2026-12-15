@@ -1208,7 +1208,8 @@ fn sourced<T>(value: T) -> Sourced<T> {
     }
 }
 
-/// Default limits: 30 steps, 30 minutes, no size budget.
+/// Limits of the tests: 30 steps, 30 minutes (shorter than the built-in
+/// 24 hours, so that the tests reach the age limit), no size budget.
 pub(crate) fn default_retention() -> EffectiveRetention {
     EffectiveRetention {
         max_ops: sourced(StepLimit::Limited(30)),

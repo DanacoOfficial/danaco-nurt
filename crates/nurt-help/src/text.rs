@@ -234,8 +234,8 @@ const RULES: Block = Block {
         },
         Line {
             priority: 1,
-            en: "8. Limits: the console does not prevent logic errors of the programs you run; changes made by run are detected only under `watch` (default: the working directory of the program) and may be marked irreversible. run finds a program in PATH of the environment it gives (inherited, run.env_defaults, session, env; with elevated rights /usr/sbin:/usr/bin:/sbin:/bin). Only a critical command (git.push with force or delete, disks.format, disks.partition, directory.remove, power.shutdown) or elevated rights start with approve: true; otherwise E_APPROVAL_REQUIRED and nothing runs.",
-            pl: "8. Ograniczenia: konsola nie zapobiega błędom logicznym uruchamianych programów; zmiany wykonane przez run są wykrywane tylko w `watch` (domyślnie katalog roboczy programu) i mogą być oznaczone jako nieodwracalne. run szuka programu w PATH środowiska, które mu przekazuje (dziedziczone, run.env_defaults, sesja, env; z podniesionymi uprawnieniami /usr/sbin:/usr/bin:/sbin:/bin). Tylko polecenie krytyczne (git.push z force albo delete, disks.format, disks.partition, directory.remove, power.shutdown) albo podniesione uprawnienia startują z approve: true; inaczej E_APPROVAL_REQUIRED i nic nie jest uruchamiane.",
+            en: "8. Limits: the console does not prevent logic errors of the programs you run; changes made by run are detected only under `watch` (default: the working directory of the program) and may be marked irreversible. run finds a program in PATH of the environment it gives (inherited, run.env_defaults, session, env; with elevated rights /usr/sbin:/usr/bin:/sbin:/bin). Only a critical command (git.push with force or delete, disks.format, disks.partition, directory.remove, power.shutdown, erase without preview) or elevated rights start with approve: true; otherwise E_APPROVAL_REQUIRED and nothing runs.",
+            pl: "8. Ograniczenia: konsola nie zapobiega błędom logicznym uruchamianych programów; zmiany wykonane przez run są wykrywane tylko w `watch` (domyślnie katalog roboczy programu) i mogą być oznaczone jako nieodwracalne. run szuka programu w PATH środowiska, które mu przekazuje (dziedziczone, run.env_defaults, sesja, env; z podniesionymi uprawnieniami /usr/sbin:/usr/bin:/sbin:/bin). Tylko polecenie krytyczne (git.push z force albo delete, disks.format, disks.partition, directory.remove, power.shutdown, erase bez preview) albo podniesione uprawnienia startują z approve: true; inaczej E_APPROVAL_REQUIRED i nic nie jest uruchamiane.",
         },
     ],
 };
@@ -245,8 +245,8 @@ pub(crate) const HEAD: &[Block] = &[INTRO, PROGRAM, CONSTRUCTS, RULES];
 /// Heading of the command section of the core layer.
 pub(crate) const COMMANDS_LEGEND: Line = Line {
     priority: 0,
-    en: "CORE COMMANDS (UPPER = positional, * = required, … = list; name:value = default; name:a|b = enumeration, default first; name: = no default; … at the end = more parameters, see help \"name\")",
-    pl: "POLECENIA RDZENIA (WERSALIKI = pozycyjny, * = wymagany, … = lista; name:value = wartość domyślna; name:a|b = wyliczenie, domyślna pierwsza; name: = bez wartości domyślnej; … na końcu = więcej parametrów, patrz help \"name\")",
+    en: "CORE COMMANDS (UPPER = positional, * = required, … = list; name:value = default; name:a|b = enumeration, default first; name:(a|b) = enumeration without default; name: = no default; … at the end = more parameters, see help \"name\")",
+    pl: "POLECENIA RDZENIA (WERSALIKI = pozycyjny, * = wymagany, … = lista; name:value = wartość domyślna; name:a|b = wyliczenie, domyślna pierwsza; name:(a|b) = wyliczenie bez wartości domyślnej; name: = bez wartości domyślnej; … na końcu = więcej parametrów, patrz help \"name\")",
 };
 
 /// Headings of the subsections of the command section.

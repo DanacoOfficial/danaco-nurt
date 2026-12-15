@@ -22,6 +22,7 @@ use std::sync::Arc;
 
 use nurt_contracts::config::{Config, ServiceMode};
 use nurt_contracts::error::Error;
+use nurt_contracts::stage::Extensions;
 use nurt_core::config::{ConfigLoader, ConfigSources};
 use nurt_core::system::SystemHost;
 use nurt_service::module::ServiceModule;
@@ -32,7 +33,7 @@ use nurt_service::{
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::app::CliError;
+use crate::app::{CliError, EngineSource as _};
 use crate::exit;
 
 /// A form of the subcommand with its arguments.
@@ -203,7 +204,16 @@ pub fn run(args: &[String]) -> Result<u8, CliError> {
     let config = load_config()?;
     match form {
         Form::Run => {
-            let setup = ServiceSetup::new(config)?.config_source(Arc::new(ReloadSource));
+            // The schedule module runs the pipelines of the schedules in
+            // contexts built from an engine of the console; without it every
+            // run fails with `the service has no runner for scheduled
+            // pipelines`.
+            let engine = crate::app::SystemEngine.open()?;
+            let mut extensions = Extensions::new();
+            nurt_core::ScheduledRuns::new(engine).register(&mut extensions);
+            let setup = ServiceSetup::new(config)?
+                .config_source(Arc::new(ReloadSource))
+                .extensions(Arc::new(extensions));
             let modules: Vec<Arc<dyn ServiceModule>> = vec![Arc::new(ScheduleService::new())];
             nurt_service::run(setup, modules)?;
             Ok(exit::SUCCESS)

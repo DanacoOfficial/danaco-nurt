@@ -49,7 +49,9 @@ program per identifier, since the kinds are read by different sources.
 | `stop "nginx"` | `services "nginx" \|> stop` |
 
 `signal` is any signal of the system, by name (`usr1`, `SIGUSR1`, `winch`) or by
-number (`10`); `signals` lists them. `terminate`, `kill`, `interrupt` and
+number (`10`); `signals` lists them. `signals` writes the names in the form
+of the system (`TERM`, `USR1`); `stop` reads a name in any case, so `signal: TERM`
+is corrected to `signal: term` and `signal: "TERM"` is read as written. `terminate`, `kill`, `interrupt` and
 `hangup` end a program by default. Any other signal can be handled by the
 program, so `stop` waits `grace` for the end after it and then kills the
 program; `signal` sends a signal and leaves the program running. A suspended

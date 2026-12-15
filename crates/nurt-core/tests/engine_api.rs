@@ -500,6 +500,59 @@ fn cancelled_request_reports_cancellation_and_events() {
 }
 
 #[test]
+fn a_call_that_continues_in_the_background_gives_its_result_with_the_next_answer() {
+    let barrier = Arc::new(Barrier::new(2));
+    let h = harness_with(
+        ScriptedFrontend {
+            barrier: Some(barrier.clone()),
+            ..ScriptedFrontend::default()
+        },
+        "",
+    );
+    let request = in_session(Request::program(BLOCKING), "s-bg");
+    let handle = h.engine.start(&request, Arc::new(Collect::default()));
+    barrier.wait();
+    let running = h
+        .engine
+        .continue_in_background(&request, &handle, Duration::from_millis(3_500));
+    assert_eq!(running.report.status, ReportStatus::Running);
+    let job = running.report.job.as_ref().unwrap();
+    assert_eq!(
+        job.get("id"),
+        Some(&nurt_contracts::value::Value::Text("c1".to_owned()))
+    );
+    let text = &running.rendered.as_ref().unwrap().text;
+    assert!(text.contains("result with the next answer"), "{text}");
+    barrier.wait();
+    assert!(handle.wait(None).is_some());
+
+    let mut delivered = None;
+    for _ in 0..500 {
+        let answer = h.engine.run(&in_session(Request::program(FIND), "s-bg"));
+        if !answer.report.background.is_empty() {
+            delivered = Some(answer);
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let delivered = delivered.expect("the result of the call comes with a later answer");
+    let result = &delivered.report.background[0];
+    assert_eq!(result.id, "c1");
+    assert_eq!(result.program, BLOCKING);
+    let text = &delivered.rendered.as_ref().unwrap().text;
+    assert!(
+        text.starts_with("finished in the background: c1 "),
+        "{text}"
+    );
+    delivered.validate().unwrap();
+
+    let again = h.engine.run(&in_session(Request::program(FIND), "s-bg"));
+    assert!(again.report.background.is_empty(), "a result is given once");
+    let other = h.engine.run(&in_session(Request::program(FIND), "s-other"));
+    assert!(other.report.background.is_empty());
+}
+
+#[test]
 fn started_requests_complete_without_cancellation() {
     let h = harness();
     let handle = h
@@ -720,6 +773,46 @@ fn a_call_without_base_takes_the_base_of_the_state_of_its_session() {
     assert_eq!(other.options().base, None);
     let none = h.engine.context(&Request::program(FIND)).unwrap();
     assert_eq!(none.options().base, None);
+}
+
+#[test]
+fn the_command_session_keeps_the_form_of_the_results_for_the_later_calls() {
+    let h = harness();
+    let state = nurt_proc::session_state::SessionState {
+        output: nurt_proc::session_state::SessionOutput {
+            verbosity: Some("quiet".to_owned()),
+            diff: Some("stat".to_owned()),
+            format: Some("compact".to_owned()),
+        },
+        ..nurt_proc::session_state::SessionState::default()
+    };
+    nurt_proc::session_state::store(h.engine.state_dir().unwrap().root(), "s-3", &state).unwrap();
+
+    let later = h
+        .engine
+        .context(&in_session(Request::program(FIND), "s-3"))
+        .unwrap();
+    assert_eq!(later.options().verbosity, Some(Verbosity::Quiet));
+    assert_eq!(later.options().diff, Some(DiffMode::Stat));
+    assert_eq!(later.options().format, Some(OutputFormat::Compact));
+
+    let own = RequestOptions {
+        verbosity: Some(Verbosity::Detailed),
+        session: Some("s-3".to_owned()),
+        ..RequestOptions::default()
+    };
+    let explicit = h
+        .engine
+        .context(&Request::program(FIND).with_options(own))
+        .unwrap();
+    assert_eq!(explicit.options().verbosity, Some(Verbosity::Detailed));
+    assert_eq!(explicit.options().diff, Some(DiffMode::Stat));
+
+    let other = h
+        .engine
+        .context(&in_session(Request::program(FIND), "s-4"))
+        .unwrap();
+    assert_ne!(other.options().diff, Some(DiffMode::Stat));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

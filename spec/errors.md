@@ -92,7 +92,7 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_ARITY` | 1 | `NURT_E_ARG` | Wrong number of arguments. |
 | `E_INVALID_VALUE` | 1 | `NURT_E_ARG` | A value has the right type but is not valid for the place, for example a cron expression, a time zone or a too short interval. |
 | `E_CONFIG` | 0, 1 | `NURT_E_ARG` | The configuration is not valid: an unknown key, a value of the wrong type or out of range, or a file that does not parse; `location` points into the file. |
-| `E_PATH_RELATIVE` | 1 | `NURT_E_ARG` | A relative path was given without the call parameter `base`. |
+| `E_PATH_RELATIVE` | 1 | `NURT_E_ARG` | A relative path was given without the call parameter `base`. The `paths` of `git.stage`, `git.restore`, `git.commit` and `git.review` are an exception: a relative path there lies inside the repository of the command, as in `git add`, also with `base`. |
 | `E_PATH_FOREIGN` | 1 | `NURT_E_ARG` | A path is written in a form foreign to the system, for example a drive letter on Linux or a name Windows does not allow. |
 | `E_ONE_EFFECT` | 1 | `NURT_E_ARG` | More than one changing or running stage, or a stage after the effect that is not allowed there; `next_steps` splits the program. |
 | `E_OS_ONLY` | 1 | `NURT_E_ARG` | The command exists only on another operating system. |
@@ -108,7 +108,7 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_EXTERNAL_FAILED` | 2, 5 | `NURT_OK` | An external program used by the command, such as a language server, failed or broke its protocol. |
 | `E_PROGRAM_NOT_FOUND` | 1, 5 | `NURT_OK` | A program to run was not found in the search path; `candidates` lists similar names. The `fix` offers a program of the search path only within 1 edit of a name of up to 5 characters and within 2 edits of a longer name, and for the name of the running executable (`nurt`) its full path. |
 | `E_SPAWN` | 5 | `NURT_OK` | A program could not be started: no permission to execute, an unknown format, a missing interpreter or working directory. |
-| `E_ASSERT` | 3, 4, 5a | `NURT_OK` | An assertion does not hold. Before the effect nothing changed; after the effect the effect stays and the report is complete. |
+| `E_ASSERT` | 3, 4, 5a | `NURT_OK` | An assertion does not hold. Before the effect nothing changed; after the effect the effect stays and the report is complete, except in a `verify` check, which rolls the effect back (`E_ROLLED_BACK`). |
 | `E_BINARY` | 2, 5 | `NURT_OK` | Binary content where text is required. |
 | `E_DOC_PARSE` | 2, 5 | `NURT_E_ARG` | A file is not a valid document of its format; `location` shows where. |
 | `E_FORMAT` | 2, 4, 5 | `NURT_OK` | A format is damaged or not supported, for example an archive or a notebook. |
@@ -140,7 +140,7 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_APPROVAL_REQUIRED` | 4 | `NURT_OK` | The rule of the zones of risk (`scope.zones`) holds the effect back (a critical command, elevated rights) and the call does not approve it: the status is `planned`, the plan is listed and nothing was changed by that effect. The thresholds `scope.approve_targets` and `scope.approve_bytes` do not give this error. `fix` holds the same program, which is repeated with the call option `approve: true` (command line `--approve`); `details.approve` names the option, the flag and the host variable. The command `erase` does not use this error. |
 | `E_SHELL_DENIED` | 4 | `NURT_OK` | A `run` starts a shell that `run.denied_shells` denies (by default `bash`, `sh`, `dash` and `ash`, which Nurt replaces): the command list names it first, also after `env`, `sudo`, `doas`, `nice`, `nohup`, `timeout`, `stdbuf`, `setsid` or `time`, or the parameter `shell` names it. Nothing ran. `found` names the shell; `fix` holds the program of Nurt that replaces a line of `-c` when the correction has one. `run ["program", "argument"]` with `|> lines`, `filter` and `first` replaces a pipe of a shell. |
 | `E_STAGE_FAILED` | 2, 5, 6 | `NURT_OK` | A stage failed; `partial_read` in `details` may carry what was read. |
-| `E_ROLLED_BACK` | 2, 5, 6 | `NURT_OK` | The verification failed and the effect was rolled back. |
+| `E_ROLLED_BACK` | 2, 5, 6 | `NURT_OK` | A verification or a part of a construct (`steps`, `atomic`) failed and the effect was rolled back; the cause names the failure. |
 | `E_ROLLBACK_FAILED` | 2, 5, 6 | `NURT_OK` | A rollback could not restore everything; the files are listed with instructions. |
 | `E_LOG_NOOP` | 4 | `NURT_OK` | No such operation in the log, or nothing to undo or redo. |
 | `E_TRASH_EXPIRED` | 4 | `NURT_OK` | An entry of the trash has expired; nothing changed. |

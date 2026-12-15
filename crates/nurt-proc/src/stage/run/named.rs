@@ -160,10 +160,19 @@ fn script_words(script: &str) -> Vec<String> {
         .collect()
 }
 
+/// Characters of a regular expression or a pattern; a word with one of them
+/// that names nothing on disk is an expression (`/^#\[cfg`, `/tests?/`), not
+/// a path the program creates.
+const PATTERN_CHARS: [char; 12] = ['^', '$', '[', ']', '*', '?', '(', ')', '{', '}', '|', '\\'];
+
 /// The absolute path that `word` names, or `None` for a word that is no path:
-/// one without a slash that names nothing in `cwd`, an empty one, a URL.
+/// one without a slash that names nothing in `cwd`, an empty one, a URL, or a
+/// pattern that names nothing.
 fn resolve(word: &str, cwd: &Path) -> Option<PathBuf> {
     if word.is_empty() || word.contains('\0') || word.contains("://") {
+        return None;
+    }
+    if word.contains(PATTERN_CHARS) && !cwd.join(word).exists() {
         return None;
     }
     let candidate = if word.starts_with('/') {

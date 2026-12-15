@@ -260,12 +260,6 @@ fn layout(rows: &[Record]) -> Option<Vec<Slot>> {
     Some(slots)
 }
 
-/// Number of rows that [`draw`] adds to `rows`: the directories that the
-/// listed rows pass through without listing them.
-pub(crate) fn passed_through(rows: &[Record]) -> usize {
-    draw(rows).len().saturating_sub(rows.len())
-}
-
 /// Reports whether the row is the last sibling at its depth.
 fn is_last_sibling(rows: &[Record], index: usize, depth: usize) -> bool {
     rows.get(index + 1..)

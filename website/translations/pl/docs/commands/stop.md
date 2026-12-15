@@ -49,7 +49,10 @@ na identyfikator, ponieważ różne rodzaje czytają różne źródła.
 | `stop "nginx"` | `services "nginx" \|> stop` |
 
 `signal` jest dowolnym sygnałem systemu, podanym nazwą (`usr1`, `SIGUSR1`,
-`winch`) lub numerem (`10`); `signals` je wypisuje. `terminate`, `kill`,
+`winch`) lub numerem (`10`); `signals` je wypisuje. `signals` podaje nazwy w postaci
+systemu (`TERM`, `USR1`); `stop` czyta nazwę pisaną dowolną wielkością liter, więc
+`signal: TERM` zostaje poprawione na `signal: term`, a `signal: "TERM"` jest czytane
+bez zmian. `terminate`, `kill`,
 `interrupt` i `hangup` domyślnie kończą program. Każdy inny sygnał program może
 obsłużyć, więc `stop` po jego wysłaniu czeka `grace` na zakończenie, a potem
 zabija program; `signal` wysyła sygnał i pozostawia program uruchomiony.

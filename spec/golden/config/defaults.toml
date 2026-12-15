@@ -28,7 +28,7 @@ zones = true
 
 [nurt-trash]
 enabled = true
-max_age = "30m"
+max_age = "24h"
 max_size = "unlimited"
 max_size_min = "2gib"
 max_size_max = "50gib"

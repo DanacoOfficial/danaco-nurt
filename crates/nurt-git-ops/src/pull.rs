@@ -25,7 +25,7 @@
 //! remote-tracking references and `FETCH_HEAD`; these are written together
 //! with the integration in one log transaction, so one undo restores
 //! the working tree, the index, the references and the state files. The
-//! transfer itself is marked irreversible (`remote_ref_updated`). When the
+//! transfer itself is marked irreversible (`remote_refs_fetched`). When the
 //! integration is refused after the transfer, the fetched state is written
 //! alone, as `git` keeps it, and the error carries `effect_applied`.
 

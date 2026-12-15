@@ -106,7 +106,7 @@ fn core_command_lines_use_only_names_of_the_catalog() {
                 if !param.values.is_empty() {
                     for item in hint
                         .trim_end_matches('*')
-                        .trim_matches(['[', ']'])
+                        .trim_matches(['[', ']', '(', ')'])
                         .split('|')
                         .filter(|item| !item.is_empty())
                     {

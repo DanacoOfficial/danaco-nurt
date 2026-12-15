@@ -158,7 +158,7 @@ impl EffectStage for ApplyPatch {
                 format!("`{COMMAND}` takes no input records: start the pipeline with `{COMMAND}`"),
             ));
         }
-        let settings = Settings::from_args(args, ctx)?;
+        let mut settings = Settings::from_args(args, ctx)?;
         let (text, inline) = patch_text(args, ctx)?;
         let fs = ctx.require_fs()?;
         let patch = Patch::parse(&text).map_err(|error| {
@@ -168,6 +168,9 @@ impl EffectStage for ApplyPatch {
                 _ => reported,
             }
         })?;
+        if !args.is_given(STRIP) && has_git_prefixes(&patch) {
+            settings.options.strip = 1;
+        }
         let originals = read_originals(ctx, fs, &patch, &settings)?;
         let planned = plan_patch(&patch, &settings.options, |path| {
             originals
@@ -313,6 +316,24 @@ impl Settings {
             None => check_expectation(&original.path, &original.observed, expected),
         }
     }
+}
+
+/// Whether every section names its old file with `a/` and its new file with
+/// `b/`, as `git diff` writes them: without `strip` such a patch is applied
+/// with `strip: 1`, as `git apply` does.
+fn has_git_prefixes(patch: &Patch) -> bool {
+    !patch.files.is_empty()
+        && patch.files.iter().all(|file| {
+            (file.old_path.is_some() || file.new_path.is_some())
+                && file
+                    .old_path
+                    .as_deref()
+                    .is_none_or(|path| path.starts_with("a/"))
+                && file
+                    .new_path
+                    .as_deref()
+                    .is_none_or(|path| path.starts_with("b/"))
+        })
 }
 
 /// Non-negative integer parameter; zero without a value.
@@ -1210,14 +1231,23 @@ mod tests {
         assert_eq!(run.effect.targets, Some(1));
     }
 
-    /// Covers the case: strip zero keeps the prefixes.
+    /// Covers the case: strip zero given keeps the prefixes.
     #[test]
     fn strip_zero_keeps_the_prefixes() {
         let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
-        let error = run(&test, &args(&modify_b(), &[])).unwrap_err();
+        let error = run(&test, &args(&modify_b(), &[(STRIP, Value::Int(0))])).unwrap_err();
         assert_eq!(error.code(), ErrorCode::NotFound);
         let created = test.fs().exists(&abs("/work/a/notes.txt"));
         assert!(!created);
+    }
+
+    /// Covers the case: without strip the prefixes `a/` and `b/` of git are
+    /// removed, as `git apply` removes them.
+    #[test]
+    fn without_strip_the_prefixes_of_git_are_removed() {
+        let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
+        run(&test, &args(&modify_b(), &[])).unwrap();
+        assert_eq!(read(&test, "/work/notes.txt"), b"a\nB\nc\n");
     }
 
     /// Covers the case: lf diff keeps crlf encoding and byte order mark.

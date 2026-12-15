@@ -97,7 +97,8 @@ fn draws_a_directory_listed_after_its_content_once() {
 }
 
 #[test]
-fn counts_the_directories_that_no_row_lists() {
+fn draws_the_directories_that_no_row_lists() {
+    let passed_through = |rows: &[Record]| draw(rows).len() - rows.len();
     let rows = [
         found("/srv/app/src/a.go", 2, false, 1127),
         found("/srv/app/src/sub/b.go", 3, false, 8192),

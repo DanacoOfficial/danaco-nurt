@@ -238,12 +238,16 @@ impl PullPlan {
 
     /// Builds the marker of the irreversible transfer.
     fn transfer_marker(&self, count: Option<u64>) -> IrreversibleEntry {
+        let detail = match count {
+            Some(count) => format!("{count} references from {}", self.target.remote),
+            None => format!("from {}", self.target.remote),
+        };
         IrreversibleEntry {
-            reason: Irreversible::RemoteRefUpdated,
-            path: None,
+            reason: Irreversible::RemoteRefsFetched,
+            path: Some(display_path(&self.root)),
             raw_path: None,
-            count,
-            detail: Some(self.target.remote.clone()),
+            count: None,
+            detail: Some(detail),
         }
     }
 

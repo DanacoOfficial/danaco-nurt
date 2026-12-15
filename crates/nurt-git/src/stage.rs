@@ -197,12 +197,20 @@ pub fn plan(repo: &GitRepo, action: Action, request: &StageRequest) -> Result<St
     if request.paths.is_empty() && request.hunks.is_empty() {
         return Err(Error::new(
             ErrorCode::MissingParam,
-            "nothing to stage; pass paths or hunks",
+            "nothing to stage; pass paths or hunks, or `.` for the whole working tree",
         )
         .with_problem("nothing_selected")
         .with_next_step(format!(
             "git.stage {} action: list",
             quoted_repo(repo.gix())
+        ))
+        .with_next_step(format!(
+            "git.stage {} action: {} paths: [\".\"]",
+            quoted_repo(repo.gix()),
+            match action {
+                Action::Add => "add",
+                Action::Unstage => "unstage",
+            }
         )));
     }
     let Some(workdir) = repo.workdir() else {

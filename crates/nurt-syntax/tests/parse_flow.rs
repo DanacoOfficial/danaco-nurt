@@ -117,6 +117,26 @@ fn parses_script_parameters() {
 }
 
 #[test]
+fn parses_script_parameters_on_one_line() {
+    for text in [
+        "params { dir: path  days: int = 30  dry: bool = false }\nfind @dir\n",
+        "params { dir: path, days: int = 30, dry: bool = false }\nfind @dir\n",
+    ] {
+        let document = parse_a(text);
+        assert_eq!(kinds(&document), ["params", "pipeline"], "{text}");
+        let Statement::Params(params) = &document.program.statements[0] else {
+            panic!("not params")
+        };
+        let names: Vec<&str> = params
+            .params
+            .iter()
+            .map(|param| param.name.as_str())
+            .collect();
+        assert_eq!(names, ["dir", "days", "dry"], "{text}");
+    }
+}
+
+#[test]
 fn rejects_an_empty_block() {
     let error = parse("steps {\n}\n", Variant::A, &ParseOptions::default()).unwrap_err();
     assert_eq!(error.code, nurt_contracts::error::ErrorCode::Syntax);

@@ -80,6 +80,7 @@ nigdy nie pojawia się w wyjściu programu.
 | `timing` | obiekt | `parse_ms`, `read_ms`, `plan_ms`, `apply_ms` (szczegółowość `detailed`) |
 | `parts` | lista | części konstrukcji sterującej w kolejności, sekcja 2.1 |
 | `parts_total` | liczba całkowita | liczba części, gdy `parts` jest skrócone do pierwszych 200 |
+| `background` | niepusta lista | wyniki wcześniejszych wywołań sesji, które zakończyły się w tle od poprzedniej odpowiedzi sesji, każdy podany raz, sekcja 2.4 |
 
 ### 2.1 Części konstrukcji sterującej {#21-parts-of-a-control-construct}
 
@@ -178,6 +179,32 @@ pliku pominięte wiersze. Wynik będący wyborem wierszy (`show: errors`) jest
 kontynuowany od pierwszego wiersza pliku. Zachowane wyniki podlegają kluczom
 `continuation.max_age`, `continuation.max_count` i `continuation.max_size`;
 kontynuacja, która wygasła, kończy się błędem `E_CONTINUATION_EXPIRED`.
+
+### 2.4 Wyniki kończące się w tle {#2-4-results-that-end-in-the-background}
+
+Host obsługujący agentów (`nurt mcp`) nie trzyma wywołania dłużej niż 3,5 s.
+Wywołanie, które do tego czasu się nie skończyło, odpowiada od razu statusem
+`running` i rekordem `job`, którego `id` nazywa wywołanie (`c1`), a `delivery`
+ma wartość `next_answer`; wywołanie trwa dalej w tle, także gdy zawiera potok,
+przekierowanie, `steps` albo `verify`. Program `run`, który po `wait` polecenia
+`run` przeszedł w zadanie (`j3`), jest śledzony tak samo. Gdy wywołanie albo
+zadanie się skończy, jego wynik jest zachowywany dla sesji, a następna
+odpowiedź sesji podaje go raz w `background`, z polami:
+
+| Pole | Znaczenie |
+|---|---|
+| `id` | identyfikator wywołania (`c1`) albo zadania (`j3`) |
+| `program` | program wywołania |
+| `kind`, `status` | rodzaj i status raportu zakończonego wywołania |
+| `elapsed_ms` | milisekundy od początku wywołania do jego końca |
+| `op` | wpis dziennika zmiany, dla `undo` |
+| `text` | wynik w postaci tekstowej, taki jak odpowiedź wywołania |
+
+Postaci tekstowe zapisują każdy wynik przed wynikiem odpowiedzi jako wiersz
+`finished in the background: c1 · 41.2s · <program>`, a pod nim jego tekst
+wcięty o dwie spacje; te wiersze nie wliczają się do `budget_chars`. Podgląd i
+anulowane wywołanie nigdy nie przechodzą w tło, a wiersz poleceń, którego
+proces kończy się z wywołaniem, czeka na wywołanie.
 
 ## 3. Status {#3-status}
 
@@ -488,6 +515,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `opaque_script` | notice | command | program uruchomił skrypt podany w swoich argumentach (`bash -c`, `python -c`); skutki skryptu nie są klasyfikowane |
 | `low_space` | warning | command | zapis zostawia na swoim woluminie mniej wolnego miejsca niż `space.warn_below` (`path` wskazuje pierwszy cel na woluminie); zapis jest wykonywany, a nota pozostaje przy szczegółowości `quiet` |
 | `native_fallback` | notice | command | polecenie administracyjne uruchomiło program systemu, ponieważ interfejs natywny (wywołanie systemowe, netlink albo D-Bus) nie jest dostępny w tym systemie (`path` wskazuje cel, `detail` ma postać `fallback: program` z przyczyną) |
+| `approval_needed` | info | command | podgląd zmiany, którą wywołanie zastosuje tylko z opcją wywołania `approve: true`: polecenia krytycznego albo uruchomienia z podniesionymi uprawnieniami; `detail` podaje przyczynę, a pierwszy wiersz tekstu kończy się `next: preview: false approve: true` |
 | `session_conclusion` | info | command | wniosek łączący wynik z faktami sesji (`detail` to jedno zdanie, a po `; next: ` program następnego kroku): przebieg `run`, test albo kontrola, który trwał co najmniej o 50% dłużej niż wcześniejszy tego samego rodzaju w sesji (i co najmniej 2 s), z programem `session.changes diff: true`, gdy między nimi zmieniły się pliki |
 | `deprecated_shell` | warning | command | uruchomienie użyło powłoki: parametru `shell` albo wywołania `bash -c`, `sh -c`, `pwsh -Command` lub `cmd /C`; postać pozostaje dla zgodności, a `detail` zawiera `deprecated: shell` oraz zamiennik: gdy wiersz ma tłumaczenie, program Nurt, który go zastępuje, gdy mieści się w jednym wierszu do 120 znaków (w przeciwnym razie wskazanie `help skill: "bash-migration"`), a gdy go nie ma, zamiennik ogólny `use: run ["program", "argument"] or a command of Nurt`; nota jest podawana raz dla sesji, w jednym wierszu |
 
@@ -499,7 +527,8 @@ zawiera natywne bajty `path`, gdy nie jest ono poprawnym Unicode.
 | Przyczyna | Kiedy |
 |---|---|
 | `external_effect` | uruchomiono program ze skutkiem poza lokalnym systemem plików (publikowanie, wdrożenie, zdalne powłoki) |
-| `remote_ref_updated` | referencje zdalnego repozytorium zostały zaktualizowane lub pobrane |
+| `remote_ref_updated` | referencje zdalnego repozytorium zostały zaktualizowane (`git.push`) |
+| `remote_refs_fetched` | referencje zdalnego repozytorium zostały pobrane do lokalnego repozytorium wskazanego w `path`, z adresem zdalnego w `detail` (`git.clone`, `git.fetch`, `git.pull`) |
 | `network` | wysłano żądanie sieciowe zmieniające stan zdalny |
 | `database` | baza danych została zmieniona bez zachowanej kopii |
 | `process_stopped` | proces lub zadanie zostało zatrzymane |

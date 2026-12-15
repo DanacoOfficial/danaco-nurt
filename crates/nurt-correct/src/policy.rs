@@ -447,6 +447,8 @@ pub enum PathCheck {
 /// assert_eq!(path_check("c:\\proj\\src\\", "C:/proj/src", None), PathCheck::Preserved);
 /// assert_eq!(path_check("./src", "/srv/app/src", Some("/srv/app")), PathCheck::Preserved);
 /// assert_eq!(path_check("src", "/srv/app/src", None), PathCheck::BaseChosen);
+/// assert_eq!(path_check("./f.txt", "f.txt", Some("/srv/app")), PathCheck::Preserved);
+/// assert_eq!(path_check("f.txt", "g.txt", None), PathCheck::Changed);
 /// assert_eq!(path_check("/srv/app/../app/src", "/srv/app/src", None), PathCheck::Preserved);
 /// assert_eq!(path_check("/Srv/App", "/srv/app", None), PathCheck::Changed);
 /// ```
@@ -472,6 +474,16 @@ pub fn path_check(written: &str, bound: &str, base: Option<&str>) -> PathCheck {
         };
     }
     let relative = strip_current(&normalized);
+    // A path that binding keeps relative, such as a path inside the
+    // repository of a `git.*` command, is preserved when it names the same
+    // relative path; the base does not apply to it.
+    if !is_absolute(bound) {
+        return if strip_current(&normalize_path(bound)) == relative {
+            PathCheck::Preserved
+        } else {
+            PathCheck::Changed
+        };
+    }
     match base {
         Some(base) => {
             if same_path(&normalize_path(&format!("{base}/{relative}")), bound) {

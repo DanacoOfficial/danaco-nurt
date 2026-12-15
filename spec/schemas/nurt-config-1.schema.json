@@ -139,7 +139,7 @@
           "default": "10gib"
         },
         "zones": {
-          "description": "Key `scope.zones`: the rule of the zones of risk. With `true` a\nprogram needs an approval, whatever its size, when it runs a critical\ncommand (`git.push` with force or delete, `disks.format`,\n`disks.partition`, `directory.remove`, `power.shutdown`) or runs with\nelevated rights; `false` turns the approval off. Not a key of a\nproject file. Default `true`.",
+          "description": "Key `scope.zones`: the rule of the zones of risk. With `true` a\nprogram needs an approval, whatever its size, when it runs a critical\ncommand (`git.push` with force or delete, `disks.format`,\n`disks.partition`, `directory.remove`, `power.shutdown`, `erase`) or runs with\nelevated rights; `false` turns the approval off. Not a key of a\nproject file. Default `true`.",
           "type": "boolean",
           "default": true
         }
@@ -168,9 +168,9 @@
           "default": true
         },
         "max_age": {
-          "description": "Key `nurt-trash.max_age`, variable `NURT_TRASH_MAX_AGE`: how long the\ntrash keeps previous content (`10s..365d` or `unlimited`). Default\n`30m`.",
+          "description": "Key `nurt-trash.max_age`, variable `NURT_TRASH_MAX_AGE`: how long the\ntrash keeps previous content (`10s..365d` or `unlimited`). Default\n`24h`.",
           "$ref": "#/$defs/AgeLimit",
-          "default": "30m"
+          "default": "1d"
         },
         "max_size": {
           "description": "Key `nurt-trash.max_size`, variable `NURT_TRASH_MAX_SIZE`: size budget\nper volume (size, percentage of capacity, percentage of free space or\n`unlimited`). Default `unlimited`; the space reserve always applies.",
@@ -1880,7 +1880,7 @@
       "$ref": "#/$defs/NurtTrashConfig",
       "default": {
         "enabled": true,
-        "max_age": "30m",
+        "max_age": "1d",
         "max_size": "unlimited",
         "max_size_min": "2gib",
         "max_size_max": "50gib",

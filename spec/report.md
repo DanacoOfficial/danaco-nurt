@@ -81,6 +81,7 @@ name never appears in the output of a program.
 | `timing` | object | `parse_ms`, `read_ms`, `plan_ms`, `apply_ms` (verbosity `detailed`) |
 | `parts` | list | the parts of a control construct in order, section 2.1 |
 | `parts_total` | integer | number of parts when `parts` is shortened to the first 200 |
+| `background` | non-empty list | results of earlier calls of the session that ended in the background since the previous answer of the session, each given once, section 2.4 |
 
 ### 2.1 Parts of a control construct
 
@@ -171,6 +172,32 @@ selection of lines (`show: errors`) is continued from the first line of the
 file. Kept results are bound by the keys `continuation.max_age`,
 `continuation.max_count` and `continuation.max_size`; a continuation that
 expired ends with `E_CONTINUATION_EXPIRED`.
+
+### 2.4 Results that end in the background
+
+A host that serves agents (`nurt mcp`) does not hold a call longer than 3.5 s.
+A call that has not ended by then answers at once with the status `running`
+and a record `job` whose `id` names the call (`c1`) and whose `delivery` is
+`next_answer`; the call goes on in the background, also when it holds a pipe,
+a redirection, `steps` or `verify`. A program of `run` that continued as a job
+(`j3`) after the `wait` of `run` is followed in the same way. When the call
+or the job ends, its result is kept for the session, and the next answer of
+the session lists it once in `background`, with:
+
+| Member | Meaning |
+|---|---|
+| `id` | identifier of the call (`c1`) or of the job (`j3`) |
+| `program` | program of the call |
+| `kind`, `status` | kind and status of the report of the call that ended |
+| `elapsed_ms` | milliseconds from the start of the call to its end |
+| `op` | log entry of the change, for `undo` |
+| `text` | the result in the text form, as the call would have answered |
+
+The text forms write each result before the result of the answer, as a line
+`finished in the background: c1 · 41.2s · <program>` followed by its text
+indented by two spaces; these lines are not counted in `budget_chars`. A
+preview and a cancelled call never continue in the background, and the
+command line, whose process ends with its call, waits for the call.
 
 ## 3. Status
 
@@ -496,6 +523,7 @@ command that observed the condition.
 | `opaque_script` | notice | command | a program ran a script given in its arguments (`bash -c`, `python -c`); the effects of the script are not classified |
 | `low_space` | warning | command | a write leaves less free space on its volume than `space.warn_below` (`path` names the first target on the volume); the write is applied, and the note stays at the verbosity `quiet` |
 | `native_fallback` | notice | command | an administration command ran the program of the system because the native interface (system call, netlink or D-Bus) is not available on this system (`path` names the target, `detail` is `fallback: program` with the reason) |
+| `approval_needed` | info | command | a preview of a change that the call applies only with the call option `approve: true`: a critical command or a run with elevated rights; `detail` is the reason, and the first line of the text ends with `next: preview: false approve: true` |
 | `session_conclusion` | info | command | a conclusion that joins the result with the facts of its session (`detail` is one sentence and, after `; next: `, the program of the next step): a run, a test run or a check that took at least 50% longer than the earlier one of the same kind in the session (and at least 2 s), with the program `session.changes diff: true` when files changed between the two |
 | `deprecated_shell` | warning | command | a run used a shell: the parameter `shell`, or a call of `bash -c`, `sh -c`, `pwsh -Command` or `cmd /C`; the form stays for compatibility, and `detail` holds `deprecated: shell` and the replacement: when the line has a translation, the program of Nurt that replaces it when it fits in one line of at most 120 characters (a pointer to `help skill: "bash-migration"` otherwise), and when it has none, the general replacement `use: run ["program", "argument"] or a command of Nurt`; the note is given once for a session, in one line |
 
@@ -507,7 +535,8 @@ native bytes of `path` when it is not valid Unicode.
 | Reason | When |
 |---|---|
 | `external_effect` | a program with an effect outside the local file system was run (publishing, deployment, remote shells) |
-| `remote_ref_updated` | references of a remote repository were updated or fetched |
+| `remote_ref_updated` | references of a remote repository were updated (`git.push`) |
+| `remote_refs_fetched` | references of a remote repository were fetched into the local repository that `path` names, with the address of the remote in `detail` (`git.clone`, `git.fetch`, `git.pull`) |
 | `network` | a network request that changes remote state was sent |
 | `database` | a database was changed without a preserved copy |
 | `process_stopped` | a process or job was stopped |

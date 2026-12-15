@@ -674,7 +674,109 @@ fn corrupt_from_index(ctx: &LogCtx, op: OpId) -> Result<Option<LogEntry>> {
 ///
 /// Fails as [`history_with`].
 pub(crate) fn history(ctx: &LogCtx, query: &HistoryQuery) -> Result<Vec<OperationRecord>> {
-    history_with(ctx, query)
+    let mut records = history_with(ctx, query)?;
+    // The protection of the sessions only moves `expires` later; a store whose
+    // configuration cannot be read keeps the times of the age limit. Only the
+    // configuration is read, not the entries of the logs.
+    if records.iter().any(|record| record.expires.is_some())
+        && let Ok(resolved) = crate::retention::expiry::resolve_config(&CtxStore(ctx))
+    {
+        let idle = resolved.config.nurt_log.session_idle.as_std();
+        let now = Instant::saturating_from_wall(ctx.clock.now());
+        protect_sessions_of(ctx, &mut records, idle, now);
+    }
+    Ok(records)
+}
+
+/// Moves `expires` of the records of sessions that have not ended, the newest
+/// entry of each session read from `store`; see [`protect_sessions`].
+fn protect_sessions_of<S>(
+    store: &S,
+    records: &mut [OperationRecord],
+    idle: std::time::Duration,
+    now: Instant,
+) where
+    S: EntrySource + TargetProbe + ?Sized,
+{
+    let newest = newest_of_sessions(store, records);
+    protect_sessions(records, &newest, idle, now);
+}
+
+/// Time of the newest entry of each session of `records`, in nanoseconds
+/// since the Unix epoch.
+///
+/// A query with `before`, `limit`, `state` or `path` may leave out the newest
+/// entry of a session, so the newest entry of every session is read again
+/// with a query of that session alone.
+fn newest_of_sessions<S>(
+    store: &S,
+    records: &[OperationRecord],
+) -> std::collections::BTreeMap<String, i64>
+where
+    S: EntrySource + TargetProbe + ?Sized,
+{
+    let mut newest = std::collections::BTreeMap::new();
+    for record in records {
+        if let Some(session) = &record.session {
+            let time = record.time.as_unix_nanos();
+            newest
+                .entry(session.clone())
+                .and_modify(|known: &mut i64| *known = (*known).max(time))
+                .or_insert(time);
+        }
+    }
+    for (session, time) in &mut newest {
+        let query = HistoryQuery {
+            session: Some(nurt_contracts::log::SessionId(session.clone())),
+            limit: Some(1),
+            ..HistoryQuery::default()
+        };
+        if let Ok(found) = history_with(store, &query)
+            && let Some(first) = found.first()
+        {
+            *time = (*time).max(first.time.as_unix_nanos());
+        }
+    }
+    newest
+}
+
+/// Moves `expires` of the operations of a session that has not ended to the
+/// end of the session at the earliest: the step and age limits do not expire
+/// the entries of such a session, so `undo` works at least until the newest
+/// entry of the session (`newest`) is older than `idle`
+/// (`nurt-log.session_idle`).
+fn protect_sessions(
+    records: &mut [OperationRecord],
+    newest: &std::collections::BTreeMap<String, i64>,
+    idle: std::time::Duration,
+    now: Instant,
+) {
+    let idle = i64::try_from(idle.as_nanos()).unwrap_or(i64::MAX);
+    let ends: std::collections::BTreeMap<&str, Instant> = newest
+        .iter()
+        .map(|(session, time)| {
+            (
+                session.as_str(),
+                Instant::from_unix_nanos(time.saturating_add(idle)),
+            )
+        })
+        .collect();
+    for record in records {
+        let OperationRecord {
+            session: Some(session),
+            expires: Some(expires),
+            ..
+        } = record
+        else {
+            continue;
+        };
+        if let Some(&end) = ends.get(session.as_str())
+            && end > now
+            && end > *expires
+        {
+            *expires = end;
+        }
+    }
 }
 
 /// Number of the newest entry or tombstone of the active logs, read from
@@ -1266,6 +1368,61 @@ mod tests {
         log.set_state(OpId(1), EntryState::Undone);
         let undone = history(&log, &query()).unwrap();
         assert_eq!(undone[2].expires, None, "an undone entry has no deadline");
+    }
+
+    /// History with the protection of the sessions, one hour of idle time and
+    /// the clock at the time of the first entry.
+    fn protected(log: &TestLog, query: &HistoryQuery) -> Vec<super::OperationRecord> {
+        let mut records = history(log, query).unwrap();
+        let now = Instant::saturating_from_wall(log.entry(OpId(1)).time);
+        super::protect_sessions_of(log, &mut records, Duration::from_hours(1), now);
+        records
+    }
+
+    /// Checks that an entry of a session that has not ended expires no
+    /// earlier than the end of the session.
+    #[test]
+    fn an_entry_of_a_session_that_has_not_ended_expires_when_the_session_ends() {
+        let log = TestLog::new();
+        log.op(Some("s1")).create("/home/user/a", b"a").commit();
+        log.set_expires_after(OpId(1), Duration::from_mins(30));
+        let records = protected(&log, &query());
+        let by_age = Instant::saturating_from_wall(
+            log.entry(OpId(1))
+                .time
+                .saturating_add(Duration::from_mins(30)),
+        );
+        assert!(
+            records[0].expires > Some(by_age),
+            "{:?} is not after {by_age:?}",
+            records[0].expires
+        );
+    }
+
+    /// Checks that a query that leaves out the newest entry of a session
+    /// gives the same `expires` as a query that shows it.
+    #[test]
+    fn a_query_before_the_newest_entry_of_a_session_keeps_the_end_of_the_session() {
+        let log = TestLog::new();
+        log.op(Some("s1")).create("/home/user/a", b"a").commit();
+        log.op(Some("s1")).create("/home/user/b", b"b").commit();
+        log.set_expires_after(OpId(1), Duration::from_mins(30));
+        let all = protected(&log, &query());
+        let older = protected(
+            &log,
+            &HistoryQuery {
+                before: Some(OpId(2)),
+                ..query()
+            },
+        );
+        let first = |records: &[super::OperationRecord]| {
+            records
+                .iter()
+                .find(|record| record.id == 1)
+                .and_then(|record| record.expires)
+        };
+        assert!(first(&older).is_some());
+        assert_eq!(first(&older), first(&all));
     }
 
     /// Checks that history names why an entry expired.

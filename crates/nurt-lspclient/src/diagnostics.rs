@@ -150,6 +150,39 @@ impl DiagnosticStore {
         wait: &QuietWait<'_>,
         busy: impl Fn() -> bool,
     ) -> Option<Vec<Diagnostic>> {
+        self.wait_unless(uri, version, wait, busy, || false)
+    }
+
+    /// As [`DiagnosticStore::wait`], but also `None` as soon as `give_up`
+    /// returns `true`; it is checked at every pass of the wait, so a server
+    /// that registers pull diagnostics while the client waits for a
+    /// publication is asked at once instead of after the time limit.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::time::Duration;
+    /// use nurt_contracts::stage::CancelToken;
+    /// use nurt_lspclient::diagnostics::{DiagnosticStore, QuietWait};
+    ///
+    /// let store = DiagnosticStore::new();
+    /// let wait = QuietWait {
+    ///     timeout: Duration::from_secs(30),
+    ///     quiet: Duration::from_millis(50),
+    ///     cancel: &CancelToken::new(),
+    /// };
+    /// let started = std::time::Instant::now();
+    /// assert!(store.wait_unless("file:///a.py", 1, &wait, || false, || true).is_none());
+    /// assert!(started.elapsed() < Duration::from_secs(5));
+    /// ```
+    pub fn wait_unless(
+        &self,
+        uri: &str,
+        version: i64,
+        wait: &QuietWait<'_>,
+        busy: impl Fn() -> bool,
+        give_up: impl Fn() -> bool,
+    ) -> Option<Vec<Diagnostic>> {
         let uri = key(uri);
         let uri = uri.as_str();
         let started = Instant::now();
@@ -162,7 +195,7 @@ impl DiagnosticStore {
         }
         let mut quiet_from = Instant::now();
         loop {
-            if state.closed || wait.cancel.is_cancelled() {
+            if state.closed || wait.cancel.is_cancelled() || give_up() {
                 return None;
             }
             if let Some(current) = state.documents.get(uri)

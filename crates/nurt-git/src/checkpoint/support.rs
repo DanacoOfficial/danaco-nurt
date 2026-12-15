@@ -269,7 +269,7 @@ pub(crate) fn committer(repo: &gix::Repository, ctx: &ExecCtx) -> gix::actor::Si
             None => repo
                 .config_snapshot()
                 .string(key)
-                .or_else(|| global.as_ref().and_then(|file| file.string(key)))
+                .or_else(|| global.iter().find_map(|file| file.string(key)))
                 .filter(|value| !value.is_empty())
                 .map(|value| value.to_str_lossy().into_owned()),
         };
@@ -285,13 +285,21 @@ pub(crate) fn committer(repo: &gix::Repository, ctx: &ExecCtx) -> gix::actor::Si
     }
 }
 
-/// Returns the global configuration file when it exists.
-fn global_config(ctx: &ExecCtx) -> Option<gix::config::File> {
-    let path = ctx.host().info().home.join(".gitconfig");
-    if !path.is_file() {
-        return None;
-    }
-    gix::config::File::from_path_no_includes(path, gix::config::Source::User).ok()
+/// Returns the global configuration files that exist, the one that wins first.
+///
+/// The files are those `git` reads: the file named by `GIT_CONFIG_GLOBAL`
+/// alone, or `~/.gitconfig`, which wins over `$XDG_CONFIG_HOME/git/config`
+/// (by default `~/.config/git/config`).
+fn global_config(ctx: &ExecCtx) -> Vec<gix::config::File> {
+    let mut paths = crate::repo::env::GitEnv::from_host(ctx.host()).global_config_files();
+    paths.reverse();
+    paths
+        .into_iter()
+        .filter(|path| path.is_file())
+        .filter_map(|path| {
+            gix::config::File::from_path_no_includes(path, gix::config::Source::User).ok()
+        })
+        .collect()
 }
 
 /// Returns the time to record in the commit.
@@ -1088,6 +1096,29 @@ mod tests {
         let who = committer(&repo, &test_ctx_with(host));
         assert_eq!(who.name, FALLBACK_NAME);
         assert_eq!(who.email, FALLBACK_EMAIL);
+    }
+
+    /// Covers the case: the identity comes from the configuration file of
+    /// `$HOME/.config/git` when the home directory has no `.gitconfig`.
+    #[test]
+    fn identity_comes_from_the_configuration_of_the_xdg_directory() {
+        use crate::testutil::{TestHost, test_ctx_with};
+        let dir = tempfile::tempdir().unwrap();
+        let repo_dir = dir.path().join("repo");
+        std::fs::create_dir_all(&repo_dir).unwrap();
+        crate::testutil::init_isolated(&repo_dir).unwrap();
+        let home = dir.path().join("home");
+        std::fs::create_dir_all(home.join(".config/git")).unwrap();
+        std::fs::write(
+            home.join(".config/git/config"),
+            "[user]\n\tname = Xdg Name\n\temail = xdg@example.com\n",
+        )
+        .unwrap();
+        let repo = gix::open_opts(&repo_dir, gix::open::Options::isolated()).unwrap();
+        let host = TestHost::new(home.to_str().unwrap());
+        let who = committer(&repo, &test_ctx_with(host));
+        assert_eq!(who.name, "Xdg Name");
+        assert_eq!(who.email, "xdg@example.com");
     }
 
     /// Covers the case: reflog line folds the message to one line.

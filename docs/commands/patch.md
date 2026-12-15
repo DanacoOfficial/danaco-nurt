@@ -45,9 +45,16 @@ of earlier ones, and each file is written once with its final content, in
 one operation that `undo` reverts as a whole.
 
 Paths in the diff are relative to `root`; `strip: n` removes `n` leading
-components, as `patch -p n` (git diffs need `strip: 1` for their `a/` and
-`b/` prefixes; `rename` and `copy` lines lose one component less). Absolute
-paths and paths with `..` are rejected.
+components, as `patch -p n` (`rename` and `copy` lines lose one component
+less). Without `strip`, a diff whose old paths all start with `a/` and new
+paths with `b/`, as `git diff` writes them, is applied with `strip: 1`, as
+`git apply` does; any other diff with `strip: 0`. Absolute paths and paths
+with `..` are rejected.
+
+A hunk is placed at the line of its header or, when its lines are not there,
+at the nearest place where they are, without `fuzz`. As in `git apply`, a
+hunk whose old lines start at line 1 is tied to the start of the file and a
+hunk without context after the change to its end.
 
 A changed file keeps its encoding, byte order mark and line endings: a diff
 with `lf` line endings applies to a file with `crlf` line endings, and added
@@ -91,7 +98,7 @@ nothing is checked.
 | `from` | `path` | one of `patch_source` | File that contains the diff. |
 | `reverse` | `bool` | `false` | Apply the diff in reverse. |
 | `fuzz` | `int` | `0` | Number of context lines that may differ when a hunk is placed. |
-| `strip` | `int` | `0` | Number of leading path components removed from the paths in the diff. |
+| `strip` | `int` | `0` | Number of leading path components removed from the paths in the diff; without it 1 for the `a/` and `b/` prefixes of git. |
 | `validate` | `enum(off\|warn\|reject)` | `reject` | Roll back the change when it introduces a new syntax error. |
 | `if_match` | `text \| map<text>` | none | Expected etag of the patched file, or a map from path to etag for several files; a different file is not changed. |
 

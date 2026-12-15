@@ -182,7 +182,7 @@ summary = "Number of commits to skip."
 [[command.param]]
 name = "path"
 type = "list<path>"
-summary = "Only commits that change these files or directories."
+summary = "Only commits that change these files or directories; a relative path is relative to the root of the repository."
 
 [[command.param]]
 name = "revision"
