@@ -1056,7 +1056,7 @@ summary = "Directory of the repository; a bare repository needs a path that does
 [[command.param]]
 name = "initial_branch"
 type = "text"
-summary = "Name of the branch HEAD points to; init.defaultBranch of the user configuration, else master, when not given."
+summary = "Name of the branch HEAD points to; init.defaultBranch of the user configuration, else main, when not given."
 
 [[command.param]]
 name = "bare"

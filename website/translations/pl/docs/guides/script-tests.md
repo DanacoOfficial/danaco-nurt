@@ -32,9 +32,12 @@ define test_the_log_is_found() {
 }
 
 define test_nothing_else_is_found() {
+    create "out" type: directory
     find "out" glob: "*.tmp" |> assert count: 0
 }
 ```
+
+Każdy test działa we własnej piaskownicy, więc drugi test tworzy katalog, który przeszukuje: nie widzi plików utworzonych przez pierwszy.
 
 Plik bez funkcji `test_` jest jednym testem: przechodzi, gdy program kończy się bez błędu. Test jest programem pliku z wywołaniem funkcji na końcu, więc instrukcje poza funkcjami wykonują się przed każdym testem i pełnią rolę jego przygotowania. Treść zmieniająca więcej niż jedną rzecz jest blokiem `steps`, jak w każdym innym programie.
 

@@ -83,10 +83,25 @@ const WRAPPERS: [&str; 10] = [
     "env", "sudo", "doas", "nice", "nohup", "timeout", "stdbuf", "setsid", "time", "exec",
 ];
 
-/// Options of the wrappers that take the next word as their value.
-const VALUED_OPTIONS: [&str; 14] = [
-    "-u", "-g", "-C", "-h", "-p", "-r", "-t", "-U", "-D", "-n", "-s", "-k", "-o", "-e",
-];
+/// Options of one wrapper that take the next word as their value. The same
+/// letter is a flag for another wrapper (`-n` of `sudo` and `doas` takes no
+/// value, `-n` of `nice` does), so the list is per wrapper; a flag taken for
+/// an option with a value would skip the program that is started.
+fn valued_options(wrapper: &str) -> &'static [&'static str] {
+    match wrapper {
+        "env" => &["-u", "-C"],
+        "sudo" => &[
+            "-u", "-g", "-C", "-h", "-p", "-r", "-t", "-U", "-D", "-R", "-T",
+        ],
+        "doas" => &["-u", "-C"],
+        "nice" => &["-n"],
+        "timeout" => &["-k", "-s"],
+        "stdbuf" => &["-i", "-o", "-e"],
+        "time" => &["-f", "-o"],
+        "exec" => &["-a"],
+        _ => &[],
+    }
+}
 
 /// The refusal of the first `run` of the program that starts a shell named
 /// in `denied` (`run.denied_shells`): by the first program of its command
@@ -163,9 +178,17 @@ fn started_program(items: &[String]) -> Option<String> {
         if !WRAPPERS.contains(&program_name(item).as_str()) {
             return Some(item.clone());
         }
+        let valued = valued_options(&program_name(item));
+        let split_string = program_name(item) == "env";
         index += 1;
         while let Some(word) = items.get(index) {
-            if VALUED_OPTIONS.contains(&word.as_str()) {
+            if split_string && word == "-S" {
+                return items
+                    .get(index + 1)
+                    .and_then(|text| text.split_whitespace().next())
+                    .map(str::to_owned);
+            }
+            if valued.contains(&word.as_str()) {
                 index += 2;
             } else if word.starts_with('-') || word.contains('=') || is_number_or_duration(word) {
                 index += 1;
@@ -460,6 +483,28 @@ mod tests {
             Some("git".to_owned())
         );
         assert_eq!(started(&["env"]), None);
+    }
+
+    /// Covers the case: a flag of one wrapper is not the option with a value of
+    /// another, so `sudo -n` and `doas -n` do not hide the shell behind them.
+    #[test]
+    fn a_flag_of_a_wrapper_does_not_skip_the_started_program() {
+        use super::started_program;
+        let started = |words: &[&str]| started_program(&items(words));
+        assert_eq!(
+            started(&["timeout", "5", "sudo", "-n", "bash", "-c", "id"]),
+            Some("bash".to_owned())
+        );
+        assert_eq!(started(&["doas", "-n", "sh"]), Some("sh".to_owned()));
+        assert_eq!(started(&["sudo", "-s", "bash"]), Some("bash".to_owned()));
+        assert_eq!(
+            started(&["env", "-S", "bash -c id"]),
+            Some("bash".to_owned())
+        );
+        assert_eq!(
+            started(&["nice", "-n", "10", "bash"]),
+            Some("bash".to_owned())
+        );
     }
 
     /// Covers the case: the parts of a line are checked by their first program.

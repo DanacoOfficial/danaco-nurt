@@ -1479,6 +1479,34 @@ fn parallel_treats_a_path_and_its_descendant_as_overlapping_between_other_names(
     );
 }
 
+/// A directory that holds a pipe is removed and brought back by `undo`, with
+/// the pipe, whether it holds other entries or not: the copy of a tree refuses
+/// a pipe, so the directory is moved back as a whole.
+#[cfg(unix)]
+#[test]
+fn undo_of_a_removed_directory_that_holds_a_pipe_brings_the_pipe_back() {
+    use std::os::unix::fs::FileTypeExt;
+
+    for with_file in [false, true] {
+        let world = world();
+        let dir = world.at("d");
+        fs::create_dir_all(world.root.join("d")).unwrap();
+        assert_ok(&world.run(&format!("create \"{dir}/q\" type: fifo\n")));
+        if with_file {
+            world.put("d/f.txt", "kept");
+        }
+        assert_ok(&world.run(&format!("remove \"{dir}\"\n")));
+        assert!(!world.root.join("d").exists());
+        let undone = world.run("undo");
+        assert_ok(&undone);
+        let meta = fs::symlink_metadata(world.root.join("d/q")).unwrap();
+        assert!(meta.file_type().is_fifo(), "with_file {with_file}");
+        if with_file {
+            assert_eq!(world.read("d/f.txt").as_deref(), Some("kept"));
+        }
+    }
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl
