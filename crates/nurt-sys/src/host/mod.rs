@@ -111,26 +111,56 @@ fn localtime_zone() -> Option<String> {
     zone_name(target.to_str()?)
 }
 
-/// The IANA name of the zone that `value` names, in the forms of the variable
-/// `TZ`: a name (`Europe/Warsaw`), the same with a leading colon
-/// (`:Europe/Warsaw`), or the path of a zone file
-/// (`/usr/share/zoneinfo/Europe/Warsaw`, `:/etc/localtime`). `None` for a
-/// rule of POSIX (`CET-1CEST,M3.5.0,M10.5.0/3`), an empty value and a name
-/// that the time zone database does not know, so the caller reads the next
-/// source instead of counting time in UTC.
+/// The zone that `value` names, in the forms of the variable `TZ`: the IANA
+/// name (`Europe/Warsaw`), the same with a leading colon (`:Europe/Warsaw`),
+/// the name of the zone file that a path points to
+/// (`/usr/share/zoneinfo/Europe/Warsaw`, `:/etc/localtime`), or a rule of
+/// POSIX as it stands (`UTC0`, `EST5EDT,J60,J300`), which `git`
+/// and the C library obey as well. `None` for an empty value and for a text
+/// that is neither, so the caller reads the next source instead of counting
+/// time in UTC.
+///
+/// A name is checked against the time zone database of the host. A host
+/// without one (a container without the package `tzdata`) cannot check it;
+/// there a text of the shape of a name (`Area/Location`) is taken as it is.
 #[must_use]
 pub fn zone_name(value: &str) -> Option<String> {
+    let database = jiff::tz::db();
+    if database.is_definitively_empty() {
+        zone_name_with(value, shaped_as_a_name)
+    } else {
+        zone_name_with(value, |name| database.get(name).is_ok())
+    }
+}
+
+/// Whether `name` has the shape of a name of the time zone database:
+/// `Area/Location` of letters, digits, `_`, `-` and `+`.
+fn shaped_as_a_name(name: &str) -> bool {
+    name.contains('/')
+        && name.split('/').all(|part| {
+            part.starts_with(|first: char| first.is_ascii_alphabetic())
+                && part
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '+'))
+        })
+}
+
+/// [`zone_name`] with `known`, which tells whether a name is one of the time
+/// zone database.
+fn zone_name_with(value: &str, known: impl Fn(&str) -> bool) -> Option<String> {
     let value = value.trim();
     let value = value.strip_prefix(':').unwrap_or(value).trim();
     if value.is_empty() {
         return None;
     }
-    let known = |name: &str| {
-        (name != UNIDENTIFIED_ZONE && jiff::tz::db().get(name).is_ok()).then(|| name.to_owned())
-    };
+    let named = |name: &str| (name != UNIDENTIFIED_ZONE && known(name)).then(|| name.to_owned());
     let path = std::path::Path::new(value);
     if !path.is_absolute() {
-        return known(value);
+        return named(value).or_else(|| {
+            jiff::tz::TimeZone::posix(value)
+                .is_ok()
+                .then(|| value.to_owned())
+        });
     }
     let resolved = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let text = resolved.to_str()?.replace('\\', "/");
@@ -139,7 +169,7 @@ pub fn zone_name(value: &str) -> Option<String> {
         .strip_prefix("posix/")
         .or_else(|| name.strip_prefix("right/"))
         .unwrap_or(name);
-    known(name)
+    named(name)
 }
 
 /// Values about the host that change while the program runs, read from the

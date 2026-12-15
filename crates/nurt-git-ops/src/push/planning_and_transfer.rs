@@ -972,6 +972,7 @@ pub(super) fn identity_of(ctx: &ExecCtx, repo: &gix::Repository) -> Identity {
     let since_epoch = ctx.clock().now().unix_nanos();
     let seconds = i64::try_from(since_epoch.div_euclid(NANOSECONDS_PER_SECOND)).unwrap_or_default();
     let offset = jiff::tz::TimeZone::get(&info.timezone)
+        .or_else(|_| jiff::tz::TimeZone::posix(&info.timezone))
         .ok()
         .zip(jiff::Timestamp::from_second(seconds).ok())
         .map_or(0, |(tz, instant)| tz.to_offset(instant).seconds());

@@ -220,11 +220,13 @@ impl Host for SystemHost {
     }
 }
 
-/// Name of the time zone of the host in the IANA database.
+/// The time zone of the host: its name in the IANA database, or the rule of
+/// POSIX that the variable `TZ` holds.
 ///
 /// The sources, in order: the variable `TZ` when it names a zone that the time
 /// zone database knows (`Europe/Warsaw`, `:Europe/Warsaw`, the path of a zone
-/// file such as `:/etc/localtime`; a rule of POSIX names none); the zone the
+/// file such as `:/etc/localtime`) or holds a rule of POSIX (`UTC0`,
+/// `EST5EDT,J60,J300`), as `git` and the C library read it; the zone the
 /// system is set to (the link `/etc/localtime` on Linux and macOS, the
 /// registry on Windows);
 /// the file `/etc/timezone`, which names the zone where `/etc/localtime` is a

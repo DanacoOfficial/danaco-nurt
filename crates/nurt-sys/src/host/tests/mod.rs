@@ -540,30 +540,52 @@ fn it_host_matches_uname_id_differential() {
     assert_eq!(found, expected);
 }
 
-/// Covers the case: the variable `TZ` gives a zone only in the forms that name
-/// one; a rule of POSIX and an unknown name give none, so the next source is
-/// read instead of UTC.
+/// Covers the case: the variable `TZ` gives a zone in the forms that name one
+/// and a rule of POSIX as it stands; an unknown name gives none, so the next
+/// source is read instead of UTC. The names are checked against a fixed list,
+/// so the test does not depend on the time zone database of the host.
 #[test]
-fn the_variable_tz_names_a_zone_only_in_its_named_forms() {
-    use super::zone_name;
-    assert_eq!(zone_name("Europe/Warsaw").as_deref(), Some("Europe/Warsaw"));
-    assert_eq!(zone_name(" :Europe/Warsaw ").as_deref(), Some("Europe/Warsaw"));
-    assert_eq!(zone_name("CET-1CEST,M3.5.0,M10.5.0/3"), None);
-    assert_eq!(zone_name("Mars/Olympus"), None);
-    assert_eq!(zone_name(":"), None);
-    assert_eq!(zone_name(""), None);
+fn the_variable_tz_names_a_zone_or_gives_a_rule() {
+    let zone = |value: &str| {
+        super::zone_name_with(value, |name| {
+            ["Europe/Warsaw", "Asia/Tokyo", "UTC"].contains(&name)
+        })
+    };
+    assert_eq!(zone("Europe/Warsaw").as_deref(), Some("Europe/Warsaw"));
+    assert_eq!(zone(" :Europe/Warsaw ").as_deref(), Some("Europe/Warsaw"));
+    assert_eq!(zone("UTC").as_deref(), Some("UTC"));
+    assert_eq!(zone("UTC0").as_deref(), Some("UTC0"));
+    assert_eq!(zone("EST5").as_deref(), Some("EST5"));
+    assert_eq!(zone("Mars/Olympus"), None);
+    assert_eq!(zone(":"), None);
+    assert_eq!(zone(""), None);
     #[cfg(unix)]
     {
         assert_eq!(
-            zone_name(":/nonexistent/zoneinfo/Europe/Warsaw").as_deref(),
+            zone(":/nonexistent/zoneinfo/Europe/Warsaw").as_deref(),
             Some("Europe/Warsaw")
         );
         assert_eq!(
-            zone_name("/nonexistent/zoneinfo/posix/Asia/Tokyo").as_deref(),
+            zone("/nonexistent/zoneinfo/posix/Asia/Tokyo").as_deref(),
             Some("Asia/Tokyo")
         );
-        assert_eq!(zone_name("/nonexistent/localtime"), None);
+        assert_eq!(zone("/nonexistent/zoneinfo/Mars/Olympus"), None);
+        assert_eq!(zone("/nonexistent/localtime"), None);
     }
+}
+
+/// Covers the case: a host without a time zone database takes a text of the
+/// shape of a name as it is, and nothing else.
+#[test]
+fn a_name_is_taken_by_its_shape_without_a_database() {
+    use super::shaped_as_a_name;
+    assert!(shaped_as_a_name("Europe/Warsaw"));
+    assert!(shaped_as_a_name("America/Argentina/Buenos_Aires"));
+    assert!(shaped_as_a_name("Etc/GMT+1"));
+    assert!(!shaped_as_a_name("Warsaw"));
+    assert!(!shaped_as_a_name("Europe/"));
+    assert!(!shaped_as_a_name("../etc/passwd"));
+    assert!(!shaped_as_a_name("Europe/War saw"));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
