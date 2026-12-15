@@ -284,7 +284,7 @@ impl JobRun {
         // leaves the changes in these directories to the entry of this run,
         // only when the run keeps their previous content and while the marker
         // file exists; the marker is held to the end of the job.
-        let (env, _marker) =
+        let (env, mut watch_marker) =
             crate::spawn::mark_watch(Arc::clone(&spawn.env), &scan.kept_watch(), ctx.state_dir());
         spawn.env = env;
         spawn.limits.timeout = spawn
@@ -327,10 +327,11 @@ impl JobRun {
         output.pump(ctx, store.as_ref(), true);
         // An interpreter that left its changes to this job, also one that the
         // program left running, ends before the scan; a cancelled wait scans
-        // at once.
-        let _users = _marker
-            .as_ref()
-            .and_then(|marker| marker.wait_for_users(ctx).ok());
+        // at once. The marker keeps the lock of its users to the end of the
+        // job, so an interpreter that starts after the scan records itself.
+        if let Some(marker) = watch_marker.as_mut() {
+            marker.wait_for_users(ctx).ok();
+        }
         self.finish(supervised, process.as_ref(), end, scan, tx, store.as_ref());
         Ok(())
     }

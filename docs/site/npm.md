@@ -113,10 +113,11 @@ gives (`…/run-markers/<pid>-<n>.run`, a regular file) is a marker; another
 value is neither locked nor removed. While npm works it holds a shared lock
 on the file of the users beside the marker, and the run waits for that lock
 before its last scan, up to 10 minutes, also for npm that the program left
-running; npm that starts during the last scan records its own entry. Only
-when the run stopped waiting (the note `detection_scope`) does npm write a
-warning on the standard error: its changes after the last scan of the run
-are in no entry.
+running. The run keeps the lock until its marker is removed, so npm that
+starts from the last scan on records its own entry. Only when the run stopped
+waiting (the note `detection_scope`; the run removes its marker at once) does
+npm still at work write a warning on the standard error: its changes after
+the last scan of the run are in no entry.
 
 The previous content of `node_modules` is not kept. A `run` that deleted or
 changed paths there, for example `npm uninstall`, marks its entry irreversible

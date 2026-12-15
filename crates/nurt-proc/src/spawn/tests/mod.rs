@@ -915,7 +915,7 @@ mod markers {
     #[test]
     fn the_run_waits_for_the_users_of_its_marker() {
         let state = tempfile::tempdir().unwrap();
-        let marker = make_marker(&state.path().join(MARKER_DIR)).unwrap();
+        let mut marker = make_marker(&state.path().join(MARKER_DIR)).unwrap();
         let users = std::fs::File::open(marker.users_path()).unwrap();
         users.lock_shared().unwrap();
         let released = std::thread::spawn(move || {
@@ -924,19 +924,23 @@ mod markers {
         });
         let started = std::time::Instant::now();
         let ctx = ctx();
-        let gone = marker
+        marker
             .wait_for_users_up_to(&ctx, std::time::Duration::from_secs(30))
             .unwrap();
         assert!(started.elapsed() >= std::time::Duration::from_millis(250));
         released.join().unwrap();
         assert!(ctx.take_notes().is_empty());
-        // A later interpreter finds the run finishing.
+        // A later interpreter finds the run finishing for as long as the
+        // marker file exists: the lock goes only after the marker.
         let late = std::fs::File::open(marker.users_path()).unwrap();
         assert!(matches!(
             late.try_lock_shared(),
             Err(std::fs::TryLockError::WouldBlock)
         ));
-        drop(gone);
+        assert!(marker.path().exists());
+        let path = marker.path().to_path_buf();
+        drop(marker);
+        assert!(!path.exists());
         late.try_lock_shared().unwrap();
     }
 
@@ -945,7 +949,7 @@ mod markers {
     #[test]
     fn the_run_stops_waiting_after_the_limit_and_says_so() {
         let state = tempfile::tempdir().unwrap();
-        let marker = make_marker(&state.path().join(MARKER_DIR)).unwrap();
+        let mut marker = make_marker(&state.path().join(MARKER_DIR)).unwrap();
         let users = std::fs::File::open(marker.users_path()).unwrap();
         users.lock_shared().unwrap();
         let ctx = ctx();
@@ -959,6 +963,9 @@ mod markers {
                 .first()
                 .is_some_and(|note| note.code == nurt_contracts::report::Notable::DetectionScope)
         );
+        // The marker file is gone at once: an interpreter that starts now
+        // records its changes itself.
+        assert!(!marker.path().exists());
         let users_path = marker.users_path().to_path_buf();
         drop(marker);
         assert!(!users_path.exists());

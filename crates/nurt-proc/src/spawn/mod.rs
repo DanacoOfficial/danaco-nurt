@@ -35,10 +35,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use nurt_contracts::env::Os;
-use nurt_interp_host::MARKER_USERS_EXTENSION;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::record::Launcher;
 use nurt_contracts::value;
+use nurt_interp_host::MARKER_USERS_EXTENSION;
 
 use crate::iface::{Answer, ProcessLimits, SpawnRequest, StdinSource, TerminalUse};
 
@@ -172,7 +172,8 @@ static NEXT_MARKER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64:
 /// Next to it lies the file of its users (`<pid>-<n>.users`): an interpreter
 /// that leaves its changes to the run holds a shared lock on it while it
 /// works, and the run takes the exclusive lock before its last scan, so it
-/// waits for such an interpreter, also one that the program left running.
+/// waits for such an interpreter, also one that the program left running,
+/// and holds the lock until the marker file is removed.
 #[derive(Debug)]
 pub(crate) struct WatchMarker {
     path: PathBuf,
@@ -180,14 +181,11 @@ pub(crate) struct WatchMarker {
     _held: std::fs::File,
     /// The file of the users of the marker.
     users: PathBuf,
-}
-
-/// The exclusive lock of the users of a marker, held from the end of the wait
-/// to the end of the run: an interpreter that starts meanwhile records its
-/// changes itself.
-#[derive(Debug)]
-pub(crate) struct UsersGone {
-    _held: Option<std::fs::File>,
+    /// The exclusive lock of the users, held from the end of the wait until
+    /// the marker is dropped, so that it is released only after the marker
+    /// file is gone: an interpreter that starts after the last scan finds
+    /// the lock taken or no marker, and records its changes itself.
+    closed: Option<std::fs::File>,
 }
 
 impl WatchMarker {
@@ -205,39 +203,55 @@ impl WatchMarker {
 
     /// Waits until no interpreter that left its changes to the run works,
     /// up to [`USERS_WAIT`] and within the deadline of `ctx`, and keeps them
-    /// out until the returned value is dropped. After the longest wait the
-    /// run goes on and `ctx` carries the note `detection_scope`: the changes
-    /// that such an interpreter makes later are in no entry.
+    /// out until the marker is dropped. When the lock of the users cannot be
+    /// taken (the longest wait passed, the wait was cancelled, the file
+    /// cannot be locked) the marker file is removed at once, so that an
+    /// interpreter that starts from then on records its changes itself; after
+    /// the longest wait `ctx` carries the note `detection_scope`, as the
+    /// changes that the interpreter still at work makes later are in no entry.
     ///
     /// # Errors
     ///
     /// As [`ExecCtx::sleep`] when the call is cancelled while waiting.
-    pub(crate) fn wait_for_users(
-        &self,
-        ctx: &nurt_contracts::stage::ExecCtx,
-    ) -> Result<UsersGone> {
+    pub(crate) fn wait_for_users(&mut self, ctx: &nurt_contracts::stage::ExecCtx) -> Result<()> {
         self.wait_for_users_up_to(ctx, USERS_WAIT)
+    }
+
+    /// Removes the marker file: the run no longer takes the changes of an
+    /// interpreter that starts from now on.
+    fn retire(&self) {
+        std::fs::remove_file(&self.path).ok();
     }
 
     /// [`WatchMarker::wait_for_users`] with the longest wait `limit`.
     pub(crate) fn wait_for_users_up_to(
-        &self,
+        &mut self,
         ctx: &nurt_contracts::stage::ExecCtx,
         limit: std::time::Duration,
-    ) -> Result<UsersGone> {
+    ) -> Result<()> {
+        if self.closed.is_some() {
+            return Ok(());
+        }
         let Ok(file) = std::fs::OpenOptions::new()
             .read(true)
             .write(true)
             .open(&self.users)
         else {
-            return Ok(UsersGone { _held: None });
+            self.retire();
+            return Ok(());
         };
         let started = std::time::Instant::now();
         loop {
             match file.try_lock() {
-                Ok(()) => return Ok(UsersGone { _held: Some(file) }),
+                Ok(()) => {
+                    self.closed = Some(file);
+                    return Ok(());
+                }
                 Err(std::fs::TryLockError::WouldBlock) if started.elapsed() < limit => {
-                    ctx.sleep(USERS_RETRY)?;
+                    if let Err(error) = ctx.sleep(USERS_RETRY) {
+                        self.retire();
+                        return Err(error);
+                    }
                 }
                 Err(std::fs::TryLockError::WouldBlock) => {
                     ctx.note(nurt_contracts::report::NotableEntry {
@@ -249,16 +263,21 @@ impl WatchMarker {
                             nurt_contracts::report::Notable::DetectionScope,
                         )
                     });
-                    return Ok(UsersGone { _held: None });
+                    self.retire();
+                    return Ok(());
                 }
-                Err(std::fs::TryLockError::Error(_)) => return Ok(UsersGone { _held: None }),
+                Err(std::fs::TryLockError::Error(_)) => {
+                    self.retire();
+                    return Ok(());
+                }
             }
         }
     }
 }
 
 impl Drop for WatchMarker {
-    /// Removes the marker file and the file of its users.
+    /// Removes the marker file and the file of its users; the locks are
+    /// released after it, when the files close.
     fn drop(&mut self) {
         std::fs::remove_file(&self.path).ok();
         std::fs::remove_file(&self.users).ok();
@@ -325,6 +344,7 @@ fn make_marker(dir: &Path) -> std::io::Result<WatchMarker> {
         path,
         _held: file,
         users,
+        closed: None,
     })
 }
 

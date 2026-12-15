@@ -100,10 +100,12 @@ regular file) is a marker; another value is neither locked nor removed. npm
 that leaves its changes to the run holds a shared lock on the file of the
 users beside the marker (`<pid>-<n>.users`) while it works, and the run takes
 the exclusive lock of that file before its last scan, so it waits for such
-npm, also npm that the program left running, up to 10 minutes; npm that
-starts during the last scan records its own entry. When the run stops waiting
-it gives the note `detection_scope`, and npm writes a warning on the standard
-error, as its changes after the last scan of the run are in no entry.
+npm, also npm that the program left running, up to 10 minutes. The run keeps
+that lock until its marker file is removed, so npm that starts from the last
+scan on records its own entry. When the run stops waiting it removes its
+marker at once and gives the note `detection_scope`, and npm still at work
+writes a warning on the standard error, as its changes after the last scan of
+the run are in no entry.
 
 The previous content of the paths of `run.preimage_exclude` (`node_modules` by
 default) is not kept, and their changes are not log items. A deletion or a
