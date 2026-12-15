@@ -5477,6 +5477,7 @@ dependencies = [
  "indexmap",
  "num-traits",
  "nurt-contracts",
+ "nurt-ps-syntax",
  "nurt-testkit",
  "regex",
  "serde",
