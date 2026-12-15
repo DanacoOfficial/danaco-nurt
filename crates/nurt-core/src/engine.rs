@@ -1611,6 +1611,14 @@ impl Engine {
         } = run;
         let clock = &self.inner.clock;
         let planning = clock.monotonic();
+        // A run of a shell that the configuration denies is refused before
+        // the plan, so that nothing of the program runs.
+        if let Some(error) = crate::shell_notice::denial(
+            &compiled.bound,
+            &prepared.config.config().run.denied_shells,
+        ) {
+            return Err(error);
+        }
         let plan = self.plan(compiled, prepared)?;
         let planned = clock.monotonic();
         let params = self.script_params(compiled, prepared)?;

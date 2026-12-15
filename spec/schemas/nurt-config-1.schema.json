@@ -742,6 +742,19 @@
           "description": "Key `run.max_wait`: longest time one call of `jobs` waits for jobs\n(`wait` with `until`). A longer `wait` is shortened to it. Default\n`10m`.",
           "$ref": "#/$defs/DurationSetting",
           "default": "10m"
+        },
+        "denied_shells": {
+          "description": "Key `run.denied_shells`, variable `NURT_RUN_DENIED_SHELLS` (an empty\nvalue allows every shell): shells that `run` does not start, by the name\nof the program without its directory and `.exe`; Nurt replaces them, so\na run of one of them (`run [\"bash\", \"-c\", \"...\"]`, `shell: bash`, also\nafter `env`, `sudo`, `timeout` and similar) is refused with\n`E_SHELL_DENIED` before anything runs. An empty list allows every\nshell. Default `bash`, `sh`, `dash`, `ash`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "bash",
+            "sh",
+            "dash",
+            "ash"
+          ]
         }
       }
     },
@@ -1961,7 +1974,13 @@
         "spool_max": "1gib",
         "supervisor": "auto",
         "waits_threshold": "3s",
-        "max_wait": "10m"
+        "max_wait": "10m",
+        "denied_shells": [
+          "bash",
+          "sh",
+          "dash",
+          "ash"
+        ]
       }
     },
     "output": {

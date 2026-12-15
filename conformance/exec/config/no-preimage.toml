@@ -3,3 +3,5 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 [run]
 preimage = "off"
+# The cases of this configuration start `sh` as a portable program.
+denied_shells = []

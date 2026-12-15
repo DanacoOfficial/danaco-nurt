@@ -38,7 +38,7 @@ use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 fn engine(dir: &Path) -> Engine {
     let root = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
     let overrides = format!(
-        "[run]\nwait = \"300ms\"\n[scope]\nproject_roots = [{:?}]\n[space]\nreserve = \"1mib\"\n",
+        "[run]\nwait = \"300ms\"\ndenied_shells = []\n[scope]\nproject_roots = [{:?}]\n[space]\nreserve = \"1mib\"\n",
         root.to_string_lossy()
     );
     let config = EngineConfig::new(Arc::new(SystemClock::new()), Arc::new(SystemHost::detect()))

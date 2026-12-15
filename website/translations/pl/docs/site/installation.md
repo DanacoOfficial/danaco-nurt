@@ -162,7 +162,7 @@ Aby używać maszyny bez tych programów:
 
 1. Zainstaluj Nurt i sprawdź, czy nazwy odpowiadają: `node --version`, `pwsh -Command 1+1`, `bash -c "echo ok"`, `cmd /C ver` wypisują odpowiedzi Nurt. `nurt doctor` wymienia podpolecenie, którego kompilacja nie zawiera.
 2. Usuń programy narzędziem, którym je zainstalowano: `apt remove nodejs npm`, `brew uninstall node`, `winget uninstall OpenJS.NodeJS` dla Node.js; `winget uninstall Microsoft.PowerShell` lub `apt remove powershell` dla PowerShell 7. Windows PowerShell 5.1 i `cmd.exe` są częściami Windows: ich pliki pozostają na dysku, a przy instalacji dla wszystkich użytkowników i opcji „Zastąp cmd.exe (IFEO)” żadne ich uruchomienie nie następuje. `bash` i `sh` dystrybucji Linuksa są wymagane przez jej własne pakiety; usuwaj je tylko w systemie, którego pakiety ich nie potrzebują.
-3. Programy, które uruchamiają plik wsadowy lub wiersz powłoki przez `run`, także nie potrzebują programu systemu: `run ["bash", "-c", "..."]` i `run ["cmd", "/C", "..."]` uruchamiają interpreter Nurt, gdy `PATH` nie ma takiego programu.
+3. Programy, które uruchamiają plik wsadowy lub wiersz powłoki przez `run`, także nie potrzebują programu systemu: `run ["bash", "-c", "..."]` i `run ["cmd", "/C", "..."]` uruchamiają interpreter Nurt, gdy `PATH` nie ma takiego programu; `bash`, `sh`, `dash` i `ash` działają tylko wtedy, gdy `run.denied_shells` ich nie wymienia (domyślnie wymienia).
 
 `install.ps1`, winget, Scoop i Chocolatey instalują tylko `nurt.exe`; nazwy, `ComSpec` i typy plików tworzy kreator instalacji (lub jego tryb cichy).
 

@@ -548,6 +548,14 @@ pub struct RunConfig {
     /// (`wait` with `until`). A longer `wait` is shortened to it. Default
     /// `10m`.
     pub max_wait: DurationSetting,
+    /// Key `run.denied_shells`, variable `NURT_RUN_DENIED_SHELLS` (an empty
+    /// value allows every shell): shells that `run` does not start, by the name
+    /// of the program without its directory and `.exe`; Nurt replaces them, so
+    /// a run of one of them (`run ["bash", "-c", "..."]`, `shell: bash`, also
+    /// after `env`, `sudo`, `timeout` and similar) is refused with
+    /// `E_SHELL_DENIED` before anything runs. An empty list allows every
+    /// shell. Default `bash`, `sh`, `dash`, `ash`.
+    pub denied_shells: Vec<String>,
 }
 
 impl Default for RunConfig {
@@ -593,6 +601,7 @@ impl Default for RunConfig {
             supervisor: Supervisor::Auto,
             waits_threshold: DurationSetting::from_secs(3),
             max_wait: DurationSetting::from_secs(600),
+            denied_shells: strings(&["bash", "sh", "dash", "ash"]),
         }
     }
 }

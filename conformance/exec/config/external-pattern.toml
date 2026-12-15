@@ -3,3 +3,5 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 [run]
 irreversible_patterns = ["echo external"]
+# The case of this configuration starts `sh` as a portable program.
+denied_shells = []

@@ -122,6 +122,11 @@ const PROGRAM: Block = Block {
         },
         Line {
             priority: 0,
+            en: r#"No shell: bash, sh, dash and ash are denied (run.denied_shells, E_SHELL_DENIED). Pipe of programs: run line: "git log | grep fix" cwd: "/r"; output as lines: run ["git", "diff"] cwd: "/r" |> lines |> filter text ~ /x/ |> first 20."#,
+            pl: r#"Bez powłoki: bash, sh, dash i ash są zabronione (run.denied_shells, E_SHELL_DENIED). Potok programów: run line: "git log | grep fix" cwd: "/r"; wyjście jako wiersze: run ["git", "diff"] cwd: "/r" |> lines |> filter text ~ /x/ |> first 20."#,
+        },
+        Line {
+            priority: 0,
             en: r##"Literals: path = quoted text "/srv/app" or "C:/proj" (always quoted, absolute, `/` separator; relative only with call parameter `base`); text "…" (escapes \\ \" \n \t \u{..}) or raw r"…" / r#"…"#; regex /…/i (flags i m s x; `\/` for slash; RE2 syntax); glob "**/*.go"."##,
             pl: r##"Literały: ścieżka = tekst w cudzysłowie "/srv/app" lub "C:/proj" (zawsze w cudzysłowie, bezwzględna, separator `/`; względna tylko z parametrem wywołania `base`); tekst "…" (sekwencje \\ \" \n \t \u{..}) lub surowy r"…" / r#"…"#; wyrażenie regularne /…/i (flagi i m s x; `\/` dla ukośnika; składnia RE2); glob "**/*.go"."##,
         },

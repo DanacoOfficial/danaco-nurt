@@ -44,6 +44,9 @@ fn call(home: &Path, config: Option<&str>, args: &[&str]) -> String {
     command
         .args(args)
         .env_clear()
+        // The programs of these tests start `sh`, which `run.denied_shells`
+        // denies by default.
+        .env("NURT_RUN_DENIED_SHELLS", "")
         .env("HOME", home)
         .env("XDG_STATE_HOME", home.join("state"))
         .env("XDG_CONFIG_HOME", home.join("config"))

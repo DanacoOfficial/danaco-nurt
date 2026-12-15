@@ -26,9 +26,17 @@ use nurt_core::config::ConfigSources;
 use nurt_core::system::{SystemClock, SystemHost};
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
+/// An engine whose configuration allows every shell (`run.denied_shells = []`),
+/// so that the note of a run of a shell can be seen.
 fn engine(dir: &Path) -> Engine {
-    let space = nurt_core::config::toml_table("[space]\nreserve = \"1mib\"\n", "test")
-        .expect("the space of the test is a table");
+    engine_with(dir, "[run]\ndenied_shells = []\n")
+}
+
+/// An engine with the default configuration and `extra`.
+fn engine_with(dir: &Path, extra: &str) -> Engine {
+    let text = format!("[space]\nreserve = \"1mib\"\n{extra}");
+    let space =
+        nurt_core::config::toml_table(&text, "test").expect("the space of the test is a table");
     let config = EngineConfig::new(Arc::new(SystemClock::new()), Arc::new(SystemHost::detect()))
         .with_fs(nurt_fs::system_fs())
         .with_sources(ConfigSources::isolated().with_embedded(space))
@@ -83,4 +91,60 @@ fn a_program_with_several_shell_runs_has_one_note_of_one_short_line() {
     assert_eq!(notes.len(), 1, "{notes:?} {:?}", response.report.error);
     assert!(notes[0].chars().count() <= 120, "{}", notes[0]);
     assert!(!notes[0].contains('\n'), "{}", notes[0]);
+}
+
+/// Covers the case: by default a run of bash, sh, dash or ash is refused
+/// with `E_SHELL_DENIED` before anything runs, also behind a wrapper, with
+/// `shell: bash` and in a `line`, and the refusal of a line of `-c` holds
+/// the program of Nurt that replaces it.
+#[test]
+fn the_default_configuration_denies_the_shells_that_nurt_replaces() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine_with(temp.path(), "");
+    let marker = temp.path().join("ran.txt");
+    let marker_text = marker.to_string_lossy().replace('\\', "/");
+    for program in [
+        format!("run [\"bash\", \"-c\", \"echo x > '{marker_text}'\"]"),
+        format!("run [\"/bin/sh\", \"-c\", \"echo x > '{marker_text}'\"]"),
+        format!("run [\"env\", \"A=1\", \"dash\", \"-c\", \"echo x > '{marker_text}'\"]"),
+        format!("run \"echo x > '{marker_text}'\" shell: bash"),
+        "run line: \"bash -c true\"".to_owned(),
+    ] {
+        let response = run(&engine, &program, "s-denied");
+        let error = response
+            .report
+            .error
+            .as_ref()
+            .unwrap_or_else(|| panic!("{program}"));
+        assert_eq!(
+            error.code.to_string(),
+            "E_SHELL_DENIED",
+            "{program}: {error:?}"
+        );
+        assert!(!marker.exists(), "{program} ran");
+    }
+    let response = run(&engine, "run [\"bash\", \"-c\", \"ls /tmp\"]", "s-denied");
+    let error = response.report.error.unwrap();
+    assert_eq!(error.found.as_deref(), Some("bash"));
+    assert!(
+        error.fix.iter().any(|fix| fix.contains("list")),
+        "{error:?}"
+    );
+}
+
+/// Covers the case: programs that are not denied shells still run.
+#[test]
+fn other_programs_run_with_the_default_configuration() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine_with(temp.path(), "");
+    let program = format!(
+        "run [\"git\", \"--version\"] cwd: \"{}\"",
+        temp.path().to_string_lossy().replace('\\', "/")
+    );
+    let response = run(&engine, &program, "s-other");
+    assert!(
+        response.report.error.is_none(),
+        "{:?}",
+        response.report.error
+    );
 }

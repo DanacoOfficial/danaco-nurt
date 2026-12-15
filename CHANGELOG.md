@@ -27,6 +27,13 @@ are released with the next version.
 
 ### Added
 
+- `run.denied_shells` (default `bash`, `sh`, `dash`, `ash`, the shells that Nurt
+  replaces): `run` refuses to start a denied shell with the new error
+  `E_SHELL_DENIED` before anything runs, also behind `env`, `sudo`,
+  `timeout` and similar programs, with `shell: sh`/`shell: bash` and in a
+  `line`; `fix` holds the program of Nurt for a line of `-c`. `[]` allows
+  every shell. The description of the tool names `run line: "a | b"` and
+  `run [...] |> lines` as the forms without a shell.
 - `code.languages` gives `server_name`: the name that the running language
   server reports in its answer to `initialize`.
 - `http.serve` runs its `on_listen` pipeline once the server listens, so the

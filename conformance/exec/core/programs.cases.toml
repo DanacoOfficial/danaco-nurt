@@ -7,6 +7,7 @@ format = "nurt-conformance-cases/1"
 
 [[case]]
 id = "exec/core/run/exit-code"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "run reports the exit code, the output and the working directory of a program."
 requires = ["os:unix"]
@@ -17,6 +18,7 @@ expect = { report = { status = "ok", kind = "run", exec = { kind = "exec", field
 
 [[case]]
 id = "exec/core/run/assert-exit-code"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "assert exit_code after run reports a failed check with the effect kept."
 requires = ["os:unix"]
@@ -26,6 +28,7 @@ expect = { report = { status = "ok", error = { code = "E_ASSERT", at = { stage =
 
 [[case]]
 id = "exec/core/run/missing-working-directory"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "run in a missing working directory fails with E_SPAWN and changes nothing."
 requires = ["os:unix"]
@@ -44,6 +47,7 @@ expect = { report = { status = "failed", error = { code = "E_PROGRAM_NOT_FOUND" 
 
 [[case]]
 id = "exec/core/run/watched-changes"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "run detects the files a program changed under watch and lists them."
 requires = ["os:unix"]
@@ -71,6 +75,7 @@ expect = { report = { status = "ok", irreversible = [{ reason = "previous_conten
 
 [[case]]
 id = "exec/core/run/timeout"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "A program that exceeds its time limit ends with E_TIMEOUT."
 requires = ["os:unix"]
@@ -80,6 +85,7 @@ expect = { report = { status = "failed", error = { code = "E_TIMEOUT" } } }
 
 [[case]]
 id = "exec/core/run/environment"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "run passes the given environment variables."
 requires = ["os:unix"]
@@ -89,6 +95,7 @@ expect = { report = { status = "ok", exec = { fields = { stdout = { v = "hi" }, 
 
 [[case]]
 id = "exec/core/run/stdin"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "run feeds the given text to standard input."
 requires = ["os:unix"]
@@ -98,6 +105,7 @@ expect = { report = { status = "ok", exec = { fields = { stdout = { v = "piped" 
 
 [[case]]
 id = "exec/core/run/output-filter"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "run with filter shows only the matching output lines."
 requires = ["os:unix"]
@@ -116,6 +124,7 @@ expect = { report = { status = "ok", exec = { fields = { stdout = { v = "Žilina
 
 [[case]]
 id = "exec/core/run/background"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "run with background true returns a running job at once."
 requires = ["os:unix"]
@@ -125,6 +134,7 @@ expect = { report = { status = "running", job = { kind = "job", fields = { state
 
 [[case]]
 id = "exec/core/jobs/wait-for-result"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "jobs with wait returns the result of a finished background job."
 requires = ["os:unix"]
@@ -142,6 +152,7 @@ expect = { report = { status = "ok", kind = "jobs", records = { type = "job", ro
 
 [[case]]
 id = "exec/core/jobs/output-tail"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "jobs with tail returns the last lines of the output."
 requires = ["os:unix"]
@@ -164,6 +175,7 @@ expect = { report = { status = "failed", error = { code = "E_UNKNOWN_JOB" } } }
 
 [[case]]
 id = "exec/core/jobs/list-state"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "jobs with a state lists the jobs in that state."
 requires = ["os:unix"]
@@ -178,6 +190,7 @@ expect = { report = { status = "ok", records = { matched = 1 } } }
 
 [[case]]
 id = "exec/core/stop/job-irreversible"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "stop of a running job ends it and reports the stopped process as irreversible."
 requires = ["os:unix"]
@@ -197,6 +210,7 @@ expect = { report = { records = { rows = [{ kind = "job", fields = { state = { t
 
 [[case]]
 id = "exec/core/stop/kill-signal"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "stop with signal kill ends a job that ignores termination."
 requires = ["os:unix"]
@@ -211,6 +225,7 @@ expect = { report = { status = "ok" } }
 
 [[case]]
 id = "exec/core/stop/finished-job"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "stop of a finished job is not allowed in its state."
 requires = ["os:unix"]
@@ -228,6 +243,7 @@ expect = { report = { status = "failed", error = { code = "E_JOB_STATE" } } }
 
 [[case]]
 id = "exec/core/retry/same-command"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "retry runs the command of a job again in the same directory."
 requires = ["os:unix"]
@@ -246,6 +262,7 @@ fs_after = { entries = [{ path = "log.txt", type = "file", content_utf8 = "x\nx\
 
 [[case]]
 id = "exec/core/retry/timeout"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "retry with a new time limit ends with E_TIMEOUT when exceeded."
 requires = ["os:unix"]
@@ -293,6 +310,7 @@ expect = { report = { status = "rolled_back", error = { code = "E_ROLLED_BACK", 
 
 [[case]]
 id = "exec/core/verify/with-program"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "verify with a program rolls back when the program fails."
 class = "optional:log"

@@ -74,7 +74,8 @@ also name the compatibility interpreters of Nurt. When `PATH` has no program of
 that name, `run` starts the Nurt executable itself with the variable
 `NURT_PERSONALITY` set to `sh`, `bash`, `cmd`, `pwsh` (for `powershell` too),
 `node`, `npm` or `npx`, and the same arguments, so `run ["bash", "-c", "make"]`
-works on a machine without bash. With `NURT_PREFER_INTERNAL=1` in the
+works on a machine without bash when `run.denied_shells` does not name `bash`
+(by default it names `bash`, `sh`, `dash` and `ash`). With `NURT_PREFER_INTERNAL=1` in the
 environment the program receives, the order is reversed: the interpreter of
 Nurt starts even when `PATH` has the program. A name with a directory, such as
 `./sh`, always starts that file. On Windows a batch file starts in the
@@ -306,7 +307,7 @@ The parameter `shell` (`sh`, `bash`, `powershell` or `cmd`; default `none`) is a
 mode of compatibility that remains for a line of a shell that has no form in
 Nurt; no translation, error or report proposes it. It is deprecated, as are the
 calls `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Command",
-…]` and `run ["cmd", "/C", …]`: the run works as before, and the report carries
+…]` and `run ["cmd", "/C", …]`: the run works as before unless the shell is denied, and the report carries
 the note `deprecated_shell` (severity `warning`) whose `detail` is `deprecated:
 shell; use: <program>` with the program of Nurt that the correction gives for
 the line, or ``deprecated: shell; use: run ["program", "argument"] or a command
@@ -326,6 +327,20 @@ that ran. The effect is classified as for a program that nurt does not know:
 the changes of files are detected and kept, other effects are not known. A
 shell that is not installed fails with `E_PROGRAM_NOT_FOUND` and a `fix` with a
 shell that is; `shell` with input records is refused with `E_INVALID_VALUE`.
+
+**Denied shells.** The configuration key `run.denied_shells` (by default
+`["bash", "sh", "dash", "ash"]`, the shells that Nurt replaces) names the shells
+that `run` does not start. A run whose command list starts one of them, also
+behind `env`, `sudo`, `doas`, `nice`, `nohup`, `timeout`, `stdbuf`, `setsid` or
+`time`, a run with `shell: sh` or `shell: bash`, and a `line` whose part starts
+one of them are refused with `E_SHELL_DENIED` before anything of the program
+runs; `found` names the shell and `fix` holds the program of Nurt that the
+correction gives for a line of `-c`. A pipe of programs is written without a
+shell as `run line: "git log | grep fix"`, and the output of a program is read
+as lines with `run ["git", "diff"] |> lines |> filter text ~ /x/ |> first 20`.
+The list is compared with the name of the program without its directory,
+`.exe` and case; `run.denied_shells = []` allows every shell, and a list such as
+`["bash"]` denies only the shells it names.
 
 **Pipes and redirections without a shell.** Several programs form a pipe: the
 standard output of each is the standard input of the next one, the programs
@@ -758,7 +773,7 @@ run ["bc", "-l"] coproc: "calc" close: true
 | `batch` | `int` | none | Run the program once per batch of this many input arguments. |
 | `parallel` | `int` | `1` | Number of batches run at the same time; results keep the batch order. |
 | `bail` | `bool` | `false` | Stop starting batches after the first failed batch. |
-| `shell` | `enum(none\|sh\|bash\|powershell\|cmd)` | `none` | Deprecated. Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. Replacement: `run ["program", "argument"]` without a shell, or a command of Nurt; the report carries the note `deprecated_shell`. |
+| `shell` | `enum(none\|sh\|bash\|powershell\|cmd)` | `none` | Deprecated. Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. Replacement: `run ["program", "argument"]` without a shell, or a command of Nurt; the report carries the note `deprecated_shell`. A shell named in `run.denied_shells` (by default `sh` and `bash`) is refused with `E_SHELL_DENIED` before anything runs. |
 | `stdin_file` | `path` | none | File whose content is the standard input of the program. |
 | `fds` | `map<text>` | none | Files given to the program as descriptors above 2: the key is the number, 3 to 255, the value is `>file`, `>>file`, `<file` or `<>file`, as `3>file`, `3>>file`, `3<file` and `3<>file` are in a shell. On Windows only programs built with the C runtime of Microsoft see the descriptors. |
 | `input` | `enum(args\|stdin)` | `args` | Use of the input records: args passes their paths as arguments; stdin writes one line of text per record to standard input of the program. |
