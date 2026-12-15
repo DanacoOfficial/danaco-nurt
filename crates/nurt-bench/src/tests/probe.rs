@@ -68,7 +68,7 @@ fn counts_processes_by_command_line() {
     let mut by_line = probe("process");
     by_line.pattern = Some("sleep 7.25".into());
     let env = [("HOME".to_owned(), home_text.clone())];
-    // A process just spawned shows its command line only after its exec;
+    // A newly spawned process shows its command line only after its exec;
     // under load that takes a while, so the test waits until all three
     // processes show it or ten seconds pass.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
