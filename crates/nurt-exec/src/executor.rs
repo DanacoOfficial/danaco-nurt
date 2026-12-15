@@ -942,7 +942,8 @@ impl<'e> Execution<'e> {
     ) -> Option<EffectReport> {
         limit_context(&mut plan.changes, self.ctx.options().diff_context());
         let previewed = self.preview || stage_previews(effect_args);
-        if previewed && let Some(note) = approval::needed_in_preview(&self.ctx, effect_stage) {
+        if previewed && let Some(note) = approval::needed_in_preview(&self.ctx, effect_stage, plan)
+        {
             plan.notable.push(note);
         }
         let report = EffectReport::planned(effect_stage.command(), plan);

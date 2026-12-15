@@ -412,11 +412,24 @@ impl EffectReport {
         });
     }
 
-    /// Adds the irreversible entries to the outcome.
+    /// Adds the irreversible entries to the outcome. An entry with the same
+    /// reason and the same path as an entry already listed replaces it: the
+    /// entry of the applied effect states what happened, where the entry of
+    /// the plan (the forecast of the trash) stated what would happen, and the
+    /// report names the target once.
     pub(crate) fn add_irreversible(&mut self, entries: &[IrreversibleEntry]) {
         for entry in entries {
-            if !self.irreversible.contains(entry) {
-                self.irreversible.push(entry.clone());
+            let same_target = self.irreversible.iter().position(|known| {
+                entry.path.is_some() && known.reason == entry.reason && known.path == entry.path
+            });
+            match same_target {
+                Some(position) => {
+                    if let Some(known) = self.irreversible.get_mut(position) {
+                        *known = entry.clone();
+                    }
+                }
+                None if !self.irreversible.contains(entry) => self.irreversible.push(entry.clone()),
+                None => {}
             }
         }
     }
