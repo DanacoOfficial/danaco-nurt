@@ -586,7 +586,12 @@ impl Tx<'_> {
             .parent()
             .map_or_else(|| ctx.fs.volume(to), |parent| ctx.fs.volume(&parent))
             .ok();
-        let cross = dest_volume.as_ref().is_none_or(|v| v.id != volume.id);
+        // Two mount points of one file system (a bind mount) have the same
+        // volume identity, and the system still refuses a rename between them
+        // as a move across devices: the mount point decides as well.
+        let cross = dest_volume
+            .as_ref()
+            .is_none_or(|v| v.id != volume.id || v.mount != volume.mount);
         let part = self.part_for(volume, Some(from));
         let index = table_at(&self.targets, position)?.index();
         match part {

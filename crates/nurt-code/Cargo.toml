@@ -26,6 +26,7 @@ workspace = true
 
 [dependencies]
 nurt-contracts = { workspace = true }
+nurt-ps-syntax = { workspace = true }
 ast-grep-core = { workspace = true }
 globset = { workspace = true }
 ignore = { workspace = true }

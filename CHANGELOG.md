@@ -325,6 +325,31 @@ are released with the next version.
 
 ### Fixed
 
+- A change whose previous content the trash would not keep (larger than
+  `nurt-trash.max_op_size`, the size budget with `nurt-trash.oversize = skip`,
+  a stopped space service, a volume without a trash) stops again with
+  `E_APPROVAL_REQUIRED` before it changes anything, as designed; the rule of
+  approval had stopped asking when it was limited to the critical commands.
+  A preview names the approval as well.
+- The volume of the state directory holds the trash also when it lies in
+  memory (tmpfs): a change there is undone, and `verify` rolls it back, instead
+  of running without undo on hosts whose temporary directory is in memory.
+- `move` between two mount points of one file system (a bind mount) moves the
+  file by copy and removal instead of failing with `E_IO` (`cross_device`).
+- The check of PowerShell accepts a multiplier after an operator
+  (`3 + 2GB`); a write of such a script is no longer rolled back.
+- `nurt migrate` translates `-Path $d` of a variable as `@d.value`.
+- A mistyped command with the call parameter `base` gives `E_AMBIGUOUS` with
+  the corrected program instead of a search for the mistyped word.
+- `copy` with `on_conflict: overwrite` of identical content reports
+  `unchanged` and writes nothing.
+- The caption of a shortened output names the lines it shows: `first N`,
+  `first H and last T` or `last N`.
+- `undo` and `redo` report "restored N entries".
+- `doctor` reports the type and the features of the file system of the state
+  directory.
+- The time limit of `nurt test --timeout` bounds the cleanup after a test.
+- The release archive holds the images of `branding/` that `README.md` shows.
 - `status` of the service keeps the reason of the last failure of a module
   while the module starts again: the supervisor cleared it at every restart,
   so a module that failed again and again reported no reason exactly then.

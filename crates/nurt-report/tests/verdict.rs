@@ -615,7 +615,7 @@ fn the_error_of_a_run_of_an_unknown_tool_writes_the_last_five_lines() {
 }
 
 #[test]
-fn the_first_line_of_a_rolled_back_effect_says_how_many_files_were_restored() {
+fn the_first_line_of_a_rolled_back_effect_says_how_many_entries_were_restored() {
     let line = |restored: serde_json::Value| {
         let error = Error::new(
             ErrorCode::RolledBack,
@@ -632,11 +632,11 @@ fn the_first_line_of_a_rolled_back_effect_says_how_many_files_were_restored() {
     };
     let one = line(json!(["/work/a.txt"]));
     assert!(one.starts_with("ERROR write \u{b7} E_ROLLED_BACK"), "{one}");
-    assert!(one.contains("restored 1 file"), "{one}");
-    assert!(!one.contains("restored 1 files"), "{one}");
+    assert!(one.contains("restored 1 entry"), "{one}");
+    assert!(!one.contains("restored 1 entries"), "{one}");
     assert!(
-        line(json!(["/work/a.txt", "/work/b.txt"])).contains("restored 2 files"),
-        "two files"
+        line(json!(["/work/a.txt", "/work/dir"])).contains("restored 2 entries"),
+        "a file and a directory"
     );
     assert!(!line(json!([])).contains("restored"), "no files");
 }

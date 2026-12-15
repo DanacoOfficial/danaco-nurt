@@ -1642,7 +1642,7 @@
     {
       "id": "parity/safety/checks/overwrote-existing",
       "kind": "parity",
-      "summary": "Moving onto an existing file reports the overwrite.",
+      "summary": "Moving onto an existing file with on_conflict overwrite reports the overwrite.",
       "fs_before": {
         "entries": [
           {
@@ -1677,7 +1677,7 @@
           }
         ]
       },
-      "program": "move \"b.txt\" to: \"a.txt\"",
+      "program": "move \"b.txt\" to: \"a.txt\" on_conflict: overwrite",
       "expect": {
         "report": {
           "status": "ok",

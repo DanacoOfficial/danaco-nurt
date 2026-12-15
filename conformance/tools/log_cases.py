@@ -326,7 +326,7 @@ def core_rows(b: Coverage) -> None:
     b.reversible("copy", "Undo of a copied tree removes the copy.", dirs, 'copy "dir" to: "dir2"', "copy",
                  changed(DIRS, dir2__c_dot_txt="charlie\n", dir2__sub__d_dot_txt="delta\n"))
     b.reversible("copy-overwrite", "Undo of a copy onto an existing file restores the destination.", dirs,
-                 'copy "e.txt" to: "a.txt"', "copy", changed(DIRS, a_dot_txt="echo\n"))
+                 'copy "e.txt" to: "a.txt" on_conflict: overwrite', "copy", changed(DIRS, a_dot_txt="echo\n"))
     b.steps("copy-registry", "Undo of a copied registry value removes the copy.", tree({}), [
         call(f'write "{REGISTRY}/value" "data" value_type: string', report=ok("write")),
         call(f'copy "{REGISTRY}/value" to: "{REGISTRY}/copy"', report=ok("copy")),
@@ -336,7 +336,7 @@ def core_rows(b: Coverage) -> None:
         call(f'remove "{REGISTRY}"', setup_only=True),
     ], requires=windows)
     b.reversible("move-overwrite", "Undo of a move onto an existing file restores both files.", text,
-                 'move "b.txt" to: "a.txt"', "move", changed(TEXT, b_dot_txt=REMOVED, a_dot_txt="bravo\n"))
+                 'move "b.txt" to: "a.txt" on_conflict: overwrite', "move", changed(TEXT, b_dot_txt=REMOVED, a_dot_txt="bravo\n"))
     b.reversible("move", "Undo of a move to a new name restores the old name.", text,
                  'move "b.txt" to: "m.txt"', "move", changed(TEXT, b_dot_txt=REMOVED, m_dot_txt="bravo\n"))
     b.steps("move-registry", "Undo of a moved registry value restores it under its old name.", tree({}), [
@@ -876,6 +876,8 @@ IIS_CONFIG = (
 
 APPROVED = {"approve": True}
 """Request options of a call that needs the approval of the caller: an external effect or a job of the session."""
+NOT_KEPT = {"status": "planned", "error": {"code": "E_APPROVAL_REQUIRED"}}
+"""Report of a change whose previous content the trash would not keep, without an approval (spec/trash.md)."""
 SESSION = {"session": "nurt-conformance-session"}
 """Request options that give a call a session."""
 
@@ -1277,8 +1279,11 @@ def expiry_semantics(c: Collection) -> None:
           ])
     big = {"big.txt": BIG}
     c.add("volume-max-size-skip", "An operation larger than the size budget of the volume holding the work "
-          "directory is made without a copy.", tree(big), feature=LOG, config=VOLUME_MAX_SIZE, steps=[
-              call('remove "big.txt"', report=irreversible("remove", "too_large_for_trash"), after=tree({})),
+          "directory waits for an approval, and with it is made without a copy.", tree(big), feature=LOG,
+          config=VOLUME_MAX_SIZE, steps=[
+              call('remove "big.txt"', report=NOT_KEPT, after=UNCHANGED),
+              call('remove "big.txt"', report=irreversible("remove", "too_large_for_trash"), after=tree({}),
+                   options=APPROVED),
           ])
     c.add("volume-max-size-expiry", "The size budget of a volume expires the oldest entry of that volume.",
           tree(halves), feature=LOG, config=VOLUME_MAX_SIZE, steps=[
@@ -1287,13 +1292,18 @@ def expiry_semantics(c: Collection) -> None:
               call(f"undo {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
               undo(2, tree({"x.txt": "new\n", "y.txt": HALF_BUDGET})),
           ])
-    c.add("log-op-too-large", "An operation larger than the limit of one entry is made without a copy and "
-          "reported as too_large_for_trash.", tree(big), feature=LOG, config=OP_SIZE_LIMIT, steps=[
-              call('remove "big.txt"', report=irreversible("remove", "too_large_for_trash"), after=tree({})),
+    c.add("log-op-too-large", "An operation larger than the limit of one entry waits for an approval, and with "
+          "it is made without a copy and reported as too_large_for_trash.", tree(big), feature=LOG,
+          config=OP_SIZE_LIMIT, steps=[
+              call('remove "big.txt"', report=NOT_KEPT, after=UNCHANGED),
+              call('remove "big.txt"', report=irreversible("remove", "too_large_for_trash"), after=tree({}),
+                   options=APPROVED),
           ])
-    c.add("log-oversize-skip", "An operation larger than the size budget is made without a copy by default.",
-          tree(big), feature=LOG, config=SIZE_BUDGET, steps=[
-              call('remove "big.txt"', report=irreversible("remove", "too_large_for_trash"), after=tree({})),
+    c.add("log-oversize-skip", "An operation larger than the size budget waits for an approval by default, and "
+          "with it is made without a copy.", tree(big), feature=LOG, config=SIZE_BUDGET, steps=[
+              call('remove "big.txt"', report=NOT_KEPT, after=UNCHANGED),
+              call('remove "big.txt"', report=irreversible("remove", "too_large_for_trash"), after=tree({}),
+                   options=APPROVED),
           ])
     c.add("log-oversize-keep", "With oversize keep, an operation larger than the size budget is kept and can "
           "be undone.", tree(big), feature=LOG, config=SIZE_BUDGET_KEEP, steps=[

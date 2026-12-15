@@ -57,9 +57,13 @@ pub(crate) enum Understood {
 /// least two words, none of the marks of a program, an error that a sentence
 /// gives, and a first word that is not the name of a command of a group: a word
 /// of a sentence has no dot, so `git.commit "/repo"` without its message keeps
-/// its own error.
+/// its own error. An error that already offers programs to resend (a command
+/// name with a likely typing error, `remvoe "old.log"`) is the reading of a
+/// program: it keeps its candidates, and no rule of the sentences may run
+/// another program in their place.
 fn can_be_a_sentence(error: &Error, text: &str) -> bool {
     SENTENCE_ERRORS.contains(&error.code())
+        && error.candidates.is_empty()
         && text.split_whitespace().count() >= 2
         && !text.split_whitespace().next().is_some_and(is_group_command)
         && !text.contains("|>")

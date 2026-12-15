@@ -360,10 +360,9 @@ fn digest_shown(record: &Record) -> Option<&str> {
     verdict::digest_of(record).filter(|_| headline::succeeded(record) && output_cut(record))
 }
 
-/// Lines of a stream that the run left out of its record: what `shown` says
-/// about the stream, else the lines that the stream counts and the record does
-/// not hold.
-fn left_out(record: &Record, stream: &str) -> u64 {
+/// A count that the field `shown` of a run gives for a stream: `head`, `tail`
+/// or `omitted_lines`.
+fn shown_count(record: &Record, stream: &str, name: &str) -> Option<u64> {
     /// Returns the member of the map or record value by name.
     fn member<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
         match value {
@@ -372,13 +371,36 @@ fn left_out(record: &Record, stream: &str) -> u64 {
             _ => None,
         }
     }
-    let reported = record
+    record
         .get("shown")
         .and_then(|shown| member(shown, stream))
-        .and_then(|shown| member(shown, "omitted_lines"))
-        .and_then(Value::as_int);
-    if let Some(omitted) = reported {
-        return u64::try_from(omitted).unwrap_or(0);
+        .and_then(|shown| member(shown, name))
+        .and_then(Value::as_int)
+        .map(|count| u64::try_from(count).unwrap_or(0))
+}
+
+/// Which lines of a stream the text holds, for the caption of a shortened
+/// output: the first ones (`head:`), the last ones, or both ends.
+fn shown_lines(record: &Record, stream: &str, held: u64) -> String {
+    let head = shown_count(record, stream, "head").unwrap_or(0);
+    let tail = shown_count(record, stream, "tail").unwrap_or(0);
+    match (head, tail) {
+        (0, _) => format!("last {}", format_count(held)),
+        (_, 0) => format!("first {}", format_count(held)),
+        _ => format!(
+            "first {} and last {}",
+            format_count(head),
+            format_count(tail)
+        ),
+    }
+}
+
+/// Lines of a stream that the run left out of its record: what `shown` says
+/// about the stream, else the lines that the stream counts and the record does
+/// not hold.
+fn left_out(record: &Record, stream: &str) -> u64 {
+    if let Some(omitted) = shown_count(record, stream, "omitted_lines") {
+        return omitted;
     }
     let held = field_str(record, stream).map_or(0, |text| text.lines().count() as u64);
     field_u64(record, &format!("{stream}_lines"))
@@ -429,8 +451,8 @@ fn output_block(out: &mut Lines, exec: &Record, stream: &str, both: bool) {
         let mut caption = if cut {
             let total = field_u64(exec, &format!("{stream}_lines")).unwrap_or(0);
             format!(
-                "{stream} last {} of {total} lines",
-                format_count(shown.len() as u64)
+                "{stream} {} of {total} lines",
+                shown_lines(exec, stream, shown.len() as u64)
             )
         } else {
             stream.to_owned()

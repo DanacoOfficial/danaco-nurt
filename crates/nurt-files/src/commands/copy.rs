@@ -29,6 +29,7 @@ use nurt_contracts::stage::{
     StageImpl, StageInput,
 };
 use nurt_contracts::value::{RecordKind, Size};
+use nurt_text::hash::{HashAlgorithm, hash_reader};
 use serde_json::Value as Json;
 
 use super::conflict::{
@@ -213,6 +214,17 @@ fn plan_registry(
     Ok(plan)
 }
 
+/// Whether the two files hold the same bytes; a file that cannot be read is
+/// not the same as any other.
+fn same_content(fs: &dyn Fs, first: &AbsPath, second: &AbsPath) -> bool {
+    let digest = |path: &AbsPath| {
+        fs.open_read(path)
+            .ok()
+            .and_then(|handle| hash_reader(HashAlgorithm::Blake3, handle).ok())
+    };
+    matches!((digest(first), digest(second)), (Some(a), Some(b)) if a == b)
+}
+
 struct Planner<'a> {
     fs: &'a dyn Fs,
     ctx: &'a ExecCtx,
@@ -365,6 +377,12 @@ impl Planner<'_> {
             Occupant::Directory(_) => return Err(directory_exists_error(&target)),
             Occupant::Other(existing) => match self.settings.on_conflict {
                 OnConflict::Overwrite => {
+                    if self.already_copied(source, meta, &target, &existing) {
+                        // The destination already is this file: nothing is
+                        // written, so no change is reported.
+                        self.placer.note(Notable::Unchanged, &target, None);
+                        return Ok(());
+                    }
                     self.summary.overwritten += 1;
                     self.placer.note(
                         Notable::OverwroteExisting,
@@ -396,6 +414,26 @@ impl Planner<'_> {
         };
         self.steps.push(step.with_source(source));
         Ok(())
+    }
+
+    /// Whether the file at `target` already is the copy that the call would
+    /// make: a file of the same size and content and, when the copy keeps the
+    /// attributes, of the same mode and modification time. The content is
+    /// compared only when the sizes agree.
+    fn already_copied(
+        &self,
+        source: &AbsPath,
+        meta: &FileMeta,
+        target: &AbsPath,
+        existing: &FileMeta,
+    ) -> bool {
+        let same_attributes = !self.settings.preserve
+            || (existing.mode == meta.mode && existing.modified_ns == meta.modified_ns);
+        meta.kind == FileKind::File
+            && existing.kind == FileKind::File
+            && existing.size == meta.size
+            && same_attributes
+            && same_content(self.fs, source, target)
     }
 
     /// Whether copying the file writes its content anew. A block clone shares

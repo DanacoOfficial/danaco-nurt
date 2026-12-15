@@ -1547,6 +1547,18 @@ impl<'a> Session<'a> {
         let name = self
             .known_let(&var.name)
             .ok_or_else(|| self.unknown_variable(&var.name, *start, *end))?;
+        if self.let_record(&name) == Some(None) {
+            // The name holds a value, such as the text of a path, and not
+            // records: it is an argument of the command and not its input.
+            let rule = self.table.syntax.assignment;
+            self.record_correction(
+                rule,
+                (*start, *end),
+                format!("@{name}.value"),
+                CorrectionKind::Ref,
+            );
+            return Ok(false);
+        }
         if !chain.is_empty() {
             return Err(self.uncorrectable(
                 "two_inputs",

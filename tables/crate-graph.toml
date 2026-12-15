@@ -210,7 +210,7 @@ deps = ["nurt-contracts", "nurt-types", "jaq-json", "nurt-text"]
 layer = "library"
 area = "structured"
 summary = "Syntax analysis of source code: symbols, references, structural patterns."
-deps = ["nurt-contracts", "nurt-types"]
+deps = ["nurt-contracts", "nurt-ps-syntax", "nurt-types"]
 
 [crate.nurt-interp-host]
 layer = "base"
@@ -301,6 +301,7 @@ deps = ["nurt-interp-host", "nurt-js", "nurt-napi", "nurt-node-bindings", "nurt-
 [crate.nurt-ps-syntax]
 layer = "library"
 area = "process"
+shared = true
 summary = "Parser of the PowerShell language."
 deps = []
 

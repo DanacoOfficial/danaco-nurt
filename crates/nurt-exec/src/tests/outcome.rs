@@ -13,6 +13,28 @@ use nurt_contracts::value::RecordKind;
 
 use super::*;
 
+/// The entry of the applied effect replaces the entry of the plan for the same
+/// reason and path; an entry of another path or reason is added.
+#[test]
+fn the_applied_entry_replaces_the_planned_one_of_the_same_target() {
+    use nurt_contracts::report::{Irreversible, IrreversibleEntry};
+    let entry = |path: &str, detail: &str| {
+        let mut entry = IrreversibleEntry::new(Irreversible::TooLargeForTrash);
+        entry.path = Some(path.to_owned());
+        entry.detail = Some(detail.to_owned());
+        entry
+    };
+    let mut report = EffectReport::planned("remove", &EffectPlan::new());
+    report.add_irreversible(&[entry("/a", "would not be kept")]);
+    report.add_irreversible(&[entry("/a", "was not kept"), entry("/b", "was not kept")]);
+    assert_eq!(report.irreversible.len(), 2);
+    assert_eq!(
+        report.irreversible[0].detail.as_deref(),
+        Some("was not kept")
+    );
+    assert_eq!(report.irreversible[1].path.as_deref(), Some("/b"));
+}
+
 #[test]
 fn named_list_of_records_becomes_a_stream() {
     let record = Record::new(RecordKind::Entry).with("size", Value::Int(1));

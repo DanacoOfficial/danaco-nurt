@@ -11,6 +11,9 @@
 
 use super::*;
 
+/// Field of the record of `evaluate` that holds the value of a `let` name.
+const VALUE_FIELD: &str = "value";
+
 impl<'a> Session<'a> {
     /// Converts one bound parameter and places its values.
     #[expect(
@@ -55,7 +58,16 @@ impl<'a> Session<'a> {
             return Ok(());
         }
         match param.role {
-            Some(Role::Path) if item.value.as_ref().is_some_and(is_variable) => return Ok(()),
+            Some(Role::Path) if item.value.as_ref().is_some_and(is_variable) => {
+                if let Some(path) = self.value_let_path(item) {
+                    let stage = built
+                        .stages
+                        .first_mut()
+                        .ok_or_else(|| self.internal((item.start, item.end)))?;
+                    stage.positional.insert(0, positional(path));
+                }
+                return Ok(());
+            }
             Some(Role::Path) if place.wildcard => {
                 built.wildcard_head =
                     self.wildcard_path(item, variant, bound, &mut built.stages)?;
@@ -677,6 +689,32 @@ impl<'a> Session<'a> {
                 .filter(|int| *int >= 0)
                 .ok_or_else(invalid),
         }
+    }
+
+    /// The path that a `let` name holds as a value: `$d = "C:/logs"` names a
+    /// text and not records, so a path parameter that reads `$d` takes the
+    /// value of the name (`@d.value`) and the name is not the input of the
+    /// pipeline. `None` for `$_` and for a name whose records are known.
+    pub(in super::super) fn value_let_path(&self, item: &BoundParam<'_>) -> Option<Expr> {
+        let Some(Value {
+            kind: ValueKind::Variable(var),
+            start,
+            end,
+        }) = &item.value
+        else {
+            return None;
+        };
+        if var.is_pipeline_item() {
+            return None;
+        }
+        let name = self.known_let(&var.name)?;
+        (self.let_record(&name) == Some(None)).then(|| {
+            Expr::Ref(Ref {
+                name,
+                fields: vec![VALUE_FIELD.to_owned()],
+                span: Some(self.span(*start, *end)),
+            })
+        })
     }
 
     /// A path argument in Nurt notation; records the path correction.

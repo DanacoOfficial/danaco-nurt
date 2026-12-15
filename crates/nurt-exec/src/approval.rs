@@ -24,6 +24,10 @@
 //! `scope.approve_targets` targets or `scope.approve_bytes` bytes, the change
 //! is applied and the report gets the entry `target_count_high`.
 //!
+//! A change whose previous content the trash would not keep (the forecast of
+//! the trash, [`crate::forecast`]) is held back as well, so that the content
+//! is not lost without the consent of the caller.
+//!
 //! The approval is, in this order: the extension [`ApprovalPolicy`] of the
 //! execution context, the request option `approve`, the host variable
 //! [`APPROVAL_ENV`] set to a true value. The command `erase` is a critical
@@ -126,7 +130,7 @@ pub(crate) fn required(
         targets: u64::from(scope.approve_targets),
         bytes: scope.approve_bytes.bytes(),
     };
-    let verdict = zones::review(ctx, stage);
+    let verdict = zones::review_effect(ctx, stage, plan);
     if verdict.is_none() && limits.targets == 0 && limits.bytes == 0 {
         return None;
     }
@@ -230,10 +234,14 @@ fn refusal(command: &str, sizes: Sizes, limits: Limits, verdict: &Verdict) -> Er
 }
 
 /// The note of a preview whose change needs an approval that the call does not
-/// give: a critical command or a run with elevated rights. The call that
-/// applies it needs `approve: true`.
-pub(crate) fn needed_in_preview(ctx: &ExecCtx, stage: &PlannedStage) -> Option<NotableEntry> {
-    let verdict = zones::review(ctx, stage)?;
+/// give: a critical command, a run with elevated rights or content that the
+/// trash would not keep. The call that applies it needs `approve: true`.
+pub(crate) fn needed_in_preview(
+    ctx: &ExecCtx,
+    stage: &PlannedStage,
+    plan: &EffectPlan,
+) -> Option<NotableEntry> {
+    let verdict = zones::review_effect(ctx, stage, plan)?;
     if policy_of(ctx).is_granted() {
         return None;
     }
@@ -244,14 +252,14 @@ pub(crate) fn needed_in_preview(ctx: &ExecCtx, stage: &PlannedStage) -> Option<N
     })
 }
 
-/// Whether the verdict names a critical command, a change that `undo` does not
-/// restore; the other reasons concern where or with which rights a change
-/// runs.
+/// Whether the verdict names a change that `undo` does not restore: a critical
+/// command, or content that the trash would not keep; the other reasons
+/// concern with which rights a change runs.
 fn is_critical(verdict: &Verdict) -> bool {
     verdict
         .reasons
         .iter()
-        .any(|reason| matches!(reason, Reason::Critical(_)))
+        .any(|reason| matches!(reason, Reason::Critical(_) | Reason::NotKept(_)))
 }
 
 /// Names the irreversible effects of the plan in the refusal, so that the

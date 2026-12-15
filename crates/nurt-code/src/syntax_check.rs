@@ -4,7 +4,7 @@
 //
 // Module:           nurt-code::syntax_check
 // Responsibility:   Syntax errors of source code.
-// Dependencies:     nurt_contracts, tree_sitter
+// Dependencies:     nurt_contracts, nurt_ps_syntax, tree_sitter
 // Author:           Danaco Official
 // Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -66,7 +66,29 @@ pub fn check_syntax(
     language: &LanguageId,
 ) -> Result<Vec<SyntaxIssue>> {
     let parsed = registry.parse(language, source)?;
-    Ok(issues(&parsed))
+    let found = issues(&parsed);
+    if !found.is_empty() && accepted_by_the_parser_of_the_language(source, language) {
+        return Ok(Vec::new());
+    }
+    Ok(found)
+}
+
+/// Name of the language whose own parser decides when the grammar reports
+/// an error.
+const POWERSHELL: &str = "powershell";
+
+/// Whether the parser that Nurt runs the language with accepts the source.
+///
+/// The grammar of PowerShell used for the syntax tree rejects valid text,
+/// such as a number with a multiplier after an operator (`3 + 2GB`). The
+/// parser of the interpreter reads the language as PowerShell does, so an
+/// error of the grammar counts only when that parser reports one too.
+fn accepted_by_the_parser_of_the_language(source: &[u8], language: &LanguageId) -> bool {
+    if language.as_str() != POWERSHELL {
+        return false;
+    }
+    std::str::from_utf8(source)
+        .is_ok_and(|text| nurt_ps_syntax::parse_input(text).errors.is_empty())
 }
 
 /// Syntax errors of a parsed source in source order.

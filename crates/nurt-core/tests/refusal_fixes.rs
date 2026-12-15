@@ -76,6 +76,50 @@ fn real(dir: &Path) -> std::path::PathBuf {
     dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf())
 }
 
+/// A removal whose previous content exceeds `nurt-trash.max_op_size` stops
+/// before it changes anything with `E_APPROVAL_REQUIRED` that names the limit;
+/// the same program with the approval removes the file.
+#[test]
+fn a_change_that_the_trash_cannot_keep_needs_an_approval() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = real(temp.path()).join("large.bin");
+    std::fs::write(&file, vec![7_u8; 10 * 1024]).unwrap();
+    let engine = engine(temp.path(), "[nurt-trash]\nmax_op_size = \"1kib\"");
+    let program = format!("remove {}", quoted(&file));
+    let report = run(&engine, &program);
+    assert_eq!(report.status, ReportStatus::Planned, "{report:?}");
+    let error = report.error.unwrap();
+    assert_eq!(error.code, ErrorCode::ApprovalRequired, "{error:?}");
+    assert!(
+        error.message.contains("too_large_for_trash"),
+        "{}",
+        error.message
+    );
+    assert!(file.exists(), "the file was removed without the approval");
+    let approved = engine
+        .run(
+            &Request::program(program).with_options(nurt_contracts::envelope::RequestOptions {
+                approve: Some(true),
+                ..Default::default()
+            }),
+        )
+        .report;
+    assert_eq!(approved.status, ReportStatus::Ok, "{approved:?}");
+    assert!(!file.exists());
+}
+
+/// A removal that the trash keeps needs no approval.
+#[test]
+fn a_change_that_the_trash_keeps_needs_no_approval() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = real(temp.path()).join("small.bin");
+    std::fs::write(&file, b"small").unwrap();
+    let engine = engine(temp.path(), "[nurt-trash]\nmax_op_size = \"1kib\"");
+    let report = run(&engine, &format!("remove {}", quoted(&file)));
+    assert_eq!(report.status, ReportStatus::Ok, "{report:?}");
+    assert!(!file.exists());
+}
+
 #[test]
 fn an_existing_target_offers_overwrite_and_append() {
     let temp = tempfile::tempdir().unwrap();

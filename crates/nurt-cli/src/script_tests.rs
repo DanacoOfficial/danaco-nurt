@@ -251,8 +251,11 @@ fn run_case(
             None => "the program did not end".to_owned(),
         })
     };
+    // The time limit of the test bounds the cleanup as well: a session whose
+    // undo takes longer leaves its sandbox to the removal of the directory.
     let undo = Request::program("undo session: true").with_options(RequestOptions {
         session: Some(session),
+        timeout: options.timeout.clone(),
         ..RequestOptions::default()
     });
     _ = context.engine.run(&undo);

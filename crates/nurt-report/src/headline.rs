@@ -813,7 +813,9 @@ pub(crate) fn error_summary(error: &Error) -> (Vec<String>, Vec<&'static str>) {
         if restored > 0 {
             parts.push(format!(
                 "restored {}",
-                plural(restored as u64, "file", "files")
+                // The list names files and directories alike, so the count
+                // is of entries.
+                plural(restored as u64, "entry", "entries")
             ));
         }
     }
