@@ -36,6 +36,11 @@ fn command(home: &Path, args: &[&str]) -> Command {
         .env_clear()
         .env("HOME", home)
         .env("XDG_STATE_HOME", home.join("state"))
+        // The state directory is set explicitly: macOS takes it from the home
+        // directory (`Library/Application Support/Nurt`), and under the long
+        // temporary directory of macOS the control socket would exceed the
+        // limit of a socket path.
+        .env("NURT_STATE_DIR", home.join("state"))
         .env("XDG_CONFIG_HOME", home.join("config"))
         .env("XDG_RUNTIME_DIR", home.join("runtime"))
         .stdin(Stdio::null());
@@ -64,9 +69,10 @@ impl Drop for Service {
 /// Starts `nurt service run` and returns once `service status` reports it
 /// running.
 fn start_service(home: &Path) -> Service {
+    let errors = home.join("service.err");
     let child = command(home, &["service", "run"])
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(std::fs::File::create(&errors).unwrap())
         .spawn()
         .unwrap();
     let service = Service(child);
@@ -78,8 +84,9 @@ fn start_service(home: &Path) -> Service {
         }
         assert!(
             Instant::now() < deadline,
-            "the service did not start: {}",
-            String::from_utf8_lossy(&status.stdout)
+            "the service did not start: {} {}",
+            String::from_utf8_lossy(&status.stdout),
+            std::fs::read_to_string(&errors).unwrap_or_default()
         );
         std::thread::sleep(Duration::from_millis(100));
     }
