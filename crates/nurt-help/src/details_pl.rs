@@ -706,10 +706,15 @@ pub fn detail_pl(detail: &str) -> Option<String> {
 /// Deepest translation of the values inside a matched template.
 const MAX_DEPTH: usize = 2;
 
-/// The detail translated by one template that matches it whole. A value
-/// that holds `; ` would take several parts of a joined detail into one
-/// place, so such a match is left to [`by_parts`].
+/// The detail translated by one template that matches it whole; a template
+/// equal to the detail goes before the templates with places, which would
+/// otherwise keep a part of it in English. A value that holds `; ` would
+/// take several parts of a joined detail into one place, so such a match is
+/// left to [`by_parts`].
 fn whole(detail: &str, depth: usize) -> Option<String> {
+    if let Some((_, polish)) = DETAILS.iter().find(|(english, _)| *english == detail) {
+        return Some((*polish).to_owned());
+    }
     DETAILS.iter().find_map(|(english, polish)| {
         let values = matched(english, detail)?;
         if values.iter().any(|value| value.contains("; ")) {
@@ -924,6 +929,23 @@ mod tests {
             Some(
                 "poprzednia zawartość (5.0gib) przekracza nurt-trash.max_size (1.0gib); podnieś limit przez trash.limits albo zatwierdź zmianę, aby wykonać ją bez możliwości cofnięcia"
             )
+        );
+    }
+
+    #[test]
+    fn a_template_equal_to_a_part_goes_before_a_template_with_a_place() {
+        assert_eq!(
+            detail_pl(
+                "deprecated: shell; use: run [\"program\", \"argument\"] or a command of Nurt; see `help skill: \"bash-migration\"`"
+            )
+            .as_deref(),
+            Some(
+                "przestarzałe: powłoka; zamiast tego: run [\"program\", \"argument\"] albo polecenie Nurta; zobacz `help skill: \"bash-migration\"`"
+            )
+        );
+        assert_eq!(
+            detail_pl("use: find").as_deref(),
+            Some("zamiast tego: find")
         );
     }
 }
