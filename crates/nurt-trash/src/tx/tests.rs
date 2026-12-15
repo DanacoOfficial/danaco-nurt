@@ -6,7 +6,7 @@
 // Responsibility:   Tests of tx.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-10
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::collections::BTreeSet;
@@ -920,6 +920,36 @@ fn a_rollback_restores_an_external_write_that_kept_the_size_and_the_time() {
     let report = tx.rollback(RollbackReason::TargetFailed).unwrap();
     assert_eq!(report.restored.len(), 1);
     assert_eq!(env.read(&kept), b"same");
+}
+
+/// Covers the case: kept content that cannot be read does not let the size
+/// and the time decide; the target is restored or reported as not restored,
+/// never skipped as untouched.
+#[test]
+fn a_rollback_does_not_skip_an_external_write_whose_kept_content_is_unreadable() {
+    let env = Env::new();
+    let before = vec![b'a'; 256 * 1024];
+    let kept = env.file("vol-a/kept-unreadable", &before);
+    let modified = std::fs::metadata(kept.as_path())
+        .unwrap()
+        .modified()
+        .unwrap();
+    let mut tx = begin(&env.ctx, request("run"));
+    tx.preserve(&[spec(&kept, TargetAction::ExternalWrite)])
+        .unwrap();
+    let blob = env.blob(0, 1, 0, BlobRole::Previous);
+    if env.fixture.exists(&blob) {
+        std::fs::remove_file(blob.as_path()).unwrap();
+    }
+    env.fixture.write(&kept, &vec![b'b'; 256 * 1024]);
+    std::fs::File::options()
+        .write(true)
+        .open(kept.as_path())
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+    let report = tx.rollback(RollbackReason::TargetFailed).unwrap();
+    assert_eq!(report.restored.len() + report.failed.len(), 1);
 }
 
 /// Covers the case: an undeclared created entry is not irreversible.

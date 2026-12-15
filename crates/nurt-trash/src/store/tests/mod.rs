@@ -6,7 +6,7 @@
 // Responsibility:   Log store on the in-memory file system, driven through the log interface and the entry catalog.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-08
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log store on the in-memory file system, driven through the log
@@ -1792,6 +1792,31 @@ fn an_entry_undone_by_inverse_programs_is_undone_in_the_log() {
     // The log has nothing left to undo, instead of failing on the entry.
     let error = log.undo(&undo_last()).unwrap_err();
     assert_eq!(error.code, ErrorCode::LogNoop, "{error}");
+}
+
+/// Covers the case: an entry that changes state while an undo by inverse
+/// programs waits for its lock keeps the new state; the state read before
+/// the lock does not overwrite it.
+#[test]
+fn an_entry_changed_while_the_undo_waits_for_its_lock_keeps_its_state() {
+    let env = Env::new(&json!({}));
+    let log = env
+        .builder()
+        .lock_timeout(std::time::Duration::from_secs(10))
+        .build()
+        .unwrap();
+    let op = external_only(&log, "sysctl.set", false);
+    let lock = log.lock_entry(&env.home(), op).unwrap();
+    std::thread::scope(|scope| {
+        let waiting = scope.spawn(|| log.mark_undone(op));
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert!(!waiting.is_finished(), "the undo does not wait for the lock");
+        env.set_state(op.0, EntryState::Expiring);
+        drop(lock);
+        let error = waiting.join().unwrap().unwrap_err();
+        assert_eq!(error.code, ErrorCode::LogNoop, "{error}");
+    });
+    assert_eq!(env.state(op.0), EntryState::Expiring);
 }
 
 /// Covers the case: an entry with content that the log restores keeps the

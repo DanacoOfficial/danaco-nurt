@@ -6,7 +6,7 @@
 // Responsibility:   Restoration of the targets after a failure
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-10
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -172,7 +172,10 @@ impl Tx<'_> {
     /// a program can keep it (`cp -p`, `touch -r`, `rsync -t`) and a file
     /// system can record it coarsely, so the content is compared whenever its
     /// previous state is known. A file whose previous content was not kept has
-    /// nothing to restore, and the metadata decides.
+    /// nothing to restore, and the metadata decides. Kept content that cannot
+    /// be read does not let the metadata decide: the program may have written
+    /// the file and kept its size and time, so the target is restored (or
+    /// reported as not restored).
     ///
     /// Such a target counts as changed from its declaration, because the
     /// program may write it at any moment. A rollback that restored every one
@@ -205,33 +208,42 @@ impl Tx<'_> {
                         && Some(meta.modified_ns) == before.modified_ns
                 });
         same_metadata
-            && self
-                .kept_hash(position)
-                .is_none_or(|kept| self.ctx.fs.content_hash(path).is_ok_and(|now| now == kept))
+            && match self.kept_hash(position) {
+                KeptHash::Hash(kept) => self.ctx.fs.content_hash(path).is_ok_and(|now| now == kept),
+                KeptHash::NotKept => true,
+                KeptHash::Unreadable => false,
+            }
     }
 
     /// Hash of the content that the log kept of the target at the position:
     /// the recorded hash, the hash of the content kept in the manifest or the
-    /// hash of the kept block; `None` when no content was kept or it cannot be
-    /// read.
-    fn kept_hash(&self, position: usize) -> Option<ContentHash> {
-        let target = self.targets.get(position)?;
+    /// hash of the kept block.
+    fn kept_hash(&self, position: usize) -> KeptHash {
+        let Some(target) = self.targets.get(position) else {
+            return KeptHash::Unreadable;
+        };
         let before = &target.record.before;
         if let Some(hash) = before.hash {
-            return Some(hash);
+            return KeptHash::Hash(hash);
         }
         if let Some(bytes) = before.inline.as_deref() {
-            return Some(crate::manifest::hash_bytes(bytes));
+            return KeptHash::Hash(crate::manifest::hash_bytes(bytes));
         }
         if target.mode() == PreserveMode::None {
-            return None;
+            return KeptHash::NotKept;
         }
-        let part = self.parts.get(target.part?)?;
-        let blob = part
-            .entry
-            .blob(BlobId::new(target.index(), BlobRole::Previous))
-            .ok()?;
-        self.ctx.fs.content_hash(&blob).ok()
+        let Some(index) = target.part else {
+            return KeptHash::NotKept;
+        };
+        self.parts
+            .get(index)
+            .and_then(|part| {
+                part.entry
+                    .blob(BlobId::new(target.index(), BlobRole::Previous))
+                    .ok()
+            })
+            .and_then(|blob| self.ctx.fs.content_hash(&blob).ok())
+            .map_or(KeptHash::Unreadable, KeptHash::Hash)
     }
 
     /// Writes the terminal state of a part (when given), removes its marker
@@ -483,6 +495,16 @@ impl Tx<'_> {
         }
         Ok(())
     }
+}
+
+/// What the log knows of the previous content of a target.
+enum KeptHash {
+    /// The hash of the kept content.
+    Hash(ContentHash),
+    /// No content was kept: there is nothing to restore.
+    NotKept,
+    /// Content was kept but cannot be read.
+    Unreadable,
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
