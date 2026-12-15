@@ -899,6 +899,28 @@ mod jobs_table {
         assert_eq!(table.get("build").unwrap_err().candidates.len(), 3);
     }
 
+    /// Covers the case: the identifier of a call that continues in the
+    /// background is told apart from an unknown job and offers no other job.
+    #[test]
+    fn the_identifier_of_a_background_call_is_not_a_job() {
+        let dir = tempfile::tempdir().unwrap();
+        let table = JobTable::at(dir.path().join("jobs")).unwrap();
+        table
+            .write(&sample_file(dir.path(), "j1", JobState::Exited))
+            .unwrap();
+        let error = table.get("c2").unwrap_err();
+        assert_eq!(error.code, ErrorCode::UnknownJob);
+        assert!(error.message.contains("next answer"), "{}", error.message);
+        assert!(error.candidates.is_empty());
+        assert!(
+            !table
+                .get("cargo")
+                .unwrap_err()
+                .message
+                .contains("next answer")
+        );
+    }
+
     #[cfg(unix)]
     #[test]
     fn keeps_environment_readable_by_the_account_only() {

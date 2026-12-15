@@ -79,6 +79,21 @@ fn a_file_outside_the_watch_is_tracked_and_one_inside_is_not() {
     assert!(named.skipped.is_empty());
 }
 
+/// Covers the case: a device and a path of the kernel named by the command
+/// line are neither tracked nor reported as left out.
+#[cfg(unix)]
+#[test]
+fn a_device_and_a_kernel_path_are_not_part_of_the_scope() {
+    let tree = Tree::new("special");
+    let named = outside(
+        &command(&["curl", "-o", "/dev/null", "--trace", "/proc/self/fd/2"]),
+        &tree.work(),
+        &[tree.work()],
+    );
+    assert!(named.tracked.is_empty(), "{:?}", named.tracked);
+    assert!(named.skipped.is_empty(), "{:?}", named.skipped);
+}
+
 #[test]
 fn a_path_given_with_dots_is_resolved_against_the_working_directory() {
     let tree = Tree::new("dots");

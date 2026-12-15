@@ -867,6 +867,41 @@ mod paths {
     }
 }
 
+mod markers {
+    use super::super::{MARKER_DIR, make_marker, sweep_markers};
+
+    /// Covers the case: the marker of a live run is locked and removed at
+    /// its end, and a marker that a crashed run left is swept.
+    #[test]
+    fn a_live_marker_is_locked_and_a_stale_one_is_swept() {
+        let state = tempfile::tempdir().unwrap();
+        let dir = state.path().join(MARKER_DIR);
+        let marker = make_marker(&dir).unwrap();
+        let path = marker.path().to_path_buf();
+        let other = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .unwrap();
+        assert!(matches!(
+            other.try_lock(),
+            Err(std::fs::TryLockError::WouldBlock)
+        ));
+        drop(other);
+        // A marker that no process locks, and one still being made.
+        let stale = dir.join("1-0.run");
+        let fresh = dir.join("1-1.new");
+        std::fs::write(&stale, b"").unwrap();
+        std::fs::write(&fresh, b"").unwrap();
+        sweep_markers(&dir);
+        assert!(!stale.exists());
+        assert!(fresh.exists());
+        assert!(path.exists(), "the marker of the live run stays");
+        drop(marker);
+        assert!(!path.exists());
+    }
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

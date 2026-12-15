@@ -678,6 +678,13 @@ pub(crate) struct TrackOutcome {
 
 /// State captured before a run.
 pub(crate) trait PreparedScan: Send {
+    /// The watched directories whose changes the run records with their
+    /// previous content, passed to the program in `NURT_RUN_WATCH`; empty by
+    /// default.
+    fn kept_watch(&self) -> Vec<PathBuf> {
+        Vec::new()
+    }
+
     /// Compares with the state after the run and records the changes in the
     /// transaction.
     fn finish(self: Box<Self>, ctx: &ExecCtx, tx: &mut dyn MutationTx) -> Result<TrackOutcome>;

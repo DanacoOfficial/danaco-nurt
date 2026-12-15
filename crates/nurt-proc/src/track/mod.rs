@@ -190,6 +190,7 @@ mod too_large {
     /// The limit of entries that was exceeded and when, by watched directories.
     type Found = HashMap<Vec<PathBuf>, (usize, Instant)>;
 
+    /// The trees found too large, shared by the runs of the process.
     fn found() -> &'static Mutex<Found> {
         static FOUND: OnceLock<Mutex<Found>> = OnceLock::new();
         FOUND.get_or_init(|| Mutex::new(HashMap::new()))

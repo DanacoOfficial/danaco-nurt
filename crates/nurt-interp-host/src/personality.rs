@@ -16,6 +16,20 @@ use std::ffi::OsStr;
 /// Name of the environment variable that overrides the selection by program name.
 pub const PERSONALITY_VARIABLE: &str = "NURT_PERSONALITY";
 
+/// Name of the environment variable in which `run` passes the directories
+/// whose changes it records, joined as `PATH` is. An interpreter of Nurt
+/// started under such a run does not record its changes in a log entry of its
+/// own when they lie in one of the directories, so that each change is
+/// recorded once, in the entry of the run.
+pub const WATCH_VARIABLE: &str = "NURT_RUN_WATCH";
+
+/// Name of the environment variable in which `run` passes, with
+/// [`WATCH_VARIABLE`], the path of a marker file that exists while the run
+/// tracks the changes. A process that outlives the run, and inherited the
+/// variables, finds the file gone: its interpreter of Nurt then records its
+/// changes in an entry of its own.
+pub const MARKER_VARIABLE: &str = "NURT_RUN_MARKER";
+
 /// Interpreter selected for one start of the Nurt executable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Personality {

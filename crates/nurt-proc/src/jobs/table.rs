@@ -252,8 +252,19 @@ impl JobTable {
         Err(self.unknown(id))
     }
 
-    /// Builds the error for the unknown job identifier.
+    /// Builds the error for the unknown job identifier. The identifier of a
+    /// call that a host let continue in the background (`c2`) is told apart:
+    /// such a call is no job, and its result comes with the next answer.
     fn unknown(&self, id: &str) -> Error {
+        if is_call_id(id) {
+            return Error::new(
+                ErrorCode::UnknownJob,
+                format!(
+                    "`{id}` is a call that continues in the background, not a job: its result comes with the next answer of the session; `jobs` reads the programs started by `run`"
+                ),
+            )
+            .with_found(id);
+        }
         let mut error = Error::new(
             ErrorCode::UnknownJob,
             format!("no job `{id}`; list the jobs with `jobs`"),
@@ -394,6 +405,14 @@ impl JobTable {
     fn lock_path(&self, id: &str) -> PathBuf {
         self.dir.join(format!("{id}.lock"))
     }
+}
+
+/// Whether `id` has the form of the identifier of a call that continues in
+/// the background: `c` and a number, as `c2`.
+fn is_call_id(id: &str) -> bool {
+    id.strip_prefix('c').is_some_and(|digits| {
+        !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+    })
 }
 
 /// Number of a job identifier `j<number>`.

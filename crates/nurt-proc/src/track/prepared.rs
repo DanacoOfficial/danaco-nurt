@@ -309,6 +309,24 @@ fn stop_reason(stop: Stop) -> &'static str {
 }
 
 impl PreparedScan for Prepared {
+    /// The watched directories, when the changes in them are detected, the
+    /// automatic detection was not skipped and the previous content of every
+    /// watched file was kept: no shortfall of the budget, the number of entries
+    /// or the bytes. Otherwise none, so that a program the run starts records
+    /// its own changes.
+    fn kept_watch(&self) -> Vec<PathBuf> {
+        let state = &self.state;
+        let complete = state.detection != Detection::None
+            && state.skipped.is_none()
+            && state.preimage_enabled
+            && state.preimage.shortfall.is_none();
+        if complete {
+            state.watch.clone()
+        } else {
+            Vec::new()
+        }
+    }
+
     /// Finishes the tracking of a run: finds the changes the program made, either from the events of the watcher or by scanning, leaves out the changes covered by other sessions, records the rest in the transaction `tx` and returns the outcome with its notes.
     ///
     /// # Errors
