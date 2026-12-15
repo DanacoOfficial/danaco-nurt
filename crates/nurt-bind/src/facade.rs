@@ -326,7 +326,12 @@ pub fn offer_candidates<C: Clock>(mut error: Error, store: &mut Store<C>) -> Err
 /// parameter that takes no text) reads as a regular expression. The text
 /// would fail with `E_TYPE` in that place, so no other reading exists and the
 /// correction is not left to the caller, whatever the kind of the program.
+/// The same holds for a path without quotes that the lexer read as an
+/// expression (`/tmp/.cache/a.txt`) in a place that takes a path.
 fn is_sole_reading(applied: &Applied) -> bool {
+    if applied.sole {
+        return true;
+    }
     applied.correction.rule == Rule::L24.rule_id()
         && applied.alternatives.is_empty()
         && matches!(&applied.edit.change, Change::Expr(Expr::Regex { .. }))

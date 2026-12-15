@@ -325,6 +325,13 @@ are released with the next version.
 
 ### Fixed
 
+- An unquoted path with a dot followed by lower-case letters in a segment
+  (`mv /tmp/.cache/a.txt /tmp/.cache/old`) is read as the path; the lexer read
+  it as a regular expression with fields and divisions and the place answered
+  `E_TYPE`. A run of the conformance suite failed now and then on it, because
+  its temporary directory `.tmpXXXXXX` is sometimes all lower case.
+- A failed conformance case names the error of the report even when the case
+  does not expect an error.
 - A change whose previous content the trash would not keep (larger than
   `nurt-trash.max_op_size`, the size budget with `nurt-trash.oversize = skip`,
   a stopped space service, a volume without a trash) stops again with
