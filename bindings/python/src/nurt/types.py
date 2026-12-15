@@ -783,6 +783,30 @@ class Part(_PartRequired, _PartOptional):
     """Object ``/$defs/part`` of ``nurt-report/1``."""
 
 
+_BackgroundResultRequired = TypedDict(
+    "_BackgroundResultRequired",
+    {
+        "id": str,
+        "program": str,
+        "kind": str,
+        "status": ReportStatus,
+        "elapsed_ms": int,
+        "text": str,
+    },
+)
+_BackgroundResultOptional = TypedDict(
+    "_BackgroundResultOptional",
+    {
+        "op": int,
+    },
+    total=False,
+)
+
+
+class BackgroundResult(_BackgroundResultRequired, _BackgroundResultOptional):
+    """Object ``/$defs/background_result`` of ``nurt-report/1``."""
+
+
 _ReportRequired = TypedDict(
     "_ReportRequired",
     {
@@ -826,6 +850,7 @@ _ReportOptional = TypedDict(
         "parts_total": int,
         "exit": int,
         "trace": List[str],
+        "background": List[BackgroundResult],
     },
     total=False,
 )
