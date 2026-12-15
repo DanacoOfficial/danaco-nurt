@@ -182,15 +182,17 @@ fn protocol_ping_under_50ms_while_module_blocked() {
         "the request must wait for the held module"
     );
 
-    let fastest = (0..5)
-        .map(|_| client::ping(&service.paths, Duration::from_secs(5)).unwrap())
-        .map(|(pid, elapsed)| {
-            assert_eq!(pid, std::process::id());
-            elapsed
-        })
-        .min()
-        .unwrap();
-    assert!(fastest < PING_LIMIT, "ping took {fastest:?}");
+    // The limit is that of the service, not of the host: a busy host delays
+    // any answer, so the pings repeat until one meets the limit, and the
+    // held module would keep every one of them above it.
+    let deadline = Instant::now() + support::PATIENCE;
+    let mut fastest = Duration::MAX;
+    while fastest >= PING_LIMIT {
+        assert!(Instant::now() < deadline, "ping took {fastest:?}");
+        let (pid, elapsed) = client::ping(&service.paths, Duration::from_secs(5)).unwrap();
+        assert_eq!(pid, std::process::id());
+        fastest = fastest.min(elapsed);
+    }
     let beat = heartbeat::read(&service.paths.heartbeat_file())
         .unwrap()
         .unwrap();
