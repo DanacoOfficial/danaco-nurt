@@ -24,15 +24,17 @@ fn the_note_unchanged_of_a_changed_path_is_left_out() {
         )],
         None,
     );
+    let file = nurt_testkit::paths::abs("/srv/f.txt");
+    let other = nurt_testkit::paths::abs("/srv/other.txt");
     let at = |code: Notable, path: &str| NotableEntry {
         path: Some(path.to_owned()),
         ..NotableEntry::new(code)
     };
     let kept = without_unchanged_of_changed(
         vec![
-            at(Notable::Unchanged, "/srv/f.txt"),
-            at(Notable::Unchanged, "/srv/other.txt"),
-            at(Notable::NothingMatched, "/srv/f.txt"),
+            at(Notable::Unchanged, &file),
+            at(Notable::Unchanged, &other),
+            at(Notable::NothingMatched, &file),
             NotableEntry::new(Notable::Unchanged),
         ],
         &changes,
@@ -44,8 +46,8 @@ fn the_note_unchanged_of_a_changed_path_is_left_out() {
     assert_eq!(
         shown,
         [
-            ("unchanged", Some("/srv/other.txt")),
-            ("nothing_matched", Some("/srv/f.txt")),
+            ("unchanged", Some(other.as_str())),
+            ("nothing_matched", Some(file.as_str())),
             ("unchanged", None),
         ]
     );
