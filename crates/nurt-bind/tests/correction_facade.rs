@@ -641,6 +641,17 @@ fn reads_a_long_flag_with_a_value_as_a_named_argument() {
 }
 
 #[test]
+fn a_synonym_with_arguments_adds_them_unless_the_stage_gives_them() {
+    let outcome = corrected("ls \"/srv/app\"").unwrap();
+    assert_eq!(outcome.canonical, "list \"/srv/app\" hidden: false");
+    assert_eq!(outcome.corrections[0].to, "list \"/srv/app\" hidden: false");
+    let given = corrected("ls \"/srv/app\" hidden: true").unwrap();
+    assert_eq!(given.canonical, "list \"/srv/app\" hidden: true");
+    let plain = corrected("list \"/srv/app\"").unwrap();
+    assert!(plain.corrections.is_empty());
+}
+
+#[test]
 fn drops_a_short_flag_without_a_parameter_in_the_fix() {
     let error = corrected("remove \"/srv/build\" -rf").unwrap_err();
     assert_eq!(error.code(), ErrorCode::Uncorrectable);

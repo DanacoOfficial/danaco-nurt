@@ -24,7 +24,7 @@ use nurt_contracts::bound::{
     BoundArg, BoundExpr, BoundMapEntry, BoundStage, Phase, STAGE_CALL_PARAMETERS,
 };
 use nurt_contracts::envelope::{OutputFormat, Privilege};
-use nurt_contracts::error::ErrorCode;
+use nurt_contracts::error::{CALL_OPTION_DETAIL, ErrorCode};
 use nurt_contracts::kinds::{Category, EffectKind, Reversibility};
 use nurt_contracts::spec::{FormSpec, IoSpec, Os, ParamSpec, ParamType, ScalarType, StageSpec};
 use nurt_correct::distance::{EXPECTED_LIMIT, NameEntry, NameIndex, NameKind, expected};
@@ -212,6 +212,14 @@ impl<'a> Binder<'a> {
     /// Binds the arguments of a command.
     fn bind_command(&mut self, stage: &Stage, flow: &Flow) -> Result<Vec<Bound>, BindError> {
         let spec = self.spec(stage)?;
+        // A synonym such as `ls` adds its arguments (`hidden: false`).
+        let extra = self.synonym_extra(stage, spec);
+        let widened = (!extra.is_empty()).then(|| {
+            let mut widened = stage.clone();
+            widened.args.extend(extra);
+            widened
+        });
+        let stage = widened.as_ref().unwrap_or(stage);
         let elevated = self.elevated_run(stage);
         let stage = elevated.as_ref().unwrap_or(stage);
         let (stripped, call) = call_parameters(stage, spec)?;
@@ -779,7 +787,7 @@ impl<'a> Binder<'a> {
         if name == CALL_LIMIT {
             // The message and the program of `limit` come from
             // `with_call_option_fix`; the name of the option is added here.
-            return error.detail("call_option", serde_json::Value::from(name));
+            return error.detail(CALL_OPTION_DETAIL, serde_json::Value::from(name));
         }
         let message = if name == CALL_APPROVE {
             format!(
@@ -796,7 +804,7 @@ impl<'a> Binder<'a> {
             .at(arg.span)
             .found(name.to_owned())
             .expected(&expected_names(&error))
-            .detail("call_option", serde_json::Value::from(name))
+            .detail(CALL_OPTION_DETAIL, serde_json::Value::from(name))
             .help(spec.name.clone());
         // A program without `approve` would only be refused again for the
         // missing approval, so the approval gets no corrected program.

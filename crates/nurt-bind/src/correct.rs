@@ -38,7 +38,7 @@ use nurt_correct::lexical::Rule;
 use nurt_correct::lexical::paths::{EscapePlace, LiteralFix, normalize_path, read_escapes_at_on};
 use nurt_correct::policy::{Class, MODE_PARAMS, is_effecting};
 use nurt_correct::record::{Correction, CorrectionKind, RuleFamily, RuleId};
-use nurt_correct::tables::Tables;
+use nurt_correct::tables::{SynonymArg, Tables};
 use nurt_correct::types::{self, Outcome, TypeTarget, Written};
 use nurt_correct::values::{self, FUNCTIONS, Match};
 use nurt_syntax::print::print_expr;
@@ -184,6 +184,14 @@ pub(crate) enum Change {
     },
     /// The name of the stage with the span.
     Command(String),
+    /// The name of the stage with the span, and the arguments that the
+    /// synonym written as its name adds (`ls` gives `list hidden: false`).
+    Synonym {
+        /// Canonical name of the command.
+        name: String,
+        /// Arguments appended to the stage.
+        extra: Vec<Arg>,
+    },
     /// The name of the named argument with the span.
     Param(String),
     /// The expression with the span is replaced.
@@ -273,6 +281,20 @@ pub(crate) fn quoted(text: &str) -> String {
         },
         SyntaxVariant::A,
     )
+}
+
+/// The named arguments `args` as the program writes them, `hidden: false`.
+fn shown_args(args: &[Arg]) -> String {
+    args.iter()
+        .map(|arg| {
+            format!(
+                "{}: {}",
+                arg.name.as_deref().unwrap_or_default(),
+                print_expr(&arg.value, SyntaxVariant::A)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Text of a text literal, or `None` for any other expression.
@@ -550,6 +572,50 @@ impl<'a> Binder<'a> {
         Some(changed)
     }
 
+    /// The arguments that the synonym written as the name of `stage` adds
+    /// for the command `spec` (`with` of the table of synonyms), without
+    /// those that the stage gives and those that the command does not take.
+    pub(crate) fn synonym_extra(&self, stage: &Stage, spec: &StageSpec) -> Vec<Arg> {
+        let Some(corrector) = self.active() else {
+            return Vec::new();
+        };
+        if self.catalog.command(&stage.name).is_some() {
+            return Vec::new();
+        }
+        let Some(synonym) = corrector
+            .tables
+            .synonym_entry(NameKind::Command, &stage.name)
+            .filter(|synonym| synonym.to == spec.name)
+        else {
+            return Vec::new();
+        };
+        synonym
+            .with
+            .iter()
+            .filter(|(name, _)| {
+                spec.param(name).is_some()
+                    && !stage
+                        .args
+                        .iter()
+                        .any(|arg| arg.name.as_deref() == Some(name.as_str()))
+            })
+            .map(|(name, value)| Arg {
+                name: Some(name.clone()),
+                value: match value {
+                    SynonymArg::Bool(flag) => Expr::Bool {
+                        v: *flag,
+                        span: None,
+                    },
+                    SynonymArg::Text(text) => Expr::Text {
+                        v: text.clone(),
+                        span: None,
+                    },
+                },
+                span: None,
+            })
+            .collect()
+    }
+
     /// Looks up the command of a stage, correcting its name.
     pub(crate) fn spec(&mut self, stage: &Stage) -> Result<&'a StageSpec, BindError> {
         if let Some(spec) = self.catalog.command(&stage.name) {
@@ -567,12 +633,19 @@ impl<'a> Binder<'a> {
             ) {
                 Match::Corrected(found) => {
                     if let Some(spec) = self.catalog.command(&found.to) {
-                        let mut applied = Applied::new(
-                            found.correction(&stage.name),
-                            stage.span,
-                            Change::Command(found.to.clone()),
-                        )
-                        .named(&stage.name);
+                        let extra = self.synonym_extra(stage, spec);
+                        let mut correction = found.correction(&stage.name);
+                        let change = if extra.is_empty() {
+                            Change::Command(found.to.clone())
+                        } else {
+                            correction.to = format!("{} {}", found.to, shown_args(&extra));
+                            Change::Synonym {
+                                name: found.to.clone(),
+                                extra,
+                            }
+                        };
+                        let mut applied =
+                            Applied::new(correction, stage.span, change).named(&stage.name);
                         applied.effecting = found.effecting;
                         self.record(applied);
                         return Ok(spec);

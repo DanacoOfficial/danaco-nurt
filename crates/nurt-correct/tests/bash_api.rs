@@ -74,6 +74,28 @@ fn live_translation_ignores_nurt_programs_and_hides_errors() {
 }
 
 #[test]
+fn the_correction_of_a_pipe_shows_its_sign_and_not_the_command_again() {
+    let translation = translate_with("cat \"/srv/a.txt\" | wc -l", &TranslateContext::default())
+        .expect("a bash habit")
+        .expect("a translation");
+    let shown: Vec<(String, &str, &str)> = translation
+        .rules
+        .iter()
+        .map(|rule| (rule.rule.to_string(), rule.from.as_str(), rule.to.as_str()))
+        .collect();
+    // The command after the sign is the correction of its own rule; the rule
+    // of the pipe names the sign, in the order of the commands.
+    assert_eq!(
+        shown.iter().map(|rule| rule.0.as_str()).collect::<Vec<_>>(),
+        ["B10", "B12", "B24"]
+    );
+    assert_eq!((shown[1].1, shown[1].2), ("wc -l", "count"));
+    assert_eq!((shown[2].1, shown[2].2), ("|", "|>"));
+    let pipe = translation.rules[2].at.as_ref().expect("a position");
+    assert_eq!((pipe.line, pipe.column, pipe.length), (1, 18, Some(1)));
+}
+
+#[test]
 fn script_mode_translates_every_statement_and_names_the_stop_rule() {
     let input = "mkdir -p /srv/out\ncp -a /srv/in/a.csv /srv/out/";
     let translation = translate_with(input, &SCRIPT)

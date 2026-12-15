@@ -117,6 +117,27 @@ impl Binder<'_> {
         }
     }
 
+    /// The field that a subtraction written with no space around its hyphen
+    /// names, read as a field list reads it: `headers.content-type` is the key
+    /// `content-type` of `headers`, and `content-type` is the field of that
+    /// name when the input records have it. `None` keeps the subtraction:
+    /// `end - start`, `end-start` of records without the field `end-start`,
+    /// and a subtraction of other values.
+    fn key_with_hyphen(&self, expr: &Expr) -> Option<Expr> {
+        match hyphenated_field(expr)? {
+            key @ Expr::Field { of: Some(_), .. } => Some(key),
+            Expr::Ident { v, span }
+                if self
+                    .fields
+                    .as_ref()
+                    .is_some_and(|fields| fields.contains(&v.as_str())) =>
+            {
+                Some(Expr::Ident { v, span })
+            }
+            _ => None,
+        }
+    }
+
     /// The refusal of a flag of another shell written for a place that takes
     /// no number: `-flag` after a value, read as a subtraction, or alone, as
     /// in `remove "/a" -rf`, read as a negated word; `None` for another value.
@@ -324,7 +345,7 @@ impl Binder<'_> {
         match scalar {
             ScalarType::Any => Ok(self.literal(expr)?),
             ScalarType::Expression => Ok(self.expression(expr)?),
-            ScalarType::Pipeline => self.pipeline_value(expr),
+            ScalarType::Pipeline => self.pipeline_value(expr, place),
             ScalarType::Field => self.field(expr, place),
             ScalarType::NamedExpression => self.named_expression(expr),
             ScalarType::Path => self.path(expr, place),
@@ -539,10 +560,18 @@ impl Binder<'_> {
     /// Casts the expression to the value of a pipeline. A command of the
     /// catalog named without arguments, `session.changes` in
     /// `join (session.changes)`, is the pipeline of that command alone, also
-    /// when the parser read its dotted name as a field.
-    fn pipeline_value(&mut self, expr: &Expr) -> CastResult {
+    /// when the parser read its dotted name as a field. A pipeline written for
+    /// a parameter whose catalog entry names the kind of its input record
+    /// (`input`, as `handler` of `http.serve`) has the fields it reads checked
+    /// against that kind.
+    fn pipeline_value(&mut self, expr: &Expr, place: Place<'_>) -> CastResult {
+        let input = self
+            .catalog
+            .command(place.command)
+            .and_then(|spec| spec.param(place.param))
+            .and_then(|param| param.input.clone());
         let pipeline = match expr {
-            Expr::Sub { p, .. } => self.sub_pipeline(p)?,
+            Expr::Sub { p, .. } => self.sub_pipeline_of(p, input.as_deref())?,
             _ => {
                 let Some((name, span)) =
                     dotted_name(expr).filter(|(name, _)| self.catalog.command(name).is_some())
@@ -745,6 +774,9 @@ impl Binder<'_> {
                 x: Box::new(self.expression(x)?),
             }),
             Expr::Bin { op, l, r, span } => {
+                if let Some(key) = self.key_with_hyphen(expr) {
+                    return self.expression(&key);
+                }
                 let bound_l = self.expression(l)?;
                 let bound_r = match self.measure_literal(*op, &bound_l, r) {
                     Some(corrected) => corrected?,
