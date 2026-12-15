@@ -26,6 +26,7 @@ import packaging_support as support
 
 SCRIPT = support.PACKAGING.parent / "tools" / "release" / "release.sh"
 RUNS = support.PACKAGING.parent / "tools" / "release" / "github-runs.sh"
+AFTER = support.PACKAGING.parent / "tools" / "release" / "after-publish.sh"
 
 # Stand-in for the GitHub CLI: the run list holds only the run of an earlier attempt until the
 # second poll after `workflow run`, then the new run 101 for the given commit. `run view` reports
@@ -117,11 +118,21 @@ class ReleaseArgumentsTest(unittest.TestCase):
 
     def test_the_command_builds_and_tests_nothing_on_the_machine_that_runs_it(self):
         text = SCRIPT.read_text(encoding="utf-8")
-        for local in ("cargo ", "build-release.sh", "full-check.sh", "--detach-sign", "--codesign", "osslsigncode"):
+        for local in ("cargo ", "build-release.sh", "full-check.sh", "--detach-sign", "--codesign", "osslsigncode sign"):
             with self.subTest(local=local):
                 self.assertNotIn(local, text)
         for workflow in ("release-prepare.yml", "release.yml"):
             self.assertIn(f"github_dispatch {workflow}", text)
+
+    def test_the_steps_after_the_publication_verify_the_signatures_and_sign_nothing(self):
+        # The preflight of the release names osslsigncode as a program of the steps after
+        # the publication; those steps only verify the Authenticode signatures.
+        self.assertIn("osslsigncode", SCRIPT.read_text(encoding="utf-8"))
+        text = AFTER.read_text(encoding="utf-8")
+        self.assertIn("osslsigncode verify", text)
+        for local in ("cargo ", "build-release.sh", "full-check.sh", "--detach-sign", "--codesign", "osslsigncode sign"):
+            with self.subTest(local=local):
+                self.assertNotIn(local, text)
 
 
 @unittest.skipIf(shutil.which("bash") is None or shutil.which("jq") is None, "bash or jq is not installed")
