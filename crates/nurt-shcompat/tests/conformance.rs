@@ -374,11 +374,20 @@ fn profile_variables_are_removed_from_listings() {
     let names = "LINENO\nLLVM_PROFILE_FILE\nMACHTYPE\n__LLVM_PROFILE_RT_INIT_ONCE\n";
     assert_eq!(without_profile_variables(names), "LINENO\nMACHTYPE\n");
     let spaced = "SHLVL TERM _ __LLVM_PROFILE_RT_INIT_ONCE declare -- BASH;";
-    assert_eq!(without_profile_variables(spaced), "SHLVL TERM _ declare -- BASH;");
+    assert_eq!(
+        without_profile_variables(spaced),
+        "SHLVL TERM _ declare -- BASH;"
+    );
     let declared = "declare -- _;declare -x __LLVM_PROFILE_RT_INIT_ONCE;declare -x OLDPWD";
-    assert_eq!(without_profile_variables(declared), "declare -- _;declare -x OLDPWD");
+    assert_eq!(
+        without_profile_variables(declared),
+        "declare -- _;declare -x OLDPWD"
+    );
     let exported = "declare -x LLVM_PROFILE_FILE=\"/p\"\ndeclare -x SHLVL=\"1\"\n";
-    assert_eq!(without_profile_variables(exported), "declare -x SHLVL=\"1\"\n");
+    assert_eq!(
+        without_profile_variables(exported),
+        "declare -x SHLVL=\"1\"\n"
+    );
 }
 
 /// Every directory of the corpus must be run by a test of this file.
