@@ -324,11 +324,31 @@ fn session_entries(
     let mut ids = ctx.entry_ids()?;
     ids.sort_unstable();
     ids.dedup();
+    // The account index records the session of every entry, so an entry that
+    // the index gives to another session is not read: loading one reads its
+    // whole manifest, and a log of thousands of entries would be read for the
+    // few of the session. An entry without a row, or an index that cannot be
+    // read, still takes the full check below.
+    let others: BTreeSet<OpId> = ctx
+        .state
+        .index()
+        .ok()
+        .and_then(|path| manifest::read_index(ctx.fs.as_ref(), &path).ok())
+        .map(|rows| {
+            rows.into_iter()
+                .filter(|row| row.session.as_ref() != Some(session))
+                .map(|row| row.op)
+                .collect()
+        })
+        .unwrap_or_default();
     let mut entries = Vec::new();
     let mut expired = Vec::new();
     for op in ids.into_iter().rev() {
         if after.is_some_and(|after| op <= after) {
             break;
+        }
+        if others.contains(&op) {
+            continue;
         }
         let Some(entry) = ctx.load(op)? else {
             continue;
