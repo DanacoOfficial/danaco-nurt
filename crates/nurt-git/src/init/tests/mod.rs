@@ -63,8 +63,8 @@ fn new_directory_becomes_a_repository_with_a_working_tree() {
     let outcome = run(&request).expect("initialization succeeds");
     assert_eq!(outcome.git_dir, request.path.join(".git"));
     assert_eq!(outcome.created, request.path);
-    assert_eq!(outcome.branch, "master");
-    assert_eq!(read(&outcome.git_dir, "HEAD"), "ref: refs/heads/master\n");
+    assert_eq!(outcome.branch, "main");
+    assert_eq!(read(&outcome.git_dir, "HEAD"), "ref: refs/heads/main\n");
     let config = read(&outcome.git_dir, "config");
     assert!(config.contains("bare = false"), "{config}");
     let repo = open_isolated(&request.path).expect("the repository opens");
@@ -173,7 +173,7 @@ fn existing_directory_keeps_its_files_and_gets_a_repository() {
     assert_eq!(outcome.git_dir, request.path.join(".git"));
     assert_eq!(outcome.created, request.path.join(".git"));
     assert_eq!(read(&request.path, "notes.txt"), "keep\n");
-    assert_eq!(read(&outcome.git_dir, "HEAD"), "ref: refs/heads/master\n");
+    assert_eq!(read(&outcome.git_dir, "HEAD"), "ref: refs/heads/main\n");
     let config = read(&outcome.git_dir, "config");
     assert!(config.contains("bare = false"), "{config}");
     assert!(config.contains("logallrefupdates = true"), "{config}");

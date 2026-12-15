@@ -38,8 +38,7 @@ wymaga ścieżki, która nie istnieje, bo jego pliki trafiają bezpośrednio do
 katalogu.
 
 Bez `initial_branch` gałęzią jest `init.defaultBranch` z konfiguracji
-systemowej i użytkownika Git, a gdy ustawienia brak — `master`, tak jak nazywa
-ją `git init`. Nazwa musi być poprawną nazwą gałęzi; `HEAD` i nazwa zaczynająca
+systemowej i użytkownika Git, a gdy ustawienia brak — `main`. Nazwa musi być poprawną nazwą gałęzi; `HEAD` i nazwa zaczynająca
 się od `-` są odrzucane.
 
 W odróżnieniu od `git init` polecenie nie inicjuje ponownie: katalog, który
@@ -54,7 +53,7 @@ istniejącego katalogu.
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
 | `path` | `path` | wymagany | Katalog repozytorium; repozytorium bare wymaga ścieżki, która nie istnieje. |
-| `initial_branch` | `text` | brak | Nazwa gałęzi, na którą wskazuje HEAD; gdy nie podano, init.defaultBranch z konfiguracji użytkownika, w przeciwnym razie master. |
+| `initial_branch` | `text` | brak | Nazwa gałęzi, na którą wskazuje HEAD; gdy nie podano, init.defaultBranch z konfiguracji użytkownika, w przeciwnym razie main. |
 | `bare` | `bool` | `false` | Tworzy repozytorium bez drzewa roboczego. |
 
 ## Wejście i wyjście {#input-and-output}
