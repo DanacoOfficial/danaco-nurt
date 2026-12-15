@@ -22,16 +22,18 @@
 //! | System | Lock |
 //! |---|---|
 //! | Linux, macOS | the file `nurt-firewall.lock` in the first of `/run`, `/var/run` that is a directory |
-//! | Windows | the mutex `Global\NurtFirewallChanges` |
+//! | Windows | the mutex `NurtFirewall\Changes` in a private namespace of the administrators |
 //!
 //! Only the administrator may write to `/run` and `/var/run`, so another
 //! account can neither make the lock file nor replace it by a link. On
-//! Windows any account may write to `%ProgramData%`, so the lock is a named
-//! mutex of the global namespace instead of a file: only the administrator
-//! and services may make an object there, and the mutex lets only `SYSTEM`
-//! and the administrators open it, so an account without rights cannot hold
-//! the lock. The system releases the mutex of a process that ended without
-//! releasing it, as it releases the lock of a file.
+//! Windows any account may write to `%ProgramData%` and may make a mutex in
+//! the namespace `Global\`, so neither a file nor a global name is safe from
+//! an account without rights. The lock is a mutex in a private namespace
+//! whose boundary carries the SID of the administrators: only a process
+//! whose token holds that SID enabled makes or opens the namespace, and the
+//! mutex lets only `SYSTEM` and the administrators open it. The system
+//! releases the mutex of a process that ended without releasing it, as it
+//! releases the lock of a file.
 //!
 //! An account that may not make the lock, and a system without any of the
 //! directories, runs without the lock; the report then carries the note
@@ -52,8 +54,11 @@ use nurt_contracts::stage::ExecCtx;
 const LOCK_FILE: &str = "nurt-firewall.lock";
 /// Directories of the lock file on Unix, in order of preference.
 const UNIX_DIRS: [&str; 2] = ["/run", "/var/run"];
-/// Name of the mutex of the host on Windows, in the global namespace.
-const WINDOWS_MUTEX: &str = r"Global\NurtFirewallChanges";
+/// Name of the mutex of the host on Windows in its private namespace.
+#[cfg(windows)]
+const WINDOWS_MUTEX: &str = "Changes";
+/// The mutex of the host on Windows as the messages and the notes name it.
+const WINDOWS_PLACE: &str = r"NurtFirewall\Changes";
 /// Pause between two attempts to take a held lock.
 const LOCK_RETRY: Duration = Duration::from_millis(50);
 /// Longest wait for a held lock.
@@ -127,7 +132,7 @@ fn directory(ctx: &ExecCtx) -> Place {
         return Place::Mutex;
         #[cfg(not(windows))]
         return Place::Unavailable(format!(
-            "the mutex {WINDOWS_MUTEX} exists only on a host of Windows"
+            "the mutex {WINDOWS_PLACE} exists only on a host of Windows"
         ));
     }
     UNIX_DIRS
@@ -229,29 +234,42 @@ pub(crate) fn take(ctx: &ExecCtx) -> Result<HostLock> {
             Some(Err(TryLockError::WouldBlock)) => false,
             Some(Err(TryLockError::Error(error))) => return Err(error),
         };
-        Ok(if locked { file.take().map(Held::File) } else { None })
+        Ok(if locked {
+            file.take().map(Held::File)
+        } else {
+            None
+        })
     })
 }
 
-/// Takes the mutex [`WINDOWS_MUTEX`] as [`take`] takes the lock file; an
-/// account that may not make or open the mutex runs without the lock.
+/// Takes the mutex [`WINDOWS_MUTEX`] as [`take`] takes the lock file. An
+/// account that is not an administrator cannot enter the namespace of the
+/// mutex and runs without the lock; it cannot change the firewall either,
+/// and no such account can make the namespace to keep the administrators
+/// out.
 #[cfg(windows)]
 fn take_mutex(ctx: &ExecCtx) -> Result<HostLock> {
-    let mutex = match named::open(WINDOWS_MUTEX, named::DESCRIPTOR) {
+    let mutex = match named::open(named::ADMINISTRATORS, WINDOWS_MUTEX) {
         Ok(mutex) => mutex,
         Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
-            return Ok(skipped(ctx, Some(WINDOWS_MUTEX.to_owned()), error.to_string()));
+            return Ok(skipped(
+                ctx,
+                Some(WINDOWS_PLACE.to_owned()),
+                error.to_string(),
+            ));
         }
-        Err(error) => return Err(lock_error(ErrorCode::Io, WINDOWS_MUTEX, "open", &error)),
+        Err(error) => return Err(lock_error(ErrorCode::Io, WINDOWS_PLACE, "open", &error)),
     };
     let mut mutex = Some(mutex);
-    wait_for(ctx, WINDOWS_MUTEX, || {
+    wait_for(ctx, WINDOWS_PLACE, || {
         let owned = match mutex.as_ref() {
             None => return Ok(None),
             Some(open) => open.try_own()?,
         };
         Ok(if owned {
-            mutex.take().map(|open| Held::Mutex(named::OwnedMutex(open)))
+            mutex
+                .take()
+                .map(|open| Held::Mutex(named::OwnedMutex(open)))
         } else {
             None
         })
@@ -260,111 +278,7 @@ fn take_mutex(ctx: &ExecCtx) -> Result<HostLock> {
 
 /// The named mutex of Windows that holds the lock of the host.
 #[cfg(windows)]
-mod named {
-    use std::io;
-    use std::ptr;
-
-    use windows_sys::Win32::Foundation::{
-        CloseHandle, HANDLE, LocalFree, WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT,
-    };
-    use windows_sys::Win32::Security::Authorization::{
-        ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
-    };
-    use windows_sys::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
-    use windows_sys::Win32::System::Threading::{CreateMutexW, ReleaseMutex, WaitForSingleObject};
-
-    /// Access to the mutex: `SYSTEM` and the administrators only, with no
-    /// entry inherited.
-    pub(super) const DESCRIPTOR: &str = "D:P(A;;GA;;;SY)(A;;GA;;;BA)";
-
-    /// An open handle of the mutex.
-    #[derive(Debug)]
-    pub(super) struct Mutex(HANDLE);
-
-    impl Drop for Mutex {
-        /// Closes the handle.
-        fn drop(&mut self) {
-            // SAFETY: the handle came from a successful `CreateMutexW` and is
-            // closed exactly once.
-            unsafe { CloseHandle(self.0) };
-        }
-    }
-
-    /// The mutex owned by the thread that took it.
-    #[derive(Debug)]
-    pub(super) struct OwnedMutex(pub(super) Mutex);
-
-    impl Drop for OwnedMutex {
-        /// Releases the mutex before its handle closes.
-        fn drop(&mut self) {
-            // SAFETY: the handle is open; the mutex is owned by this thread,
-            // since a `HostLock` is not sent to another thread.
-            unsafe { ReleaseMutex(self.0.0) };
-        }
-    }
-
-    impl Mutex {
-        /// Takes the mutex without waiting: `true` when the thread owns it
-        /// now, also when the process that held it ended without releasing
-        /// it, `false` while another change holds it.
-        pub(super) fn try_own(&self) -> io::Result<bool> {
-            // SAFETY: the handle is open for the life of `self`.
-            match unsafe { WaitForSingleObject(self.0, 0) } {
-                WAIT_OBJECT_0 | WAIT_ABANDONED => Ok(true),
-                WAIT_TIMEOUT => Ok(false),
-                _ => Err(io::Error::last_os_error()),
-            }
-        }
-    }
-
-    /// Text with a closing zero, as Windows reads it.
-    fn wide(text: &str) -> Vec<u16> {
-        text.encode_utf16().chain(std::iter::once(0)).collect()
-    }
-
-    /// Makes or opens the mutex `name` with the access `access`, a security
-    /// descriptor in the text form of Windows ([`DESCRIPTOR`] for the lock).
-    ///
-    /// # Errors
-    ///
-    /// The error of Windows; an account without the right to make an object
-    /// of the global namespace or to open the mutex gets `PermissionDenied`.
-    pub(super) fn open(name: &str, access: &str) -> io::Result<Mutex> {
-        let descriptor_text = wide(access);
-        let name = wide(name);
-        let mut descriptor: PSECURITY_DESCRIPTOR = ptr::null_mut();
-        // SAFETY: the text ends with a zero; `descriptor` receives a buffer
-        // that is freed below.
-        let converted = unsafe {
-            ConvertStringSecurityDescriptorToSecurityDescriptorW(
-                descriptor_text.as_ptr(),
-                SDDL_REVISION_1,
-                &raw mut descriptor,
-                ptr::null_mut(),
-            )
-        };
-        if converted == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let attributes = SECURITY_ATTRIBUTES {
-            nLength: u32::try_from(std::mem::size_of::<SECURITY_ATTRIBUTES>()).unwrap_or(0),
-            lpSecurityDescriptor: descriptor,
-            bInheritHandle: 0,
-        };
-        // SAFETY: the name ends with a zero and the attributes, with the
-        // descriptor they point to, outlive the call.
-        let handle = unsafe { CreateMutexW(&raw const attributes, 0, name.as_ptr()) };
-        let error = io::Error::last_os_error();
-        // SAFETY: the descriptor came from
-        // `ConvertStringSecurityDescriptorToSecurityDescriptorW` and is freed
-        // once.
-        unsafe { LocalFree(descriptor) };
-        if handle.is_null() {
-            return Err(error);
-        }
-        Ok(Mutex(handle))
-    }
-}
+mod named;
 
 #[cfg(test)]
 mod tests {
@@ -375,6 +289,7 @@ mod tests {
         reason = "tests report failures by panicking"
     )]
 
+    #[cfg(unix)]
     use std::fs;
 
     use super::*;
@@ -424,21 +339,49 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn the_mutex_of_windows_excludes_a_second_holder() {
-        // A mutex of the session that the account of the test may open.
-        const OPEN: &str = "D:P(A;;GA;;;WD)";
-        let name = format!(r"Local\NurtFirewallTest{}", std::process::id());
-        let first = named::open(&name, OPEN).unwrap();
+        // A namespace that the account of the test may make and open.
+        const OPEN: named::Namespace = named::Namespace {
+            name: "NurtFirewallTest",
+            members: windows_sys::Win32::Security::WinWorldSid,
+            access: "D:P(A;;GA;;;WD)",
+        };
+        let name = format!("Changes{}", std::process::id());
+        let first = named::open(OPEN, &name).unwrap();
         assert!(first.try_own().unwrap());
         let owned = named::OwnedMutex(first);
         let other = std::thread::spawn({
             let name = name.clone();
-            move || named::open(&name, OPEN).unwrap().try_own().unwrap()
+            move || named::open(OPEN, &name).unwrap().try_own().unwrap()
         });
         assert!(!other.join().unwrap());
         drop(owned);
         let again =
-            std::thread::spawn(move || named::open(&name, OPEN).unwrap().try_own().unwrap());
+            std::thread::spawn(move || named::open(OPEN, &name).unwrap().try_own().unwrap());
         assert!(again.join().unwrap());
+    }
+
+    /// Covers the case: the namespace of the lock admits an account of the
+    /// administrators and refuses any other account, which then cannot hold
+    /// the lock against a change.
+    #[cfg(windows)]
+    #[test]
+    #[allow(
+        clippy::print_stdout,
+        reason = "the test says which of the two cases the account of the run gave"
+    )]
+    fn the_namespace_of_the_lock_admits_the_administrators_alone() {
+        let name = format!("Probe{}", std::process::id());
+        match named::open(named::ADMINISTRATORS, &name) {
+            Ok(mutex) => {
+                println!("the account entered the namespace of the administrators");
+                assert!(mutex.try_own().unwrap());
+                drop(named::OwnedMutex(mutex));
+            }
+            Err(error) => {
+                println!("the account was refused: {error}");
+                assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+            }
+        }
     }
 
     /// Covers the case: a directory where the account may not create the

@@ -3067,7 +3067,7 @@
           "const": "approval_needed"
         },
         {
-          "description": "A lock that excludes concurrent changes of the host was not taken, as\nthe account may not create its file; `path` names the file and\n`detail` the reason.",
+          "description": "A lock that excludes concurrent changes of the host was not taken, as\nthe account may not create its file (on Windows its mutex); `path`\nnames the file or the mutex and `detail` the reason.",
           "type": "string",
           "const": "lock_skipped"
         },
