@@ -318,14 +318,14 @@ impl Backend for Nftables {
 
     /// Removes the rule from the backend. A table that the removal leaves
     /// with no rule and with nothing but accepting filter chains, as
-    /// [`Nftables::ensure`] creates them, filters nothing: it is deleted, so
+    /// `Nftables::ensure` creates them, filters nothing: it is deleted, so
     /// that the removal of the last rule (and the `undo` of the first `add`)
     /// leaves the ruleset as it was without the table. The ruleset is listed
     /// again after the rules are deleted, and the table is deleted only when
     /// that listing shows it still empty and still holding nothing but
     /// accepting chains, so a rule or an object that another process added
     /// between the two listings keeps the table. The caller holds the lock of
-    /// the host (see [`super::lock`]), so no other change of Nurt runs between
+    /// the host (module `lock` of the firewall), so no other change of Nurt runs between
     /// that listing and the deletion of the table.
     fn remove(&self, tool: &Tool<'_>, rule: &Rule) -> Result<()> {
         let chain = Self::chain_of(rule.direction);

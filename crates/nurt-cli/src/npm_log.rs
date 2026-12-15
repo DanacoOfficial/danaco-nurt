@@ -148,7 +148,7 @@ pub enum NpmRun {
 }
 
 impl NpmRun {
-    /// Ends the direct run of npm: writes [`RUN_ENDED_WARNING`] on the
+    /// Ends the direct run of npm: writes the warning `RUN_ENDED_WARNING` on the
     /// standard error when the run that recorded the changes ended meanwhile,
     /// then leaves the users of the marker.
     pub fn finish(self) {

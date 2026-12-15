@@ -22,7 +22,7 @@
 //! The effect of `allow`, `deny` and `remove` is a change of the target
 //! `firewall:<rule>` from `absent` to `present` or back. `undo` runs the
 //! opposite command (see [`crate::admin::undo`]). A change, and so its undo,
-//! runs under the lock of the host (see [`lock`]), so two sessions never
+//! runs under the lock of the host (module `lock`), so two sessions never
 //! change the rules at the same time.
 
 mod backend;
