@@ -199,6 +199,19 @@ pub(crate) fn remove_entry(fs: &dyn FsWrite, scope: &TxScope, path: &AbsPath) ->
 /// a pipe or a socket, which cannot be copied. The check runs before anything
 /// is written, so a refused tree leaves no partial copy behind.
 fn refuse_special_entries(fs: &dyn FsWrite, source: &AbsPath) -> FsResult<()> {
+    match first_special_entry(fs, source)? {
+        Some(path) => Err(FsError::new(
+            FsErrorKind::Unsupported,
+            "copy",
+            Some(path.as_path()),
+        )),
+        None => Ok(()),
+    }
+}
+
+/// The first device, pipe or socket in `source` or below it, or none. Such an
+/// entry cannot be copied, so a tree that holds one is moved as a whole.
+pub(crate) fn first_special_entry(fs: &dyn FsWrite, source: &AbsPath) -> FsResult<Option<AbsPath>> {
     let mut pending = vec![source.clone()];
     while let Some(path) = pending.pop() {
         match fs.extended_metadata(&path, Follow::NoFollow)?.basic.kind {
@@ -211,17 +224,11 @@ fn refuse_special_entries(fs: &dyn FsWrite, source: &AbsPath) -> FsResult<()> {
                     pending.push(path.join_name(name)?);
                 }
             }
-            FileKind::Special => {
-                return Err(FsError::new(
-                    FsErrorKind::Unsupported,
-                    "copy",
-                    Some(path.as_path()),
-                ));
-            }
+            FileKind::Special => return Ok(Some(path)),
             _ => {}
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 /// Copies an entry of any kind to the new path `dest`: files by

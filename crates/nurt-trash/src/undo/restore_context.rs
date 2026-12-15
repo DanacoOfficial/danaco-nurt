@@ -642,8 +642,17 @@ pub(super) fn preserved_content_step(
     }
     let data = preserved_path(entry, record, op)?;
     // A pipe, a socket or a device node cannot be copied; the node
-    // that was moved into the trash is moved back.
-    let node = target.mode == PreserveMode::Moved && record.before.kind == Some(FileKind::Special);
+    // that was moved into the trash is moved back, and so is a directory that
+    // holds one, because the copy of its tree would refuse the node.
+    let node = target.mode == PreserveMode::Moved
+        && match record.before.kind {
+            Some(FileKind::Special) => true,
+            Some(FileKind::Directory) => blob::first_special_entry(ctx.fs.as_ref(), &data)
+                .ok()
+                .flatten()
+                .is_some(),
+            _ => false,
+        };
     if let (true, Expect::Absent, TargetPath::Fs(path)) =
         (shared || node, &item.expect, &target.path)
     {
