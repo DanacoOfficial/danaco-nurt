@@ -238,12 +238,17 @@ are released with the next version.
   table is deleted only when that listing still shows it empty.
 - `firewall.allow`, `firewall.deny`, `firewall.remove` and their undo hold one
   exclusive lock of the host while they change the rules (the file
-  `nurt-firewall.lock` in `/run` or `/var/run`, on Windows in
-  `%ProgramData%\Nurt`), so the changes of two sessions do not interleave. A
-  change waits up to 60 seconds for the lock and then ends with `E_IN_USE`. An
-  account that may not create the lock file, and a system without those
-  directories, run the change without the lock, and the report carries the
-  new note `lock_skipped` (warning) with the path and the reason.
+  `nurt-firewall.lock` in `/run` or `/var/run`, where only the administrator
+  writes; on Windows the mutex `Global\NurtFirewallChanges`, which only the
+  administrator and services can make and only `SYSTEM` and the
+  administrators can open, since any account may write to `%ProgramData%`
+  and could hold a lock file there for ever), so the changes of two sessions
+  do not interleave. A change waits up to 60 seconds for a lock that another
+  change holds and then ends with `E_IN_USE`; a lock that cannot be opened
+  (a missing directory) ends with `E_IO`. An account that may not make the
+  lock, and a system without those directories, run the change without the
+  lock, and the report carries the new note `lock_skipped` (warning) with the
+  place of the lock and the reason.
 - An `undo` by inverse programs that cannot mark its entry `undone` in the
   log, and an entry with nothing to restore that cannot be expired as
   irreversible, give the new note `log_state_not_recorded` (warning) with the
@@ -265,10 +270,19 @@ are released with the next version.
   the lock makes no entry of its own and leaves the changes to the entry of
   the run; npm started later by a process that outlived the run, or after a
   crash of the run, finds the marker gone or unlocked and makes its own entry.
-  A marker that no run holds is removed by npm and by the next run. npm that
-  started while the run recorded and ended after it writes a warning on the
-  standard error, as its changes after the last scan of the run are in no
-  entry.
+  A marker that no run holds is removed by npm and by the next run. Only a
+  value of the shape that `run` gives (an absolute path
+  `…/run-markers/<pid>-<n>.run` naming a regular file, not a link) is taken
+  for a marker, so a variable `NURT_RUN_MARKER` set to another file neither
+  locks nor removes it. npm that leaves its changes to the run holds a shared
+  lock on the file of the users beside the marker (`<pid>-<n>.users`) while
+  it works; before its last scan the run takes the exclusive lock of that
+  file and so waits for such npm, also npm that the program left running in
+  the background, up to 10 minutes. npm that starts while the run is taking
+  its last scan finds the lock taken and makes its own entry. Only when the
+  run stopped waiting does it give the note `detection_scope`, and npm writes
+  a warning on the standard error, as its changes after the last scan of the
+  run are in no entry.
 - `run` with change detection marks its entry irreversible once per
   `node_modules` directory in which the program deleted or changed paths: the
   previous content of `node_modules` is not kept (`run.preimage_exclude`), so
@@ -288,6 +302,20 @@ are released with the next version.
 
 ### Fixed
 
+- The time zone of the host takes the variable `TZ` only when it names a zone
+  of the time zone database: `Europe/Warsaw`, `:Europe/Warsaw`, or the path
+  of a zone file such as `:/etc/localtime` or
+  `/usr/share/zoneinfo/Europe/Warsaw` (read as the zone it points to). A rule
+  of POSIX (`CET-1CEST,M3.5.0,M10.5.0/3`) or an unknown name is passed over,
+  and the zone of the system is read: the link `/etc/localtime` (also when
+  `TZ` holds a rule), then `/etc/timezone`. Before, any value was taken, and
+  `TZ=:/etc/localtime`, a common setting, made `git`, the schedule and the
+  clock count time in UTC instead of the zone of the host.
+- A rollback of a `run` no longer skips a file that the program was allowed
+  to write when the content that the log kept of it cannot be read: before,
+  the size and the modification time alone decided then, and a file
+  rewritten with the same size and time stayed as the program left it. Such
+  a file is now restored, or reported as not restored.
 - A hyphen joined to the words around it after a path is part of the key in
   an expression, as in a field list: `filter headers.content-type == "x"`
   reads the header `content-type`; before, it subtracted the field `type`, and

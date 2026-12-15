@@ -108,8 +108,14 @@ npm as described above. With the watched directories `run` passes
 `NURT_RUN_MARKER`, the path of a marker file that the run holds locked until
 it ends; npm leaves its changes to the run only while the run holds that
 lock, so npm started later by a process that outlived the run, or after a
-crash of the run, records its own entry. npm that ended after the run writes
-a warning on the standard error: its changes after the last scan of the run
+crash of the run, records its own entry. Only a path of the shape that `run`
+gives (`…/run-markers/<pid>-<n>.run`, a regular file) is a marker; another
+value is neither locked nor removed. While npm works it holds a shared lock
+on the file of the users beside the marker, and the run waits for that lock
+before its last scan, up to 10 minutes, also for npm that the program left
+running; npm that starts during the last scan records its own entry. Only
+when the run stopped waiting (the note `detection_scope`) does npm write a
+warning on the standard error: its changes after the last scan of the run
 are in no entry.
 
 The previous content of `node_modules` is not kept. A `run` that deleted or
