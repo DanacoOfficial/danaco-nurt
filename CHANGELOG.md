@@ -20,7 +20,7 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
-## [0.1.11] - 2026-12-14
+## [0.1.11] - 2026-12-15
 
 The version 0.1.10 was merged into `main` without a release; its changes below
 are released with the next version.
@@ -332,6 +332,20 @@ are released with the next version.
   its temporary directory `.tmpXXXXXX` is sometimes all lower case.
 - A failed conformance case names the error of the report even when the case
   does not expect an error.
+- A change that keeps nothing and is irreversible (the stop of a job, a run of a
+  program, `restart`) expires its entry by reading that entry alone; before, it
+  read every entry of the trash of the volume, which all the accounts and
+  processes on the volume share. With tens of thousands of entries such a call
+  took seconds, and `nurt serve` and `nurt mcp` answered it with `running`.
+- The release check runs the conformance suite (`conformance/`) against
+  `nurt serve --stdio`, and `tests/run-all.sh` has the step `conformance`; no
+  check ran the suite before.
+- The workflows install the toolchain with `tools/ci/install-toolchain.sh`,
+  which repeats the download after a network failure of the runner.
+- `tools/release/bump_version.py` raises a file header that names any release
+  older than the new one, and `--check` reports it; before, only the header of
+  the previous release was raised, and 462 files kept older versions.
+- The comparison links of 0.1.8 and 0.1.9 in this changelog.
 - A change whose previous content the trash would not keep (larger than
   `nurt-trash.max_op_size`, the size budget with `nurt-trash.oversize = skip`,
   a stopped space service, a volume without a trash) stops again with
@@ -5054,7 +5068,8 @@ First release.
 
 [Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.11...HEAD
 [0.1.11]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.9...v0.1.11
-[0.1.9]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.7...v0.1.9
+[0.1.9]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.8...v0.1.9
+[0.1.8]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.3...v0.1.5

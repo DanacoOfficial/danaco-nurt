@@ -71,6 +71,7 @@ The steps run in this order and all of them run even when one fails, so that one
 | `test` | `cargo nextest run --workspace --locked --no-fail-fast` (the same scope rule; the runner starts every test, also every case of one test binary, in its own process and runs them in parallel, and stops a test after ten minutes, `.config/nextest.toml`); `NURT_REQUIRE_C_TOOLCHAIN=1` and `NURT_REQUIRE_MANDOC=1` are set when `clang` and `mandoc` are installed. |
 | `doctest` | `cargo test --workspace --doc --locked` (for the scope `changed`, the touched crates with a library) |
 | `differential` | The differential tests of `nurt-files` (Linux). |
+| `conformance` | The mandatory cases of the conformance suite (`conformance/`) against `nurt serve --stdio` of the tree; the report is `conformance.json` in the output directory. |
 | `doc` | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` (the same scope rule) |
 | `docgen-repository` | `cargo test -p nurt-docgen --test repository` |
 | `deny`, `advisories` | `cargo deny check bans licenses sources` and `cargo deny check advisories` |

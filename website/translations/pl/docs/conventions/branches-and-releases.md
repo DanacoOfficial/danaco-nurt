@@ -142,7 +142,7 @@ tools/release/full-check.sh
 
 Skrypt `tests/run-all.sh` wykonuje kroki `head`, `fmt`, `patterns` (odświeżenie wzorców kontraktów,
 golden, korpusu, skrótów i definicji narzędzi, które nie może niczego zmienić),
-`clippy`, `build`, `test`, `doctest`, `differential`, `doc`,
+`clippy`, `build`, `test`, `doctest`, `differential`, `conformance`, `doc`,
 `docgen-repository`, `deny`, `advisories`, `hygiene-content`, `hygiene-style`,
 `hygiene-headers`, `shell-scripts`,
 `actionlint`, `release-tests`, następnie kontrole, które workflow powiązań

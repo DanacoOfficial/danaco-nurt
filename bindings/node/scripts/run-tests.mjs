@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/node/scripts/run-tests.mjs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Runs test/*.test.mjs with the test runner of Node.js. The files are listed

@@ -37,7 +37,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Install toolchain
-        run: rustup toolchain install && rustup show active-toolchain
+        shell: bash
+        run: tools/ci/install-toolchain.sh
       - name: Build the command-line program
         run: cargo build --release -p nurt-cli --locked
       - name: Hard links, metadata, special files, sparse files and trees with links
@@ -61,7 +62,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Install toolchain
-        run: rustup toolchain install && rustup show active-toolchain
+        shell: bash
+        run: tools/ci/install-toolchain.sh
         shell: bash
       - name: Build the command-line program
         run: cargo build --release -p nurt-cli --locked
