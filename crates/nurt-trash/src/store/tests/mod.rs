@@ -1810,7 +1810,10 @@ fn an_entry_changed_while_the_undo_waits_for_its_lock_keeps_its_state() {
     std::thread::scope(|scope| {
         let waiting = scope.spawn(|| log.mark_undone(op));
         std::thread::sleep(std::time::Duration::from_millis(200));
-        assert!(!waiting.is_finished(), "the undo does not wait for the lock");
+        assert!(
+            !waiting.is_finished(),
+            "the undo does not wait for the lock"
+        );
         env.set_state(op.0, EntryState::Expiring);
         drop(lock);
         let error = waiting.join().unwrap().unwrap_err();

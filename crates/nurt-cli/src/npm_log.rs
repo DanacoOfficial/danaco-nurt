@@ -343,10 +343,16 @@ mod tests {
         ];
         for file in &unlocked {
             std::fs::write(file, b"kept").unwrap();
-            assert!(!run_still_records(Some(file.as_os_str())), "{}", file.display());
+            assert!(
+                !run_still_records(Some(file.as_os_str())),
+                "{}",
+                file.display()
+            );
             assert!(file.exists(), "{}", file.display());
         }
-        assert!(!run_still_records(Some(std::ffi::OsStr::new("run-markers/1-0.run"))));
+        assert!(!run_still_records(Some(std::ffi::OsStr::new(
+            "run-markers/1-0.run"
+        ))));
         #[cfg(unix)]
         {
             let link = markers.join("2-0.run");
@@ -378,7 +384,10 @@ mod tests {
         drop(finishing);
         std::fs::remove_file(&users).unwrap();
         // A run without a file of users (an earlier version) is joined as it is.
-        assert!(matches!(join_users(marker.as_os_str()), Users::Joined(None)));
+        assert!(matches!(
+            join_users(marker.as_os_str()),
+            Users::Joined(None)
+        ));
     }
 
     /// Covers the case: quotes and backslashes are escaped.

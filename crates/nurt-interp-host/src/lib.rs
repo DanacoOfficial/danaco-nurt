@@ -27,8 +27,8 @@ pub mod personality;
 
 pub use invocation::{IFEO_ENTRY, Invocation};
 pub use personality::{
-    MARKER_DIRECTORY, MARKER_EXTENSION, MARKER_USERS_EXTENSION, MARKER_VARIABLE, PERSONALITY_VARIABLE,
-        Personality, WATCH_VARIABLE, marker_file,
+    MARKER_DIRECTORY, MARKER_EXTENSION, MARKER_USERS_EXTENSION, MARKER_VARIABLE,
+    PERSONALITY_VARIABLE, Personality, WATCH_VARIABLE, marker_file,
 };
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
