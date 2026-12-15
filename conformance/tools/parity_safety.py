@@ -41,7 +41,7 @@ CHANGES = [
     ("remove-file", 'remove "b.txt"', dict(b_dot_txt=REMOVED)),
     ("remove-tree", 'remove "dir"', dict(dir__c_dot_txt=REMOVED, dir__sub__d_dot_txt=REMOVED)),
     ("move", 'move "b.txt" to: "moved.txt"', dict(b_dot_txt=REMOVED, moved_dot_txt="bravo\n")),
-    ("move-overwrite", 'move "b.txt" to: "a.txt"', dict(b_dot_txt=REMOVED, a_dot_txt="bravo\n")),
+    ("move-overwrite", 'move "b.txt" to: "a.txt" on_conflict: overwrite', dict(b_dot_txt=REMOVED, a_dot_txt="bravo\n")),
     ("copy", 'copy "dir" to: "dir2"', dict(dir2__c_dot_txt="charlie\n", dir2__sub__d_dot_txt="delta\n")),
     ("rename", 'rename path: "b.txt" to: "renamed.txt"', dict(b_dot_txt=REMOVED, renamed_dot_txt="bravo\n")),
     ("create-directory", 'create "out/logs" type: directory', dict(out__logs=None)),
@@ -52,10 +52,10 @@ CHANGES = [
     ("bulk-replace", 'replace "a" "A" in: ["."] glob: "**/*.txt"',
      dict(a_dot_txt="AlphA\nbetA\n", b_dot_txt="brAvo\n", dir__c_dot_txt="chArlie\n", dir__sub__d_dot_txt="deltA\n")),
 ]
-FIRST_PER_LINE = dict(a_dot_txt="Alpha\nbetA\n", b_dot_txt="brAvo\n", dir__c_dot_txt="chArlie\n",
-                      dir__sub__d_dot_txt="deltA\n")
-"""Tree after a replacement of the `match` records of `search "a"`: every matching line is one record with the
-position of its first match, so only that match is replaced (docs/commands/search.md)."""
+EVERY_MATCH = dict(a_dot_txt="AlphA\nbetA\n", b_dot_txt="brAvo\n", dir__c_dot_txt="chArlie\n",
+                   dir__sub__d_dot_txt="deltA\n")
+"""Tree after a replacement of the `match` records of `search "a"`: every matching line is one record that
+carries the further matches of the line in `others`, and `replace` replaces every one of them (spec/records.md)."""
 BULK_FILES = 4
 BULK_REPLACEMENTS = 6
 
@@ -193,7 +193,7 @@ def transaction_scenarios() -> Collection:
           report={"status": "failed", "error": {"code": "E_ASSERT", "at": {"stage": "3"}}})
     c.add("assert-paths", "An assertion on the number of files of a search holds before a replacement.", fs,
           f'search "a" "." glob: "**/*.txt" |> assert paths: {BULK_FILES} |> replace "A"', report={"status": "ok"},
-          after=after(FIRST_PER_LINE))
+          after=after(EVERY_MATCH))
     c.add("assert-paths-fails", "A wrong expected number of files changes nothing.", fs,
           'search "a" "." glob: "**/*.txt" |> assert paths: 1 |> replace "A"',
           report={"status": "failed", "error": {"code": "E_ASSERT"}})
@@ -241,7 +241,8 @@ def check_scenarios() -> Collection:
     c.add("delete-tree", "Removing a non-empty directory reports a tree deletion.", fs, 'remove "dir"',
           report={"status": "ok", "notable": [{"code": "delete_tree", "severity": "notice"}]},
           after=after({"dir__c_dot_txt": REMOVED, "dir__sub__d_dot_txt": REMOVED}))
-    c.add("overwrote-existing", "Moving onto an existing file reports the overwrite.", fs, 'move "b.txt" to: "a.txt"',
+    c.add("overwrote-existing", "Moving onto an existing file with on_conflict overwrite reports the overwrite.", fs,
+          'move "b.txt" to: "a.txt" on_conflict: overwrite',
           report={"status": "ok", "notable": [{"code": "overwrote_existing", "severity": "warning"}]},
           after=after({"b_dot_txt": REMOVED, "a_dot_txt": "bravo\n"}))
     c.add("file-emptied", "Emptying a file reports it.", fs, 'write "b.txt" "" mode: overwrite',

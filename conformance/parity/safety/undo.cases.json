@@ -2948,7 +2948,7 @@
       },
       "step": [
         {
-          "program": "move \"b.txt\" to: \"a.txt\"",
+          "program": "move \"b.txt\" to: \"a.txt\" on_conflict: overwrite",
           "expect": {
             "report": {
               "status": "ok"
@@ -3070,7 +3070,7 @@
       },
       "step": [
         {
-          "program": "move \"b.txt\" to: \"a.txt\"",
+          "program": "move \"b.txt\" to: \"a.txt\" on_conflict: overwrite",
           "expect": {
             "report": {
               "status": "ok"
