@@ -900,6 +900,14 @@ fn text_value(args: &BoundArgs, ctx: &ExecCtx) -> Result<String> {
     match args.eval(TEXT, None, ctx)? {
         Some(Value::Text(text)) => Ok(text),
         None | Some(Value::Null) => Ok(String::new()),
+        Some(Value::List(_) | Value::Map(_) | Value::Record(_)) => Err(Error::new(
+            ErrorCode::Type,
+            format!(
+                "`{COMMAND}` expects a text for `{TEXT}`, found a named result; it holds records: \
+                 give its value as `@name.value` or inside a text as \"{{@name}}\""
+            ),
+        )
+        .with_found("a named result")),
         Some(_) => Err(type_error(COMMAND, TEXT, "a text")),
     }
 }
