@@ -75,7 +75,7 @@ fn counts_processes_by_command_line() {
     let shown = || {
         std::fs::read_dir("/proc")
             .unwrap()
-            .filter_map(Result::ok)
+            .flatten()
             .filter_map(|entry| std::fs::read(entry.path().join("cmdline")).ok())
             .filter(|line| line.as_slice() == b"sleep\x007.25\x00")
             .count()

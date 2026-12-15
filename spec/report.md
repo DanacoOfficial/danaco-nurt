@@ -175,7 +175,7 @@ expired ends with `E_CONTINUATION_EXPIRED`.
 
 ### 2.4 Results that end in the background
 
-A host that serves agents (`nurt mcp`) does not hold a call longer than 3.5 s.
+A host that serves agents (`nurt serve`, `nurt mcp`) does not hold a call longer than 3.5 s.
 A call that has not ended by then answers at once with the status `running`
 and a record `job` whose `id` names the call (`c1`) and whose `delivery` is
 `next_answer`; the call goes on in the background, also when it holds a pipe,

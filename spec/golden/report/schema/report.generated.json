@@ -295,6 +295,13 @@
       "items": {
         "type": "string"
       }
+    },
+    "background": {
+      "description": "Results of earlier calls of the session that ended in the background\nsince the previous answer of the session, each given once: a call that\ntook longer than the wait of the host continued in the background, or a\nprogram of `run` that continued as a job.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/BackgroundResult"
+      }
     }
   },
   "required": [
@@ -4165,6 +4172,55 @@
         "at",
         "kind",
         "ok"
+      ]
+    },
+    "BackgroundResult": {
+      "description": "The result of an earlier call of the session that ended in the background.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Identifier of the call (`c1`) or of the job (`j3`) that ended.",
+          "type": "string"
+        },
+        "program": {
+          "description": "Program of the call, or the command of the job.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Kind of the report of the call that ended.",
+          "type": "string"
+        },
+        "status": {
+          "description": "Status of the report of the call that ended.",
+          "$ref": "#/$defs/ReportStatus"
+        },
+        "elapsed_ms": {
+          "description": "Milliseconds from the start of the call to its end.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "op": {
+          "description": "Operation of the change, for `undo`, when the call changed something.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "text": {
+          "description": "The result in the text form, as the call would have answered.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "program",
+        "kind",
+        "status",
+        "elapsed_ms",
+        "text"
       ]
     }
   }

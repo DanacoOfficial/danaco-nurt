@@ -1807,7 +1807,7 @@ mod tests {
         let error = plan(&patch, &ApplyOptions::default(), |_| Some("9\n".to_owned())).unwrap_err();
         assert_eq!(
             error.to_string(),
-            "hunk 1 does not apply to a at line 1; check the file version or raise fuzz"
+            "hunk 1 does not apply to a at line 1; check the file version or raise fuzz; a hunk whose old lines start at line 1 is tied to the start of the file, as in `git apply`"
         );
     }
 }

@@ -16,10 +16,17 @@ use super::super::age::EntryTimeBasis;
 use super::super::testing::{GIB, MIB, MemStore, entry, mount, stamp_at};
 use super::*;
 
-/// Store with the volume `/home` of 500 GiB, 200 GiB free.
+/// Store with the volume `/home` of 500 GiB, 200 GiB free, and an age limit
+/// of 30 minutes in the system layer: shorter than the built-in 24 hours, so
+/// that the tests reach it in a few hours of the clock. A user layer of a test
+/// overrides it.
 fn store() -> MemStore {
     let store = MemStore::new();
     store.volume("/home", 500 * GIB, 200 * GIB);
+    store.layer(
+        ConfigLevel::System,
+        json!({ "nurt-trash": { "max_age": "30m" } }),
+    );
     store
 }
 

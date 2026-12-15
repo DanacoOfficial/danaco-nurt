@@ -792,7 +792,8 @@ pub(crate) fn error_facts_for(error: &Error, detailed: bool) -> Vec<(String, Str
     for (label, value) in singles {
         // A translated message ends with the problem (see
         // `nurt_help::translate`); the fact would repeat it in the same result.
-        let repeated = |value: &&String| label == "problem" && error.message.contains(value.as_str());
+        let repeated =
+            |value: &&String| label == "problem" && error.message.contains(value.as_str());
         facts.extend(
             value
                 .iter()
@@ -850,8 +851,7 @@ fn guidance_facts(error: &Error, detailed: bool) -> Vec<(String, String)> {
         // The English message of a translated error repeats the Polish one in
         // another language; only the detailed text shows it.
         if name == USAGE_DETAIL
-            || (!detailed
-                && (RUN_DETAILS.contains(&name.as_str()) || name == MESSAGE_EN_DETAIL))
+            || (!detailed && (RUN_DETAILS.contains(&name.as_str()) || name == MESSAGE_EN_DETAIL))
         {
             continue;
         }
@@ -1005,7 +1005,11 @@ fn strip_base(text: &str, prefix: &str) -> String {
             continue;
         }
         let starts_a_path = text[..at].chars().next_back().is_none_or(|before| {
-            before.is_whitespace() || matches!(before, '"' | '\'' | '`' | '(' | '[' | '{' | '<' | '=' | ':' | ',' | ';')
+            before.is_whitespace()
+                || matches!(
+                    before,
+                    '"' | '\'' | '`' | '(' | '[' | '{' | '<' | '=' | ':' | ',' | ';'
+                )
         });
         if starts_a_path {
             out.push_str(&text[kept..at]);

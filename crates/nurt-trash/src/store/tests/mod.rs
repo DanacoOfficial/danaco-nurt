@@ -48,7 +48,7 @@ const USER_CONFIG: &str = "/home/user/.config/nurt/config.toml";
 /// One minute over the built-in age limit of 24 hours.
 const PAST_AGE_LIMIT: Duration = Duration::from_secs(24 * 3600 + 60);
 /// Review interval of the logs that repeat the expiry review rarely.
-const REVIEW_INTERVAL: Duration = Duration::from_secs(60 * 60);
+const REVIEW_INTERVAL: Duration = Duration::from_secs(48 * 3600);
 /// Short lock wait, so that a held entry lock fails a second taker at once.
 const LOCK_TIMEOUT: Duration = Duration::from_millis(20);
 
@@ -284,6 +284,14 @@ impl Env {
         manifest::read_state(self.fs.as_ref(), &entry.state().unwrap())
             .unwrap()
             .state
+    }
+
+    /// The entry is still committed; an entry that a review is reclaiming,
+    /// or has reclaimed, no longer has a state to read.
+    fn still_committed(&self, op: u64) -> bool {
+        let entry = trash_layout().entry(OpId(op)).unwrap();
+        manifest::read_state(self.fs.as_ref(), &entry.state().unwrap())
+            .is_ok_and(|record| record.state == EntryState::Committed)
     }
 
     fn set_state(&self, op: u64, state: EntryState) {
@@ -1074,6 +1082,30 @@ fn a_commit_applies_the_limits_once_the_review_interval_has_passed() {
     // The commit of the second change reviewed the first entry, which is
     // older than the age limit, so nothing is left for the sweep.
     assert!(log.sweep().unwrap().expired.is_empty());
+}
+
+#[test]
+fn a_review_in_the_background_does_not_hold_the_commit_and_still_applies_the_limits() {
+    let env = Env::new(&json!({}));
+    let log = env
+        .builder()
+        .review_interval(REVIEW_INTERVAL)
+        .review_in_background(true)
+        .build()
+        .unwrap();
+    let a = env.seed("/home/user/docs/a.txt", b"a");
+    write(&log, &a, b"A");
+    env.clock.advance(PAST_AGE_LIMIT);
+    env.clock.advance(REVIEW_INTERVAL);
+    let b = env.seed("/home/user/docs/b.txt", b"b");
+    assert_eq!(write(&log, &b, b"B").op, Some(OpId(2)));
+    // The review runs on its own thread and expires the first entry soon
+    // after the commit returned.
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while env.still_committed(1) && std::time::Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(!env.still_committed(1));
 }
 
 #[test]

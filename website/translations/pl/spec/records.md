@@ -261,6 +261,7 @@ Dopasowanie wyszukiwania.
 | `end_line` | int | nie | Ostatni wiersz dopasowania wielowierszowego. |
 | `end_column` | int | nie | Kolumna za dopasowaniem w ostatnim wierszu. |
 | `summarized` | bool | nie | Tylko policzone, niepokazane w całości. |
+| `others` | list<object [`MatchPart`](#matchpart)> | nie | Dalsze dopasowania wiersza, po kolei, gdy wiersz ma ich więcej niż jedno, a rekord oznacza wiersz (bez `only_matching`); `replace` zastępuje je razem z pierwszym. |
 
 ### item {#item}
 
@@ -1646,6 +1647,17 @@ Symbol obejmujący dopasowanie.
 | `kind` | enum(function\|method\|class\|struct\|interface\|enum\|variable\|constant\|field\|module\|type\|macro\|other) | tak | Rodzaj symbolu. |
 | `line` | int | tak | Pierwszy wiersz, od 1. |
 | `end_line` | int | nie | Ostatni wiersz. |
+
+### MatchPart {#matchpart}
+
+Dalsze dopasowanie w wierszu rekordu `match`, po pierwszym.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `column` | int | tak | Kolumna dopasowania, od 1. |
+| `text` | text | tak | Dopasowany tekst. |
+| `groups` | list<text> | nie | Grupy przechwytujące według numeru; `null` dla grupy, która nic nie dopasowała. |
+| `named` | map<text> | nie | Nazwane grupy przechwytujące. |
 
 ### RelatedLocation {#relatedlocation}
 

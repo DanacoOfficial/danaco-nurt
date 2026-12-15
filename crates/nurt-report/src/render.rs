@@ -86,7 +86,8 @@ fn background_block(report: &Report) -> Option<String> {
         if result.program.chars().count() > BACKGROUND_PROGRAM_CHARS {
             program.push('\u{2026}');
         }
-        let elapsed = crate::units::format_duration(i64::try_from(result.elapsed_ms).unwrap_or(i64::MAX));
+        let elapsed =
+            crate::units::format_duration(i64::try_from(result.elapsed_ms).unwrap_or(i64::MAX));
         block.push_str(&format!(
             "finished in the background: {} \u{b7} {elapsed} \u{b7} {program}\n",
             result.id

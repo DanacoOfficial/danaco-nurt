@@ -1750,12 +1750,14 @@ fn paths_conflict_offers_ready_programs_with_quoted_paths() {
     )
     .unwrap_err();
     assert_eq!(error.code, ErrorCode::LogConflict);
+    // A file changed outside the log is not an operation of the log, so
+    // `include_later` would fail with the same conflict and is not offered.
     assert_eq!(
         error.fix,
-        ["include_later", "force"].map(|mode| format!(
-            "undo 1 paths: [\"{}\"] on_conflict: {mode}",
+        [format!(
+            "undo 1 paths: [\"{}\"] on_conflict: force",
             nurt_testkit::paths::abs("/home/user/a")
-        ))
+        )]
     );
 }
 

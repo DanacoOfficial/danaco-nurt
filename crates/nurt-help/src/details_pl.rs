@@ -15,7 +15,10 @@
 //! gives it in Polish: the detail is matched against the English templates of
 //! [`DETAILS`], whose `{}` stand for the values (paths, names, numbers,
 //! programs), and the Polish template puts the values back with `{1}`, `{2}`
-//! and so on. A value that is itself a detail of the table is translated too.
+//! and so on. A place `{#}` takes only a number (digits, with spaces between
+//! groups and a decimal point), so that a short template such as `{#} files`
+//! does not take a longer English text. A value that is itself a detail of
+//! the table is translated too.
 //! A detail joined of parts by `; ` is translated part by part. A detail that
 //! no template matches gives `None`.
 
@@ -47,7 +50,10 @@ pub const DETAILS: &[(&str, &str)] = &[
         "zmiany pod nazwami z `run.track_ignore`, które istniały przed uruchomieniem, na przykład `.git`, nie są zapisywane w dzienniku i `undo` ich nie cofa",
     ),
     ("the execution was cancelled", "wykonanie zostało anulowane"),
-    ("the time limit of the run ended", "skończył się limit czasu uruchomienia"),
+    (
+        "the time limit of the run ended",
+        "skończył się limit czasu uruchomienia",
+    ),
     (
         "it took longer than the time budget of automatic detection",
         "trwało dłużej niż budżet czasu automatycznego wykrywania",
@@ -72,7 +78,10 @@ pub const DETAILS: &[(&str, &str)] = &[
         "automatic change detection skipped: {} is the file system root, which holds too many entries to scan; name the directories the program changes in `watch` or use `track_changes: scan`",
         "automatyczne wykrywanie zmian pominięte: {1} to korzeń systemu plików, który ma za dużo wpisów do skanowania; podaj w `watch` katalogi, które program zmienia, albo użyj `track_changes: scan`",
     ),
-    ("automatic change detection skipped", "automatyczne wykrywanie zmian pominięte"),
+    (
+        "automatic change detection skipped",
+        "automatyczne wykrywanie zmian pominięte",
+    ),
     (
         "the program changes {} outside the watched directories, which are too large or protected to be recorded: the change is not saved and `undo` cannot bring it back",
         "program zmienia {1} poza obserwowanymi katalogami, które są za duże albo chronione, by je zapisać: zmiana nie jest zachowana i `undo` jej nie przywróci",
@@ -104,12 +113,21 @@ pub const DETAILS: &[(&str, &str)] = &[
     ),
     ("process replaced by {}", "proces zastąpiony przez {1}"),
     ("retry of job {}", "ponowienie zadania {1}"),
-    ("{} detached from its session", "{1} odłączony od swojej sesji"),
+    (
+        "{} detached from its session",
+        "{1} odłączony od swojej sesji",
+    ),
     ("signal {} to {}", "sygnał {1} do {2}"),
     ("priority of {}", "priorytet {1}"),
-    ("the stage changed files directly", "etap zmienił pliki bezpośrednio"),
+    (
+        "the stage changed files directly",
+        "etap zmienił pliki bezpośrednio",
+    ),
     ("ended by the time limit", "zakończone przez limit czasu"),
-    ("a check failed without a finding", "kontrola zawiodła bez znaleziska"),
+    (
+        "a check failed without a finding",
+        "kontrola zawiodła bez znaleziska",
+    ),
     ("not run: {}", "nieuruchomione: {1}"),
     ("{} formatted: {}", "sformatowane ({1}): {2}"),
     (
@@ -130,7 +148,10 @@ pub const DETAILS: &[(&str, &str)] = &[
         "use: run [\"program\", \"argument\"] or a command of Nurt",
         "zamiast tego: run [\"program\", \"argument\"] albo polecenie Nurta",
     ),
-    ("see `help skill: \"bash-migration\"`", "zobacz `help skill: \"bash-migration\"`"),
+    (
+        "see `help skill: \"bash-migration\"`",
+        "zobacz `help skill: \"bash-migration\"`",
+    ),
     // Approvals, thresholds and space.
     (
         "the program reaches {} targets and {}, at or above the threshold of {}",
@@ -152,7 +173,10 @@ pub const DETAILS: &[(&str, &str)] = &[
         "the space of {} mounted volumes could not be read",
         "nie udało się odczytać miejsca zamontowanych woluminów: {1}",
     ),
-    ("raise the limit with trash.limits", "podnieś limit przez trash.limits"),
+    (
+        "raise the limit with trash.limits",
+        "podnieś limit przez trash.limits",
+    ),
     (
         "raise the limit with trash.limits or set nurt-trash.oversize to keep",
         "podnieś limit przez trash.limits albo ustaw nurt-trash.oversize na keep",
@@ -170,7 +194,10 @@ pub const DETAILS: &[(&str, &str)] = &[
         "`on_conflict: force` or `restore` decide what to do",
         "o dalszym postępowaniu decyduje `on_conflict: force` albo `restore`",
     ),
-    ("`{}` cannot be rolled back", "`{1}` nie może zostać wycofane"),
+    (
+        "`{}` cannot be rolled back",
+        "`{1}` nie może zostać wycofane",
+    ),
     (
         "a part of the construct failed and its changes were rolled back",
         "część konstrukcji zawiodła, a jej zmiany zostały wycofane",
@@ -208,18 +235,39 @@ pub const DETAILS: &[(&str, &str)] = &[
         "kontynuacja nie jest zachowana: {1}; reszty nie da się odczytać przez `next`; zawęź zapytanie (węższe `path` albo `glob`, `filter`, `first N` albo mniej pól w `select`) albo podnieś `continuation.max_size`",
     ),
     // Files.
-    ("the target is outside the project directories", "cel leży poza katalogami projektu"),
-    ("the target is in a system directory", "cel leży w katalogu systemowym"),
+    (
+        "the target is outside the project directories",
+        "cel leży poza katalogami projektu",
+    ),
+    (
+        "the target is in a system directory",
+        "cel leży w katalogu systemowym",
+    ),
     (
         "the target is configuration in the home directory",
         "cel jest konfiguracją w katalogu domowym",
     ),
     ("many files were deleted", "usunięto wiele plików"),
-    ("a directory was deleted with all its content", "usunięto katalog z całą zawartością"),
-    ("existing files were replaced", "zastąpiono istniejące pliki"),
-    ("a file with content is now empty", "plik z zawartością jest teraz pusty"),
-    ("the file became much smaller", "plik stał się znacznie mniejszy"),
-    ("many replacements in one file", "wiele zastąpień w jednym pliku"),
+    (
+        "a directory was deleted with all its content",
+        "usunięto katalog z całą zawartością",
+    ),
+    (
+        "existing files were replaced",
+        "zastąpiono istniejące pliki",
+    ),
+    (
+        "a file with content is now empty",
+        "plik z zawartością jest teraz pusty",
+    ),
+    (
+        "the file became much smaller",
+        "plik stał się znacznie mniejszy",
+    ),
+    (
+        "many replacements in one file",
+        "wiele zastąpień w jednym pliku",
+    ),
     ("the number of targets is high", "liczba celów jest duża"),
     (
         "the program had no targets, so nothing was changed",
@@ -229,7 +277,10 @@ pub const DETAILS: &[(&str, &str)] = &[
         "the written content is identical to the existing content",
         "zapisana zawartość jest identyczna z istniejącą",
     ),
-    ("intermediate keys were created", "utworzono klucze pośrednie"),
+    (
+        "intermediate keys were created",
+        "utworzono klucze pośrednie",
+    ),
     (
         "the document has a repeated key; the last occurrence was changed",
         "dokument ma powtórzony klucz; zmieniono ostatnie wystąpienie",
@@ -266,21 +317,36 @@ pub const DETAILS: &[(&str, &str)] = &[
         "`{}` is a whole name, so only entries of that name were renamed; names that only hold it were kept: {}; rename them with a regex pattern",
         "`{1}` to cała nazwa, więc zmieniono nazwy tylko wpisów o tej nazwie; nazwy, które ją tylko zawierają, zostały: {2}; zmień je wzorcem regex",
     ),
-    ("the change adds {} to `{}`: {}", "zmiana dodaje {1} do `{2}`: {3}"),
+    (
+        "the change adds {} to `{}`: {}",
+        "zmiana dodaje {1} do `{2}`: {3}",
+    ),
     (
         "the syntax pattern does not parse as {}, so the {} files were not searched: {}; write a complete construct of the language or give `language:`",
         "wzorzec składni nie parsuje się jako {1}, więc pliki {2} nie zostały przeszukane: {3}; napisz pełną konstrukcję języka albo podaj `language:`",
     ),
-    ("files that could not be read as text: {}", "pliki, których nie da się odczytać jako tekst: {1}"),
+    (
+        "files that could not be read as text: {}",
+        "pliki, których nie da się odczytać jako tekst: {1}",
+    ),
     (
         "{} is not UTF-8 text; change it with `edit`, which keeps other encodings",
         "{1} nie jest tekstem UTF-8; zmień go przez `edit`, które zachowuje inne kodowania",
     ),
-    ("{} (from the text of the statements)", "{1} (z tekstu instrukcji)"),
+    (
+        "{} (from the text of the statements)",
+        "{1} (z tekstu instrukcji)",
+    ),
     ("statement {}: {}", "instrukcja {1}: {2}"),
-    ("(file named by statement {})", "(plik wskazany przez instrukcję {1})"),
+    (
+        "(file named by statement {})",
+        "(plik wskazany przez instrukcję {1})",
+    ),
     ("stored as {}", "zapisane jako {1}"),
-    ("call of a native function by {}", "wywołanie funkcji natywnej przez {1}"),
+    (
+        "call of a native function by {}",
+        "wywołanie funkcji natywnej przez {1}",
+    ),
     // Code.
     (
         "the file listing stopped at code.index_max_files ({}) files; narrow the search or raise the limit",
@@ -302,7 +368,10 @@ pub const DETAILS: &[(&str, &str)] = &[
         "language servers are not available in this engine; use source: syntax",
         "serwery języka nie są dostępne w tym silniku; użyj source: syntax",
     ),
-    ("language servers are not available", "serwery języka nie są dostępne"),
+    (
+        "language servers are not available",
+        "serwery języka nie są dostępne",
+    ),
     (
         "the language server gave no answer, so the result holds syntax diagnostics only and 0 results do not mean that the code is correct: {}",
         "serwer języka nie odpowiedział, więc wynik zawiera tylko diagnostykę składni, a 0 wyników nie znaczy, że kod jest poprawny: {1}",
@@ -353,7 +422,10 @@ pub const DETAILS: &[(&str, &str)] = &[
         "ustawienia HTTP dla {1} są niepoprawne: {2}; popraw konfigurację http.* repozytorium",
     ),
     ("the {} hook was not run", "hook {1} nie został uruchomiony"),
-    ("the {} hook ran as a user program", "hook {1} działał jako program użytkownika"),
+    (
+        "the {} hook ran as a user program",
+        "hook {1} działał jako program użytkownika",
+    ),
     (
         "the hooks of the repository were not run because `hooks` is false",
         "hooki repozytorium nie zostały uruchomione, bo `hooks` ma wartość false",
@@ -366,15 +438,30 @@ pub const DETAILS: &[(&str, &str)] = &[
         "no branch points to the new commit; create one with git.branch",
         "żadna gałąź nie wskazuje nowego commitu; utwórz ją przez git.branch",
     ),
-    ("the format `{}` runs no such program; ignored {}", "format `{1}` nie uruchamia takiego programu; pominięto {2}"),
+    (
+        "the format `{}` runs no such program; ignored {}",
+        "format `{1}` nie uruchamia takiego programu; pominięto {2}",
+    ),
     ("the commits would be signed", "commity zostałyby podpisane"),
     ("signed with key {}", "podpisano kluczem {1}"),
     ("commit {} is replaced", "commit {1} jest zastępowany"),
-    ("files left out by `exclude`", "pliki pominięte przez `exclude`"),
+    (
+        "files left out by `exclude`",
+        "pliki pominięte przez `exclude`",
+    ),
     ("files left out by exclude", "pliki pominięte przez exclude"),
-    ("{} changed files left out by `exclude`", "zmienione pliki pominięte przez `exclude`: {1}"),
-    ("{} paths left out by `exclude`", "ścieżki pominięte przez `exclude`: {1}"),
-    ("files left out of the review by `exclude`", "pliki pominięte w przeglądzie przez `exclude`"),
+    (
+        "{} changed files left out by `exclude`",
+        "zmienione pliki pominięte przez `exclude`: {1}",
+    ),
+    (
+        "{} paths left out by `exclude`",
+        "ścieżki pominięte przez `exclude`: {1}",
+    ),
+    (
+        "files left out of the review by `exclude`",
+        "pliki pominięte w przeglądzie przez `exclude`",
+    ),
     (
         "diff.algorithm patience is computed with the histogram algorithm",
         "diff.algorithm patience jest liczony algorytmem histogram",
@@ -391,7 +478,10 @@ pub const DETAILS: &[(&str, &str)] = &[
         "no code service for `{}`, whole functions are shown",
         "brak usługi kodu dla `{1}`, pokazywane są całe funkcje",
     ),
-    ("filter drivers not run: {}", "nieuruchomione sterowniki filtrów: {1}"),
+    (
+        "filter drivers not run: {}",
+        "nieuruchomione sterowniki filtrów: {1}",
+    ),
     (
         "filter driver `{}` was not applied: {}; the content is stored unfiltered",
         "sterownik filtra `{1}` nie został zastosowany: {2}; zawartość zapisano bez filtra",
@@ -416,8 +506,14 @@ pub const DETAILS: &[(&str, &str)] = &[
         "paths outside the sparse checkout are not compared with the working tree",
         "ścieżki poza sparse checkout nie są porównywane z drzewem roboczym",
     ),
-    ("history limited to {} commits", "historia ograniczona do {1} commitów"),
-    ("only the first {} files below the directory were checked", "sprawdzono tylko pierwsze {1} plików pod katalogiem"),
+    (
+        "history limited to {} commits",
+        "historia ograniczona do {1} commitów",
+    ),
+    (
+        "only the first {} files below the directory were checked",
+        "sprawdzono tylko pierwsze {1} plików pod katalogiem",
+    ),
     ("in progress: {}", "w toku: {1}"),
     ("http.sslVerify is false", "http.sslVerify ma wartość false"),
     // System and network.
@@ -432,8 +528,14 @@ pub const DETAILS: &[(&str, &str)] = &[
         "lines of launchctl print {} were not recognized and were skipped",
         "wiersze launchctl print {1} nie zostały rozpoznane i pominięto je",
     ),
-    ("property list skipped: {}", "pominięto listę właściwości: {1}"),
-    ("{} skipped: the service is already {}", "{1} pominięte: usługa jest już {2}"),
+    (
+        "property list skipped: {}",
+        "pominięto listę właściwości: {1}",
+    ),
+    (
+        "{} skipped: the service is already {}",
+        "{1} pominięte: usługa jest już {2}",
+    ),
     ("symbolic link key", "klucz będący dowiązaniem symbolicznym"),
     ("volatile key", "klucz ulotny"),
     (
@@ -453,6 +555,145 @@ pub const DETAILS: &[(&str, &str)] = &[
         "wartość `{1}` nie jest poprawnym UTF-8; niepoprawne bajty zastąpiono",
     ),
     ("fallback: program ({})", "zastępczo: program ({1})"),
+    // Reasons why the previous content is not kept (`rescue::reason_text`).
+    (
+        "a program with an effect outside the local file system was run",
+        "uruchomiono program działający poza lokalnym systemem plików",
+    ),
+    (
+        "references of a remote repository were updated",
+        "zaktualizowano odwołania zdalnego repozytorium",
+    ),
+    (
+        "references of a remote repository were fetched into the local repository",
+        "odwołania zdalnego repozytorium pobrano do repozytorium lokalnego",
+    ),
+    (
+        "a network request that changes remote state was sent",
+        "wysłano żądanie sieciowe, które zmienia stan zdalny",
+    ),
+    (
+        "a database was changed without a preserved copy",
+        "zmieniono bazę danych bez zachowanej kopii",
+    ),
+    (
+        "a process or job was stopped",
+        "zatrzymano proces albo zadanie",
+    ),
+    (
+        "the state of a system service was changed",
+        "zmieniono stan usługi systemowej",
+    ),
+    (
+        "system packages were installed, removed or upgraded",
+        "zainstalowano, usunięto albo zaktualizowano pakiety systemowe",
+    ),
+    (
+        "a program or an external write changed the file and the previous content was not kept",
+        "program albo zapis zewnętrzny zmienił plik, a poprzednia zawartość nie została zachowana",
+    ),
+    (
+        "there was no space for a copy of the previous content",
+        "zabrakło miejsca na kopię poprzedniej zawartości",
+    ),
+    (
+        "the trash is disabled or its space service is not running",
+        "kosz jest wyłączony albo jego usługa miejsca nie działa",
+    ),
+    (
+        "the target lies on a network volume without a log",
+        "cel leży na woluminie sieciowym bez dziennika",
+    ),
+    (
+        "the target lies on a removable volume without a log",
+        "cel leży na woluminie wymiennym bez dziennika",
+    ),
+    (
+        "log entries were purged",
+        "wpisy dziennika zostały usunięte",
+    ),
+    (
+        "the target is a special file (device, pipe, socket or pseudo file system)",
+        "cel jest plikiem specjalnym (urządzenie, potok, gniazdo albo pseudosystem plików)",
+    ),
+    (
+        "the operation is larger than the limit for a single trash entry",
+        "operacja przekracza limit jednego wpisu kosza",
+    ),
+    (
+        "preserved content of part of a bulk operation was released to free disk space",
+        "zachowaną zawartość części operacji zbiorczej zwolniono, aby odzyskać miejsce na dysku",
+    ),
+    (
+        "the kept output of a background job was removed",
+        "usunięto zachowane wyjście zadania w tle",
+    ),
+    (
+        "the state of a running process was changed",
+        "zmieniono stan działającego procesu",
+    ),
+    (
+        "log entries of earlier operations expired because of this operation",
+        "wpisy dziennika wcześniejszych operacji wygasły z powodu tej operacji",
+    ),
+    (
+        "the trash failed while recording the operation",
+        "kosz zawiódł podczas zapisu operacji",
+    ),
+    (
+        "the trash could not keep the previous content",
+        "kosz nie mógł zachować poprzedniej zawartości",
+    ),
+    (
+        "the previous content ({}) exceeds {} ({}); {}, or approve the change to run it without undo",
+        "poprzednia zawartość ({1}) przekracza {2} ({3}); {4} albo zatwierdź zmianę, aby wykonać ją bez możliwości cofnięcia",
+    ),
+    (
+        "the change names a target not declared as external write",
+        "zmiana wskazuje cel niezadeklarowany jako zapis zewnętrzny",
+    ),
+    (
+        "the scope holds more entries than automatic detection accepts",
+        "zakres zawiera więcej wpisów, niż przyjmuje automatyczne wykrywanie",
+    ),
+    // Mass deletion: the most specific form first.
+    (
+        "{#} files, {}, {#}% of {}",
+        "plików: {1}, {2}, {3}% katalogu {4}",
+    ),
+    (
+        "{#} file, {}, {#}% of {}",
+        "plików: {1}, {2}, {3}% katalogu {4}",
+    ),
+    ("{#} files, {#}% of {}", "plików: {1}, {2}% katalogu {3}"),
+    ("{#} file, {#}% of {}", "plików: {1}, {2}% katalogu {3}"),
+    ("{#} files, {}", "plików: {1}, {2}"),
+    ("{#} file, {}", "plików: {1}, {2}"),
+    ("{#} files", "plików: {1}"),
+    ("{#} file", "plików: {1}"),
+    // Sizes, listings and labels.
+    ("replaced {#} bytes", "zastąpiono bajtów: {1}"),
+    ("{#} -> {#} bytes", "{1} -> {2} bajtów"),
+    ("{#} bytes", "bajtów: {1}"),
+    ("mode {} created as {}", "tryb {1} utworzony jako {2}"),
+    (
+        "paths left out by `exclude`",
+        "ścieżki pominięte przez `exclude`",
+    ),
+    (
+        "entries beyond `limit: {}` left out",
+        "pominięte wpisy ponad `limit: {1}`",
+    ),
+    ("also visible at {}", "widoczne także w {1}"),
+    (
+        "`{}` remains {} times ({}): {}",
+        "`{1}` pozostaje {2} razy ({3}): {4}",
+    ),
+    ("field of {}", "pole {1}"),
+    ("operation {}", "operacja {1}"),
+    ("job {}", "zadanie {1}"),
+    ("change {}", "zmiana {1}"),
+    ("from {}", "z {1}"),
 ];
 
 /// Polish text of `detail`, or `None` when no template matches it or one of
@@ -488,20 +729,74 @@ fn whole(detail: &str, depth: usize) -> Option<String> {
 }
 
 /// The detail translated part by part, the parts joined by `; `; `None` when
-/// a part has no template.
+/// a part has no template. A template may hold `; ` itself, so a run of
+/// neighbouring parts that one template translates is taken together, the
+/// longest run first.
 fn by_parts(detail: &str) -> Option<String> {
     let parts: Vec<&str> = detail.split("; ").collect();
     if parts.len() < 2 {
         return None;
     }
-    let translated: Option<Vec<String>> = parts.iter().map(|part| whole(part, 0)).collect();
-    translated.map(|parts| parts.join("; "))
+    let mut translated = Vec::new();
+    let mut start = 0;
+    while start < parts.len() {
+        let (end, text) = (start + 1..=parts.len())
+            .rev()
+            .filter(|end| start > 0 || *end < parts.len())
+            .find_map(|end| {
+                let run = parts.get(start..end)?.join("; ");
+                whole(&run, 0).map(|text| (end, text))
+            })?;
+        translated.push(text);
+        start = end;
+    }
+    Some(translated.join("; "))
 }
 
 /// The values of `text` in the places `{}` of `template`, when the literal
 /// parts match: the first and the last at the ends, the others in order,
 /// each value as short as the next literal part allows.
 fn matched<'t>(template: &str, text: &'t str) -> Option<Vec<&'t str>> {
+    let values = values_of(template, text)?;
+    let numeric = numeric_places(template);
+    let numbers_fit = values
+        .iter()
+        .zip(&numeric)
+        .all(|(value, numeric)| !numeric || is_number(value));
+    numbers_fit.then_some(values)
+}
+
+/// Whether `value` is a number: digits, with single spaces between groups and
+/// one decimal point or comma.
+fn is_number(value: &str) -> bool {
+    value.starts_with(|c: char| c.is_ascii_digit())
+        && value.ends_with(|c: char| c.is_ascii_digit())
+        && value
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, ' ' | '.' | ','))
+}
+
+/// For each place of `template`, in order, whether it is a number place `{#}`.
+fn numeric_places(template: &str) -> Vec<bool> {
+    let mut places = Vec::new();
+    let mut rest = template;
+    while let Some(at) = rest.find('{') {
+        let after = rest.get(at + 1..).unwrap_or_default();
+        if let Some(next) = after.strip_prefix('}') {
+            places.push(false);
+            rest = next;
+        } else if let Some(next) = after.strip_prefix("#}") {
+            places.push(true);
+            rest = next;
+        } else {
+            rest = after;
+        }
+    }
+    places
+}
+
+/// The values of `text` in the places of `template`, whatever their kind.
+fn values_of<'t>(template: &str, text: &'t str) -> Option<Vec<&'t str>> {
     let literals = literal_parts(template);
     let (first, rest) = literals.split_first()?;
     let mut remaining = text.strip_prefix(first.as_str())?;
@@ -524,8 +819,8 @@ fn matched<'t>(template: &str, text: &'t str) -> Option<Vec<&'t str>> {
     (remaining.is_empty()).then_some(values)
 }
 
-/// The literal parts of a template around its places `{}`; a template
-/// without places has one part.
+/// The literal parts of a template around its places `{}` and `{#}`; a
+/// template without places has one part.
 fn literal_parts(template: &str) -> Vec<String> {
     let mut parts = vec![String::new()];
     let mut chars = template.chars().peekable();
@@ -533,6 +828,14 @@ fn literal_parts(template: &str) -> Vec<String> {
         if character == '{' && chars.peek() == Some(&'}') {
             chars.next();
             parts.push(String::new());
+        } else if character == '{' && chars.peek() == Some(&'#') {
+            chars.next();
+            if chars.peek() == Some(&'}') {
+                chars.next();
+                parts.push(String::new());
+            } else if let Some(part) = parts.last_mut() {
+                part.push_str("{#");
+            }
         } else if let Some(part) = parts.last_mut() {
             part.push(character);
         }
@@ -595,9 +898,33 @@ mod tests {
                     "{english} → {polish}"
                 );
             }
-            let sample = english.replace("{}", "X");
+            let sample = english.replace("{}", "X").replace("{#}", "7");
             assert!(detail_pl(&sample).is_some(), "{english}");
         }
+    }
+
+    #[test]
+    fn a_number_place_takes_only_a_number() {
+        assert_eq!(detail_pl("12 files").as_deref(), Some("plików: 12"));
+        assert_eq!(
+            detail_pl("1 234 files, 3.0mib, 40% of /srv/app").as_deref(),
+            Some("plików: 1 234, 3.0mib, 40% katalogu /srv/app")
+        );
+        assert!(detail_pl("several unknown files").is_none());
+        assert!(detail_pl("kept 3 lines and 200 bytes").is_none());
+    }
+
+    #[test]
+    fn the_reason_of_an_irreversible_change_is_translated_inside_a_detail() {
+        assert_eq!(
+            detail_pl(
+                "the previous content (5.0gib) exceeds nurt-trash.max_size (1.0gib); raise the limit with trash.limits, or approve the change to run it without undo"
+            )
+            .as_deref(),
+            Some(
+                "poprzednia zawartość (5.0gib) przekracza nurt-trash.max_size (1.0gib); podnieś limit przez trash.limits albo zatwierdź zmianę, aby wykonać ją bez możliwości cofnięcia"
+            )
+        );
     }
 }
 

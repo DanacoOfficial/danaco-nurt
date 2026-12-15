@@ -2132,7 +2132,10 @@ fn with_a_base_the_paths_of_an_error_are_relative_and_the_detailed_text_keeps_th
             ..RenderOptions::default()
         },
     );
-    assert!(detailed.contains("  location /srv/app/data.json:4:9"), "{detailed}");
+    assert!(
+        detailed.contains("  location /srv/app/data.json:4:9"),
+        "{detailed}"
+    );
     let json = render(
         &report,
         &RenderOptions {
@@ -2166,9 +2169,10 @@ fn a_path_that_holds_the_base_inside_it_stays_whole_in_an_error() {
 fn the_english_message_of_a_translated_error_is_in_the_detailed_text_only() {
     let mut report = Report::new(ReportStatus::Failed, "read");
     let mut error = nurt_contracts::error::Error::new(ErrorCode::NotFound, "nie ma takiego pliku");
-    error
-        .details
-        .insert("message_en".to_owned(), json!("metadata failed (not_found)"));
+    error.details.insert(
+        "message_en".to_owned(),
+        json!("metadata failed (not_found)"),
+    );
     report.error = Some(error);
     let normal = render(&report, &RenderOptions::default());
     assert!(!normal.contains("message_en"), "{normal}");

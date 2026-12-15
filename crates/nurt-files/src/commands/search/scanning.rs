@@ -638,7 +638,10 @@ impl<'a> Run<'a> {
                 if units >= limit {
                     return records;
                 }
-                let record = self.match_record(file, found, found_match);
+                let mut record = self.match_record(file, found, found_match);
+                if !self.params.only_matching {
+                    record.others = self.other_matches(found);
+                }
                 if !self.params.dedupe || seen.insert(record.line.clone()) {
                     units += 1;
                     records.push(Record::from(record));
@@ -677,6 +680,27 @@ impl<'a> Run<'a> {
             self.fill_match(&mut record, found_match);
         }
         record
+    }
+
+    /// The matches of a line after its first one, which a record of the line
+    /// carries so that `replace` replaces every match of the line; `None`
+    /// for a line with one match and for matches of several lines.
+    fn other_matches(&self, found: &Found) -> Option<Vec<MatchPart>> {
+        let (first, rest) = found.matches.split_first()?;
+        if self.params.multiline || rest.is_empty() {
+            return None;
+        }
+        let others: Vec<MatchPart> = rest
+            .iter()
+            .filter(|other| other.line == first.line && other.end_line == other.line)
+            .map(|other| MatchPart {
+                column: other.column,
+                text: other.text.clone(),
+                groups: other.groups.clone(),
+                named: other.named.clone().map(|named| named.into_iter().collect()),
+            })
+            .collect();
+        (!others.is_empty()).then_some(others)
     }
 
     /// Fills the match record from the found match.

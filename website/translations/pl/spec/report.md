@@ -182,7 +182,7 @@ kontynuacja, która wygasła, kończy się błędem `E_CONTINUATION_EXPIRED`.
 
 ### 2.4 Wyniki kończące się w tle {#2-4-results-that-end-in-the-background}
 
-Host obsługujący agentów (`nurt mcp`) nie trzyma wywołania dłużej niż 3,5 s.
+Host obsługujący agentów (`nurt serve`, `nurt mcp`) nie trzyma wywołania dłużej niż 3,5 s.
 Wywołanie, które do tego czasu się nie skończyło, odpowiada od razu statusem
 `running` i rekordem `job`, którego `id` nazywa wywołanie (`c1`), a `delivery`
 ma wartość `next_answer`; wywołanie trwa dalej w tle, także gdy zawiera potok,

@@ -670,10 +670,13 @@ impl Session<'_> {
             cancel: self.cancel(),
         };
         let progress = self.server.progress();
-        Ok(self
-            .server
-            .published_diagnostics()
-            .wait_unless(&uri, version, &wait, || progress.busy(), give_up))
+        Ok(self.server.published_diagnostics().wait_unless(
+            &uri,
+            version,
+            &wait,
+            || progress.busy(),
+            give_up,
+        ))
     }
 
     /// Converts the item of the call hierarchy to an edge.

@@ -185,6 +185,7 @@ pub fn time_recovery_among_empty_entries(empty_entries: u64) -> Duration {
             lock_timeout: Duration::from_millis(50),
             reference_schemes: Vec::new(),
             review_interval: std::time::Duration::ZERO,
+            review_in_background: false,
         },
         space: None,
         startup: OnceLock::new(),

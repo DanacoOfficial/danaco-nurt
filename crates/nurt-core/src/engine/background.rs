@@ -53,18 +53,6 @@ const DELIVERY_FIELD: &str = "delivery";
 /// Value of [`DELIVERY_FIELD`]: the result comes with the next answer.
 const NEXT_ANSWER: &str = "next_answer";
 
-thread_local! {
-    /// Set on the thread that follows a job: its own answer is not an answer
-    /// of the session and must not take the results kept for it.
-    static FOLLOWING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// Whether the answer built on this thread gives the session the results kept
-/// for it.
-pub(crate) fn delivers() -> bool {
-    !FOLLOWING.with(std::cell::Cell::get)
-}
-
 /// Results kept for the sessions until their next answer.
 #[derive(Debug, Default)]
 pub(crate) struct Background {
@@ -89,12 +77,20 @@ impl Background {
     }
 
     /// Takes the results kept for the session, in the order they ended.
-    pub(crate) fn take(&self, session: Option<&str>) -> Vec<BackgroundResult> {
+    fn take(&self, session: Option<&str>) -> Vec<BackgroundResult> {
         self.finished
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&session.map(str::to_owned))
             .unwrap_or_default()
+    }
+
+    /// Whether no result waits for any session.
+    fn is_empty(&self) -> bool {
+        self.finished
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_empty()
     }
 }
 
@@ -112,7 +108,9 @@ impl Engine {
         waited: Duration,
     ) -> Response {
         let id = self.inner.background.next_id();
-        let started = Instant::now().checked_sub(waited).unwrap_or_else(Instant::now);
+        let started = Instant::now()
+            .checked_sub(waited)
+            .unwrap_or_else(Instant::now);
         let engine = self.clone();
         let owned = request.clone();
         let call = id.clone();
@@ -128,18 +126,50 @@ impl Engine {
         if spawned.is_err() {
             // Without a thread the call is waited for here, as before.
             if let Some(response) = handle.wait(None) {
-                return self.follow_running_job(request, response);
+                return self.finish_call(request, response);
             }
         }
-        running_answer(request, &id, waited)
+        self.with_background_results(request, running_answer(request, &id, waited))
+    }
+
+    /// The answer that a host gives to the client for `response`, the result
+    /// of `request` that ended while the host waited: a job that it left
+    /// running is followed in the background, and the results of the session
+    /// that ended in the background since its last answer come with it.
+    #[must_use]
+    pub fn finish_call(&self, request: &Request, response: Response) -> Response {
+        let response = self.follow_running_job(request, response);
+        self.with_background_results(request, response)
+    }
+
+    /// `response` with the results kept for the session of `request` in
+    /// `background`, rendered again; the results are given once. Only the
+    /// answer that the host gives to the client takes them, so the result of a
+    /// call that itself goes on in the background never carries another one.
+    fn with_background_results(&self, request: &Request, response: Response) -> Response {
+        if self.inner.background.is_empty() {
+            return response;
+        }
+        let Ok(prepared) = self.prepare(request) else {
+            return response;
+        };
+        let session = prepared.session.as_ref().map(|session| session.as_str());
+        let results = self.inner.background.take(session);
+        if results.is_empty() {
+            return response;
+        }
+        let mut report = response.report;
+        report.background.extend(results);
+        // The options of the session (its base and its defaults) shape the
+        // answer as they shaped it before.
+        respond_with(&report, &prepared.options)
     }
 
     /// Follows the job of an answer with the status `running` (a program of
     /// `run` that continued as a job) in the background, so that its result
     /// comes with the next answer of the session, and says so in the record
     /// `job` of the answer. Another answer is returned as it is.
-    #[must_use]
-    pub fn follow_running_job(&self, request: &Request, mut response: Response) -> Response {
+    fn follow_running_job(&self, request: &Request, mut response: Response) -> Response {
         let Some(id) = running_job(&response.report) else {
             return response;
         };
@@ -160,7 +190,6 @@ impl Engine {
         let spawned = std::thread::Builder::new()
             .name(BACKGROUND_THREAD_NAME.to_owned())
             .spawn(move || {
-                FOLLOWING.with(|following| following.set(true));
                 let ended = engine.execute(&follow, &CancelToken::new(), None);
                 engine.keep_result(&origin, job, started, &ended);
             });
@@ -168,7 +197,10 @@ impl Engine {
             && let Some(record) = response.report.job.as_mut()
         {
             record.set(DELIVERY_FIELD, Value::Text(NEXT_ANSWER.to_owned()));
-            response = respond_with(&response.report, &request.options);
+            let options = self
+                .prepare(request)
+                .map_or_else(|_| request.options.clone(), |prepared| prepared.options);
+            response = respond_with(&response.report, &options);
         }
         response
     }
@@ -176,14 +208,16 @@ impl Engine {
     /// Keeps the result of a call or job that ended in the background for the
     /// session of `request`.
     fn keep_result(&self, request: &Request, id: String, started: Instant, response: &Response) {
-        let session = self
-            .prepare(request)
-            .ok()
-            .and_then(|prepared| prepared.session)
+        let prepared = self.prepare(request).ok();
+        let session = prepared
+            .as_ref()
+            .and_then(|prepared| prepared.session.as_ref())
             .map(|session| session.as_str().to_owned());
+        // The text keeps the base and the defaults of the session, in the
+        // text form whatever form the session asks for.
         let text_options = RequestOptions {
             format: Some(OutputFormat::Text),
-            ..request.options.clone()
+            ..prepared.map_or_else(|| request.options.clone(), |prepared| prepared.options)
         };
         let text = respond_with(&response.report, &text_options)
             .rendered

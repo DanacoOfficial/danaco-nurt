@@ -105,7 +105,7 @@ impl Backend for Engine {
         let mut cancelled = false;
         loop {
             if let Some(response) = handle.wait(Some(CANCEL_POLL)) {
-                return Ok(self.follow_running_job(request, response));
+                return Ok(self.finish_call(request, response));
             }
             if !cancelled && cancel.is_cancelled() {
                 handle.cancel();

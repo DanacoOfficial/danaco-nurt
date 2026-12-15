@@ -309,6 +309,10 @@ pub(crate) struct Settings {
     /// skipped after a review (see [`LogBuilder::review_interval`]); zero
     /// reviews at every call.
     pub(crate) review_interval: Duration,
+    /// The expiry review after a commit runs on a thread of its own, so that
+    /// the call that committed does not wait for it (see
+    /// [`LogBuilder::review_in_background`]).
+    pub(crate) review_in_background: bool,
 }
 
 /// Context shared by all modules of the log store.
@@ -343,6 +347,27 @@ pub(crate) struct LogCtx {
 }
 
 impl LogCtx {
+    /// A context with the same services and settings for a thread of its
+    /// own, such as the expiry review after a commit. The cascade of
+    /// preservation paths and the recovery of the process are not shared: a
+    /// review keeps no previous content and does not recover.
+    pub(crate) fn detached(&self) -> Self {
+        Self {
+            fs: Arc::clone(&self.fs),
+            providers: self.providers.clone(),
+            admission: Arc::clone(&self.admission),
+            limits: Arc::clone(&self.limits),
+            clock: Arc::clone(&self.clock),
+            logs: Arc::clone(&self.logs),
+            state: self.state.clone(),
+            failpoints: Arc::clone(&self.failpoints),
+            settings: self.settings.clone(),
+            space: self.space.clone(),
+            startup: OnceLock::new(),
+            rescue: crate::rescue::Rescue::default(),
+        }
+    }
+
     /// Layouts of the trash directories of all volumes with an active
     /// log.
     pub(crate) fn active_logs(&self) -> Vec<TrashLayout> {
@@ -449,6 +474,7 @@ impl LogBuilder {
                     lock_timeout: DEFAULT_LOCK_TIMEOUT,
                     reference_schemes: Vec::new(),
                     review_interval: Duration::ZERO,
+                    review_in_background: false,
                 },
                 space: None,
                 startup: OnceLock::new(),
@@ -499,6 +525,19 @@ impl LogBuilder {
     #[must_use]
     pub fn review_interval(mut self, interval: Duration) -> Self {
         self.ctx.settings.review_interval = interval;
+        self
+    }
+
+    /// Runs the expiry review that follows a commit on a thread of its own.
+    /// The review reads every entry of every log volume, which takes seconds
+    /// for a log of hundreds of thousands of entries; on its own thread it
+    /// does not delay the call that committed. One review runs at a time in a
+    /// process; a review stopped by the end of the process is continued by a
+    /// later one, because reclaiming an entry can be resumed. The default is
+    /// off: the review runs before the commit returns.
+    #[must_use]
+    pub fn review_in_background(mut self, on: bool) -> Self {
+        self.ctx.settings.review_in_background = on;
         self
     }
 

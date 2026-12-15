@@ -65,7 +65,10 @@ fn defaults_keep_the_form_of_the_results_and_reject_other_names_and_words() {
     )
     .unwrap();
     assert_eq!(record.get("changed"), Some(&Value::Bool(true)));
-    assert_eq!(record.get("verbosity"), Some(&Value::Text("quiet".to_owned())));
+    assert_eq!(
+        record.get("verbosity"),
+        Some(&Value::Text("quiet".to_owned()))
+    );
     let kept = session_state::load(state.path(), "s-1");
     assert_eq!(kept.output.verbosity.as_deref(), Some("quiet"));
     assert_eq!(kept.output.diff.as_deref(), Some("stat"));
@@ -78,13 +81,19 @@ fn defaults_keep_the_form_of_the_results_and_reject_other_names_and_words() {
     .unwrap();
     assert_eq!(removed.get("diff"), Some(&Value::Null));
     assert_eq!(
-        session_state::load(state.path(), "s-1").output.verbosity.as_deref(),
+        session_state::load(state.path(), "s-1")
+            .output
+            .verbosity
+            .as_deref(),
         Some("quiet")
     );
 
     let word = call(
         &ctx,
-        vec![("defaults", env(&[("verbosity", Value::Text("loud".to_owned()))]))],
+        vec![(
+            "defaults",
+            env(&[("verbosity", Value::Text("loud".to_owned()))]),
+        )],
     )
     .unwrap_err();
     assert_eq!(word.code(), ErrorCode::InvalidValue);

@@ -50,12 +50,6 @@ impl Engine {
             });
         }
         self.save_report_file(&mut report, prepared);
-        if super::background::delivers() {
-            report.background = self
-                .inner
-                .background
-                .take(prepared.session.as_ref().map(|session| session.as_str()));
-        }
         let read = sink.and_then(ContinuationSink::take_read);
         let limit = first_page_limit(&report, prepared);
         let advanced = self.advance_continuation(&mut report, prepared, program, sink, limit);

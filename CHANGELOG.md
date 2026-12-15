@@ -158,14 +158,24 @@ are released with the next version.
   the fields the call asked for (`hash`, `details`); `exists` appears when a
   path does not exist. The other fields come with `verbosity: detailed` or
   `fields`.
-- `nurt mcp` does not hold a call longer than 3.5 s: a call that has not ended
-  by then answers with the status `running` and the identifier of the call
-  (`c1`) and goes on in the background, also when it holds a pipe, a
-  redirection, `steps` or `verify`. A program of `run` that continued as a job
-  is followed as well. The result of the call or job comes once with the next
-  answer of the session, in the new member `background` of the report and, in
-  the text forms, as `finished in the background: c1 · 41.2s · <program>`
-  before the result of that answer; the agent no longer has to poll `jobs`.
+- `nurt serve` and `nurt mcp` do not hold a call longer than 3.5 s: a call
+  that has not ended by then answers with the status `running` and the
+  identifier of the call (`c1`) and goes on in the background, also when it
+  holds a pipe, a redirection, `steps` or `verify`; a preview and a cancelled
+  call are waited for. A program of `run` that continued as a job is followed
+  as well. The result of the call or job comes once with the next answer of
+  the session, in the new member `background` of the report and, in the text
+  forms, as `finished in the background: c1 · 41.2s · <program>` before the
+  result of that answer; the agent no longer has to poll `jobs`. Only an
+  answer given to the client carries these results, so the result of a call
+  that itself went on in the background never holds another one. The results
+  are kept in the memory of the server and end with it. A client of
+  `nurt serve` (the libraries of the languages) that runs a program longer
+  than 3.5 s receives `running` and the result with its next call.
+- A `match` record of `search` that stands for a line with several matches
+  carries the further ones in the new field `others`, and `replace` after
+  `search` replaces every match of the line; before, only the first match of a
+  line was replaced (`blob/v0.1.9/` twice in one line).
 - `session defaults: {verbosity: "quiet", diff: "stat", format: "compact"}`
   keeps the form of the results for the later calls of the session that do not
   give these call parameters.
@@ -213,12 +223,23 @@ are released with the next version.
   publishes nothing; the wait for a publication now ends at such a
   registration and the server is asked at once. `code.actions` uses the same
   path.
-- The expiry review at the start of a program and after a commit spends at
-  most 300 ms on reclaiming entries and leaves the rest to the following
-  reviews; before, the first call after the end of a long session reclaimed
-  all its entries at once and was delayed by seconds.
-- The notes of a result in Polish (`language: pl`) translate their details;
-  before, a Polish sentence was followed by an English detail.
+- The expiry review after a commit runs on a thread of its own in the engine,
+  one at a time, so a call that commits (`undo`, `redo`, a change) no longer
+  waits while the review reads every entry of a large log; the review at the
+  start of a program and after a commit spends at most 300 ms on reclaiming
+  entries and leaves the rest to the following reviews.
+- The notes of a result in Polish (`language: pl`) translate their details,
+  also the reasons of an irreversible change, the size of a mass deletion and
+  the limits of the trash; before, a Polish sentence was followed by an
+  English detail.
+- With `base`, a path of an error that only holds the base inside it
+  (`/data/app/x` for the base `/app`) stays whole; before, the base was taken
+  out of the middle of the path.
+- A ready program of `fix` shown in one line writes a text with a line break
+  and a quote with escapes; before, a raw literal `r#"…"#` with `\n` in it read
+  back with the two characters `\` and `n`.
+- The tool description lists `run [...] |> lines |> filter text ~ /x/ |> first
+  5` as the form that replaces a pipe of a shell.
 - The expected parameters of an unknown one list first a parameter of which
   the written name is a part (`checkpoint_id` for `id`).
 - The Polish texts of `E_ROLLED_BACK` and `E_ASSERT` name a failed part of

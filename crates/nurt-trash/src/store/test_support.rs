@@ -1409,6 +1409,7 @@ impl Fixture {
                 lock_timeout: Duration::from_millis(200),
                 reference_schemes: vec![ProviderScheme("gitref".to_owned())],
                 review_interval: Duration::ZERO,
+                review_in_background: false,
             },
             space: None,
             startup: OnceLock::new(),

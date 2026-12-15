@@ -176,7 +176,10 @@ fn output_of(args: &BoundArgs, current: SessionOutput) -> Result<SessionOutput> 
             .find(|(setting, _)| *setting == name.as_str())
             .map(|(_, accepted)| *accepted)
         else {
-            let names: Vec<&str> = SessionOutput::SETTINGS.iter().map(|(setting, _)| *setting).collect();
+            let names: Vec<&str> = SessionOutput::SETTINGS
+                .iter()
+                .map(|(setting, _)| *setting)
+                .collect();
             return Err(Error::new(
                 ErrorCode::InvalidValue,
                 format!("`defaults` of a session names {}", names.join(", ")),

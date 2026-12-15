@@ -1724,7 +1724,7 @@ impl MutationTx for Tx<'_> {
             // interval has passed, so that a long-running process does not
             // keep entries over the limits until its next start. A failure
             // of the review does not fail the change that was committed.
-            crate::retention::expiry::sweep_after_commit(self.ctx).ok();
+            crate::retention::expiry::review_after_commit(self.ctx);
         }
         result
     }

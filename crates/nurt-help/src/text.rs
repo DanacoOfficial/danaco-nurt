@@ -304,6 +304,10 @@ const EXAMPLES: Block = Block {
             r#"run ["go","test","./..."] cwd: "/srv/app" |> assert exit_code: 0"#,
         ),
         Line::same(
+            2,
+            r#"run ["git","log","--oneline"] cwd: "/srv/app" |> lines |> filter text ~ /fix/ |> first 5"#,
+        ),
+        Line::same(
             4,
             "let ts = find \"/srv/app\" glob: \"**/*.ts\" |> filter modified > ago(1h)\n@ts |> count",
         ),

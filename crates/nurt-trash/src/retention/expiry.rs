@@ -1026,6 +1026,38 @@ pub(crate) fn sweep_after_commit(ctx: &LogCtx) -> Result<SweepReport> {
     Ok(swept.report)
 }
 
+/// A review after a commit is running on a thread of its own in this process.
+static REVIEW_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Runs [`sweep_after_commit`] for the commit that just ended: on a thread of
+/// its own when the log was built with `review_in_background`, one at a time
+/// in the process, otherwise before returning. A failure of the review does
+/// not concern the commit and is not reported.
+pub(crate) fn review_after_commit(ctx: &LogCtx) {
+    use std::sync::atomic::Ordering;
+    if !ctx.settings.review_in_background {
+        sweep_after_commit(ctx).ok();
+        return;
+    }
+    let store = CtxStore(ctx);
+    if review::is_recent(&store, ctx.settings.review_interval)
+        || REVIEW_RUNNING.swap(true, Ordering::AcqRel)
+    {
+        return;
+    }
+    let detached = ctx.detached();
+    let spawned = std::thread::Builder::new()
+        .name("nurt-trash-review".to_owned())
+        .spawn(move || {
+            sweep_after_commit(&detached).ok();
+            REVIEW_RUNNING.store(false, Ordering::Release);
+        });
+    if spawned.is_err() {
+        REVIEW_RUNNING.store(false, Ordering::Release);
+        sweep_after_commit(ctx).ok();
+    }
+}
+
 /// Completes the reclaim of an entry of the log store moved to
 /// `reap/<N>`, under the lock of the entry; idempotent. Used by recovery and
 /// by reclaim for space.

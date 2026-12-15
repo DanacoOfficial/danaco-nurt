@@ -526,30 +526,47 @@ fn a_call_that_continues_in_the_background_gives_its_result_with_the_next_answer
     barrier.wait();
     assert!(handle.wait(None).is_some());
 
-    let mut delivered = None;
+    // A second call goes on in the background while the result of the first
+    // one waits: the answer given for it may carry that result, its own result
+    // never does.
+    let second = h.engine.start(&request, Arc::new(Collect::default()));
+    barrier.wait();
+    let running = h
+        .engine
+        .continue_in_background(&request, &second, Duration::from_millis(3_500));
+    let mut results = running.report.background.clone();
+    barrier.wait();
+    assert!(second.wait(None).is_some());
+    let answer = |session: &str| {
+        let request = in_session(Request::program(FIND), session);
+        h.engine.finish_call(&request, h.engine.run(&request))
+    };
     for _ in 0..500 {
-        let answer = h.engine.run(&in_session(Request::program(FIND), "s-bg"));
-        if !answer.report.background.is_empty() {
-            delivered = Some(answer);
+        if results.len() >= 2 {
             break;
         }
+        let delivered = answer("s-bg");
+        if !delivered.report.background.is_empty() {
+            delivered.validate().unwrap();
+            let text = &delivered.rendered.as_ref().unwrap().text;
+            assert!(text.starts_with("finished in the background: c"), "{text}");
+        }
+        results.extend(delivered.report.background);
         std::thread::sleep(Duration::from_millis(10));
     }
-    let delivered = delivered.expect("the result of the call comes with a later answer");
-    let result = &delivered.report.background[0];
-    assert_eq!(result.id, "c1");
-    assert_eq!(result.program, BLOCKING);
-    let text = &delivered.rendered.as_ref().unwrap().text;
+    let ids: Vec<&str> = results.iter().map(|result| result.id.as_str()).collect();
+    assert_eq!(ids, ["c1", "c2"]);
+    assert_eq!(results[0].program, BLOCKING);
     assert!(
-        text.starts_with("finished in the background: c1 "),
-        "{text}"
+        !results[1].text.contains("finished in the background"),
+        "{}",
+        results[1].text
     );
-    delivered.validate().unwrap();
-
-    let again = h.engine.run(&in_session(Request::program(FIND), "s-bg"));
-    assert!(again.report.background.is_empty(), "a result is given once");
-    let other = h.engine.run(&in_session(Request::program(FIND), "s-other"));
-    assert!(other.report.background.is_empty());
+    assert!(
+        answer("s-bg").report.background.is_empty(),
+        "a result is given once"
+    );
+    assert!(answer("s-other").report.background.is_empty());
 }
 
 #[test]

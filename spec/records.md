@@ -261,6 +261,7 @@ Match of a search.
 | `end_line` | int | no | Last line of a multi-line match. |
 | `end_column` | int | no | Column after the match on the last line. |
 | `summarized` | bool | no | Only counted, not shown in full. |
+| `others` | list<object [`MatchPart`](#matchpart)> | no | The further matches of the line, in order, when it holds more than one and a record stands for a line (without `only_matching`); `replace` replaces them with the first one. |
 
 ### item
 
@@ -1653,6 +1654,17 @@ Symbol enclosing a match.
 | `kind` | enum(function\|method\|class\|struct\|interface\|enum\|variable\|constant\|field\|module\|type\|macro\|other) | yes | Kind of the symbol. |
 | `line` | int | yes | First line, from 1. |
 | `end_line` | int | no | Last line. |
+
+### MatchPart
+
+Further match on the line of a `match` record, after the first one.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `column` | int | yes | Column of the match, from 1. |
+| `text` | text | yes | Matched text. |
+| `groups` | list<text> | no | Capture groups by number; `null` for a group that did not match. |
+| `named` | map<text> | no | Named capture groups. |
 
 ### RelatedLocation
 

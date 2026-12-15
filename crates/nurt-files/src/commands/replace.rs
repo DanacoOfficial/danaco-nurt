@@ -580,9 +580,23 @@ fn record_target(path: AbsPath, kind: RecordKind) -> Target {
 fn absorb_record(target: &mut Target, kind: RecordKind, record: value::Record) -> Result<()> {
     match (kind, &mut target.work) {
         (RecordKind::Match, Work::Matches(matches)) => {
-            let found = record::Match::try_from(record)?;
+            let mut found = record::Match::try_from(record)?;
             target.etag.get_or_insert_with(|| found.etag.clone());
-            matches.push(found);
+            // A record of a line carries the further matches of the line;
+            // each is replaced as a match of its own.
+            let others = found.others.take().unwrap_or_default();
+            let line = found.no;
+            matches.push(found.clone());
+            for other in others {
+                matches.push(record::Match {
+                    no: line,
+                    column: other.column,
+                    text: other.text,
+                    groups: other.groups,
+                    named: other.named,
+                    ..found.clone()
+                });
+            }
         }
         (RecordKind::Line, Work::Pattern(region)) => {
             let line = record::Line::try_from(record)?;

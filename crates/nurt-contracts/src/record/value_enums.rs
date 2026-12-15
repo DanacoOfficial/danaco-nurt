@@ -714,6 +714,20 @@ object_struct! {
 }
 
 object_struct! {
+    /// Further match on the line of a `match` record, after the first one.
+    MatchPart {
+        /// Column of the match, from 1.
+        column: u64,
+        /// Matched text.
+        text: String,
+        /// Capture groups by number; `null` for a group that did not match.
+        groups: Option<Vec<Option<String>>>,
+        /// Named capture groups.
+        named: Option<IndexMap<String, Option<String>>>,
+    }
+}
+
+object_struct! {
     /// Related position in a file.
     RelatedLocation {
         /// File.

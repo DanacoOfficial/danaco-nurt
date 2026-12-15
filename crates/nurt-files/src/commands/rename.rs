@@ -958,7 +958,8 @@ mod tests {
         let test = TestContext::new();
         let short = file(&test, "/c/a", b"short");
         let long = file(&test, "/c/aa", b"long");
-        let call = by_pattern(Value::Text("a".to_owned()), "aa");
+        // A text names a whole name; a regular expression replaces every `a`.
+        let call = by_pattern(regex("a"), "aa");
         let renamed = run(
             &Rename,
             &test,

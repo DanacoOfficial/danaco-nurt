@@ -3719,6 +3719,16 @@
             "null"
           ],
           "description": "Only counted, not shown in full."
+        },
+        "others": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/MatchPart"
+          },
+          "description": "The further matches of the line, in order, when it holds more than\none and a record stands for a line (without `only_matching`);\n`replace` replaces them with the first one."
         }
       },
       "required": [
@@ -3781,6 +3791,52 @@
         }
       ],
       "description": "Engine that evaluated a regular expression."
+    },
+    "MatchPart": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Column of the match, from 1."
+        },
+        "text": {
+          "type": "string",
+          "description": "Matched text."
+        },
+        "groups": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": "Capture groups by number; `null` for a group that did not match."
+        },
+        "named": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": "Named capture groups."
+        }
+      },
+      "required": [
+        "column",
+        "text"
+      ],
+      "description": "Further match on the line of a `match` record, after the first one."
     },
     "Item": {
       "type": "object",

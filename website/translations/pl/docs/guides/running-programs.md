@@ -43,7 +43,7 @@ run ["npm", "run", "build"] cwd: "/srv/app" show: errors tail: 40
 
 ## Długie wywołania agenta {#long-calls-of-an-agent}
 
-`nurt mcp` nie trzyma wywołania agenta dłużej niż 3,5 s. Wywołanie, które do tego czasu się nie skończyło, także `run` z potokiem albo przekierowaniem, blok `steps` czy `verify`, odpowiada od razu statusem `running` i identyfikatorem wywołania (`c1`), a dalej trwa w tle. Zwykły `run` po swoim `wait` (domyślnie 3 s) staje się zadaniem (`j3`) i jest śledzony tak samo. Wynik wywołania albo zadania przychodzi raz z następną odpowiedzią tej samej sesji, przed wynikiem tej odpowiedzi:
+`nurt serve` (serwer bibliotek i narzędzia Nurt w Danaco Code CLI) i `nurt mcp` nie trzymają wywołania agenta dłużej niż 3,5 s; na podgląd i anulowane wywołanie czekają do końca. Wywołanie, które do tego czasu się nie skończyło, także `run` z potokiem albo przekierowaniem, blok `steps` czy `verify`, odpowiada od razu statusem `running` i identyfikatorem wywołania (`c1`), a dalej trwa w tle. Zwykły `run` po swoim `wait` (domyślnie 3 s) staje się zadaniem (`j3`) i jest śledzony tak samo. Wynik wywołania albo zadania przychodzi raz z następną odpowiedzią tej samej sesji, przed wynikiem tej odpowiedzi:
 
 ```text
 finished in the background: c1 · 41.2s · run ["cargo", "test"] cwd: "/srv/app" show: errors
@@ -51,7 +51,7 @@ finished in the background: c1 · 41.2s · run ["cargo", "test"] cwd: "/srv/app"
 OK read · matched 1 · shown 1
 ```
 
-Agent może więc zająć się inną pracą i nie musi odpytywać `jobs`; raport JSON niesie ten sam wynik w `background`.
+Agent może więc zająć się inną pracą i nie musi odpytywać `jobs`; raport JSON niesie ten sam wynik w `background`. Takie wyniki niesie tylko odpowiedź oddana klientowi, więc wynik wywołania, które samo przeszło w tło, nigdy nie zawiera innego. Wyniki są przechowywane w pamięci serwera: serwer, który się kończy, traci te jeszcze nieoddane.
 
 ## Kody zakończenia {#exit-codes}
 
