@@ -32,6 +32,7 @@
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -41,6 +42,21 @@ use crate::os::{self, ChildKind};
 
 /// Size of the buffer of a pump, in bytes.
 const PUMP_BUFFER_BYTES: usize = 16 * 1024;
+
+/// Held while a pipe is created and a program is started.
+///
+/// macOS has no atomic `pipe2`: the standard library creates a pipe and then
+/// marks its ends close-on-exec. A program started on another thread between
+/// the two steps inherits an end of the pipe and keeps it open, so the reader
+/// of that pipe never sees the end of the stream. Both sides of `a | b` start
+/// programs at the same time, so every creation of a pipe and every start of a
+/// program takes this lock.
+static SPAWN_LOCK: Mutex<()> = Mutex::new(());
+
+/// Takes [`SPAWN_LOCK`]; a lock poisoned by a panic is still usable.
+pub(crate) fn lock_spawn() -> MutexGuard<'static, ()> {
+    SPAWN_LOCK.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// How long the wait for a program in a group of its own sleeps between two
 /// checks, in milliseconds.
@@ -261,6 +277,7 @@ pub(crate) fn spawn(
         && io.same_target(1, 2);
     let out = output_route(io, 1, spec.connect);
     let err = output_route(io, 2, spec.connect);
+    let spawn_guard = lock_spawn();
     command.stdin(stdio_of(input));
     let mut merged_reader = None;
     if merged {
@@ -276,6 +293,7 @@ pub(crate) fn spawn(
     let _ = os::take_interrupt();
     let mut child = command.spawn()?;
     drop(command);
+    drop(spawn_guard);
 
     let mut pumps = Vec::new();
     if input == Route::Pipe
