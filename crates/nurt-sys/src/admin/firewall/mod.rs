@@ -21,10 +21,13 @@
 //!
 //! The effect of `allow`, `deny` and `remove` is a change of the target
 //! `firewall:<rule>` from `absent` to `present` or back. `undo` runs the
-//! opposite command (see [`crate::admin::undo`]).
+//! opposite command (see [`crate::admin::undo`]). A change, and so its undo,
+//! runs under the lock of the host (see [`lock`]), so two sessions never
+//! change the rules at the same time.
 
 mod backend;
 mod firewalld;
+pub(crate) mod lock;
 mod model;
 mod nftables;
 mod pf;
@@ -520,6 +523,10 @@ impl EffectStage for FirewallChange {
             .ok_or_else(|| Error::new(ErrorCode::StageFailed, "the firewall change has no plan"))?;
         let tool = Tool::from_ctx(ctx)?;
         let backend = select(&tool, &state.backend, &state.table)?;
+        // Held to the end of the change: the reads, the change of the rules and
+        // the deletion of an emptied table of one session never interleave
+        // with those of another.
+        let _held = lock::take(ctx)?;
         let mut outcome = EffectOutcome::new(StageOutput::none());
         let mut done: Vec<Step> = Vec::new();
         for step in &state.steps {
@@ -641,39 +648,93 @@ mod tests {
         assert_eq!(process.lines().len(), 1);
     }
 
-    /// Covers the case: remove deletes by handle and records the removed rule.
-    #[test]
-    fn remove_deletes_by_handle_and_records_the_removed_rule() {
-        let process = FakeProcess::new();
-        process.reply(
-            "nft -j list ruleset",
-            r#"{"nftables":[{"chain":{"family":"inet","table":"nurt_test_a","name":"input","handle":1,"type":"filter","hook":"input","prio":0,"policy":"accept"}},{"rule":{"family":"inet","table":"nurt_test_a","chain":"input","handle":7,"comment":"nurt:deny tcp 22 in any -","expr":[]}}]}"#,
-        );
-        let ctx = ctx(System::Linux, &process);
-        let request = args(
+    /// The ruleset of the table `nurt_test_a` with its accepting chain `input`
+    /// and the rule with handle 7.
+    const ONE_RULE_NFT: &str = r#"{"nftables":[{"chain":{"family":"inet","table":"nurt_test_a","name":"input","handle":1,"type":"filter","hook":"input","prio":0,"policy":"accept"}},{"rule":{"family":"inet","table":"nurt_test_a","chain":"input","handle":7,"comment":"nurt:deny tcp 22 in any -","expr":[]}}]}"#;
+
+    /// The ruleset after the rule with handle 7 was deleted: the accepting
+    /// chain alone.
+    const NO_RULE_NFT: &str = r#"{"nftables":[{"chain":{"family":"inet","table":"nurt_test_a","name":"input","handle":1,"type":"filter","hook":"input","prio":0,"policy":"accept"}}]}"#;
+
+    /// The ruleset after the rule with handle 7 was deleted and another
+    /// process added a rule of its own to the table.
+    const FOREIGN_RULE_NFT: &str = r#"{"nftables":[{"chain":{"family":"inet","table":"nurt_test_a","name":"input","handle":1,"type":"filter","hook":"input","prio":0,"policy":"accept"}},{"rule":{"family":"inet","table":"nurt_test_a","chain":"input","handle":9,"expr":[]}}]}"#;
+
+    /// The arguments of the removal of the rule of port 22 for the tests.
+    fn remove_22() -> BoundArgs {
+        args(
             "firewall.remove",
             &[
                 ("port", Value::Int(22)),
                 ("backend", word("nftables")),
                 ("table", text("nurt_test_a")),
             ],
-        );
+        )
+    }
+
+    /// Plans and applies the removal of the rule of port 22 on a host whose
+    /// ruleset lists the rule for the plan and for the removal, and then
+    /// `after`.
+    fn remove_with(after: &str) -> Vec<String> {
+        let process = FakeProcess::new();
+        process.reply("nft -j list ruleset", after);
+        process.reply_once("nft -j list ruleset", ONE_RULE_NFT);
+        process.reply_once("nft -j list ruleset", ONE_RULE_NFT);
+        let ctx = ctx(System::Linux, &process);
         let plan = FirewallChange::REMOVE
-            .plan(&request, input(), &ctx)
+            .plan(&remove_22(), input(), &ctx)
+            .unwrap();
+        let mut tx = RecordingTx::default();
+        FirewallChange::REMOVE
+            .apply(&remove_22(), plan, &mut tx, &ctx)
+            .unwrap();
+        process.lines()
+    }
+
+    /// Covers the case: a rule that another process added to the table between
+    /// the listing before the removal and the listing after it keeps the table.
+    #[test]
+    fn remove_keeps_a_table_that_gained_a_rule_meanwhile() {
+        let lines = remove_with(FOREIGN_RULE_NFT);
+        assert_eq!(
+            lines.last().map(String::as_str),
+            Some("nft -j list ruleset"),
+            "{lines:?}"
+        );
+        assert!(
+            !lines
+                .iter()
+                .any(|line| line.starts_with("nft delete table")),
+            "{lines:?}"
+        );
+    }
+
+    /// Covers the case: remove deletes by handle and records the removed rule.
+    #[test]
+    fn remove_deletes_by_handle_and_records_the_removed_rule() {
+        // The rule was the only one of the table, whose chain only accepts,
+        // and the listing after the deletion shows the table so: it filters
+        // nothing any more and is deleted with the rule.
+        let lines = remove_with(NO_RULE_NFT);
+        assert_eq!(
+            lines[lines.len() - 3..],
+            [
+                "nft delete rule inet nurt_test_a input handle 7".to_owned(),
+                "nft -j list ruleset".to_owned(),
+                "nft delete table inet nurt_test_a".to_owned(),
+            ]
+        );
+        let process = FakeProcess::new();
+        process.reply("nft -j list ruleset", ONE_RULE_NFT);
+        let ctx = ctx(System::Linux, &process);
+        let plan = FirewallChange::REMOVE
+            .plan(&remove_22(), input(), &ctx)
             .unwrap();
         assert_eq!(
             plan.changes[0].path.as_str(),
             "firewall:deny tcp 22 in any -"
         );
         assert_eq!(plan.changes[0].before.as_deref(), Some("present"));
-        let mut tx = RecordingTx::default();
-        FirewallChange::REMOVE
-            .apply(&request, plan, &mut tx, &ctx)
-            .unwrap();
-        assert_eq!(
-            process.lines().last().unwrap(),
-            "nft delete rule inet nurt_test_a input handle 7"
-        );
     }
 
     /// Covers the case: remove of a missing rule is not found.

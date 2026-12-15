@@ -363,23 +363,48 @@ fn privilege_error(message: String) -> Error {
 pub(crate) fn failure(call: &Call, output: &Output) -> Error {
     let text = format!("{}\n{}", output.stderr, output.stdout).to_lowercase();
     let tail = tail_of(&output.stderr, &output.stdout);
+    let lines = lines_of(&tail);
+    // A message is one line: the lines of the program are joined, and kept
+    // one by one in the detail `output` when there are several.
+    let said = lines.join(" ");
+    let with_lines = |error: Error| {
+        if lines.len() > 1 {
+            error.with_detail("output", lines.clone().into())
+        } else {
+            error
+        }
+    };
     if DENIED.iter().any(|phrase| text.contains(phrase)) {
-        return Error::new(
-            ErrorCode::Privilege,
-            format!("`{}` needs administrator rights: {tail}", call.program),
-        )
-        .with_fix("repeat the call with `privilege: elevated`")
-        .with_detail("program", call.program.clone().into());
+        return with_lines(
+            Error::new(
+                ErrorCode::Privilege,
+                format!("`{}` needs administrator rights: {said}", call.program),
+            )
+            .with_fix("repeat the call with `privilege: elevated`")
+            .with_detail("program", call.program.clone().into()),
+        );
     }
     let status = output.code.map_or_else(
         || "was stopped".to_owned(),
         |code| format!("exited with code {code}"),
     );
-    Error::new(
-        ErrorCode::StageFailed,
-        format!("`{}` {status}: {tail}", call.program),
+    with_lines(
+        Error::new(
+            ErrorCode::StageFailed,
+            format!("`{}` {status}: {said}", call.program),
+        )
+        .with_detail("program", call.program.clone().into()),
     )
-    .with_detail("program", call.program.clone().into())
+}
+
+/// The lines of the output of a program without the space around them and
+/// without the empty ones.
+fn lines_of(text: &str) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Returns the text of the tail of the error output, or of the output.
@@ -417,6 +442,29 @@ mod tests {
             &Call::new("netsh", &["advfirewall", "firewall", "add", "rule"]),
             &output,
         )
+    }
+
+    /// Covers the case: the message of a program that wrote several lines is
+    /// one line, and the detail `output` keeps the lines one by one.
+    #[test]
+    fn the_lines_of_a_program_are_joined_in_the_message() {
+        let error = failed(
+            "mount: /mnt/a: special device /dev/x does not exist.\n       dmesg(1) may have more information.\n",
+        );
+        assert!(!error.message.contains('\n'), "{}", error.message);
+        assert!(
+            error
+                .message
+                .ends_with("does not exist. dmesg(1) may have more information."),
+            "{}",
+            error.message
+        );
+        let lines = error
+            .details
+            .get("output")
+            .and_then(|value| value.as_array());
+        assert_eq!(lines.map(Vec::len), Some(2));
+        assert!(failed("one line\n").details.get("output").is_none());
     }
 
     /// Covers the case: a refusal is recognised in another display language.

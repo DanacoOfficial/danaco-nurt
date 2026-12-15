@@ -29,6 +29,7 @@ use nurt_contracts::log::{
 use nurt_contracts::report::IrreversibleEntry;
 
 use super::System;
+use super::firewall::lock::LockDir;
 use super::mounts::MountState;
 use super::native::{NativeAdmin, NativeError, NativeOp, NativeResult, NoNative};
 use super::network::{DnsState, Route};
@@ -94,6 +95,9 @@ struct Reply {
     code: i32,
     stdout: String,
     stderr: String,
+    /// The reply answers one call and is then dropped; such replies answer in
+    /// the order they were registered, before the lasting ones.
+    once: bool,
 }
 
 /// Process host that answers by command line and records every call.
@@ -121,13 +125,26 @@ impl FakeProcess {
         self.reply_with(prefix, code, "", stderr)
     }
 
+    /// Reply with `stdout` and code 0 to the next one command line that starts
+    /// with `prefix`; successive calls of this function give the successive
+    /// replies of the same command, as a state that changes between two calls.
+    pub(crate) fn reply_once(&self, prefix: &str, stdout: &str) -> &Self {
+        self.push(prefix, 0, stdout, "", true)
+    }
+
     /// Adds the reply for the commands with the prefix.
     fn reply_with(&self, prefix: &str, code: i32, stdout: &str, stderr: &str) -> &Self {
+        self.push(prefix, code, stdout, stderr, false)
+    }
+
+    /// Adds a reply.
+    fn push(&self, prefix: &str, code: i32, stdout: &str, stderr: &str, once: bool) -> &Self {
         self.replies.lock().expect("replies").push(Reply {
             prefix: prefix.to_owned(),
             code,
             stdout: stdout.to_owned(),
             stderr: stderr.to_owned(),
+            once,
         });
         self
     }
@@ -174,11 +191,17 @@ impl ProcessHost for FakeProcess {
                 .expect("stdin")
                 .push(String::from_utf8_lossy(bytes).into_owned());
         }
-        let replies = self.replies.lock().expect("replies");
-        let reply = replies
+        let mut replies = self.replies.lock().expect("replies");
+        let single = replies
             .iter()
-            .rev()
-            .find(|reply| line.starts_with(&reply.prefix));
+            .position(|reply| reply.once && line.starts_with(&reply.prefix))
+            .map(|position| replies.remove(position));
+        let reply = single.as_ref().or_else(|| {
+            replies
+                .iter()
+                .rev()
+                .find(|reply| !reply.once && line.starts_with(&reply.prefix))
+        });
         Ok(match reply {
             Some(reply) => ProgramOutcome {
                 exit_code: Some(reply.code),
@@ -234,6 +257,18 @@ pub(crate) fn preview_ctx(system: System, process: &Arc<FakeProcess>) -> ExecCtx
     context_with(system, process, Arc::new(NoNative), options)
 }
 
+/// Execution context of a Linux host over `process` whose firewall changes
+/// take their lock in `dir`.
+pub(crate) fn ctx_with_lock_dir(process: &Arc<FakeProcess>, dir: &Path) -> ExecCtx {
+    build(
+        System::Linux,
+        process,
+        Arc::new(NoNative),
+        RequestOptions::default(),
+        LockDir(Some(dir.to_path_buf())),
+    )
+}
+
 /// Builds the context of the system for the tests.
 fn context(system: System, process: &Arc<FakeProcess>, native: Arc<dyn NativeAdmin>) -> ExecCtx {
     context_with(system, process, native, RequestOptions::default())
@@ -245,6 +280,19 @@ fn context_with(
     process: &Arc<FakeProcess>,
     native: Arc<dyn NativeAdmin>,
     options: RequestOptions,
+) -> ExecCtx {
+    // No lock of the host: a test does not write outside its own directory.
+    build(system, process, native, options, LockDir(None))
+}
+
+/// Builds the context of the system with the options and the directory of the
+/// lock of the firewall changes.
+fn build(
+    system: System,
+    process: &Arc<FakeProcess>,
+    native: Arc<dyn NativeAdmin>,
+    options: RequestOptions,
+    lock: LockDir,
 ) -> ExecCtx {
     let os = match system {
         System::Linux => Os::Linux,
@@ -275,6 +323,7 @@ fn context_with(
     let process: Arc<dyn ProcessHost> = process.clone();
     let mut extensions = Extensions::new();
     extensions.insert::<dyn NativeAdmin>(native);
+    extensions.insert(Arc::new(lock));
     ExecCtx::builder(Arc::new(TestClock), Arc::new(host))
         .services(Arc::new(Services::new().with_process_host(process)))
         .extensions(extensions)

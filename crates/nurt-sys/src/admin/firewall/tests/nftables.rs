@@ -50,6 +50,23 @@ fn rules_with_other_conditions_are_not_read_as_plain_rules() {
     assert_eq!(rules[1].listed.rule, None);
 }
 
+/// Covers the case: a table that holds only accepting filter chains is told
+/// apart from one with a chain that drops, with a set, or with no chain.
+#[test]
+fn a_table_of_accepting_chains_is_recognised() {
+    assert!(holds_only_accepting_chains(RULESET, "nurt"));
+    assert!(holds_only_accepting_chains(RULESET, "filter"));
+    assert!(!holds_only_accepting_chains(RULESET, "absent"));
+    let dropping = RULESET.replace("\"policy\":\"accept\"", "\"policy\":\"drop\"");
+    assert!(!holds_only_accepting_chains(&dropping, "nurt"));
+    let with_set = RULESET.replace(
+        "{\"metainfo\":{\"version\":\"1.0.9\"}},",
+        "{\"set\":{\"family\":\"inet\",\"table\":\"nurt\",\"name\":\"allowed\"}},",
+    );
+    assert!(!holds_only_accepting_chains(&with_set, "nurt"));
+    assert!(!holds_only_accepting_chains("table inet nurt {", "nurt"));
+}
+
 #[test]
 fn rejects_text_that_is_not_json() {
     assert_eq!(

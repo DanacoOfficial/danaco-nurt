@@ -308,6 +308,7 @@ fn read_account(name: &str) -> NativeResult<Option<AccountState>> {
         groups: Vec::new(),
         comment: from_wide_ptr(info.usri3_full_name),
         locked: info.usri3_flags & UF_ACCOUNTDISABLE != 0,
+        home_made: false,
     };
     // SAFETY: `buffer` was allocated by the interface and is not used again.
     unsafe { NetApiBufferFree(buffer.cast::<std::ffi::c_void>()) };

@@ -140,6 +140,9 @@ pub(crate) struct Plan {
     /// Texts that describe the effect of the change for a preview, in
     /// addition to the changes.
     pub notes: Vec<String>,
+    /// Path at which the creation of an account is expected to make the home
+    /// directory: no entry stood there when the plan was made.
+    pub home_absent: Option<String>,
 }
 
 /// Plans the command of `args` on `system`.

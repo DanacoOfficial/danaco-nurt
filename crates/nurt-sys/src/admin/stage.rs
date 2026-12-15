@@ -25,7 +25,7 @@ use nurt_contracts::value::{Record, Value};
 
 use super::effects::marker as opening_marker;
 use super::sys::{CtxSys, Sys, run_ok};
-use super::{COMMANDS, Plan, StateChange, plan};
+use super::{COMMANDS, Plan, StateChange, accounts, plan};
 
 /// An administration command; see the module documentation for the list.
 ///
@@ -123,12 +123,8 @@ pub(crate) fn effect_plan(command: &str, planned: &Plan) -> EffectPlan {
         note.detail = Some(reason.clone());
         effect.notable.push(note);
         return effect.with_state(Plan {
-            calls: Vec::new(),
-            files: Vec::new(),
-            changes: Vec::new(),
-            irreversible: None,
             unchanged: Some(reason.clone()),
-            notes: Vec::new(),
+            ..Plan::default()
         });
     }
     for state in &planned.changes {
@@ -198,7 +194,7 @@ pub(crate) fn apply_plan<'a>(
         outcome.changes.push(file_change(op));
     }
     let mut records: Vec<Record> = Vec::new();
-    for state in &planned.changes {
+    for state in &accounts::observed(system, &planned) {
         outcome.changes.push(state_change(state));
         records.push(effect_record(command, state, EffectStatus::Ok).into());
     }

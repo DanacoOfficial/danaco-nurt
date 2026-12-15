@@ -21,7 +21,7 @@ use nurt_contracts::error::Result;
 use nurt_contracts::report::NotableEntry;
 
 use super::native::NativeAdmin;
-use super::sys::{Call, Output, Sys};
+use super::sys::{Call, Output, PathKind, Sys};
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct User {
@@ -46,6 +46,12 @@ pub(crate) struct State {
     pub sysctl: BTreeMap<String, String>,
     pub modules: BTreeSet<String>,
     pub files: BTreeMap<String, String>,
+    /// The kinds of the paths that the test declares; any other path is not
+    /// inspected, as on a system whose paths cannot be examined.
+    pub paths: BTreeMap<String, PathKind>,
+    /// The directory of the home directories that `useradd -D` gives;
+    /// [`DEFAULT_HOMES`] when not set.
+    pub homes: Option<String>,
     pub schedule: Option<String>,
     pub passwords: BTreeMap<String, String>,
     pub lsblk: String,
@@ -59,6 +65,10 @@ pub(crate) struct FakeSys {
     pub log: Mutex<Vec<Call>>,
     now: i128,
 }
+
+/// The directory of the home directories of the fake Linux system unless a
+/// test sets another one.
+pub(crate) const DEFAULT_HOMES: &str = "/home";
 
 /// Builds the output of a finished call for the tests.
 fn done(code: i32, stdout: &str, stderr: &str) -> Result<Output> {
@@ -144,6 +154,31 @@ impl FakeSys {
             .insert(path.to_owned(), text.to_owned());
     }
 
+    /// Declares the kind of the object at `path` of the fake system.
+    pub(crate) fn set_path(&self, path: &str, kind: PathKind) {
+        self.state
+            .lock()
+            .unwrap()
+            .paths
+            .insert(path.to_owned(), kind);
+    }
+
+    /// Sets the directory of the home directories that `useradd -D` gives and
+    /// in which `useradd` makes a home directory.
+    pub(crate) fn set_homes(&self, homes: &str) {
+        self.state.lock().unwrap().homes = Some(homes.to_owned());
+    }
+
+    /// The directory of the home directories of the fake system.
+    pub(crate) fn homes(&self) -> String {
+        self.state
+            .lock()
+            .unwrap()
+            .homes
+            .clone()
+            .unwrap_or_else(|| DEFAULT_HOMES.to_owned())
+    }
+
     /// Returns the content of a file of the fake system.
     pub(crate) fn file(&self, path: &str) -> Option<String> {
         self.state.lock().unwrap().files.get(path).cloned()
@@ -166,6 +201,12 @@ impl Sys for FakeSys {
     /// Reads the text of the file of the fake system.
     fn read_file(&self, path: &str) -> Result<Option<String>> {
         Ok(self.state.lock().unwrap().files.get(path).cloned())
+    }
+
+    /// Returns the declared kind of the path; `None` for a path the test does
+    /// not declare.
+    fn path_kind(&self, path: &str) -> Option<PathKind> {
+        self.state.lock().unwrap().paths.get(path).copied()
     }
 
     /// Returns the fixed time in nanoseconds.
@@ -249,6 +290,10 @@ impl Sys for FakeSys {
                 ),
                 None => done(1, "", "unknown user"),
             },
+            "useradd" if args.len() == 1 && last == "-D" => {
+                let homes = state.homes.as_deref().unwrap_or(DEFAULT_HOMES);
+                done(0, &format!("GROUP=100\nHOME={homes}\nSHELL=/bin/sh\n"), "")
+            }
             "useradd" => {
                 let name = last;
                 if state.users.contains_key(&name) {
@@ -266,7 +311,14 @@ impl Sys for FakeSys {
                             .max(999)
                             + 1
                     });
-                let home = flag_value(args, "-d").unwrap_or_else(|| format!("/home/{name}"));
+                let homes = state.homes.as_deref().unwrap_or(DEFAULT_HOMES);
+                let home = flag_value(args, "-d").unwrap_or_else(|| format!("{homes}/{name}"));
+                // `-m` makes the home directory when nothing stands there.
+                if args.iter().any(|arg| arg == "-m")
+                    && state.paths.get(&home) == Some(&PathKind::Missing)
+                {
+                    state.paths.insert(home.clone(), PathKind::Directory);
+                }
                 state.users.insert(
                     name.clone(),
                     User {
