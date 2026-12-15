@@ -26,6 +26,9 @@ FILES = {
     "Cargo.toml": '[workspace.package]\nversion = "0.1.9"\n\n[workspace.dependencies]\nnurt-core = { path = "crates/nurt-core", version = "0.1.9" }\nserde = "0.1.9"\nother = { version = "0.1.9" }\n',
     "Cargo.lock": '[[package]]\nname = "nurt-core"\nversion = "0.1.9"\n\n[[package]]\nname = "other-crate"\nversion = "0.1.9"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n',
     "src/main.rs": "// Version:          0.1.9, 2026-12-09\nfn main() {}\n",
+    "src/older.rs": "// Version:          0.1.3, 2026-11-20\nfn older() {}\n",
+    "src/newer.rs": "// Version:          0.2.0, 2026-12-10\nfn newer() {}\n",
+    "tests/corpus/frozen.rs": "// Version:          0.1.3, 2026-11-20\nfn frozen() {}\n",
     "bindings/go/nurt.go": '// Version:          0.1.9, 2026-12-05\nconst Version = "0.1.9"\nconst Other = "10.1.9"\nconst Next = "0.1.90"\n',
     "bindings/node/package-lock.json": '{"name": "nurt", "version": "0.1.9", "packages": {"": {"version": "0.1.9"}, "node_modules/x": {"version": "0.1.9"}}}\n',
     "docs/guide.md": "<!-- Version:          0.1.9, 2026-12-08 -->\nThe archive nurt-0.1.9-x86_64.tar.gz of release 0.1.9 and the file v0.1.9.\n",
@@ -74,6 +77,22 @@ class BumpVersionTest(unittest.TestCase):
         self.assertIn("Version:          0.1.10, 2026-12-08", self.read("tests/golden/hashes.tsv"))
         self.assertIn("Version:          0.1.10, 2026-12-08", self.read("third_party/lib/data.txt"))
         self.assertIn("Version:          0.1.10, 2026-12-08", self.read("website/src/page.md"))
+
+    def test_the_header_of_an_older_version_gets_the_new_version_and_a_newer_one_is_kept(self):
+        self.assertEqual(self.run_script().returncode, 0)
+        self.assertIn("Version:          0.1.10, 2026-11-20", self.read("src/older.rs"))
+        self.assertIn("Version:          0.2.0, 2026-12-10", self.read("src/newer.rs"))
+
+    def test_the_header_of_a_frozen_corpus_keeps_its_older_version(self):
+        self.assertEqual(self.run_script().returncode, 0)
+        self.assertIn("Version:          0.1.3, 2026-11-20", self.read("tests/corpus/frozen.rs"))
+
+    def test_check_fails_while_a_header_of_an_older_version_is_found(self):
+        self.assertEqual(self.run_script().returncode, 0)
+        (self.root / "src" / "older.rs").write_text("// Version:          0.1.3, 2026-11-20\nfn older() {}\n", encoding="utf-8")
+        result = self.run_script("--check")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("src/older.rs", result.stdout + result.stderr)
 
     def test_cargo_changes_the_packages_of_the_repository_only(self):
         self.run_script()

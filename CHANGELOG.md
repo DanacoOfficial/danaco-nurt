@@ -345,7 +345,8 @@ are released with the next version.
 - `tools/release/bump_version.py` raises a file header that names any release
   older than the new one, and `--check` reports it; before, only the header of
   the previous release was raised, and 462 files kept older versions.
-- The comparison links of 0.1.8 and 0.1.9 in this changelog.
+- The link of the section 0.1.8 of this changelog, which was missing; it names
+  the release 0.1.9, with which the changes of 0.1.8 were published.
 - A change whose previous content the trash would not keep (larger than
   `nurt-trash.max_op_size`, the size budget with `nurt-trash.oversize = skip`,
   a stopped space service, a volume without a trash) stops again with
@@ -5068,8 +5069,8 @@ First release.
 
 [Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.11...HEAD
 [0.1.11]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.9...v0.1.11
-[0.1.9]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.8...v0.1.9
-[0.1.8]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.7...v0.1.8
+[0.1.9]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.7...v0.1.9
+[0.1.8]: https://github.com/DanacoOfficial/danaco-nurt/releases/tag/v0.1.9
 [0.1.7]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.3...v0.1.5

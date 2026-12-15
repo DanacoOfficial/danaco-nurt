@@ -64,7 +64,6 @@ jobs:
       - name: Install toolchain
         shell: bash
         run: tools/ci/install-toolchain.sh
-        shell: bash
       - name: Build the command-line program
         run: cargo build --release -p nurt-cli --locked
         shell: bash

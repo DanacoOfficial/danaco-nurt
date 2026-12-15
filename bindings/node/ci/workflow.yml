@@ -114,7 +114,8 @@ jobs:
           persist-credentials: false
       - name: Install the Rust toolchain of rust-toolchain.toml
         working-directory: .
-        run: rustup show active-toolchain || rustup toolchain install
+        shell: bash
+        run: tools/ci/install-toolchain.sh
       - name: Build nurt-conformance
         working-directory: .
         run: cargo build --locked -p nurt-conformance
