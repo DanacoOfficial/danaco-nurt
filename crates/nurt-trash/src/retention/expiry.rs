@@ -1029,7 +1029,7 @@ pub(crate) fn sweep_after_commit(ctx: &LogCtx) -> Result<SweepReport> {
 /// A review after a commit is running on a thread of its own in this process.
 static REVIEW_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Runs [`sweep_after_commit`] for the commit that just ended: on a thread of
+/// Runs [`sweep_after_commit`] for the commit that has ended: on a thread of
 /// its own when the log was built with `review_in_background`, one at a time
 /// in the process, otherwise before returning. A failure of the review does
 /// not concern the commit and is not reported.
