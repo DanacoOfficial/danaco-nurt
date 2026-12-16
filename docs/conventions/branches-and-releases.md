@@ -110,11 +110,14 @@ are allowed on it without checks, for as long as its pull request into
    check is fixed by a pull request into `release-X.Y.Z`; the change of the
    branch runs the check again.
 5. When the head has the status `nurt/release-check` with the state `success`,
-   the signed annotated tag `vX.Y.Z` is created on that head and pushed, and
-   the workflow [release.yml](../../.github/workflows/release.yml) builds the
-   archives of every target on GitHub runners, signs `nurt.exe`, the setup
-   wizards and `checksums.txt` with the keys of the environment `release`, and
-   uploads them as a draft GitHub Release, as
+   the signed annotated tag `vX.Y.Z` is created on that head and pushed. The
+   workflow [release.yml](../../.github/workflows/release.yml) builds the two
+   macOS archives on GitHub runners while the release command builds the six
+   Linux and Windows targets and the setup wizards on the server of the
+   project and signs `nurt.exe` and the wizards with Authenticode; the command
+   then adds the macOS archives, signs `checksums.txt` of every archive with
+   the release key of the server and uploads every file as a draft GitHub
+   Release under the one tag, as
    [tools/release/README.md](../../tools/release/README.md) describes.
 6. The release command then, in one step:
    - publishes the draft GitHub Release `vX.Y.Z`, which starts the workflows
@@ -136,8 +139,8 @@ published without the merge into `main`.
 
 ## The full check
 
-The checks have two levels, and no level builds or tests on the server of the
-project.
+The checks have two levels, and no level compiles or tests on the server of
+the project; the server builds only the archives of a release (step 5 above).
 
 The local verification is done by the Danaco program `danaco-git-test`
 (engine `danaco_git_test`) with its static checks only: the git hook

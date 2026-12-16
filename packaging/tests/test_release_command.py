@@ -116,13 +116,18 @@ class ReleaseArgumentsTest(unittest.TestCase):
         self.assertIn('if [ "$publish" -eq 1 ]; then', text)
         self.assertIn("nothing is published without --publish", text)
 
-    def test_the_command_builds_and_tests_nothing_on_the_machine_that_runs_it(self):
+    def test_the_command_builds_linux_and_windows_here_and_macos_on_github(self):
+        # The local build is build-release.sh with the signing configuration of the account;
+        # the release check runs on GitHub and the command runs no test of its own.
         text = SCRIPT.read_text(encoding="utf-8")
-        for local in ("cargo ", "build-release.sh", "full-check.sh", "--detach-sign", "--codesign", "osslsigncode sign"):
+        self.assertIn('build-release.sh" "$1" "$2" --release --keep-output', text)
+        self.assertIn('--release --preflight', text)
+        for local in ("cargo ", "full-check.sh", "--codesign", "osslsigncode sign"):
             with self.subTest(local=local):
                 self.assertNotIn(local, text)
-        for workflow in ("release-prepare.yml", "release.yml"):
-            self.assertIn(f"github_dispatch {workflow}", text)
+        self.assertIn("github_dispatch release-prepare.yml", text)
+        self.assertIn("github_start release.yml", text)
+        self.assertIn("--pattern 'macos-archive-*'", text)
 
     def test_the_steps_after_the_publication_verify_the_signatures_and_sign_nothing(self):
         # The preflight of the release names osslsigncode as a program of the steps after
@@ -176,7 +181,12 @@ class ReleaseFunctionsTest(unittest.TestCase):
         order = [
             publish.index("release_require_status"),
             publish.index('release_tag "$version"'),
-            publish.index("github_dispatch release.yml"),
+            publish.index("github_start release.yml"),
+            publish.index("release_build_local"),
+            publish.index('github_follow "$macos_run"'),
+            publish.index("release_add_macos_archives"),
+            publish.index("release_sign_checksums"),
+            publish.index("release_upload_draft"),
             publish.index("--draft=false"),
             publish.index('gh pr merge "$branch"'),
             publish.index("release_verify_published"),
@@ -195,6 +205,45 @@ class ReleaseFunctionsTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("run=101", done.stdout)
         self.assertEqual((self.dir / "watched").read_text().strip(), "101")
+
+    def test_the_start_of_a_run_does_not_wait_for_its_end(self):
+        done = self.with_stub('github_start release.yml v0.1.10 abc123 -f version=0.1.10; echo "run=$github_run_id"')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("run=101", done.stdout)
+        self.assertFalse((self.dir / "watched").exists())
+
+    def test_the_macos_archives_join_the_archives_and_checksums_txt(self):
+        out = self.dir / "out"
+        macos = self.dir / "macos"
+        out.mkdir()
+        for name in ("nurt-0.1.10-x86_64-unknown-linux-gnu.tar.gz", "nurt-0.1.10-x86_64-pc-windows-msvc.zip"):
+            (out / name).write_text(name, encoding="utf-8")
+        (out / "checksums.txt").write_text("old\n", encoding="utf-8")
+        names = []
+        for target in ("aarch64-apple-darwin", "x86_64-apple-darwin"):
+            artifact = macos / f"macos-archive-{target}"
+            artifact.mkdir(parents=True)
+            for kind in ("nurt", "nurt-lib"):
+                name = f"{kind}-0.1.10-{target}.tar.gz"
+                (artifact / name).write_text(name, encoding="utf-8")
+                names.append(name)
+        done = self.call(f'release_add_macos_archives "{out}" "{macos}"; echo returned=$?')
+        self.assertIn("returned=0", done.stdout, done.stderr)
+        listed = [line.split("  ", 1)[1] for line in (out / "checksums.txt").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(listed, sorted(listed))
+        self.assertEqual(len(listed), 6)
+        for name in names:
+            self.assertIn(name, listed)
+
+    def test_a_missing_macos_archive_stops_the_publication(self):
+        out = self.dir / "out"
+        artifact = self.dir / "macos" / "macos-archive-x86_64-apple-darwin"
+        out.mkdir()
+        artifact.mkdir(parents=True)
+        (artifact / "nurt-0.1.10-x86_64-apple-darwin.tar.gz").write_text("x", encoding="utf-8")
+        done = self.call(f'release_add_macos_archives "{out}" "{self.dir / "macos"}"; echo returned=$?')
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("gave 1 macOS archives, not 4", done.stderr)
 
     def test_a_failed_run_fails_the_dispatch(self):
         (self.dir / "conclusion").write_text("failure\n", encoding="utf-8")
