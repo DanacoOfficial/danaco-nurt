@@ -31,6 +31,20 @@ their own version numbers, described in the specification.
   tag. `release.yml` reads no secret, and the preflight of the release checks
   the local toolchain and keys (`build-release.sh --release --preflight`).
 
+### Fixed
+
+- The card "Write the first configuration" of the Windows setup says what each
+  key changes: a line below the buttons of the language, the colours and the
+  notation explains the key (`output.language`, `output.color`,
+  `syntax.variant`), the notation states that nurt reads every notation and
+  only writes and formats programs in the selected one, and the card says that
+  every value can be changed in `nurt.toml` later. The group "How programs are
+  written" is named "Notation of the programs".
+- The Licence screen of the Windows setup no longer makes the reader scroll the
+  whole text before Next is enabled: the Apache License, Version 2.0 needs no
+  acceptance, the lead says so, and the line below the box says that LICENSE
+  and NOTICE are also copied to the installation folder.
+
 ## [0.1.11] - 2026-12-15
 
 The version 0.1.10 was merged into `main` without a release; its changes below

@@ -20,18 +20,29 @@ use super::{W, X, segment};
 use crate::model::Options;
 use crate::ui::App;
 
-/// Height of a group of the first configuration.
+/// Height of the row of the check that writes the first configuration.
 const CONFIG_ROW_H: f32 = 62.0;
 
+/// Top of the line that says what a key changes, below the buttons of its group.
+const CONFIG_ABOUT_Y: f32 = 40.0;
+
+/// Height of a line of the texts of a group.
+const CONFIG_LINE_H: f32 = 18.0;
+
+/// Space below the last line of a group.
+const CONFIG_GROUP_GAP: f32 = 16.0;
+
 /// A choice of the first configuration: the value written to nurt.toml, the text of its button
-/// and the line that explains it below the buttons while it is selected.
+/// and the line that explains it below the buttons while it is selected (`command<TAB>text` shows
+/// an example command before the text).
 type ConfigChoice = (&'static str, &'static str, &'static str);
 
-/// The groups of the first configuration: the label, the key in nurt.toml and the choices; an
-/// empty value ends the choices of a group.
-const CONFIG_GROUPS: [(&str, &str, [ConfigChoice; 3]); 3] = [
+/// The groups of the first configuration: the label, the line that says what the key changes, the
+/// key in nurt.toml and the choices; an empty value ends the choices of a group.
+const CONFIG_GROUPS: [(&str, &str, &str, [ConfigChoice; 3]); 3] = [
     (
         "Language of the messages",
+        "The language in which nurt writes its messages, errors and help (output.language).",
         "language",
         [
             (
@@ -49,6 +60,7 @@ const CONFIG_GROUPS: [(&str, &str, [ConfigChoice; 3]); 3] = [
     ),
     (
         "Colours of the output",
+        "When nurt colours what it prints (output.color).",
         "color",
         [
             (
@@ -65,23 +77,24 @@ const CONFIG_GROUPS: [(&str, &str, [ConfigChoice; 3]); 3] = [
         ],
     ),
     (
-        "How programs are written",
+        "Notation of the programs",
+        "nurt reads all three notations; the one selected here is the form in which nurt writes and formats programs (syntax.variant). The same command in this notation:",
         "syntax",
         [
             (
                 "a",
                 "words",
-                "find \"C:\\logs\" glob: \"*.log\"  - arguments follow the command (default)",
+                "find \"C:\\logs\" glob: \"*.log\"\twords: the arguments follow the command (the default)",
             ),
             (
                 "b",
                 "calls",
-                "find(\"C:\\logs\", glob: \"*.log\")  - arguments in parentheses",
+                "find(\"C:\\logs\", glob: \"*.log\")\tcalls: the arguments in parentheses, as in a function call",
             ),
             (
                 "c",
                 "names",
-                "find path=\"C:\\logs\" glob=\"*.log\"  - every argument by name",
+                "find path=\"C:\\logs\" glob=\"*.log\"\tnames: every argument with its name",
             ),
         ],
     ),
@@ -91,7 +104,13 @@ impl App {
     /// The card of the first configuration: the check that writes nurt.toml and, while it is on,
     /// the groups of its values. Returns the y of the bottom of the card.
     pub(super) fn config_card(&mut self, c: &mut Canvas<'_>, config_top: f32) -> f32 {
-        let config_rows = 3.0 * CONFIG_ROW_H;
+        let heights: Vec<f32> = CONFIG_GROUPS
+            .iter()
+            .map(|(_, about, key, choices)| {
+                config_group_height(c, &self.options, about, key, choices)
+            })
+            .collect();
+        let config_rows: f32 = heights.iter().sum();
         let config_height = 2.0
             + 16.0
             + CONFIG_ROW_H
@@ -109,7 +128,7 @@ impl App {
             W - 42.0,
             "Write the first configuration",
             false,
-            "Creates nurt.toml in %APPDATA%\\Nurt. An existing file is never changed.",
+            "Creates nurt.toml in %APPDATA%\\Nurt; an existing file is never changed. Each value can be changed there later.",
             self.options.write_config,
             true,
         );
@@ -118,21 +137,22 @@ impl App {
         }
         if self.options.write_config {
             let mut line_y = config_top + 1.0 + CONFIG_ROW_H + 8.0;
-            for (label, key, choices) in CONFIG_GROUPS {
-                self.config_group(c, line_y, label, key, &choices);
-                line_y += CONFIG_ROW_H;
+            for ((label, about, key, choices), height) in CONFIG_GROUPS.iter().zip(heights) {
+                self.config_group(c, line_y, label, about, key, choices);
+                line_y += height;
             }
         }
         config_top + config_height
     }
 
-    /// A group of the first configuration: the label, a button for every choice and the line that
-    /// explains the selected choice.
+    /// A group of the first configuration: the label, a button for every choice, the line that
+    /// says what the key changes and the line that explains the selected choice.
     fn config_group(
         &mut self,
         c: &mut Canvas<'_>,
         line_y: f32,
         label: &str,
+        about: &str,
         key: &str,
         choices: &[ConfigChoice],
     ) {
@@ -160,17 +180,79 @@ impl App {
             }
             x += width + 8.0;
         }
-        let current = config_value(&self.options, key);
-        if let Some((_, _, hint)) = choices.iter().find(|(value, _, _)| current == value) {
+        let about_height = c.text(
+            X + 21.0,
+            line_y + CONFIG_ABOUT_Y,
+            W - 42.0,
+            &about_runs(about, pal.text_soft),
+            CONFIG_LINE_H,
+        );
+        if let Some(hint) = selected_hint(&self.options, key, choices) {
             c.text(
                 X + 21.0,
-                line_y + 40.0,
+                line_y + CONFIG_ABOUT_Y + about_height,
                 W - 42.0,
-                &[Run::sans(*hint, 12.0, 400.0, pal.text_soft)],
-                18.0,
+                &hint_runs(hint, pal.text_body, pal.gold),
+                CONFIG_LINE_H,
             );
         }
     }
+}
+
+/// The runs of the line of the selected value: a hint of the form `command<TAB>text` shows the
+/// command in the monospaced face and the text after it; any other hint is plain text.
+fn hint_runs(
+    hint: &str,
+    colour: eframe::egui::Color32,
+    command_colour: eframe::egui::Color32,
+) -> Vec<Run> {
+    match hint.split_once('\t') {
+        Some((command, text)) => vec![
+            Run::mono(command, 12.0, 400.0, command_colour),
+            Run::sans(format!("   {text}"), 12.0, 400.0, colour),
+        ],
+        None => vec![Run::sans(hint, 12.0, 400.0, colour)],
+    }
+}
+
+/// The runs of a line of a group: the text in 12 points.
+fn about_runs(text: &str, colour: eframe::egui::Color32) -> [Run; 1] {
+    [Run::sans(text, 12.0, 400.0, colour)]
+}
+
+/// The line that explains the selected value of a group, none when no choice is selected.
+fn selected_hint<'a>(options: &Options, key: &str, choices: &'a [ConfigChoice]) -> Option<&'a str> {
+    let current = config_value(options, key);
+    choices
+        .iter()
+        .find(|(value, _, _)| !value.is_empty() && current == value)
+        .map(|(_, _, hint)| *hint)
+}
+
+/// Height of a group: the buttons, the wrapped line that says what the key changes, the wrapped
+/// line of the selected value and the space below them.
+fn config_group_height(
+    c: &Canvas<'_>,
+    options: &Options,
+    about: &str,
+    key: &str,
+    choices: &[ConfigChoice],
+) -> f32 {
+    let pal = c.pal;
+    let about_h = c
+        .measure(&about_runs(about, pal.text_soft), W - 42.0, CONFIG_LINE_H)
+        .y
+        .max(CONFIG_LINE_H);
+    let hint_h = selected_hint(options, key, choices).map_or(0.0, |hint| {
+        c.measure(
+            &hint_runs(hint, pal.text_body, pal.gold),
+            W - 42.0,
+            CONFIG_LINE_H,
+        )
+        .y
+        .max(CONFIG_LINE_H)
+    });
+    CONFIG_ABOUT_Y + about_h + hint_h + CONFIG_GROUP_GAP
 }
 
 /// The value of the key `key` of the first configuration.
