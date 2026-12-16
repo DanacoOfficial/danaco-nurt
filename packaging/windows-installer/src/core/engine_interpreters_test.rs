@@ -104,7 +104,7 @@ fn assert_interpreter_entries(fixture: &Fixture, options: &Options) {
         .iter()
         .map(|record| describe(&record.entry))
         .collect();
-    let planned: Vec<String> = plan(&options, &fixture.user)
+    let planned: Vec<String> = plan(options, &fixture.user)
         .into_iter()
         .filter(|item| {
             item.contains("interpreter") || item.contains("ComSpec") || item.contains(".bat")

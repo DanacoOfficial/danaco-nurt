@@ -110,7 +110,7 @@ pub(crate) struct Options {
     pub(crate) config: ConfigChoices,
     /// Registers the program as the compatibility interpreters: the names of
     /// [`INTERPRETER_NAMES`] next to `nurt.exe`, the folder at the start of `PATH`, `ComSpec` and
-    /// the file types `.bat`, `.cmd` and `.ps1`.
+    /// the file types `.bat`, `.cmd` and `.ps1`; off by default.
     pub(crate) interpreters: bool,
     /// Replaces `cmd.exe` through Image File Execution Options. Effective only for all users and
     /// together with `interpreters`; off by default.
@@ -127,7 +127,7 @@ impl Options {
 impl Default for Options {
     /// The choices of the wizard before the user changes any: the scope of the
     /// user, the default folder, `PATH`, documentation, Start menu, first
-    /// configuration and the interpreter names.
+    /// configuration.
     fn default() -> Self {
         Self {
             scope: Scope::User,
@@ -142,7 +142,7 @@ impl Default for Options {
             completions: false,
             write_config: true,
             config: ConfigChoices::default(),
-            interpreters: true,
+            interpreters: false,
             replace_cmd: false,
         }
     }
