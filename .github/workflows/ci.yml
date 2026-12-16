@@ -135,6 +135,8 @@ jobs:
         run: tools/ci/install-toolchain.sh
       - name: Check formatting
         run: cargo fmt --all --check
+      - name: Check the formatting of the Windows setup wizard
+        run: cargo fmt --check --manifest-path packaging/windows-installer/Cargo.toml
 
   # The job runs clippy on all targets of the workspace and fails on any
   # warning. The workspace denies unsafe code through [workspace.lints]. The
