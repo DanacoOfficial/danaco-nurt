@@ -4,21 +4,27 @@ description: "Danaco Nurt project status: the current version, supported systems
 section: project
 order: 2
 eyebrow: Project
-lead: "The current version of Danaco Nurt is 0.1.11, dated 15 December 2026."
-updated: 2026-12-15
+lead: "The current version of Danaco Nurt is 0.1.12, dated 16 December 2026."
+updated: 2026-12-16
 related: [project/releases, project/versioning, quality/testing, product/platforms]
-keywords: [current state, version 0.1.11, systems, architectures, interfaces, command catalog]
+keywords: [current state, version 0.1.12, systems, architectures, interfaces, command catalog]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Version 0.1.11
+## Version 0.1.12
 
-Danaco Nurt is a command shell and a language where every change can be undone, built for people and AI agents. The current version is 0.1.11, dated 15 December 2026. The language front end, the engine, the command catalog, the undo log, the command line program, the Model Context Protocol server, the language server and the C interface are implemented and work together.
+Danaco Nurt is a command shell and a language where every change can be undone, built for people and AI agents. The current version is 0.1.12, dated 16 December 2026. The language front end, the engine, the command catalog, the undo log, the command line program, the Model Context Protocol server, the language server and the C interface are implemented and work together.
 
-The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.11/CHANGELOG.md) and on the [releases](/project/releases/) page. The rules of versioning are on the [versioning](/project/versioning/) page.
+The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CHANGELOG.md) and on the [releases](/project/releases/) page. The rules of versioning are on the [versioning](/project/versioning/) page.
+
+Version 0.1.12 changed:
+
+- the Linux and Windows archives and the setup wizards are built and signed on the machine of the release, which also signs `checksums.txt`; `release.yml` builds only the macOS archives and reads no secret;
+- the Windows setup puts nurt in place of cmd, PowerShell, bash and Node.js only when asked (the switch `--interpreters`), and a repair or an update keeps the choice made before;
+- the configuration and licence screens of the Windows setup are clearer, and `website.yml` installs Pagefind 1.5.2.
 
 Version 0.1.11 changed, together with the changes of version 0.1.10, which was merged into the `main` branch without a release:
 
@@ -87,7 +93,7 @@ The numbers of the tests were measured on version 0.1.9; the [testing](/quality/
 
 Danaco Nurt is one executable for each operating system: `nurt` on Linux and macOS, `nurt.exe` on Windows. The executable has no runtime dependencies beyond the system itself.
 
-| System | Architectures | Archives of release 0.1.11 |
+| System | Architectures | Archives of release 0.1.12 |
 |---|---|---|
 | Linux | x86-64, aarch64 | glibc and static musl |
 | Windows | x86-64, aarch64 | MSVC, as an archive and as a setup wizard |
@@ -99,7 +105,7 @@ On Linux the executable links liblzma statically and runs on a system without `l
 
 | Interface | Identifier | Version |
 |---|---|---|
-| Program | `nurt` | 0.1.11, Semantic Versioning 2.0.0 |
+| Program | `nurt` | 0.1.12, Semantic Versioning 2.0.0 |
 | Syntax tree | `nurt-ast/1` | 1.2; documents of version 1.1 are read unchanged |
 | Bound tree | `nurt-bound/1` | 1 |
 | Command catalog | `nurt-catalog/1` | 1 |

@@ -303,18 +303,18 @@ export const sectionPagesEn: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Current release',
-      title: 'Version 0.1.11',
-      version: '0.1.11',
-      date: '15 December 2026',
-      text: 'erase needs the approval of the call, archive.extract does not overwrite a file by default, each returns the record of every program its iterations ran, and validate: warn reports the syntax errors a change added. The release contains the changes of 0.1.10: PowerShell remoting, the TLS, IPC and permission layers of Node.js and Git repositories in the reftable format. It is the first release with archives for macOS.',
+      title: 'Version 0.1.12',
+      version: '0.1.12',
+      date: '16 December 2026',
+      text: 'The Linux and Windows archives and the setup wizards are built and signed on the machine of the release, which also signs checksums.txt. The Windows setup puts nurt in place of cmd, PowerShell, bash and Node.js only when asked, and its configuration and licence screens are clearer.',
       actions: [
         { label: 'Releases', path: '/project/releases/' },
         { label: 'Current state', path: '/project/status/' },
       ],
-              timeline: [
-                { label: '2026-12-15', title: 'Version 0.1.11', text: 'The approval of erase, safe extraction of archives, the record of every program of an each, the syntax errors of validate: warn, and the first archives for macOS; with the changes of 0.1.10.' },
-                { label: '2026-12-09', title: 'Version 0.1.9', text: 'Recording of the paths that run names outside watch, approval of an irreversible effect, log entries for system administration commands on Linux and the conformance of the sh and bash interpreter.' },
-        { label: '2026-12-06', title: 'Version 0.1.8 (released with 0.1.9)', text: 'The operation log and the trash as two stores, nurt setup, git.init, named arguments in expressions, the params argument of the nurt tool and signed merge, rebase and pull.' },
+      timeline: [
+        { label: '2026-12-16', title: 'Version 0.1.12', text: 'The Linux and Windows archives built and signed on the machine of the release, the interpreters replaced by the Windows setup only when asked, and clearer setup screens.' },
+        { label: '2026-12-15', title: 'Version 0.1.11', text: 'The approval of erase, safe extraction of archives, the record of every program of an each, the syntax errors of validate: warn, and the first archives for macOS; with the changes of 0.1.10.' },
+        { label: '2026-12-09', title: 'Version 0.1.9', text: 'Recording of the paths that run names outside watch, approval of an irreversible effect, log entries for system administration commands on Linux and the conformance of the sh and bash interpreter.' },
       ],
     },
     numbers: { eyebrow: 'The repository', title: 'The project in numbers' },
@@ -323,7 +323,7 @@ export const sectionPagesEn: SectionPagesContent = {
       title: 'Linux, Windows and macOS',
       lead: 'nurt on Linux and macOS, nurt.exe on Windows. The executable requires no libraries or runtimes beyond the operating system.',
       table: {
-        columns: ['System', 'Architectures', 'Archives of release 0.1.11'],
+        columns: ['System', 'Architectures', 'Archives of release 0.1.12'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc and static musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, as an archive and as a setup wizard'],

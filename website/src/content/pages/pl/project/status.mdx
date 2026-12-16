@@ -4,21 +4,27 @@ description: "Stan projektu Danaco Nurt: bieżąca wersja, obsługiwane systemy 
 section: project
 order: 2
 eyebrow: Projekt
-lead: "Bieżąca wersja Danaco Nurt to 0.1.11 z datą 15 grudnia 2026."
-updated: 2026-12-15
+lead: "Bieżąca wersja Danaco Nurt to 0.1.12 z datą 16 grudnia 2026."
+updated: 2026-12-16
 related: [project/releases, project/versioning, quality/testing, product/platforms]
-keywords: [stan bieżący, wersja 0.1.11, systemy, architektury, interfejsy, katalog poleceń]
+keywords: [stan bieżący, wersja 0.1.12, systemy, architektury, interfejsy, katalog poleceń]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Wersja 0.1.11
+## Wersja 0.1.12
 
-Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, zbudowane dla ludzi i agentów AI. Bieżąca wersja to 0.1.11 z datą 15 grudnia 2026. Front-end języka, silnik, katalog poleceń, kosz cofania, program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C są zaimplementowane i działają razem.
+Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, zbudowane dla ludzi i agentów AI. Bieżąca wersja to 0.1.12 z datą 16 grudnia 2026. Front-end języka, silnik, katalog poleceń, kosz cofania, program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C są zaimplementowane i działają razem.
 
-Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji; zmianę między wersjami 0.x zapisuje [dziennik zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.11/CHANGELOG.md) oraz strona [wydania](/pl/project/releases/). Zasady wersjonowania opisuje strona [wersjonowanie](/pl/project/versioning/).
+Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji; zmianę między wersjami 0.x zapisuje [dziennik zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CHANGELOG.md) oraz strona [wydania](/pl/project/releases/). Zasady wersjonowania opisuje strona [wersjonowanie](/pl/project/versioning/).
+
+Wersja 0.1.12 zmieniła:
+
+- archiwa dla systemów Linux i Windows oraz kreatory instalacji są budowane i podpisywane na maszynie wydania, która podpisuje też `checksums.txt`; `release.yml` buduje tylko archiwa dla macOS i nie czyta żadnego sekretu;
+- instalator dla Windows zastępuje cmd, PowerShell, bash i Node.js programem nurt tylko na życzenie (przełącznik `--interpreters`), a naprawa lub aktualizacja zachowuje wcześniejszy wybór;
+- ekrany konfiguracji i licencji instalatora dla Windows są czytelniejsze, a `website.yml` instaluje Pagefind 1.5.2.
 
 Wersja 0.1.11 zmieniła, razem ze zmianami wersji 0.1.10, która została scalona z gałęzią `main` bez wydania:
 
@@ -87,7 +93,7 @@ Liczby testów zmierzono dla wersji 0.1.9; zakres testów opisuje strona [testow
 
 Danaco Nurt to jeden plik wykonywalny dla każdego systemu operacyjnego: `nurt` w Linuksie i macOS, `nurt.exe` w Windows. Plik wykonywalny nie ma zależności uruchomieniowych poza samym systemem.
 
-| System | Architektury | Archiwa wydania 0.1.11 |
+| System | Architektury | Archiwa wydania 0.1.12 |
 |---|---|---|
 | Linux | x86-64, aarch64 | glibc i statyczne musl |
 | Windows | x86-64, aarch64 | MSVC, jako archiwum i jako kreator instalacji |
@@ -99,7 +105,7 @@ W Linuksie plik wykonywalny łączy liblzma statycznie i działa w systemie bez 
 
 | Interfejs | Identyfikator | Wersja |
 |---|---|---|
-| Program | `nurt` | 0.1.11, Semantic Versioning 2.0.0 |
+| Program | `nurt` | 0.1.12, Semantic Versioning 2.0.0 |
 | Drzewo składni | `nurt-ast/1` | 1.2; dokumenty wersji 1.1 są czytane bez zmian |
 | Drzewo powiązane | `nurt-bound/1` | 1 |
 | Katalog poleceń | `nurt-catalog/1` | 1 |

@@ -38,15 +38,15 @@ export const site = {
 } as const;
 
 export const product = {
-  version: '0.1.11',
-  releaseDate: '2026-12-15',
+  version: '0.1.12',
+  releaseDate: '2026-12-16',
   stability: 'pre-stable',
   platforms: ['Linux', 'Windows', 'macOS'],
 } as const;
 
 // The address of the repository is the one of Cargo.toml. Links into files point at sourceRef, the revision the documentation of the site is imported from.
 const repositoryUrl = 'https://github.com/DanacoOfficial/danaco-nurt';
-const sourceRef = 'v0.1.11';
+const sourceRef = 'v0.1.12';
 
 export const repository = {
   owner: 'DanacoOfficial',
