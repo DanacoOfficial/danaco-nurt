@@ -137,7 +137,8 @@ impl<'a> Canvas<'a> {
             );
         }
         job.wrap.max_width = width;
-        job.wrap.break_anywhere = runs.iter().all(|run| run.mono);
+        // Lines break between words; a word wider than the line (a long path) is still split.
+        job.wrap.break_anywhere = false;
         job
     }
 
