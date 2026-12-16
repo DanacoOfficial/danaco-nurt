@@ -61,7 +61,7 @@ The installers register the names. The Linux and macOS archives hold the links `
 
 `run` falls back to the same interpreters (for `bash`, `sh`, `dash` and `ash` only when `run.denied_shells` does not name them; by default it does): `run ["bash", "-c", "echo hi"]` starts the program `bash` of `PATH`, and when `PATH` has none, the Nurt executable with `NURT_PERSONALITY=bash`. The same holds for `sh`, `cmd`, `pwsh`, `powershell` (the interpreter `pwsh`), `node`, `npm` and `npx`. With `NURT_PREFER_INTERNAL=1` in the environment of the program the order is reversed: the interpreter of Nurt is started even when `PATH` has the program. A name with a directory (`./sh`, `/usr/bin/bash`) always starts that file. The reference of `run` has the details.
 
-Windows also has the hidden entry `nurt cmd-ifeo <image> [arguments]`: the debugger value of the installer option "Replace cmd.exe (IFEO)" makes Windows start it in place of `cmd.exe`; it runs the interpreter `cmd` with `[arguments]`, without the path of the image.
+Windows also has the hidden entry `nurt cmd-ifeo <image> [arguments]`: the debugger value of the installer option "Replace cmd.exe everywhere" makes Windows start it in place of `cmd.exe`; it runs the interpreter `cmd` with `[arguments]`, without the path of the image.
 
 ## Build features
 
