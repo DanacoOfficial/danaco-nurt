@@ -20,6 +20,15 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Fixed
+
+- `tools/release/bump_version.py` raises the version of `website/package.json`,
+  which `website.yml` writes to the file `RELEASE` of the site, and the check of
+  the versions of the components (`--components`, part of the preflight of a
+  release) reports a website version that differs from the version of Nurt.
+  The site of release 0.1.12 was built with the version 0.1.11 and the release
+  host refused to publish it.
+
 ## [0.1.12] - 2026-12-16
 
 ### Changed

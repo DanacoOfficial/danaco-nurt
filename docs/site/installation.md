@@ -24,7 +24,7 @@ The code is built and tested on the systems of the first table. The second table
 |---|---|---|---|
 | Linux | x86_64, aarch64 | glibc and musl, each x86_64 and aarch64 | continuous integration |
 | Windows | x86_64, aarch64 | MSVC, x86_64 and aarch64 | continuous integration |
-| macOS | x86_64, aarch64 | x86_64 and aarch64, since 0.1.12 | continuous integration on macOS runners |
+| macOS | x86_64, aarch64 | x86_64 and aarch64, since 0.1.11 | continuous integration on macOS runners |
 
 | Target of the archive | System |
 |---|---|

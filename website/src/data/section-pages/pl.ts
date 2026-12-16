@@ -303,18 +303,18 @@ export const sectionPagesPl: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Bieżące wydanie',
-      title: 'Wersja 0.1.11',
-      version: '0.1.11',
-      date: '15 grudnia 2026',
-      text: 'erase wymaga zatwierdzenia wywołania, archive.extract domyślnie nie nadpisuje pliku, each zwraca rekord każdego programu uruchomionego w iteracjach, a validate: warn zgłasza błędy składni dodane przez zmianę. Wydanie zawiera zmiany wersji 0.1.10: zdalne sesje PowerShell, warstwy TLS, IPC i uprawnień Node.js oraz repozytoria Git w formacie reftable. To pierwsze wydanie z archiwami dla macOS.',
+      title: 'Wersja 0.1.12',
+      version: '0.1.12',
+      date: '16 grudnia 2026',
+      text: 'Archiwa dla systemów Linux i Windows oraz kreatory instalacji są budowane i podpisywane na maszynie wydania, która podpisuje też checksums.txt. Instalator dla Windows zastępuje cmd, PowerShell, bash i Node.js programem nurt tylko na życzenie, a jego ekrany konfiguracji i licencji są czytelniejsze.',
       actions: [
         { label: 'Wydania', path: '/project/releases/' },
         { label: 'Stan bieżący', path: '/project/status/' },
       ],
-              timeline: [
-                { label: '2026-12-15', title: 'Wersja 0.1.11', text: 'Zatwierdzenie erase, bezpieczne rozpakowywanie archiwów, rekord każdego programu w each, błędy składni przy validate: warn oraz pierwsze archiwa dla macOS; razem ze zmianami wersji 0.1.10.' },
-                { label: '2026-12-09', title: 'Wersja 0.1.9', text: 'Zapis ścieżek, które run wskazuje poza watch, zatwierdzenie nieodwracalnego skutku, wpisy w dzienniku dla poleceń administracji systemem w Linuksie oraz zgodność interpretera sh i bash.' },
-        { label: '2026-12-06', title: 'Wersja 0.1.8 (wydana razem z 0.1.9)', text: 'Log operacji i kosz jako dwa magazyny, nurt setup, git.init, argumenty nazwane w wyrażeniach, argument params narzędzia nurt oraz podpisane scalanie, przebazowanie i pobieranie.' },
+      timeline: [
+        { label: '2026-12-16', title: 'Wersja 0.1.12', text: 'Budowa i podpis archiwów dla systemów Linux i Windows na maszynie wydania, interpretery zastępowane przez instalator dla Windows tylko na życzenie oraz czytelniejsze ekrany instalatora.' },
+        { label: '2026-12-15', title: 'Wersja 0.1.11', text: 'Zatwierdzenie erase, bezpieczne rozpakowywanie archiwów, rekord każdego programu w each, błędy składni przy validate: warn oraz pierwsze archiwa dla macOS; razem ze zmianami wersji 0.1.10.' },
+        { label: '2026-12-09', title: 'Wersja 0.1.9', text: 'Zapis ścieżek, które run wskazuje poza watch, zatwierdzenie nieodwracalnego skutku, wpisy w dzienniku dla poleceń administracji systemem w Linuksie oraz zgodność interpretera sh i bash.' },
       ],
     },
     numbers: { eyebrow: 'Repozytorium', title: 'Projekt w liczbach' },
@@ -323,7 +323,7 @@ export const sectionPagesPl: SectionPagesContent = {
       title: 'Linux, Windows i macOS',
       lead: 'nurt w systemach Linux i macOS, nurt.exe w Windows. Plik wykonywalny nie wymaga żadnych bibliotek ani środowisk uruchomieniowych poza systemem operacyjnym.',
       table: {
-        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.11'],
+        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.12'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc i statyczne musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, jako archiwum i jako kreator instalacji'],

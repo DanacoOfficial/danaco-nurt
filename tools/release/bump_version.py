@@ -23,6 +23,9 @@ one by the rule of the kind of the file:
   - Cargo.lock: the version of a package of Nurt (a package without a source),
     never the version of a package of another author;
   - package-lock.json: the version of the package and of its root entry;
+  - website/package.json: the version of the package, which website.yml writes to
+    the file RELEASE of the site and which the release host compares with the
+    version of the release;
   - the other text files (the manifests of the bindings, the installer, the
     documentation, the examples, the scripts): the old version as a whole word, except in the
       files of HISTORICAL_FILES, which keep the version in their text;
@@ -191,7 +194,7 @@ def new_text(name, text, old, new):
         return bump_cargo_manifest(result, old, new)
     if base == "Cargo.lock":
         return bump_cargo_lock(result, old, new)
-    if base == "package-lock.json":
+    if base == "package-lock.json" or name == "website/package.json":
         return bump_package_lock(result, old, new)
     if is_test_data(name) or name.startswith("website/") or name in HISTORICAL_FILES:
         return result
@@ -241,6 +244,7 @@ FOLLOWING_COMPONENTS = (
     ("bindings/java/nurt/src/main/java/pl/danacogroup/nurt/internal/ProcessBackend.java", r'CLIENT_VERSION = "([^"]+)"'),
     ("bindings/node/package.json", r'"version":\s*"([^"]+)"'),
     ("bindings/python/src/nurt/_version.py", r'__version__ = "([^"]+)"'),
+    ("website/package.json", r'"version":\s*"([^"]+)"'),
 )
 
 # The components with a numbering of their own: the file and the pattern of the version.
