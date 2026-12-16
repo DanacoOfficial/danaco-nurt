@@ -933,9 +933,9 @@ are released with the next version.
   and the five binding workflows (which take `workflow_call`), runs the steps of
   `tests/run-all.sh` that they do not run and a gitleaks scan, and posts the commit
   status `nurt/release-check`, which replaces `danaco/git-test`. The workflow
-  `release.yml` builds each of the six Linux and Windows targets in a job of its
-  own with `build-release.sh --only <target>`, the two macOS targets and the
-  setup wizards, signs them with Authenticode and `checksums.txt` with the release key from the secrets of the
+  `release.yml` builds the six Linux and Windows targets with
+  `build-release.sh`, the two macOS targets and the setup wizards, signs them with
+  Authenticode and `checksums.txt` with the release key from the secrets of the
   environment `release`, and uploads a draft GitHub Release; the new workflow
   `release-prepare.yml` raises the version and regenerates the patterns.
   `tools/release/release.sh` only starts these workflows, waits for them, signs

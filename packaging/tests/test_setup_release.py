@@ -494,23 +494,6 @@ class PipelineTest(unittest.TestCase):
         self.assertFalse([name for name in names if "windows" in name], names)
         self.assertFalse([line for line in self.lines() if line.startswith("cargo xwin")])
 
-    def test_only_builds_packs_and_lists_one_target(self):
-        target, other = WINDOWS_TARGETS[0], WINDOWS_TARGETS[1]
-        done = self.build("--only", target)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        names = sorted(path.name for path in self.out.iterdir())
-        self.assertIn(self.archive_name(target), names)
-        self.assertIn(self.setup_name(target), names)
-        self.assertFalse([name for name in names if other in name or "linux" in name], names)
-        listed = (self.out / "checksums.txt").read_text()
-        self.assertIn(self.archive_name(target), listed)
-        self.assertNotIn(other, listed)
-
-    def test_only_refuses_a_target_that_is_not_in_the_run(self):
-        done = self.build("--only", "riscv64gc-unknown-linux-gnu")
-        self.assertNotEqual(done.returncode, 0)
-        self.assertIn("is not a target of this run", done.stderr)
-
     def test_no_windows_does_not_check_the_version_of_the_wizard(self):
         env = {**self.env, "STUB_CARGO_FAIL": "1"}
         for arguments in (("--no-windows",), ("--no-setup",)):
