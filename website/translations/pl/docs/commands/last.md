@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents last.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.11, 2026-12-08 -->
+<!-- Version:          0.1.12, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # last

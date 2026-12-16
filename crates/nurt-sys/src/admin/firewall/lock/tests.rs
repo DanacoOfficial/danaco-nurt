@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the lock of the firewall changes on the host.
 // Dependencies:     tempfile, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-15
+// Version:          0.1.12, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the lock of the firewall changes on the host.

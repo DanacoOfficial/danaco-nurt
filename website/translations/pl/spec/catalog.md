@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Command catalog `nurt-catalog/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.11, 2026-12-05 -->
+<!-- Version:          0.1.12, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Katalog poleceń `nurt-catalog/1` {#command-catalog-nurt-catalog1}

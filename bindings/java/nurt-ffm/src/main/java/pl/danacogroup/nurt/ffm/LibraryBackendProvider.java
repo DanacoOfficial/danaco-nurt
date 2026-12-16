@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/java/nurt-ffm/src/main/java/pl/danacogroup/nurt/ffm/LibraryBackendProvider.java.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-11-27
+// Version:          0.1.12, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package pl.danacogroup.nurt.ffm;

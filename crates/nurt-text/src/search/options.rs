@@ -6,7 +6,7 @@
 // Responsibility:   Options of a search.
 // Dependencies:     nurt_text::search
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-10
+// Version:          0.1.12, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Options of a search.

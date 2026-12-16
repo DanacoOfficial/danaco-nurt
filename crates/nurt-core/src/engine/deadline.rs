@@ -6,7 +6,7 @@
 // Responsibility:   Stops the execution of a call when its time limit passes, also inside a stage that blocks
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-14
+// Version:          0.1.12, 2026-12-14
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The time limit of a call.

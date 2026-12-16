@@ -7,7 +7,7 @@
 # Responsibility:   The command of the release: preflight, version, pull request into main, release check, build, signing, tag, GitHub Release, merge into main and the steps after the publication; the Linux and Windows archives are built on the machine of the release, the release check and the macOS archives on GitHub Actions.
 # Dependencies:     tools/release/cycle-lib.sh, tools/release/github-runs.sh, tools/release/build-release.sh, tools/release/after-publish.sh, .github/workflows/release-prepare.yml, .github/workflows/release-check.yml, .github/workflows/release.yml, git, gh, gpg, sha256sum
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-14
+# Version:          0.1.12, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -euo pipefail

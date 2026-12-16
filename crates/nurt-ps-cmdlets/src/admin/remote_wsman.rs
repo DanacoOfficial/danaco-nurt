@@ -6,7 +6,7 @@
 // Responsibility:   The run of a script on a remote computer through the PowerShell remoting protocol over WS-Management.
 // Dependencies:     nurt_remote, nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-10
+// Version:          0.1.12, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The run of a script on a remote computer through WS-Management.
