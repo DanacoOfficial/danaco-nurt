@@ -6,7 +6,7 @@
 # Responsibility:   Full check of a release branch on GitHub Actions: the workflows of CI and of the bindings, the steps of tests/run-all.sh outside them, the scan of secrets, and the commit status nurt/release-check.
 # Dependencies:     .github/workflows/ci.yml, .github/workflows/bindings-*.yml, tests/run-all.sh, .gitleaks.toml
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-14
+# Version:          0.1.12, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 

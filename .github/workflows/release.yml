@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or workflow definition of .github/workflows/release.yml.
 # Dependencies:     packaging/release/pack.py, CHANGELOG.md, tools/release/release.sh
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-14
+# Version:          0.1.12, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 

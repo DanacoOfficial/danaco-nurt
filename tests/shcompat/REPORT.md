@@ -7,7 +7,7 @@ Module:           tests/shcompat/REPORT.md
 Responsibility:   Conformance report of the sh and bash interpreter against the Oils spec tests.
 Dependencies:     tools/shcompat/spec_runner.py
 Author:           Danaco Official
-Version:          0.1.11, 2026-12-04
+Version:          0.1.12, 2026-12-04
 License:          see the LICENSE file or https://www.danaco-group.pl
 -->
 

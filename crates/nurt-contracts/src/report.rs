@@ -6,7 +6,7 @@
 // Responsibility:   Effect report `nurt-report/1`.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-15
+// Version:          0.1.12, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Effect report `nurt-report/1`.

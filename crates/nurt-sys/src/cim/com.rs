@@ -6,7 +6,7 @@
 // Responsibility:   WMI queries through COM.
 // Dependencies:     nurt_contracts, windows
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-07
+// Version:          0.1.12, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! WMI queries through COM.

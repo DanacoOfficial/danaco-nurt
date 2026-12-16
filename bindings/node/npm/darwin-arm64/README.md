@@ -6,7 +6,7 @@
 <!-- Responsibility:   Package page of the platform package that carries the `nurt` executable for macOS on arm64. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.11, 2026-12-08 -->
+<!-- Version:          0.1.12, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt-darwin-arm64
