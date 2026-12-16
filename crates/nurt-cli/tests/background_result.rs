@@ -6,7 +6,7 @@
 // Responsibility:   Smoke test of the results of calls that continue in the background of `nurt serve`.
 // Dependencies:     serde_json, tempfile
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-15
+// Version:          0.1.12, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Smoke test of the results of calls that continue in the background of

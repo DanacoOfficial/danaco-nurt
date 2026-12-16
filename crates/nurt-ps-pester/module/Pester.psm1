@@ -6,7 +6,7 @@
 # Responsibility:   Subset of the Pester 5 test framework: blocks, assertions, mocks and the runner.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-04
+# Version:          0.1.12, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # The module runs each test file in one pass: Describe and Context execute

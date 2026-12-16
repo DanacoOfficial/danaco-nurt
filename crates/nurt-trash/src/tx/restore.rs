@@ -6,7 +6,7 @@
 // Responsibility:   Restoration of the targets after a failure
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-15
+// Version:          0.1.12, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;

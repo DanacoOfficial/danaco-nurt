@@ -6,7 +6,7 @@
 # Responsibility:   Exceptions of the configurability check of danaco-git-test: rule, path pattern, text pattern, justification (tab-separated).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-16
+# Version:          0.1.12, 2026-12-16
 # License:          see the LICENSE file or https://www.danaco-group.pl
 absolute-path	packaging/windows-installer/src/ui/screen_config.rs	logs	The card of the first configuration shows one sample command in the three notations; the folder is text for the reader, the setup never opens it.
 absolute-path	packaging/windows-installer/src/core/*_test.rs		The tests of the Windows setup run on sample folders and compare with the cmd.exe of Windows; the paths are test data.

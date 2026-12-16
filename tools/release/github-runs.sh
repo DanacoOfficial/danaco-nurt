@@ -7,7 +7,7 @@
 # Responsibility:   Functions of the release tools that start or follow the runs of GitHub Actions, run the release check of a release branch and read the commit status nurt/release-check.
 # Dependencies:     gh, git
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-14
+# Version:          0.1.12, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -euo pipefail

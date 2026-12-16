@@ -6,7 +6,7 @@
 // Responsibility:   Build script: compiles the files of lib/ to engine bytecode and generates the table of built-in modules.
 // Dependencies:     nurt_js
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-04
+// Version:          0.1.12, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Build script of `nurt-node-lib`.

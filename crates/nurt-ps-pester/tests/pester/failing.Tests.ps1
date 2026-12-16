@@ -6,7 +6,7 @@
 # Responsibility:   Failing tests: the run reports every failure.
 # Dependencies:     Pester
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-04
+# Version:          0.1.12, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # expect: passed=2 failed=3 skipped=0
 
