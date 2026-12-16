@@ -117,12 +117,11 @@ pub(crate) struct Transition {
     pub(crate) started: Instant,
 }
 
-/// The licence text and the progress of reading it.
+/// The licence text and the offset of its box. The Apache License, Version 2.0 needs no
+/// acceptance, so the text never holds the reader back.
 pub(crate) struct Licence {
     /// LICENSE and NOTICE.
     pub(crate) text: String,
-    /// The reader reached the end.
-    pub(crate) read: bool,
     /// Offset of the text box.
     pub(crate) scroll: f32,
     /// Height of the text.
@@ -332,22 +331,21 @@ fn initial_flow(existing: Option<&Existing>) -> (Flow, Screen) {
     }
 }
 
-/// The licence of the archive; a text that cannot be read does not hold the reader back.
+/// The licence of the archive.
 fn initial_licence() -> Licence {
-    let licence_text = load_licence();
     Licence {
-        read: licence_text.1,
-        text: licence_text.0,
+        text: load_licence(),
         scroll: 0.0,
         content: 0.0,
     }
 }
 
-/// The text of LICENSE and NOTICE of the archive and whether it could be read.
-fn load_licence() -> (String, bool) {
+/// The text of LICENSE and NOTICE of the archive, or a note with the address of the licence when
+/// the archive does not hold them.
+fn load_licence() -> String {
     match (payload::read_text("LICENSE"), payload::read_text("NOTICE")) {
-        (Ok(license), Ok(notice)) => (format!("{}\n\n{}\n\n{}", license.trim_end(), "-".repeat(60), notice.trim_end()), false),
-        _ => ("The text of the licence could not be read from the package.\nThe licence of Danaco Nurt is the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0\n".to_string(), true),
+        (Ok(license), Ok(notice)) => format!("{}\n\n{}\n\n{}", license.trim_end(), "-".repeat(60), notice.trim_end()),
+        _ => "The text of the licence could not be read from the package.\nThe licence of Danaco Nurt is the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0\n".to_string(),
     }
 }
 

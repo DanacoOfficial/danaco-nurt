@@ -89,7 +89,7 @@ impl App {
             .as_ref()
             .is_none_or(|art| (art.scale - context.pixels_per_point()).abs() > 0.01)
         {
-            self.art = Some(Art::new(&context, context.pixels_per_point()));
+            self.art = Some(Art::new(context, context.pixels_per_point()));
         }
         if !self.corners_set {
             self.corners_set = true;
@@ -265,16 +265,40 @@ impl App {
         }
     }
 
-    /// Scrolls the screen with the wheel while the pointer is over the body area.
+    /// Scrolls the screen with the wheel while the pointer is over the body area, and with Page Up,
+    /// Page Down, Home and End unless a text field holds the keys or the screen is the Licence,
+    /// whose box takes those keys.
     fn scroll_wheel(&mut self, ui: &mut egui::Ui, body: Rect) {
+        if self.max_scroll <= 0.0 {
+            return;
+        }
         let delta = ui.input(|input| input.smooth_scroll_delta.y);
         if delta != 0.0
-            && self.max_scroll > 0.0
             && ui
                 .input(|input| input.pointer.hover_pos())
                 .is_some_and(|pos| body.contains(pos))
         {
             self.scroll = (self.scroll - delta).clamp(0.0, self.max_scroll);
+        }
+        if self.screen == Screen::Licence || ui.ctx().egui_wants_keyboard_input() {
+            return;
+        }
+        let page = (body.height() - 40.0).max(40.0);
+        let step = ui.input(|input| {
+            if input.key_pressed(egui::Key::PageDown) {
+                page
+            } else if input.key_pressed(egui::Key::PageUp) {
+                -page
+            } else if input.key_pressed(egui::Key::End) {
+                f32::INFINITY
+            } else if input.key_pressed(egui::Key::Home) {
+                f32::NEG_INFINITY
+            } else {
+                0.0
+            }
+        });
+        if step != 0.0 {
+            self.scroll = (self.scroll + step).clamp(0.0, self.max_scroll);
         }
     }
 
