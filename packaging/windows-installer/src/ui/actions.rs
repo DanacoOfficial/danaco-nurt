@@ -87,7 +87,7 @@ impl App {
                 cancel: label("Cancel"),
             },
             Screen::Licence => Footer {
-                primary: Some(("Next".into(), self.licence.read, false)),
+                primary: Some(("Next".into(), true, false)),
                 secondary: Some(("Back".into(), false)),
                 cancel: label("Cancel"),
             },
