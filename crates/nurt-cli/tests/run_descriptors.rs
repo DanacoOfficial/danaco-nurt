@@ -6,7 +6,7 @@
 // Responsibility:   End-to-end tests of the files given to a program as descriptors above 2.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! End-to-end tests of `fds`: `3>file`, `3>>file`, `3<file` and `3<>file` of a
@@ -42,6 +42,9 @@ fn text(home: &Path, args: &[&str]) -> String {
     let output = Command::new(bin())
         .args(args)
         .env_clear()
+        // The programs of these tests start `sh`, which `run.denied_shells`
+        // denies by default.
+        .env("NURT_RUN_DENIED_SHELLS", "")
         .env("HOME", home)
         .env("XDG_STATE_HOME", home.join("state"))
         .env("XDG_CONFIG_HOME", home.join("config"))
@@ -55,9 +58,15 @@ fn text(home: &Path, args: &[&str]) -> String {
     shown.trim_end_matches('\n').to_owned()
 }
 
+/// A state directory with the project in it, in the build directory: the log
+/// is not kept on a memory-backed volume, which the directory of temporary
+/// files of a host may be, and `undo` then has nothing to restore.
+fn home() -> tempfile::TempDir {
+    tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap()
+}
 #[test]
 fn a_program_writes_to_a_file_through_descriptor_three() {
-    let home = tempfile::tempdir().unwrap();
+    let home = home();
     let dir = home.path().join("proj");
     std::fs::create_dir_all(&dir).unwrap();
     let program = format!(
@@ -75,7 +84,7 @@ fn a_program_writes_to_a_file_through_descriptor_three() {
 
 #[test]
 fn a_program_reads_a_file_through_descriptor_four() {
-    let home = tempfile::tempdir().unwrap();
+    let home = home();
     let dir = home.path().join("proj");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("in.txt"), "from-file\n").unwrap();
@@ -89,7 +98,7 @@ fn a_program_reads_a_file_through_descriptor_four() {
 
 #[test]
 fn an_appended_file_keeps_its_earlier_lines() {
-    let home = tempfile::tempdir().unwrap();
+    let home = home();
     let dir = home.path().join("proj");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("log.txt"), "first\n").unwrap();
@@ -106,7 +115,7 @@ fn an_appended_file_keeps_its_earlier_lines() {
 
 #[test]
 fn a_file_written_through_a_descriptor_is_restored_by_undo() {
-    let home = tempfile::tempdir().unwrap();
+    let home = home();
     let dir = home.path().join("proj");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("log.txt"), "before\n").unwrap();

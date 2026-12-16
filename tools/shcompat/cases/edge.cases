@@ -15,9 +15,9 @@ printf '%c|%c|%c\n' 'hello' '' 'é'
 === pf_string_with_percent_and_backslash
 printf '100%%\n'; printf 'a\\b\n'; printf '%s\n' 'a\b'; printf '%b\n' 'a\\b'
 === pf_escape_sequences
-printf 'a\tb\nc\\d\e[0m\a\b\f\v\r\n' | od -c | head -4
+printf 'a\tb\nc\\d\e[0m\a\b\f\v\r\n' | od -An -v -tx1 | tr -d " \n"; echo
 === pf_octal_hex_unicode_escapes
-printf '\101\x41A\U00000041\n'; printf '\0101\n' | od -c | head -1
+printf '\101\x41A\U00000041\n'; printf '\0101\n' | od -An -v -tx1 | tr -d " \n"; echo
 === pf_missing_args_defaults
 printf '%s|%d|%c|%x|%f\n'
 === pf_extra_args_reuse
@@ -53,7 +53,7 @@ echo -ne 'a\n'; echo -en 'b\n'; echo -neE 'c\n'; echo -nn x; echo
 === echo_non_flags
 echo -nx a; echo -e- a; echo --; echo -; echo -n-
 === echo_escapes_all
-echo -e 'a\tb\\c\0101\x42C\e[m\ad' | od -c | head -3
+echo -e 'a\tb\\c\0101\x42C\e[m\ad' | od -An -v -tx1 | tr -d " \n"; echo
 === echo_backslash_c
 echo -e 'abc\cdef'; echo done
 === echo_xpg_echo
@@ -118,7 +118,7 @@ printf 'a\nb\n' | { mapfile; echo "${#MAPFILE[@]}"; }
 === mapfile_t_strips
 printf 'a\nb\n' | { mapfile -t x; printf '[%s]' "${x[@]}"; echo; }
 === mapfile_without_t_keeps_newlines
-printf 'a\nb\n' | { mapfile x; printf '[%s]' "${x[@]}" | od -c | head -2; }
+printf 'a\nb\n' | { mapfile x; printf '[%s]' "${x[@]}" | od -An -v -tx1 | tr -d " \n"; echo; }
 === mapfile_count_and_skip_and_origin
 printf '1\n2\n3\n4\n' | { mapfile -t -n 2 -s 1 -O 5 x; declare -p x; }
 === mapfile_delim
@@ -391,9 +391,9 @@ echo \; \& \| \< \> \( \) \$ \` \" \' \\ \ \# \!
 === quoting_exclamation_not_history
 echo hello!; echo "hello!"; echo 'hello!'
 === quoting_ansi_c_all_escapes
-echo $'\a\b\e\f\n\r\t\v\\\'\"' | od -c | head -2
+echo $'\a\b\e\f\n\r\t\v\\\'\"' | od -An -v -tx1 | tr -d " \n"; echo
 === quoting_ansi_c_numeric
-echo $'\101\x42C\U00000044\cA' | od -c | head -1
+echo $'\101\x42C\U00000044\cA' | od -An -v -tx1 | tr -d " \n"; echo
 === quoting_locale_dollar_double
 echo $"hello $USER_UNSET"
 === cmdsub_trailing_newlines_preserved_inside
@@ -447,7 +447,7 @@ x=1; cat <<-A
 		two
 	A
 === here_doc_consecutive_and_pipes
-cat <<A | wc -l
+cat <<A | wc -l | tr -d ' '
 1
 2
 A
@@ -466,7 +466,7 @@ done
 === here_doc_no_trailing_newline_delimiter
 printf 'cat <<E\nx\nE' > s.sh; bash s.sh
 === here_string_trailing_newline
-cat <<< 'x' | od -c | head -1
+cat <<< 'x' | od -An -v -tx1 | tr -d " \n"; echo
 === here_string_with_expansion_and_quotes
 x='a b'; cat <<< "$x" ; cat <<< $x; cat <<< '$x'
 === fd_dup_forms_misc
@@ -588,7 +588,7 @@ x=$(exit 4); echo $?; y=5; echo $?
 === special_var_bash_rematch_scope
 f() { [[ abc =~ (b) ]]; }; f; echo "${BASH_REMATCH[1]}"
 === special_var_ifs_default_visible
-printf '%s' "$IFS" | od -c | head -1
+printf '%s' "$IFS" | od -An -v -tx1 | tr -d " \n"; echo
 === special_var_oldpwd_pwd
 cd /; cd /usr; echo "$PWD $OLDPWD"; cd -; echo "$PWD"
 === special_var_shlvl_and_levels

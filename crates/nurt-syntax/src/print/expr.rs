@@ -6,7 +6,7 @@
 // Responsibility:   Printing of expressions: precedence, parentheses, lists, maps and keys.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Printing of expressions: precedence, parentheses, lists, maps and keys.
@@ -15,7 +15,7 @@ use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use nurt_contracts::ast::{
-    BinOp, Expr, Head, KeySeg, MapEntry, Pipeline, Ref, Span, UnOp, Wildcard,
+    BinOp, Expr, Head, KeySeg, MapEntry, Pipeline, Ref, Span, UnOp, Wildcard, joined_by_hyphen,
 };
 
 use super::{MAX_LINE_WIDTH, MAX_NESTING_DEPTH, PrintError, literal};
@@ -253,6 +253,8 @@ pub(super) struct Printer {
     issue: Option<PrintError>,
     /// Whether a structured key is written as text without an issue.
     keys_as_text: bool,
+    /// Whether text literals are written on one line.
+    one_line: bool,
 }
 
 impl Printer {
@@ -262,7 +264,14 @@ impl Printer {
             variant,
             issue: None,
             keys_as_text: false,
+            one_line: false,
         }
+    }
+
+    /// Writes text literals on one line.
+    pub(super) fn on_one_line(mut self) -> Self {
+        self.one_line = true;
+        self
     }
 
     /// Accepts a structured key written as text in canonical key notation.
@@ -358,7 +367,7 @@ impl Printer {
     /// Writes the expression that has no operands, a literal or a reference, into `out`.
     fn scalar(&mut self, expr: &Expr, out: &mut Out) {
         match expr {
-            Expr::Text { v, .. } => out.push(&literal::text_value(v)),
+            Expr::Text { v, .. } => out.push(&literal::text_value(v, self.one_line)),
             Expr::Bytes { v, .. } => out.push(&literal::bytes_value(v.as_slice())),
             Expr::Ident { v, span } => {
                 if !literal::is_identifier(v) {
@@ -595,9 +604,15 @@ impl Printer {
         } else {
             self.expr(left, left_min, ctx.deeper(), out);
         }
-        out.push(" ");
-        out.push(op.as_str());
-        out.push(" ");
+        // A name written with a hyphen (`content-type`) stays one word, so
+        // that a place of type `field` reads the same name again.
+        if matches!(op, BinOp::Sub) && joined_by_hyphen(left, right) {
+            out.push(op.as_str());
+        } else {
+            out.push(" ");
+            out.push(op.as_str());
+            out.push(" ");
+        }
         self.expr(right, right_min, ctx.deeper(), out);
     }
 

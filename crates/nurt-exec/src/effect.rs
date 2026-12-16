@@ -6,7 +6,7 @@
 // Responsibility:   The apply step: one log transaction per operation.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The apply step: one log transaction per operation.
@@ -22,8 +22,8 @@ use nurt_contracts::bound::{
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::FileKind;
 use nurt_contracts::log::{
-    BeginRequest, LogStore, MutationTx, OpHandle, OpKind, RollbackReason, SessionId,
-    TargetAction, TargetOutcome, TargetPath,
+    BeginRequest, LogStore, MutationTx, OpHandle, OpKind, RollbackReason, SessionId, TargetAction,
+    TargetOutcome, TargetPath,
 };
 use nurt_contracts::record::Change;
 use nurt_contracts::report::{
@@ -448,6 +448,34 @@ pub(crate) fn target_text(path: &TargetPath) -> String {
     }
 }
 
+/// Kind of the entry that the log reported for a target: its kind before the
+/// change, or after the change when the target did not exist.
+fn logged_kind(target: &TargetOutcome) -> Option<FileKind> {
+    if target.before.exists {
+        target.before.kind
+    } else {
+        target.after.as_ref().and_then(|after| after.kind)
+    }
+}
+
+/// Gives the changes whose kind of entry is not known the kind that the log
+/// reported for their targets. The parts of a control construct change the
+/// world inside its transaction, so their changes get no kind until the
+/// transaction is committed; without the kind a directory counts as a file.
+pub(crate) fn fill_entry_kinds(changes: &mut [ChangeFacts], handle: &OpHandle) {
+    let mut by_text: std::collections::HashMap<String, &TargetOutcome> =
+        std::collections::HashMap::with_capacity(handle.targets.len());
+    for target in &handle.targets {
+        by_text.entry(target_text(&target.path)).or_insert(target);
+    }
+    for facts in changes.iter_mut().filter(|facts| facts.entry.is_none()) {
+        facts.entry = by_text
+            .get(facts.change.path.as_str())
+            .copied()
+            .and_then(logged_kind);
+    }
+}
+
 /// Changes of an effect with the facts the log reported for their
 /// targets.
 ///
@@ -471,13 +499,7 @@ pub(crate) fn change_facts(changes: Vec<Change>, handle: Option<&OpHandle>) -> V
                 .as_ref()
                 .is_some_and(|flags| flags.iter().any(|flag| flag == OVERWROTE_EXISTING));
             let target = by_text.get(change.path.as_str()).copied();
-            let logged = target.and_then(|target| {
-                if target.before.exists {
-                    target.before.kind
-                } else {
-                    target.after.as_ref().and_then(|after| after.kind)
-                }
-            });
+            let logged = target.and_then(logged_kind);
             let noted_directory = change
                 .flags
                 .as_ref()
@@ -501,8 +523,8 @@ pub(crate) fn change_facts(changes: Vec<Change>, handle: Option<&OpHandle>) -> V
 mod tests {
     use nurt_contracts::bound::{BoundArg, Phase};
     use nurt_contracts::fs::{AbsPath, FileKind};
-    use nurt_contracts::log::{BeforeState, PreserveMode, TargetIndex, TargetOutcome};
     use nurt_contracts::kinds::EffectKind;
+    use nurt_contracts::log::{BeforeState, PreserveMode, TargetIndex, TargetOutcome};
     use nurt_contracts::record::ChangeAction;
 
     use super::*;
@@ -564,6 +586,28 @@ mod tests {
         assert!(facts[2].replaced_existing);
     }
 
+    /// Checks that a change without a kind of entry takes it from the committed log entry.
+    #[test]
+    fn changes_without_a_kind_take_it_from_the_log_entry() {
+        let handle = handle(vec![
+            outcome("/d", TargetAction::Replace, FileKind::Directory),
+            outcome("/d/f", TargetAction::Modify, FileKind::File),
+        ]);
+        let mut facts = change_facts(
+            vec![
+                Change::new(nurt_testkit::paths::abs("/d"), ChangeAction::Create),
+                Change::new(nurt_testkit::paths::abs("/d/f"), ChangeAction::Create),
+                Change::new(nurt_testkit::paths::abs("/other"), ChangeAction::Create),
+            ],
+            None,
+        );
+        assert!(facts.iter().all(|fact| fact.entry.is_none()));
+        fill_entry_kinds(&mut facts, &handle);
+        assert_eq!(facts[0].entry, Some(FileKind::Directory));
+        assert_eq!(facts[1].entry, Some(FileKind::File));
+        assert_eq!(facts[2].entry, None);
+    }
+
     /// Checks that an effect of one change gets the path of that change and an effect of two changes gets none.
     #[test]
     fn an_effect_of_one_change_carries_the_path_of_its_target() {
@@ -582,7 +626,7 @@ mod tests {
         add_target_path(&mut data);
         assert_eq!(
             data.records[0].get("path").and_then(Value::as_str),
-            Some("/a")
+            Some(nurt_testkit::paths::abs("/a").as_str())
         );
         assert!(data.records[1].get("path").is_none());
     }

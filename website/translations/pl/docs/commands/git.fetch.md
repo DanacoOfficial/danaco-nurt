@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.fetch.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.fetch
@@ -52,8 +52,8 @@ zdalnym.
 
 Gdy nie odebrano żadnego obiektu i żadne odwołanie nie przesunęło się, stan to
 `up_to_date`: raport zawiera notatkę `unchanged`, a nie `nothing_matched` ani
-nieodwracalny skutek `remote_ref_updated`, ponieważ nic się nie zmieniło. Skutek
-`remote_ref_updated` jest zgłaszany tylko dla pobierania, które odebrało obiekty
+nieodwracalny skutek `remote_refs_fetched`, ponieważ nic się nie zmieniło. Skutek
+`remote_refs_fetched` jest zgłaszany tylko dla pobierania, które odebrało obiekty
 albo przesunęło odwołanie. `git.pull` stosuje tę samą regułę do swojego transferu.
 
 `depth` ogranicza pobraną historię do tylu rewizji od każdego pobranego końca
@@ -107,7 +107,7 @@ git.fetch "/home/user/app"
 ```
 
 ```text expected
-OK git.fetch · irreversible: remote_ref_updated
+OK git.fetch · irreversible: remote_refs_fetched
 ```
 
 Pobranie wszystkich tagów i usunięcie odwołań śledzących usunięte gałęzie

@@ -6,7 +6,7 @@
 // Responsibility:   Builder of `nurt-report/1` reports.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Builder of `nurt-report/1` reports.
@@ -18,7 +18,7 @@ use nurt_contracts::report::{
     Change, Correction, Hunk, IrreversibleEntry, Notable, NotableEntry, RecordsPage, Report,
     ReportPart, ReportStatus, ReportViolation, Summary, Targets, Timing,
 };
-use nurt_contracts::value::Record;
+use nurt_contracts::value::{Record, RecordKind};
 
 /// The largest number of parts of a control construct a report lists.
 const MAX_PARTS: usize = 200;
@@ -426,11 +426,19 @@ impl<'c> ReportBuilder<'c> {
         // A command that says the world already was as asked (`unchanged`)
         // did not miss its targets: `git.fetch` of an up to date repository.
         let said_unchanged = notes.iter().any(|note| note.code == Notable::Unchanged);
+        // A program that returned records of a read, such as the branch of a
+        // `when` that only reads while the branch that changes did not run,
+        // did select what it read: it did not miss its targets.
+        let returned_data = report
+            .records
+            .as_ref()
+            .is_some_and(|page| page.record_type != RecordKind::Effect && !page.rows.is_empty());
         let matches_targets = lists_targets
             && effect != Some(EffectKind::Process)
             && report.exec.is_none()
             && report.job.is_none()
-            && !said_unchanged;
+            && !said_unchanged
+            && !returned_data;
         // A command that already stated `nothing_matched` with its path keeps
         // its own entry, so the report does not repeat the code.
         let said_nothing = notes

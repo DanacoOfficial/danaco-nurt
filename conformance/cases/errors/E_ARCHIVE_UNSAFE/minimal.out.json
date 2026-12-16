@@ -1,0 +1,8 @@
+{
+  "schema_valid": true,
+  "json_round_trip": true,
+  "cbor_round_trip": true,
+  "text": "ERROR replace · E_ARCHIVE_UNSAFE · conformance case",
+  "markdown": "ERROR replace · E_ARCHIVE_UNSAFE · conformance case",
+  "compact": "ERROR replace · E_ARCHIVE_UNSAFE · conformance case\nreport kind=replace status=failed\nerror code=E_ARCHIVE_UNSAFE stage=2 message=\"conformance case\""
+}

@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Documents session.changes.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # session.changes
@@ -76,8 +76,9 @@ usuniętego rozmiarem przed nią. Skrót zawartości nie jest pokazywany, tekst
 szczegółowy (`verbosity: detailed`) dodaje jego pierwsze osiem cyfr, a rekordy, a więc
 i JSON, zachowują pełny skrót i pierwszy rekord, który opisuje wynik.
 
-`since` ogranicza zakres do operacji po numerze operacji lub po znaczniku
-ustawionym przez `session.mark`; nieznany znacznik kończy się błędem `E_NOT_FOUND`.
+`since` ogranicza zakres do operacji po numerze operacji, po znaczniku
+ustawionym przez `session.mark` albo zatwierdzonych po czasie (`ago(10m)` lub
+czas bezwzględny); nieznany znacznik kończy się błędem `E_NOT_FOUND`.
 `path` zachowuje pliki w ścieżce lub poniżej niej. `glob` zachowuje pliki, których
 ścieżka pasuje do wzorca; wzorzec bez separatora, taki jak `*.rs`, pasuje do nazw
 plików na dowolnej głębokości. `agent` wybiera sesję innego agenta; bez niego jest
@@ -92,7 +93,7 @@ odczytać, kończy wywołanie błędem `E_IO`.
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `since` | `int \| text` | pierwsza operacja sesji | Tylko operacje po tym numerze operacji lub po tym znaczniku sesji. |
+| `since` | `int \| instant \| text` | pierwsza operacja sesji | Tylko operacje po tym numerze operacji, po tym znaczniku sesji albo zatwierdzone po tym czasie (`ago(10m)` lub czas bezwzględny). |
 | `path` | `path` | brak | Tylko ten plik albo pliki pod tym katalogiem. |
 | `glob` | `glob` | brak | Tylko pliki, których ścieżka pasuje do wzorca; wzorzec bez separatora pasuje do nazw plików na dowolnej głębokości. |
 | `diff` | `bool` | `false` | Dodaje jedną różnicę na plik, od jego zawartości przed pierwszą operacją do jego bieżącej zawartości. |

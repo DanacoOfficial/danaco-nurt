@@ -6,7 +6,7 @@
 <!-- Responsibility:   Grammar of program text in EBNF; the parser of the crate `nurt-syntax` is the reference. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grammar
@@ -164,10 +164,13 @@ those of the last run of the enclosing function.
 ## 6. Script parameters
 
 ```ebnf
-params      = "params" , "{" , { NL } , param , { NL , { NL } , param } , { NL } , "}" ;
+params      = "params" , "{" , { NL } , param , { param_sep , param } , { NL } , "}" ;
+param_sep   = { NL } | "," , { NL } ;
 ```
 
-`params` is the first statement of a file.
+`params` is the first statement of a file. Its parameters stand one per line,
+or on one line separated by spaces or commas:
+`params { dir: path  days: int = 30 }`.
 
 ## 6a. Facts of the session
 
@@ -215,8 +218,12 @@ operand     = literal | ref | IDENT | call | "(" , ( expression | pipeline ) , "
 
 A field whose name is not an `IDENT` (a hyphen, an upper-case letter) is written
 as a text after the dot: `headers."content-type"`. The text has no space before
-it and is the name of the field. `a-b` stays the subtraction of the fields `a`
-and `b`.
+it and is the name of the field. In an expression `a-b` stays the subtraction
+of the fields `a` and `b`. In a place of type `field` (the fields of `select`
+and `sort`, `by` of `group`) words joined by hyphens with no space around them
+name one field: `select headers.content-type` reads the field `content-type` of
+`headers`, and the printed program keeps the name as written. `a - b` with
+spaces stays a subtraction there as well.
 
 A pipeline in parentheses is a value: in a condition or a source it runs and
 yields the only field of its only record, the only record, or the list of

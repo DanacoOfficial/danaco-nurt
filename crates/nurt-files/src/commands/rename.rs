@@ -6,7 +6,7 @@
 // Responsibility:   `rename`: renames entries within their directory.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `rename`: renames entries within their directory.
@@ -51,7 +51,7 @@ use super::replace::has_file_type;
 use super::conflict::{
     CHECK_REFERENCES, CHECKPOINT_INTERVAL, Occupant, OnConflict, Placer, Source, Step, TO, child,
     directory_exists_error, effect_output, exists_error, flag, fold, is_case_variant,
-    kind_mismatch_error, missing_state, on_conflict_param, references_left, run_steps,
+    kind_mismatch_error, missing_state, on_conflict_param, references_left_after_rename, run_steps,
     same_entry_error, sources, type_error,
 };
 use crate::common::params::{self, OnMissing};
@@ -368,6 +368,8 @@ impl EffectStage for Rename {
             return Err(no_targets_error(0));
         }
         let targets = sources.len();
+        let whole = whole_name(&rule, &sources);
+        let mut kept = Vec::new();
         let mut matched = 0_usize;
         let mut planner = Planner {
             on_conflict,
@@ -386,6 +388,15 @@ impl EffectStage for Rename {
                 .file_name()
                 .and_then(OsStr::to_str)
                 .ok_or_else(|| unnamed_error(&source.path))?;
+            if let Some(pattern) = whole
+                && name != pattern
+            {
+                planner.summary.unchanged += 1;
+                if name.contains(pattern) {
+                    kept.push(name.to_owned());
+                }
+                continue;
+            }
             let new = rule.new_name(name, args, source.record.as_ref(), ctx)?;
             if new == name {
                 planner.summary.unchanged += 1;
@@ -401,12 +412,17 @@ impl EffectStage for Rename {
         planner.decide()?;
         let order = planner.order()?;
         let mut notable = Vec::new();
+        if let Some(pattern) = whole
+            && !kept.is_empty()
+        {
+            notable.push(kept_names(pattern, &kept));
+        }
         if check_references {
             let old: Vec<AbsPath> = order
                 .iter()
                 .filter_map(|index| planner.items.get(*index).map(|item| item.source.clone()))
                 .collect();
-            notable.extend(references_left(ctx, &old)?);
+            notable.extend(references_left_after_rename(ctx, &old)?);
         }
         Ok(planner.finish(&order, notable))
     }
@@ -531,6 +547,36 @@ fn text_list(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
         Some(value) => item(value).map(|text| vec![text]),
     }
 }
+
+/// The text pattern when it is the whole name of one of the sources: then only
+/// the entries of that name are renamed, so that `rename "calc.py" "kalk.py"`
+/// leaves `test_calc.py` as it is. A pattern that is no whole name replaces
+/// every occurrence in every name.
+fn whole_name<'r>(rule: &'r Rule, sources: &[Source]) -> Option<&'r str> {
+    let Rule::Literal { pattern, .. } = rule else {
+        return None;
+    };
+    sources
+        .iter()
+        .any(|source| source.path.file_name().and_then(OsStr::to_str) == Some(pattern.as_str()))
+        .then_some(pattern.as_str())
+}
+
+/// The note on the names that hold the whole-name pattern and were kept.
+fn kept_names(pattern: &str, kept: &[String]) -> NotableEntry {
+    let shown: Vec<&str> = kept.iter().take(KEPT_SAMPLE).map(String::as_str).collect();
+    NotableEntry {
+        count: Some(u64::try_from(kept.len()).unwrap_or(u64::MAX)),
+        detail: Some(format!(
+            "`{pattern}` is a whole name, so only entries of that name were renamed; names that only hold it were kept: {}; rename them with a regex pattern",
+            shown.join(", ")
+        )),
+        ..NotableEntry::new(Notable::Unchanged)
+    }
+}
+
+/// Most kept names that the note lists.
+const KEPT_SAMPLE: usize = 10;
 
 /// Builds the error of a path that has no name.
 fn unnamed_error(path: &AbsPath) -> Error {
@@ -696,8 +742,12 @@ impl Planner<'_> {
             steps.push(Step::op(op));
             summary.renamed += 1;
         }
-        if steps.is_empty() && summary.skipped == 0 {
-            notable.push(NotableEntry::new(Notable::NothingMatched));
+        if steps.is_empty() {
+            notable.push(if summary.skipped == 0 {
+                NotableEntry::new(Notable::NothingMatched)
+            } else {
+                super::conflict::all_skipped(summary.skipped)
+            });
         }
         let changes = steps.iter().map(Step::change).collect();
         let bulk = steps.len() > 1;
@@ -751,8 +801,7 @@ mod tests {
 
     use super::super::conflict::ON_CONFLICT;
     use super::super::conflict::testing::{
-        abs, assert_logged, assert_untouched, choice_arg, dir, entry, file, path_arg, run,
-        text_arg,
+        abs, assert_logged, assert_untouched, choice_arg, dir, entry, file, path_arg, run, text_arg,
     };
     use super::*;
 
@@ -909,7 +958,8 @@ mod tests {
         let test = TestContext::new();
         let short = file(&test, "/c/a", b"short");
         let long = file(&test, "/c/aa", b"long");
-        let call = by_pattern(Value::Text("a".to_owned()), "aa");
+        // A text names a whole name; a regular expression replaces every `a`.
+        let call = by_pattern(regex("a"), "aa");
         let renamed = run(
             &Rename,
             &test,
@@ -974,6 +1024,25 @@ mod tests {
         let other = file(&test, "/ci/notes.md", b"n");
         let error = run(&Rename, &test, &named(&other, "readme.MD"), None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Exists);
+    }
+
+    /// Covers the case: a text pattern that is a whole name renames only the
+    /// entries of that name and notes the names that only hold it.
+    #[test]
+    fn a_pattern_that_is_a_whole_name_renames_only_that_name() {
+        let test = TestContext::new();
+        let root = dir(&test, "/p");
+        file(&test, "/p/calc.py", b"x = 1\n");
+        file(&test, "/p/test_calc.py", b"y = 2\n");
+        let call = by_pattern(Value::Text("calc.py".to_owned()), "kalk.py").with(
+            PATH,
+            path_arg(&root),
+            false,
+        );
+        let run = run(&Rename, &test, &call, None).unwrap();
+        assert!(test.fs().exists(&abs("/p/kalk.py")));
+        assert!(test.fs().exists(&abs("/p/test_calc.py")));
+        assert_eq!(run.codes(), [Notable::Unchanged]);
     }
 
     /// Covers the case: a rename change gives the previous path and the new one.
@@ -1250,6 +1319,21 @@ mod tests {
             ArgValue::Value(Value::Bool(true)),
             false,
         );
+        let run = run(&Rename, &test, &call, None).unwrap();
+        assert_eq!(run.codes(), [Notable::ReferencesLeft]);
+    }
+
+    /// Covers the case: a renamed file that imports another renamed file is
+    /// read for its references, and a file does not refer to itself.
+    #[test]
+    fn check_references_reads_the_other_renamed_files() {
+        let test = TestContext::new();
+        let root = dir(&test, "/p");
+        file(&test, "/p/calc.py", b"def add(a, b):\n    return a + b\n");
+        file(&test, "/p/test_calc.py", b"import calc\n");
+        let call = by_pattern(Value::Text("calc".to_owned()), "kalk")
+            .with(PATH, path_arg(&root), false)
+            .with(CHECK_REFERENCES, ArgValue::Value(Value::Bool(true)), false);
         let run = run(&Rename, &test, &call, None).unwrap();
         assert_eq!(run.codes(), [Notable::ReferencesLeft]);
     }

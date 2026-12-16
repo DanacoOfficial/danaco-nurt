@@ -6,7 +6,7 @@
 // Responsibility:   Casting of surface expressions to the type of their place.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Casting of surface expressions to the type of their place.
@@ -20,11 +20,11 @@
 //! input records. With correction, a literal that does not have the form of
 //! its place is corrected by the type rules before it is reported.
 
-use nurt_contracts::ast::{BinOp, Expr, KeySeg, MapEntry, Pipeline, Span, UnOp};
+use nurt_contracts::ast::{BinOp, Expr, KeySeg, MapEntry, Pipeline, Span, UnOp, joined_by_hyphen};
 use nurt_contracts::bound::{BoundExpr, BoundMapEntry};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::keypath::KeyPath;
-use nurt_contracts::spec::{ParamType, ScalarType};
+use nurt_contracts::spec::{Os, ParamType, ScalarType};
 use nurt_correct::lexical::paths::LiteralFix;
 use nurt_types::{Operand, ValueType, function_error, operation_error};
 
@@ -117,6 +117,27 @@ impl Binder<'_> {
         }
     }
 
+    /// The field that a subtraction written with no space around its hyphen
+    /// names, read as a field list reads it: `headers.content-type` is the key
+    /// `content-type` of `headers`, and `content-type` is the field of that
+    /// name when the input records have it. `None` keeps the subtraction:
+    /// `end - start`, `end-start` of records without the field `end-start`,
+    /// and a subtraction of other values.
+    fn key_with_hyphen(&self, expr: &Expr) -> Option<Expr> {
+        match hyphenated_field(expr)? {
+            key @ Expr::Field { of: Some(_), .. } => Some(key),
+            Expr::Ident { v, span }
+                if self
+                    .fields
+                    .as_ref()
+                    .is_some_and(|fields| fields.contains(&v.as_str())) =>
+            {
+                Some(Expr::Ident { v, span })
+            }
+            _ => None,
+        }
+    }
+
     /// The refusal of a flag of another shell written for a place that takes
     /// no number: `-flag` after a value, read as a subtraction, or alone, as
     /// in `remove "/a" -rf`, read as a negated word; `None` for another value.
@@ -134,12 +155,13 @@ impl Binder<'_> {
                 let Expr::Ident { v: flag, .. } = r.as_ref() else {
                     return None;
                 };
-                Some(foreign_flag(
-                    flag,
-                    *span,
-                    place,
-                    self.program_keeping_left(*span, l),
-                ))
+                // A hyphen joined to a word (`headers.content-type`) is part of
+                // a name; the program without `-type` would cut the name.
+                let program = match hyphenated_field(expr) {
+                    Some(_) => None,
+                    None => self.program_keeping_left(*span, l),
+                };
+                Some(foreign_flag(flag, *span, place, program))
             }
             Expr::Un {
                 op: UnOp::Neg,
@@ -232,12 +254,16 @@ impl Binder<'_> {
         {
             return Ok(self.output_pipeline(p, *span)?);
         }
-        if place.per_record && is_record_expression(expr) {
+        // `/tmp/.cache/a.txt` parses as a regular expression with fields and
+        // divisions; a place that takes a path reads it as the path.
+        let glued = takes_path(ty) && self.glued_path(expr).is_some();
+        if !glued && place.per_record && is_record_expression(expr) {
             return Ok(self.expression(expr)?);
         }
-        if is_computed_from_names(expr)
-            || self.calls_a_defined_function(expr)
-            || (takes_text(ty) && matches!(expr, Expr::Bin { .. }) && is_text_join(expr))
+        if !glued
+            && (is_computed_from_names(expr)
+                || self.calls_a_defined_function(expr)
+                || (takes_text(ty) && matches!(expr, Expr::Bin { .. }) && is_text_join(expr)))
         {
             return Ok(self.expression(expr)?);
         }
@@ -323,7 +349,7 @@ impl Binder<'_> {
         match scalar {
             ScalarType::Any => Ok(self.literal(expr)?),
             ScalarType::Expression => Ok(self.expression(expr)?),
-            ScalarType::Pipeline => self.pipeline_value(expr),
+            ScalarType::Pipeline => self.pipeline_value(expr, place),
             ScalarType::Field => self.field(expr, place),
             ScalarType::NamedExpression => self.named_expression(expr),
             ScalarType::Path => self.path(expr, place),
@@ -422,6 +448,10 @@ impl Binder<'_> {
                 Some(written) => (written, *span, PathReading::Regex),
                 None => return Err(Cast::Mismatch),
             },
+            Expr::Bin { span, .. } | Expr::Field { span, .. } => match self.glued_path(expr) {
+                Some(written) => (written, *span, PathReading::Glued),
+                None => return Err(Cast::Mismatch),
+            },
             _ => return Err(Cast::Mismatch),
         };
         self.path_text(&written, span, reading, place)
@@ -440,6 +470,17 @@ impl Binder<'_> {
             base: self.context.base.as_deref(),
             home: self.context.home.as_deref(),
         };
+        if names_paths_of_a_repository(place) {
+            let without_base = PathHost { base: None, ..host };
+            if resolve(written, without_base) == Err(PathProblem::Relative) {
+                let v = if self.context.host_os == Os::Windows {
+                    written.replace('\\', "/")
+                } else {
+                    written.to_owned()
+                };
+                return Ok(BoundExpr::Path { v });
+            }
+        }
         let path = resolve(written, host)
             .map_err(|problem| Cast::Failed(path_error(written, problem, span, place)))?;
         self.record_path(written, &path, span, reading);
@@ -524,23 +565,38 @@ impl Binder<'_> {
         }
     }
 
-    /// Casts the expression to the value of a pipeline.
-    fn pipeline_value(&mut self, expr: &Expr) -> CastResult {
+    /// Casts the expression to the value of a pipeline. A command of the
+    /// catalog named without arguments, `session.changes` in
+    /// `join (session.changes)`, is the pipeline of that command alone, also
+    /// when the parser read its dotted name as a field. A pipeline written for
+    /// a parameter whose catalog entry names the kind of its input record
+    /// (`input`, as `handler` of `http.serve`) has the fields it reads checked
+    /// against that kind.
+    fn pipeline_value(&mut self, expr: &Expr, place: Place<'_>) -> CastResult {
+        let input = self
+            .catalog
+            .command(place.command)
+            .and_then(|spec| spec.param(place.param))
+            .and_then(|param| param.input.clone());
         let pipeline = match expr {
-            Expr::Sub { p, .. } => self.sub_pipeline(p)?,
-            Expr::Ident { v, span } if self.catalog.command(v).is_some() => {
+            Expr::Sub { p, .. } => self.sub_pipeline_of(p, input.as_deref())?,
+            _ => {
+                let Some((name, span)) =
+                    dotted_name(expr).filter(|(name, _)| self.catalog.command(name).is_some())
+                else {
+                    return Err(Cast::Mismatch);
+                };
                 let stage = nurt_contracts::ast::Stage {
-                    name: v.clone(),
+                    name,
                     args: Vec::new(),
-                    span: *span,
+                    span,
                 };
                 self.sub_pipeline(&Pipeline {
                     head: nurt_contracts::ast::Head::Stage(stage),
                     stages: Vec::new(),
-                    span: *span,
+                    span,
                 })?
             }
-            _ => return Err(Cast::Mismatch),
         };
         Ok(BoundExpr::Sub { p: pipeline })
     }
@@ -548,17 +604,27 @@ impl Binder<'_> {
     /// Binds a field of the input records. The field `directory` of the
     /// grouping of `group` and `summarize` (`by: directory`) is the directory
     /// of the `path` of a record, so it is known when the records have a `path`.
+    /// A name with a hyphen written with no space around it, as
+    /// `headers.content-type`, is one field, not a subtraction.
     fn field(&mut self, expr: &Expr, place: Place<'_>) -> CastResult {
         match expr {
-            Expr::Ident { v, .. } if self.groups_by_directory(v, place) => Ok(BoundExpr::Field {
-                name: v.clone(),
-                of: None,
-            }),
+            Expr::Ident { v, .. }
+                if self.groups_by_directory(v, place) || names_a_field_of_another_stream(place) =>
+            {
+                Ok(BoundExpr::Field {
+                    name: v.clone(),
+                    of: None,
+                })
+            }
             Expr::Ident { v, span } => Ok(BoundExpr::Field {
                 name: self.field_name(v, *span)?,
                 of: None,
             }),
             Expr::Field { .. } => Ok(self.expression(expr)?),
+            Expr::Bin { op: BinOp::Sub, .. } => match hyphenated_field(expr) {
+                Some(joined) => self.field(&joined, place),
+                None => Err(Cast::Mismatch),
+            },
             _ => Err(Cast::Mismatch),
         }
     }
@@ -716,6 +782,9 @@ impl Binder<'_> {
                 x: Box::new(self.expression(x)?),
             }),
             Expr::Bin { op, l, r, span } => {
+                if let Some(key) = self.key_with_hyphen(expr) {
+                    return self.expression(&key);
+                }
                 let bound_l = self.expression(l)?;
                 let bound_r = match self.measure_literal(*op, &bound_l, r) {
                     Some(corrected) => corrected?,
@@ -1287,6 +1356,89 @@ fn duplicate_key(entry: &MapEntry) -> BindError {
     .found(entry.k.clone())
 }
 
+/// The dotted name and the span of a name or of a chain of field reads of
+/// names, `session.changes`; `None` for any other expression.
+fn dotted_name(expr: &Expr) -> Option<(String, Option<Span>)> {
+    match expr {
+        Expr::Ident { v, span } => Some((v.clone(), *span)),
+        Expr::Field {
+            name,
+            of: None,
+            span,
+        } => Some((name.clone(), *span)),
+        Expr::Field {
+            name,
+            of: Some(of),
+            span,
+        } => {
+            let (head, _) = dotted_name(of)?;
+            Some((format!("{head}.{name}"), *span))
+        }
+        _ => None,
+    }
+}
+
+/// The paths of the `git` commands that resolve a relative path against the
+/// root of their repository, as `git add calc.py` and `git log -- calc.py` do,
+/// also with the call parameter base; `.` is the whole working tree.
+fn names_paths_of_a_repository(place: Place<'_>) -> bool {
+    REPOSITORY_PATHS.contains(&(place.command, place.param))
+}
+
+/// The commands and their parameters whose paths lie inside the repository.
+const REPOSITORY_PATHS: [(&str, &str); 5] = [
+    ("git.stage", "paths"),
+    ("git.restore", "paths"),
+    ("git.commit", "paths"),
+    ("git.review", "paths"),
+    ("git.log", "path"),
+];
+
+/// A parameter that names a field of records other than the input of the
+/// stage, such as `right_on` of `join`, which names a field of the right
+/// side: the input records do not check it.
+fn names_a_field_of_another_stream(place: Place<'_>) -> bool {
+    place.command == "join" && place.param == "right_on"
+}
+
+/// The field written with a hyphen in its name, `content-type` or
+/// `headers.content-type`, which the parser reads as a subtraction: the
+/// words are joined by single hyphens with no space around them. `None` for
+/// a subtraction written with spaces or of other values.
+fn hyphenated_field(expr: &Expr) -> Option<Expr> {
+    let Expr::Bin {
+        op: BinOp::Sub,
+        l,
+        r,
+        span,
+    } = expr
+    else {
+        return None;
+    };
+    let Expr::Ident { v: tail, .. } = r.as_ref() else {
+        return None;
+    };
+    if !joined_by_hyphen(l, r) {
+        return None;
+    }
+    let left = match l.as_ref() {
+        Expr::Bin { .. } => hyphenated_field(l)?,
+        other => other.clone(),
+    };
+    match left {
+        Expr::Ident { v, .. } => Some(Expr::Ident {
+            v: format!("{v}-{tail}"),
+            span: *span,
+        }),
+        Expr::Field { name, of, .. } => Some(Expr::Field {
+            name: format!("{name}-{tail}"),
+            of,
+            span: *span,
+        }),
+        _ => None,
+    }
+}
+
 /// The refusal of `-flag`, a flag of another shell written for a command
 /// that has no parameter written as a flag, with `program` as its fix when
 /// there is one.
@@ -1375,6 +1527,17 @@ fn builtin_named_arguments(function: &str, names: &[String], span: Option<Span>)
     )
     .at(span)
     .found(name)
+}
+
+/// Whether the type takes a path: the scalar `path`, a list of it or a union
+/// with it.
+fn takes_path(ty: &ParamType) -> bool {
+    match ty {
+        ParamType::Scalar(ScalarType::Path) => true,
+        ParamType::List(inner) => takes_path(inner),
+        ParamType::Union(alternatives) => alternatives.iter().any(takes_path),
+        _ => false,
+    }
 }
 
 /// Returns the source range of an expression.

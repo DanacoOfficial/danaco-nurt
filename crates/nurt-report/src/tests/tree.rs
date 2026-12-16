@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (tree).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::value::{RecordKind, Size};
@@ -97,7 +97,8 @@ fn draws_a_directory_listed_after_its_content_once() {
 }
 
 #[test]
-fn counts_the_directories_that_no_row_lists() {
+fn draws_the_directories_that_no_row_lists() {
+    let passed_through = |rows: &[Record]| draw(rows).len() - rows.len();
     let rows = [
         found("/srv/app/src/a.go", 2, false, 1127),
         found("/srv/app/src/sub/b.go", 3, false, 8192),
@@ -114,6 +115,28 @@ fn counts_the_directories_that_no_row_lists() {
         found("/srv/app/sub", 1, true, 0),
     ];
     assert_eq!(passed_through(&after), 0);
+}
+
+#[test]
+fn files_sorted_across_directories_are_not_drawn_as_a_tree() {
+    let sorted = [
+        found("/srv/app/src/c.go", 2, false, 300),
+        found("/srv/app/lib/x/a.go", 3, false, 200),
+        found("/srv/app/src/d.go", 2, false, 100),
+    ];
+    assert!(!is_tree(&sorted));
+    let one_directory = [
+        found("/srv/app/src/c.go", 2, false, 300),
+        found("/srv/app/src/d.go", 2, false, 100),
+        found("/srv/app/src/a.go", 2, false, 50),
+    ];
+    assert!(is_tree(&one_directory));
+    let directory_after_content = [
+        found("/srv/app/a.txt", 1, false, 4),
+        found("/srv/app/sub/deep", 2, true, 0),
+        found("/srv/app/sub", 1, true, 0),
+    ];
+    assert!(is_tree(&directory_after_content));
 }
 
 #[test]

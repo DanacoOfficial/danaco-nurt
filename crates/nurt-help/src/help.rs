@@ -6,7 +6,7 @@
 // Responsibility:   The `help` topics: overview, command, group, error code, guide, syntax, corrections and search.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `help` topics: overview, command, group, error code, guide, syntax,
@@ -956,7 +956,11 @@ fn ranked(mut scored: Vec<(u32, String, String)>) -> Vec<(String, String)> {
 }
 
 /// The commands that match the search `words`, best first, with their summaries.
-fn ranked_commands(catalog: &Catalog, words: &[String], language: Language) -> Vec<(String, String)> {
+fn ranked_commands(
+    catalog: &Catalog,
+    words: &[String],
+    language: Language,
+) -> Vec<(String, String)> {
     ranked(
         catalog
             .commands()

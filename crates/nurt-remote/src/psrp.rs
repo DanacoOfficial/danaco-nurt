@@ -6,7 +6,7 @@
 // Responsibility:   The messages of the PowerShell remoting protocol (PSRP): fragments, message headers and the objects of a script run.
 // Dependencies:     crate::winrm
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The messages of the PowerShell remoting protocol (MS-PSRP).
@@ -89,7 +89,16 @@ pub fn guid_bytes(text: &str) -> Option<[u8; 16]> {
         *slot = u8::from_str_radix(digits.get(index * 2..index * 2 + 2)?, 16).ok()?;
     }
     let mut bytes = plain;
-    for (from, to) in [(0, 3), (1, 2), (2, 1), (3, 0), (4, 5), (5, 4), (6, 7), (7, 6)] {
+    for (from, to) in [
+        (0, 3),
+        (1, 2),
+        (2, 1),
+        (3, 0),
+        (4, 5),
+        (5, 4),
+        (6, 7),
+        (7, 6),
+    ] {
         *bytes.get_mut(to)? = *plain.get(from)?;
     }
     Some(bytes)
@@ -100,7 +109,10 @@ pub fn guid_bytes(text: &str) -> Option<[u8; 16]> {
 pub fn guid_text(bytes: &[u8; 16]) -> String {
     let at = |index: usize| bytes.get(index).copied().unwrap_or(0);
     let order = [3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15];
-    let hex: String = order.iter().map(|index| format!("{:02X}", at(*index))).collect();
+    let hex: String = order
+        .iter()
+        .map(|index| format!("{:02X}", at(*index)))
+        .collect();
     format!(
         "{}-{}-{}-{}-{}",
         hex.get(0..8).unwrap_or_default(),

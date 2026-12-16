@@ -7,7 +7,7 @@
 # Responsibility:   Writes the identity guidelines of Danaco Nurt, edition 0.1.1, as a PDF of 1600 x 900 pages from the boards of the design pack.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-08
+# Version:          0.1.11, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Write the identity guidelines of Danaco Nurt, edition 0.1.1, as a PDF of 1600 x 900 pages.
 
@@ -24,7 +24,9 @@ Usage:
   book_production.py PACK [--out FILE] [--png-dir DIR]
 
 PACK is the directory of the production pack (it holds backgrounds/, icons/,
-lockups/, mockups/, render/ and build/kit/). The default FILE is
+lockups/, mockups/, render/ and build/kit/). A picture that the pack of this
+repository does not hold is read from its single copy under branding/ (SHARED).
+The default FILE is
 guidelines-0.1.1.pdf next to this script. The script needs the Python
 environment of the pack (Pillow, fontTools, uharfbuzz, skia-python, shapely, numpy) and the
 program rsvg-convert; book.py starts it with --edition 0.1.1.
@@ -69,8 +71,33 @@ TOKENS_GRAPHITE = S.TOKENS["graphite"]
 TOKENS_PAPER = S.TOKENS["paper"]
 
 
+# The pictures of the pack that the identity also ships are kept once, in their
+# place under branding/; a path of the pack that the pack does not hold is read
+# from there. The key is a path of the pack (a folder ends with /), the value the
+# path under branding/.
+BRANDING = os.path.dirname(HERE)
+SHARED = {
+    "backgrounds/": "raster/",
+    "board-before-after.png": "boards/board-before-after.png",
+    "icons/linux/": "icons/linux/",
+    "icons/web/": "icons/web/",
+    "lockups/lockup-horizontal-emboss-dark.png": "raster/lockup-horizontal-emboss-dark.png",
+    "lockups/lockup-horizontal-emboss-light.png": "raster/lockup-horizontal-emboss-light.png",
+    "mockups/mockup-social-card.png": "raster/social-card.png",
+    "render/": "render/",
+}
+
+
 def P(*parts):
-    return os.path.join(PROD, *parts)
+    """Path of a file of the pack: the file of the pack, or its single copy under branding/."""
+    own = os.path.join(PROD, *parts)
+    if os.path.exists(own):
+        return own
+    rel = "/".join(parts)
+    for key, target in SHARED.items():
+        if rel == key or (key.endswith("/") and rel.startswith(key)):
+            return os.path.join(BRANDING, *(target + rel[len(key):]).split("/"))
+    return own
 
 
 PAGES = []

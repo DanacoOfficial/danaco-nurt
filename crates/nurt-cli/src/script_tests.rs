@@ -6,7 +6,7 @@
 // Responsibility:   The subcommand `test`: tests of programs written in Nurt, with assertions, a report and an exit code.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The subcommand `test`: tests of programs written in Nurt.
@@ -251,8 +251,11 @@ fn run_case(
             None => "the program did not end".to_owned(),
         })
     };
+    // The time limit of the test bounds the cleanup as well: a session whose
+    // undo takes longer leaves its sandbox to the removal of the directory.
     let undo = Request::program("undo session: true").with_options(RequestOptions {
         session: Some(session),
+        timeout: options.timeout.clone(),
         ..RequestOptions::default()
     });
     _ = context.engine.run(&undo);

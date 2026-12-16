@@ -6,7 +6,7 @@
 // Responsibility:   Connections and statement execution.
 // Dependencies:     indexmap, nurt_contracts, rusqlite
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connections and statement execution.
@@ -162,7 +162,7 @@ impl Database {
             admit(&statement, number, request)?;
             summary.wrote |= !statement.readonly();
             self.bind(&mut binder, &mut statement, number, request)?;
-            let table = multiple.then(|| number.to_string());
+            let table = multiple.then(|| format!("statement {number}"));
             self.emit_rows(&mut statement, number, request, table, sink)?;
         }
         binder.finish()?;
@@ -233,7 +233,7 @@ impl Database {
             number += 1;
             let kind = kind_of(&statement);
             self.bind(&mut binder, &mut statement, number, request)?;
-            let table = multiple.then(|| number.to_string());
+            let table = multiple.then(|| format!("statement {number}"));
             match kind {
                 StatementKind::Begin | StatementKind::Commit => {}
                 StatementKind::Rollback => return Err(self.rolled_back(script, number, files)),

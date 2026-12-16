@@ -6,7 +6,7 @@
 // Responsibility:   The `code.languages` stage.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.languages` stage.
@@ -142,6 +142,7 @@ fn language_record(
             record.server_found = status.found && status.allowed;
             record.server_running = Some(status.running);
             record.server_pid = status.pid.map(u64::from);
+            record.server_name.clone_from(&status.server_name);
             record.server_root = status
                 .root
                 .as_ref()

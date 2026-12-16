@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `remove` command: remove files, directories, registry keys and values, lines, matches, document items, syntax nodes or finished jobs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remove
@@ -109,7 +109,9 @@ the result reports `nothing_matched`.
 The `effect` record has one `change` with action `delete` per removed entry;
 a directory removed with its content has the flag `recursive`. A file edited
 by `line` or `match` records has one `change` with action `modify` and the
-number of removed lines or matches. The `summary` counts `removed`, `files`,
+number of removed lines or matches and the `diff` of the file, as `write`,
+`edit` and `patch` give it; `match` records remove the matched text, not the
+whole line, so use `lines ... |> remove` for whole lines. The `summary` counts `removed`, `files`,
 `directories`, `links`, `bytes`, `missing`, `lines` and `matches`.
 
 ## Effect

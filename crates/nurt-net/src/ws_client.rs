@@ -6,7 +6,7 @@
 // Responsibility:   The command `ws.connect`: a WebSocket client that sends messages and returns what it receives.
 // Dependencies:     nurt_contracts, rustls, url
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The command `ws.connect`: a WebSocket client that sends messages and
@@ -426,8 +426,21 @@ fn open(spec: &Spec, deadline: Instant) -> Result<Stream> {
     let config = client_config(spec.ca.as_deref())?;
     let name = ServerName::try_from(spec.host.clone())
         .map_err(|error| network_error(spec, "use as a TLS name", error))?;
-    let session = ClientConnection::new(config, name)
+    let mut session = ClientConnection::new(config, name)
         .map_err(|error| network_error(spec, "start TLS with", error))?;
+    let mut socket = socket;
+    // The handshake waits for the answers of the server for the time that
+    // remains: a read of the short slice would end it with `WouldBlock` before
+    // the server answers.
+    socket
+        .set_read_timeout(Some(remaining(deadline, spec)?))
+        .ok();
+    while session.is_handshaking() {
+        session
+            .complete_io(&mut socket)
+            .map_err(|error| network_error(spec, "complete TLS with", error))?;
+    }
+    socket.set_read_timeout(Some(SLICE)).ok();
     Ok(Stream::Tls(Box::new(StreamOwned::new(session, socket))))
 }
 
@@ -845,6 +858,45 @@ mod tests {
         .unwrap();
         assert_eq!(records[0].get("type"), Some(&text("binary")));
         assert_eq!(data(&records[0]), "AAEC");
+        server.join().unwrap();
+    }
+
+    /// Covers the case: a `wss` server that answers the TLS handshake later
+    /// than the short read slice of the client is still reached.
+    #[test]
+    fn a_wss_server_that_answers_the_handshake_slowly_is_reached() {
+        let dir = tempfile::tempdir().unwrap();
+        let certified = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).unwrap();
+        let cert = dir.path().join("cert.pem");
+        let key = dir.path().join("key.pem");
+        std::fs::write(&cert, certified.cert.pem()).unwrap();
+        std::fs::write(&key, certified.signing_key.serialize_pem()).unwrap();
+        let config = crate::serve::tls::server_config(&cert, &key).unwrap();
+        let listener = TcpListener::bind("localhost:0").unwrap();
+        let url = format!("wss://localhost:{}/", listener.local_addr().unwrap().port());
+        let server = thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            thread::sleep(Duration::from_millis(300));
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let session = rustls::ServerConnection::new(config).unwrap();
+            let mut tls = StreamOwned::new(session, stream);
+            let request = read_request(&mut tls, 1024).unwrap();
+            let accept = validate_upgrade(&request).unwrap();
+            write_upgrade_response(&mut tls, &accept).unwrap();
+            let mut socket = WsConnection::new(tls, false, 1024);
+            socket.send_text("hello").unwrap();
+            socket.send_close(1000, "").ok();
+        });
+        let records = run(&[
+            ("url", text(&url)),
+            ("receive", Value::Int(1)),
+            ("timeout", duration(5000)),
+            ("ca", Value::Path(cert.to_string_lossy().replace('\\', "/"))),
+        ])
+        .unwrap();
+        assert_eq!(data(&records[0]), "hello");
         server.join().unwrap();
     }
 

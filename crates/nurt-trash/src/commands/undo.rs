@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `undo` command: restores the state that preceded selected log entries, as a new log entry.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `undo` command: restores the state that preceded selected
@@ -140,7 +140,13 @@ pub(super) fn parse(args: &BoundArgs) -> Result<UndoArgs> {
             "give only one of `id`, `to`, `file` and `session` (`since` without `file` selects the session)",
         ));
     }
-    check_scopes(&params, since.as_ref(), file.is_some(), to.is_some(), all_sessions)?;
+    check_scopes(
+        &params,
+        since.as_ref(),
+        file.is_some(),
+        to.is_some(),
+        all_sessions,
+    )?;
     if paths.as_ref().is_some_and(Vec::is_empty) {
         return Err(
             params.invalid("`paths` lists no path; give at least one path or remove `paths`")

@@ -1,0 +1,9 @@
+# Cases whose result depends on the host that runs the test, one per line:
+#   module/name: requirement
+# The case runs only where the host meets the requirement:
+#   program <name>        the program is in a directory of the search path of the cases
+#   distinct-timestamps   a file written after a directory was made gets a later
+#                         modification time (not so in a file system in memory or
+#                         with a kernel that stamps files with a coarse clock)
+programs/prog_arithmetic_formatting_table: program bc
+features/ft_test_file_operators: distinct-timestamps

@@ -6,7 +6,7 @@
 // Responsibility:   Reading of the lines of `fs_usage` of macOS.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of the lines of `fs_usage` of macOS.
@@ -86,12 +86,16 @@ mod tests {
     /// A rename names two paths.
     #[test]
     fn a_rename_names_both_paths() {
-        let line = "10:22:42.000100  rename   /Users/me/a.tmp   /Users/me/a.txt   0.000100   mv.4321";
+        let line =
+            "10:22:42.000100  rename   /Users/me/a.tmp   /Users/me/a.txt   0.000100   mv.4321";
         assert_eq!(
             parse_line(line),
             Some((
                 4321,
-                vec![PathBuf::from("/Users/me/a.tmp"), PathBuf::from("/Users/me/a.txt")]
+                vec![
+                    PathBuf::from("/Users/me/a.tmp"),
+                    PathBuf::from("/Users/me/a.txt")
+                ]
             ))
         );
     }
@@ -99,7 +103,10 @@ mod tests {
     /// A line without a path, or without the process, gives nothing.
     #[test]
     fn a_line_without_a_path_or_a_process_gives_nothing() {
-        assert_eq!(parse_line("10:22:41.1  stat   F=3   0.000010   ls.55"), None);
+        assert_eq!(
+            parse_line("10:22:41.1  stat   F=3   0.000010   ls.55"),
+            None
+        );
         assert_eq!(parse_line("fs_usage: starting"), None);
         assert_eq!(parse_line(""), None);
     }

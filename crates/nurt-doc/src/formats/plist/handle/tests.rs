@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the module handle.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -32,8 +32,7 @@ fn xml_changes_pass_the_guards() {
         .unwrap();
     assert_eq!(report.replacements, 1);
     assert!(
-        String::from_utf8_lossy(handle.text())
-            .contains("\t<string>one</string>\n\t<key>b</key>")
+        String::from_utf8_lossy(handle.text()).contains("\t<string>one</string>\n\t<key>b</key>")
     );
     let report = handle
         .set(&key("c.d"), &Value::Int(4), &SetOptions { create: true })

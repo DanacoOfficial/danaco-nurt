@@ -6,7 +6,7 @@
 // Responsibility:   JSON superset with binary data and non-string object keys.
 // Dependencies:     Ordering, Val, bstr, bytes, funs, indexmap, jaq_core, limit, num, num_bigint, num_traits
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! JSON superset with binary data and non-string object keys.

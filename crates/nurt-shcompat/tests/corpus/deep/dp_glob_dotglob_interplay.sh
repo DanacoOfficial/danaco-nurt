@@ -3,4 +3,4 @@ echo *
 echo .*
 echo .[!.]*
 shopt -s dotglob; echo *
-shopt -s nullglob; echo .z* | wc -c
+shopt -s nullglob; echo .z* | wc -c | tr -d ' '

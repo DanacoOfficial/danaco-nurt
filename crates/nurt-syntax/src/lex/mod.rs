@@ -6,7 +6,7 @@
 // Responsibility:   Lexer driven by the parser.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lexer driven by the parser.
@@ -42,12 +42,12 @@
 //! # Ok::<(), nurt_syntax::lex::LexError>(())
 //! ```
 
+mod bytes;
 mod cursor;
 mod error;
 mod foreign;
 mod number;
 mod regex;
-mod bytes;
 mod scan;
 mod simple;
 mod text;

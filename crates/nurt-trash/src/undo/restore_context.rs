@@ -6,7 +6,7 @@
 // Responsibility:   Restoration of the targets of an undo through the log context: the steps that bring each item back
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -156,15 +156,20 @@ impl<'a> RestoreTx for CtxRestore<'a> {
             .iter()
             .map(|(op, parts)| (*op, record_index(parts)))
             .collect();
+        let roles: HashMap<OpId, RoleIndex<'_>> = sources
+            .iter()
+            .map(|(op, parts)| (*op, role_index(parts)))
+            .collect();
         let mut steps = Vec::with_capacity(self.plan.items.len());
         let mut spans = Vec::with_capacity(self.plan.items.len());
         for item in &self.plan.items {
             // A rename across volumes keeps one record per role under one
             // index; the role of the item selects the record whose preserved
             // content belongs to the address being restored.
-            let found = sources
+            let found = roles
                 .get(&item.source.op)
-                .and_then(|parts| record_for(parts, item.source.index, item.role))
+                .and_then(|roles| roles.get(&(item.source.index, item.role)))
+                .copied()
                 .or_else(|| {
                     records
                         .get(&item.source.op)
@@ -296,7 +301,11 @@ impl CtxRestore<'_> {
 /// names the item it reverses once per target, so that target `n` of the
 /// entry reverses `items[n]`; the newer items that a restore supersedes follow
 /// the targets, so that recovery of an interrupted entry marks them undone too.
-pub(super) fn link_of(plan: &RestorePlan, spans: &[std::ops::Range<usize>], steps: &[Step]) -> Link {
+pub(super) fn link_of(
+    plan: &RestorePlan,
+    spans: &[std::ops::Range<usize>],
+    steps: &[Step],
+) -> Link {
     let sources: Vec<ItemSource> = plan.items.iter().flat_map(RestoreItem::sources).collect();
     let (scope, cause) = (plan.scope, plan.cause);
     let superseded = plan.items.iter().flat_map(|item| {
@@ -463,7 +472,12 @@ pub(super) fn rename_over_steps(
 
 /// The step of `item` with the given `path`, `action` and `mutation`, checked by the expectation
 /// of the item and without a tree or recorded metadata.
-pub(super) fn plain_step(item: &RestoreItem, path: TargetPath, action: TargetAction, mutation: Mutation) -> Step {
+pub(super) fn plain_step(
+    item: &RestoreItem,
+    path: TargetPath,
+    action: TargetAction,
+    mutation: Mutation,
+) -> Step {
     Step {
         spec: TargetSpec {
             path,
@@ -514,7 +528,9 @@ pub(super) fn restore_step(
     match target.mode {
         PreserveMode::Append => Ok(append_step(item, record)),
         PreserveMode::Meta => meta_restore_step(ctx, (entry, record), item),
-        PreserveMode::Value | PreserveMode::Ref => provider_restore_step(ctx, (entry, record), item),
+        PreserveMode::Value | PreserveMode::Ref => {
+            provider_restore_step(ctx, (entry, record), item)
+        }
         PreserveMode::Moved
         | PreserveMode::Exchange
         | PreserveMode::ReplaceBackup
@@ -626,8 +642,17 @@ pub(super) fn preserved_content_step(
     }
     let data = preserved_path(entry, record, op)?;
     // A pipe, a socket or a device node cannot be copied; the node
-    // that was moved into the trash is moved back.
-    let node = target.mode == PreserveMode::Moved && record.before.kind == Some(FileKind::Special);
+    // that was moved into the trash is moved back, and so is a directory that
+    // holds one, because the copy of its tree would refuse the node.
+    let node = target.mode == PreserveMode::Moved
+        && match record.before.kind {
+            Some(FileKind::Special) => true,
+            Some(FileKind::Directory) => blob::first_special_entry(ctx.fs.as_ref(), &data)
+                .ok()
+                .flatten()
+                .is_some(),
+            _ => false,
+        };
     if let (true, Expect::Absent, TargetPath::Fs(path)) =
         (shared || node, &item.expect, &target.path)
     {
@@ -724,7 +749,11 @@ pub(super) fn content_step(ctx: &LogCtx, content: Content, before: &BeforeRecord
 }
 
 /// File of the preserved data of a record.
-pub(super) fn preserved_path(entry: &EntryLayout, record: &TargetRecord, op: OpId) -> Result<AbsPath> {
+pub(super) fn preserved_path(
+    entry: &EntryLayout,
+    record: &TargetRecord,
+    op: OpId,
+) -> Result<AbsPath> {
     let name = record
         .before
         .blob
@@ -769,8 +798,27 @@ pub(super) fn meta_change(
         if kept.acl.is_some() && kept.acl != now.acl {
             change.acl.clone_from(&kept.acl);
         }
+        (
+            change.set_windows_attributes,
+            change.clear_windows_attributes,
+        ) = windows_attribute_change(kept.basic.windows_attributes, now.basic.windows_attributes);
     }
     Ok(change)
+}
+
+/// Windows attributes that undo brings back besides read-only, which `mode`
+/// restores: hidden, system, archive, temporary, offline and not indexed.
+const RESTORED_WINDOWS_ATTRIBUTES: u32 = 0x0002 | 0x0004 | 0x0020 | 0x0100 | 0x1000 | 0x2000;
+
+/// The Windows attributes to set and to clear so that an entry has again the
+/// attributes `kept` it had; none when the metadata was not kept on Windows,
+/// where every entry has at least one attribute.
+fn windows_attribute_change(kept: u32, now: u32) -> (u32, u32) {
+    if kept == 0 {
+        return (0, 0);
+    }
+    let differ = (kept ^ now) & RESTORED_WINDOWS_ATTRIBUTES;
+    (kept & differ, now & differ)
 }
 
 /// Puts the metadata the removed directory had on the recreated one, after its
@@ -809,18 +857,49 @@ pub(super) fn restore_directory_meta(
 pub(super) fn copy_children(ctx: &LogCtx, op: OpId, from: &AbsPath, to: &AbsPath) -> Result<()> {
     let fs = ctx.fs.as_ref();
     let scope = store::scope(op, ScopePurpose::Operation);
-    let mut names = Vec::new();
+    let mut pairs = Vec::new();
     for child in fs.read_dir(from)? {
-        names.push(child?.name);
-    }
-    for name in names {
+        let name = child?.name;
         let name = name
             .to_str()
             .ok_or_else(|| FsError::new(FsErrorKind::InvalidPath, "copy", Some(from.as_path())))?;
-        blob::copy_entry(fs, &scope, &from.join_name(name)?, &to.join_name(name)?)?;
+        pairs.push((from.join_name(name)?, to.join_name(name)?));
     }
+    // One copy for all the entries keeps the names of one file among them
+    // hard links of one file.
+    blob::copy_entries(fs, &scope, pairs)?;
     blob::sync_tree(fs, &scope, to)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod windows_attribute_tests {
+    use super::windows_attribute_change;
+
+    const READONLY: u32 = 0x0001;
+    const HIDDEN: u32 = 0x0002;
+    const ARCHIVE: u32 = 0x0020;
+
+    #[test]
+    fn the_hidden_attribute_set_by_the_operation_is_cleared() {
+        assert_eq!(
+            windows_attribute_change(ARCHIVE, READONLY | HIDDEN | ARCHIVE),
+            (0, HIDDEN)
+        );
+    }
+
+    #[test]
+    fn the_hidden_attribute_cleared_by_the_operation_is_set_again() {
+        assert_eq!(
+            windows_attribute_change(HIDDEN | ARCHIVE, ARCHIVE),
+            (HIDDEN, 0)
+        );
+    }
+
+    #[test]
+    fn metadata_kept_outside_windows_changes_no_attribute() {
+        assert_eq!(windows_attribute_change(0, HIDDEN), (0, 0));
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

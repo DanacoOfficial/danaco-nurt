@@ -43,6 +43,7 @@ fs_after = "unchanged"
 
 [[case]]
 id = "exec/core/run/events-process"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 requires = ["os:unix"]
 summary = "A program that launches another program reports exec.started with the effect process."

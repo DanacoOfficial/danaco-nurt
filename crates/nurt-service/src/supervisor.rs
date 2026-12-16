@@ -6,7 +6,7 @@
 // Responsibility:   Supervision of one hosted module: start on a dedicated thread, health polling, restart with a growing delay and a restart rate limit.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Supervision of one hosted module: start on a dedicated thread, health
@@ -144,6 +144,13 @@ impl Supervisor {
         status.reason = reason;
     }
 
+    /// Sets the state of the module and keeps the reason of the last failure:
+    /// a module that starts again after a failure still reports why it
+    /// failed, also when it fails again and again before it runs.
+    fn set_keeping_reason(&self, state: ModuleState) {
+        self.status().state = state;
+    }
+
     /// Records that the module could not be started at all, so that `status`
     /// and the heartbeat report it as failed.
     pub(crate) fn mark_failed(&self, reason: String) {
@@ -184,7 +191,7 @@ impl Supervisor {
         let mut attempt = 0_u32;
         let mut recent: VecDeque<Duration> = VecDeque::new();
         while !stop.is_cancelled() {
-            self.set(ModuleState::Starting, None);
+            self.set_keeping_reason(ModuleState::Starting);
             let started = shared.clock.monotonic();
             let reason = match self.run_once(shared, stop) {
                 None => break,

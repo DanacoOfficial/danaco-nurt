@@ -6,7 +6,7 @@
 <!-- Responsibility:   Reference of the `nurt` executable: invocation, interactive session and the protocol servers that it hosts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt
@@ -41,7 +41,7 @@ The shell removes the quotes of its own before it starts the program, so a text 
 | `--version` | flag | | Print the version with the build data, the copyright and the license. |
 | `-h`, `--help` | flag | | Print the usage. As the first argument after the name of a subcommand it prints the usage of that subcommand and ends with exit code 0, without running it. |
 
-The options of a program (`--variant`, `--preview`, `--approve`, `--trace`, `--answer`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) are accepted before the first word of a program, so `nurt --preview remove ...` equals `nurt exec --preview remove ...`. Words after the first word of a program belong to the program. The language has no options with a dash.
+The options of a program (`--variant`, `--preview`, `--approve`, `--trace`, `--answer`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) are accepted before the first word of a program, so `nurt --preview remove ...` equals `nurt exec --preview remove ...`. Words after the first word of a program belong to the program. The language has no options with a dash, so an option written after the program, as in `nurt 'evaluate 1' --format=json`, is refused as a part of the program; the command line then names the option on the standard error output and says that it stands before the program.
 
 ## Output and colour
 
@@ -59,7 +59,7 @@ The exit code of the process is the exit code of the interpreter (`ERRORLEVEL`, 
 
 The installers register the names. The Linux and macOS archives hold the links `sh`, `bash`, `pwsh`, `node`, `npm` and `npx` to `nurt`; the Windows installer creates the files `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe` in the directory of Nurt (hard links, or copies when the directory is on another volume), puts the directory at the start of the `PATH` of the machine and sets `ComSpec`. See [Installation](../site/installation.md).
 
-`run` falls back to the same interpreters: `run ["bash", "-c", "echo hi"]` starts the program `bash` of `PATH`, and when `PATH` has none, the Nurt executable with `NURT_PERSONALITY=bash`. The same holds for `sh`, `cmd`, `pwsh`, `powershell` (the interpreter `pwsh`), `node`, `npm` and `npx`. With `NURT_PREFER_INTERNAL=1` in the environment of the program the order is reversed: the interpreter of Nurt is started even when `PATH` has the program. A name with a directory (`./sh`, `/usr/bin/bash`) always starts that file. The reference of `run` has the details.
+`run` falls back to the same interpreters (for `bash`, `sh`, `dash` and `ash` only when `run.denied_shells` does not name them; by default it does): `run ["bash", "-c", "echo hi"]` starts the program `bash` of `PATH`, and when `PATH` has none, the Nurt executable with `NURT_PERSONALITY=bash`. The same holds for `sh`, `cmd`, `pwsh`, `powershell` (the interpreter `pwsh`), `node`, `npm` and `npx`. With `NURT_PREFER_INTERNAL=1` in the environment of the program the order is reversed: the interpreter of Nurt is started even when `PATH` has the program. A name with a directory (`./sh`, `/usr/bin/bash`) always starts that file. The reference of `run` has the details.
 
 Windows also has the hidden entry `nurt cmd-ifeo <image> [arguments]`: the debugger value of the installer option "Replace cmd.exe (IFEO)" makes Windows start it in place of `cmd.exe`; it runs the interpreter `cmd` with `[arguments]`, without the path of the image.
 
@@ -125,7 +125,7 @@ nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--answer] [--json
 |---|---|---|---|
 | `--variant` | `a`, `b`, `c` | configured variant | Notation of the program text. |
 | `--preview` | flag | off | Compute the effect without applying it. |
-| `--approve` | flag | off | Approve a critical command or a run with elevated rights; without it the plan is returned and the error is `E_APPROVAL_REQUIRED`. Sets the call option `approve: true`; the command `erase` is not subject to it. |
+| `--approve` | flag | off | Approve a critical command or a run with elevated rights; without it the plan is returned and the error is `E_APPROVAL_REQUIRED`. Sets the call option `approve: true`; the command `erase` is a critical command and needs it. |
 | `--trace` | flag | off | Write the trace of the execution into the result: a line for every statement, branch and iteration, with the line of the program (`spec/report.md`, section 2.3). Sets the call option `trace: true`; the equivalent of `set -x` and `Set-PSDebug -Trace 1`. |
 | `--answer` | flag | off | Put a short answer in sentences, with the program that was run, at the beginning of the text of the result (at most 300 characters). Sets the call option `answer: true`; a program given as a sentence in natural language gets the answer without this option. |
 | `--json` | flag | off | Same as `--format json`. |
@@ -463,7 +463,7 @@ nurt serve --stdio | --socket <path> [--framing ndjson|content-length] [--stub <
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `--stdio` | flag | none | Serves one client on the standard input and output. |
-| `--socket <path>` | path | none | Reserved for a local socket transport. The option is recognised and ends with exit code 3 in release 0.1.10; connect with `--stdio`. |
+| `--socket <path>` | path | none | Reserved for a local socket transport. The option is recognised and ends with exit code 3 in release 0.1.11; connect with `--stdio`. |
 | `--framing` | `ndjson` or `content-length` | `ndjson` | Framing of the messages. |
 | `--stub <directory>` | path | none | Answers requests from recorded cases instead of the engine. Needs the `stub` feature; without it the command ends with exit code 3. |
 

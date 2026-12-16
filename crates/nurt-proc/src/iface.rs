@@ -6,7 +6,7 @@
 // Responsibility:   Interfaces between process control, output capture, change detection and job management.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interfaces between process control, output capture, change detection and
@@ -678,6 +678,13 @@ pub(crate) struct TrackOutcome {
 
 /// State captured before a run.
 pub(crate) trait PreparedScan: Send {
+    /// The watched directories whose changes the run records with their
+    /// previous content, passed to the program in `NURT_RUN_WATCH`; empty by
+    /// default.
+    fn kept_watch(&self) -> Vec<PathBuf> {
+        Vec::new()
+    }
+
     /// Compares with the state after the run and records the changes in the
     /// transaction.
     fn finish(self: Box<Self>, ctx: &ExecCtx, tx: &mut dyn MutationTx) -> Result<TrackOutcome>;

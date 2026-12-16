@@ -6,7 +6,7 @@
 // Responsibility:   Tests of replace.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::any::Any;
@@ -14,9 +14,8 @@ use std::path::Path;
 
 use nurt_contracts::log::LogStore;
 use nurt_contracts::services::{
-    ByteRange, ClassifiedSpan, FunctionMetrics, LanguageInfo, ReferenceRole, Services,
-    SymbolInfo, SymbolReference, SyntaxIssue, SyntaxMatch, SyntaxPattern, SyntaxToken,
-    TextPosition, TextSpan,
+    ByteRange, ClassifiedSpan, FunctionMetrics, LanguageInfo, ReferenceRole, Services, SymbolInfo,
+    SymbolReference, SyntaxIssue, SyntaxMatch, SyntaxPattern, SyntaxToken, TextPosition, TextSpan,
 };
 use nurt_contracts::stage::ArgValue;
 use nurt_contracts::value::Record;
@@ -224,11 +223,7 @@ impl CodeService for WordCode {
     }
 
     /// Searches the bytes with the pattern for the tests.
-    fn syntax_search(
-        &self,
-        bytes: &[u8],
-        pattern: &dyn SyntaxPattern,
-    ) -> Result<Vec<SyntaxMatch>> {
+    fn syntax_search(&self, bytes: &[u8], pattern: &dyn SyntaxPattern) -> Result<Vec<SyntaxMatch>> {
         let text = std::str::from_utf8(bytes).unwrap_or_default();
         Ok(words(text, pattern.source())
             .into_iter()
@@ -247,12 +242,7 @@ impl CodeService for WordCode {
     }
 
     /// Returns the references found in the bytes for the tests.
-    fn references(
-        &self,
-        bytes: &[u8],
-        _: &LanguageId,
-        name: &str,
-    ) -> Result<Vec<SymbolReference>> {
+    fn references(&self, bytes: &[u8], _: &LanguageId, name: &str) -> Result<Vec<SymbolReference>> {
         let text = std::str::from_utf8(bytes).unwrap_or_default();
         Ok(words(text, name)
             .into_iter()
@@ -453,6 +443,32 @@ fn occurrence_selects_one_match_in_every_file() {
     assert_eq!(test.fs().read_file(&first).unwrap(), b"x y x\n");
     assert_eq!(test.fs().read_file(&second).unwrap(), b"x\n");
     assert_eq!(outcome.changes.len(), 1);
+}
+
+/// Covers the case: one replacement in each of several files is not noted as
+/// many per file.
+#[test]
+fn one_replacement_in_each_file_is_not_noted_as_many_per_file() {
+    let (test, first) = with_file("/data/a.txt", b"x\n");
+    let second = abs("/data/b.txt");
+    test.fs().write_file(&second, b"x\n").unwrap();
+    let given = args(text("x"), "y", &[in_paths(&[&first, &second])]);
+    let planned = plan(&test, &given, StageInput::none()).unwrap();
+    assert_eq!(planned.changes.len(), 2);
+    assert!(
+        planned
+            .notable
+            .iter()
+            .all(|entry| entry.code != Notable::ManyPerFile)
+    );
+    test.fs().write_file(&second, b"x x\n").unwrap();
+    let several = plan(&test, &given, StageInput::none()).unwrap();
+    let noted = several
+        .notable
+        .iter()
+        .find(|entry| entry.code == Notable::ManyPerFile)
+        .expect("a note when one file holds several replacements");
+    assert_eq!(noted.count, Some(3));
 }
 
 /// Covers the case: expect counts matches of all files.
@@ -779,8 +795,7 @@ fn match_records_are_replaced_with_their_groups() {
         ),
         ..record::Match::default()
     };
-    let given =
-        BoundArgs::new(COMMAND).with(WITH, ArgValue::Value(text("$1:${value}$2")), false);
+    let given = BoundArgs::new(COMMAND).with(WITH, ArgValue::Value(text("$1:${value}$2")), false);
     let plan = plan(
         &test,
         &given,
@@ -806,12 +821,44 @@ fn match_records_are_replaced_with_their_groups() {
     assert_eq!(error.code(), ErrorCode::Stale);
 }
 
+/// Covers the case: a record of a line replaces every match of the line.
+#[test]
+fn the_further_matches_of_a_line_record_are_replaced_too() {
+    let (test, path) = with_file("/data/a.txt", b"see v1/a and v2/b\n");
+    let found = record::Match {
+        path: value::Path::new(path.to_language_string()),
+        no: 1,
+        column: 5,
+        text: "v1/".to_owned(),
+        groups: Some(vec![Some("v1/".to_owned()), Some("1".to_owned())]),
+        others: Some(vec![record::MatchPart {
+            column: 14,
+            text: "v2/".to_owned(),
+            groups: Some(vec![Some("v2/".to_owned()), Some("2".to_owned())]),
+            named: None,
+        }]),
+        ..record::Match::default()
+    };
+    let given = BoundArgs::new(COMMAND).with(WITH, ArgValue::Value(text("w$1/")), false);
+    let plan = plan(
+        &test,
+        &given,
+        StageInput::records(RecordStream::once(Record::from(found))),
+    )
+    .unwrap();
+    assert_eq!(plan.changes[0].replacements, Some(2));
+    let ctx = test.ctx();
+    let mut tx = test.log().begin(begin_request(COMMAND));
+    apply_edits(plan, tx.as_mut(), &ctx).unwrap();
+    tx.commit().unwrap();
+    assert_eq!(test.fs().read_file(&path).unwrap(), b"see w1/a and w2/b\n");
+}
+
 /// Covers the case: records of other kinds are rejected.
 #[test]
 fn records_of_other_kinds_are_rejected() {
     let (test, path) = with_file("/data/a.txt", b"a\n");
-    let entry =
-        Record::new(RecordKind::Row).with("path", Value::Path(path.to_language_string()));
+    let entry = Record::new(RecordKind::Row).with("path", Value::Path(path.to_language_string()));
     let given = args(text("a"), "b", &[]);
     let error = plan(
         &test,

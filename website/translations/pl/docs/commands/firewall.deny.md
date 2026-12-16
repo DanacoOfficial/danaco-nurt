@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Documents firewall.deny.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # firewall.deny
@@ -31,7 +31,7 @@ Zaporę wybiera `backend`. Z wartością `auto` polecenie wybiera pierwszą zain
 
 | Zaplecze | System | Uwagi |
 |---|---|---|
-| `nftables` | Linux | Reguły znajdują się w łańcuchach `input` i `output` tabeli `table` (domyślnie `nurt`, rodzina `inet`); tabela i łańcuch są tworzone, gdy ich brakuje. Komentarz reguły zawiera jej klucz. `zone` nie jest dostępne. |
+| `nftables` | Linux | Reguły znajdują się w łańcuchach `input` i `output` tabeli `table` (domyślnie `nurt`, rodzina `inet`); tabela i łańcuch są tworzone, gdy ich brakuje, a tabela jest usuwana, gdy usunięcie reguły zostawia ją bez reguł i wyłącznie z akceptującymi łańcuchami filtrującymi. Komentarz reguły zawiera jej klucz. `zone` nie jest dostępne. |
 | `firewalld` | Linux | Reguła jest dodawana do konfiguracji uruchomieniowej i do trwałej. Zwykłe reguły zezwalające są portami; reguły z `source` i każda reguła blokująca są regułami rozszerzonymi (rich rules). `zone` domyślnie przyjmuje strefę domyślną firewalld; obsługiwany jest tylko ruch przychodzący. |
 | `ufw` | Linux | Reguły są dodawane i usuwane za pomocą `ufw`; `zone` nie jest dostępne. |
 | `pf` | macOS | Reguły znajdują się w kotwicy `nurt`, która zawiera wyłącznie reguły Nurt i jest ładowana w całości poleceniem `pfctl -a nurt -f -`. Kotwica zaczyna działać, gdy `pf.conf` odwołuje się do niej przez `anchor "nurt"`. `zone` nie jest dostępne. |

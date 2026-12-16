@@ -6,7 +6,7 @@
 // Responsibility:   Effect report `nurt-report/1`.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Effect report `nurt-report/1`.
@@ -438,6 +438,9 @@ pub enum Notable {
     KeysCreated,
     /// A document has a repeated key; the last occurrence was changed.
     DuplicateKey,
+    /// A change kept with `validate: warn` adds syntax errors to a file of a
+    /// known format; `count` gives their number and `detail` the first ones.
+    SyntaxErrorsAdded,
     /// A code operation fell back to syntax analysis; `detail` gives the cause.
     SemanticFallback,
     /// Textual references to the old name remain after a change.
@@ -583,6 +586,18 @@ pub enum Notable {
     /// example a run that took longer than the one before it; `detail` is the
     /// sentence and, after `; next: `, the program of the next step.
     SessionConclusion,
+    /// A preview of a change that the call applies only with the call option
+    /// `approve: true`: a critical command or a run with elevated rights;
+    /// `detail` is the reason.
+    ApprovalNeeded,
+    /// A lock that excludes concurrent changes of the host was not taken, as
+    /// the account may not create its file (on Windows its mutex); `path`
+    /// names the file or the mutex and `detail` the reason.
+    LockSkipped,
+    /// The log did not record the state that the operation gave an entry
+    /// (undone by inverse programs, expired as irreversible); `detail` names
+    /// the entry and the error.
+    LogStateNotRecorded,
 }
 
 impl Notable {
@@ -629,6 +644,7 @@ impl Notable {
         Self::AliasShared,
         Self::KeysCreated,
         Self::DuplicateKey,
+        Self::SyntaxErrorsAdded,
         Self::SemanticFallback,
         Self::ReferencesLeft,
         Self::RenameIncomplete,
@@ -690,6 +706,9 @@ impl Notable {
         Self::NativeFallback,
         Self::DeprecatedShell,
         Self::SessionConclusion,
+        Self::ApprovalNeeded,
+        Self::LockSkipped,
+        Self::LogStateNotRecorded,
     ];
 
     /// Returns the stable code, as written in JSON.
@@ -742,6 +761,7 @@ impl Notable {
             Self::AliasShared => "alias_shared",
             Self::KeysCreated => "keys_created",
             Self::DuplicateKey => "duplicate_key",
+            Self::SyntaxErrorsAdded => "syntax_errors_added",
             Self::SemanticFallback => "semantic_fallback",
             Self::ReferencesLeft => "references_left",
             Self::RenameIncomplete => "rename_incomplete",
@@ -803,6 +823,9 @@ impl Notable {
             Self::NativeFallback => "native_fallback",
             Self::DeprecatedShell => "deprecated_shell",
             Self::SessionConclusion => "session_conclusion",
+            Self::ApprovalNeeded => "approval_needed",
+            Self::LockSkipped => "lock_skipped",
+            Self::LogStateNotRecorded => "log_state_not_recorded",
         }
     }
 
@@ -837,6 +860,7 @@ impl Notable {
             | Self::PermissionDeniedSkipped
             | Self::AliasShared
             | Self::DuplicateKey
+            | Self::SyntaxErrorsAdded
             | Self::RenameIncomplete
             | Self::RollbackPartial
             | Self::SpoolLimit
@@ -854,6 +878,8 @@ impl Notable {
             | Self::HostKeyUnverified
             | Self::CredentialsInUrl
             | Self::LowSpace
+            | Self::LockSkipped
+            | Self::LogStateNotRecorded
             | Self::DeprecatedShell => Severity::Warning,
             Self::DeleteTree
             | Self::ManyPerFile
@@ -916,6 +942,7 @@ impl Notable {
             | Self::Signed
             | Self::PackWithoutDeltas
             | Self::SessionConclusion
+            | Self::ApprovalNeeded
             | Self::LimitReached => Severity::Info,
         }
     }

@@ -6,7 +6,7 @@
 // Responsibility:   Reading of the command line of the shell into a request.
 // Dependencies:     dialect, request
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of the command line of the shell into a request.
@@ -32,12 +32,22 @@ pub enum CommandLine {
     },
 }
 
+/// Returns the type of the machine, as `MACHTYPE` and the version text name it.
+pub(crate) fn machine_type() -> String {
+    let arch = std::env::consts::ARCH;
+    match std::env::consts::OS {
+        "macos" => format!("{arch}-apple-darwin23"),
+        "windows" => format!("{arch}-pc-msys"),
+        _ => format!("{arch}-pc-linux-gnu"),
+    }
+}
+
 /// Returns the text that `--version` prints.
 fn version_text(dialect: Dialect) -> String {
     match dialect {
         Dialect::Bash => format!(
-            "GNU bash, version 5.3.9(1)-release ({}-pc-linux-gnu)\nCopyright (C) 2026 Danaco Holding Group Sp. z o.o.\n\nThis is free software; you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n",
-            std::env::consts::ARCH
+            "GNU bash, version 5.3.9(1)-release ({})\nCopyright (C) 2026 Danaco Holding Group Sp. z o.o.\n\nThis is free software; you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n",
+            machine_type()
         ),
         Dialect::Sh => "sh (Danaco Nurt)\n".to_owned(),
     }
@@ -59,8 +69,8 @@ fn help_text(dialect: Dialect, program: &str) -> String {
     };
     match dialect {
         Dialect::Bash => format!(
-            "GNU bash, version 5.3.9(1)-release-({}-pc-linux-gnu)\n{}Type `{name} -c \"help set\"' for more information about shell options.\nType `{name} -c help' for more information about shell builtin commands.\nUse the `bashbug' command to report bugs.\n\nbash home page: <http://www.gnu.org/software/bash>\nGeneral help using GNU software: <http://www.gnu.org/gethelp/>\n",
-            std::env::consts::ARCH,
+            "GNU bash, version 5.3.9(1)-release-({})\n{}Type `{name} -c \"help set\"' for more information about shell options.\nType `{name} -c help' for more information about shell builtin commands.\nUse the `bashbug' command to report bugs.\n\nbash home page: <http://www.gnu.org/software/bash>\nGeneral help using GNU software: <http://www.gnu.org/gethelp/>\n",
+            machine_type(),
             bash_usage(name)
         ),
         Dialect::Sh => format!(

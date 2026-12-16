@@ -6,7 +6,7 @@
 // Responsibility:   The `session.summary` stage: a markdown summary of the changes of a session, composed from data only, and its structured form.
 // Dependencies:     nurt_contracts, globset
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `session.summary` stage: a markdown summary of the changes of a
@@ -21,13 +21,13 @@
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::log::{LogStore, OpId, SessionChangesQuery, SessionId};
+use nurt_contracts::log::{HistoryQuery, LogStore, OpId, SessionChangesQuery, SessionId};
 use nurt_contracts::record::Group;
 use nurt_contracts::stage::{
     BoundArgs, ExecCtx, InputKinds, ReadStage, RecordStream, StageDescriptor, StageImpl,
     StageInput, StageOutput,
 };
-use nurt_contracts::value::{Record, Value};
+use nurt_contracts::value::{Instant, Record, Value};
 
 use crate::commands::definition::shared;
 use crate::registry::Registry;
@@ -68,6 +68,8 @@ enum Since {
     Op(OpId),
     /// Name of a mark of the session.
     Mark(String),
+    /// Time; the operations committed after it are summarized.
+    Time(Instant),
 }
 
 /// Parses the arguments of the stage.
@@ -84,17 +86,18 @@ fn parse(args: &BoundArgs) -> Result<Arguments> {
                 )
             },
         )?))),
+        Some(Value::Instant(time)) => Some(Since::Time(*time)),
         Some(Value::Text(name)) if !name.trim().is_empty() => Some(Since::Mark(name.clone())),
         Some(Value::Text(_)) => {
             return Err(Error::new(
                 ErrorCode::InvalidValue,
-                "`since` is empty; give an operation number or the name of a mark",
+                "`since` is empty; give an operation number, a time or the name of a mark",
             ));
         }
         Some(_) => {
             return Err(Error::new(
                 ErrorCode::Type,
-                format!("`{COMMAND}` expects int or text for `since`"),
+                format!("`{COMMAND}` expects int, instant or text for `since`"),
             ));
         }
     };
@@ -125,6 +128,19 @@ fn parse(args: &BoundArgs) -> Result<Arguments> {
         agent: shared::word_arg(args, "agent")?,
         form,
     })
+}
+
+/// Number of the newest operation committed at or before `time`, or 0 when
+/// there is none: the operations after it are those committed after `time`.
+fn op_before(store: &dyn LogStore, time: Instant) -> Result<OpId> {
+    let newest = store
+        .history(&HistoryQuery::default())?
+        .iter()
+        .filter(|entry| entry.time.as_unix_nanos() <= time.as_unix_nanos())
+        .map(|entry| entry.id)
+        .max()
+        .unwrap_or(0);
+    Ok(OpId(newest))
 }
 
 /// Matcher of the `glob` parameter. A pattern without a separator matches the
@@ -248,6 +264,7 @@ impl ReadStage for SessionSummary {
             None => None,
             Some(Since::Op(op)) => Some(*op),
             Some(Since::Mark(name)) => Some(mark_op(store, &session, name)?),
+            Some(Since::Time(time)) => Some(op_before(store, *time)?),
         };
         let path = match parsed.path.as_deref() {
             None => None,

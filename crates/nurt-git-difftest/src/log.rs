@@ -6,7 +6,7 @@
 // Responsibility:   Recording log of mutation transactions on the real file system, which detects writes outside a transaction.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recording log: mutation transactions on the real file system that keep
@@ -192,10 +192,7 @@ impl RecordingLog {
 
     /// Creates the error of a violated rule of the log.
     fn violation(&self, message: String) -> Error {
-        let error = Error::new(
-            ErrorCode::StageFailed,
-            format!("log protocol: {message}"),
-        );
+        let error = Error::new(ErrorCode::StageFailed, format!("log protocol: {message}"));
         self.lock().violations.push(message);
         error
     }
@@ -1271,10 +1268,7 @@ mod tests {
         assert!(undeclared_changes(&before, &after, &log.declared()).is_empty());
         assert_eq!(fs::read(work.join("a")).unwrap(), b"new");
         assert_eq!(log.committed(), 1);
-        assert!(matches!(
-            log.undo_last().unwrap(),
-            UndoResult::Undone(_)
-        ));
+        assert!(matches!(log.undo_last().unwrap(), UndoResult::Undone(_)));
         assert_eq!(snapshot(&work).unwrap(), before);
         assert_eq!(log.undo_last().unwrap(), UndoResult::Nothing);
     }
@@ -1293,10 +1287,7 @@ mod tests {
             .unwrap();
         tx.apply(TargetIndex(0), Mutation::Remove).unwrap();
         tx.commit().unwrap();
-        assert!(matches!(
-            log.undo_last().unwrap(),
-            UndoResult::Undone(_)
-        ));
+        assert!(matches!(log.undo_last().unwrap(), UndoResult::Undone(_)));
         let mode = fs::metadata(work.join("a")).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o640);
     }
@@ -1339,9 +1330,7 @@ mod tests {
         tx.apply(TargetIndex(1), Mutation::SetMeta(mode)).unwrap();
         tx.commit().unwrap();
         assert_eq!(fs::read(work.join("index")).unwrap(), b"v2");
-        assert!(
-            undeclared_changes(&before, &snapshot(&work).unwrap(), &log.declared()).is_empty()
-        );
+        assert!(undeclared_changes(&before, &snapshot(&work).unwrap(), &log.declared()).is_empty());
         log.undo_last().unwrap();
         assert_eq!(snapshot(&work).unwrap(), before);
     }
@@ -1423,8 +1412,7 @@ mod tests {
         tx.commit().unwrap();
         fs::write(work.join(".git/objects/ab/cdef"), b"object").unwrap();
         fs::write(work.join("stray"), b"x").unwrap();
-        let undeclared =
-            undeclared_changes(&before, &snapshot(&work).unwrap(), &log.declared());
+        let undeclared = undeclared_changes(&before, &snapshot(&work).unwrap(), &log.declared());
         assert_eq!(undeclared, vec![work.join("stray")]);
     }
 

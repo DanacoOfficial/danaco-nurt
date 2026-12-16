@@ -722,6 +722,19 @@ ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\" follow_li
 corrections = [{ rule = 'L04', class = 'C', from = 'FollowLinks', to = 'follow_links' }]
 
 [[case]]
+id = 'correction/generated/conventions/archive-create/param-owner-capital'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter owner of archive.create with a capital letter.'
+method = "correct"
+program = 'find "/home/user/app" |> archive.create "/home/user/a.zip" Owner: preserve'
+
+[case.expect]
+ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\" owner: preserve"
+corrections = [{ rule = 'L03', class = 'C', from = 'Owner', to = 'owner' }]
+
+[[case]]
 id = 'correction/generated/conventions/archive-extract/upper'
 kind = "correction"
 class = "mandatory"
@@ -780,10 +793,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The parameter on_conflict of archive.extract in camel case.'
 method = "correct"
-program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" onConflict: overwrite'
+program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" onConflict: error'
 
 [case.expect]
-ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: overwrite'
+ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: error'
 corrections = [{ rule = 'L04', class = 'C', from = 'onConflict', to = 'on_conflict' }]
 
 [[case]]
@@ -793,10 +806,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The parameter on_conflict of archive.extract in kebab case.'
 method = "correct"
-program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on-conflict: overwrite'
+program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on-conflict: error'
 
 [case.expect]
-ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: overwrite'
+ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: error'
 corrections = [{ rule = 'L04', class = 'C', from = 'on-conflict', to = 'on_conflict' }]
 
 [[case]]
@@ -806,10 +819,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The parameter on_conflict of archive.extract in pascal case.'
 method = "correct"
-program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" OnConflict: overwrite'
+program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" OnConflict: error'
 
 [case.expect]
-ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: overwrite'
+ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: error'
 corrections = [{ rule = 'L04', class = 'C', from = 'OnConflict', to = 'on_conflict' }]
 
 [[case]]
@@ -889,6 +902,19 @@ program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" AllowOu
 [case.expect]
 ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" allow_outside: false'
 corrections = [{ rule = 'L04', class = 'C', from = 'AllowOutside', to = 'allow_outside' }]
+
+[[case]]
+id = 'correction/generated/conventions/archive-extract/param-strict-capital'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter strict of archive.extract with a capital letter.'
+method = "correct"
+program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" Strict: false'
+
+[case.expect]
+ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" strict: false'
+corrections = [{ rule = 'L03', class = 'C', from = 'Strict', to = 'strict' }]
 
 [[case]]
 id = 'correction/generated/conventions/archive-list/upper'

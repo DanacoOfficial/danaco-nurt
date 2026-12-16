@@ -6,7 +6,7 @@
 ; Responsibility:   Query of the symbols defined in TOML sources.
 ; Dependencies:     none
 ; Author:           Danaco Official
-; Version:          0.1.1, 2026-11-27
+; Version:          0.1.11, 2026-11-27
 ; License:          see the LICENSE file or https://www.danaco-group.pl
 
 (table [(bare_key) (dotted_key) (quoted_key)] @name) @definition.module

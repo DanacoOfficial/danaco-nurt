@@ -10,7 +10,7 @@ summary: System services, the registry provider, CIM, the firewall, routes, DNS 
 <!-- Responsibility:   Documents Group administration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Group administration
@@ -296,7 +296,7 @@ those states:
 
 | Command | Undo |
 |---|---|
-| `accounts.create` | `accounts.remove` with `keep_home: true` |
+| `accounts.create` | `accounts.remove`; with `keep_home: true` unless the creation made the home directory |
 | `accounts.remove` | `accounts.create` with the recorded values; the home directory comes back from the trash |
 | `accounts.modify` | `accounts.modify` with the recorded values |
 | `accounts.password` | irreversible |

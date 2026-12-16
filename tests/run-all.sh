@@ -7,7 +7,7 @@
 # Responsibility:   Runs the steps of the check of the repository that belong to Nurt: the checks of the workflow ci.yml and of the binding workflows, and the refresh of the patterns.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-07
+# Version:          0.1.11, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # The step functions are called by name from the loop at the end of the script.
@@ -65,6 +65,9 @@ set -euo pipefail
 #   test                  cargo nextest run --workspace --locked --no-fail-fast
 #   doctest               cargo test --workspace --doc --locked
 #   differential          the differential tests of nurt-files (Linux)
+#   conformance           the mandatory cases of the conformance suite (conformance/)
+#                         against `nurt serve --stdio` of this tree; the report
+#                         is kept as conformance.json in the output directory
 #   doc                   cargo doc --workspace --no-deps --locked, RUSTDOCFLAGS -D warnings
 #   docgen-repository     cargo test -p nurt-docgen --test repository
 #   deny                  cargo deny check bans licenses sources
@@ -132,7 +135,7 @@ set -euo pipefail
 # Exit code: 0 no step failed, 1 at least one step failed, 2 usage error.
 
 STEPS=(
-  head fmt patterns clippy build test doctest differential doc docgen-repository
+  head fmt patterns clippy build test doctest differential conformance doc docgen-repository
   deny advisories unused-dependencies duplicate-dependencies size-budget hygiene-content hygiene-style hygiene-headers
   shell-scripts actionlint release-tests
   bindings-python-types bindings-python-test bindings-python-mypy bindings-python-ruff
@@ -389,6 +392,18 @@ step_doctest() {
 step_differential() {
   [ "$(uname -s)" = "Linux" ] || skip_step "the differential tests run on Linux only"
   cargo test -p nurt-files --features differential --locked --no-fail-fast --test 'differential_*'
+}
+
+step_conformance() {
+  # The suite fails only on a mandatory case; the optional cases are listed in the
+  # report. Every case runs in its own temporary directory and its own state
+  # directory, so the cases run in parallel.
+  cargo build --locked -p nurt-cli -p nurt-conformance
+  "$target_dir/debug/nurt-conformance" run \
+    --impl "$target_dir/debug/nurt serve --stdio" \
+    --cases "$root/conformance" \
+    --report "$out/conformance.json" \
+    --quiet
 }
 
 step_doc() {

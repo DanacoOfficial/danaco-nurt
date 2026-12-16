@@ -11,7 +11,7 @@ commands: [context, session.changes, session.summary, info, read, find, summariz
 <!-- Responsibility:   Guide: the facts of a session, the conclusions Nurt draws from them and the answer in sentences of a natural-language command. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-10 -->
+<!-- Version:          0.1.11, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # session-context
@@ -25,29 +25,38 @@ between calls and between processes.
 | Reference | Records |
 |---|---|
 | `@last` | the records of the last call that returned records, at most 200 |
-| `@changed` | the files the session changed, the latest last, at most 500 |
+| `@changed` | the files the session changed, the latest last, at most 500; only changes that took effect: a preview, a change that waits for `approve`, an error before the effect and a rollback add nothing |
 | `@failed` | the calls that ended with an error, the latest first, at most 20 |
 
-Any program reads them without a `let`, and `context` summarizes them in one
-record: the number of calls, the last result, the number of changed files and
-failed calls, the latest failure and the jobs that run.
-
-```nurt
-context
-```
+Any program reads them without a `let`, for example the files that the session
+changed, sorted by their path:
 
 ```nurt
 @changed |> sort path
 ```
 
+## The summary of a session
+
+`context` summarizes the facts in one record: the number of calls, the last
+result, the number of changed files and failed calls, the latest failure and
+the jobs that run.
+
+```nurt
+context
+```
+
 ## A parameter that the session fills
 
-A call of one stage that omits only the parameter `path` runs with the file
-that the session changed last, and the text of the result starts with the line
-`ran: info path: "/src/a.rs"`, so the filled value is never hidden (the field
-`ran` of the report is kept for corrections). A call without a session, or a
-session that changed no file, keeps the error `E_MISSING_PARAM`. The base
-directory of the session is the one that `session` set.
+A call of one stage that only reads and omits only the parameter `path` runs
+with the file that the session changed last, and the text of the result starts
+with the line `ran: info path: "/src/a.rs"`, so the filled value is never
+hidden (the field `ran` of the report is kept for corrections). A call that
+changes files or runs a program (`remove`, `rename`, `write`, `run` and the
+other changes) never runs with a path it did not name: it keeps the error
+`E_MISSING_PARAM`, and the program with the file changed last is its next
+step, to send after checking it. A call without a session, or a session that
+changed no file, keeps the error `E_MISSING_PARAM` without a next step. The
+base directory of the session is the one that `session` set.
 
 ## Conclusions from the facts
 

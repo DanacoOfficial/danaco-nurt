@@ -6,7 +6,7 @@
 # Responsibility:   Tests of tests/run-all.sh and tools/release/full-check.sh: the list of steps, the coverage of the workflows of the bindings, the arguments, the log files, the summary and the exit code.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-14
+# Version:          0.1.11, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the steps of the check of the repository, tests/run-all.sh, and of the full check, tools/release/full-check.sh.
@@ -290,7 +290,9 @@ class RunTest(unittest.TestCase):
         self.out = self.dir / "out"
 
     def run_script(self, *arguments, **extra):
-        env = {"PATH": str(self.bin), "STUB_LOG": str(self.log), "HOME": str(self.dir)}
+        # The stubs build nothing, so the check of free disk space must not
+        # depend on the disk of the machine that runs the tests.
+        env = {"PATH": str(self.bin), "STUB_LOG": str(self.log), "HOME": str(self.dir), "NURT_MIN_FREE_GIB": "0"}
         env.update({key: str(value) for key, value in extra.items()})
         return subprocess.run(
             [shutil.which("bash"), str(SCRIPT), "--out", str(self.out), "--keep-logs", *arguments],
@@ -332,7 +334,13 @@ class RunTest(unittest.TestCase):
         self.assertIn("stub failure", (self.out / "patterns.log").read_text())
 
     def test_the_logs_are_printed_in_the_summary_and_removed_without_keep_logs(self):
-        env = {"PATH": str(self.bin), "STUB_LOG": str(self.log), "HOME": str(self.dir), "STUB_CARGO_FAIL_WORD": "fmt"}
+        env = {
+            "PATH": str(self.bin),
+            "STUB_LOG": str(self.log),
+            "HOME": str(self.dir),
+            "STUB_CARGO_FAIL_WORD": "fmt",
+            "NURT_MIN_FREE_GIB": "0",
+        }
         done = subprocess.run(
             [shutil.which("bash"), str(SCRIPT), "--out", str(self.out), "--only", "fmt"],
             capture_output=True, text=True, check=False, env=env,

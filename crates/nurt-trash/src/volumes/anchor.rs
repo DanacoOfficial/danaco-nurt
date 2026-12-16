@@ -6,7 +6,7 @@
 // Responsibility:   Selection of the trash anchor directory and creation of the trash directory with its markers and format files.
 // Dependencies:     nurt_contracts, nurt_testkit, serde
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of the trash anchor directory and creation of the trash
@@ -463,7 +463,7 @@ mod tests {
     use nurt_contracts::env::Os;
     use nurt_contracts::fs::{AbsPath, FsErrorKind, SpaceInfo, VolumeInfo, VolumeKind};
 
-    use super::{CACHEDIR_TAG, ensure_trash_dir, trash_dir_name, select};
+    use super::{CACHEDIR_TAG, ensure_trash_dir, select, trash_dir_name};
     use crate::layout::VERSION_TEXT;
     use crate::volumes::testfs::{TestFs, abs, volume_info};
 
@@ -682,10 +682,7 @@ mod tests {
             fs.read("/home/user/nurt.trash/.gitignore").unwrap(),
             b"custom\n".to_vec()
         );
-        assert_eq!(
-            sorted_children(&fs, "/home/user/nurt.trash"),
-            LOG_ENTRIES
-        );
+        assert_eq!(sorted_children(&fs, "/home/user/nurt.trash"), LOG_ENTRIES);
         assert!(fs.is_hidden("/home/user/nurt.trash"));
     }
 
@@ -708,9 +705,8 @@ mod tests {
         for op in ["sync", "rename", "write"] {
             fs.clear_failures();
             fs.fail(op, "/home/user/nurt.trash", FsErrorKind::Io);
-            let error =
-                ensure_trash_dir(&fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume)
-                    .unwrap_err();
+            let error = ensure_trash_dir(&fs, &abs("/home/user"), "nurt.trash", Os::Linux, &volume)
+                .unwrap_err();
             assert_eq!(error.kind, FsErrorKind::Io, "{op}");
             assert!(fs.children("/home/user/nurt.trash").is_empty(), "{op}");
         }
@@ -736,10 +732,7 @@ mod tests {
                 abs("/home/user/nurt.trash")
             );
         }
-        assert_eq!(
-            sorted_children(&fs, "/home/user/nurt.trash"),
-            LOG_ENTRIES
-        );
+        assert_eq!(sorted_children(&fs, "/home/user/nurt.trash"), LOG_ENTRIES);
         assert_eq!(fs.mode("/home/user/nurt.trash"), Some(0o700));
     }
 }

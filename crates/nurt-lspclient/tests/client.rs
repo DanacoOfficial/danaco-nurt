@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the language server client against an in-memory server.
 // Dependencies:     nurt_code, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-03
+// Version:          0.1.11, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the language server client against an in-memory server.
@@ -77,6 +77,9 @@ struct Script {
     publish: Option<Vec<Value>>,
     /// Publish only for the first version of a document.
     publish_once: bool,
+    /// Register `textDocument/diagnostic` this long after `didOpen`, as
+    /// pyright does, instead of announcing it in the capabilities.
+    register_pull_after_open: Option<Duration>,
     /// Answer nothing but `initialize`.
     mute: bool,
     /// Delay of every answer.
@@ -227,7 +230,7 @@ fn on_request(
         let answer = if script.fail_initialize {
             json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32603, "message": "cannot load the workspace"}})
         } else {
-            json!({"jsonrpc": "2.0", "id": id, "result": {"capabilities": script.capabilities}})
+            json!({"jsonrpc": "2.0", "id": id, "result": {"capabilities": script.capabilities, "serverInfo": {"name": "mock language server", "version": "1.0"}}})
         };
         drop(script);
         send(out, &answer);
@@ -327,6 +330,16 @@ fn on_notification(
                 .pointer("/textDocument/version")
                 .and_then(Value::as_i64)
                 .unwrap_or(1);
+            if let Some(delay) = script.register_pull_after_open {
+                let out = Arc::clone(out);
+                thread::spawn(move || {
+                    thread::sleep(delay);
+                    send(
+                        &out,
+                        &json!({"jsonrpc": "2.0", "id": "reg-pull", "method": "client/registerCapability", "params": {"registrations": [{"id": "pull", "method": "textDocument/diagnostic"}]}}),
+                    );
+                });
+            }
             if let Some(items) = &script.publish
                 && (!script.publish_once || version == 1)
             {

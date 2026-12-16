@@ -6,12 +6,34 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (outcome).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::value::RecordKind;
 
 use super::*;
+
+/// The entry of the applied effect replaces the entry of the plan for the same
+/// reason and path; an entry of another path or reason is added.
+#[test]
+fn the_applied_entry_replaces_the_planned_one_of_the_same_target() {
+    use nurt_contracts::report::{Irreversible, IrreversibleEntry};
+    let entry = |path: &str, detail: &str| {
+        let mut entry = IrreversibleEntry::new(Irreversible::TooLargeForTrash);
+        entry.path = Some(path.to_owned());
+        entry.detail = Some(detail.to_owned());
+        entry
+    };
+    let mut report = EffectReport::planned("remove", &EffectPlan::new());
+    report.add_irreversible(&[entry("/a", "would not be kept")]);
+    report.add_irreversible(&[entry("/a", "was not kept"), entry("/b", "was not kept")]);
+    assert_eq!(report.irreversible.len(), 2);
+    assert_eq!(
+        report.irreversible[0].detail.as_deref(),
+        Some("was not kept")
+    );
+    assert_eq!(report.irreversible[1].path.as_deref(), Some("/b"));
+}
 
 #[test]
 fn named_list_of_records_becomes_a_stream() {

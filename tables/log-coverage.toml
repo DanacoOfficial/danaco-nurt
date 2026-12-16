@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of tables/log-coverage.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-05
+# Version:          0.1.11, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Coverage table of what the trash preserves. Every command and every catalog action of the
@@ -617,6 +617,13 @@ note = "The current state of the items is kept in the redo entry, so it can be u
 
 [[row]]
 command = "help"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "context"
 group = "core"
 changes = "Nothing; the command only reads."
 preserve = []
@@ -1253,7 +1260,7 @@ group = "git"
 changes = "Remote-tracking references, FETCH_HEAD and objects transferred over the network."
 preserve = ["ref", "created", "exchange", "replace_backup", "hardlink", "clone", "copy"]
 coverage = "partial"
-irreversible = ["remote_ref_updated"]
+irreversible = ["remote_refs_fetched"]
 exception = "Local references and files are preserved; the network transfer cannot be undone."
 
 [[row]]
@@ -1263,7 +1270,7 @@ group = "git"
 changes = "Remote-tracking references removed after the fetch."
 preserve = ["ref"]
 coverage = "partial"
-irreversible = ["remote_ref_updated"]
+irreversible = ["remote_refs_fetched"]
 exception = "Local references and files are preserved; the network transfer cannot be undone."
 
 [[row]]
@@ -1272,7 +1279,7 @@ group = "git"
 changes = "A new repository directory."
 preserve = ["created"]
 coverage = "partial"
-irreversible = ["remote_ref_updated"]
+irreversible = ["remote_refs_fetched"]
 exception = "The new directory is recorded as created and undo moves it into the trash; the network transfer cannot be undone."
 
 [[row]]
@@ -1414,7 +1421,7 @@ group = "git"
 changes = "Remote-tracking references, then the working tree, index and references of the merge."
 preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy", "moved", "created", "meta"]
 coverage = "partial"
-irreversible = ["remote_ref_updated"]
+irreversible = ["remote_refs_fetched"]
 exception = "The local part is preserved exactly as for a fetch and a merge, in one entry; the network transfer cannot be undone."
 
 [[row]]

@@ -6,7 +6,7 @@
 // Responsibility:   Stable error codes and the error structure of the language.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stable error codes and the error structure of the language.
@@ -474,6 +474,9 @@ error_codes! {
     Format = "E_FORMAT", [Read, Plan, Apply], Ok;
     /// An archive or a document is encrypted.
     Encrypted = "E_ENCRYPTED", [Read], Ok;
+    /// A member of an archive resolves outside the target directory and the
+    /// call has `strict: true`; nothing was extracted.
+    ArchiveUnsafe = "E_ARCHIVE_UNSAFE", [Plan], Ok;
     /// A construct of a document cannot be changed without losing its
     /// layout; the construct is named in `found`; nothing changed.
     UnsupportedConstruct = "E_UNSUPPORTED_CONSTRUCT", [Plan, Apply], Ok;
@@ -533,6 +536,11 @@ error_codes! {
     /// the call; the plan is returned and nothing was changed. `fix` holds the same program, to be repeated with the
     /// approval (`approve: true`, in the command line `--approve`).
     ApprovalRequired = "E_APPROVAL_REQUIRED", [Plan], Ok;
+    /// A `run` starts a shell that the configuration denies (`run.denied_shells`,
+    /// by default `bash`, `sh`, `dash` and `ash`, which Nurt replaces); nothing
+    /// ran. `fix` holds the program of Nurt that replaces the line, when the
+    /// correction has one.
+    ShellDenied = "E_SHELL_DENIED", [Plan], Ok;
     /// A stage failed; `partial_read` in `details` may carry what was read.
     StageFailed = "E_STAGE_FAILED", [Read, Apply, Verify], Ok;
     /// The verification failed and the effect was rolled back.
@@ -750,6 +758,19 @@ pub struct Candidate {
 /// named parameters on one line. The named parameters have their defaults
 /// or values while the line is short, else their names alone.
 pub const USAGE_DETAIL: &str = "usage";
+
+/// Name of the member of `details` with which the error of an effect states
+/// whether the effect started. An effect that failed before anything ran in
+/// the world, as a remote engine that could not be started, gives `false`;
+/// the executor then leaves the irreversible marks of the plan out of the
+/// report, because nothing happened that could not be undone.
+pub const STARTED_DETAIL: &str = "started";
+
+/// Name of the member of `details` with which the refusal of a parameter
+/// names the option of the call that was written as that parameter (`format`,
+/// `limit`, `save_to`). The caller reads it to say where its own form of the
+/// option belongs, as the command line does for `--format`.
+pub const CALL_OPTION_DETAIL: &str = "call_option";
 
 /// Content of an [`Error`].
 ///

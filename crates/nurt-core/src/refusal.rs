@@ -6,7 +6,7 @@
 // Responsibility:   Programs offered with a refusal of a change.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-03
+// Version:          0.1.11, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programs offered with a refusal of a change.
@@ -66,8 +66,12 @@ const APPEND: &str = "append";
 /// entry of a directory is offered for a path that does not exist.
 const MAX_NAME_DISTANCE: usize = 2;
 
-/// Most entries of a directory that a refusal lists as the accepted paths.
-const MAX_LISTED: usize = 8;
+/// Longest name of a program, in characters, for which a program of the path
+/// is offered only at an edit distance of 1; a longer name is offered at 2.
+const SHORT_PROGRAM_NAME: usize = 5;
+
+/// Most entries of a directory that a refusal lists as the accepted names.
+const MAX_LISTED: usize = 3;
 
 /// The refusals that get a program or the accepted values here.
 const REFUSALS: [ErrorCode; 15] = [
@@ -408,10 +412,14 @@ impl Engine {
             candidates = repositories_below(fs, Path::new(path));
         }
         match candidates.as_slice() {
-            [] => Fixed::program(format!(
-                "run [\"git\", \"init\"] cwd: {}",
-                quote(&display_path(path))
-            )),
+            [] if names_protected_path(&Expr::Text {
+                v: path.to_owned(),
+                span: None,
+            }) =>
+            {
+                Fixed::default()
+            }
+            [] => Fixed::program(format!("git.init {}", quote(&display_path(path)))),
             [one] => {
                 let target = display_path(&one.to_string_lossy());
                 let program = self.edit_program(document, command, |stage| {
@@ -442,6 +450,16 @@ impl Engine {
         let Some(name) = error.found.as_deref() else {
             return Fixed::default();
         };
+        if let Some(own) = own_program(name) {
+            return self
+                .edit_program(document, command, |stage| {
+                    stage.args.iter_mut().fold(false, |any, arg| {
+                        replace_text(&mut arg.value, name, &own) | any
+                    })
+                })
+                .map(Fixed::program)
+                .unwrap_or_default();
+        }
         let Some(fs) = self.inner.fs.as_deref() else {
             return Fixed::default();
         };
@@ -456,9 +474,12 @@ impl Engine {
                 best = Some(found);
             }
         }
-        let Some((_, nearest)) = best else {
+        let Some((distance, nearest)) = best else {
             return Fixed::default();
         };
+        if distance > program_distance_limit(name) {
+            return Fixed::default();
+        }
         self.edit_program(document, command, |stage| {
             stage.args.iter_mut().fold(false, |any, arg| {
                 replace_text(&mut arg.value, name, &nearest) | any
@@ -760,6 +781,14 @@ impl Engine {
         let Some(nearest) = self.nearest_existing(&missing) else {
             return self.entries_of_existing_parent(&missing);
         };
+        // A path that the program already names is no fix: `diff` of a
+        // missing file and its sibling would compare the sibling with itself.
+        if self
+            .print_program(document)
+            .is_some_and(|written| written.contains(&format!("\"{nearest}\"")))
+        {
+            return self.entries_of_existing_parent(&missing);
+        }
         let mut copy = document.clone();
         let mut replaced = false;
         for location in locate_all(&copy) {
@@ -778,8 +807,11 @@ impl Engine {
         }
     }
 
-    /// The entries of the nearest directory above `missing` that exists, the
-    /// ones with the most similar name first: the paths that are accepted.
+    /// The names of the entries of the nearest directory above `missing` that
+    /// exists, the most similar first, at most [`MAX_LISTED`]. Only names
+    /// within half the length of the written name (at least 2 edits) are
+    /// listed, so an unrelated file of the directory is not offered; the
+    /// directory itself stands in the message, so the names are bare.
     fn entries_of_existing_parent(&self, missing: &str) -> Fixed {
         let Some(fs) = self.inner.fs.as_deref() else {
             return Fixed::default();
@@ -809,10 +841,12 @@ impl Engine {
             .map(|name| (edit_distance(&wanted, &name.to_lowercase()), name))
             .collect();
         names.sort();
+        let reach = (wanted.chars().count() / 2).max(2);
         let listed: Vec<String> = names
             .into_iter()
+            .filter(|(distance, _)| *distance <= reach)
             .take(MAX_LISTED)
-            .map(|(_, name)| display_path(&parent.join(name).to_string_lossy()))
+            .map(|(_, name)| name)
             .collect();
         if listed.is_empty() {
             Fixed::default()
@@ -853,14 +887,23 @@ impl Engine {
 
     /// Prints a program in variant A without the trailing line break; a
     /// program of one pipeline is printed in one line, and a program with a
-    /// block keeps the line breaks that separate its statements.
+    /// block keeps the line breaks that separate its statements. A program on
+    /// one line quotes a text with a line break with escapes, because a raw
+    /// literal `r#"…"#` shown on one line would read back with the two
+    /// characters `\` and `n`.
     fn print_program(&self, document: &AstDocument) -> Option<String> {
-        let text = self.inner.frontend.print(document, SyntaxVariant::A).ok()?;
-        let text = text.trim_end();
         let flat = matches!(
             document.program.statements.as_slice(),
             [Statement::Pipeline(_) | Statement::Let(_)]
         );
+        let frontend = &self.inner.frontend;
+        let text = if flat {
+            frontend.print_on_one_line(document, SyntaxVariant::A)
+        } else {
+            frontend.print(document, SyntaxVariant::A)
+        }
+        .ok()?;
+        let text = text.trim_end();
         Some(if flat {
             one_line(text)
         } else {
@@ -1273,9 +1316,28 @@ fn nearest_entry(fs: &dyn Fs, directory: &Path, name: &str) -> Option<(usize, St
     best
 }
 
+/// Largest edit distance at which a program of the path is offered for a
+/// program that was not found: 1 for a short name, so that `nurt` is not
+/// answered with `chrt`, and the distance of a path entry for a longer one.
+fn program_distance_limit(name: &str) -> usize {
+    if name.chars().count() <= SHORT_PROGRAM_NAME {
+        1
+    } else {
+        MAX_NAME_DISTANCE
+    }
+}
+
+/// The full path of the running executable when `name` is its name, so that a
+/// program that starts the product again can be written with it.
+fn own_program(name: &str) -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let stem = exe.file_stem()?.to_str()?;
+    (stem == name).then(|| display_path(&exe.to_string_lossy()))
+}
+
 /// Edit distance of two texts: insertions, deletions and substitutions of
 /// one character.
-fn edit_distance(left: &str, right: &str) -> usize {
+pub(crate) fn edit_distance(left: &str, right: &str) -> usize {
     let right: Vec<char> = right.chars().collect();
     let mut previous: Vec<usize> = (0..=right.len()).collect();
     for (index, character) in left.chars().enumerate() {
@@ -1435,6 +1497,22 @@ mod tests {
         assert_eq!(edit_distance("config", "cnofig"), 2);
         assert_eq!(edit_distance("", "ab"), 2);
         assert_eq!(edit_distance("kitten", "sitting"), 3);
+    }
+
+    /// Covers the case: a short program name is offered a program of the path
+    /// at 1 edit, a longer one at 2, and a name of the running executable is
+    /// written with its full path.
+    #[test]
+    fn limits_the_distance_of_an_offered_program() {
+        assert_eq!(program_distance_limit("nurt"), 1);
+        assert_eq!(program_distance_limit("sleep"), 1);
+        assert_eq!(program_distance_limit("sleeep"), MAX_NAME_DISTANCE);
+        assert!(edit_distance("nurt", "chrt") > program_distance_limit("nurt"));
+        assert!(edit_distance("sleeep", "sleep") <= program_distance_limit("sleeep"));
+        let exe = std::env::current_exe().unwrap();
+        let stem = exe.file_stem().and_then(|stem| stem.to_str()).unwrap();
+        assert!(own_program(stem).is_some());
+        assert!(own_program("not-the-name-of-this-test-binary").is_none());
     }
 
     /// A map entry with the key `k` and the value `v`.

@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Documents session.summary. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # session.summary
@@ -56,7 +56,7 @@ whose `items` are the files with `path`, `action`, `from`, `operations`,
 The commits are in the `items` of the header record, whose `key` is `commits`.
 
 `since`, `path`, `glob` and `agent` select the operations and the files as for
-`session.changes`: `since` takes an operation number or the name of a mark, a
+`session.changes`: `since` takes an operation number, the name of a mark or a time (`ago(10m)`), a
 file that expired operations changed is missing, which the text states, and a
 call without a session and without `agent` fails with `E_MISSING_PARAM`. A file
 of more than 4 MiB, binary content and content that the trash did not keep
@@ -67,7 +67,7 @@ the files, so two calls without a change in between give the same text.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `since` | `int \| text` | the first operation of the session | Only operations after this operation number or after this mark of the session. |
+| `since` | `int \| instant \| text` | the first operation of the session | Only operations after this operation number, after this mark of the session or committed after this time (`ago(10m)` or an absolute time). |
 | `path` | `path` | none | Only this file, or the files below this directory. |
 | `glob` | `glob` | none | Only files whose path matches the pattern; a pattern without a separator matches file names at any depth. |
 | `agent` | `text` | the current session | Summarize the changes recorded by this session; a session identifies an agent. |

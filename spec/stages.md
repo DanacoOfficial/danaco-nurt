@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Stage interface. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Stage interface
@@ -151,7 +151,12 @@ The stages allowed after the effect (`assert`, `filter`, `select`, `first`,
 stages executed in step 5a on the records of the effect. They never change the
 world. A failed `assert` in step 5a reports `E_ASSERT` with step `5a` next to
 the full effect report; the effect is not rolled back. Only `verify` (step 6)
-rolls back. `lines` accepts the record `exec` of a finished run and reads the
+rolls back. A change gives one record `effect` whatever the number of its
+targets; when that record states `targets` and holds no run of a program
+(`exec`, `job`, `test`), the conditions `count` and `paths` of `assert` check
+the number of targets and the distinct paths of its changes, so a change
+without targets does not meet `count: 1`. The stage `count` returns the number
+of records. `lines` accepts the record `exec` of a finished run and reads the
 file of its standard output (`stdout_file`, or `output_file` when the streams
 are merged).
 

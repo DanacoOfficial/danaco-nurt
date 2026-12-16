@@ -6,7 +6,7 @@
 // Responsibility:   Shared fixtures of the end-to-end tests: a registry with commands of the mock extension, a virtual world and builders of plans.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_plan, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-30
+// Version:          0.1.11, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shared fixtures of the end-to-end tests: a registry with commands of the
@@ -26,8 +26,8 @@ use nurt_catalog::Registry;
 use nurt_contracts::bound::{BoundArg, BoundExpr, BoundRef, BoundStage, Phase};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Etag, Follow};
-use nurt_contracts::log::{Expect, FileOp, MutationTx, apply_ops};
 use nurt_contracts::kinds::{EffectKind, Reversibility};
+use nurt_contracts::log::{Expect, FileOp, MutationTx, apply_ops};
 use nurt_contracts::record::{Change, ChangeAction};
 use nurt_contracts::stage::{
     BoundArgs, Demand, EffectOutcome, EffectPlan, EffectStage, ExecCtx, ExecStep, InputKinds,
@@ -352,11 +352,7 @@ impl World {
         let vfs = Arc::new(VirtualFs::new(clock.clone()));
         vfs.create_dir_all(&test_path("/data").unwrap()).unwrap();
         let log = Arc::new(RecordingLog::keeping(vfs.clone()));
-        Self {
-            clock,
-            vfs,
-            log,
-        }
+        Self { clock, vfs, log }
     }
 
     pub(crate) fn file(&self, name: &str) -> String {
@@ -408,11 +404,7 @@ impl World {
         let vfs = Arc::new(VirtualFs::with_root(clock.clone(), config));
         vfs.create_dir_all(&test_path("/data").unwrap()).unwrap();
         let log = Arc::new(RecordingLog::keeping(vfs.clone()));
-        Self {
-            clock,
-            vfs,
-            log,
-        }
+        Self { clock, vfs, log }
     }
 }
 

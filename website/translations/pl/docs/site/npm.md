@@ -10,7 +10,7 @@ order: 15
 <!-- Responsibility:   Documents the npm and npx personalities of Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Pakiety (npm i npx)
 
@@ -95,6 +95,34 @@ które tylko czytają, działają bez kosza. Zmienna
 `NURT_NPM_TRASH=off` wyłącza kosz; na woluminach w pamięci, takich jak
 `tmpfs`, poprzednia zawartość trafia do kosza woluminu katalogu stanu konta,
 więc `nurt undo` działa także tam.
+
+npm uruchomiony przez program `run` Nurt, którego obserwowane katalogi
+obejmują projekt (`watch`, domyślnie katalog roboczy programu), nie tworzy
+własnego wpisu: `run` przekazuje obserwowane katalogi w zmiennej
+`NURT_RUN_WATCH`, a zmiany są zapisywane raz, we wpisie tego `run` i w jego
+sesji. `run` przekazuje zmienną tylko wtedy, gdy zachował poprzednią treść
+każdego obserwowanego pliku; przy `track_changes: none`, `run.preimage: off`,
+pominiętym automatycznym wykrywaniu albo osiągniętym limicie poprzedniej treści
+npm tworzy własny wpis. Projekt spoza obserwowanych katalogów npm zapisuje
+w sposób opisany wyżej. Razem z obserwowanymi katalogami `run` przekazuje
+`NURT_RUN_MARKER`, ścieżkę pliku znacznika, który `run` trzyma zablokowany do
+swojego końca; npm zostawia zmiany `run` tylko wtedy, gdy `run` trzyma tę
+blokadę, więc npm uruchomiony później przez proces, który przeżył `run`, albo
+po awarii `run` tworzy własny wpis. Znacznikiem jest tylko ścieżka w postaci,
+którą nadaje `run` (`…/run-markers/<pid>-<n>.run`, zwykły plik); innej
+wartości npm nie blokuje ani nie usuwa. Podczas pracy npm trzyma blokadę
+współdzieloną na pliku użytkowników obok znacznika, a `run` przed ostatnim
+skanem czeka na tę blokadę do 10 minut, także na npm, który program zostawił
+uruchomiony. `run` trzyma blokadę do usunięcia znacznika, więc npm, który
+startuje od ostatniego skanu, tworzy własny wpis. Dopiero gdy `run` przestał
+czekać (uwaga `detection_scope`; `run` od razu usuwa znacznik), npm, który
+nadal pracuje, pisze ostrzeżenie na standardowe wyjście błędów: jego zmiany
+po ostatnim skanie `run` nie trafiły do żadnego wpisu.
+
+Poprzednia treść `node_modules` nie jest zachowywana. `run`, który usunął albo
+zmienił tam ścieżki, na przykład `npm uninstall`, oznacza swój wpis jako
+nieodwracalny i podaje liczbę ścieżek: `undo` przywraca `package.json`
+i `package-lock.json`, a `npm install` instaluje pakiety ponownie.
 
 ## Programy wykonywalne i skrypty
 

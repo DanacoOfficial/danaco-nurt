@@ -6,7 +6,7 @@
 // Responsibility:   The `session` command: base directory, environment and virtual environment of a session.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `session` command: base directory, environment and virtual
@@ -28,7 +28,7 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
 
-use crate::session_state::{self, SessionLimits, SessionState, parse_umask};
+use crate::session_state::{self, SessionLimits, SessionOutput, SessionState, parse_umask};
 
 /// Stages of the session group.
 pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
@@ -56,6 +56,7 @@ impl StageImpl for Session {
         names(args)?;
         args.bool("reset")?;
         limits_of(args, SessionLimits::default())?;
+        output_of(args, SessionOutput::default())?;
         Ok(StaticInfo::default())
     }
 
@@ -103,6 +104,11 @@ impl ReadStage for Session {
             state.env.insert(name, value);
             changed = true;
         }
+        let output = output_of(args, state.output.clone())?;
+        if output != state.output {
+            state.output = output;
+            changed = true;
+        }
         let limits = limits_of(args, state.limits)?;
         if limits != state.limits {
             if ctx.host().info().os == Os::Windows {
@@ -143,7 +149,65 @@ fn record(id: &str, state: &SessionState, changed: bool) -> Record {
         .with("env_keys", Value::List(names))
         .with("venv", text(&state.venv))
         .with("limits", limit_list(&state.limits))
+        .with("verbosity", text(&state.output.verbosity))
+        .with("diff", text(&state.output.diff))
+        .with("format", text(&state.output.format))
         .with("changed", Value::Bool(changed))
+}
+
+/// The form of the results of the state with the values that `defaults`
+/// gives (`verbosity`, `diff`, `format`); a setting that the map does not name
+/// keeps its value, and `null` or an empty text removes it.
+///
+/// # Errors
+///
+/// Fails with `E_TYPE` for a value that is not a text and `E_INVALID_VALUE`
+/// for another name or a word that the call parameter does not accept.
+fn output_of(args: &BoundArgs, current: SessionOutput) -> Result<SessionOutput> {
+    let mut output = current;
+    let fields = match args.value("defaults") {
+        None | Some(Value::Null) => return Ok(output),
+        Some(Value::Map(fields)) => fields,
+        Some(other) => return Err(wrong("defaults", "map<text>", other)),
+    };
+    for (name, value) in fields {
+        let Some(accepted) = SessionOutput::SETTINGS
+            .iter()
+            .find(|(setting, _)| *setting == name.as_str())
+            .map(|(_, accepted)| *accepted)
+        else {
+            let names: Vec<&str> = SessionOutput::SETTINGS
+                .iter()
+                .map(|(setting, _)| *setting)
+                .collect();
+            return Err(Error::new(
+                ErrorCode::InvalidValue,
+                format!("`defaults` of a session names {}", names.join(", ")),
+            )
+            .with_found(name.clone())
+            .with_expected(serde_json::json!(names)));
+        };
+        let word = match value {
+            Value::Null => None,
+            Value::Text(text) | Value::Enum(text) if text.is_empty() => None,
+            Value::Text(text) | Value::Enum(text) => Some(text.clone()),
+            other => return Err(wrong(name, "text", other)),
+        };
+        if let Some(word) = &word
+            && !accepted.contains(&word.as_str())
+        {
+            return Err(Error::new(
+                ErrorCode::InvalidValue,
+                format!("`{name}` of a session is one of {}", accepted.join(", ")),
+            )
+            .with_found(word.clone())
+            .with_expected(serde_json::json!(accepted)));
+        }
+        if let Some(slot) = output.slot(name) {
+            *slot = word;
+        }
+    }
+    Ok(output)
 }
 
 /// The limits of the state with the values the call gives; a parameter that

@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `history` command: log entries as `operation` records, latest first.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `history` command: log entries as `operation` records,
@@ -185,7 +185,7 @@ impl ReadStage for History {
             deleted_only: parsed.deleted,
             session: session_filter(&parsed, super::session(ctx)),
         };
-        let operations = store.history(&query)?;
+        let operations = store.listing(&query)?;
         if parsed.details
             && operations.is_empty()
             && let Some(id) = parsed.id

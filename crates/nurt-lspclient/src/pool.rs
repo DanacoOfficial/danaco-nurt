@@ -6,7 +6,7 @@
 // Responsibility:   Pool of language servers kept between commands.
 // Dependencies:     crossbeam_channel, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-03
+// Version:          0.1.11, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pool of language servers kept between commands.
@@ -107,6 +107,8 @@ pub struct ServerStatus {
     pub languages: Vec<String>,
     /// Process identifier, once started.
     pub pid: Option<u32>,
+    /// Name that the server gives in its `initialize` response.
+    pub server_name: Option<String>,
     /// The server answered `initialize`.
     pub ready: bool,
     /// The server reports work in progress (project loading, indexing).
@@ -400,6 +402,7 @@ fn slot_status(slot: &Slot, now: Duration) -> ServerStatus {
         root: slot.root.clone(),
         languages: lock(&slot.languages).iter().cloned().collect(),
         pid: server.as_ref().map(LanguageServer::pid),
+        server_name: server.as_ref().and_then(LanguageServer::server_name),
         ready: server.is_some(),
         loading: server
             .as_ref()

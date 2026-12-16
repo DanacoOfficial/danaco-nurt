@@ -6,7 +6,7 @@
 // Responsibility:   Requests and outcomes of the log, the LogStore interface and the admission of operations.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -117,6 +117,25 @@ pub struct MarkOutcome {
     pub mark: Option<SessionMark>,
     /// The mark of the same name that was replaced or removed.
     pub previous: Option<SessionMark>,
+}
+
+/// The state of an entry that the log lists as available but that only the
+/// host can tell: an entry whose changes outside the file system were undone
+/// by inverse programs, or one that left nothing to restore. The host records
+/// these states in the log ([`LogStore::mark_undone`],
+/// [`LogStore::mark_expired`]); this source answers for the entries that were
+/// written before those records existed.
+pub trait EntryStanding: Send + Sync {
+    /// The states of the available `entries`, each given as its number, its
+    /// number of items and whether it carries reasons of irreversibility; one
+    /// answer per entry, in the same order. An answer is the state with the
+    /// reason of the expiry when the state is `expired`; `None` keeps
+    /// `available`. The entries of one listing are asked at once, so that the
+    /// source is read once.
+    fn states_of(
+        &self,
+        entries: &[(OpId, u64, bool)],
+    ) -> Vec<Option<(OpState, Option<ExpiryReason>)>>;
 }
 
 /// Filter of `history`.
@@ -712,6 +731,65 @@ pub trait LogStore: Send + Sync {
     ///
     /// Fails with `E_IO` when the log index cannot be read.
     fn history(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>>;
+
+    /// Lists entries, newest first, as `history` shows them: with the states
+    /// of [`LogStore::set_standing`] applied before the filter of the state.
+    /// [`LogStore::history`] lists the states of the log itself, which the
+    /// choice of an entry for `undo` follows. The default lists the states of
+    /// the log.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`LogStore::history`].
+    fn listing(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>> {
+        self.history(query)
+    }
+
+    /// Gives the log the source of the states that it does not know itself,
+    /// such as an entry undone by inverse programs; [`LogStore::listing`]
+    /// applies them before its filters. The default ignores the source.
+    ///
+    /// The host records such a state in the log with
+    /// [`LogStore::mark_undone`] and [`LogStore::mark_expired`]; the source
+    /// answers only for the entries written before these records existed and
+    /// for an entry whose record could not be written.
+    fn set_standing(&self, standing: std::sync::Arc<dyn EntryStanding>) {
+        let _ = standing;
+    }
+
+    /// Records that the committed entry `op` was undone outside the log: its
+    /// changes outside the file system were reverted by inverse programs and
+    /// it holds no item that the log restores. The entry becomes `undone`, as
+    /// after an `undo` of the log, so the filters of `history`, its limit and
+    /// the choice of the entry of an `undo` without a number read the state
+    /// from the log. No entry is created and no number is consumed. The
+    /// default records nothing.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_LOG_NOOP` when the entry does not exist, is not
+    /// committed or holds an item that the log restores, and with the error
+    /// of the file system when the state cannot be written.
+    fn mark_undone(&self, op: OpId) -> Result<()> {
+        let _ = op;
+        Ok(())
+    }
+
+    /// Expires at once the committed entry `op` that holds nothing to restore
+    /// and carries reasons of irreversibility, as an immediate `restart` or
+    /// `disks.format`: `history` lists it as `expired` with `expired_by`
+    /// `reason`. No entry is created and no number is consumed. The default
+    /// records nothing.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_LOG_NOOP` when the entry does not exist, is not
+    /// committed or holds an item that the log restores, and with the error
+    /// of the expiry otherwise.
+    fn mark_expired(&self, op: OpId, reason: ExpiryReason) -> Result<()> {
+        let _ = (op, reason);
+        Ok(())
+    }
 
     /// Number of the newest entry of the log, `None` for an empty
     /// log. A store answers from the numbers of its entries, without

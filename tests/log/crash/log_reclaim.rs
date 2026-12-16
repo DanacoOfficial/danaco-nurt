@@ -6,7 +6,7 @@
 // Responsibility:   Crash corpus of reclaim and `trash.purge`.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Crash corpus of reclaim and `trash.purge`.
@@ -148,19 +148,16 @@ impl ReclaimCase {
 
     fn perform(self, log: &Log, fs: &CrashFs, failpoints: &SeededFailpoints) -> OpOutcome {
         let purge = |selector| {
-            log
-                .purge(&PurgeRequest {
-                    volume: None,
-                    selector,
-                    scope: nurt_contracts::log::LogScope::AllAccounts,
-                    session: None,
-                })
-                .map(|_| ())
+            log.purge(&PurgeRequest {
+                volume: None,
+                selector,
+                scope: nurt_contracts::log::LogScope::AllAccounts,
+                session: None,
+            })
+            .map(|_| ())
         };
         let result = match self {
-            Self::Whole => {
-                release_entry(log, fs, Some(failpoints), OpId(1), ExpiryReason::Space)
-            }
+            Self::Whole => release_entry(log, fs, Some(failpoints), OpId(1), ExpiryReason::Space),
             Self::Partial => release_items(log, fs, Some(failpoints), OpId(1), PARTIAL_NEED),
             Self::PurgeOne => purge(PurgeSelector::Ids(vec![OpId(1)])),
             Self::PurgeAll => purge(PurgeSelector::All),

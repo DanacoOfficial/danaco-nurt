@@ -6,7 +6,7 @@
 // Responsibility:   Undo, redo and the rollback of committed entries.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Undo, redo and the rollback of committed entries.
@@ -54,8 +54,8 @@ use sha2::{Digest, Sha256};
 use crate::blob;
 use crate::conflict::{self, Expected, ItemKey, MergeSource, Refusal, Refused, TargetProbe};
 use crate::history::{
-    EntryItem, EntrySource, ItemSource, LogEntry, RecordIndex, StoredPart, record_for,
-    record_index, stored_parts,
+    EntryItem, EntrySource, ItemSource, LogEntry, RecordIndex, RoleIndex, StoredPart, record_index,
+    role_index, stored_parts,
 };
 use crate::layout::EntryLayout;
 use crate::manifest::{
@@ -318,7 +318,20 @@ where
             }
             (plan, expired)
         }
-        _ => (select(store, &view, request)?, Vec::new()),
+        _ => {
+            let mut plan = select(store, &view, request)?;
+            // A mode that decides the differences gives the preview the
+            // outcome of the undo itself: the error the undo would fail
+            // with, or the plan it settles on, with the later entries that
+            // `include_later` adds.
+            if matches!(
+                request.on_conflict,
+                OnConflict::IncludeLater | OnConflict::Force | OnConflict::Abort
+            ) {
+                settle(store, &view, &mut plan, request.on_conflict)?;
+            }
+            (plan, Vec::new())
+        }
     };
     let conflicts = check_plan(store, &view, &plan)?;
     let warnings = preview_warnings(store, &plan, &conflicts, request.on_conflict)?;
@@ -1273,7 +1286,12 @@ where
     for planned in &plan.items {
         for (path, expected) in conflict::expected_after(&planned.item.target, planned.item.role) {
             let key = store.item_key(&path)?;
-            if let Some(&op) = later.get(&key).filter(|&&op| op > planned.op) {
+            let blocking = if planned.item.target.action == TargetAction::Attributes {
+                &later.beyond_content
+            } else {
+                &later.any
+            };
+            if let Some(&op) = blocking.get(&key).filter(|&&op| op > planned.op) {
                 let actual = conflict::current_hash(store, &path)?;
                 conflicts.push(Conflict {
                     op: planned.op,
@@ -1324,7 +1342,11 @@ where
                 .after
                 .as_ref()
                 .is_some_and(|after| after.exists && after.kind == Some(FileKind::Directory));
-        if !created_directory || restored_by_undo(view, planned.op) {
+        if !created_directory
+            || restored_by_undo(view, planned.op)
+            || (created_by_program(target)
+                && !changed_inside_later(view, plan, planned.op, &target.path))
+        {
             continue;
         }
         for child in store.children(&target.path)? {
@@ -1352,13 +1374,58 @@ fn restored_by_undo(view: &View, op: OpId) -> bool {
         .is_some_and(|entry| !entry.undo_of.is_empty() || entry.redo_of.is_some())
 }
 
+/// Whether a launched program created the directory. The log records a new
+/// directory found after the program as one target, without the entries the
+/// program wrote into it, so those entries are the work of the same program.
+fn created_by_program(target: &TargetOutcome) -> bool {
+    target.action == TargetAction::ExternalWrite
+}
+
+/// Whether an available entry newer than `op` and outside the plan changed an
+/// address inside the directory `dir` and that change is still in effect.
+fn changed_inside_later(view: &View, plan: &Plan, op: OpId, dir: &TargetPath) -> bool {
+    let TargetPath::Fs(dir) = dir else {
+        return false;
+    };
+    view.newest_first()
+        .filter(|entry| entry.op > op && !plan.entries.contains(&entry.op) && entry.is_available())
+        .flat_map(|entry| &entry.items)
+        .filter(|item| item.is_in_effect())
+        .any(|item| {
+            matches!(&item.target.path, TargetPath::Fs(path) if path != dir && path.starts_with(dir))
+        })
+}
+
+/// The later entries that change an address, newest per address key.
+#[derive(Debug, Default)]
+struct LaterChanges {
+    /// Entries of any kind of change.
+    any: HashMap<ItemKey, OpId>,
+    /// Entries that do more than replace or extend the content: a change of
+    /// attributes, a removal, a rename or the creation of an entry. A change
+    /// of attributes conflicts only with these; a later write of the content
+    /// leaves the attributes that it recorded as they were.
+    beyond_content: HashMap<ItemKey, OpId>,
+}
+
+/// Whether the action only replaces, extends or cuts the content of a file.
+fn changes_content_only(action: &TargetAction) -> bool {
+    matches!(
+        action,
+        TargetAction::Modify
+            | TargetAction::Append
+            | TargetAction::Truncate
+            | TargetAction::ExternalWrite
+    )
+}
+
 /// Newest entry outside the plan, newer than its oldest entry, whose change
 /// of an address is still in effect, per address key.
-fn later_changes<S>(store: &S, view: &View, plan: &Plan) -> Result<HashMap<ItemKey, OpId>>
+fn later_changes<S>(store: &S, view: &View, plan: &Plan) -> Result<LaterChanges>
 where
     S: TargetProbe + ?Sized,
 {
-    let mut later = HashMap::new();
+    let mut later = LaterChanges::default();
     let Some(oldest) = plan.items.iter().map(|planned| planned.op).min() else {
         return Ok(later);
     };
@@ -1374,8 +1441,13 @@ where
             .iter()
             .filter(|item| item.is_in_effect() && net_applied(view, item, bound));
         for item in in_effect {
+            let beyond = !changes_content_only(&item.target.action);
             for address in conflict::addresses(&item.target, item.role) {
-                later.entry(store.item_key(&address)?).or_insert(entry.op);
+                let key = store.item_key(&address)?;
+                later.any.entry(key.clone()).or_insert(entry.op);
+                if beyond {
+                    later.beyond_content.entry(key).or_insert(entry.op);
+                }
             }
         }
     }
@@ -1784,6 +1856,27 @@ mod copy_children_tests {
         let pending = unflushed(&log, log.len());
         assert!(pending.is_empty(), "{pending:#?}\n{log:#?}");
         assert_eq!(std::fs::read(to.as_path().join("sub/y")).unwrap(), b"y");
+    }
+
+    /// Checks that two names of one file among the entries of a restored directory stay hard links of one file.
+    #[cfg(unix)]
+    #[test]
+    fn hard_links_among_the_entries_of_a_restored_directory_stay_one_file() {
+        use std::os::unix::fs::MetadataExt;
+
+        let fixture = Fixture::new();
+        let ctx = fixture.ctx();
+        let from = fixture.fs.path("vol-a/preserved");
+        let to = fixture.fs.path("vol-a/restored");
+        std::fs::create_dir_all(from.as_path()).unwrap();
+        std::fs::write(from.as_path().join("file"), b"payload").unwrap();
+        std::fs::hard_link(from.as_path().join("file"), from.as_path().join("hard")).unwrap();
+        std::fs::create_dir_all(to.as_path()).unwrap();
+        copy_children(&ctx, OpId(1), &from, &to).unwrap();
+        let file = std::fs::metadata(to.as_path().join("file")).unwrap();
+        let hard = std::fs::metadata(to.as_path().join("hard")).unwrap();
+        assert_eq!(file.ino(), hard.ino());
+        assert_eq!(file.nlink(), 2);
     }
 }
 

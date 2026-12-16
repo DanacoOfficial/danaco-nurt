@@ -6,7 +6,7 @@
 // Responsibility:   One log for the entries of the account and of the elevated operations.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! One log for the entries of the account and of the elevated operations:
@@ -27,8 +27,8 @@ use std::sync::{Arc, Mutex};
 use nurt_contracts::config::Config;
 use nurt_contracts::envelope::{Language, Privilege, Request, RequestOptions, Response};
 use nurt_contracts::error::Result;
-use nurt_contracts::log::{HistoryQuery, SessionId};
 use nurt_contracts::kinds::SyntaxVariant;
+use nurt_contracts::log::{HistoryQuery, SessionId};
 use nurt_contracts::record::OperationState;
 use nurt_contracts::report::ReportStatus;
 use nurt_contracts::stage::{
@@ -463,6 +463,10 @@ fn bare_undo_runs_the_kept_inverse_programs_of_the_entry_that_the_log_chooses() 
     assert!(kept.contains("\"undone\":true"), "{kept}");
 }
 
+/// An entry that inverse programs wrote (an undo) is skipped by a bare
+/// `undo`; with no other entry the answer is `E_LOG_NOOP` with the program
+/// that undoes it by its number. Expectation changed with item 90: before,
+/// the bare `undo` let the log undo such an entry.
 #[test]
 fn bare_undo_leaves_an_entry_that_inverse_programs_wrote_to_the_log() {
     let world = world();
@@ -471,9 +475,12 @@ fn bare_undo_leaves_an_entry_that_inverse_programs_wrote_to_the_log() {
         &world,
         &json!({"op": z, "kind": "start", "programs": ["rm y"], "undone": false, "restores": 1}),
     );
-    let undone = world.bare("undo");
-    assert_eq!(undone.report.status, ReportStatus::Ok, "{undone:?}");
-    assert!(world.file("z").exists(), "the log restored the entry");
+    let refused = world.bare("undo");
+    assert_eq!(refused.report.status, ReportStatus::Failed, "{refused:?}");
+    let error = refused.report.error.as_ref().unwrap();
+    assert_eq!(error.code(), nurt_contracts::error::ErrorCode::LogNoop);
+    assert_eq!(error.data().next_steps, [format!("undo {z}")]);
+    assert!(!world.file("z").exists(), "the log restored nothing");
     assert!(world.file("y").exists(), "the inverse program did not run");
     let numbered = world.undo(z);
     assert_eq!(numbered.report.status, ReportStatus::Ok, "{numbered:?}");

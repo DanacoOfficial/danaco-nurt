@@ -11,7 +11,7 @@ commands: [info, read, write, convert, find, filter, select]
 <!-- Responsibility:   Guide: detecting, preserving and converting text encodings and line endings. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # encodings
@@ -44,7 +44,7 @@ find "/srv/app" glob: "**/*.txt" |> filter line_ending == "crlf" |> convert line
 
 ## Mixed and invalid content
 
-A file that mixes line endings keeps each line ending unless `convert` is applied. A byte sequence that is not valid in the encoding fails with `E_ENCODING` and the position of the first invalid byte. A file that has valid multi-byte UTF-8 sequences and also invalid bytes is detected as UTF-8, never as a single-byte encoding: `replace`, `edit`, `convert` and the other commands that change text refuse it with `E_ENCODING` and leave it untouched, so a file never ends up in two encodings. Repair the invalid bytes, or read the file with `encoding:` set to its actual encoding. Only content without any valid multi-byte UTF-8 sequence is detected as `windows-1250`, `ibm852`, `iso-8859-2` or `windows-1252`. A file that contains binary data is skipped by `search` and `replace` unless `binary: text` is given.
+A file that mixes line endings keeps each line ending unless `convert` is applied. A byte sequence that is not valid in the encoding fails with `E_ENCODING` and the position of the first invalid byte. A file that has valid multi-byte UTF-8 sequences and also invalid bytes is detected as UTF-8 when its valid multi-byte characters are at least as many as its invalid sequences: `replace`, `edit`, `convert` and the other commands that change text refuse it with `E_ENCODING` and leave it untouched, so a file never ends up in two encodings. Repair the invalid bytes, or read the file with `encoding:` set to its actual encoding. Content without any valid multi-byte UTF-8 sequence, and content in which the invalid sequences outnumber the valid multi-byte characters, is detected as `windows-1250`, `ibm852`, `iso-8859-2` or `windows-1252`: two letters of a single-byte encoding can form a valid UTF-8 sequence by chance (the bytes `ca 8c` are two capital letters of `windows-1250`), and such a pair does not make the text UTF-8. A file that contains binary data is skipped by `search` and `replace` unless `binary: text` is given.
 
 ## Errors
 

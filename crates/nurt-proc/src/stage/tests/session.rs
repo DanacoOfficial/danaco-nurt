@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (session).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::envelope::RequestOptions;
@@ -47,6 +47,62 @@ fn env(items: &[(&str, Value)]) -> Value {
             .map(|(name, value)| ((*name).to_owned(), value.clone()))
             .collect(),
     )
+}
+
+#[test]
+fn defaults_keep_the_form_of_the_results_and_reject_other_names_and_words() {
+    let state = tempfile::tempdir().unwrap();
+    let ctx = ctx(state.path(), Some("s-1"));
+    let record = call(
+        &ctx,
+        vec![(
+            "defaults",
+            env(&[
+                ("verbosity", Value::Text("quiet".to_owned())),
+                ("diff", Value::Text("stat".to_owned())),
+            ]),
+        )],
+    )
+    .unwrap();
+    assert_eq!(record.get("changed"), Some(&Value::Bool(true)));
+    assert_eq!(
+        record.get("verbosity"),
+        Some(&Value::Text("quiet".to_owned()))
+    );
+    let kept = session_state::load(state.path(), "s-1");
+    assert_eq!(kept.output.verbosity.as_deref(), Some("quiet"));
+    assert_eq!(kept.output.diff.as_deref(), Some("stat"));
+    assert_eq!(kept.output.format, None);
+
+    let removed = call(
+        &ctx,
+        vec![("defaults", env(&[("diff", Value::Text(String::new()))]))],
+    )
+    .unwrap();
+    assert_eq!(removed.get("diff"), Some(&Value::Null));
+    assert_eq!(
+        session_state::load(state.path(), "s-1")
+            .output
+            .verbosity
+            .as_deref(),
+        Some("quiet")
+    );
+
+    let word = call(
+        &ctx,
+        vec![(
+            "defaults",
+            env(&[("verbosity", Value::Text("loud".to_owned()))]),
+        )],
+    )
+    .unwrap_err();
+    assert_eq!(word.code(), ErrorCode::InvalidValue);
+    let name = call(
+        &ctx,
+        vec![("defaults", env(&[("limit", Value::Text("5".to_owned()))]))],
+    )
+    .unwrap_err();
+    assert_eq!(name.code(), ErrorCode::InvalidValue);
 }
 
 #[test]

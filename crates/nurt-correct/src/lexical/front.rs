@@ -6,7 +6,7 @@
 // Responsibility:   Front part of correction: from program text to a surface tree.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Front part of correction: from program text to a surface tree.
@@ -762,8 +762,11 @@ fn program_statement(
 /// - A habit word that is neither a command nor a synonym of one counts
 ///   whatever follows it.
 /// - A habit word that is a synonym of a command (`cat`, `ps`, `which`)
-///   counts with a feature of the shell, or when the statement gives the
-///   command a bare word that it cannot take (`ps aux`, `which git`).
+///   counts with a feature of the shell, when the statement gives the
+///   command a bare word that it cannot take (`ps aux`, `which git`), or
+///   when the reading command of the shell means another thing without its
+///   options and the table translates the statement (`ls` hides the names
+///   that start with a dot, `list` does not).
 fn habit_statement(
     statement: &str,
     context: &TokenContext<'_>,
@@ -795,8 +798,25 @@ fn habit_statement(
         return Some(HabitKind::Notation);
     }
     let foreign_argument = gives_bare_word(statement, &synonym.to, context)
-        || gives_unquoted_path(statement, &synonym.to, context);
+        || gives_unquoted_path(statement, &synonym.to, context)
+        || shell_default_differs(statement, first, context);
     (foreign_argument && bash::detect_by_word(statement)).then_some(HabitKind::Word)
+}
+
+/// Whether the statement is a reading command of the shell that means another
+/// thing without its options than the Nurt command of its name
+/// ([`bash::default_differs`]), written with an argument in a form that the
+/// table translates. A form that the table does not translate keeps the
+/// translation of the name, so the statement gets no error that it did not
+/// have.
+fn shell_default_differs(statement: &str, first: &str, context: &TokenContext<'_>) -> bool {
+    statement.split_whitespace().nth(1).is_some()
+        && bash::default_differs(first)
+        && bash::detect_by_word(statement)
+        && matches!(
+            translate_statement(statement, true, None, context.catalog),
+            Ok(Some(_))
+        )
 }
 
 /// Whether a statement gives the command `target` an argument of the shell

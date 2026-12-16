@@ -4,9 +4,9 @@
 //
 // Module:           nurt-code::syntax_check
 // Responsibility:   Syntax errors of source code.
-// Dependencies:     nurt_contracts, tree_sitter
+// Dependencies:     nurt_contracts, nurt_ps_syntax, tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Syntax errors of source code.
@@ -66,7 +66,29 @@ pub fn check_syntax(
     language: &LanguageId,
 ) -> Result<Vec<SyntaxIssue>> {
     let parsed = registry.parse(language, source)?;
-    Ok(issues(&parsed))
+    let found = issues(&parsed);
+    if !found.is_empty() && accepted_by_the_parser_of_the_language(source, language) {
+        return Ok(Vec::new());
+    }
+    Ok(found)
+}
+
+/// Name of the language whose own parser decides when the grammar reports
+/// an error.
+const POWERSHELL: &str = "powershell";
+
+/// Whether the parser that Nurt runs the language with accepts the source.
+///
+/// The grammar of PowerShell used for the syntax tree rejects valid text,
+/// such as a number with a multiplier after an operator (`3 + 2GB`). The
+/// parser of the interpreter reads the language as PowerShell does, so an
+/// error of the grammar counts only when that parser reports one too.
+fn accepted_by_the_parser_of_the_language(source: &[u8], language: &LanguageId) -> bool {
+    if language.as_str() != POWERSHELL {
+        return false;
+    }
+    std::str::from_utf8(source)
+        .is_ok_and(|text| nurt_ps_syntax::parse_input(text).errors.is_empty())
 }
 
 /// Syntax errors of a parsed source in source order.
@@ -104,21 +126,45 @@ pub fn issues(parsed: &ParsedSource<'_>) -> Vec<SyntaxIssue> {
     found
 }
 
-/// Builds the issue for the unexpected node.
+/// Builds the issue for the unexpected node. The issue starts where the
+/// error begins: when the parser wraps whole constructs that come before the
+/// error into the error node, they are skipped, so that a source whose first
+/// statements parse is not reported at its first line.
 fn unexpected(parsed: &ParsedSource<'_>, node: Node<'_>) -> SyntaxIssue {
-    let text = parsed.text(node);
+    let begin = error_start(node);
+    let bytes = parsed
+        .source
+        .get(begin.start_byte()..node.end_byte())
+        .unwrap_or_default();
+    let text = String::from_utf8_lossy(bytes);
     let first_line = text.lines().next().unwrap_or_default().trim();
     let message = if first_line.is_empty() {
         "unexpected end of input".to_owned()
     } else {
         format!("unexpected `{}`", quote(first_line))
     };
+    let mut span = parsed.span(node);
+    let from = parsed.span(begin);
+    span.bytes.start = from.bytes.start;
+    span.start = from.start;
     SyntaxIssue {
         severity: IssueSeverity::Error,
         message,
-        span: parsed.span(node),
+        span,
         kind: Some("unexpected".to_owned()),
     }
+}
+
+/// The child of an error node at which the error begins: the first child
+/// that is a token, an error, a missing node or a construct with an error;
+/// the error node itself when every child is a whole construct.
+fn error_start(node: Node<'_>) -> Node<'_> {
+    let mut cursor = node.walk();
+    node.children(&mut cursor)
+        .find(|child| {
+            !child.is_named() || child.is_error() || child.is_missing() || child.has_error()
+        })
+        .unwrap_or(node)
 }
 
 /// Builds the issue for the missing node.
@@ -232,6 +278,22 @@ mod tests {
         let mut sorted = starts.clone();
         sorted.sort_unstable();
         assert_eq!(starts, sorted);
+    }
+
+    /// Covers the case: an error after statements that parse is reported at
+    /// the broken statement, not at the start of the file.
+    #[test]
+    fn an_error_after_whole_statements_is_reported_at_the_broken_statement() {
+        let source =
+            "import os\n\n\ndef a():\n    return 1\n\n\ndef suma(a, b)\n    return a + b\n";
+        let issues = check("python", source);
+        assert!(!issues.is_empty());
+        let first = &issues[0];
+        assert!(first.span.start.line >= 8, "{issues:?}");
+        assert!(!first.message.contains("import"), "{issues:?}");
+        let rust = check("rust", "fn a() {}\n\nfn b( {}\n");
+        assert!(!rust.is_empty());
+        assert!(rust[0].span.start.line >= 3, "{rust:?}");
     }
 
     /// Covers the case: long unexpected text is shortened.

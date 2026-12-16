@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (changes).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::error::ErrorCode;
@@ -161,6 +161,30 @@ fn path_and_glob_narrow_the_files_and_a_mark_names_the_start() {
         read(&Changes, &unknown, &ctx).unwrap_err().code,
         ErrorCode::NotFound
     );
+}
+
+/// `since` takes a time as well: the operations committed after it.
+#[test]
+fn a_time_names_the_start_as_well() {
+    let env = Env::new();
+    let a = env.seed("a.txt", b"x\n");
+    env.write(&a, b"y\n");
+    let ctx = env.ctx(NAME);
+    let at = |nanos: i64| {
+        call(
+            NAME,
+            &[(
+                "since",
+                Value::Instant(nurt_contracts::value::Instant::from_unix_nanos(nanos)),
+            )],
+        )
+    };
+    // A time before every operation keeps all of them, a time after every
+    // operation keeps none.
+    let early = changes_of(&read(&Changes, &at(0), &ctx).unwrap());
+    assert_eq!(early.len(), 1);
+    let late = read(&Changes, &at(i64::MAX), &ctx).unwrap();
+    assert!(late.is_empty(), "{late:?}");
 }
 
 #[test]

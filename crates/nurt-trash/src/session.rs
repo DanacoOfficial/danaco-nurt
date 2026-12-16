@@ -6,7 +6,7 @@
 // Responsibility:   Marks of a session and the net changes of its files, computed from the log entries.
 // Dependencies:     nurt_contracts, serde, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Marks of a session and the net changes of its files.
@@ -324,11 +324,31 @@ fn session_entries(
     let mut ids = ctx.entry_ids()?;
     ids.sort_unstable();
     ids.dedup();
+    // The account index records the session of every entry, so an entry that
+    // the index gives to another session is not read: loading one reads its
+    // whole manifest, and a log of thousands of entries would be read for the
+    // few of the session. An entry without a row, or an index that cannot be
+    // read, still takes the full check below.
+    let others: BTreeSet<OpId> = ctx
+        .state
+        .index()
+        .ok()
+        .and_then(|path| manifest::read_index(ctx.fs.as_ref(), &path).ok())
+        .map(|rows| {
+            rows.into_iter()
+                .filter(|row| row.session.as_ref() != Some(session))
+                .map(|row| row.op)
+                .collect()
+        })
+        .unwrap_or_default();
     let mut entries = Vec::new();
     let mut expired = Vec::new();
     for op in ids.into_iter().rev() {
         if after.is_some_and(|after| op <= after) {
             break;
+        }
+        if others.contains(&op) {
+            continue;
         }
         let Some(entry) = ctx.load(op)? else {
             continue;

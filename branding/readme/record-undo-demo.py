@@ -7,7 +7,7 @@
 # Responsibility:   Records the undo animation of README.md from a real nurt executable.
 # Dependencies:     Python 3 (standard library), rsvg-convert, gifski
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-07
+# Version:          0.1.11, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Records branding/readme/undo.gif.
@@ -161,7 +161,7 @@ def frame_svg(lines):
         '<circle cx="38" cy="17" r="5" fill="%s"/>' % COLOR_CAPTION,
         '<circle cx="56" cy="17" r="5" fill="%s"/>' % COLOR_CAPTION,
         '<text x="%d" y="22" font-family="%s" font-size="13" fill="%s" '
-        'text-anchor="middle">nurt 0.1.8</text>'
+        'text-anchor="middle">nurt</text>'
         % (width // 2, FONT_FAMILY, COLOR_CAPTION),
     ]
     visible = lines[-ROWS:]

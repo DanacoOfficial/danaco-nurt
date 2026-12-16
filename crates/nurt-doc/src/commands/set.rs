@@ -6,7 +6,7 @@
 // Responsibility:   The `set` stage and the removal of document keys.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `set` stage and the removal of document keys.
@@ -39,8 +39,8 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Location, Result, Stage};
 use nurt_contracts::fs::{AbsPath, ContentHash, Etag, EtagExpectation, FileId, Follow};
-use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::keypath::{KeyPath, KeySegment};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::report::{Change, ChangeAction, Notable, NotableEntry};
 use nurt_contracts::services::{DocFormatId, IssueSeverity, SyntaxIssue};
@@ -768,7 +768,9 @@ fn byte_count(bytes: &[u8]) -> Size {
 /// Builds the error of a document that changed since it was read.
 fn stale(path: &str, expected: &EtagExpectation, actual: Option<&Etag>) -> Error {
     let message = match actual {
-        Some(_) => format!("{path} changed since it was read: read it again and use the new etag"),
+        Some(_) => format!(
+            "{path} changed since it was read: read it again and use the new etag, the `etag` field of `read` or `info` or `actual` of this error; the tag is accepted with or without its content hash (the ending `-sha256:<hex>`)"
+        ),
         None => format!("{path} no longer exists: read it again before changing it"),
     };
     Error::new(ErrorCode::Stale, message)

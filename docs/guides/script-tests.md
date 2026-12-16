@@ -11,7 +11,7 @@ commands: [assert, verify, find, create, write, undo]
 <!-- Responsibility:   Guide: writing and running tests of Nurt scripts with nurt test: test functions, assertions, the sandbox, the report and the exit code. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # script-tests
@@ -32,9 +32,12 @@ define test_the_log_is_found() {
 }
 
 define test_nothing_else_is_found() {
+    create "out" type: directory
     find "out" glob: "*.tmp" |> assert count: 0
 }
 ```
+
+Every test runs in a sandbox of its own, so the second test creates the directory that it searches: it does not see the files that the first one created.
 
 A file with no `test_` function is one test: it passes when the program ends without an error. A test is the program of the file followed by the call of the function, so statements outside the functions run before every test and serve as its setup. A body that changes more than one thing is a `steps` block, as in every other program.
 

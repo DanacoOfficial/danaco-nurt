@@ -148,7 +148,7 @@ trap -p
 trap
 === ls_shopt_listing
 shopt -p | head -5
-shopt -s | wc -l
+shopt -s | wc -l | tr -d ' '
 shopt -u | head -3
 shopt extglob
 shopt -o | head -3
@@ -156,26 +156,26 @@ shopt -po | head -3
 === ls_set_o_listing
 set -o | head -5
 set +o | head -5
-set -o | wc -l
+set -o | wc -l | tr -d ' '
 === ls_jobs_listing
 sleep 5 & sleep 6 &
 jobs
 jobs -l | sed 's/ [0-9][0-9]* / PID /'
-jobs -p | wc -l
-jobs -r | wc -l
-jobs -s | wc -l
+jobs -p | wc -l | tr -d ' '
+jobs -r | wc -l | tr -d ' '
+jobs -s | wc -l | tr -d ' '
 kill %1 %2
 wait 2>/dev/null
 === ls_dirs_listing
 mkdir -p d1 d2
 pushd d1 >/dev/null
 pushd ../d2 >/dev/null
-dirs | sed "s#$PWD#PWD#g;s#$HOME#~#g" | wc -w
-dirs -v | wc -l
-dirs -c; dirs | wc -w
+dirs | sed "s#$PWD#PWD#g;s#$HOME#~#g" | wc -w | tr -d ' '
+dirs -v | wc -l | tr -d ' '
+dirs -c; dirs | wc -w | tr -d ' '
 === ls_ulimit_single
-ulimit -S -s | grep -c '^[0-9]*$\|unlimited'
-ulimit -c
+ulimit -S -s | grep -cE '^[0-9]*$|unlimited'
+ulimit -c | grep -cE '^([0-9]+|unlimited)$'
 ulimit -H -c | grep -c .
 === ls_umask_forms
 umask 022; umask; umask -S; umask -p
@@ -185,4 +185,4 @@ umask 999 2>&1; echo "rc=$?"
 === ls_times_and_pwd_forms
 pwd; pwd -L; pwd -P
 cd /tmp; pwd -P | sed 's#.*/##'
-times | wc -l
+times | wc -l | tr -d ' '

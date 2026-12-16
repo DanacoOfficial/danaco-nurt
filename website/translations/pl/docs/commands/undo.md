@@ -1,7 +1,7 @@
 ---
 command: undo
 group: core
-summary: Cofa operacje z kosza, dopóki kosz przechowuje poprzednią treść (domyślnie 30 minut, nurt-trash.max_age).
+summary: Cofa operacje z kosza, dopóki kosz przechowuje poprzednią treść (domyślnie 24 godziny, nurt-trash.max_age).
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents undo.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # undo
@@ -29,9 +29,10 @@ undo [<id>] [name: value]...
 koszu. Naprawia pomyłkę; nie zastępuje sprawdzenia wyniku operacji, zanim
 się na nim oprze.
 
-Operację można cofnąć, dopóki kosz ją przechowuje: domyślnie przez 30 minut od
-operacji (`nurt-trash.max_age`, zmienna `NURT_TRASH_MAX_AGE`); limit kroków,
-budżet rozmiaru i potrzeba wolnego miejsca mogą zakończyć to wcześniej.
+Operację można cofnąć, dopóki kosz ją przechowuje: domyślnie przez 24 godziny od
+operacji (`nurt-trash.max_age`, zmienna `NURT_TRASH_MAX_AGE`), a co najmniej do
+zakończenia jej sesji; limit kroków, budżet rozmiaru i potrzeba wolnego miejsca
+mogą zakończyć to wcześniej.
 `history` pokazuje najwcześniejszy czas w `expires` dla każdej operacji, która
 jest jeszcze dostępna. Potem `undo` kończy się błędem `E_TRASH_EXPIRED`.
 
@@ -84,7 +85,11 @@ Zanim cokolwiek zostanie zapisane, każdy element całego wyboru jest
 porównywany ze stanem zapisanym w koszu po operacji: skrót zawartości,
 rodzaj, rozmiar i bity uprawnień, brak usuniętych wpisów, zawartość
 zachowana dla nadpisanych i usuniętych plików oraz późniejsze operacje, które
-zmieniły te same elementy. Różnica niczego nie zmienia i nie zużywa numeru
+zmieniły te same elementy. Zmiana uprawnień jest porównywana tylko według
+rodzaju i bitów uprawnień, a późniejszy zapis, dopisanie lub obcięcie
+zawartości pliku nie jest dla niej konfliktem: uprawnienia wracają, a zawartość
+zostaje. Późniejsza zmiana uprawnień, usunięcie lub przeniesienie pliku nadal
+jest konfliktem. Różnica niczego nie zmienia i nie zużywa numeru
 operacji; zamiast tego o dalszym przebiegu decyduje `on_conflict`:
 
 | `on_conflict` | Zachowanie |

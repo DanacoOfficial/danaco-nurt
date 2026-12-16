@@ -6,7 +6,7 @@
 // Responsibility:   Expiry passes and removal order.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expiry passes and removal order.
@@ -32,7 +32,7 @@
 //! is completed by [`complete_reap`].
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use nurt_contracts::config::{
     AgeClock, AgeLimit, ByteLimit, Oversize, Resolved, StepLimit, resolve,
@@ -339,6 +339,17 @@ fn evict(
     }
 }
 
+/// The entries that a [`Snapshot`] reads.
+#[derive(Debug, Clone, Copy)]
+enum Entries {
+    /// Every entry of every volume.
+    All,
+    /// Every entry, as an expiry review reads them.
+    Review,
+    /// The parts of one entry.
+    One(OpId),
+}
+
 /// Configuration, clock and entries read once for a retention call.
 pub(crate) struct Snapshot {
     /// Merged configuration.
@@ -367,7 +378,7 @@ impl Snapshot {
     /// Returns `E_CONFIG` for an invalid configuration and `E_IO` when the
     /// store cannot be read.
     pub(crate) fn load(store: &dyn RetentionStore) -> Result<Self> {
-        Self::read(store, false)
+        Self::read(store, Entries::All)
     }
 
     /// Reads the state of the store for an expiry review, which expires only
@@ -378,11 +389,22 @@ impl Snapshot {
     ///
     /// As [`Snapshot::load`].
     pub(crate) fn load_for_review(store: &dyn RetentionStore) -> Result<Self> {
-        Self::read(store, true)
+        Self::read(store, Entries::Review)
+    }
+
+    /// Reads the state of the store with the parts of the entry `op` alone,
+    /// for the expiry of that one entry: its cost does not grow with the
+    /// number of entries of the log, which every account on the volume shares.
+    ///
+    /// # Errors
+    ///
+    /// As [`Snapshot::load`].
+    pub(crate) fn load_entry(store: &dyn RetentionStore, op: OpId) -> Result<Self> {
+        Self::read(store, Entries::One(op))
     }
 
     /// Reads the input of the expiry from the store.
-    fn read(store: &dyn RetentionStore, review: bool) -> Result<Self> {
+    fn read(store: &dyn RetentionStore, selection: Entries) -> Result<Self> {
         let resolved = resolve_config(store)?;
         let now = store.clock();
         let runtime = runtime_limits(store, &resolved, &now)?;
@@ -393,10 +415,10 @@ impl Snapshot {
         let volumes = store.volumes()?;
         let mut entries = Vec::new();
         for volume in &volumes {
-            entries.extend(if review {
-                store.review_entries(&volume.mount)?
-            } else {
-                store.entries(&volume.mount)?
+            entries.extend(match selection {
+                Entries::All => store.entries(&volume.mount)?,
+                Entries::Review => store.review_entries(&volume.mount)?,
+                Entries::One(op) => store.entry_parts(&volume.mount, op)?,
             });
         }
         Ok(Self {
@@ -460,7 +482,12 @@ impl Snapshot {
 
     /// Seconds without an operation after which a session has ended.
     pub(crate) fn session_idle_secs(&self) -> u64 {
-        self.resolved.config.nurt_log.session_idle.as_std().as_secs()
+        self.resolved
+            .config
+            .nurt_log
+            .session_idle
+            .as_std()
+            .as_secs()
     }
 
     /// Input of the expiry plan: entries, steps, `limits` and the settings of
@@ -493,12 +520,14 @@ impl Snapshot {
         store: &dyn RetentionStore,
         plan: &[ExpiredEntry],
     ) -> Result<u64> {
-        Ok(self.reclaim(store, plan, Busy::Fail)?.bytes)
+        Ok(self.reclaim(store, plan, Busy::Fail, None)?.bytes)
     }
 
     /// Expires the planned entries that no other holder keeps locked and
     /// records the clock observation. An entry whose lock is held is left
-    /// for a later pass and named in the result.
+    /// for a later pass and named in the result. With a `budget`, the entries
+    /// still planned when the budget has passed are left for a later pass
+    /// and named in `deferred`; at least one entry is reclaimed.
     ///
     /// # Errors
     ///
@@ -507,8 +536,9 @@ impl Snapshot {
         &mut self,
         store: &dyn RetentionStore,
         plan: &[ExpiredEntry],
+        budget: Option<Duration>,
     ) -> Result<Reclaimed> {
-        self.reclaim(store, plan, Busy::Skip)
+        self.reclaim(store, plan, Busy::Skip, budget)
     }
 
     /// Discards the rolled-back entries over `history_keep`, expires the
@@ -524,10 +554,11 @@ impl Snapshot {
         store: &dyn RetentionStore,
         plan: &[ExpiredEntry],
         busy: Busy,
+        budget: Option<Duration>,
     ) -> Result<Reclaimed> {
         let history_keep = self.resolved.config.nurt_log.history_keep;
         discard_rolled_back(store, &self.entries, history_keep)?;
-        let reclaimed = execute(store, &self.entries, plan, history_keep, busy)?;
+        let reclaimed = execute(store, &self.entries, plan, history_keep, busy, budget)?;
         self.age.observe(&self.now);
         store.write_file(Area::State, AGE_STATE_FILE, &self.age.encode()?)?;
         Ok(reclaimed)
@@ -587,6 +618,8 @@ pub(crate) struct Reclaimed {
     pub(crate) bytes: u64,
     /// Entries left alone because another holder kept their lock.
     pub(crate) skipped: BTreeSet<OpId>,
+    /// Entries left for a later pass because the time budget had passed.
+    pub(crate) deferred: BTreeSet<OpId>,
 }
 
 /// Takes the lock of every part of an entry; `None` when another holder
@@ -612,19 +645,29 @@ fn lock_parts(
 
 /// Reclaims the planned entries: every part is moved to `reap/`, then
 /// tombstones are written and the data is removed. Returns the logical
-/// bytes released and the entries skipped under [`Busy::Skip`].
+/// bytes released, the entries skipped under [`Busy::Skip`] and, with a
+/// `budget`, the entries left once the budget has passed after at least one
+/// entry was reclaimed.
 fn execute(
     store: &dyn RetentionStore,
     entries: &[EntryFacts],
     plan: &[ExpiredEntry],
     history_keep: u32,
     busy: Busy,
+    budget: Option<Duration>,
 ) -> Result<Reclaimed> {
     let groups = grouped(entries.iter());
+    let started = Instant::now();
     let mut bytes: u64 = 0;
     let mut skipped = BTreeSet::new();
+    let mut deferred = BTreeSet::new();
     let mut touched = BTreeSet::new();
+    let mut reclaimed_any = false;
     for expired in plan {
+        if reclaimed_any && budget.is_some_and(|budget| started.elapsed() >= budget) {
+            deferred.insert(expired.op);
+            continue;
+        }
         let parts = groups
             .get(&expired.op)
             .map(Vec::as_slice)
@@ -651,12 +694,17 @@ fn execute(
             bytes = bytes.saturating_add(part.bytes_held);
             touched.insert(&part.volume);
         }
+        reclaimed_any = true;
         drop(locks);
     }
     for volume in touched {
         tomb::prune(store, volume, history_keep)?;
     }
-    Ok(Reclaimed { bytes, skipped })
+    Ok(Reclaimed {
+        bytes,
+        skipped,
+        deferred,
+    })
 }
 
 /// Removes what entries rolled back before their commit left behind. They
@@ -678,7 +726,7 @@ fn discard_rolled_back(
     if plan.is_empty() {
         return Ok(());
     }
-    execute(store, entries, &plan, history_keep, Busy::Skip)?;
+    execute(store, entries, &plan, history_keep, Busy::Skip, None)?;
     Ok(())
 }
 
@@ -717,15 +765,50 @@ fn discard_orphan_locks<'a>(
 /// Returns `E_CONFIG` for an invalid configuration and `E_IO` when the
 /// store cannot be read or an entry cannot be reclaimed.
 pub(crate) fn sweep_store(store: &dyn RetentionStore) -> Result<SweepReport> {
+    Ok(sweep_store_within(store, None)?.report)
+}
+
+/// Longest time that the expiry review at the start of a program or after a
+/// commit spends on reclaiming entries. When a session ends, all its entries
+/// expire at once; reclaiming hundreds of them in the call that happens to
+/// review would delay that call by seconds, so the rest is left to the
+/// following reviews.
+pub(crate) const REVIEW_RECLAIM_BUDGET: Duration = Duration::from_millis(300);
+
+/// Result of an expiry pass with a time budget.
+pub(crate) struct BudgetedSweep {
+    /// Entries expired by this pass.
+    pub(crate) report: SweepReport,
+    /// Every planned entry was handled; `false` when some were left for a
+    /// later pass because the budget had passed.
+    pub(crate) complete: bool,
+}
+
+/// As [`sweep_store`], but with a `budget` the entries still planned when the
+/// budget has passed are left for a later pass; at least one entry is
+/// reclaimed, so repeated passes always make progress.
+///
+/// # Errors
+///
+/// As [`sweep_store`].
+pub(crate) fn sweep_store_within(
+    store: &dyn RetentionStore,
+    budget: Option<Duration>,
+) -> Result<BudgetedSweep> {
     let mut snapshot = Snapshot::load_for_review(store)?;
     let limits = snapshot.limits();
     let mut expired = snapshot.plan(&limits);
-    let reclaimed = snapshot.execute_free(store, &expired)?;
+    let reclaimed = snapshot.execute_free(store, &expired, budget)?;
     discard_orphan_locks(store, &snapshot.volumes, ORPHAN_LOCKS_PER_PASS);
-    expired.retain(|entry| !reclaimed.skipped.contains(&entry.op));
-    Ok(SweepReport {
-        expired,
-        bytes: reclaimed.bytes,
+    expired.retain(|entry| {
+        !reclaimed.skipped.contains(&entry.op) && !reclaimed.deferred.contains(&entry.op)
+    });
+    Ok(BudgetedSweep {
+        report: SweepReport {
+            expired,
+            bytes: reclaimed.bytes,
+        },
+        complete: reclaimed.deferred.is_empty(),
     })
 }
 
@@ -919,8 +1002,10 @@ pub(crate) fn sweep(ctx: &LogCtx) -> Result<SweepReport> {
 /// The expiry review of the start of a program: as [`sweep`], unless a review
 /// ended less than the review interval of the log (`LogBuilder::review_interval`)
 /// ago and nothing it depended on changed (see [`review`]), in which case
-/// nothing is read and nothing expires. A zero interval always reviews. A
-/// review that ran is recorded.
+/// nothing is read and nothing expires. A zero interval always reviews. The
+/// reclaim stops after [`REVIEW_RECLAIM_BUDGET`]; a review that handled every
+/// planned entry is recorded, one that left entries is not, so the next
+/// start or commit continues it.
 ///
 /// # Errors
 ///
@@ -931,19 +1016,20 @@ pub(crate) fn sweep_if_due(ctx: &LogCtx) -> Result<SweepReport> {
     if review::is_fresh(&store, interval) {
         return Ok(SweepReport::default());
     }
-    let report = sweep_store(&store)?;
-    if !interval.is_zero() {
+    let swept = sweep_store_within(&store, Some(REVIEW_RECLAIM_BUDGET))?;
+    if !interval.is_zero() && swept.complete {
         // A record that cannot be written only makes the next start review.
         review::record(&store).ok();
     }
-    Ok(report)
+    Ok(swept.report)
 }
 
 /// The expiry review after a commit: as [`sweep`] when the review interval
 /// has passed since the last review, otherwise nothing. Unlike
 /// [`sweep_if_due`] it does not compare the operation index, which the commit
-/// itself changes. A zero interval never reviews. A review that ran
-/// is recorded.
+/// itself changes. A zero interval never reviews. The reclaim stops after
+/// [`REVIEW_RECLAIM_BUDGET`]; a review that handled every planned entry is
+/// recorded, one that left entries is not, so the next commit continues it.
 ///
 /// # Errors
 ///
@@ -954,10 +1040,44 @@ pub(crate) fn sweep_after_commit(ctx: &LogCtx) -> Result<SweepReport> {
     if interval.is_zero() || review::is_recent(&store, interval) {
         return Ok(SweepReport::default());
     }
-    let report = sweep_store(&store)?;
-    // A record that cannot be written only makes the next commit review.
-    review::record(&store).ok();
-    Ok(report)
+    let swept = sweep_store_within(&store, Some(REVIEW_RECLAIM_BUDGET))?;
+    if swept.complete {
+        // A record that cannot be written only makes the next commit review.
+        review::record(&store).ok();
+    }
+    Ok(swept.report)
+}
+
+/// A review after a commit is running on a thread of its own in this process.
+static REVIEW_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Runs [`sweep_after_commit`] for the commit that has ended: on a thread of
+/// its own when the log was built with `review_in_background`, one at a time
+/// in the process, otherwise before returning. A failure of the review does
+/// not concern the commit and is not reported.
+pub(crate) fn review_after_commit(ctx: &LogCtx) {
+    use std::sync::atomic::Ordering;
+    if !ctx.settings.review_in_background {
+        sweep_after_commit(ctx).ok();
+        return;
+    }
+    let store = CtxStore(ctx);
+    if review::is_recent(&store, ctx.settings.review_interval)
+        || REVIEW_RUNNING.swap(true, Ordering::AcqRel)
+    {
+        return;
+    }
+    let detached = ctx.detached();
+    let spawned = std::thread::Builder::new()
+        .name("nurt-trash-review".to_owned())
+        .spawn(move || {
+            sweep_after_commit(&detached).ok();
+            REVIEW_RUNNING.store(false, Ordering::Release);
+        });
+    if spawned.is_err() {
+        REVIEW_RUNNING.store(false, Ordering::Release);
+        sweep_after_commit(ctx).ok();
+    }
 }
 
 /// Completes the reclaim of an entry of the log store moved to
@@ -1149,7 +1269,7 @@ pub(crate) fn admit_size(
             })
             .collect();
         let history_keep = resolve_config(&store)?.config.nurt_log.history_keep;
-        execute(&store, &entries, &plan, history_keep, Busy::Fail)?;
+        execute(&store, &entries, &plan, history_keep, Busy::Fail, None)?;
     }
     Ok(admission)
 }

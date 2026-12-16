@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents code.symbols. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.symbols
@@ -36,7 +36,9 @@ symbol is not final under `source: auto`, because a server indexes only the
 files it has opened: syntax analysis of the paths answers then, with the same
 note. Under `source: lsp` the answer of the server is final. `path` takes a
 list of files and directories; the symbols of a server are kept when the path
-reaches the files through a link.
+reaches the files through a link. A server that gives only the line of the name
+of a symbol gets the end of the declaration from syntax analysis, so `end_line`
+of a symbol agrees with `code.outline`.
 
 Syntax analysis of a directory uses a symbol index kept in the state
 directory. A later search reads only the files whose size or modification

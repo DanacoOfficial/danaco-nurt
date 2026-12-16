@@ -6,7 +6,7 @@
 // Responsibility:   The interactive session (`nurt repl`).
 // Dependencies:     crossterm, nurt_contracts, nurt_core, reedline, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The interactive session (`nurt repl`).
@@ -2040,7 +2040,14 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
             .with_completion(session.shell().completion.clone());
         session = interactive(session, &context);
         load_history(&context, &mut session);
-        run_startup_files(&mut session, &context, source, login, &mut **out, &mut **err)?;
+        run_startup_files(
+            &mut session,
+            &context,
+            source,
+            login,
+            &mut **out,
+            &mut **err,
+        )?;
         if session.shell_mut().take_editor_change() {
             editor.configure(&session.shell().editor_settings());
         }

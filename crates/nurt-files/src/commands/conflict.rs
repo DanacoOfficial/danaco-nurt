@@ -6,7 +6,7 @@
 // Responsibility:   Sources, destinations, conflicts and transaction steps shared by `copy`, `move`, `remove` and `rename`.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sources, destinations, conflicts and transaction steps shared by `copy`,
@@ -34,7 +34,7 @@ use nurt_contracts::value::{Record, RecordKind, Value};
 use serde_json::Value as Json;
 
 use crate::common::etag::{Observed, check_if_match_hashed, observe, parse_etag};
-use crate::common::mutation::{applied_change, planned_change};
+use crate::common::mutation::{applied_change, note_directory, planned_change};
 use crate::common::notable::at_path;
 use crate::common::path::{
     PATH_FIELD, base_dir, path_arg_for_change, path_field, path_list_arg, path_list_arg_for_change,
@@ -861,6 +861,13 @@ impl Step {
                 change.raw_path = change.raw_to.clone();
             }
         }
+        if self
+            .mutations
+            .iter()
+            .any(|mutation| matches!(mutation, Mutation::CreateDir { .. }))
+        {
+            note_directory(&mut change);
+        }
         change
     }
 }
@@ -994,6 +1001,39 @@ pub(crate) fn count(items: usize) -> u64 {
 ///
 /// Fails with the errors of the walk and of the context checkpoint.
 pub(crate) fn references_left(ctx: &ExecCtx, targets: &[AbsPath]) -> Result<Option<NotableEntry>> {
+    references(ctx, targets, false)
+}
+
+/// The note of a call whose every target was kept by `on_conflict: skip`: the
+/// targets matched and already existed, so the result says how many were kept
+/// instead of `nothing_matched`.
+pub(crate) fn all_skipped(skipped: u64) -> NotableEntry {
+    NotableEntry {
+        count: Some(skipped),
+        detail: Some(format!(
+            "skipped {skipped}: the destination already exists and `on_conflict: skip` keeps it"
+        )),
+        ..NotableEntry::new(Notable::Unchanged)
+    }
+}
+
+/// [`references_left`] for targets that keep their content under a new name,
+/// as a rename does: the targets are read too, for the names of the other
+/// targets, so that `test_calc.py` renamed together with `calc.py` still
+/// reports its `import calc`.
+///
+/// # Errors
+///
+/// As [`references_left`].
+pub(crate) fn references_left_after_rename(
+    ctx: &ExecCtx,
+    targets: &[AbsPath],
+) -> Result<Option<NotableEntry>> {
+    references(ctx, targets, true)
+}
+
+/// The references to the names of `targets`; `kept` reads the targets too.
+fn references(ctx: &ExecCtx, targets: &[AbsPath], kept: bool) -> Result<Option<NotableEntry>> {
     let Some(first) = targets.first() else {
         return Ok(None);
     };
@@ -1006,7 +1046,7 @@ pub(crate) fn references_left(ctx: &ExecCtx, targets: &[AbsPath]) -> Result<Opti
         Some(base) => base,
         None => project_root(fs, first),
     };
-    let files = reference_files(fs, ctx, &root, targets)?;
+    let files = reference_files(fs, ctx, &root, targets, kept)?;
     let mut found = 0_u64;
     let mut sample = Vec::new();
     for (index, file) in files.iter().enumerate() {
@@ -1016,8 +1056,17 @@ pub(crate) fn references_left(ctx: &ExecCtx, targets: &[AbsPath]) -> Result<Opti
         let Some(text) = small_text(fs, file) else {
             continue;
         };
+        // A target does not refer to itself by its own name.
+        let own = if kept && targets.contains(file) {
+            reference_names(std::slice::from_ref(file))
+        } else {
+            Vec::new()
+        };
         for (number, line) in text.lines().enumerate() {
-            if names.iter().any(|name| contains_word(line, name)) {
+            if names
+                .iter()
+                .any(|name| !own.contains(name) && contains_word(line, name))
+            {
                 found = found.saturating_add(1);
                 if sample.len() < REFERENCE_SAMPLE {
                     sample.push(format!("{}:{}", file.to_language_string(), number + 1));
@@ -1098,6 +1147,7 @@ fn reference_files(
     ctx: &ExecCtx,
     root: &AbsPath,
     targets: &[AbsPath],
+    kept: bool,
 ) -> Result<Vec<AbsPath>> {
     let walker = Walker::new(WalkOptions {
         kind: KindFilter::File,
@@ -1122,7 +1172,7 @@ fn reference_files(
                     .meta
                     .as_ref()
                     .is_some_and(|meta| meta.size <= REFERENCE_FILE_BYTES);
-                let target = targets.iter().any(|target| entry.path.starts_with(target));
+                let target = !kept && targets.iter().any(|target| entry.path.starts_with(target));
                 if small && !target {
                     files.push(entry.path);
                 }

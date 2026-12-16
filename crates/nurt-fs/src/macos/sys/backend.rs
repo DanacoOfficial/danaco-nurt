@@ -6,7 +6,7 @@
 // Responsibility:   [`MacosFs`]: the file system interface on macOS.
 // Dependencies:     nurt_contracts, rustix, sha2
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! [`MacosFs`]: the file system interface on macOS.
@@ -165,16 +165,28 @@ impl Fs for MacosFs {
     /// Opens the file at the path for reading.
     fn open_read(&self, path: &AbsPath) -> FsResult<Box<dyn ReadHandle>> {
         const OP: &str = "open_read";
-        let file = Self::open(path.as_path(), OFlags::RDONLY | OFlags::CLOEXEC, 0, OP)?;
+        // `O_NONBLOCK` keeps the open of a FIFO from waiting for a writer; the
+        // kind check below refuses every special file, so no read can block.
+        let file = Self::open(
+            path.as_path(),
+            OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC,
+            0,
+            OP,
+        )?;
         let stat = stat_fd(file.as_fd(), OP, path.as_path())?;
-        if file_kind(u32::from(stat.st_mode)) == FileKind::Directory {
-            return Err(FsError::new(
+        match file_kind(u32::from(stat.st_mode)) {
+            FileKind::Directory => Err(FsError::new(
                 FsErrorKind::IsADirectory,
                 OP,
                 Some(path.as_path()),
-            ));
+            )),
+            FileKind::Special => Err(FsError::new(
+                FsErrorKind::Unsupported,
+                OP,
+                Some(path.as_path()),
+            )),
+            _ => Ok(Box::new(MacosReadHandle::new(file, path.clone()))),
         }
-        Ok(Box::new(MacosReadHandle::new(file, path.clone())))
     }
 
     /// Reports that streams are not supported on this platform.

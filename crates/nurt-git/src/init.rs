@@ -6,7 +6,7 @@
 // Responsibility:   The `git.init` command.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.init` command.
@@ -19,7 +19,7 @@
 //! init` would reinitialize it.
 //!
 //! The initial branch is the requested one, else `init.defaultBranch` of the
-//! system and global configuration, else `master`, as `git init` names it.
+//! system and global configuration, else `main`.
 
 mod stage;
 #[cfg(test)]
@@ -40,7 +40,7 @@ pub use stage::GitInitCommand;
 pub const COMMAND: &str = "git.init";
 
 /// Name of the initial branch when nothing else names it.
-pub const FALLBACK_BRANCH: &str = "master";
+pub const FALLBACK_BRANCH: &str = "main";
 
 /// Permission bits of a new directory, before the umask.
 const DIR_MODE: u32 = 0o777;

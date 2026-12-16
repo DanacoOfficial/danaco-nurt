@@ -6,7 +6,7 @@
 // Responsibility:   Entry manifest format.
 // Dependencies:     base64, nurt_contracts, nurt_fs, proptest, serde, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entry manifest format.
@@ -218,7 +218,7 @@ pub struct TargetRecord {
 }
 
 /// Role of a target record.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TargetRole {
     /// The record describes the whole target.

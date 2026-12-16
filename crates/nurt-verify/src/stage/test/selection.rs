@@ -6,7 +6,7 @@
 // Responsibility:   Choice of the packages whose tests a run executes, from the files changed in the repository.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Choice of the packages whose tests a run executes, from the files changed
@@ -142,10 +142,17 @@ pub(super) fn choose(ctx: &ExecCtx, prepared: &Prepared) -> Result<Option<Chosen
 /// fails or its output is not JSON.
 fn metadata(ctx: &ExecCtx, dir: &Path) -> Option<serde_json::Value> {
     let run = ToolRun {
-        command: ["cargo", "metadata", "--no-deps", "--format-version", "1", "--offline"]
-            .iter()
-            .map(|word| (*word).to_owned())
-            .collect(),
+        command: [
+            "cargo",
+            "metadata",
+            "--no-deps",
+            "--format-version",
+            "1",
+            "--offline",
+        ]
+        .iter()
+        .map(|word| (*word).to_owned())
+        .collect(),
         cwd: dir.to_path_buf(),
         env: vec![EnvVar {
             name: "NO_COLOR".to_owned(),

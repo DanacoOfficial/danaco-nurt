@@ -6,7 +6,7 @@
 // Responsibility:   Repair of corrupt entries.
 // Dependencies:     nurt_contracts, nurt_fs, proptest, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repair of corrupt entries.
@@ -44,7 +44,7 @@ use serde_json::Value;
 
 use crate::integrity::{self, ChainEntry, ManifestStatus, RecordedLink};
 pub use crate::integrity::{ChainFork, ChainReport, LinkStatus};
-use crate::layout::{self, EntryLayout, TrashLayout, StateLayout};
+use crate::layout::{self, EntryLayout, StateLayout, TrashLayout};
 use crate::manifest::{self, Manifest};
 
 /// Name of the description written into the extraction directory.

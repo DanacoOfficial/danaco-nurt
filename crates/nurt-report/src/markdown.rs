@@ -6,7 +6,7 @@
 // Responsibility:   Renderer of the Markdown format.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Renderer of the Markdown format.
@@ -187,7 +187,7 @@ fn changes_block(blocks: &mut Vec<String>, shaped: &Shaped, base: Option<&str>) 
         .map(|change| {
             let cells = change_cells(change);
             vec![
-                code(relative_to(change.path.as_str(), base)),
+                code(crate::facts::changed_path(change.path.as_str(), base)),
                 cells.detail,
                 cells.sizes,
                 cells.hashes,
@@ -415,19 +415,14 @@ fn records_block(blocks: &mut Vec<String>, report: &Report, options: &RenderOpti
         blocks.push(format!("{fence}diff\n{body}\n{fence}"));
         return;
     }
-    blocks.push(rows_table(page));
+    blocks.push(rows_table(report, page, options));
 }
 
-/// Renders the rows of the page as a table.
-fn rows_table(page: &RecordsPage) -> String {
-    let mut names: Vec<&str> = Vec::new();
-    for row in &page.rows {
-        for name in row.field_names() {
-            if !names.contains(&name) {
-                names.push(name);
-            }
-        }
-    }
+/// Renders the rows of the page as a table with the columns of the text
+/// form: the default columns of the record type unless the call names
+/// `fields` or the verbosity is `detailed`.
+fn rows_table(report: &Report, page: &RecordsPage, options: &RenderOptions) -> String {
+    let (names, _) = crate::text::shown_columns(report, page, options);
     let rows: Vec<Vec<String>> = page.rows.iter().map(|row| row_cells(row, &names)).collect();
     table(&names, &rows)
 }

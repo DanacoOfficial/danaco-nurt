@@ -6,7 +6,7 @@
 // Responsibility:   Thresholds of a large change and the sources of an approval.
 // Dependencies:     nurt_contracts, nurt_exec, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Thresholds of a large change and the sources of an approval.
@@ -174,19 +174,20 @@ fn the_refusal_gives_the_numbers_and_the_way_to_approve() {
     assert_eq!(error.details["approve"]["env"][APPROVAL_ENV], "1");
     assert_eq!(error.details["approve"]["option"]["approve"], true);
     assert_eq!(error.details["approve"]["flag"], "--approve");
-    assert!(error.message.contains("--approve"), "{}", error.message);
-    assert!(error.message.contains("call option approve: true"));
-    assert!(
-        error
-            .message
-            .contains("not a parameter written inside the program")
-    );
-    assert!(
-        error.message.contains("nothing was changed"),
-        "{}",
-        error.message
-    );
+    names_the_ways_to_approve(&error.message);
     untouched(&world, &files);
+}
+
+/// Checks that the message of a refusal names the ways to approve and says
+/// that nothing was changed.
+fn names_the_ways_to_approve(message: &str) {
+    assert!(message.contains("--approve"), "{message}");
+    assert!(message.contains("call option approve: true"), "{message}");
+    assert!(
+        message.contains("not a parameter written inside the program"),
+        "{message}"
+    );
+    assert!(message.contains("nothing was changed"), "{message}");
 }
 
 /// A change that reaches the threshold of bytes is applied and reported.

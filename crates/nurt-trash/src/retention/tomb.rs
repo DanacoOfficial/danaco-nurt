@@ -6,7 +6,7 @@
 // Responsibility:   Tombstones of expired entries.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tombstones of expired entries.
@@ -192,8 +192,7 @@ mod tests {
         assert_eq!(read(&store, &volume, OpId(7)).unwrap(), Some(tombstone));
         assert_eq!(read(&store, &volume, OpId(8)).unwrap(), None);
 
-        let text =
-            String::from_utf8(store.file(Area::Log(&volume), &file_name(OpId(7)))).unwrap();
+        let text = String::from_utf8(store.file(Area::Log(&volume), &file_name(OpId(7)))).unwrap();
         let fields: serde_json::Map<String, serde_json::Value> =
             serde_json::from_str(&text).unwrap();
         let mut names: Vec<&str> = fields.keys().map(String::as_str).collect();

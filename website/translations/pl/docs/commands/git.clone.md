@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.clone.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.clone
@@ -97,7 +97,7 @@ git.clone "https://example.com/org/app.git" "/home/user/app"
 ```
 
 ```text expected
-OK git.clone · main · irreversible: remote_ref_updated
+OK git.clone · main · irreversible: remote_refs_fetched
 ```
 
 Klonowanie tylko ostatniej rewizji gałęzi `release`.

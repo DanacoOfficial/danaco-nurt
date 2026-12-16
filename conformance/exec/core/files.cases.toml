@@ -547,6 +547,24 @@ fs_after = { entries = [] }
 expect = { report = { status = "ok", error = { code = "E_ASSERT", at = { stage = "5a" }, effect_applied = true } } }
 
 [[case]]
+id = "exec/core/assert/after-change-without-targets"
+kind = "exec"
+summary = "After a change that altered nothing, assert count compares the number of targets, here none."
+fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "a" }] }
+program = 'replace "zzz" "y" in: "a.txt" |> assert count: 1'
+fs_after = "unchanged"
+expect = { report = { status = "ok", error = { code = "E_ASSERT", at = { stage = "5a" }, expected = 1, actual = 0 } } }
+
+[[case]]
+id = "exec/core/assert/after-change-targets"
+kind = "exec"
+summary = "After a change, assert count compares the number of targets of the change."
+fs_before = { entries = [{ path = "a.txt", type = "file", content_utf8 = "a" }, { path = "b.txt", type = "file", content_utf8 = "a" }] }
+program = 'find "." glob: "*.txt" |> remove |> assert count: 2'
+fs_after = { entries = [] }
+expect = { report = { status = "ok" } }
+
+[[case]]
 id = "exec/core/assert/contains"
 kind = "exec"
 summary = "assert contains checks the text of the records."
@@ -864,6 +882,7 @@ expect = { report = { status = "ok", notable = [{ code = "mass_delete" }] } }
 
 [[case]]
 id = "exec/core/remove/job-irreversible"
+config = "../config/shells-allowed.toml"
 kind = "exec"
 summary = "Removing a finished job deletes its entry and output, which are internal state of the console, so the removal is not marked irreversible."
 requires = ["os:unix"]

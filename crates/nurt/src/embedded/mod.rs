@@ -6,7 +6,7 @@
 // Responsibility:   Engine of Danaco Nurt running inside the calling process.
 // Dependencies:     nurt_contracts, nurt_core, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Engine of Danaco Nurt running inside the calling process.
@@ -22,8 +22,8 @@ use std::time::Duration;
 use nurt_contracts::envelope as contract;
 use nurt_contracts::error::AbiStatus;
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::log::HistoryQuery;
 use nurt_contracts::kinds::SyntaxVariant;
+use nurt_contracts::log::HistoryQuery;
 use nurt_core::config::ConfigSources;
 use nurt_core::events::{DeliveredEvent, EventListener};
 use nurt_core::{Engine, EngineConfig, EngineError, ExecHandle};

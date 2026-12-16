@@ -6,7 +6,7 @@
 // Responsibility:   Execution of the control constructs: conditions, loops, `steps` and functions.
 // Dependencies:     nurt_contracts, nurt_plan, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of the control constructs: conditions, loops, `steps` and
@@ -31,11 +31,12 @@ use nurt_contracts::bound::{
     CALL_BY_NAME,
 };
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::log::{
-    BeginRequest, MutationTx, OpHandle, OpKind, RollbackReason, SessionId,
-};
 use nurt_contracts::kinds::{EffectKind, Reversibility};
-use nurt_contracts::report::{Irreversible, IrreversibleEntry, ReportPart, ReportStatus};
+use nurt_contracts::log::{BeginRequest, MutationTx, OpHandle, OpKind, RollbackReason, SessionId};
+use nurt_contracts::record::ChangeAction;
+use nurt_contracts::report::{
+    Irreversible, IrreversibleEntry, Notable, NotableEntry, ReportPart, ReportStatus,
+};
 use nurt_contracts::spec::ParamType;
 use nurt_contracts::stage::{CancelReason, ExecStep, StageInput};
 use nurt_contracts::value::{Fields, Record, RecordKind, Value};
@@ -151,14 +152,17 @@ fn record_failures(
     }
 }
 
-/// The report of the effect of an entry of a construct: one operation for all the changes of its parts.
+/// The report of the effect of an entry of a construct: one operation for all the changes of its parts. The changes get the kinds of their entries from the committed log entry, so that a directory is counted as a directory.
 fn bulk_effect(
     name: &str,
     applied: bool,
-    changes: Vec<crate::outcome::ChangeFacts>,
+    mut changes: Vec<crate::outcome::ChangeFacts>,
     irreversible: Vec<IrreversibleEntry>,
     handle: Option<OpHandle>,
 ) -> EffectReport {
+    if let Some(handle) = &handle {
+        crate::effect::fill_entry_kinds(&mut changes, handle);
+    }
     EffectReport {
         command: name.to_owned(),
         applied,
@@ -171,6 +175,37 @@ fn bulk_effect(
         handle,
         rollback: None,
     }
+}
+
+/// Whether a condition reads `exit_code`, the exit code of the last program
+/// run: by itself, or inside a comparison, a negation, a call or a list.
+fn reads_exit_code(condition: &BoundExpr) -> bool {
+    match condition {
+        BoundExpr::Ref(reference) => reference.name == EXIT_CODE,
+        BoundExpr::Un { x, .. } | BoundExpr::Spread { x, .. } => reads_exit_code(x),
+        BoundExpr::Bin { l, r, .. } => reads_exit_code(l) || reads_exit_code(r),
+        BoundExpr::Call { args, .. } => args.iter().any(reads_exit_code),
+        BoundExpr::List { items, .. } => items.iter().any(reads_exit_code),
+        _ => false,
+    }
+}
+
+/// The notes of an entry of a construct without the note `unchanged` of a path that a part of the entry changed: a loop that creates a file and then writes the same content again changed the file, as the list of changes says, so the note would contradict it.
+fn without_unchanged_of_changed(
+    notable: Vec<NotableEntry>,
+    changes: &[crate::outcome::ChangeFacts],
+) -> Vec<NotableEntry> {
+    notable
+        .into_iter()
+        .filter(|entry| {
+            entry.code != Notable::Unchanged
+                || !entry.path.as_deref().is_some_and(|path| {
+                    changes
+                        .iter()
+                        .any(|facts| facts.change.path.as_str() == path)
+                })
+        })
+        .collect()
 }
 
 /// The irreversible entries of an entry of a construct: the parts that the plan marks irreversible are listed whether or not they ran, and the entries that the parts reported are added.
@@ -371,6 +406,7 @@ impl<'e> Execution<'e> {
         let mut kept = outer;
         kept.last_value = finished.last_value.clone();
         kept.exit_code = finished.exit_code;
+        kept.exit_accepted = finished.exit_accepted;
         kept.completed = finished.completed.or(kept.completed);
         kept.handle = finished.handle.clone().or(kept.handle.take());
         self.restore_state(kept);
@@ -497,16 +533,16 @@ impl<'e> Execution<'e> {
             last,
             handle: kept_handle,
             completed,
+            exit_accepted,
             ..
         } = state;
         let handle = handle.or(kept_handle);
         let irreversible = listed_irreversible(announced, irreversible);
         let changed = !changes.is_empty() || !irreversible.is_empty() || handle.is_some();
         operation.result = last;
-        operation.notable = notable;
+        operation.notable = without_unchanged_of_changed(notable, &changes);
         if changed {
-            let applied =
-                opened && handle.is_some() && failures.rolled.is_none() && !self.preview;
+            let applied = opened && handle.is_some() && failures.rolled.is_none() && !self.preview;
             operation.effect = Some(bulk_effect(
                 name,
                 applied,
@@ -529,6 +565,7 @@ impl<'e> Execution<'e> {
             operation.construct = Some(ConstructOutcome {
                 name: name.to_owned(),
                 parts: std::mem::take(parts),
+                exit_accepted,
             });
         }
     }
@@ -640,7 +677,9 @@ impl<'e> Execution<'e> {
             ConstructShape::OnExit { .. } | ConstructShape::OnSignal { .. } => Err(internal(
                 "a cleanup is registered at the top of the program",
             )),
-            ConstructShape::Return { .. } | ConstructShape::Exit { .. } => self.run_jump(&plan.shape),
+            ConstructShape::Return { .. } | ConstructShape::Exit { .. } => {
+                self.run_jump(&plan.shape)
+            }
             _ => Err(internal("the plan holds a construct of an unknown kind")),
         }
     }
@@ -792,7 +831,7 @@ impl<'e> Execution<'e> {
             } => self.range_items(*first, *last, step)?,
             _ => self.evaluate_sequence(source)?,
         };
-        let (ran, note) = self.each_parallel(name, &items, (parallel, atomic), body)?;
+        let (ran, note) = self.each_parallel(name, &items, (parallel, atomic), body, gather)?;
         if ran {
             return Ok(Control::Next);
         }
@@ -810,7 +849,7 @@ impl<'e> Execution<'e> {
             self.leave_path();
             self.binding.restore_scope(outer, Some(name));
             let control = control?;
-            if gather {
+            if gather || self.last_is_exec() {
                 self.gather_results(&mut gathered, &mut values);
             }
             match control {
@@ -841,10 +880,11 @@ impl<'e> Execution<'e> {
         items: &[Value],
         (parallel, atomic): (Option<u32>, bool),
         body: &'e [PlanStatement],
+        gather: bool,
     ) -> Result<(bool, Option<String>)> {
         let mut note = None;
         if let Some(workers) = parallel.filter(|workers| *workers > 1 && atomic) {
-            match self.try_parallel(name, items, workers, body)? {
+            match self.try_parallel(name, items, workers, body, gather)? {
                 Some(count) => {
                     let mut part = ReportPart::done(self.at("each"), "loop");
                     part.iterations = Some(count);
@@ -854,7 +894,7 @@ impl<'e> Execution<'e> {
                 }
                 None => {
                     note = Some(
-                        "parallel: the targets of the iterations overlap or are unknown, ran in order"
+                        "parallel: ran in order, because an iteration runs a program or changes something irreversible, or the targets of the iterations overlap"
                             .to_owned(),
                     );
                 }
@@ -865,7 +905,20 @@ impl<'e> Execution<'e> {
         Ok((false, note))
     }
 
-    /// Keeps the results of the iterations of an `each`: a loop that only reads returns the results of all its iterations, a loop that changes returns the result of the last one.
+    /// Whether the last pipeline of an iteration ended in the records of
+    /// programs that ran (`run`): a loop keeps the record of every iteration
+    /// then, so the result shows every program and not only the last one.
+    fn last_is_exec(&self) -> bool {
+        self.with_state(|state| {
+            state
+                .last
+                .records
+                .iter()
+                .any(|record| record.kind == RecordKind::Exec)
+        })
+    }
+
+    /// Keeps the results of the iterations of an `each`: a loop that only reads returns the results of all its iterations, a loop whose iterations run programs returns the record of every program, and another loop that changes returns the result of the last one.
     fn keep_gathered(&self, gathered: Vec<Record>, values: Vec<Value>) {
         if !gathered.is_empty() {
             self.with_state(|state| state.last.records = gathered);
@@ -935,6 +988,7 @@ impl<'e> Execution<'e> {
         items: &[Value],
         workers: u32,
         body: &'e [PlanStatement],
+        gather: bool,
     ) -> Result<Option<u64>> {
         if self.preview || items.len() < 2 || contains_jump(body) {
             return Ok(None);
@@ -943,7 +997,7 @@ impl<'e> Execution<'e> {
             return Ok(None);
         }
         let (started, results) = self.run_workers(name, items, workers, body);
-        self.merge_iterations(started, results)
+        self.merge_iterations(started, results, gather)
     }
 
     /// Plans every iteration without applying it and tells whether their targets are disjoint and known: false when an iteration fails to plan, changes something irreversible, sets an exit code or claims a target that another one claims.
@@ -951,7 +1005,12 @@ impl<'e> Execution<'e> {
     /// # Errors
     ///
     /// Returns an error when the plan of an iteration cannot be started.
-    fn disjoint_claims(&self, name: &str, items: &[Value], body: &'e [PlanStatement]) -> Result<bool> {
+    fn disjoint_claims(
+        &self,
+        name: &str,
+        items: &[Value],
+        body: &'e [PlanStatement],
+    ) -> Result<bool> {
         let mut claimed: Vec<(String, usize)> = Vec::new();
         for (index, item) in items.iter().enumerate() {
             let probe = self.fork(true)?;
@@ -1030,14 +1089,21 @@ impl<'e> Execution<'e> {
         (started, results)
     }
 
-    /// Merges the states of the iterations that ran in parallel into the state of the loop, in the order of the items, and returns their number; the first failure, with its iteration, ends the merge in an error.
+    /// Merges the states of the iterations that ran in parallel into the state of the loop, in the order of the items, and returns their number; the first failure, with its iteration, ends the merge in an error. A loop that only reads (`gather`) keeps the results of all its iterations in the order of the items, as a loop that runs in order does.
     ///
     /// # Errors
     ///
     /// Returns the failure of a worker or of an iteration.
-    fn merge_iterations(&self, started: Result<()>, results: Vec<Option<Finished>>) -> Result<Option<u64>> {
+    fn merge_iterations(
+        &self,
+        started: Result<()>,
+        results: Vec<Option<Finished>>,
+        gather: bool,
+    ) -> Result<Option<u64>> {
         let mut count = 0;
         let mut failure = started.err();
+        let mut gathered: Vec<Record> = Vec::new();
+        let mut values: Vec<Value> = Vec::new();
         for (index, slot) in results.into_iter().enumerate() {
             let Some((state, outcome)) = slot else {
                 continue;
@@ -1050,11 +1116,17 @@ impl<'e> Execution<'e> {
                 mine.irreversible.extend(state.irreversible);
                 mine.last = state.last;
             });
+            if gather || self.last_is_exec() {
+                self.gather_results(&mut gathered, &mut values);
+            }
             if let Err(error) = outcome
                 && failure.is_none()
             {
                 failure = Some(error.with_detail("iteration", json!(index + 1)));
             }
+        }
+        if gather || !gathered.is_empty() {
+            self.keep_gathered(gathered, values);
         }
         match failure {
             Some(error) => Err(error),
@@ -1170,7 +1242,11 @@ impl<'e> Execution<'e> {
                 }
                 Control::Next | Control::Continue => {}
             }
-            if self.preview || self.evaluate_condition(until)? {
+            if self.preview {
+                break;
+            }
+            if self.evaluate_condition(until)? {
+                self.accept_exit_code(until);
                 break;
             }
             if let Some(interval) = every_ms {
@@ -1210,6 +1286,9 @@ impl<'e> Execution<'e> {
                 break;
             }
             if !self.evaluate_condition(cond)? {
+                if count > 0 && !self.preview {
+                    self.accept_exit_code(cond);
+                }
                 break;
             }
             count += 1;
@@ -1235,6 +1314,19 @@ impl<'e> Execution<'e> {
         part.note = note;
         self.push_part(part);
         Ok(ended)
+    }
+
+    /// Notes that the condition of a loop ended the loop and that it reads
+    /// `exit_code`: the program stated which exit code it waits for, so the
+    /// last program run did not fail the construct. Only an exit code other
+    /// than 0 is noted: a run that ended with 0 fails nothing, and its report
+    /// keeps the usual shape (`repeat until: exit_code == 0`).
+    fn accept_exit_code(&self, condition: &BoundExpr) {
+        if reads_exit_code(condition) {
+            self.with_state(|state| {
+                state.exit_accepted = state.exit_code.is_some_and(|code| code != 0);
+            });
+        }
     }
 
     /// Returns the time that has passed since the moment.
@@ -1782,13 +1874,28 @@ impl<'e> Execution<'e> {
         let failure = outcome.error.clone();
         self.with_state(|state| {
             if let Some(effect) = outcome.effect.as_ref().filter(|_| !planned) {
-                state.changes.extend(effect.changes.clone());
+                // A preview applies nothing, so every iteration plans again
+                // the directory that the first one would create: it is
+                // listed once.
+                let preview = self.preview;
+                for change in &effect.changes {
+                    let repeated = preview
+                        && change.change.action == ChangeAction::Create
+                        && state.changes.iter().any(|known| {
+                            known.change.action == ChangeAction::Create
+                                && known.change.path == change.change.path
+                        });
+                    if !repeated {
+                        state.changes.push(change.clone());
+                    }
+                }
                 state.irreversible.extend(effect.irreversible.clone());
                 state.notable.extend(effect.notable.clone());
             }
             state.notable.extend(outcome.notable.clone());
             if let Some(code) = exit {
                 state.exit_code = Some(code);
+                state.exit_accepted = false;
             }
             state.last_value = Some(outcome.result.to_value());
             state.last = outcome.result.clone();

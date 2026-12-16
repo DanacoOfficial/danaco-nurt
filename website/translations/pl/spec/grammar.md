@@ -6,7 +6,7 @@
 <!-- Responsibility:   Grammar of program text in EBNF; the parser of the crate `nurt-syntax` is the reference. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Gramatyka {#grammar}
@@ -164,10 +164,13 @@ ostatniego uruchomienia funkcji otaczającej.
 ## 6. Parametry skryptu {#6-script-parameters}
 
 ```ebnf
-params      = "params" , "{" , { NL } , param , { NL , { NL } , param } , { NL } , "}" ;
+params      = "params" , "{" , { NL } , param , { param_sep , param } , { NL } , "}" ;
+param_sep   = { NL } | "," , { NL } ;
 ```
 
-`params` jest pierwszą instrukcją pliku.
+`params` jest pierwszą instrukcją pliku. Parametry stoją po jednym w wierszu
+albo w jednym wierszu, rozdzielone spacjami lub przecinkami:
+`params { dir: path  days: int = 30 }`.
 
 ## 6a. Fakty sesji {#6a-facts-of-the-session}
 
@@ -215,7 +218,11 @@ operand     = literal | ref | IDENT | call | "(" , ( expression | pipeline ) , "
 
 Pole, którego nazwa nie jest `IDENT` (zawiera myślnik albo wielką literę), zapisuje
 się jako tekst po kropce: `headers."content-type"`. Przed tekstem nie ma spacji,
-a tekst jest nazwą pola. `a-b` pozostaje odejmowaniem pól `a` i `b`.
+a tekst jest nazwą pola. W wyrażeniu `a-b` pozostaje odejmowaniem pól `a` i `b`.
+W miejscu typu `field` (pola `select` i `sort`, `by` w `group`) wyrazy połączone
+myślnikami bez spacji wokół nich są nazwą jednego pola: `select headers.content-type`
+odczytuje pole `content-type` z `headers`, a wydrukowany program zachowuje nazwę
+w zapisanej postaci. `a - b` ze spacjami także tam pozostaje odejmowaniem.
 
 Potok w nawiasach jest wartością: w warunku lub źródle jest wykonywany i daje
 jedyne pole jedynego rekordu, jedyny rekord albo listę rekordów. Potok postaci

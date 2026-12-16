@@ -2801,7 +2801,7 @@
       "kind": "log",
       "config": "../exec/config/volume-max-size.toml",
       "class": "optional:log",
-      "summary": "An operation larger than the size budget of the volume holding the work directory is made without a copy.",
+      "summary": "An operation larger than the size budget of the volume holding the work directory waits for an approval, and with it is made without a copy.",
       "fs_before": {
         "entries": [
           {
@@ -2814,6 +2814,21 @@
       "step": [
         {
           "program": "remove \"big.txt\"",
+          "expect": {
+            "report": {
+              "status": "planned",
+              "error": {
+                "code": "E_APPROVAL_REQUIRED"
+              }
+            }
+          },
+          "fs_after": "unchanged"
+        },
+        {
+          "program": "remove \"big.txt\"",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",
@@ -2912,7 +2927,7 @@
       "kind": "log",
       "config": "../exec/config/op-size-limit.toml",
       "class": "optional:log",
-      "summary": "An operation larger than the limit of one entry is made without a copy and reported as too_large_for_trash.",
+      "summary": "An operation larger than the limit of one entry waits for an approval, and with it is made without a copy and reported as too_large_for_trash.",
       "fs_before": {
         "entries": [
           {
@@ -2925,6 +2940,21 @@
       "step": [
         {
           "program": "remove \"big.txt\"",
+          "expect": {
+            "report": {
+              "status": "planned",
+              "error": {
+                "code": "E_APPROVAL_REQUIRED"
+              }
+            }
+          },
+          "fs_after": "unchanged"
+        },
+        {
+          "program": "remove \"big.txt\"",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",
@@ -2947,7 +2977,7 @@
       "kind": "log",
       "config": "../exec/config/size-budget.toml",
       "class": "optional:log",
-      "summary": "An operation larger than the size budget is made without a copy by default.",
+      "summary": "An operation larger than the size budget waits for an approval by default, and with it is made without a copy.",
       "fs_before": {
         "entries": [
           {
@@ -2960,6 +2990,21 @@
       "step": [
         {
           "program": "remove \"big.txt\"",
+          "expect": {
+            "report": {
+              "status": "planned",
+              "error": {
+                "code": "E_APPROVAL_REQUIRED"
+              }
+            }
+          },
+          "fs_after": "unchanged"
+        },
+        {
+          "program": "remove \"big.txt\"",
+          "options": {
+            "approve": true
+          },
           "expect": {
             "report": {
               "status": "ok",

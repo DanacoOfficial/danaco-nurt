@@ -6,7 +6,7 @@
 // Responsibility:   Runner of pipeline arguments (`verify check:`, `write from:`).
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runner of pipeline arguments (`verify check:`, `write from:`).
@@ -205,8 +205,7 @@ impl SubpipelineRunner {
             step: ExecStep::Apply,
             ..frame
         });
-        apply_effect(&effect, &args, plan, log, request, &apply_ctx)
-            .map(|applied| applied.records)
+        apply_effect(&effect, &args, plan, log, request, &apply_ctx).map(|applied| applied.records)
     }
 
     /// A head stage starts the pipeline without input when it is a source,

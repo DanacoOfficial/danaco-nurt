@@ -6,7 +6,7 @@
 // Responsibility:   Methods of the session that translate PowerShell statements: corrections, variables, environment, pipelines, redirections and commands.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -695,7 +695,10 @@ impl<'a> Session<'a> {
     }
 
     /// Translates a pipeline; returns it with the record kind of its output.
-    pub(super) fn pipeline(&mut self, pipeline: &Pipeline) -> Result<(NurtPipeline, Option<String>), Error> {
+    pub(super) fn pipeline(
+        &mut self,
+        pipeline: &Pipeline,
+    ) -> Result<(NurtPipeline, Option<String>), Error> {
         let mut chain = Chain::default();
         let count = pipeline.elements.len();
         for (index, element) in pipeline.elements.iter().enumerate() {
@@ -1036,7 +1039,11 @@ impl<'a> Session<'a> {
     }
 
     /// Translates a redirection.
-    pub(super) fn redirection(&mut self, redirection: &Redirection, chain: &mut Chain) -> Result<(), Error> {
+    pub(super) fn redirection(
+        &mut self,
+        redirection: &Redirection,
+        chain: &mut Chain,
+    ) -> Result<(), Error> {
         if self.program_redirection(redirection, chain)? {
             return Ok(());
         }
@@ -1518,7 +1525,11 @@ impl<'a> Session<'a> {
 
     /// Whether the path argument is the pipeline input: `$_` or a name bound
     /// with let. A let name becomes the head of the pipeline.
-    pub(super) fn path_input(&mut self, bound: &Bound<'_>, chain: &mut Chain) -> Result<bool, Error> {
+    pub(super) fn path_input(
+        &mut self,
+        bound: &Bound<'_>,
+        chain: &mut Chain,
+    ) -> Result<bool, Error> {
         let Some(item) = bound.with_role(Role::Path) else {
             return Ok(false);
         };
@@ -1536,6 +1547,18 @@ impl<'a> Session<'a> {
         let name = self
             .known_let(&var.name)
             .ok_or_else(|| self.unknown_variable(&var.name, *start, *end))?;
+        if self.let_record(&name) == Some(None) {
+            // The name holds a value, such as the text of a path, and not
+            // records: it is an argument of the command and not its input.
+            let rule = self.table.syntax.assignment;
+            self.record_correction(
+                rule,
+                (*start, *end),
+                format!("@{name}.value"),
+                CorrectionKind::Ref,
+            );
+            return Ok(false);
+        }
         if !chain.is_empty() {
             return Err(self.uncorrectable(
                 "two_inputs",
@@ -1574,7 +1597,12 @@ impl<'a> Session<'a> {
     }
 
     /// Builds the error of a variant of the parameter.
-    pub(super) fn variant_error(&self, variant: &Variant, bound: &Bound<'_>, range: (usize, usize)) -> Error {
+    pub(super) fn variant_error(
+        &self,
+        variant: &Variant,
+        bound: &Bound<'_>,
+        range: (usize, usize),
+    ) -> Error {
         let code = match variant.error.as_deref() {
             Some("E_ONE_EFFECT") => ErrorCode::OneEffect,
             Some("E_AMBIGUOUS") => ErrorCode::Ambiguous,
@@ -1759,7 +1787,6 @@ impl<'a> Session<'a> {
         }
         Ok(built.class)
     }
-
 }
 mod parameters;
 

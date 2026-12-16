@@ -6,7 +6,7 @@
 // Responsibility:   Lexer for programs in variant A of the language.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lexer for programs in variant A of the language.
@@ -22,6 +22,8 @@ pub enum Kind {
     Word(String),
     /// Text literal, with the unescaped content as written between the quotes.
     Text(String),
+    /// Bytes literal `b"…"`, with the content as written between the quotes.
+    Bytes(String),
     /// Regular expression literal; the flags are not kept.
     Regex(String),
     /// Integer literal.
@@ -375,7 +377,26 @@ impl Lexer {
         if self.peek(0) == Some('r') && matches!(self.peek(1), Some('"' | '#')) {
             return self.raw_text(space);
         }
+        if self.peek(0) == Some('b') && self.peek(1) == Some('"') {
+            return self.bytes(space);
+        }
         self.word_body(space)
+    }
+
+    /// Scans a bytes literal `b"…"`; its content follows the rules of a text.
+    fn bytes(&mut self, space: bool) -> bool {
+        self.pos += 1;
+        if !self.text(space) {
+            return false;
+        }
+        if let Some(Token {
+            kind: Kind::Text(content),
+            space_before,
+        }) = self.tokens.pop()
+        {
+            self.push(Kind::Bytes(content), space_before);
+        }
+        true
     }
 
     /// Scans the body of a word.
@@ -469,6 +490,26 @@ mod tests {
                 Kind::Text("*.go".into()),
             ]
         );
+    }
+
+    /// Covers the case: lexes a bytes literal apart from a word that starts with b.
+    #[test]
+    fn lexes_a_bytes_literal_apart_from_a_word_that_starts_with_b() {
+        assert_eq!(
+            kinds("write \"/a\" data: b\"MZ\\x90\" mode: bin"),
+            vec![
+                Kind::Word("write".into()),
+                Kind::Text("/a".into()),
+                Kind::Word("data".into()),
+                Kind::Punct(':'),
+                Kind::Bytes("MZ\\x90".into()),
+                Kind::Word("mode".into()),
+                Kind::Punct(':'),
+                Kind::Word("bin".into()),
+            ]
+        );
+        let (_, problems) = tokenize("b\"open");
+        assert_eq!(problems, ["unterminated text"]);
     }
 
     /// Covers the case: lexes regex after space and division between spaces.

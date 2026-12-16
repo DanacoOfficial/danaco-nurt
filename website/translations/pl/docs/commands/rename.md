@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents rename.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # rename
@@ -34,7 +34,9 @@ Nowa nazwa jest pojedynczą nazwą: nazwa zawierająca `/`, `\`, nazwa pusta, `.
 
 Na woluminie, który nie rozróżnia wielkości liter, zmiana nazwy zmieniająca tylko wielkość liter zmienia nazwę samego wpisu, a nowa nazwa różniąca się od innej istniejącej nazwy tylko wielkością liter jest konfliktem zgłaszanym jako `case_collision`.
 
-`check_references: true` zgłasza wystąpienia całych słów starych nazw w innych plikach jako `references_left`, według tych samych reguł co `remove`.
+`check_references: true` zgłasza wystąpienia całych słów starych nazw w innych plikach jako `references_left`, według tych samych reguł co `remove`; odczytywane są także pliki, którym zmieniono nazwę, pod kątem starych nazw pozostałych takich plików.
+
+Wzorzec tekstowy, który jest całą nazwą jednego z wpisów, zmienia tylko wpisy o tej nazwie: `rename "calc.py" "kalk.py"` na katalogu zmienia nazwę `calc.py` i zostawia `test_calc.py`, które wymienia uwaga `unchanged`. Każdy inny wzorzec tekstowy zastępuje każde wystąpienie w każdej nazwie: `rename "calc" "kalk"` zmienia nazwy obu plików.
 
 Rekord wpisu z `etag` musi nadal mieć ten znacznik jednostki; zmieniony wpis kończy się błędem `E_STALE` przed jakąkolwiek zmianą.
 

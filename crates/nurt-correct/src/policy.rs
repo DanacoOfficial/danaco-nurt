@@ -6,7 +6,7 @@
 // Responsibility:   Policy that decides whether a correction is applied.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Policy that decides whether a correction is applied.
@@ -434,8 +434,9 @@ pub enum PathCheck {
 ///
 /// The allowed rewrites are `\` to `/`, repeated `/` to one (except the `//`
 /// of a UNC path), removal of a trailing `/` (except of a root), an
-/// upper-case drive letter, resolution of a relative path against an
-/// explicit `base`, and resolution of `~` to a home directory. The case of
+/// upper-case drive letter, removal of a `..` segment together with the
+/// segment it leaves (as binding does), resolution of a relative path against
+/// an explicit `base`, and resolution of `~` to a home directory. The case of
 /// path segments is never changed.
 ///
 /// # Examples
@@ -446,6 +447,9 @@ pub enum PathCheck {
 /// assert_eq!(path_check("c:\\proj\\src\\", "C:/proj/src", None), PathCheck::Preserved);
 /// assert_eq!(path_check("./src", "/srv/app/src", Some("/srv/app")), PathCheck::Preserved);
 /// assert_eq!(path_check("src", "/srv/app/src", None), PathCheck::BaseChosen);
+/// assert_eq!(path_check("./f.txt", "f.txt", Some("/srv/app")), PathCheck::Preserved);
+/// assert_eq!(path_check("f.txt", "g.txt", None), PathCheck::Changed);
+/// assert_eq!(path_check("/srv/app/../app/src", "/srv/app/src", None), PathCheck::Preserved);
 /// assert_eq!(path_check("/Srv/App", "/srv/app", None), PathCheck::Changed);
 /// ```
 /// The example shows the use of `path_check`.
@@ -453,7 +457,7 @@ pub enum PathCheck {
 pub fn path_check(written: &str, bound: &str, base: Option<&str>) -> PathCheck {
     let normalized = normalize_path(written);
     if is_absolute(&normalized) {
-        return if normalized == bound {
+        return if same_path(&normalized, bound) {
             PathCheck::Preserved
         } else {
             PathCheck::Changed
@@ -470,9 +474,19 @@ pub fn path_check(written: &str, bound: &str, base: Option<&str>) -> PathCheck {
         };
     }
     let relative = strip_current(&normalized);
+    // A path that binding keeps relative, such as a path inside the
+    // repository of a `git.*` command, is preserved when it names the same
+    // relative path; the base does not apply to it.
+    if !is_absolute(bound) {
+        return if strip_current(&normalize_path(bound)) == relative {
+            PathCheck::Preserved
+        } else {
+            PathCheck::Changed
+        };
+    }
     match base {
         Some(base) => {
-            if collapse_parent_segments(&normalize_path(&format!("{base}/{relative}"))) == bound {
+            if same_path(&normalize_path(&format!("{base}/{relative}")), bound) {
                 PathCheck::Preserved
             } else {
                 PathCheck::Changed
@@ -481,6 +495,12 @@ pub fn path_check(written: &str, bound: &str, base: Option<&str>) -> PathCheck {
         None if bound.ends_with(&format!("/{relative}")) => PathCheck::BaseChosen,
         None => PathCheck::Changed,
     }
+}
+
+/// Whether the written path names the bound path, as written or with its
+/// `..` segments removed.
+fn same_path(written: &str, bound: &str) -> bool {
+    written == bound || collapse_parent_segments(written) == bound
 }
 
 /// Removes the `..` segments of a path together with the segment each one

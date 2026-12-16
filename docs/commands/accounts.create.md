@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Documents accounts.create. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-11-27 -->
+<!-- Version:          0.1.11, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # accounts.create
@@ -25,11 +25,11 @@ accounts.create <name> [name: value]...
 
 ## Description
 
-`accounts.create` creates a user account with `useradd` on Linux, `sysadminctl` on macOS and `net user` on Windows. The account is read first: an existing name is `E_EXISTS`. `groups` lists the groups other than the primary one, `create_home: false` or `system: true` leaves the home directory out. The report records the state after the change (`uid`, `shell`, `home`, `groups`, `comment`, `locked`) as the `after` of the target `account:<name>`.
+`accounts.create` creates a user account with `useradd` on Linux, `sysadminctl` on macOS and `net user` on Windows. The account is read first: an existing name is `E_EXISTS`. `groups` lists the groups other than the primary one, `create_home: false` or `system: true` leaves the home directory out. The report records the state after the change (`uid`, `shell`, `home`, `groups`, `comment`, `locked`) as the `after` of the target `account:<name>`. The state is read from the system after the programs ran, so it holds the values that the system chose: the identifier, the default shell, the home directory and the lock (on Linux an account without a password is locked). A preview shows the requested values only. `home_made: true` is recorded when the creation made the home directory: no entry stood at its path before and the home directory of the account is a directory there afterwards.
 
 Rights: the command accepts `privilege`; write `privilege: elevated` when the account that runs Nurt is not the administrator. A program that fails for lack of rights ends the command with `E_PERMISSION`, and `privilege: auto` repeats it once elevated. An elevated entry is undone by the same elevated process.
 
-`undo` runs `accounts.remove name: "<name>" keep_home: true`; the home directory is kept.
+`undo` runs `accounts.remove name: "<name>"` with `keep_home: false` when the creation made the home directory (`home_made`): the directory is removed through the trash with the account, so no directory of an identifier without an account stays, and `redo` brings it back. Otherwise `undo` runs the removal with `keep_home: true`: a home directory that stood before the account, and one whose path Nurt could not name before the creation (without `home`, on Linux when `useradd -D` gives no directory of home directories `HOME=`), is kept. The default home directory is the directory named after the account in `HOME=` of `useradd -D` on Linux and in `/Users` on macOS.
 
 ## Parameters
 
@@ -58,7 +58,7 @@ Rights: the command accepts `privilege`; write `privilege: elevated` when the ac
 | Effect | `external` |
 | Reversibility | `reversible_if_preserved` |
 | Implementation | `system_program` |
-| Reversibility conditions | Undo removes the account and keeps its home directory. |
+| Reversibility conditions | Undo removes the account, and its home directory when the creation made it; a home directory that stood before the account is kept. |
 | External use | `system_program`: `useradd`, `sysadminctl`, `net`; Accounts are created with useradd on Linux, sysadminctl on macOS and net user on Windows. |
 
 ## Examples

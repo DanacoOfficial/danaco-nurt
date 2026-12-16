@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `log.status` command: one `log_state` record per log volume with the effective limits and their sources.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `log.status` command: one `log_state` record per
@@ -76,10 +76,7 @@ fn request(parsed: &StatusArgs, ctx: &ExecCtx) -> Result<StatusRequest> {
 
 /// `log_state` records of the log volumes, or of the volume that
 /// contains `volume`, over the entries of the account of the call.
-pub(super) fn state_records(
-    store: &dyn LogStore,
-    volume: Option<&AbsPath>,
-) -> Result<Vec<Record>> {
+pub(super) fn state_records(store: &dyn LogStore, volume: Option<&AbsPath>) -> Result<Vec<Record>> {
     state_records_for(store, &StatusRequest::account(volume.cloned()))
 }
 
@@ -125,10 +122,7 @@ fn state_record(state: &LogState) -> StateRecord {
 }
 
 /// The step, age and size limits with the level that set each of them.
-pub(super) fn log_limits(
-    limits: &EffectiveRetention,
-    floor: Option<&LogFloor>,
-) -> Vec<LogLimit> {
+pub(super) fn log_limits(limits: &EffectiveRetention, floor: Option<&LogFloor>) -> Vec<LogLimit> {
     vec![
         log_limit(
             "steps",
@@ -152,12 +146,7 @@ pub(super) fn log_limits(
 }
 
 /// Builds one limit record of `name` with its value, the level that set it and, when given, its floor.
-fn log_limit<T>(
-    name: &str,
-    value: Value,
-    sourced: &Sourced<T>,
-    floor: Option<Value>,
-) -> LogLimit {
+fn log_limit<T>(name: &str, value: Value, sourced: &Sourced<T>, floor: Option<Value>) -> LogLimit {
     let source = if sourced.raised_to_floor {
         "floor"
     } else {

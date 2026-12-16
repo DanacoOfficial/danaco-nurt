@@ -6,7 +6,7 @@
 // Responsibility:   The run of a script on a remote computer through the PowerShell remoting protocol over WS-Management.
 // Dependencies:     nurt_remote, nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The run of a script on a remote computer through WS-Management.
@@ -23,8 +23,8 @@ use std::hash::{BuildHasher, Hasher, RandomState};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nurt_ps_runtime::{CmdletContext, RuntimeError, Value};
-use nurt_remote::psrp_run::ScriptOutcome;
 use nurt_remote::curl::CurlHttp;
+use nurt_remote::psrp_run::ScriptOutcome;
 use nurt_remote::tls::{TlsHttp, client_config};
 use nurt_remote::winrm::{Auth, Environment, Http, Winrm};
 

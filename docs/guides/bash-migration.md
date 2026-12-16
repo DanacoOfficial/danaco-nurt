@@ -11,7 +11,7 @@ commands: [remove, move, copy, create, read, find, search, replace, write, run, 
 <!-- Responsibility:   Guide: habits from bash and how Nurt corrects or translates them, including conditions, loops, functions, script parameters and administration commands. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # bash-migration
@@ -34,7 +34,7 @@ find "/srv/app" glob: "**/*.tmp" |> remove
 
 ## Commands and flags
 
-`mv A B` becomes `move "A" to: "B"`, `cp -r A B` becomes `copy "A" to: "B"`, `mkdir -p D` becomes `create "D" type: directory`, `touch F` becomes `create "F" type: file on_exists: touch`, `cat F` becomes `read "F"`, and `ls D` becomes `list "D"`. Recursion and the creation of missing parents are the default, so `-r` and `-p` need no counterpart.
+`mv A B` becomes `move "A" to: "B"`, `cp -r A B` becomes `copy "A" to: "B"`, `mkdir -p D` becomes `create "D" type: directory`, `touch F` becomes `create "F" type: file on_exists: touch`, `cat F` becomes `read "F"`, and `ls D` becomes `list "D" hidden: false` (`ls` hides the names that start with a dot). Recursion and the creation of missing parents are the default, so `-r` and `-p` need no counterpart.
 
 A long flag or a short flag becomes the named parameter of the command with the same meaning: `grep -i` becomes `case_sensitive: false`, `grep -v` becomes `invert: true`, `grep -l` becomes `output: files`. A flag without a counterpart does not end the call when the system has the program: the program runs as written, without a shell, as `run ["grep", "--null-data", "a", "/srv/app/a.txt"]`, and the report names the correction `B61` and the assumption `fallback: run: external program, not translated`. The same holds for a form with a missing or an extra operand (`du -h`, `date +%F`) and for a `find` predicate without a counterpart (`find . -type f -perm 600`). The call is an error that lists the parameters of the command only when the program is not in `PATH`, when the command is a stage after `|` (the program cannot take the records of the previous stage), or when a word is an unquoted pattern.
 
@@ -426,13 +426,13 @@ run ["make"] cwd: "/srv/app" || exit 2
 
 ## What is rejected
 
-A subshell `( … )` is a `steps { … }` block (a single command stays as it is). `read -p "Q: " v` is `let v = ask "Q: "`, and `$v` becomes `@v.value`. `eval "text"` with a text written out in the script is the translation of that text; `eval "$cmd"` has no translation, because the program that is built at run time is the `eval` command of the language. Only forms that depend on the shell itself have no translation: `read -s`, `read -t`, `read` of several names, an `eval` of a text built at run time and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A script that needs one of them runs unchanged with `run ["bash", "script.sh"] cwd: "/srv/app"`. A form without a translation is named with its place in the script and its problem; write it in Nurt (`each`, `while`, `repeat`, `when`, `steps`) or send its commands as separate programs. The error never proposes a shell.
+A subshell `( … )` is a `steps { … }` block (a single command stays as it is). `read -p "Q: " v` is `let v = ask "Q: "`, and `$v` becomes `@v.value`. `eval "text"` with a text written out in the script is the translation of that text; `eval "$cmd"` has no translation, because the program that is built at run time is the `eval` command of the language. Only forms that depend on the shell itself have no translation: `read -s`, `read -t`, `read` of several names, an `eval` of a text built at run time and here-documents other than `cat > file`. `cd D && CMD` is translated only for an absolute path in the same line, as the `cwd` of `run` or as paths resolved against `D`; other uses of `cd` are rejected with a note on the call parameter `base`. A script that needs one of them runs unchanged as an executable file with a `#!` line, `run ["/srv/app/script.sh"] cwd: "/srv/app"`; `run ["bash", "script.sh"]` is refused with `E_SHELL_DENIED` while `run.denied_shells` names `bash` (the default). A form without a translation is named with its place in the script and its problem; write it in Nurt (`each`, `while`, `repeat`, `when`, `steps`) or send its commands as separate programs. The error never proposes a shell.
 
 ## Scripts
 
 The command `nurt migrate` translates a script to a Nurt program with conditions, loops, functions and `params`, and reports what it could not translate. The header of the program file and the report (`untranslated`, for example `lines 7, 12`) name the place of every statement without a translation; each of them is kept as a comment with its error code, its problem and its fix. A function defined in the script is a `define`, and the later calls of it are calls.
 
-The parameter `shell` of `run` and the calls `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Command", …]` and `run ["cmd", "/C", …]` remain only as a mode of compatibility; no translation, error or report proposes them.
+The parameter `shell` of `run` and the calls `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Command", …]` and `run ["cmd", "/C", …]` remain only as a mode of compatibility; no translation, error or report proposes them, and the shells of `run.denied_shells` (by default `bash`, `sh`, `dash` and `ash`) are refused with `E_SHELL_DENIED`.
 
 ## Configuring the shell
 

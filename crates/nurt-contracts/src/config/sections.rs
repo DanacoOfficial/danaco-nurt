@@ -6,7 +6,7 @@
 // Responsibility:   The configuration `nurt-config/1` and its sections, one structure per table of the TOML file.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -189,7 +189,7 @@ pub struct ScopeConfig {
     /// Key `scope.zones`: the rule of the zones of risk. With `true` a
     /// program needs an approval, whatever its size, when it runs a critical
     /// command (`git.push` with force or delete, `disks.format`,
-    /// `disks.partition`, `directory.remove`, `power.shutdown`) or runs with
+    /// `disks.partition`, `directory.remove`, `power.shutdown`, `erase`) or runs with
     /// elevated rights; `false` turns the approval off. Not a key of a
     /// project file. Default `true`.
     pub zones: bool,
@@ -220,7 +220,7 @@ pub struct NurtTrashConfig {
     pub enabled: bool,
     /// Key `nurt-trash.max_age`, variable `NURT_TRASH_MAX_AGE`: how long the
     /// trash keeps previous content (`10s..365d` or `unlimited`). Default
-    /// `30m`.
+    /// `24h`.
     pub max_age: AgeLimit,
     /// Key `nurt-trash.max_size`, variable `NURT_TRASH_MAX_SIZE`: size budget
     /// per volume (size, percentage of capacity, percentage of free space or
@@ -268,7 +268,7 @@ impl Default for NurtTrashConfig {
     fn default() -> Self {
         Self {
             enabled: true,
-            max_age: AgeLimit::Limited(DurationSetting::from_secs(30 * 60)),
+            max_age: AgeLimit::Limited(DurationSetting::from_secs(24 * 3600)),
             max_size: SizeLimit::Unlimited,
             max_size_min: SizeSetting::from_gib(2),
             max_size_max: SizeSetting::from_gib(50),
@@ -548,6 +548,14 @@ pub struct RunConfig {
     /// (`wait` with `until`). A longer `wait` is shortened to it. Default
     /// `10m`.
     pub max_wait: DurationSetting,
+    /// Key `run.denied_shells`, variable `NURT_RUN_DENIED_SHELLS` (an empty
+    /// value allows every shell): shells that `run` does not start, by the name
+    /// of the program without its directory and `.exe`; Nurt replaces them, so
+    /// a run of one of them (`run ["bash", "-c", "..."]`, `shell: bash`, also
+    /// after `env`, `sudo`, `timeout` and similar) is refused with
+    /// `E_SHELL_DENIED` before anything runs. An empty list allows every
+    /// shell. Default `bash`, `sh`, `dash`, `ash`.
+    pub denied_shells: Vec<String>,
 }
 
 impl Default for RunConfig {
@@ -593,6 +601,7 @@ impl Default for RunConfig {
             supervisor: Supervisor::Auto,
             waits_threshold: DurationSetting::from_secs(3),
             max_wait: DurationSetting::from_secs(600),
+            denied_shells: strings(&["bash", "sh", "dash", "ash"]),
         }
     }
 }
@@ -855,7 +864,9 @@ pub struct FunctionConfig {
 /// of the executor, and a larger depth could overflow it before `E_LIMIT`.
 pub const FUNCTION_DEPTH_LIMIT: u32 = 1024;
 
-pub(super) fn function_depth<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+pub(super) fn function_depth<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<u32, D::Error> {
     let depth = u32::deserialize(deserializer)?;
     if (1..=FUNCTION_DEPTH_LIMIT).contains(&depth) {
         Ok(depth)

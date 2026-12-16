@@ -6,7 +6,7 @@
 // Responsibility:   Control constructs run end to end: the language front end, the planner, the executor, the log and `undo`, over a real directory.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Control constructs run end to end: the language front end, the planner,
@@ -40,7 +40,7 @@ fn engine(state: &Path, project: &Path) -> Engine {
     let frontend = LanguageFrontend::new().expect("embedded front end");
     let scope = nurt_core::config::toml_table(
         &format!(
-            "[scope]\nproject_roots = [{:?}]\n[space]\nreserve = \"1mib\"\n",
+            "[scope]\nproject_roots = [{:?}]\n[space]\nreserve = \"1mib\"\n[run]\ndenied_shells = []\n",
             project.to_string_lossy()
         ),
         "test",
@@ -320,6 +320,40 @@ fn each_runs_the_block_per_record_in_one_entry_and_one_undo_reverses_it() {
 }
 
 #[test]
+fn a_construct_counts_the_directories_of_its_parts_as_directories() {
+    let world = world();
+    let response = world.run(&format!(
+        "steps {{\n    create \"{sub}\" type: directory parents: true\n    write \"{a}\" \"a\"\n    write \"{b}\" \"b\"\n}}\n",
+        sub = world.at("tree/src/sub"),
+        a = world.at("tree/src/sub/a.txt"),
+        b = world.at("tree/src/b.txt"),
+    ));
+    assert_ok(&response);
+    // The parts change the world inside the transaction of the construct:
+    // the kinds of their entries come from the committed log entry.
+    let targets = response.report.targets.as_ref().unwrap();
+    assert_eq!(
+        (targets.files, targets.directories),
+        (Some(2), Some(3)),
+        "{targets:?}"
+    );
+    world.put("logs/a.log", "a");
+    world.put("logs/b.log", "b");
+    let copied = world.run(&format!(
+        "each (find \"{src}\" glob: \"*.log\") as f {{\n    copy f.path into: \"{dst}\"\n}}\n",
+        src = world.at("logs"),
+        dst = world.at("copies"),
+    ));
+    assert_ok(&copied);
+    let targets = copied.report.targets.as_ref().unwrap();
+    assert_eq!(
+        (targets.files, targets.directories),
+        (Some(2), Some(1)),
+        "{targets:?}"
+    );
+}
+
+#[test]
 fn each_in_read_mode_returns_the_records_of_all_iterations() {
     let world = world();
     for name in ["a", "b", "c", "d"] {
@@ -332,6 +366,35 @@ fn each_in_read_mode_returns_the_records_of_all_iterations() {
     assert_ok(&response);
     let page = response.report.records.as_ref().unwrap();
     assert_eq!(page.rows.len(), 4, "{page:?}");
+}
+
+#[test]
+fn each_in_parallel_read_mode_returns_the_records_of_all_iterations_in_order() {
+    let world = world();
+    for name in ["a", "b", "c", "d"] {
+        world.put(&format!("src/{name}.txt"), name);
+    }
+    let response = world.run(&format!(
+        "each (find \"{src}\" glob: \"*.txt\") as f parallel: 2 {{\n    info f.path\n}}\n",
+        src = world.at("src"),
+    ));
+    assert_ok(&response);
+    let note = response
+        .report
+        .parts
+        .iter()
+        .find(|part| part.kind == "loop")
+        .and_then(|part| part.note.clone())
+        .unwrap_or_default();
+    assert!(note.contains("at a time"), "{note}");
+    let page = response.report.records.as_ref().unwrap();
+    assert_eq!(page.rows.len(), 4, "{page:?}");
+    let shown = format!("{page:?}");
+    let places: Vec<usize> = ["a.txt", "b.txt", "c.txt", "d.txt"]
+        .iter()
+        .map(|name| shown.find(name).unwrap_or(usize::MAX))
+        .collect();
+    assert!(places.windows(2).all(|pair| pair[0] < pair[1]), "{shown}");
 }
 
 #[test]
@@ -714,6 +777,10 @@ fn script_parameters_are_checked_before_any_effect() {
         declaration.to_string().contains("times: int = 2"),
         "{declaration}"
     );
+    // The value was given as a JSON text: the error names a text, not a
+    // bare word of the language.
+    let message = &wrong.report.error.as_ref().unwrap().message;
+    assert!(!message.contains("bare word"), "{message}");
     assert!(world.read("out").is_none());
     let given = world.with_params(&program, json!({"name": "hello", "times": "3"}));
     assert_ok(&given);
@@ -1410,6 +1477,34 @@ fn parallel_treats_a_path_and_its_descendant_as_overlapping_between_other_names(
         "{note}\n{:?}",
         response.report.error
     );
+}
+
+/// A directory that holds a pipe is removed and brought back by `undo`, with
+/// the pipe, whether it holds other entries or not: the copy of a tree refuses
+/// a pipe, so the directory is moved back as a whole.
+#[cfg(unix)]
+#[test]
+fn undo_of_a_removed_directory_that_holds_a_pipe_brings_the_pipe_back() {
+    use std::os::unix::fs::FileTypeExt;
+
+    for with_file in [false, true] {
+        let world = world();
+        let dir = world.at("d");
+        fs::create_dir_all(world.root.join("d")).unwrap();
+        assert_ok(&world.run(&format!("create \"{dir}/q\" type: fifo\n")));
+        if with_file {
+            world.put("d/f.txt", "kept");
+        }
+        assert_ok(&world.run(&format!("remove \"{dir}\"\n")));
+        assert!(!world.root.join("d").exists());
+        let undone = world.run("undo");
+        assert_ok(&undone);
+        let meta = fs::symlink_metadata(world.root.join("d/q")).unwrap();
+        assert!(meta.file_type().is_fifo(), "with_file {with_file}");
+        if with_file {
+            assert_eq!(world.read("d/f.txt").as_deref(), Some("kept"));
+        }
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

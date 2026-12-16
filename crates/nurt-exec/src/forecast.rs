@@ -6,7 +6,7 @@
 // Responsibility:   Irreversible effects that the trash predicts before an effect runs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Irreversible effects that the trash predicts before an effect runs.
@@ -78,7 +78,7 @@ mod tests {
 
     /// Creates a change with the action and the size before it for the tests.
     fn change(action: ChangeAction, before: Option<u64>) -> Change {
-        let mut change = Change::new("/home/user/a.txt", action);
+        let mut change = Change::new(nurt_testkit::paths::abs("/home/user/a.txt"), action);
         change.size_before = before.map(Size::from_bytes);
         change
     }

@@ -6,7 +6,7 @@
 // Responsibility:   Writing of the content of a target and its metadata
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -65,12 +65,8 @@ impl Tx<'_> {
             Err(error) => return self.write_without_room(position, &content, error),
         };
         self.step(FailPoint::StageWritten, index)?;
-        let (complete, deferred, recorded_state) = self.seal_staged(
-            position,
-            handle,
-            (&staged, restore_mode),
-            copied.as_ref(),
-        )?;
+        let (complete, deferred, recorded_state) =
+            self.seal_staged(position, handle, (&staged, restore_mode), copied.as_ref())?;
         self.step(FailPoint::StageSynced, index)?;
         let hash = if hashed {
             ContentHash(hasher.finalize().into())
@@ -206,8 +202,9 @@ impl Tx<'_> {
             self.open_for_content(position, content, staged, existed)?;
         table_at_mut(&mut self.targets, position)?.staged = Some(staged.clone());
         let mut hasher = Sha256::new();
-        let hashed = write_staged_content(fs, handle.as_mut(), content, (&path, cloned), &mut hasher)
-            .map_err(as_target)?;
+        let hashed =
+            write_staged_content(fs, handle.as_mut(), content, (&path, cloned), &mut hasher)
+                .map_err(as_target)?;
         Ok(Staging {
             handle,
             hasher,
@@ -507,10 +504,7 @@ impl Tx<'_> {
         let meta = self.metadata_for(index, previous, written, copied)?;
         match (meta, restore_mode) {
             (None, Some(mode)) => {
-                let mut own = self
-                    .ctx
-                    .fs
-                    .extended_metadata(written, Follow::NoFollow)?;
+                let mut own = self.ctx.fs.extended_metadata(written, Follow::NoFollow)?;
                 own.basic.mode = mode;
                 Ok(Some(own))
             }
@@ -549,12 +543,8 @@ impl Tx<'_> {
                 (Some(plan), true) => plan.exchange.clone(),
                 _ => Vec::new(),
             };
-            let kept = self.exchange_variants(
-                position,
-                variants,
-                (path, staged, blob_path),
-                deferred,
-            )?;
+            let kept =
+                self.exchange_variants(position, variants, (path, staged, blob_path), deferred)?;
             if kept == Exchanged::Done {
                 return Ok(());
             }
@@ -590,7 +580,12 @@ impl Tx<'_> {
         for variant in variants {
             match overwrite::switch(fs, &scope, variant, path, staged, blob_path) {
                 Ok(()) => {
-                    return self.keep_switched(position, variant, (path, staged, blob_path), deferred);
+                    return self.keep_switched(
+                        position,
+                        variant,
+                        (path, staged, blob_path),
+                        deferred,
+                    );
                 }
                 Err(Switch::Before(_)) => {}
                 Err(Switch::Exchanged(_)) => {
@@ -926,7 +921,12 @@ impl Tx<'_> {
     /// Handles the failure of the copy of the target at `position` into the trash: the content is
     /// lost for a special file that cannot be copied to another volume and for lack of space; any
     /// other failure fails the operation with the entry still in place.
-    pub(super) fn copy_failed(&mut self, position: usize, index: TargetIndex, error: FsError) -> Result<()> {
+    pub(super) fn copy_failed(
+        &mut self,
+        position: usize,
+        index: TargetIndex,
+        error: FsError,
+    ) -> Result<()> {
         let special =
             table_at(&self.targets, position)?.record.before.kind == Some(FileKind::Special);
         if error.kind == FsErrorKind::Unsupported && special {
@@ -1083,12 +1083,9 @@ impl Tx<'_> {
         // rolled back with the destination in place. Only a destination on a
         // volume without an active log is replaced without preservation.
         let (moved, copied) = match &blob_path {
-            Some(blob_path) => self.move_destination(
-                position,
-                index,
-                (&path, blob_path),
-                tmp_dir,
-            )?,
+            Some(blob_path) => {
+                self.move_destination(position, index, (&path, blob_path), tmp_dir)?
+            }
             None => (false, false),
         };
         // Both directories of the move are flushed before the destination
@@ -1184,9 +1181,8 @@ impl Tx<'_> {
     ) -> Result<(bool, bool)> {
         let fs = self.ctx.fs.as_ref();
         let scope = self.scope();
-        let kept = tmp_dir.ok_or_else(|| {
-            FsError::new(FsErrorKind::Io, "trash", Some(blob_path.as_path()))
-        });
+        let kept = tmp_dir
+            .ok_or_else(|| FsError::new(FsErrorKind::Io, "trash", Some(blob_path.as_path())));
         let kept = kept.and_then(|dir| {
             let name = blob_path
                 .file_name()
@@ -1200,8 +1196,7 @@ impl Tx<'_> {
         });
         match kept {
             Ok(()) => {
-                blob::remove_entry(fs, &scope, path)
-                    .map_err(|error| target_error(index, error))?;
+                blob::remove_entry(fs, &scope, path).map_err(|error| target_error(index, error))?;
                 Ok((true, true))
             }
             Err(error) if error.kind == FsErrorKind::NoSpace => {

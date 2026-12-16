@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `history` command: list operations of the log. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # history
@@ -41,7 +41,16 @@ Each operation has a state:
 | `expired` | the operation can no longer be undone; its metrics remain listed |
 
 Operations still being recorded or rolled back are not listed. An operation
-that failed its integrity check is listed as `expired`.
+that failed its integrity check is listed as `expired`. An operation outside
+the file system that `undo` reversed with its inverse programs (`unmount`,
+`stop`, `disable`, `sysctl.set`) is listed as `undone`, and an irreversible
+operation that left nothing to restore (`restart`, `disks.format`) as
+`expired` with `expired_by: irreversible`. These states are given before the
+filter `state` and the stages that follow, so `state: undone` and
+`filter state == "undone"` list such an operation and `state: available` does
+not. `undo` without a number passes both by. The log records these states in
+the entry when they arise; an operation recorded by an earlier version gets
+them from the file of the inverse operations of the state directory.
 
 The filters combine. `path` selects operations that changed the file,
 comparing paths as the volume does (letter case and Unicode normalisation on
@@ -72,11 +81,16 @@ the operation; the list is empty for an `expired` operation, and without
 An `available` or `partial` operation that is not pinned shows `expires`, the
 earliest time at which the age limit (`nurt-trash.max_age`) expires it, so that
 `undo` stops working; the step limit, the size budget and the need for space
-can expire it earlier, and the operations of a session that has not ended
-expire later. An `expired` operation shows `expired_by`: `ops` (step limit),
-`time` (age limit), `size` (size budget), `space` (free space for other
-programs) or `purge` (`trash.purge`). The retention limits and the state of
-the trash are reported by `log.status`.
+can expire it earlier. The operations of a session that has not ended do not
+expire before the session ends, which is `nurt-log.session_idle` after its
+newest operation: `expires` shows the later of the two times, the age limit
+and the end of the session. With the default limits (`24h` and `4h`) that is
+the time of the age limit, 24 hours after the operation, and every further
+operation of the session can only move it later. An `expired` operation shows
+`expired_by`: `ops` (step limit), `time` (age limit), `size` (size budget),
+`space` (free space for other programs), `purge` (`trash.purge`) or
+`irreversible` (an irreversible operation that left nothing to restore). The
+retention limits and the state of the trash are reported by `log.status`.
 
 ## Parameters
 

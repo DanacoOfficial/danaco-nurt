@@ -6,7 +6,7 @@
 // Responsibility:   `write`: text, bytes or records written to one file, or a batch of files written in one transaction.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-07
+// Version:          0.1.11, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `write`: text, bytes or records written to one file, or a batch of files
@@ -75,7 +75,7 @@ use serde_json::Value as Json;
 use crate::commands::validate::{Validate, check_change, validate_param};
 use crate::common::access::ensure_parents_writable;
 use crate::common::etag::{Observed, check_expectation_hashed, observe};
-use crate::common::mutation::{applied_change, fs_target, planned_change};
+use crate::common::mutation::{applied_change, fs_target, note_directory, planned_change};
 use crate::common::notable::{at_path, preserved_text};
 use crate::common::params::{
     EncodingParam, IfMatch, LineEndingParam, encoding_param, if_match_param, line_ending_param,
@@ -242,7 +242,10 @@ pub(crate) struct PlannedOp {
 impl PlannedOp {
     /// Planned operation of a file operation.
     pub(crate) fn from_op(op: FileOp) -> Self {
-        let change = planned_change(&op.target);
+        let mut change = planned_change(&op.target);
+        if matches!(op.mutation, Mutation::CreateDir { .. }) {
+            note_directory(&mut change);
+        }
         Self {
             target: op.target,
             work: Work::Apply(op.mutation),
@@ -897,6 +900,14 @@ fn text_value(args: &BoundArgs, ctx: &ExecCtx) -> Result<String> {
     match args.eval(TEXT, None, ctx)? {
         Some(Value::Text(text)) => Ok(text),
         None | Some(Value::Null) => Ok(String::new()),
+        Some(Value::List(_) | Value::Map(_) | Value::Record(_)) => Err(Error::new(
+            ErrorCode::Type,
+            format!(
+                "`{COMMAND}` expects a text for `{TEXT}`, found a named result; it holds records: \
+                 give its value as `@name.value` or inside a text as \"{{@name}}\""
+            ),
+        )
+        .with_found("a named result")),
         Some(_) => Err(type_error(COMMAND, TEXT, "a text")),
     }
 }

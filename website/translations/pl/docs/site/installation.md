@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Installation of Danaco Nurt: the executable for each operating system, the supported systems and the ways to install it. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-07 -->
+<!-- Version:          0.1.11, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Instalacja {#installation}
 
@@ -18,19 +18,20 @@ Danaco Nurt to jeden plik wykonywalny dla każdego systemu operacyjnego: `nurt` 
 
 ## Systemy i archiwa {#systems-and-archives}
 
-Kod jest budowany i testowany w systemach z pierwszej tabeli. Druga tabela wymienia archiwa wydania 0.1.9.
+Kod jest budowany i testowany w systemach z pierwszej tabeli. Druga tabela wymienia archiwa wydania 0.1.11.
 
 | System | Architektury kodu | Archiwum wydania | Testy |
 |---|---|---|---|
 | Linux | x86_64, aarch64 | glibc i musl, każde dla x86_64 i aarch64 | ciągła integracja |
 | Windows | x86_64, aarch64 | MSVC, x86_64 i aarch64 | ciągła integracja |
-| macOS | x86_64, aarch64 | brak; zbuduj ze źródeł | ciągła integracja na środowiskach macOS |
+| macOS | x86_64, aarch64 | x86_64 i aarch64, od wersji 0.1.11 | ciągła integracja na środowiskach macOS |
 
 | Cel archiwum | System |
 |---|---|
 | `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu` | Linux z glibc |
 | `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` | Linux, statyczny plik wykonywalny |
 | `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | Windows 10 lub nowszy |
+| `x86_64-apple-darwin`, `aarch64-apple-darwin` | macOS |
 
 Program instalacyjny dla Windows wymaga Windows 10 w wersji 1809 (kompilacja 17763) lub nowszej i sprawdza to po uruchomieniu. `nurt.exe` jest budowany zestawem narzędzi Rusta, którego cele Windows obsługują Windows 10 i nowsze.
 
@@ -89,10 +90,10 @@ Każda zmiana jest zapisywana w dzienniku `setup-log.jsonl` w folderze instalacj
 Tryb cichy instaluje bez okna:
 
 ```text
-nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
-nurt-0.1.9-x86_64-pc-windows-msvc-setup.exe /S --undo
+nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
+nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S --undo
 ```
 
 | Przełącznik | Skutek |
@@ -161,7 +162,7 @@ Aby używać maszyny bez tych programów:
 
 1. Zainstaluj Nurt i sprawdź, czy nazwy odpowiadają: `node --version`, `pwsh -Command 1+1`, `bash -c "echo ok"`, `cmd /C ver` wypisują odpowiedzi Nurt. `nurt doctor` wymienia podpolecenie, którego kompilacja nie zawiera.
 2. Usuń programy narzędziem, którym je zainstalowano: `apt remove nodejs npm`, `brew uninstall node`, `winget uninstall OpenJS.NodeJS` dla Node.js; `winget uninstall Microsoft.PowerShell` lub `apt remove powershell` dla PowerShell 7. Windows PowerShell 5.1 i `cmd.exe` są częściami Windows: ich pliki pozostają na dysku, a przy instalacji dla wszystkich użytkowników i opcji „Zastąp cmd.exe (IFEO)” żadne ich uruchomienie nie następuje. `bash` i `sh` dystrybucji Linuksa są wymagane przez jej własne pakiety; usuwaj je tylko w systemie, którego pakiety ich nie potrzebują.
-3. Programy, które uruchamiają plik wsadowy lub wiersz powłoki przez `run`, także nie potrzebują programu systemu: `run ["bash", "-c", "..."]` i `run ["cmd", "/C", "..."]` uruchamiają interpreter Nurt, gdy `PATH` nie ma takiego programu.
+3. Programy, które uruchamiają plik wsadowy lub wiersz powłoki przez `run`, także nie potrzebują programu systemu: `run ["bash", "-c", "..."]` i `run ["cmd", "/C", "..."]` uruchamiają interpreter Nurt, gdy `PATH` nie ma takiego programu; `bash`, `sh`, `dash` i `ash` działają tylko wtedy, gdy `run.denied_shells` ich nie wymienia (domyślnie wymienia).
 
 `install.ps1`, winget, Scoop i Chocolatey instalują tylko `nurt.exe`; nazwy, `ComSpec` i typy plików tworzy kreator instalacji (lub jego tryb cichy).
 

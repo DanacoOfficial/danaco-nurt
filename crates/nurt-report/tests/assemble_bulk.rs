@@ -6,7 +6,7 @@
 // Responsibility:   Bulk summaries: threshold, ranking of directories and extensions, samples and determinism on large operations.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Bulk summaries: threshold, ranking of directories and extensions,
@@ -200,7 +200,8 @@ fn assert_removal_notable(report: &Report) {
         ]
     );
     assert_eq!(report.notable[1].path.as_deref(), Some("/srv/app/build"));
-    assert_eq!(report.notable[1].count, Some(19_608));
+    // 18 402 files and 1 207 directories (the tree itself included).
+    assert_eq!(report.notable[1].count, Some(19_609));
 }
 
 /// One hundred thousand files spread over 523 directories and 37 extensions

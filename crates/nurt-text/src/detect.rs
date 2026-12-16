@@ -6,7 +6,7 @@
 // Responsibility:   Detection of the character encoding of text and of binary content.
 // Dependencies:     encoding_rs, nurt_contracts, oem_cp
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of the character encoding of text and of binary content.
@@ -34,12 +34,16 @@
 //! 6. Content whose decoded sample consists of more than one control
 //!    character in twenty is binary.
 //!
-//! Before the statistical detector runs, content that has at least one valid
-//! multi-byte UTF-8 sequence and also invalid bytes is UTF-8 with invalid
-//! bytes. It is reported as `utf-8`, and decoding it fails with `E_ENCODING`
-//! at the first invalid byte, so a legacy reading never mixes with the valid
-//! UTF-8 sequences. A legacy encoding is chosen only for content without any
-//! valid multi-byte UTF-8 sequence.
+//! Before the statistical detector runs, content that has valid multi-byte
+//! UTF-8 sequences and also invalid bytes is UTF-8 with invalid bytes, unless
+//! the invalid sequences outnumber the valid multi-byte characters. It is
+//! reported as `utf-8`, and decoding it fails with `E_ENCODING` at the first
+//! invalid byte, so a legacy reading never mixes with the valid UTF-8
+//! sequences. A legacy encoding is chosen for content without any valid
+//! multi-byte UTF-8 sequence and for content in which most of the bytes above
+//! ASCII are invalid in UTF-8: two letters of a single-byte encoding can form
+//! a valid UTF-8 sequence by chance (`\xca\x8c`, the letters ĘŚ of
+//! `windows-1250`), and such a pair does not make legacy text UTF-8.
 //!
 //! The chosen legacy encoding is always one that [`codec`](crate::codec)
 //! decodes: `windows-1250`, `ibm852`, `iso-8859-2` or `windows-1252`.
@@ -385,11 +389,16 @@ fn detect_utf8(sample: Sample<'_>) -> Option<Detection> {
 
 /// Recognises UTF-8 text that contains invalid bytes.
 ///
-/// Content with at least one valid multi-byte UTF-8 sequence next to invalid
-/// bytes is UTF-8, whatever the share of the invalid bytes: a legacy encoding
-/// is chosen only for content without any valid multi-byte UTF-8 sequence, so
-/// that a change never mixes two encodings in one file. Decoding the content
-/// fails with `E_ENCODING` at the first invalid byte.
+/// Content with valid multi-byte UTF-8 sequences next to invalid bytes is
+/// UTF-8 when the valid multi-byte characters are at least as many as the
+/// invalid sequences, so that a change never mixes two encodings in one file.
+/// Decoding the content fails with `E_ENCODING` at the first invalid byte.
+///
+/// Content in which the invalid sequences outnumber the valid multi-byte
+/// characters is left to the detector of legacy encodings: in text of a
+/// single-byte encoding two letters can form a valid UTF-8 sequence by chance
+/// (`\xca\x8c` is ĘŚ in `windows-1250`, `\xd3\xaf` is ÓŻ), while its other
+/// letters are invalid in UTF-8.
 fn detect_damaged_utf8(sample: Sample<'_>) -> Option<Detection> {
     let mut multibyte = 0_usize;
     let mut invalid = 0_usize;
@@ -408,7 +417,7 @@ fn detect_damaged_utf8(sample: Sample<'_>) -> Option<Detection> {
             invalid += 1;
         }
     }
-    if multibyte == 0 || invalid == 0 {
+    if multibyte == 0 || invalid == 0 || invalid > multibyte {
         return None;
     }
     Some(text_or_binary(
@@ -850,6 +859,21 @@ mod tests {
             label(b"Zielona \xb3\xb9ka i \xbf\xf3\xb3ty \x9cwierszcz\nkoniec\n"),
             Some("windows-1250".to_owned())
         );
+    }
+
+    /// Covers the case: letters of a legacy encoding that form a utf8 sequence by chance do not make the text utf8.
+    #[test]
+    fn a_chance_utf8_sequence_in_legacy_text_stays_a_legacy_encoding() {
+        // "Zażółć GĘŚLĄ jaźń" in windows-1250: `ca 8c` (ĘŚ) is valid UTF-8.
+        let pangram = b"Za\xbf\xf3\xb3\xe6 G\xca\x8cL\xa5 ja\x9f\xf1\n";
+        assert!(std::str::from_utf8(b"\xca\x8c").is_ok());
+        assert_eq!(label(pangram), Some("windows-1250".to_owned()));
+        // "RÓŻNE CZĘŚCI: żółć, łąka, źdźbło": `d3 af` (ÓŻ) and `ca 8c` (ĘŚ)
+        // are valid UTF-8, the eight other sequences are not.
+        let words = b"R\xd3\xafNE CZ\xca\x8cCI: \xbf\xf3\xb3\xe6, \xb3\xb9ka, \x9fd\x9fb\xb3o\n";
+        assert_eq!(label(words), Some("windows-1250".to_owned()));
+        // As many valid characters as invalid sequences: still damaged UTF-8.
+        assert_eq!(label(b"na\xc3\xafve \xff\n"), Some("utf-8".to_owned()));
     }
 
     /// Covers the case: cp852 is preferred for polish letters at cp852 positions.

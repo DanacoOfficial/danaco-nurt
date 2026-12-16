@@ -252,3 +252,12 @@ summary = "A question asked in a call without a terminal is an interactive error
 program = 'ask "Name: "'
 expect = { report = { status = "failed", error = { code = "E_INTERACTIVE" } } }
 fs_after = "unchanged"
+
+[[case]]
+id = "errors/execution/shell-denied"
+kind = "error"
+code = "E_SHELL_DENIED"
+summary = "A run of a shell that `run.denied_shells` denies by default is refused before anything runs."
+program = 'run ["sh", "-c", "echo ran > ran.txt"] cwd: "${base}"'
+expect = { report = { status = "failed", error = { code = "E_SHELL_DENIED" } } }
+fs_after = "unchanged"

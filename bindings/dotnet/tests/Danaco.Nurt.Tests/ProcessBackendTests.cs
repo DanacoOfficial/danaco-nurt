@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/dotnet/tests/Danaco.Nurt.Tests/ProcessBackendTests.cs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.1, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 using System;
@@ -159,6 +159,10 @@ public sealed class ProcessBackendTests
     public async Task CancellationTokenCancelsTheRequestInTheServer()
     {
         await using NurtClient client = TestSupport.ProcessClient();
+        // The server is started first, so the request reaches it before the token
+        // fires; a slow start of the server would otherwise cancel the request
+        // before it is sent, and the server would count no cancellation.
+        await client.InfoAsync();
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
 
         await TestSupport.ThrowsAsync<OperationCanceledException>(() => client.RunAsync("sleep", null, cancellation.Token));

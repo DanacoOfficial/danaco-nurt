@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents trash.space.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # trash.space
@@ -29,7 +29,9 @@ Raportuje jeden rekord `volume` na wolumin kosza: wolne miejsce widziane
 przez inne programy, miejsce, które kosz zajmuje i mógłby zwolnić, oraz
 progi chroniące miejsce użytkownika. Bez `volume` polecenie raportuje każdy
 wolumin znany usłudze miejsca; z `volume` raportuje wolumin, który zawiera
-ścieżkę.
+ścieżkę. System plików zamontowany w kilku miejscach, jak montowanie typu bind,
+jest jednym woluminem: ma jeden wiersz, z pierwszym punktem montowania, więc
+wiersze można sumować.
 
 Rozmiary są takie jak w `log.status` dla każdego konta woluminu
 (`scope: all_accounts`): `trash_bytes` to bajty logiczne wpisów, czyli `bytes`

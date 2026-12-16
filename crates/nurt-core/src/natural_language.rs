@@ -6,7 +6,7 @@
 // Responsibility:   Sentences in Polish and English that are not programs run as the program that the rules of intents give.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sentences that are not programs.
@@ -55,14 +55,34 @@ pub(crate) enum Understood {
 
 /// Whether `text` with the error of its compilation can be a sentence: at
 /// least two words, none of the marks of a program, an error that a sentence
-/// gives.
+/// gives, and a first word that is not the name of a command of a group: a word
+/// of a sentence has no dot, so `git.commit "/repo"` without its message keeps
+/// its own error. An error that already offers programs to resend (a command
+/// name with a likely typing error, `remvoe "old.log"`) is the reading of a
+/// program: it keeps its candidates, and no rule of the sentences may run
+/// another program in their place.
 fn can_be_a_sentence(error: &Error, text: &str) -> bool {
     SENTENCE_ERRORS.contains(&error.code())
+        && error.candidates.is_empty()
         && text.split_whitespace().count() >= 2
+        && !text.split_whitespace().next().is_some_and(is_group_command)
         && !text.contains("|>")
         && !text.contains(PROGRAM_CHARACTERS)
         && !text.split_whitespace().any(|word| word.ends_with(':'))
         && !text.trim_start().starts_with(['#', '"'])
+}
+
+/// Whether `word` has the form of the name of a command of a group: two or
+/// more names joined by dots, for example `git.commit` or `archive.extract`.
+fn is_group_command(word: &str) -> bool {
+    let mut parts = word.split('.');
+    let named = |part: &str| {
+        part.starts_with(|first: char| first.is_ascii_lowercase())
+            && part.chars().all(|letter| {
+                letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == '_'
+            })
+    };
+    word.contains('.') && parts.all(named)
 }
 
 impl Engine {
@@ -135,6 +155,19 @@ mod tests {
         assert!(!can_be_a_sentence(&error, "find \"/x\" |> count"));
         assert!(!can_be_a_sentence(&error, "find /x glob: foo"));
         assert!(!can_be_a_sentence(&error, "let a = 1"));
+    }
+
+    /// A command of a group without a required parameter is a program, not a
+    /// sentence: it keeps the error of the binder.
+    #[test]
+    fn a_command_of_a_group_is_not_a_sentence() {
+        let error = Error::new(ErrorCode::MissingParam, "missing parameter");
+        assert!(!can_be_a_sentence(&error, "git.commit \"/srv/repo\""));
+        assert!(!can_be_a_sentence(&error, "git.stage /srv/repo"));
+        assert!(!can_be_a_sentence(&error, "archive.extract /tmp/a.zip"));
+        assert!(can_be_a_sentence(&error, "show the largest files in docs"));
+        assert!(!is_group_command("file.txt."));
+        assert!(is_group_command("session.summary"));
     }
 
     /// An error that a sentence does not give leaves the text alone.

@@ -6,7 +6,7 @@
 // Responsibility:   Privilege elevation through the engine.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Privilege elevation through the engine: the choice of the backend, the
@@ -217,9 +217,7 @@ fn setup(
     search_path: Option<&Path>,
     overrides: &str,
 ) -> Setup {
-    setup_with(host, administrator, search_path, overrides, |log| {
-        log
-    })
+    setup_with(host, administrator, search_path, overrides, |log| log)
 }
 
 /// Like [`setup`], with the log of the account passed through `wrap`.

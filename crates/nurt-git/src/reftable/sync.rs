@@ -6,7 +6,7 @@
 // Responsibility:   Writing back of the changes made in a shadow directory to the tables of the repository.
 // Dependencies:     crate::reftable
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Writing back of the changes made in a shadow directory.
@@ -21,6 +21,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::path::Path;
 
 use nurt_contracts::error::{ErrorCode, Result};
 
@@ -152,12 +153,25 @@ impl Shadow {
         for entry in entries.flatten() {
             let path = entry.path();
             let _ = match entry.file_type() {
+                Ok(kind) if kind.is_symlink() => remove_link(&path),
                 Ok(kind) if kind.is_dir() => fs::remove_dir_all(&path),
                 _ => fs::remove_file(&path),
             };
         }
         let _ = fs::remove_dir(&self.dir);
     }
+}
+
+/// Removes the link `path`, not its target. Windows removes a link to a
+/// directory as a directory.
+fn remove_link(path: &Path) -> std::io::Result<()> {
+    fs::remove_file(path).or_else(|error| {
+        if cfg!(windows) {
+            fs::remove_dir(path)
+        } else {
+            Err(error)
+        }
+    })
 }
 
 impl Drop for Shadow {

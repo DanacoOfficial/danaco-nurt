@@ -6,7 +6,7 @@
 // Responsibility:   State captured before a run and its comparison after the run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! State captured before a run and its comparison after the run.
@@ -23,8 +23,8 @@ use nurt_contracts::report::{Notable, NotableEntry, Severity};
 use nurt_contracts::stage::ExecCtx;
 
 use super::POST_SCAN_MIN;
-use super::diff;
 use super::attribution::Watch;
+use super::diff;
 use super::disposable::Disposable;
 use super::log::Recorder;
 use super::preimage::Preimage;
@@ -309,6 +309,24 @@ fn stop_reason(stop: Stop) -> &'static str {
 }
 
 impl PreparedScan for Prepared {
+    /// The watched directories, when the changes in them are detected, the
+    /// automatic detection was not skipped and the previous content of every
+    /// watched file was kept: no shortfall of the budget, the number of entries
+    /// or the bytes. Otherwise none, so that a program the run starts records
+    /// its own changes.
+    fn kept_watch(&self) -> Vec<PathBuf> {
+        let state = &self.state;
+        let complete = state.detection != Detection::None
+            && state.skipped.is_none()
+            && state.preimage_enabled
+            && state.preimage.shortfall.is_none();
+        if complete {
+            state.watch.clone()
+        } else {
+            Vec::new()
+        }
+    }
+
     /// Finishes the tracking of a run: finds the changes the program made, either from the events of the watcher or by scanning, leaves out the changes covered by other sessions, records the rest in the transaction `tx` and returns the outcome with its notes.
     ///
     /// # Errors
@@ -374,6 +392,11 @@ impl PreparedScan for Prepared {
         }
         let attributed = attribution.is_some();
         let mut detected = diff::compare(&state.snapshot, &after);
+        // The state directory of Nurt (log, trash, jobs) changes with every
+        // call; its files are never changes of the program that ran.
+        if let Some(own) = ctx.state_dir() {
+            detected.retain(|change| !change.path.starts_with(own));
+        }
         if let Some(writers) = attribution.map(Watch::finish) {
             // A file that only processes outside the tree of Nurt wrote is not
             // a change of the run.

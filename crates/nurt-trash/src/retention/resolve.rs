@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of effective limits from configuration levels.
 // Dependencies:     nurt_contracts, nurt_fs, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of effective limits from configuration levels.
@@ -406,7 +406,11 @@ fn general_key(field: &str) -> String {
 /// Section of a general limit: `[nurt-log]` for the step limit, `[nurt-trash]`
 /// for the others.
 fn general_section(field: &str) -> &'static str {
-    if field == "max_ops" { "nurt-log" } else { "nurt-trash" }
+    if field == "max_ops" {
+        "nurt-log"
+    } else {
+        "nurt-trash"
+    }
 }
 
 /// Values of a configuration layer built from the limits of a test: the step
@@ -660,7 +664,7 @@ mod tests {
         let resolved = merged(&[], false);
         let limits = effective(&resolved, None);
         assert_eq!(limits.max_ops.value, StepLimit::Limited(30));
-        assert_eq!(limits.max_age.value, minutes(30));
+        assert_eq!(limits.max_age.value, minutes(24 * 60));
         assert_eq!(limits.max_size.value, SizeLimit::Unlimited);
         assert_eq!(limits.max_size_bytes, None);
         assert_eq!(limits.oversize.value, Oversize::Skip);
@@ -726,7 +730,10 @@ mod tests {
         ];
         for level in SOURCE_LEVELS {
             for (field, value) in &dimensions {
-                let layers = [layer(level, json!({ general_section(field): { *field: value } }))];
+                let layers = [layer(
+                    level,
+                    json!({ general_section(field): { *field: value } }),
+                )];
                 let resolved = merged(&layers, true);
                 let limits = effective(&resolved, None);
                 let sources = [
@@ -781,10 +788,7 @@ mod tests {
     #[test]
     fn environment_variables_resolve_at_their_level() {
         let environment = env_layer(
-            [
-                ("NURT_LOG_MAX_OPS", "75"),
-                ("NURT_TRASH_MAX_SIZE", "10%"),
-            ],
+            [("NURT_LOG_MAX_OPS", "75"), ("NURT_TRASH_MAX_SIZE", "10%")],
             ':',
         )
         .unwrap();

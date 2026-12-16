@@ -6,7 +6,7 @@
 // Responsibility:   Round-trip harness runs over the JSON and JSONC corpus and the JSON Test Suite, and a change of a document written and undone through the in-memory log.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Round-trip harness runs over the JSON and JSONC corpus and the JSON Test
@@ -20,17 +20,16 @@
 use std::path::{Path, PathBuf};
 
 use nurt_contracts::fs::AbsPath;
+use nurt_contracts::keypath::KeyPath;
 use nurt_contracts::log::{
     Expect, Mutation, OpKind, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
-use nurt_contracts::keypath::KeyPath;
 use nurt_contracts::value::Value;
 use nurt_doc::formats::json::{Dialect, JsonFormat};
 use nurt_doc::model::{DocTree, NodeId, SetOptions, Span};
 use nurt_doc::registry::{DocFormat, DocOptions, open_with};
 use nurt_doc::testing::{
-    FileFilter, Guard, HarnessOperation, HarnessOptions, MemoryLog, Summary, Violation,
-    run_corpus,
+    FileFilter, Guard, HarnessOperation, HarnessOptions, MemoryLog, Summary, Violation, run_corpus,
 };
 
 /// Smallest number of authored JSON files expected in the corpus.

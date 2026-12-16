@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the launch, pool and shutdown of language servers and of the requests answered by them.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -199,6 +199,10 @@ pub(super) fn typescript_and_javascript_share_one_server() {
     assert_eq!(status.len(), 1);
     assert_eq!(status[0].languages, vec!["javascript", "typescript"]);
     assert_eq!(status[0].server, "mock-ts");
+    assert_eq!(
+        status[0].server_name.as_deref(),
+        Some("mock language server")
+    );
     assert!(status[0].ready);
 }
 
@@ -702,6 +706,33 @@ pub(super) fn pull_diagnostics_are_requested_from_servers_that_offer_them() {
 }
 
 #[test]
+pub(super) fn pull_diagnostics_registered_after_the_document_opens_are_requested_at_once() {
+    // pyright announces no diagnosticProvider, registers textDocument/diagnostic
+    // after didOpen and then publishes nothing: the wait for a publication
+    // has to end with the registration, not with the time limit.
+    let s = setup();
+    s.mock.script.lock().unwrap().register_pull_after_open = Some(Duration::from_millis(200));
+    s.mock.handle("textDocument/diagnostic", |_| Ok(json!({"kind": "full", "items": [{"range": range(2, 0, 1), "message": "pulled late", "severity": 1}]})));
+    let ctx = context(CancelToken::new());
+    let started = std::time::Instant::now();
+    let items = s
+        .provider
+        .diagnostics(
+            &ctx,
+            &s.project.scope(),
+            &s.project.path("pkg/use.py"),
+            None,
+        )
+        .unwrap();
+    assert_eq!(items[0].message, "pulled late");
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+#[test]
 pub(super) fn diagnostics_of_text_in_memory_are_replaced_by_the_disk_content_later() {
     let s = setup();
     s.mock.script.lock().unwrap().publish = Some(Vec::new());
@@ -921,6 +952,11 @@ pub(super) fn server_status_reports_running_and_available_servers() {
     assert!(after[0].running);
     assert_eq!(after[0].root.as_deref(), Some(s.project.root.as_path()));
     assert!(after[0].pid.is_some());
+    assert_eq!(
+        after[0].server_name.as_deref(),
+        Some("mock language server")
+    );
+    assert!(before.iter().all(|status| status.server_name.is_none()));
 }
 
 // Position conversion tests.

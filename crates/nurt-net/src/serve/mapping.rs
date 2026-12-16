@@ -6,7 +6,7 @@
 // Responsibility:   Mapping between the requests, messages and responses of the server and the records of the language.
 // Dependencies:     base64, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mapping between the requests, messages and responses of the server and the
@@ -80,7 +80,7 @@ pub(super) fn request_record(request: &Request, peer: SocketAddr, secure: bool) 
     } else {
         Value::Null
     };
-    Record::new(RecordKind::Map)
+    Record::new(RecordKind::ServeRequest)
         .with("method", Value::Text(request.method.clone()))
         .with("path", Value::Text(request.path.clone()))
         .with("target", Value::Text(request.target.clone()))
@@ -113,7 +113,7 @@ pub(super) fn message_record(
     } else {
         ("text", String::from_utf8_lossy(data).into_owned())
     };
-    Record::new(RecordKind::Map)
+    Record::new(RecordKind::ServeMessage)
         .with("type", Value::Text(kind.to_owned()))
         .with("data", Value::Text(text))
         .with("path", Value::Text(path.to_owned()))

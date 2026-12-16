@@ -6,7 +6,7 @@
 // Responsibility:   Time zones of schedules.
 // Dependencies:     jiff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Time zones of schedules.
@@ -25,7 +25,9 @@ const MAX_DISTANCE: usize = 3;
 /// Resolves a time zone name; `local` is replaced by `host_zone`.
 ///
 /// The returned name is the IANA name saved in the definition, so that a later
-/// change of the zone of the device does not move the runs of a schedule.
+/// change of the zone of the device does not move the runs of a schedule. The
+/// zone of a host whose variable `TZ` holds a rule of POSIX is that rule, and
+/// the rule is saved as it stands.
 pub(crate) fn resolve(name: &str, host_zone: &str) -> Result<(String, TimeZone), Error> {
     let wanted = if name.eq_ignore_ascii_case(LOCAL) {
         host_zone
@@ -35,15 +37,16 @@ pub(crate) fn resolve(name: &str, host_zone: &str) -> Result<(String, TimeZone),
     if wanted.is_empty() {
         return Ok(("UTC".to_owned(), TimeZone::UTC));
     }
-    match TimeZone::get(wanted) {
-        Ok(zone) => Ok((zone.iana_name().unwrap_or(wanted).to_owned(), zone)),
-        Err(_) => Err(unknown(wanted)),
-    }
+    let zone = get(wanted)?;
+    Ok((zone.iana_name().unwrap_or(wanted).to_owned(), zone))
 }
 
-/// Time zone of a saved IANA name.
+/// Time zone of a saved name: a name of the time zone database or a rule of
+/// POSIX.
 pub(crate) fn get(name: &str) -> Result<TimeZone, Error> {
-    TimeZone::get(name).map_err(|_| unknown(name))
+    TimeZone::get(name)
+        .or_else(|_| TimeZone::posix(name))
+        .map_err(|_| unknown(name))
 }
 
 /// Builds the error for an unknown time zone with suggestions.

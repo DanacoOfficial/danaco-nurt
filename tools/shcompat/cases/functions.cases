@@ -389,7 +389,7 @@ f14() { echo a \
 f15() { [[ $a == b* ]]; [[ ! -f x || -d y ]]; [[ ( a == b ) ]]; [[ x =~ ^a ]]; }
 f16() { echo ${a[@]} "${b[*]}" $'x\ty'; }
 f17() { a=1 b=$a; declare -a arr=(x y); local z; }
-for n in f1 f2 f4 f6 f7 f8 f9 f10 f11 f12 f14 f15 f16 f17; do declare -f $n | cat -A; echo "-----"; done
+for n in f1 f2 f4 f6 f7 f8 f9 f10 f11 f12 f14 f15 f16 f17; do declare -f $n | cat -vet; echo "-----"; done
 === declare_f_exported_and_type
 f() { echo "in f"; }
 export -f f

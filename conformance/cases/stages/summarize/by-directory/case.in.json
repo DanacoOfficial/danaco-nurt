@@ -1,0 +1,8 @@
+{"program": "search /^/ \"/home/user/project/src\" glob: \"**/*.rs\" |> summarize by: directory",
+ "command": "summarize",
+ "args": {"by": {"kind": "expr", "value": {"t": "field", "name": "directory"}}},
+ "input": [
+  {"kind": "match", "fields": {"path": {"t": "path", "v": "/home/user/project/src/main.rs"}, "no": {"t": "int", "v": 1}, "text": {"t": "text", "v": "fn main() {"}}},
+  {"kind": "match", "fields": {"path": {"t": "path", "v": "/home/user/project/src/main.rs"}, "no": {"t": "int", "v": 2}, "text": {"t": "text", "v": "}"}}},
+  {"kind": "match", "fields": {"path": {"t": "path", "v": "/home/user/project/src/cli/args.rs"}, "no": {"t": "int", "v": 1}, "text": {"t": "text", "v": "pub struct Args;"}}}
+ ]}

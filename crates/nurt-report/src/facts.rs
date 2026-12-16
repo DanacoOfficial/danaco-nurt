@@ -6,7 +6,7 @@
 // Responsibility:   Statements about a report that the text, Markdown and compact renderers have in common.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Statements about a report that the text, Markdown and compact renderers
@@ -15,8 +15,8 @@
 use nurt_contracts::error::{Error, USAGE_DETAIL};
 use nurt_contracts::record::{Change, ChangeAction, Hunk};
 use nurt_contracts::report::{
-    Bulk, Correction, Irreversible, IrreversibleEntry, Notable, NotableEntry, Summary, Targets,
-    Timing,
+    Bulk, Correction, Irreversible, IrreversibleEntry, Notable, NotableEntry, Report, Summary,
+    Targets, Timing,
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
 
@@ -158,6 +158,16 @@ pub(crate) fn relative_to<'a>(path: &'a str, base: Option<&str>) -> &'a str {
             if rest.is_empty() { "." } else { rest }
         }
         _ => path,
+    }
+}
+
+/// A changed path as [`relative_to`] writes it, except that the directory
+/// `base` itself keeps its full path: `delete .` would not say which
+/// directory a change removed.
+pub(crate) fn changed_path<'a>(path: &'a str, base: Option<&str>) -> &'a str {
+    match relative_to(path, base) {
+        "." => path,
+        shown => shown,
     }
 }
 
@@ -629,7 +639,11 @@ impl IrreversibleLine {
                 single,
             } => {
                 let path = sample.path.as_deref().map(&show);
-                let noun = if sample.path.as_deref().is_some_and(crate::rules::is_fs_path) {
+                // References are fetched into a repository, which is a
+                // directory and not a file.
+                let noun = if *reason == Irreversible::RemoteRefsFetched {
+                    plural(*targets, "repository", "repositories")
+                } else if sample.path.as_deref().is_some_and(crate::rules::is_fs_path) {
                     plural(*targets, "file", "files")
                 } else {
                     plural(*targets, "target", "targets")
@@ -743,6 +757,10 @@ const RUN_DETAILS: [&str; 12] = [
     "stderr_lines",
 ];
 
+/// Detail of a translated error that holds its English message
+/// (`nurt_help::translate::MESSAGE_EN_DETAIL`).
+const MESSAGE_EN_DETAIL: &str = "message_en";
+
 /// Labelled statements about an error, in the order of display.
 pub(crate) fn error_facts(error: &Error) -> Vec<(String, String)> {
     error_facts_for(error, true)
@@ -772,7 +790,16 @@ pub(crate) fn error_facts_for(error: &Error, detailed: bool) -> Vec<(String, Str
         ("help", &help),
     ];
     for (label, value) in singles {
-        facts.extend(value.iter().map(|value| (label.to_owned(), value.clone())));
+        // A translated message ends with the problem (see
+        // `nurt_help::translate`); the fact would repeat it in the same result.
+        let repeated =
+            |value: &&String| label == "problem" && error.message.contains(value.as_str());
+        facts.extend(
+            value
+                .iter()
+                .filter(|value| !repeated(value))
+                .map(|value| (label.to_owned(), value.clone())),
+        );
     }
     if let Some(usage) = error.details.get(USAGE_DETAIL) {
         facts.push((USAGE_DETAIL.to_owned(), json_text(usage)));
@@ -821,7 +848,11 @@ fn guidance_facts(error: &Error, detailed: bool) -> Vec<(String, String)> {
         facts.push(("effect".to_owned(), "applied".to_owned()));
     }
     for (name, value) in &error.details {
-        if name == USAGE_DETAIL || (!detailed && RUN_DETAILS.contains(&name.as_str())) {
+        // The English message of a translated error repeats the Polish one in
+        // another language; only the detailed text shows it.
+        if name == USAGE_DETAIL
+            || (!detailed && (RUN_DETAILS.contains(&name.as_str()) || name == MESSAGE_EN_DETAIL))
+        {
             continue;
         }
         match exec_facts(name, value) {
@@ -895,6 +926,98 @@ pub(crate) fn timing_parts(timing: Timing) -> Vec<String> {
         })
     })
     .collect()
+}
+
+/// The report with the paths under `base` in the texts of its error (the
+/// message, `found`, `problem`, `expected`, `actual` and the details, also of
+/// its causes) written relative to `base`, as the records and the changes of
+/// the text are. The programs of `fix`, `next` and the candidates stay as they
+/// are, so that they can be sent again; the JSON form keeps every path.
+pub(crate) fn with_relative_error(report: &Report, base: &str) -> Report {
+    let mut report = report.clone();
+    let prefix = format!("{}/", base.trim_end_matches(['/', '\\']));
+    if prefix.len() > 1
+        && let Some(error) = report.error.as_mut()
+    {
+        relative_error(error, &prefix);
+    }
+    report
+}
+
+/// Writes the paths under `prefix` in the texts of the error relative to it.
+fn relative_error(error: &mut Error, prefix: &str) {
+    let fix = |text: &str| strip_base(text, prefix);
+    // The fields are borrowed from the data itself, not through `DerefMut`,
+    // so that two of them can be changed in one loop.
+    let error = &mut **error;
+    error.message = fix(&error.message);
+    if let Some(location) = error.location.as_mut() {
+        location.path = fix(&location.path);
+    }
+    for sample in &mut error.sample {
+        *sample = fix(sample);
+    }
+    for slot in [&mut error.found, &mut error.problem] {
+        if let Some(text) = slot.as_mut() {
+            *text = fix(text);
+        }
+    }
+    for slot in [&mut error.expected, &mut error.actual] {
+        if let Some(value) = slot.as_mut() {
+            relative_json(value, prefix);
+        }
+    }
+    for value in error.details.values_mut() {
+        relative_json(value, prefix);
+    }
+    if let Some(cause) = error.cause.as_mut() {
+        relative_error(cause, prefix);
+    }
+}
+
+/// Writes the paths under `prefix` in the texts of a JSON value relative to it.
+fn relative_json(value: &mut serde_json::Value, prefix: &str) {
+    match value {
+        serde_json::Value::String(text) => *text = strip_base(text, prefix),
+        serde_json::Value::Array(items) => {
+            for item in items {
+                relative_json(item, prefix);
+            }
+        }
+        serde_json::Value::Object(map) => {
+            for item in map.values_mut() {
+                relative_json(item, prefix);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `text` with `prefix` left out where it starts a path: at the start of the
+/// text or after a character that no path holds (a space, a quote, a bracket,
+/// `=`, `:`, `,`). A `prefix` inside a longer path, such as `/a/` in
+/// `/data/a/b`, stays.
+fn strip_base(text: &str, prefix: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut kept = 0;
+    for (at, _) in text.match_indices(prefix) {
+        if at < kept {
+            continue;
+        }
+        let starts_a_path = text[..at].chars().next_back().is_none_or(|before| {
+            before.is_whitespace()
+                || matches!(
+                    before,
+                    '"' | '\'' | '`' | '(' | '[' | '{' | '<' | '=' | ':' | ',' | ';'
+                )
+        });
+        if starts_a_path {
+            out.push_str(&text[kept..at]);
+            kept = at + prefix.len();
+        }
+    }
+    out.push_str(&text[kept..]);
+    out
 }
 
 /// Writes the header of an error: `E_ASSERT  stage 3  at 1:50  message`.

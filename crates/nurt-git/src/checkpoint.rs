@@ -6,7 +6,7 @@
 // Responsibility:   The `git.checkpoint` command.
 // Dependencies:     compare, gix, nurt_contracts, restore, sha2, snapshot, support
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.checkpoint` command.
@@ -768,6 +768,7 @@ impl EffectStage for CheckpointCommand {
         check_expected(args, &repo)?;
         match args::action(args)?.as_str() {
             "create" => {
+                args::only_with_compare(args, "create")?;
                 let request = CreateRequest {
                     label: args.text("label")?.map(str::to_owned),
                     index: args.bool("index")?.unwrap_or(false),
@@ -1116,6 +1117,34 @@ pub(crate) mod args {
         }
     }
 
+    /// Parameters that only `compare` reads.
+    const COMPARE_ONLY: [&str; 8] = [
+        "against",
+        "stat",
+        "context",
+        "function_context",
+        "symbol",
+        "word_diff",
+        "ignore_whitespace",
+        "ignore_moved",
+    ];
+
+    /// Fails with `E_ARG` when a parameter that only `compare` reads is given
+    /// with `action`, so that a value given there is not dropped in silence.
+    pub(crate) fn only_with_compare(args: &BoundArgs, action: &str) -> Result<()> {
+        match COMPARE_ONLY.into_iter().find(|name| args.is_given(name)) {
+            Some(name) => Err(Error::new(
+                ErrorCode::Arg,
+                format!(
+                    "`{name}` is read only with `action: compare`, not with `action: {action}`"
+                ),
+            )
+            .with_problem("param_of_other_action")
+            .with_detail("param", serde_json::Value::from(name))),
+            None => Ok(()),
+        }
+    }
+
     /// Builds the error that reports an unsupported option.
     fn unsupported_option(name: &str) -> Error {
         Error::new(
@@ -1148,11 +1177,7 @@ mod tests {
     }
 
     /// Plans a checkpoint of the fixture for `request`, applies it in a transaction of `log` and returns the record of the checkpoint.
-    fn create(
-        fixture: &Fixture,
-        log: &RecordingLog,
-        request: &CreateRequest,
-    ) -> GitCheckpoint {
+    fn create(fixture: &Fixture, log: &RecordingLog, request: &CreateRequest) -> GitCheckpoint {
         let ctx = test_ctx();
         let plan = plan_create(&fixture.root, request, &ctx).unwrap();
         let mut tx = log.begin(fixture.base());

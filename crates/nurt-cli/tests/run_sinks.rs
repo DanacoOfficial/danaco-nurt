@@ -6,7 +6,7 @@
 // Responsibility:   End-to-end tests of the programs that read a file the main program writes, `>(...)` of a shell.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! End-to-end tests of `as_sink`: the main program writes the file whose path
@@ -41,6 +41,9 @@ fn text(home: &Path, args: &[&str]) -> String {
     let output = Command::new(bin())
         .args(args)
         .env_clear()
+        // The programs of these tests start `sh`, which `run.denied_shells`
+        // denies by default.
+        .env("NURT_RUN_DENIED_SHELLS", "")
         .env("HOME", home)
         .env("XDG_STATE_HOME", home.join("state"))
         .env("XDG_CONFIG_HOME", home.join("config"))

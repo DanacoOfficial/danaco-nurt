@@ -6,7 +6,7 @@
 // Responsibility:   Correction tables built into the executable and their revision `corr_rev`.
 // Dependencies:     sha2, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction tables built into the executable and their revision
@@ -42,6 +42,7 @@
 //! | `entry.kind` | string | kind of the written element; in `synonyms` a name kind (`command`, `param`, `value`, `field`, `function`), in `units` one of `size`, `size_letter`, `duration`, `bool`, `instant` |
 //! | `entry.from` | array of strings | written forms, compared after folding |
 //! | `entry.to` | string | canonical form |
+//! | `entry.with` | table | `synonyms` of commands only: arguments that the synonym adds when the program does not give them, each a bool or a string (`with = { hidden = false }`) |
 //! | `entry.alternative` | string | `units` only: the other reading of a probable unit |
 //! | `entry.problem` | string | `units` only: explanation of an error entry |
 //!
@@ -53,7 +54,8 @@
 //! # Validation
 //!
 //! Loading checks the header, the rule and class of every entry, that no
-//! written form of `synonyms` and `units` appears twice within one kind, that
+//! written form of `synonyms` and `units` appears twice within one kind (a
+//! parameter name may name several parameters, each in its own entry), that
 //! a synonym differs from its own target and that habit words are unique.
 //! Checks against the catalog names are made by [`Tables::check_names`].
 //!
@@ -171,8 +173,20 @@ pub struct Entry {
     pub alternative: Option<String>,
     /// Explanation of an error entry.
     pub problem: Option<String>,
+    /// Arguments that a synonym of a command adds when the program does not
+    /// give them, in file order.
+    pub with: Vec<(String, SynonymArg)>,
     /// Line of the entry header in the table file, from 1.
     pub line: usize,
+}
+
+/// The value of an argument that a synonym of a command adds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SynonymArg {
+    /// A truth value, `hidden: false`.
+    Bool(bool),
+    /// A text.
+    Text(String),
 }
 
 /// A loaded table: its document and its entries.
@@ -228,6 +242,10 @@ pub struct Synonym {
     pub rule: RuleId,
     /// Certainty class.
     pub class: Class,
+    /// Arguments that the synonym of a command adds when the program does
+    /// not give them: `ls` adds `hidden: false`, because `ls` of a shell does
+    /// not list hidden entries and `list` does.
+    pub with: Vec<(String, SynonymArg)>,
 }
 
 /// A unit word with its canonical form.
@@ -252,6 +270,10 @@ pub struct Unit {
 pub struct Tables {
     tables: BTreeMap<String, Table>,
     synonyms: HashMap<(NameKind, String), Synonym>,
+    /// Further targets of a written parameter name that names several
+    /// parameters, such as `name` for `label` or `symbol`; a command that has
+    /// more than one of the targets gets no correction.
+    alternatives: Vec<((NameKind, String), Synonym)>,
     units: HashMap<(UnitKind, String), Unit>,
     habits: BTreeSet<String>,
     revision: String,
@@ -286,13 +308,14 @@ impl Tables {
 
     /// Builds the index of the tables.
     fn index(tables: BTreeMap<String, Table>) -> Result<Self, TableError> {
-        let synonyms = index_synonyms(tables.get(SYNONYMS))?;
+        let (synonyms, alternatives) = index_synonyms(tables.get(SYNONYMS))?;
         let units = index_units(tables.get(UNITS))?;
         let habits = index_habits(&tables)?;
         let revision = revision(&tables);
         Ok(Self {
             tables,
             synonyms,
+            alternatives,
             units,
             habits,
             revision,
@@ -355,6 +378,11 @@ impl Tables {
         let mut entries: Vec<NameEntry> = self
             .synonyms
             .iter()
+            .chain(
+                self.alternatives
+                    .iter()
+                    .map(|(key, synonym)| (key, synonym)),
+            )
             .map(|((kind, word), synonym)| {
                 NameEntry::synonym(word.clone(), *kind, synonym.to.clone())
             })
@@ -389,7 +417,11 @@ impl Tables {
             .map(|entry| (entry.kind, fold(&entry.text)))
             .collect();
         let mut issues = Vec::new();
-        for ((kind, word), synonym) in &self.synonyms {
+        for ((kind, word), synonym) in self.synonyms.iter().chain(
+            self.alternatives
+                .iter()
+                .map(|(key, synonym)| (key, synonym)),
+        ) {
             if known.contains(&(*kind, word.clone())) {
                 issues.push(TableIssue::SynonymIsName {
                     kind: *kind,
@@ -611,6 +643,10 @@ fn parse_entry(name: &str, text: &str, table: &toml_edit::Table) -> Result<Entry
         Some(item) => strings(name, line, item, "from")?,
         None => Vec::new(),
     };
+    let with = match table.get("with") {
+        Some(item) => arguments(name, line, item)?,
+        None => Vec::new(),
+    };
     Ok(Entry {
         rule,
         class,
@@ -620,8 +656,41 @@ fn parse_entry(name: &str, text: &str, table: &toml_edit::Table) -> Result<Entry
         to: string(name, line, table, "to")?,
         alternative: string(name, line, table, "alternative")?,
         problem: string(name, line, table, "problem")?,
+        with,
         line,
     })
+}
+
+/// Returns the arguments of the key `with`: a table of parameter names with a
+/// truth value or a text each.
+fn arguments(
+    name: &str,
+    line: usize,
+    item: &Item,
+) -> Result<Vec<(String, SynonymArg)>, TableError> {
+    let invalid = || {
+        TableError::new(
+            name,
+            line,
+            "`with` must be a table of parameter names with a bool or a string each".to_owned(),
+        )
+    };
+    let table = item.as_table_like().ok_or_else(invalid)?;
+    let mut found = Vec::new();
+    for (key, value) in table.iter() {
+        let value = if let Some(flag) = value.as_bool() {
+            SynonymArg::Bool(flag)
+        } else if let Some(text) = value.as_str() {
+            SynonymArg::Text(text.to_owned())
+        } else {
+            return Err(invalid());
+        };
+        found.push((key.to_owned(), value));
+    }
+    if found.is_empty() {
+        return Err(invalid());
+    }
+    Ok(found)
 }
 
 /// Returns the string of the key of the table.
@@ -671,13 +740,20 @@ fn line_of_item(text: &str, item: &Item) -> usize {
     item.span().map_or(0, |span| line_of(text, span.start))
 }
 
-/// Builds the index of the synonyms.
-fn index_synonyms(
-    table: Option<&Table>,
-) -> Result<HashMap<(NameKind, String), Synonym>, TableError> {
+/// Synonyms indexed by kind and folded word, and the further targets of the
+/// parameter names that name several parameters.
+type SynonymIndex = (
+    HashMap<(NameKind, String), Synonym>,
+    Vec<((NameKind, String), Synonym)>,
+);
+
+/// Builds the index of the synonyms. A written parameter name may have several
+/// targets; any other written form appears once within its kind.
+fn index_synonyms(table: Option<&Table>) -> Result<SynonymIndex, TableError> {
     let mut index = HashMap::new();
+    let mut alternatives = Vec::new();
     let Some(table) = table else {
-        return Ok(index);
+        return Ok((index, alternatives));
     };
     for entry in &table.entries {
         let error = |message: String| TableError::new(&table.name, entry.line, message);
@@ -696,6 +772,11 @@ fn index_synonyms(
         let class = entry
             .class
             .ok_or_else(|| error("a synonym needs `class`".into()))?;
+        if !entry.with.is_empty() && kind != NameKind::Command {
+            return Err(error(
+                "`with` is allowed for synonyms of commands only".into(),
+            ));
+        }
         for word in &entry.from {
             let folded = fold(word);
             if folded == fold(&to) {
@@ -705,16 +786,34 @@ fn index_synonyms(
                 to: to.clone(),
                 rule: entry.rule,
                 class,
+                with: entry.with.clone(),
             };
-            if index.insert((kind, folded), synonym).is_some() {
-                return Err(error(format!(
-                    "`{word}` appears twice among {} synonyms",
-                    kind.as_str()
-                )));
+            let key = (kind, folded);
+            match index.get(&key) {
+                None => {
+                    index.insert(key, synonym);
+                }
+                Some(first)
+                    if kind == NameKind::Param
+                        && fold(&first.to) != fold(&synonym.to)
+                        && !alternatives.iter().any(
+                            |(other, known): &((NameKind, String), Synonym)| {
+                                *other == key && fold(&known.to) == fold(&synonym.to)
+                            },
+                        ) =>
+                {
+                    alternatives.push((key, synonym));
+                }
+                Some(_) => {
+                    return Err(error(format!(
+                        "`{word}` appears twice among {} synonyms",
+                        kind.as_str()
+                    )));
+                }
             }
         }
     }
-    Ok(index)
+    Ok((index, alternatives))
 }
 
 /// Builds the index of the units.

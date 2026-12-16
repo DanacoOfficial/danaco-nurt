@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the reuse of a stored run that passed (`test.run cache: true`).
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the reuse of a stored run that passed (`test.run cache: true`).
@@ -112,7 +112,8 @@ fn failed_covered_and_repeated_runs_are_not_reused() {
     let project = tempfile::tempdir().unwrap();
     write(project.path(), "a.txt", "one");
     let covered = Value::Map(Default::default());
-    let cases: [(&str, &str, Vec<(&str, Value)>); 3] = [
+    type Case<'a> = (&'a str, &'a str, Vec<(&'a str, Value)>);
+    let cases: [Case<'_>; 3] = [
         ("run-1", "failed", Vec::new()),
         ("run-2", "passed", vec![("coverage", covered)]),
         ("run-3", "passed", vec![("repetitions", Value::Int(3))]),

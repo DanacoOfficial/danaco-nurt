@@ -6,7 +6,7 @@
 // Responsibility:   `patch`: application of a unified or git diff to the files under a root directory, in one transaction.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `patch`: application of a unified or git diff to the files under a root
@@ -66,7 +66,7 @@ use crate::common::etag::{Observed, check_expectation, observe};
 use crate::common::mutation::{apply_changes, planned_change};
 use crate::common::notable::{at_path, preserved_text};
 use crate::common::params::{EncodingParam, IfMatch, if_match_param};
-use crate::common::path::{path_arg, path_arg_for_change};
+use crate::common::path::{path_arg, path_arg_for_change, resolve};
 use crate::common::text::{TextFile, read_text, text_change};
 
 /// Name of the command in the catalog.
@@ -158,10 +158,19 @@ impl EffectStage for ApplyPatch {
                 format!("`{COMMAND}` takes no input records: start the pipeline with `{COMMAND}`"),
             ));
         }
-        let settings = Settings::from_args(args, ctx)?;
-        let text = patch_text(args, ctx)?;
-        let patch = Patch::parse(&text).map_err(|error| patch_error(&error, &settings.root))?;
+        let mut settings = Settings::from_args(args, ctx)?;
+        let (text, inline) = patch_text(args, ctx)?;
         let fs = ctx.require_fs()?;
+        let patch = Patch::parse(&text).map_err(|error| {
+            let reported = patch_error(&error, &settings.root);
+            match (&error, inline) {
+                (PatchError::NoChanges, true) => path_given_as_diff(reported, &text, fs, ctx),
+                _ => reported,
+            }
+        })?;
+        if !args.is_given(STRIP) && has_git_prefixes(&patch) {
+            settings.options.strip = 1;
+        }
         let originals = read_originals(ctx, fs, &patch, &settings)?;
         let planned = plan_patch(&patch, &settings.options, |path| {
             originals
@@ -309,6 +318,24 @@ impl Settings {
     }
 }
 
+/// Whether every section names its old file with `a/` and its new file with
+/// `b/`, as `git diff` writes them: without `strip` such a patch is applied
+/// with `strip: 1`, as `git apply` does.
+fn has_git_prefixes(patch: &Patch) -> bool {
+    !patch.files.is_empty()
+        && patch.files.iter().all(|file| {
+            (file.old_path.is_some() || file.new_path.is_some())
+                && file
+                    .old_path
+                    .as_deref()
+                    .is_none_or(|path| path.starts_with("a/"))
+                && file
+                    .new_path
+                    .as_deref()
+                    .is_none_or(|path| path.starts_with("b/"))
+        })
+}
+
 /// Non-negative integer parameter; zero without a value.
 fn count_param(args: &BoundArgs, name: &str) -> Result<usize> {
     match args.int(name)? {
@@ -323,8 +350,9 @@ fn count_param(args: &BoundArgs, name: &str) -> Result<usize> {
     }
 }
 
-/// Text of the diff from `diff` or from the file `from`.
-fn patch_text(args: &BoundArgs, ctx: &ExecCtx) -> Result<String> {
+/// Text of the diff from `diff` or from the file `from`, and whether it was
+/// given inline as `diff`.
+fn patch_text(args: &BoundArgs, ctx: &ExecCtx) -> Result<(String, bool)> {
     let inline = args.text(DIFF)?;
     let file = path_arg(args, FROM, ctx)?;
     match (inline, file) {
@@ -332,8 +360,8 @@ fn patch_text(args: &BoundArgs, ctx: &ExecCtx) -> Result<String> {
             ErrorCode::ParamConflict,
             format!("give the diff either as `{DIFF}` or with `{FROM}`, not both"),
         )),
-        (Some(text), None) => Ok(text.to_owned()),
-        (None, Some(path)) => Ok(read_text(ctx, &path, EncodingParam::Auto)?.text),
+        (Some(text), None) => Ok((text.to_owned(), true)),
+        (None, Some(path)) => Ok((read_text(ctx, &path, EncodingParam::Auto)?.text, false)),
         (None, None) => Err(Error::new(
             ErrorCode::MissingParam,
             format!(
@@ -341,6 +369,31 @@ fn patch_text(args: &BoundArgs, ctx: &ExecCtx) -> Result<String> {
             ),
         )),
     }
+}
+
+/// The error of a `diff` that holds only the path of an existing file: the
+/// message says so and the fix passes the path as `from`.
+fn path_given_as_diff(reported: Error, text: &str, fs: &dyn Fs, ctx: &ExecCtx) -> Error {
+    let named = text.trim();
+    if named.is_empty() || named.contains('\n') {
+        return reported;
+    }
+    let Ok(path) = resolve(ctx, named) else {
+        return reported;
+    };
+    if !matches!(observe(fs, &path), Ok(Observed::Present(..))) {
+        return reported;
+    }
+    let shown = path.to_language_string();
+    Error::new(
+        ErrorCode::Format,
+        format!(
+            "`{DIFF}` holds the path {shown:?}, not a diff: give the file of the diff as `{FROM}`"
+        ),
+    )
+    .with_problem("path_as_diff")
+    .with_found(named.to_owned())
+    .with_fix(format!("{COMMAND} {FROM}: {shown:?}"))
 }
 
 /// `E_PATCH_REJECTED`, `E_NOT_FOUND`, `E_EXISTS` or `E_FORMAT` for an error of
@@ -1178,14 +1231,23 @@ mod tests {
         assert_eq!(run.effect.targets, Some(1));
     }
 
-    /// Covers the case: strip zero keeps the prefixes.
+    /// Covers the case: strip zero given keeps the prefixes.
     #[test]
     fn strip_zero_keeps_the_prefixes() {
         let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
-        let error = run(&test, &args(&modify_b(), &[])).unwrap_err();
+        let error = run(&test, &args(&modify_b(), &[(STRIP, Value::Int(0))])).unwrap_err();
         assert_eq!(error.code(), ErrorCode::NotFound);
         let created = test.fs().exists(&abs("/work/a/notes.txt"));
         assert!(!created);
+    }
+
+    /// Covers the case: without strip the prefixes `a/` and `b/` of git are
+    /// removed, as `git apply` removes them.
+    #[test]
+    fn without_strip_the_prefixes_of_git_are_removed() {
+        let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
+        run(&test, &args(&modify_b(), &[])).unwrap();
+        assert_eq!(read(&test, "/work/notes.txt"), b"a\nB\nc\n");
     }
 
     /// Covers the case: lf diff keeps crlf encoding and byte order mark.

@@ -59,17 +59,30 @@ ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\" format: a
 corrections = [{ rule = 'V01', class = 'F', from = 'atuo', to = 'auto' }]
 
 [[case]]
-id = 'correction/generated/value-typos/archive-extract/on-conflict-oevrwrite'
+id = 'correction/generated/value-typos/archive-create/owner-perserve'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The value oevrwrite of on_conflict is within the distance threshold of overwrite only.'
+summary = 'The value perserve of owner is within the distance threshold of preserve only.'
 method = "correct"
-program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: oevrwrite'
+program = 'find "/home/user/app" |> archive.create "/home/user/a.zip" owner: perserve'
 
 [case.expect]
-ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: overwrite'
-corrections = [{ rule = 'V01', class = 'F', from = 'oevrwrite', to = 'overwrite' }]
+ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\" owner: preserve"
+corrections = [{ rule = 'V01', class = 'F', from = 'perserve', to = 'preserve' }]
+
+[[case]]
+id = 'correction/generated/value-typos/archive-extract/on-conflict-erorr'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value erorr of on_conflict is within the distance threshold of error only.'
+method = "correct"
+program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: erorr'
+
+[case.expect]
+ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: error'
+corrections = [{ rule = 'V01', class = 'F', from = 'erorr', to = 'error' }]
 
 [[case]]
 id = 'correction/generated/value-typos/code-call-hierarchy/direction-btoh'

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Effect report and request envelope. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Effect report and request envelope
@@ -52,7 +52,7 @@ name never appears in the output of a program.
 | `verdict` | `OK`, `ERROR`, `DECISION` | the verdict of the result, section 4.1; set when the report is reduced for a response, absent in a report as the executor builds it |
 | `kind` | text, required | the changing command, or the source command of a reading program (`replace`, `remove`, `run`, `find`); `request` for envelope errors detected before any program is known |
 | `op` | integer from 1 | trash entry of the operation; absent for reading programs, previews and changing programs without targets |
-| `ran` | text | canonical text of the program that ran; present only when corrections were applied |
+| `ran` | text | canonical text of the program that ran; present only when corrections were applied or another program ran in place of the written text: the reading of a sentence, an accepted candidate or a filled parameter |
 | `elevated` | `true` | present only when the operation ran with elevated rights |
 | `backend` | `self`, `broker`, `sudo`, `doas`, `run0` | elevation backend that ran the operation; present only with `elevated` |
 | `as_user` | text | account the operation ran as, when the call gave `as_user` |
@@ -81,6 +81,7 @@ name never appears in the output of a program.
 | `timing` | object | `parse_ms`, `read_ms`, `plan_ms`, `apply_ms` (verbosity `detailed`) |
 | `parts` | list | the parts of a control construct in order, section 2.1 |
 | `parts_total` | integer | number of parts when `parts` is shortened to the first 200 |
+| `background` | non-empty list | results of earlier calls of the session that ended in the background since the previous answer of the session, each given once, section 2.4 |
 
 ### 2.1 Parts of a control construct
 
@@ -172,6 +173,32 @@ file. Kept results are bound by the keys `continuation.max_age`,
 `continuation.max_count` and `continuation.max_size`; a continuation that
 expired ends with `E_CONTINUATION_EXPIRED`.
 
+### 2.4 Results that end in the background
+
+A host that serves agents (`nurt serve`, `nurt mcp`) does not hold a call longer than 3.5 s.
+A call that has not ended by then answers at once with the status `running`
+and a record `job` whose `id` names the call (`c1`) and whose `delivery` is
+`next_answer`; the call goes on in the background, also when it holds a pipe,
+a redirection, `steps` or `verify`. A program of `run` that continued as a job
+(`j3`) after the `wait` of `run` is followed in the same way. When the call
+or the job ends, its result is kept for the session, and the next answer of
+the session lists it once in `background`, with:
+
+| Member | Meaning |
+|---|---|
+| `id` | identifier of the call (`c1`) or of the job (`j3`) |
+| `program` | program of the call |
+| `kind`, `status` | kind and status of the report of the call that ended |
+| `elapsed_ms` | milliseconds from the start of the call to its end |
+| `op` | log entry of the change, for `undo` |
+| `text` | the result in the text form, as the call would have answered |
+
+The text forms write each result before the result of the answer, as a line
+`finished in the background: c1 · 41.2s · <program>` followed by its text
+indented by two spaces; these lines are not counted in `budget_chars`. A
+preview and a cancelled call never continue in the background, and the
+command line, whose process ends with its call, waits for the call.
+
 ## 3. Status
 
 | Status | Meaning | Rules |
@@ -211,9 +238,19 @@ JSON form carries the same word in the field `verdict`.
 
 | Verdict | When |
 |---|---|
-| `ERROR` | the report carries an error that asks for no decision; a run that did not end with the exit code 0 (or ended by a signal, a time limit or a stall), a test run that failed or did not run, an analysis that did not pass and a project check that failed, although the program itself finished; a list of findings (`git.review`) that holds a finding of the severity `error` |
+| `ERROR` | the report carries an error that asks for no decision; a run that did not end with the exit code 0 (or ended by a signal, a time limit or a stall), a test run that failed or did not run, an analysis that did not pass and a project check that failed, although the program itself finished (reading a job with `jobs` or a stored test run with `test.show` is not such a run: the verdict is `OK` and the first line states the state and the exit code of the job); a list of findings (`git.review`) that holds a finding of the severity `error` |
 | `DECISION` | the result waits for an approval or a choice: the status `planned`; an error `E_CONFIRM`, `E_APPROVAL_REQUIRED` or `E_AMBIGUOUS`; `E_LIMIT` with the problem `approval_required`; a repository operation (`git.merge`, `git.rebase`, `git.pull`) that stopped with conflicts to resolve, error `E_GIT_CONFLICT` with the effect applied |
 | `OK` | every other result |
+
+A loop whose condition reads `exit_code` states which exit code it waits for.
+When that condition ends the loop (`repeat until: exit_code == 1`, or a `while
+exit_code == 0` whose condition stops holding), the last program is a row of
+the records, the report has no `exec`, and the exit code of that program is
+not the outcome of the program: the verdict is `OK` and the process `nurt`
+ends with 0. This applies only when that exit code is not 0: a loop that ends
+with a program that exited with 0 (`repeat until: exit_code == 0`) keeps the
+program in `exec`. A loop that ends by another condition, by `break` or by its
+limit keeps the rule above.
 
 The rest of the line is, in this order, where the result has it:
 
@@ -273,7 +310,7 @@ Examples:
 OK replace · 2 repl · 1 file · undo 19775
 OK remove · nothing matched
 OK git.push · irreversible: remote_ref_updated
-DECISION erase · E_CONFIRM · 30 000 files · confirm: "<token>"
+DECISION erase · E_APPROVAL_REQUIRED · critical command `erase` · next: approve: true
 DECISION git.push · E_APPROVAL_REQUIRED · critical command `git.push` · next: approve: true
 ERROR git.review · 2 errors · 1 warning
 OK git.commit · 4a2da36 "feat: add files" · master · 2 files · lines +6 −0 · undo 5
@@ -408,7 +445,7 @@ command that observed the condition.
 | `system_path` | alert | report | target in a system directory |
 | `home_config` | warning | report | configuration in the home directory (`~/.ssh`, `~/.config`, shell profiles) |
 | `mass_delete` | warning, alert at ten times the threshold | report | deleted files from `mass_files` (100), bytes from `mass_bytes` (1 GiB) or share from `mass_ratio` (80%) |
-| `delete_tree` | notice | report | recursive deletion of a non-empty directory |
+| `delete_tree` | notice | report | recursive deletion of a non-empty directory; `count` is the number of entries deleted in the tree, the directory itself included, as the counters of the summary count them |
 | `overwrote_existing` | warning | report | existing files replaced by a write, move or copy |
 | `file_emptied` | warning | report | a file with content became empty |
 | `size_shrunk` | warning | report | size shrank by `shrink_ratio` (50%, files from 1 KiB) or more |
@@ -441,6 +478,7 @@ command that observed the condition.
 | `alias_shared` | warning | command | a node referenced by aliases was changed |
 | `keys_created` | info | command | intermediate keys were created |
 | `duplicate_key` | warning | command | a repeated key; the last occurrence was changed |
+| `syntax_errors_added` | warning | command | a change kept with `validate: warn` adds syntax errors to a file of a known format; `count` gives their number |
 | `semantic_fallback` | notice | command | a code operation fell back to syntax analysis |
 | `references_left` | notice | command | textual references to the old name remain |
 | `rename_incomplete` | warning | command | a rename did not reach every reference |
@@ -495,7 +533,10 @@ command that observed the condition.
 | `opaque_script` | notice | command | a program ran a script given in its arguments (`bash -c`, `python -c`); the effects of the script are not classified |
 | `low_space` | warning | command | a write leaves less free space on its volume than `space.warn_below` (`path` names the first target on the volume); the write is applied, and the note stays at the verbosity `quiet` |
 | `native_fallback` | notice | command | an administration command ran the program of the system because the native interface (system call, netlink or D-Bus) is not available on this system (`path` names the target, `detail` is `fallback: program` with the reason) |
+| `approval_needed` | info | command | a preview of a change that the call applies only with the call option `approve: true`: a critical command or a run with elevated rights; `detail` is the reason, and the first line of the text ends with `next: preview: false approve: true` |
 | `session_conclusion` | info | command | a conclusion that joins the result with the facts of its session (`detail` is one sentence and, after `; next: `, the program of the next step): a run, a test run or a check that took at least 50% longer than the earlier one of the same kind in the session (and at least 2 s), with the program `session.changes diff: true` when files changed between the two |
+| `lock_skipped` | warning | command | a lock that excludes concurrent changes of the host was not taken, as the account may not create its file: `firewall.allow`, `firewall.deny` and `firewall.remove` without the right to write in `/run` (on Windows: an account that is not an administrator, which cannot enter the private namespace of the mutex `NurtFirewall\Changes`) run without the host lock; `path` names the lock file or the mutex and `detail` the reason |
+| `log_state_not_recorded` | warning | command | the log did not record the state that the operation gave an entry: an `undo` by inverse programs that could not mark the entry `undone`, or an entry with nothing to restore that could not be expired as irreversible; `detail` names the entry and the error, and `history` keeps the entry `available` until the next undo or expiry pass |
 | `deprecated_shell` | warning | command | a run used a shell: the parameter `shell`, or a call of `bash -c`, `sh -c`, `pwsh -Command` or `cmd /C`; the form stays for compatibility, and `detail` holds `deprecated: shell` and the replacement: when the line has a translation, the program of Nurt that replaces it when it fits in one line of at most 120 characters (a pointer to `help skill: "bash-migration"` otherwise), and when it has none, the general replacement `use: run ["program", "argument"] or a command of Nurt`; the note is given once for a session, in one line |
 
 ## 7. Irreversible effects (`irreversible`)
@@ -506,7 +547,8 @@ native bytes of `path` when it is not valid Unicode.
 | Reason | When |
 |---|---|
 | `external_effect` | a program with an effect outside the local file system was run (publishing, deployment, remote shells) |
-| `remote_ref_updated` | references of a remote repository were updated or fetched |
+| `remote_ref_updated` | references of a remote repository were updated (`git.push`) |
+| `remote_refs_fetched` | references of a remote repository were fetched into the local repository that `path` names, with the address of the remote in `detail` (`git.clone`, `git.fetch`, `git.pull`) |
 | `network` | a network request that changes remote state was sent |
 | `database` | a database was changed without a preserved copy |
 | `process_stopped` | a process or job was stopped |
@@ -532,9 +574,10 @@ with a path already name that many targets. A file that the operation created
 has no previous content to lose and has no entry. A change of a path below a
 name of `run.preimage_exclude`, below a cache directory of a tool
 (`__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox`,
-`.hypothesis`) or ignored by a `.gitignore` file of its repository is not
-announced as irreversible when its previous content was not kept; the change
-stays in `changes`. The JSON form and the verbosity `detailed` list every entry
+`.hypothesis`) is not announced as irreversible when its previous content was
+not kept; the change stays in `changes`. A path that only a `.gitignore` file
+lists is announced like any other path, since such files also list
+configuration and data (`.env`, `*.db`). The JSON form and the verbosity `detailed` list every entry
 with its description. The other text and compact forms write one line per
 reason: `irreversible  <reason>  <N> files  (first: <path>)`, with the path alone
 when there is one file and `(under: <directory>)` when only the common

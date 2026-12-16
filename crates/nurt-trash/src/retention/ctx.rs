@@ -6,7 +6,7 @@
 // Responsibility:   Retention over the shared context of the log store.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Retention over the shared context of the log store.
@@ -173,11 +173,17 @@ impl CtxStore<'_> {
         }
     }
 
-    /// Entry parts of a volume. With `review` the state file of an entry made
-    /// by another account is not read: the review does not expire such an
-    /// entry and counts its bytes as held whatever its state is, so the entry
-    /// is taken as committed.
-    fn collect_entries(&self, volume: &AbsPath, review: bool) -> Result<Vec<EntryFacts>> {
+    /// Entry parts of a volume, or with `only` the parts of that entry alone,
+    /// read without listing the other entries. With `review` the state file of
+    /// an entry made by another account is not read: the review does not
+    /// expire such an entry and counts its bytes as held whatever its state
+    /// is, so the entry is taken as committed.
+    fn collect_entries(
+        &self,
+        volume: &AbsPath,
+        review: bool,
+        only: Option<OpId>,
+    ) -> Result<Vec<EntryFacts>> {
         let layout = self.log(volume)?;
         let now = self.0.clock.stamp();
         let age = self.age_state()?;
@@ -187,7 +193,11 @@ impl CtxStore<'_> {
         let commits = Commits::new(self.0);
         let mut entries = Vec::new();
         let ops_dir = layout.ops_dir()?;
-        for op in layout::entries(fs, &layout)? {
+        let listed = match only {
+            Some(op) => vec![op],
+            None => layout::entries(fs, &layout)?,
+        };
+        for op in listed {
             let entry = EntryLayout::new(ops_dir.join_name(&layout::entry_name(op))?);
             // The manifest is read first: an entry directory without a usable
             // manifest is skipped, so its state file is never opened.
@@ -224,7 +234,11 @@ impl CtxStore<'_> {
                 basis_of(&manifest.time_basis, &age, &now),
             ));
         }
-        for op in self.reaped_ops(&layout)? {
+        let reaped = self.reaped_ops(&layout)?;
+        for op in reaped
+            .into_iter()
+            .filter(|op| only.is_none_or(|only| only == *op))
+        {
             let entry = layout.reaped(op)?;
             let rolled_back = manifest::read_state(fs, &entry.state()?)
                 .is_ok_and(|record| commits.rolled_back(op, &record));
@@ -568,12 +582,17 @@ impl RetentionStore for CtxStore<'_> {
 
     /// Returns the facts of the entries of the volume.
     fn entries(&self, volume: &AbsPath) -> Result<Vec<EntryFacts>> {
-        self.collect_entries(volume, false)
+        self.collect_entries(volume, false, None)
     }
 
     /// Returns the facts of the entries of the volume for the review.
     fn review_entries(&self, volume: &AbsPath) -> Result<Vec<EntryFacts>> {
-        self.collect_entries(volume, true)
+        self.collect_entries(volume, true, None)
+    }
+
+    /// Returns the facts of the parts of the entry `op` on the volume.
+    fn entry_parts(&self, volume: &AbsPath, op: OpId) -> Result<Vec<EntryFacts>> {
+        self.collect_entries(volume, false, Some(op))
     }
 
     /// Returns the length of the file in the area when it exists.

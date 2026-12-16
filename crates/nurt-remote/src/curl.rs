@@ -6,7 +6,7 @@
 // Responsibility:   The HTTP connection of Kerberos authentication: the program curl negotiates with the ticket of the user.
 // Dependencies:     crate::winrm
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The HTTP connection of Kerberos authentication.
@@ -48,7 +48,12 @@ impl CurlHttp {
 /// The arguments of `curl` that post a body from the standard input to `url`
 /// with the headers and the ticket of the user.
 #[must_use]
-pub fn arguments(url: &str, headers: &[(String, String)], timeout: Duration, verify: bool) -> Vec<String> {
+pub fn arguments(
+    url: &str,
+    headers: &[(String, String)],
+    timeout: Duration,
+    verify: bool,
+) -> Vec<String> {
     let mut args: Vec<String> = [
         "--silent",
         "--show-error",

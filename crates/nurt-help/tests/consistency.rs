@@ -6,7 +6,7 @@
 // Responsibility:   Consistency of generated texts, pages and guides with the catalog.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Consistency of generated texts, pages and guides with the catalog.
@@ -106,7 +106,7 @@ fn core_command_lines_use_only_names_of_the_catalog() {
                 if !param.values.is_empty() {
                     for item in hint
                         .trim_end_matches('*')
-                        .trim_matches(['[', ']'])
+                        .trim_matches(['[', ']', '(', ')'])
                         .split('|')
                         .filter(|item| !item.is_empty())
                     {

@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Documents git.resolve.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.resolve
@@ -68,7 +68,9 @@ znaczenia dla takiego pliku, a fragmentów nie można wybierać.
 
 Plik i indeks zmieniają się w jednej operacji kosza, więc jedno `undo`
 przywraca znaczniki, plik i etapy konfliktu. Polecenie nie tworzy rewizji, nie
-przesuwa gałęzi i nie kontynuuje operacji.
+przesuwa gałęzi i nie kontynuuje operacji. Zmiana pliku liczy rozstrzygnięte
+fragmenty jako zamiany (`2 repl` dla dwóch fragmentów); plik rozstrzygnięty
+w całości nie ma takiego licznika.
 
 Rekord `effect` rozstrzygnięcia zgłasza, co zostało: `conflicts` zawiera ścieżki,
 które nadal mają etapy konfliktu, `conflicts_left` ich liczbę, `in_progress`

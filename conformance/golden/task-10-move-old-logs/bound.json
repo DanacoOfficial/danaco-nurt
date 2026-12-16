@@ -1,8 +1,8 @@
 {
   "nurt": "1.2",
   "bound": "1.2",
-  "catalog_rev": "sha256:2b8d44460ac488a496fc483a2f40801ce18ef81c83ac907684b3a8369427b1f0",
-  "corr_rev": "sha256:20eac2e66fd6eae9029abc1167ba447f5982c16164265e9b5dbd5f90867f69bf",
+  "catalog_rev": "sha256:c148064cc34a016eba67ef5211b52a79c2157125033d9b85aaa3d56e536a3e0b",
+  "corr_rev": "sha256:99aaeb516ed20843b0bdaf6d6b9e2620916012060e2614dcd10489a79cb43846",
   "program": {
     "statements": [
       {
@@ -247,7 +247,7 @@
                 "name": "on_conflict",
                 "value": {
                   "t": "enum",
-                  "v": "overwrite"
+                  "v": "error"
                 },
                 "default": true
               }

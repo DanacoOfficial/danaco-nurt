@@ -6,7 +6,7 @@
 // Responsibility:   Examples of the page of `edit` and the behaviour of `edit` on the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of the page of `edit` and the behaviour of `edit` on the virtual
@@ -24,8 +24,8 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::log::{LogStore, RollbackReason, TargetIndex, TargetPath};
 use nurt_contracts::keypath::KeyPath;
+use nurt_contracts::log::{LogStore, RollbackReason, TargetIndex, TargetPath};
 use nurt_contracts::record::Change;
 use nurt_contracts::report::Notable;
 use nurt_contracts::services::{

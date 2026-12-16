@@ -6,7 +6,7 @@
 // Responsibility:   `list`: the entries of a directory, and the listing shared with `find`.
 // Dependencies:     globset, nurt_contracts, nurt_testkit, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `list`: the entries of a directory, and the listing shared with `find`.
@@ -44,13 +44,16 @@ use nurt_contracts::stage::{
     StageDescriptor, StageImpl, StageInput, StageOutput, StaticInfo,
 };
 use nurt_contracts::value::{Bytes, Record, Size, Value};
+use nurt_text::TextCodec;
 use unicode_normalization::UnicodeNormalization;
 
 use super::file_types::TypeFilter;
 use crate::common::entry::{add_special_node, entry_record, link_type};
 use crate::common::params::{WalkFilters, walk_filters};
 use crate::common::path::{path_arg, path_field, path_list_arg};
+use crate::common::text::{record_line_ending, text_codec};
 use crate::details::accounts::Accounts;
+use crate::details::content;
 use crate::fuzzy::FuzzyQuery;
 use crate::registry;
 use crate::walk::{self, KindFilter, WalkItem, WalkOptions, WalkSummary, Walker};
@@ -521,12 +524,20 @@ impl Listing {
 ///
 /// On Unix the fields are `name (id)`; on Windows the owner is the account
 /// identifier of the security descriptor and the group stays absent.
+///
+/// The fields recognised from the leading bytes of a file (`encoding`,
+/// `line_ending`, `bom`, `mime`, `binary`) are added the same way, only when
+/// a later stage names them (`find "/srv" |> select path encoding`).
 struct Identity {
     owner: bool,
     group: bool,
     windows: bool,
     accounts: Accounts,
+    codec: Option<TextCodec>,
 }
+
+/// Fields of an entry recognised from the leading bytes of the file.
+const CONTENT_FIELDS: [&str; 5] = ["encoding", "line_ending", "bom", "mime", "binary"];
 
 impl Identity {
     /// Builds the demand for fields from the context.
@@ -543,12 +554,40 @@ impl Identity {
         } else {
             Accounts::default()
         };
+        let codec = CONTENT_FIELDS
+            .iter()
+            .any(|field| named(field))
+            .then(|| text_codec(ctx));
         Self {
             owner,
             group,
             windows,
             accounts,
+            codec,
         }
+    }
+
+    /// Adds the demanded fields recognised from the leading bytes of a file;
+    /// a file that cannot be read keeps them absent.
+    fn add_content(&self, fs: &dyn Fs, path: &AbsPath, meta: &FileMeta, record: &mut Entry) {
+        let Some(codec) = &self.codec else {
+            return;
+        };
+        if meta.kind != FileKind::File {
+            return;
+        }
+        let Ok(prefix) = content::read_prefix(fs, path) else {
+            return;
+        };
+        let complete = u64::try_from(prefix.len()).unwrap_or(u64::MAX) >= meta.size;
+        let sniffed = content::sniff(path, &prefix, complete, codec);
+        record.mime = Some(sniffed.mime.clone());
+        record.binary = Some(sniffed.binary);
+        if let Some(encoding) = &sniffed.encoding {
+            record.encoding = Some(encoding.label.clone());
+            record.bom = Some(encoding.bom);
+        }
+        record.line_ending = sniffed.line_ending.map(record_line_ending);
     }
 
     /// Adds the demanded fields to the record.
@@ -664,6 +703,8 @@ impl Collector<'_> {
     fn record(&self, entry: &walk::Entry, meta: &FileMeta) -> Entry {
         let mut record = entry_record(&entry.path, meta);
         self.identity.add(self.fs, &entry.path, meta, &mut record);
+        self.identity
+            .add_content(self.fs, &entry.path, meta, &mut record);
         add_special_node(self.fs, &entry.path, &mut record);
         if is_link(entry.kind) {
             record.link_type = link_type(entry.kind);

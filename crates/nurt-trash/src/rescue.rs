@@ -6,7 +6,7 @@
 // Responsibility:   Cascade of preservation paths and the alert of content that could not be kept.
 // Dependencies:     nurt_contracts, nurt_fs, hex, uuid
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cascade of preservation paths and the alert of content that could not be
@@ -764,8 +764,9 @@ pub(crate) fn reason_text(reason: Irreversible) -> &'static str {
         Irreversible::ExternalEffect => {
             "a program with an effect outside the local file system was run"
         }
-        Irreversible::RemoteRefUpdated => {
-            "references of a remote repository were updated or fetched"
+        Irreversible::RemoteRefUpdated => "references of a remote repository were updated",
+        Irreversible::RemoteRefsFetched => {
+            "references of a remote repository were fetched into the local repository"
         }
         Irreversible::Network => "a network request that changes remote state was sent",
         Irreversible::Database => "a database was changed without a preserved copy",

@@ -11,7 +11,7 @@ commands: [list, find, read, write, search, copy, move, remove, create, rename, 
 <!-- Responsibility:   Guide: habits from PowerShell and how Nurt corrects, translates or rejects them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # migracja z PowerShell {#powershell-migration}
@@ -302,6 +302,11 @@ Kod wyjścia wynosi 0 po powodzeniu, 1 po błędzie kończącym albo gdy ostatni
 | administracja | `ScheduledTasks`, `NetSecurity`, `Storage`, `NetTCPIP`, `NetAdapter`, `DnsClient`, `CimCmdlets`, `Get-WinEvent`, `ActiveDirectory`, `Hyper-V`, `IISAdministration`, `WebAdministration`; każdy cmdlet wywołuje natywne polecenie Nurt realizujące to samo zadanie |
 | typy .NET | emulacja często używanych typów z przestrzeni `System`, `System.IO`, `System.Text`, `System.Collections`, `System.Net`, `System.Security.Cryptography`, `System.Xml`, `System.Diagnostics` i `System.Threading`, na przykład `[System.IO.File]::ReadAllText()`, `[Math]::Round()`, `[DateTime]::UtcNow`, `[Convert]::ToBase64String()` |
 | COM w systemie Windows | `WScript.Shell`, `Scripting.FileSystemObject` i `Shell.Application` przez `New-Object -ComObject` i `[Activator]::CreateInstance([type]::GetTypeFromProgID(…))` |
+
+## Moduły, zadania i zdalne wykonanie {#modules-jobs-and-remote-execution}
+
+| Obszar | Zakres |
+|---|---|
 | moduły | `Import-Module`, manifesty `.psd1`, skrypty `.psm1`, `Export-ModuleMember`, `$env:PSModulePath`, `Install-Module` z PowerShell Gallery |
 | zadania | `Start-Job`, `Start-ThreadJob`, `ForEach-Object -Parallel`, `Receive-Job`, `Wait-Job` |
 | zdalne wykonanie | `Invoke-Command`, `New-PSSession` i `Enter-PSSession`: `-ComputerName` z protokołem zdalnym przez WS-Management (HTTPS, NTLM, Basic albo bilet Kerberos), `-HostName` i `-SSHTransport` przez natywne polecenia zdalne Nurt po SSH |

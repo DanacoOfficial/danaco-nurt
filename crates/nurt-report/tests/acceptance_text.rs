@@ -6,7 +6,7 @@
 // Responsibility:   The text of results that the acceptance test found wanting: jobs, runs, tests, decisions, findings and tables.
 // Dependencies:     nurt_contracts, nurt_report, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The text of a finished job, a cut run, a timeout, a failed test, a request
@@ -187,6 +187,21 @@ fn a_failed_test_names_the_place_and_the_assertion() {
     );
     assert_eq!(lines[2], "    left: 2", "{shown}");
     assert!(!shown.contains("test_run("), "{shown}");
+}
+
+#[test]
+fn reading_a_failed_run_with_test_show_is_not_an_error() {
+    let mut report = test_report(
+        "failed",
+        1,
+        0,
+        vec![result("failed", "tests::bad_one", "assertion failed")],
+    );
+    report.kind = "test.show".to_owned();
+    let shown = text(&report, Verbosity::Normal);
+    assert!(shown.starts_with("OK test.show"), "{shown}");
+    let ran = test_report("failed", 1, 0, Vec::new());
+    assert!(text(&ran, Verbosity::Normal).starts_with("ERROR test.run"));
 }
 
 #[test]

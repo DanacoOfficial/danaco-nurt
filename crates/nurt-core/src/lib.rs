@@ -6,7 +6,7 @@
 // Responsibility:   Engine facade of Danaco Nurt.
 // Dependencies:     elevation, engine, error, events, frontend, language, nurt_catalog, nurt_plan
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Engine facade of Danaco Nurt.
@@ -42,23 +42,24 @@ pub mod error;
 pub mod events;
 #[cfg(feature = "extensions")]
 mod extensions;
-mod form_candidates;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;
+mod form_candidates;
 pub mod frontend;
 mod imports;
 mod insight;
 pub mod intent;
 pub mod inverse;
-mod log_setup;
 #[cfg(feature = "language")]
 pub mod language;
+mod log_setup;
 mod natural_language;
 pub mod paths;
 pub mod readcache;
 mod recipe;
 mod refusal;
 pub mod registry;
+mod scope_notice;
 #[cfg(feature = "schedule")]
 pub mod service_link;
 pub mod session;
@@ -68,9 +69,9 @@ pub mod system;
 mod system_services;
 pub mod timing;
 
-pub use elevation::{
-    AccountLog, ElevatedEnvelope, ElevatedOwner, parse_envelope, verify_owner,
-};
+pub use elevation::{AccountLog, ElevatedEnvelope, ElevatedOwner, parse_envelope, verify_owner};
+#[cfg(feature = "schedule")]
+pub use engine::ScheduledRuns;
 pub use engine::{CheckReport, Engine, EngineConfig, EngineInfo, ExecHandle, Formats};
 pub use error::EngineError;
 pub use events::{DeliveredEvent, EventBody, EventListener, Lifecycle};

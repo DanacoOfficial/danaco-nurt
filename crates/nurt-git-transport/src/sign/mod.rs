@@ -6,7 +6,7 @@
 // Responsibility:   OpenPGP and SSH signatures of commits and tags.
 // Dependencies:     nurt_contracts, object
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! OpenPGP and SSH signatures of commits and tags.
@@ -166,6 +166,20 @@ pub struct Signature {
     pub key: String,
     /// Where the secret key was held.
     pub source: KeySource,
+}
+
+impl Signature {
+    /// A signature in `format` with the armored text, the key that signed and
+    /// where the key was held; for signers outside this crate.
+    #[must_use]
+    pub fn new(format: SignatureFormat, armored: Vec<u8>, key: String, source: KeySource) -> Self {
+        Self {
+            format,
+            armored,
+            key,
+            source,
+        }
+    }
 }
 
 /// Creation and verification of detached signatures.

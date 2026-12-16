@@ -6,7 +6,7 @@
 // Responsibility:   Form errors that offer the programs with an accepted value, and the run of an accepted one.
 // Dependencies:     nurt_contracts, nurt_core, nurt_fs, tempfile
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
@@ -38,6 +38,9 @@ fn engine(dir: &Path) -> Engine {
             ConfigSources::isolated().with_overrides(toml_table(&overrides, "test").unwrap()),
         )
         .with_state_dir(dir.join("state"))
+        // The log and the trash of the state directory, which a changing
+        // command needs.
+        .with_system_log()
         .with_frontend(Arc::new(LanguageFrontend::new().unwrap()));
     Engine::open(config).unwrap()
 }
@@ -82,6 +85,32 @@ fn a_syntax_error_offers_the_expected_token_written_before_the_found_one() {
         .chain(error.candidates.iter().map(|c| c.program.as_str()))
         .collect();
     assert!(offered.contains(&"let a = [1, 2 ,3]\n@a"), "{error:?}");
+}
+
+#[test]
+fn a_program_with_a_line_break_in_a_raw_text_is_offered_on_one_line() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().to_string_lossy().replace('\\', "/");
+    let engine = engine(temp.path());
+    let program = format!("write \"{dir}/a.txt\" r#\"say \"hi\"\nbye\"# mode: sideways");
+    let report = engine.run(&Request::program(&program)).report;
+    let error = report.error.expect("an error");
+    assert_eq!(error.code(), ErrorCode::UnknownValue, "{error:?}");
+    let offered: Vec<&str> = error
+        .fix
+        .iter()
+        .map(String::as_str)
+        .chain(error.candidates.iter().map(|c| c.program.as_str()))
+        .collect();
+    assert!(!offered.is_empty(), "{error:?}");
+    for program in &offered {
+        assert!(!program.contains('\n'), "{program:?}");
+        assert!(program.contains(r#""say \"hi\"\nbye""#), "{program:?}");
+    }
+    let accepted = engine.run(&Request::program(offered[0])).report;
+    assert_eq!(accepted.status, ReportStatus::Ok, "{accepted:?}");
+    let written = std::fs::read_to_string(temp.path().join("a.txt")).unwrap();
+    assert!(written.starts_with("say \"hi\"\nbye"), "{written:?}");
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

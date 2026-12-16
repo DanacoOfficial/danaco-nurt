@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Trash and file system contract. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Trash and file system contract
@@ -476,7 +476,7 @@ Operations outside the file system are undone by inverse operations:
 | `clock.timezone_set`, `clock.ntp` | targets `clock:timezone` and `clock:ntp` | the same command with the previous value |
 | `clock.set` | target `clock:time` | irreversible; the report keeps the marker `external_effect` and its `detail` gives the reason |
 | `windows.cim` with `invoke` | target `cim:<class>.<method>` with the namespace and the condition | the documented opposite method on the same instances; otherwise irreversible |
-| `accounts.create` | absent before | `accounts.remove` with `keep_home: true` |
+| `accounts.create` | absent before; the state after is read from the system and holds `home_made` when the creation made the home directory | `accounts.remove`; with `keep_home: true` unless `home_made` is recorded |
 | `accounts.modify` | shell, home, groups, comment and lock state before and after | `accounts.modify` with the recorded values of the fields that changed |
 | `accounts.remove` | the whole state of the account; the home directory goes through the trash | `accounts.create` with the recorded identifier, shell, home, groups and comment, and `accounts.modify` for a locked account; the trash restores the home directory |
 | `accounts.password` | none | irreversible |
@@ -569,7 +569,9 @@ carry no expiry time and no quantity from which one can be derived. The one
 exception is `OperationRecord`, the record of `history`: its field `expires`
 is the earliest time at which the age limit expires an available entry, and
 its field `expired_by` names the reason why an expired entry expired (`ops`,
-`time`, `size`, `space` or `purge`, the reason of its tombstone). `E_TRASH_EXPIRED`
+`time`, `size`, `space` or `purge`, the reason of its tombstone; `irreversible`
+for an available entry that left nothing to restore and carries reasons of
+irreversibility, which `history` lists as expired). `E_TRASH_EXPIRED`
 carries the same reasons in its detail `reasons`.
 
 An operation that releases entries of earlier operations to make room for its

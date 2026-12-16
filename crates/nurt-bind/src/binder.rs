@@ -6,7 +6,7 @@
 // Responsibility:   Binding of programs, statements and pipelines.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of programs, statements and pipelines.
@@ -105,6 +105,10 @@ pub(crate) struct Binder<'a> {
     pub(crate) fields: Option<Vec<&'static str>>,
     /// Types of those fields whose type is known.
     pub(crate) field_types: FieldTypes,
+    /// Kind of the record that the next sub-pipeline receives, given by the
+    /// catalog (`input` of a parameter of type `pipeline`); absent when the
+    /// kind is not known.
+    pub(crate) sub_input: Option<IoSpec>,
 }
 
 /// Major version of the surface tree format accepted by the binder.
@@ -202,6 +206,7 @@ impl<'a> Binder<'a> {
             applied: Vec::new(),
             fields: None,
             field_types: FieldTypes::new(),
+            sub_input: None,
         }
     }
 
@@ -268,6 +273,12 @@ impl<'a> Binder<'a> {
             Mode::Let(name) => Some(name),
             Mode::Statement | Mode::Sub => None,
         };
+        // The kind of the record of a sub-pipeline is for its own head only.
+        let sub_input = if matches!(mode, Mode::Sub) {
+            self.sub_input.take()
+        } else {
+            None
+        };
         let rewritten;
         let pipeline = if self.vars.is_empty() {
             pipeline
@@ -313,10 +324,15 @@ impl<'a> Binder<'a> {
                     statement,
                     stage: None,
                 });
-                let start = if matches!(mode, Mode::Sub) {
-                    Flow::Open
-                } else {
-                    Flow::Start
+                let start = match (mode, sub_input) {
+                    // A head that reads records gets the record of the kind the
+                    // catalog names, so the fields it reads are checked; a
+                    // source keeps the open start.
+                    (Mode::Sub, Some(kind)) if self.reads_records(stage) => {
+                        Flow::Records(vec![kind])
+                    }
+                    (Mode::Sub, _) => Flow::Open,
+                    _ => Flow::Start,
                 };
                 let mut bound = self.command(stage, &start)?.into_iter();
                 let Some(mut first) = bound.next() else {
@@ -355,6 +371,28 @@ impl<'a> Binder<'a> {
             },
             flow,
         ))
+    }
+
+    /// Whether the stage of the catalog named by `stage` takes records as
+    /// input.
+    fn reads_records(&self, stage: &Stage) -> bool {
+        self.catalog
+            .command(&stage.name)
+            .is_some_and(|spec| spec.input.iter().any(|input| !input.is_none()))
+    }
+
+    /// Binds a sub-pipeline that receives one record of the kind `input`, as
+    /// the catalog names it for a parameter of type `pipeline`; without a
+    /// kind the records are not known.
+    pub(crate) fn sub_pipeline_of(
+        &mut self,
+        pipeline: &Pipeline,
+        input: Option<&str>,
+    ) -> Result<BoundPipeline, BindError> {
+        self.sub_input = input.map(|kind| IoSpec::Record(kind.to_owned()));
+        let bound = self.sub_pipeline(pipeline);
+        self.sub_input = None;
+        bound
     }
 
     /// Binds a sub-pipeline in a place of type `pipeline`.

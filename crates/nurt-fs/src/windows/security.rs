@@ -6,7 +6,7 @@
 // Responsibility:   Self-relative security descriptors kept in [`ExtendedMeta::acl`](nurt_contracts::fs::ExtendedMeta::acl).
 // Dependencies:     control, nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Self-relative security descriptors kept in
@@ -35,6 +35,10 @@ pub mod control {
     pub const SE_SACL_PRESENT: u16 = 0x0010;
     /// The SACL was set by a default mechanism.
     pub const SE_SACL_DEFAULTED: u16 = 0x0020;
+    /// Asks the system to keep `SE_DACL_AUTO_INHERITED` on the written DACL.
+    pub const SE_DACL_AUTO_INHERIT_REQ: u16 = 0x0100;
+    /// Asks the system to keep `SE_SACL_AUTO_INHERITED` on the written SACL.
+    pub const SE_SACL_AUTO_INHERIT_REQ: u16 = 0x0200;
     /// The DACL is set up for automatic propagation of inheritable entries.
     pub const SE_DACL_AUTO_INHERITED: u16 = 0x0400;
     /// The SACL is set up for automatic propagation of inheritable entries.
@@ -427,6 +431,33 @@ pub fn security_differences(
         .collect())
 }
 
+/// The bytes of a self-relative descriptor to write so that its ACLs keep the
+/// flag of automatic inheritance.
+///
+/// `SetKernelObjectSecurity` keeps the protection of an ACL, but sets
+/// `SE_DACL_AUTO_INHERITED` and `SE_SACL_AUTO_INHERITED` only when the written
+/// descriptor asks for them with `SE_DACL_AUTO_INHERIT_REQ` and
+/// `SE_SACL_AUTO_INHERIT_REQ`; the copy asks for the flags the descriptor has.
+/// Bytes too short for a header are returned unchanged.
+#[must_use]
+pub fn with_inheritance_requests(bytes: &[u8]) -> Vec<u8> {
+    let mut out = bytes.to_vec();
+    let (Some(&low), Some(&high)) = (out.get(2), out.get(3)) else {
+        return out;
+    };
+    let mut flags = u16::from_le_bytes([low, high]);
+    if flags & SE_DACL_AUTO_INHERITED != 0 {
+        flags |= control::SE_DACL_AUTO_INHERIT_REQ;
+    }
+    if flags & SE_SACL_AUTO_INHERITED != 0 {
+        flags |= control::SE_SACL_AUTO_INHERIT_REQ;
+    }
+    if let Some(word) = out.get_mut(2..4) {
+        word.copy_from_slice(&flags.to_le_bytes());
+    }
+    out
+}
+
 /// Plan of a descriptor restoration.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RestorePlan {
@@ -474,6 +505,8 @@ mod verify {
     const _: () = assert!(control::SE_DACL_PRESENT == sec::SE_DACL_PRESENT);
     const _: () = assert!(control::SE_SACL_PRESENT == sec::SE_SACL_PRESENT);
     const _: () = assert!(control::SE_SACL_DEFAULTED == sec::SE_SACL_DEFAULTED);
+    const _: () = assert!(control::SE_DACL_AUTO_INHERIT_REQ == sec::SE_DACL_AUTO_INHERIT_REQ);
+    const _: () = assert!(control::SE_SACL_AUTO_INHERIT_REQ == sec::SE_SACL_AUTO_INHERIT_REQ);
     const _: () = assert!(control::SE_DACL_AUTO_INHERITED == sec::SE_DACL_AUTO_INHERITED);
     const _: () = assert!(control::SE_SACL_AUTO_INHERITED == sec::SE_SACL_AUTO_INHERITED);
     const _: () = assert!(control::SE_DACL_PROTECTED == sec::SE_DACL_PROTECTED);
@@ -491,6 +524,20 @@ mod verify {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_written_descriptor_asks_for_the_auto_inherited_flags_it_has() {
+        let flags =
+            SE_DACL_PRESENT | SE_DACL_AUTO_INHERITED | SE_DACL_PROTECTED | SE_SACL_AUTO_INHERITED;
+        let requests = control::SE_DACL_AUTO_INHERIT_REQ | control::SE_SACL_AUTO_INHERIT_REQ;
+        let acl = empty_acl(8);
+        let both = descriptor(flags, None, None, None, Some(&acl));
+        let expected = descriptor(flags | requests, None, None, None, Some(&acl));
+        assert_eq!(with_inheritance_requests(&both), expected);
+        let plain = descriptor(SE_DACL_PRESENT, None, None, None, Some(&acl));
+        assert_eq!(with_inheritance_requests(&plain), plain);
+        assert_eq!(with_inheritance_requests(&[1]), [1]);
+    }
 
     /// `S-1-5-32-544` (Administrators).
     const ADMINISTRATORS: [u8; 16] = [1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 0x20, 0x02, 0, 0];

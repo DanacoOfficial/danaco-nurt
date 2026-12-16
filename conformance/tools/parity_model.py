@@ -6,7 +6,7 @@
 # Responsibility:   Script parity_model.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-11-27
+# Version:          0.1.11, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Building blocks of the parity scenarios: snapshots, typed record values and cases.
@@ -21,6 +21,8 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
+import re
 import struct
 import zipfile
 import zlib
@@ -30,6 +32,22 @@ from pathlib import Path
 import suite
 
 UNCHANGED = "unchanged"
+
+SHELLS_ALLOWED = suite.CONFORMANCE / "exec" / "config" / "shells-allowed.toml"
+"""Configuration that allows the shells `run.denied_shells` denies by default."""
+
+DENIED_SHELL_RUN = re.compile(
+    r'\brun\s*\[\s*"(?:/bin/|/usr/bin/)?(?:bash|sh|dash|ash)"'
+    r'|\brun\b[^\n]*\bshell:\s*(?:bash|sh)\b'
+    r'|\bline:\s*"(?:bash|sh|dash|ash)\s'
+)
+"""A run of a shell that `run.denied_shells` denies by default."""
+
+
+def _starts_denied_shell(program: str | None, steps: list[dict] | None) -> bool:
+    """Whether the program or a step of the case runs a shell denied by default."""
+    programs = [program] + [step.get("program") for step in steps or []]
+    return any(isinstance(text, str) and DENIED_SHELL_RUN.search(text) for text in programs)
 
 GZIP_HEADER = b"\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\xff"
 """Gzip member header: deflate, no flags, modification time 0, no extra flags, system 255 (unknown)."""
@@ -211,6 +229,10 @@ class Collection:
         """Adds one case; `extra` holds further members of the case header, such as `http_files`."""
         parts = [self.kind, self.tool] + ([self.topic] if self.topic else []) + [name]
         case: dict = {"id": "/".join(parts), "kind": self.kind}
+        if config is None and _starts_denied_shell(program, steps):
+            # `sh` is the portable program of these cases; `run.denied_shells`
+            # denies it by default, so the case allows it.
+            config = os.path.relpath(SHELLS_ALLOWED, self.path.parent).replace(os.sep, "/")
         if config is not None:
             case["config"] = config
         if feature is not None:

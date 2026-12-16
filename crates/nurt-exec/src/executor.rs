@@ -6,7 +6,7 @@
 // Responsibility:   Execution of plans.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_plan, nurt_testkit, rayon, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of plans.
@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use nurt_contracts::bound::{BoundParam, Phase};
 use nurt_contracts::env::Clock;
-use nurt_contracts::error::{Error, ErrorCode, Result};
+use nurt_contracts::error::{Error, ErrorCode, Result, STARTED_DETAIL};
 use nurt_contracts::log::{MutationTx, RollbackReason};
 use nurt_contracts::report::{IrreversibleEntry, Notable, NotableEntry, ReportPart, ReportStatus};
 use nurt_contracts::stage::{
@@ -368,6 +368,10 @@ struct RunState {
     last_value: Option<nurt_contracts::value::Value>,
     /// Exit code of the last program run.
     exit_code: Option<i64>,
+    /// The condition of a loop that reads `exit_code` ended the loop after
+    /// the last program run, so the program accepted that exit code: the
+    /// run is not the failure of the construct. A later run clears it.
+    exit_accepted: bool,
     /// Place of the running part in the construct.
     path: Vec<String>,
     /// Nesting of the calls of functions.
@@ -937,8 +941,13 @@ impl<'e> Execution<'e> {
         outcome: &mut OperationOutcome,
     ) -> Option<EffectReport> {
         limit_context(&mut plan.changes, self.ctx.options().diff_context());
+        let previewed = self.preview || stage_previews(effect_args);
+        if previewed && let Some(note) = approval::needed_in_preview(&self.ctx, effect_stage, plan)
+        {
+            plan.notable.push(note);
+        }
         let report = EffectReport::planned(effect_stage.command(), plan);
-        if self.preview || stage_previews(effect_args) {
+        if previewed {
             outcome.status = ReportStatus::Planned;
             outcome.result = ResultData::from_records(std::mem::take(&mut plan.preview));
             outcome.effect = Some(report);
@@ -971,7 +980,10 @@ impl<'e> Execution<'e> {
     /// # Errors
     ///
     /// Returns an error when a stage cannot be bound or the head cannot be evaluated.
-    fn bind_stages_and_head(&self, pipeline: &PipelinePlan) -> Result<(Stages, StageInput<'static>)> {
+    fn bind_stages_and_head(
+        &self,
+        pipeline: &PipelinePlan,
+    ) -> Result<(Stages, StageInput<'static>)> {
         let state = self.stages(&pipeline.stages)?;
         let input = self.head(pipeline)?;
         Ok((state, input))
@@ -1018,6 +1030,7 @@ impl<'e> Execution<'e> {
         let mut applied = match applied {
             Ok(applied) => applied,
             Err(error) => {
+                drop_marks_of_an_effect_that_did_not_start(&mut report, &error);
                 outcome.effect = Some(report);
                 return outcome.fail(error);
             }
@@ -1208,6 +1221,9 @@ impl<'e> Execution<'e> {
                     outcome.notable.push(partial);
                 }
                 report.add_irreversible(&undo.irreversible);
+                // The effect was taken back: the report lists no change that
+                // stays and issues no operation number to undo.
+                report.applied = false;
                 let restored: Vec<String> = undo
                     .restored
                     .iter()
@@ -1305,6 +1321,16 @@ fn record_applied(
     }
     report.detached = applied.detached;
     report.handle = handle;
+}
+
+/// Leaves the irreversible marks of the plan out of the report of an effect
+/// whose error states that it did not start (`started: false`, as a remote
+/// engine that could not be started): nothing happened in the world, so the
+/// marks would report an effect that does not exist.
+fn drop_marks_of_an_effect_that_did_not_start(report: &mut EffectReport, error: &Error) {
+    if error.details.get(STARTED_DETAIL) == Some(&serde_json::Value::Bool(false)) {
+        report.irreversible.clear();
+    }
 }
 
 /// Builds the error of a check that failed after the changes were restored.

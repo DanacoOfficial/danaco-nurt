@@ -6,7 +6,7 @@
 // Responsibility:   Detection of file changes made by programs and preservation of previous content.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of file changes made by programs and preservation of previous
@@ -72,12 +72,12 @@ use nurt_contracts::fs::{AbsPath, Fs};
 use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::ExecCtx;
 
+use self::attribution::Watch;
 use self::preimage::{Candidate, Limits};
 use self::prepared::{Detection, Prepared, State};
 use self::scan::{
     Bound, Kind, Racy, ScanLimits, Scope, Snapshot, Stop, has_name, racy_cutoff, scan,
 };
-use self::attribution::Watch;
 use self::watch_events::EventWatch;
 use crate::iface::{ChangeTracker, PreparedScan, TrackMode, TrackSpec};
 
@@ -137,27 +137,147 @@ fn scan_stopped(
     reported: Vec<PathBuf>,
     scan_limits: ScanLimits,
 ) -> Result<Prepared> {
-    match stop {
-        Stop::Cancelled => Err(cancelled(ctx)),
-        Stop::TimeLimit => Err(timed_out("before the program started")),
-        Stop::Budget => Ok(skipped(
-            reported,
+    let reason = match stop {
+        Stop::Cancelled => return Err(cancelled(ctx)),
+        Stop::TimeLimit => return Err(timed_out("before the program started")),
+        Stop::Budget => format!(
+            "automatic change detection skipped: scanning {} took longer than {} s; name \
+             the directories the program changes in `watch` or use `track_changes: scan`",
+            listed(&reported),
+            scan_limits.budget.unwrap_or_default().as_secs()
+        ),
+        Stop::Entries => {
+            too_large::remember(&reported, scan_limits.max_entries, Instant::now());
             format!(
-                "automatic change detection skipped: scanning the watched directories \
-                 took longer than {} s; name the directories the program changes in \
-                 `watch` or use `track_changes: scan`",
-                scan_limits.budget.unwrap_or_default().as_secs()
-            ),
-        )),
-        Stop::Entries => Ok(skipped(
-            reported,
-            format!(
-                "automatic change detection skipped: the watched directories hold more \
-                 than {} entries; name the directories the program changes in `watch` \
-                 or use `track_changes: scan`",
+                "automatic change detection skipped: {} holds more than {} entries; name \
+                 the directories the program changes in `watch` or use `track_changes: scan`",
+                listed(&reported),
                 scan_limits.max_entries
-            ),
-        )),
+            )
+        }
+    };
+    Ok(skipped(reported, reason))
+}
+
+/// The directories, separated by commas.
+fn listed(directories: &[PathBuf]) -> String {
+    directories
+        .iter()
+        .map(|path| path.display().to_string())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The watched directories in which the automatic detection met more
+/// entries than its limit, so that the next runs of the process skip the scan
+/// at once for a while instead of walking up to the limit again.
+///
+/// Only the limit of entries is remembered: the number of entries of a tree
+/// changes slowly, while a scan that took too long may be slow only once. The
+/// entries older than [`KEPT`] are removed on every write, so the memory holds
+/// only the trees found in the last minutes.
+mod too_large {
+    use std::collections::HashMap;
+    use std::path::PathBuf;
+    use std::sync::{Mutex, OnceLock, PoisonError};
+    use std::time::{Duration, Instant};
+
+    use super::listed;
+
+    /// How long a tree found too large is skipped without a scan.
+    pub(super) const KEPT: Duration = Duration::from_secs(10 * 60);
+
+    /// The limit of entries that was exceeded and when, by watched directories.
+    type Found = HashMap<Vec<PathBuf>, (usize, Instant)>;
+
+    /// The trees found too large, shared by the runs of the process.
+    fn found() -> &'static Mutex<Found> {
+        static FOUND: OnceLock<Mutex<Found>> = OnceLock::new();
+        FOUND.get_or_init(|| Mutex::new(HashMap::new()))
+    }
+
+    /// Remembers that the directories hold more than `limit` entries and
+    /// forgets the trees found longer ago than [`KEPT`].
+    pub(super) fn remember(directories: &[PathBuf], limit: usize, now: Instant) {
+        let mut found = found().lock().unwrap_or_else(PoisonError::into_inner);
+        remember_in(&mut found, directories, limit, now);
+    }
+
+    /// The reason of a skip without a scan, when the directories were found
+    /// too large in the last [`KEPT`].
+    pub(super) fn recalled(directories: &[PathBuf], now: Instant) -> Option<String> {
+        let mut found = found().lock().unwrap_or_else(PoisonError::into_inner);
+        recalled_in(&mut found, directories, now)
+    }
+
+    /// [`remember`] on a given memory.
+    fn remember_in(found: &mut Found, directories: &[PathBuf], limit: usize, now: Instant) {
+        found.retain(|_, (_, at)| now.saturating_duration_since(*at) < KEPT);
+        found.insert(directories.to_vec(), (limit, now));
+    }
+
+    /// [`recalled`] on a given memory.
+    fn recalled_in(found: &mut Found, directories: &[PathBuf], now: Instant) -> Option<String> {
+        let (limit, at) = *found.get(directories)?;
+        let age = now.saturating_duration_since(at);
+        if age >= KEPT {
+            found.remove(directories);
+            return None;
+        }
+        Some(format!(
+            "automatic change detection skipped without a scan: {} held more than {limit} \
+             entries when it was scanned {} s ago; name the directories the program changes \
+             in `watch` or use `track_changes: scan`",
+            listed(directories),
+            age.as_secs()
+        ))
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// Covers the case: a tree found too large is skipped for a while and
+        /// scanned again afterwards.
+        #[test]
+        fn a_tree_found_too_large_is_skipped_until_the_memory_expires() {
+            let mut found = Found::new();
+            let tree = vec![PathBuf::from("/srv/a")];
+            let now = Instant::now();
+            remember_in(&mut found, &tree, 200_000, now);
+            let reason = recalled_in(&mut found, &tree, now + Duration::from_secs(5)).unwrap();
+            assert!(reason.contains("without a scan"), "{reason}");
+            assert!(reason.contains(&listed(&tree)), "{reason}");
+            assert!(reason.contains("200000 entries"), "{reason}");
+            assert!(reason.contains("5 s ago"), "{reason}");
+            assert_eq!(recalled_in(&mut found, &tree, now + KEPT), None);
+            assert!(found.is_empty());
+        }
+
+        /// Covers the case: a write forgets the trees found too long ago.
+        #[test]
+        fn a_write_forgets_the_expired_trees() {
+            let mut found = Found::new();
+            let old = vec![PathBuf::from("/srv/old")];
+            let new = vec![PathBuf::from("/srv/new")];
+            let start = Instant::now();
+            remember_in(&mut found, &old, 10, start);
+            remember_in(&mut found, &new, 10, start + KEPT);
+            assert!(!found.contains_key(&old));
+            assert!(found.contains_key(&new));
+        }
+
+        /// Covers the case: other directories are not skipped.
+        #[test]
+        fn other_directories_are_scanned() {
+            let mut found = Found::new();
+            let now = Instant::now();
+            remember_in(&mut found, &[PathBuf::from("/srv/b")], 10, now);
+            assert_eq!(
+                recalled_in(&mut found, &[PathBuf::from("/srv/c")], now),
+                None
+            );
+        }
     }
 }
 
@@ -227,6 +347,9 @@ impl Tracker {
                     root.as_path().display()
                 ),
             ));
+        }
+        if automatic && let Some(reason) = too_large::recalled(&reported, Instant::now()) {
+            return Ok(skipped(reported, reason));
         }
         let scan_limits = if automatic {
             self.automatic

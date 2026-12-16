@@ -6,7 +6,7 @@
 // Responsibility:   The `git.pull` stage: checks in the plan step, transfer and integration in one transaction in the apply step.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.pull` stage: checks in the plan step, transfer and integration
@@ -238,12 +238,16 @@ impl PullPlan {
 
     /// Builds the marker of the irreversible transfer.
     fn transfer_marker(&self, count: Option<u64>) -> IrreversibleEntry {
+        let detail = match count {
+            Some(count) => format!("{count} references from {}", self.target.remote),
+            None => format!("from {}", self.target.remote),
+        };
         IrreversibleEntry {
-            reason: Irreversible::RemoteRefUpdated,
-            path: None,
+            reason: Irreversible::RemoteRefsFetched,
+            path: Some(display_path(&self.root)),
             raw_path: None,
-            count,
-            detail: Some(self.target.remote.clone()),
+            count: None,
+            detail: Some(detail),
         }
     }
 

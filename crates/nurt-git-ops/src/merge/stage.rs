@@ -6,7 +6,7 @@
 // Responsibility:   Stage implementation of `git.merge`.
 // Dependencies:     bstr, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage implementation of `git.merge`.
@@ -231,6 +231,7 @@ fn identity(
     )
     .unwrap_or_default();
     let offset = jiff::tz::TimeZone::get(&info.timezone)
+        .or_else(|_| jiff::tz::TimeZone::posix(&info.timezone))
         .ok()
         .zip(jiff::Timestamp::from_second(seconds).ok())
         .map_or(0, |(tz, instant)| tz.to_offset(instant).seconds());

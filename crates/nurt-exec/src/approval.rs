@@ -6,7 +6,7 @@
 // Responsibility:   Approval of critical commands and elevated rights; thresholds of a large change.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Approval of critical commands and of elevated rights, and the thresholds of
@@ -24,10 +24,16 @@
 //! `scope.approve_targets` targets or `scope.approve_bytes` bytes, the change
 //! is applied and the report gets the entry `target_count_high`.
 //!
+//! A change whose previous content the trash would not keep (the forecast of
+//! the trash, [`crate::forecast`]) is held back as well, so that the content
+//! is not lost without the consent of the caller.
+//!
 //! The approval is, in this order: the extension [`ApprovalPolicy`] of the
 //! execution context, the request option `approve`, the host variable
-//! [`APPROVAL_ENV`] set to a true value. The command `erase` has its own
-//! confirmation and is not counted.
+//! [`APPROVAL_ENV`] set to a true value. The command `erase` is a critical
+//! command ([`crate::critical`]): a call without `preview` needs the approval,
+//! and its optional token `confirm` only binds the call to a known set of
+//! targets.
 
 use std::sync::{Mutex, PoisonError};
 
@@ -44,11 +50,6 @@ use crate::zones::{self, Reason, Verdict};
 
 /// Zone of an effect that the rule of the zones holds back.
 const ZONE_APPROVAL: &str = "approval";
-
-/// Commands that confirm their own effect with a token of their preview
-/// (`E_CONFIRM`); the approval of a large change does not apply to them and
-/// they are not counted in the sum of the program.
-const OWN_CONFIRMATION: &[&str] = &["erase"];
 
 use nurt_contracts::approval::policy_of;
 pub use nurt_contracts::approval::{APPROVAL_ENV, ApprovalPolicy};
@@ -124,15 +125,12 @@ pub(crate) fn required(
     plan: &EffectPlan,
 ) -> Option<Error> {
     let command = stage.command();
-    if OWN_CONFIRMATION.contains(&command) {
-        return None;
-    }
     let scope = &ctx.config().scope;
     let limits = Limits {
         targets: u64::from(scope.approve_targets),
         bytes: scope.approve_bytes.bytes(),
     };
-    let verdict = zones::review(ctx, stage);
+    let verdict = zones::review_effect(ctx, stage, plan);
     if verdict.is_none() && limits.targets == 0 && limits.bytes == 0 {
         return None;
     }
@@ -235,14 +233,33 @@ fn refusal(command: &str, sizes: Sizes, limits: Limits, verdict: &Verdict) -> Er
     )
 }
 
-/// Whether the verdict names a critical command, a change that `undo` does not
-/// restore; the other reasons concern where or with which rights a change
-/// runs.
+/// The note of a preview whose change needs an approval that the call does not
+/// give: a critical command, a run with elevated rights or content that the
+/// trash would not keep. The call that applies it needs `approve: true`.
+pub(crate) fn needed_in_preview(
+    ctx: &ExecCtx,
+    stage: &PlannedStage,
+    plan: &EffectPlan,
+) -> Option<NotableEntry> {
+    let verdict = zones::review_effect(ctx, stage, plan)?;
+    if policy_of(ctx).is_granted() {
+        return None;
+    }
+    let reasons: Vec<String> = verdict.reasons.iter().map(Reason::text).collect();
+    Some(NotableEntry {
+        detail: Some(reasons.join("; ")),
+        ..NotableEntry::new(Notable::ApprovalNeeded)
+    })
+}
+
+/// Whether the verdict names a change that `undo` does not restore: a critical
+/// command, or content that the trash would not keep; the other reasons
+/// concern with which rights a change runs.
 fn is_critical(verdict: &Verdict) -> bool {
     verdict
         .reasons
         .iter()
-        .any(|reason| matches!(reason, Reason::Critical(_)))
+        .any(|reason| matches!(reason, Reason::Critical(_) | Reason::NotKept(_)))
 }
 
 /// Names the irreversible effects of the plan in the refusal, so that the

@@ -6,7 +6,7 @@
 # Responsibility:   Container image definition of integrations/containers/devcontainer/Dockerfile.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.11, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 FROM mcr.microsoft.com/devcontainers/base:bookworm

@@ -6,7 +6,7 @@
 // Responsibility:   Tests of ctx.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::cell::RefCell;
@@ -36,7 +36,7 @@ use super::*;
 use crate::layout::StateLayout;
 use crate::manifest::{IndexRow, Integrity};
 use crate::store::test_support::TestAdmission;
-use crate::store::{TrashLocation, Settings, VolumeTrashes};
+use crate::store::{Settings, TrashLocation, VolumeTrashes};
 
 const MIB: u64 = 1 << 20;
 const GIB: u64 = 1 << 30;
@@ -198,6 +198,7 @@ impl Env {
                 lock_timeout: LOCK_TIMEOUT,
                 reference_schemes: Vec::new(),
                 review_interval: std::time::Duration::ZERO,
+                review_in_background: false,
             },
             space: None,
             startup: OnceLock::new(),
@@ -297,10 +298,7 @@ impl Env {
         let mut pins = PinSet::default();
         pins.pin(OpId(op), until);
         self.fs
-            .seed_file(
-                &trash_of(volume).pins().unwrap(),
-                &pins.to_bytes().unwrap(),
-            )
+            .seed_file(&trash_of(volume).pins().unwrap(), &pins.to_bytes().unwrap())
             .unwrap();
     }
 
@@ -421,7 +419,7 @@ fn sweep_expires_the_entry_over_the_step_limit() {
 /// Covers the case: sweep measures age by the wall clock including suspend.
 #[test]
 fn sweep_measures_age_by_the_wall_clock_including_suspend() {
-    let env = Env::new(json!({}));
+    let env = Env::new(json!({ "max_age": "30m" }));
     env.commit(1, &[(HOME, MIB)]);
     let ctx = env.ctx();
     env.clock.advance(Duration::from_secs(30 * MINUTE - 1));
@@ -443,7 +441,7 @@ fn sweep_measures_age_by_the_wall_clock_including_suspend() {
 /// Covers the case: sweep measures age by running time with the active clock.
 #[test]
 fn sweep_measures_age_by_running_time_with_the_active_clock() {
-    let env = Env::new(json!({ "age_clock": "active" }));
+    let env = Env::new(json!({ "age_clock": "active", "max_age": "30m" }));
     env.commit(1, &[(HOME, MIB)]);
     let ctx = env.ctx();
     env.clock.suspend(Duration::from_secs(2 * HOUR));
@@ -864,8 +862,7 @@ fn purge_releases_selected_entries_and_appends_an_audit_record() {
     assert_eq!(pinned.reason, ExpiryReason::Purge);
     assert_eq!(store.steps().unwrap().len(), 6);
     let audit =
-        manifest::read_bytes(env.fs.as_ref(), &state_dir().join_name(AUDIT_FILE).unwrap())
-            .unwrap();
+        manifest::read_bytes(env.fs.as_ref(), &state_dir().join_name(AUDIT_FILE).unwrap()).unwrap();
     let records: Vec<Value> = audit
         .split(|byte| *byte == b'\n')
         .filter(|line| !line.is_empty())
@@ -1099,8 +1096,7 @@ fn catalog_reports_unknown_entries_as_nothing_to_do() {
     assert_eq!(held.code(), ErrorCode::LogNoop);
     let marked = crate::catalog::mark_released(&ctx, &id, unknown, &[0]).unwrap_err();
     assert_eq!(marked.code(), ErrorCode::LogNoop);
-    let begun =
-        crate::catalog::begin_reclaim(&ctx, &id, unknown, ExpiryReason::Space).unwrap_err();
+    let begun = crate::catalog::begin_reclaim(&ctx, &id, unknown, ExpiryReason::Space).unwrap_err();
     assert_eq!(begun.code(), ErrorCode::LogNoop);
     assert!(
         crate::catalog::held_items(&ctx, &id, OpId(1))

@@ -6,7 +6,7 @@
 // Responsibility:   Reading text files and writing changed text in their original form.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading text files and writing changed text in their original form.
@@ -170,7 +170,10 @@ pub fn read_text_head(ctx: &ExecCtx, path: &AbsPath, lines: u64) -> Result<TextF
         bytes.extend_from_slice(piece);
     }
     if byte_count(bytes.len()) < size {
-        let cut = bytes.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1);
+        let cut = bytes
+            .iter()
+            .rposition(|byte| *byte == b'\n')
+            .map_or(0, |at| at + 1);
         bytes.truncate(cut);
     }
     let encoding = text_codec(ctx)

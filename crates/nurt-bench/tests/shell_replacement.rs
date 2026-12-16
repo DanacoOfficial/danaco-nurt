@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the measures M1 to M3 with a stand-in for the nurt executable.
 // Dependencies:     nurt_bench
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the measures M1 to M3 with a stand-in for the `nurt` executable.
@@ -179,7 +179,7 @@ fn two_measurements_give_the_same_report_for_any_number_of_threads() -> TestResu
     let second = measured(8)?;
     assert_eq!(render_json(&first)?, render_json(&second)?);
     assert_eq!(render_text(&first), render_text(&second));
-    assert!(render_text(&first).contains("M1 passing 45.45 % of occurrences"));
+    assert!(render_text(&first).contains("M1 passing 54.54 % of occurrences"));
     Ok(())
 }
 

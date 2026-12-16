@@ -6,7 +6,7 @@
 // Responsibility:   Signing and verification settings from the Git configuration, the Nurt configuration and the environment.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Signing and verification settings from the Git configuration, the Nurt
@@ -287,9 +287,12 @@ fn now_seconds(ctx: &ExecCtx) -> i64 {
     i64::try_from(ctx.clock().now().0 / NANOS_PER_SECOND).unwrap_or(i64::MAX)
 }
 
-/// Returns the offset of the time zone from UTC at the time.
+/// Returns the offset of the time zone from UTC at the time; the zone is a
+/// name of the time zone database or a rule of POSIX.
 fn utc_offset(timezone: &str, at: i64) -> i32 {
-    let Ok(zone) = jiff::tz::TimeZone::get(timezone) else {
+    let Ok(zone) =
+        jiff::tz::TimeZone::get(timezone).or_else(|_| jiff::tz::TimeZone::posix(timezone))
+    else {
         return 0;
     };
     jiff::Timestamp::from_second(at).map_or(0, |instant| zone.to_offset(instant).seconds())

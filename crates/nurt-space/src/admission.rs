@@ -6,7 +6,7 @@
 // Responsibility:   Admission control of log data.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_trash, serde
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Admission control of log data.
@@ -462,12 +462,26 @@ impl SpaceAdmission {
     }
 }
 
+/// The volumes without the further mount points of a volume already listed.
+fn once_per_volume(volumes: Vec<VolumeInfo>) -> Vec<VolumeInfo> {
+    let mut listed: Vec<VolumeInfo> = Vec::with_capacity(volumes.len());
+    for volume in volumes {
+        if !listed.iter().any(|known| known.id == volume.id) {
+            listed.push(volume);
+        }
+    }
+    listed
+}
+
 impl SpaceReporter for SpaceAdmission {
-    /// Returns the space of the volume or of all volumes.
+    /// Returns the space of the volume or of all volumes. A file system that
+    /// is mounted in several places, as a bind mount is, is one volume with
+    /// one trash: it is reported once, at the first of its mount points, so
+    /// that the sum of the rows counts its bytes once.
     fn space(&self, volume: Option<&AbsPath>) -> Result<Vec<VolumeSpace>> {
         let volumes = match volume {
             Some(path) => vec![self.fs.volume(path)?],
-            None => self.link.volumes(),
+            None => once_per_volume(self.link.volumes()),
         };
         volumes
             .iter()
@@ -611,6 +625,19 @@ mod tests {
         fn wake(&self, _volume: &VolumeId, state: VolumeState) {
             self.woken.lock().expect("woken").push(state);
         }
+    }
+
+    /// Covers the case: a file system mounted in two places is listed once,
+    /// at its first mount point, and another volume stays in the list.
+    #[test]
+    fn a_volume_mounted_twice_is_listed_once() {
+        let first = volume_info(false);
+        let mut bound = first.clone();
+        bound.mount = path("/var/tmp");
+        let mut other = first.clone();
+        other.id.dev += 1;
+        let listed = once_per_volume(vec![first.clone(), bound, other.clone()]);
+        assert_eq!(listed, [first, other]);
     }
 
     /// Returns the configuration used by the tests.

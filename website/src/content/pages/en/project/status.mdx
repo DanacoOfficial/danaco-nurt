@@ -4,21 +4,30 @@ description: "Danaco Nurt project status: the current version, supported systems
 section: project
 order: 2
 eyebrow: Project
-lead: "The current version of Danaco Nurt is 0.1.9, dated 9 December 2026."
-updated: 2026-12-09
+lead: "The current version of Danaco Nurt is 0.1.11, dated 15 December 2026."
+updated: 2026-12-15
 related: [project/releases, project/versioning, quality/testing, product/platforms]
-keywords: [current state, version 0.1.9, systems, architectures, interfaces, command catalog]
+keywords: [current state, version 0.1.11, systems, architectures, interfaces, command catalog]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Version 0.1.9
+## Version 0.1.11
 
-Danaco Nurt is a command shell and a language where every change can be undone, built for people and AI agents. The current version is 0.1.9, dated 9 December 2026. The language front end, the engine, the command catalog, the undo log, the command line program, the Model Context Protocol server, the language server and the C interface are implemented and work together.
+Danaco Nurt is a command shell and a language where every change can be undone, built for people and AI agents. The current version is 0.1.11, dated 15 December 2026. The language front end, the engine, the command catalog, the undo log, the command line program, the Model Context Protocol server, the language server and the C interface are implemented and work together.
 
-The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/CHANGELOG.md) and on the [releases](/project/releases/) page. The rules of versioning are on the [versioning](/project/versioning/) page.
+The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.11/CHANGELOG.md) and on the [releases](/project/releases/) page. The rules of versioning are on the [versioning](/project/versioning/) page.
+
+Version 0.1.11 changed, together with the changes of version 0.1.10, which was merged into the `main` branch without a release:
+
+- `erase` is a critical command and needs the approval of the call, and `archive.extract` does not overwrite a file unless `on_conflict: overwrite` is given ([`erase`](/docs/commands/erase/));
+- `archive.extract` with `strict: true` refuses an archive whose members leave the target directory (`E_ARCHIVE_UNSAFE`);
+- a form error offers at most three candidates, and an `each` whose iterations run programs returns the record of every program;
+- `validate: warn` reports the syntax errors that a change added, and `find` and `list` fill the fields of the content of a file when a later stage names them;
+- `undo` and `redo` of an operation that changed many targets take time in proportion to their number;
+- PowerShell remoting over WS-Management, desired state configuration and `workflow`; the TLS, IPC and permission layers of Node.js; Git repositories in the reftable format.
 
 Version 0.1.9 changed:
 
@@ -78,11 +87,11 @@ The numbers of the tests were measured on version 0.1.9; the [testing](/quality/
 
 Danaco Nurt is one executable for each operating system: `nurt` on Linux and macOS, `nurt.exe` on Windows. The executable has no runtime dependencies beyond the system itself.
 
-| System | Architectures | Archives of release 0.1.9 |
+| System | Architectures | Archives of release 0.1.11 |
 |---|---|---|
 | Linux | x86-64, aarch64 | glibc and static musl |
 | Windows | x86-64, aarch64 | MSVC, as an archive and as a setup wizard |
-| macOS | x86-64, aarch64 | build from source |
+| macOS | x86-64, aarch64 | archive, since 0.1.11 |
 
 On Linux the executable links liblzma statically and runs on a system without `liblzma.so.5`. The musl build is linked statically. The [installation](/docs/guide/installation/) page describes the installers, the packages and the build from source; the [platforms](/product/platforms/) page describes the behaviour on each system.
 
@@ -90,7 +99,7 @@ On Linux the executable links liblzma statically and runs on a system without `l
 
 | Interface | Identifier | Version |
 |---|---|---|
-| Program | `nurt` | 0.1.9, Semantic Versioning 2.0.0 |
+| Program | `nurt` | 0.1.11, Semantic Versioning 2.0.0 |
 | Syntax tree | `nurt-ast/1` | 1.2; documents of version 1.1 are read unchanged |
 | Bound tree | `nurt-bound/1` | 1 |
 | Command catalog | `nurt-catalog/1` | 1 |

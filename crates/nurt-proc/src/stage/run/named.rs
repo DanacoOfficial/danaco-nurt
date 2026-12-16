@@ -6,7 +6,7 @@
 // Responsibility:   Paths named in the command line of a program outside the watched directories.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Paths named in the command line of a program outside the watched
@@ -20,6 +20,9 @@
 //! therefore added to the watched scope: their previous content is kept
 //! before the start and the changes are recorded after the end, as for a file
 //! that the program writes through a descriptor.
+//!
+//! A device, a pipe, a socket and a path below `/proc` or `/sys` is never
+//! added: `curl -o /dev/null` names no file whose content could be kept.
 //!
 //! A path is added when it is not inside a watched directory, lies in a
 //! directory that exists and is not a system directory, and, for a
@@ -103,7 +106,7 @@ pub(super) fn outside(command: &[String], cwd: &Path, watch: &[PathBuf]) -> Name
         {
             continue;
         }
-        if !exists_or_creatable(&path) {
+        if is_special(&path) || !exists_or_creatable(&path) {
             continue;
         }
         if is_protected(&path) || !is_small(&path) {
@@ -160,10 +163,19 @@ fn script_words(script: &str) -> Vec<String> {
         .collect()
 }
 
+/// Characters of a regular expression or a pattern; a word with one of them
+/// that names nothing on disk is an expression (`/^#\[cfg`, `/tests?/`), not
+/// a path the program creates.
+const PATTERN_CHARS: [char; 12] = ['^', '$', '[', ']', '*', '?', '(', ')', '{', '}', '|', '\\'];
+
 /// The absolute path that `word` names, or `None` for a word that is no path:
-/// one without a slash that names nothing in `cwd`, an empty one, a URL.
+/// one without a slash that names nothing in `cwd`, an empty one, a URL, or a
+/// pattern that names nothing.
 fn resolve(word: &str, cwd: &Path) -> Option<PathBuf> {
     if word.is_empty() || word.contains('\0') || word.contains("://") {
+        return None;
+    }
+    if word.contains(PATTERN_CHARS) && !cwd.join(word).exists() {
         return None;
     }
     let candidate = if word.starts_with('/') {
@@ -189,6 +201,22 @@ fn normalize(path: &Path) -> PathBuf {
         }
     }
     normal
+}
+
+/// Directories whose entries the kernel makes up: they hold no content that
+/// a log could keep or restore.
+const KERNEL_ROOTS: [&str; 2] = ["/proc", "/sys"];
+
+/// The path names something that is neither a file nor a directory (a
+/// device such as `/dev/null`, a pipe, a socket; a link is followed, so
+/// `/dev/stdout` counts by what it leads to), or lies below a directory of
+/// [`KERNEL_ROOTS`]. Such a path has no previous content to keep and no
+/// change to record.
+fn is_special(path: &Path) -> bool {
+    KERNEL_ROOTS.iter().any(|root| path.starts_with(root))
+        || path
+            .metadata()
+            .is_ok_and(|meta| !meta.is_file() && !meta.is_dir())
 }
 
 /// The path exists, or its directory does and the program may create it.

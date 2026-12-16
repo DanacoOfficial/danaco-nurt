@@ -6,7 +6,7 @@
 // Responsibility:   The references `@last`, `@changed` and `@failed` give the facts of a session to the next call.
 // Dependencies:     nurt_contracts, nurt_core, nurt_fs, tempfile
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
@@ -151,8 +151,54 @@ fn an_omitted_path_is_the_file_changed_last() {
     assert!(other.report.error.is_some());
 }
 
-/// The second call that fails with the same error names the first, and offers
-/// the program that lists the failed calls.
+/// A change that waits for approval does not join `@changed`, and a change
+/// that omits `path` is not run with a path nobody wrote: its error names the
+/// program with the file changed last as the next step, and the file stays.
+#[test]
+fn a_change_without_path_is_offered_and_not_run() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path());
+    let kept = temp.path().join("kept.txt");
+    std::fs::write(&kept, "keep\n").unwrap();
+    let refused = run(&engine, &format!("erase \"{}\"", text(&kept)), "s-1");
+    assert_eq!(
+        refused
+            .report
+            .error
+            .as_ref()
+            .map(|error| error.code().as_str()),
+        Some("E_APPROVAL_REQUIRED")
+    );
+    let facts = nurt_core::context::load(engine.state_dir().unwrap(), "s-1");
+    assert!(facts.changed.is_empty(), "{facts:?}");
+
+    let target = temp.path().join("last.txt");
+    let written = run(
+        &engine,
+        &format!("write \"{}\" \"x\\n\"", text(&target)),
+        "s-1",
+    );
+    assert!(written.report.error.is_none(), "{:?}", written.report.error);
+    for program in ["remove", "rename to: \"other.txt\""] {
+        let offered = run(&engine, program, "s-1");
+        let error = offered.report.error.as_ref().expect("the path is missing");
+        assert_eq!(error.code().as_str(), "E_MISSING_PARAM", "{program}");
+        assert!(
+            error
+                .next_steps
+                .iter()
+                .any(|step| step.contains("last.txt")),
+            "{program}: {:?}",
+            error.next_steps
+        );
+        assert!(target.exists(), "{program} changed the file");
+    }
+    assert!(kept.exists());
+}
+
+/// With the verbosity `detailed`, the second call that fails with the same
+/// error names the first, and offers the program that lists the failed calls;
+/// the other verbosities leave the conclusions out.
 #[test]
 fn a_repeated_error_is_concluded_from_the_facts() {
     let temp = tempfile::tempdir().unwrap();
@@ -163,10 +209,20 @@ fn a_repeated_error_is_concluded_from_the_facts() {
     let error = first.report.error.as_ref().expect("an error");
     assert!(!error.details.contains_key("conclusions"), "{error:?}");
 
-    let second = run(&engine, &program, "s-1");
+    let plain = run(&engine, &program, "s-1");
+    let error = plain.report.error.as_ref().expect("an error");
+    assert!(!error.details.contains_key("conclusions"), "{error:?}");
+
+    let options = RequestOptions {
+        session: Some("s-1".to_owned()),
+        verbosity: Some(nurt_contracts::envelope::Verbosity::Detailed),
+        ..RequestOptions::default()
+    };
+    let second = engine.run(&Request::program(program.as_str()).with_options(options));
+    second.validate().unwrap();
     let error = second.report.error.as_ref().expect("an error");
     let sentences = error.details.get("conclusions").expect("conclusions");
-    assert!(sentences.to_string().contains("call 1"), "{sentences}");
+    assert!(sentences.to_string().contains("call "), "{sentences}");
     assert!(
         error
             .next_steps

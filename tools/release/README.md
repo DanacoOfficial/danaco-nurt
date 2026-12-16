@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Release scripts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-14 -->
+<!-- Version:          0.1.11, 2026-12-14 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Release scripts
@@ -18,6 +18,7 @@ The order of a release, the branches and the rule that `main` equals the current
 | Script | Purpose |
 |---|---|
 | `release.sh <version> [--publish]` | The release command: preflight, version, the pull request into `main` and the release check on GitHub Actions, and with `--publish` the signed tag, the build and signature of every archive on GitHub Actions, the GitHub Release and the merge into `main`. It starts workflows and waits for them; it builds nothing on the machine that runs it. |
+| `after-publish.sh <version> [--work <dir>]` | The steps after the publication of a release; `release.sh --publish` runs it, and it repeats them alone for a published release (see [after-publish.sh](#after-publishsh)). |
 | `full-check.sh [<branch>]`, `full-check.sh --local [options of danaco-git-test]` | The full check of a release branch: the workflow `release-check.yml` on GitHub Actions, which posts the commit status `nurt/release-check`; with `--local` the earlier check on the machine that runs it, one call of `danaco-git-test` with the scope `release`. |
 | `tests/run-all.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--scope full\|changed] [--allow-dirty] [--keep-logs] [--no-cache] [--list]` | Runs every check of the continuous integration workflow `ci.yml` and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
 | `scenarios.sh <nurt> <results-dir>` | Repeats the functional scenarios T01–T21 and 2.11 against a built executable. |
@@ -35,13 +36,36 @@ tools/release/release.sh 0.1.10 --publish  # and publishes
 
 One command takes the branch `release-<version>` from the end of the work with the code to the published release, without a question. Every build and every test runs on GitHub Actions: the command starts the workflows, waits for their runs, makes the signed tag and the merges, and keeps no build directory and no artifact on the machine that runs it. It runs on the branch `release-<version>` with a clean work tree whose head equals the head of the branch on GitHub, in this order:
 
-1. **Preflight**: `gh` and its login, the section of the version in `CHANGELOG.md`, the head of the branch on GitHub, the state of the workflows `release-check.yml` and `release.yml` (active) and the secrets of the environment `release` (`NURT_CODESIGN_P12`, `NURT_CODESIGN_PASSWORD`, `NURT_RELEASE_GPG_KEY`). Every problem is in one message, before anything changes.
+1. **Preflight**: `gh` and its login, the programs of the steps after the publication (`jq`, `osslsigncode`, `unzip`, `sha256sum`, `gpg`), the section of the version in `CHANGELOG.md`, the head of the branch on GitHub, the state of the workflows `release-check.yml` and `release.yml` (active) and the secrets of the environment `release` (`NURT_CODESIGN_P12`, `NURT_CODESIGN_PASSWORD`, `NURT_RELEASE_GPG_KEY`, `WINGET_PUBLISH_TOKEN`). Every problem is in one message, before anything changes.
 2. **Version**, when the version of `Cargo.toml` is not the version of the release: the workflow `release-prepare.yml` runs `bump_version.py` and regenerates the patterns that record the version (the five commands of the step `patterns`) and gives the change as the artifact `release-version-patch`; the command applies it, makes one signed commit `chore(release): prepare release <version>` on the work branch `build/release-<version>-version`, and merges it into the release branch by a pull request, which deletes the work branch.
 3. **Pull request** `release-<version>` → `main`: the command opens it unless it is open. Its opening starts the workflow `release-check.yml`.
 4. **Release check**: the command follows the run of the workflow for the head of the branch. The job `Gate` posts the commit status `nurt/release-check` of the head: `success` when every job passed. A failed run stops the command; the fault is fixed by a pull request into the release branch, whose merge runs the check of the new head, and the command is run again (a failed run of an unchanged head is run again).
 5. **Publish** (only with `--publish`): the head must have the status `nurt/release-check` in the state `success`, otherwise the command stops before any tag; the signed tag `v<version>` is pushed; the workflow `release.yml` builds the archives of the eight targets (six on Linux, two on macOS) and the setup wizards, signs them and `checksums.txt`, and uploads a draft GitHub Release (see [build-release.sh](#build-releasesh)); the command publishes the draft with the title `Danaco Nurt <version>`, which starts the workflows that publish the packages, merges the pull request into `main`, and verifies the signature of `checksums.txt` with `packaging/release/danaco-nurt.asc` and the sum that GitHub reports for every published file.
+6. **After the publication** (only with `--publish`): `after-publish.sh` runs the steps below. A failed step there ends the command with exit code 1 and leaves the publication in place; `tools/release/after-publish.sh <version>` repeats the steps.
 
 The command keeps only `checksums.txt` and its signature, in a temporary directory that it removes at its end, also after an error or an interrupt. The summary shows the seconds of every step.
+
+## after-publish.sh
+
+```sh
+tools/release/after-publish.sh 0.1.11      # the steps after the publication of v0.1.11
+```
+
+The steps run in this order; every step runs even when an earlier one failed (only `authenticode` needs `assets`), and the summary names each step with `ok`, `failed` or `skipped`:
+
+| Step | What it does |
+|---|---|
+| `assets` | downloads `checksums.txt` with its signature, the setup wizards, the Windows archives and the Linux archives of the release; checks the signature with `packaging/release/danaco-nurt.asc` and the SHA-256 sum of every file |
+| `authenticode` | checks with `osslsigncode` the Authenticode signature of every setup wizard and of `nurt.exe` in every Windows archive against `packaging/release/danaco-root-ca.pem`, with the time stamp checked against the system certificates |
+| `winget` | follows the run of `packaging-winget.yml` that the publication started (the pull request to `microsoft/winget-pkgs`) |
+| `repository` | sets the description, the homepage and the topics of the repository on GitHub from `.github/repository.json` |
+| `announcement` | opens the discussion `Danaco Nurt <version>` in the category Announcements with the links of the release, unless it is open |
+| `website` | starts the workflow `website.yml` on the tag, which builds `website/`, runs `npm run check` (with the search engine rules and the sitemap) and keeps the build as the artifact `website`; downloads the artifact |
+| `host` | runs the program of the host with the environment `DANACO_NURT_RELEASE_VERSION`, `DANACO_NURT_RELEASE_ASSETS`, `DANACO_NURT_RELEASE_WEBSITE` and `DANACO_NURT_RELEASE_ROOT`; the program is named by `DANACO_NURT_RELEASE_HOST` or is `$XDG_CONFIG_HOME/danaco-nurt/release-host`, and the step is skipped without it |
+| `next branch` | deletes the merged branch `release-<version>` if GitHub kept it and opens `release-X.Y.(Z+1)` from `main` when no release branch is open |
+| `order` | checks that no draft release is left, that the latest release is the new one, that the version badge of `README.md` on `main` names it, that no check run of `main` failed, the branch rules (`tools/ci/check-branches.sh`) and the open Dependabot alerts; the problems go to the issue `Release <version>: checks after the publication` (label `release`), which is closed once every check passes |
+
+The program of the host carries the steps that need the machine of the release and its secrets, which the public repository does not name: for Danaco Nurt the deployment of the website, IndexNow and the report of Google Search Console with the submission of the sitemap, the setup wizard on the desktop of the computer of the maintainer and the installation of Nurt for `danaco-code-mcp`.
 
 ## full-check.sh and tests/run-all.sh
 
@@ -71,6 +95,7 @@ The steps run in this order and all of them run even when one fails, so that one
 | `test` | `cargo nextest run --workspace --locked --no-fail-fast` (the same scope rule; the runner starts every test, also every case of one test binary, in its own process and runs them in parallel, and stops a test after ten minutes, `.config/nextest.toml`); `NURT_REQUIRE_C_TOOLCHAIN=1` and `NURT_REQUIRE_MANDOC=1` are set when `clang` and `mandoc` are installed. |
 | `doctest` | `cargo test --workspace --doc --locked` (for the scope `changed`, the touched crates with a library) |
 | `differential` | The differential tests of `nurt-files` (Linux). |
+| `conformance` | The mandatory cases of the conformance suite (`conformance/`) against `nurt serve --stdio` of the tree; the report is `conformance.json` in the output directory. |
 | `doc` | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` (the same scope rule) |
 | `docgen-repository` | `cargo test -p nurt-docgen --test repository` |
 | `deny`, `advisories` | `cargo deny check bans licenses sources` and `cargo deny check advisories` |
@@ -343,7 +368,7 @@ The values come from the full check of `v0.1.9` on 32 cores (`run-all.sh`, 2026-
 | `compile-unchanged` | 1.3 s |
 | `compile-one-file` (`crates/nurt-cli/src/main.rs`) | 3.4 s |
 | Build directory after `compile` | 83.7 GiB; one run of the full check in its own directory: 96.8 GiB (137267 files) |
-| Free space of `/danaco-nexus` | 345 GiB before and 275 GiB after the run |
+| Free space of the disk of the server | 345 GiB before and 275 GiB after the run |
 
 ## Tests
 

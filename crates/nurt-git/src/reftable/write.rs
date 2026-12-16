@@ -6,7 +6,7 @@
 // Responsibility:   Writing of one reftable file from reference records and log records.
 // Dependencies:     crc32fast, flate2, crate::reftable
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Writing of one reftable file.
@@ -74,7 +74,7 @@ impl Builder {
 
     /// Adds a record; returns `false` when it does not fit in the block.
     fn push(&mut self, (key, value_type, value): &Item) -> bool {
-        let restart = self.count % RESTART_INTERVAL == 0;
+        let restart = self.count.is_multiple_of(RESTART_INTERVAL);
         let prefix = if restart {
             0
         } else {

@@ -6,7 +6,7 @@
 // Responsibility:   The `run` command and tool runs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `run` command and tool runs.
@@ -300,11 +300,13 @@ impl EffectStage for RunStage {
                 plan.irreversible.push(entry);
             }
         }
+        let platform = settings.platform;
         for launch in &launches {
             if launch.unrecorded.is_empty() {
                 continue;
             }
-            plan.irreversible.push(unrecorded_entry(&launch.unrecorded));
+            plan.irreversible
+                .push(unrecorded_entry(&launch.unrecorded, platform));
         }
         Ok(plan.with_state(RunPlan {
             command,
@@ -362,12 +364,12 @@ impl EffectStage for RunStage {
 /// Entry of the plan for a program that removes or overwrites paths outside the
 /// watched directories that are too large or protected to be recorded: the
 /// report marks the call irreversible, because `undo` cannot bring the change
-/// back.
-fn unrecorded_entry(paths: &[std::path::PathBuf]) -> IrreversibleEntry {
+/// back. The paths are listed in the form of the language, with `/`.
+fn unrecorded_entry(paths: &[std::path::PathBuf], platform: Platform) -> IrreversibleEntry {
     let listed: Vec<String> = paths
         .iter()
         .take(UNRECORDED_LISTED)
-        .map(|path| path.display().to_string())
+        .map(|path| spawn::record_path(path, platform).into_string())
         .collect();
     IrreversibleEntry {
         count: u64::try_from(paths.len()).ok(),
@@ -788,10 +790,15 @@ fn run_single<'a>(
     let mut request = launch.request.clone();
     let mut scan = None;
     let mut run_ctx = ctx.clone();
+    // Held to the return of the run: the marker file tells an interpreter of
+    // Nurt that the program started that this run still records its changes.
+    let mut watch_marker = None;
     if ctx.foreground() && state.wait.is_none() {
-        let (prepared, without_log) = join_transaction(ctx, tx, &mut request, &irreversible)?;
+        let (prepared, without_log, marker) =
+            join_transaction(ctx, tx, &mut request, &irreversible)?;
         scan = Some(prepared);
         run_ctx = without_log;
+        watch_marker = marker;
     }
     loop {
         match host.run(&run_ctx, request.clone(), state.wait)? {
@@ -800,7 +807,7 @@ fn run_single<'a>(
                 if cause.is_none()
                     && let Some(prepared) = scan.take()
                 {
-                    record_changes(prepared, ctx, tx, &mut result)?;
+                    record_changes(prepared, watch_marker.as_mut(), ctx, tx, &mut result)?;
                 }
                 let mut exec = exec_record(&launch.request, &result, launch.info.platform);
                 if let Some(error) = record::deadline_error(ctx, &result.end, &exec)
@@ -850,7 +857,8 @@ fn retry_cause(
 /// Joins the run to the transaction: the previous content of the files that it may change is
 /// kept before the start, the effect that it has outside the files is marked as irreversible,
 /// and the request is changed so that the run itself tracks and logs nothing. Returns the scan
-/// to finish after the run and the context to run in.
+/// to finish after the run, the context to run in and the marker file that exists while the
+/// run records the changes of its watched directories.
 ///
 /// # Errors
 ///
@@ -860,32 +868,48 @@ fn join_transaction(
     tx: &mut dyn MutationTx,
     request: &mut RunRequest,
     irreversible: &[IrreversibleEntry],
-) -> Result<(Box<dyn PreparedScan>, ExecCtx)> {
+) -> Result<(Box<dyn PreparedScan>, ExecCtx, Option<spawn::WatchMarker>)> {
     let scan = crate::api::components()
         .tracker
         .prepare(ctx, &request.track, tx)?;
     for entry in irreversible {
         tx.mark_irreversible(entry.clone());
     }
+    // An interpreter of Nurt started by the program (the npm of Nurt) leaves
+    // the changes in these directories to the entry of this run, only when
+    // the run keeps their previous content and while its marker file exists.
+    let (env, marker) = spawn::mark_watch(
+        Arc::clone(&request.spawn.env),
+        &scan.kept_watch(),
+        ctx.state_dir(),
+    );
+    request.spawn.env = env;
     request.track.mode = TrackMode::None;
     request.track.exact = None;
-    Ok((scan, ctx.without_log()))
+    Ok((scan, ctx.without_log(), marker))
 }
 
 /// Compares the watched files with their state before the run and records the changes in the
 /// transaction. A program that a limit ended may have changed files as well: they are recorded,
 /// so that the rollback of the entry that holds this run restores them. The end of the program
 /// is reported by the caller, so a scan that the end itself cut short is not an error of its own.
+/// An interpreter of Nurt that left its changes to the run of `marker`, also one that the program
+/// left running, ends before the scan; a cancelled wait scans at once. The marker keeps the lock
+/// of its users until it is dropped, so an interpreter that starts after the scan records itself.
 ///
 /// # Errors
 ///
 /// Returns the error of the scan when the program was not ended by a limit or a signal.
 fn record_changes(
     prepared: Box<dyn PreparedScan>,
+    marker: Option<&mut spawn::WatchMarker>,
     ctx: &ExecCtx,
     tx: &mut dyn MutationTx,
     result: &mut RunResult,
 ) -> Result<()> {
+    if let Some(marker) = marker {
+        marker.wait_for_users(ctx).ok();
+    }
     match prepared.finish(ctx, tx) {
         Ok(track) => result.track = track,
         Err(error) if result.end.killed_by.is_none() => return Err(error),

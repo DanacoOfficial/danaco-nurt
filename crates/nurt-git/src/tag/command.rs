@@ -6,7 +6,7 @@
 // Responsibility:   Executor implementation of `git.tag`.
 // Dependencies:     bstr, nurt_contracts, nurt_git_transport
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-30
+// Version:          0.1.11, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Executor implementation of `git.tag`.
@@ -17,6 +17,7 @@ use bstr::ByteSlice;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::GitEffectState;
+use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, ReadStage,
     RecordStream, StageDescriptor, StageImpl, StageInput, StageOutput,
@@ -266,6 +267,7 @@ impl EffectStage for GitTagCommand {
             .ok_or_else(|| wrong_plan(COMMAND))?;
         let repo = open_repo(args, ctx)?;
         let created = planned.record().cloned();
+        let signed_key = planned.signed_key().map(str::to_owned);
         planned.apply(repo.gix(), tx)?;
         let record = match created {
             Some(tag) => Record::from(tag),
@@ -273,6 +275,12 @@ impl EffectStage for GitTagCommand {
         };
         let mut outcome = EffectOutcome::new(StageOutput::records(RecordStream::once(record)));
         outcome.changes = changes;
+        if let Some(key) = signed_key {
+            let mut note = NotableEntry::new(Notable::Signed);
+            note.count = Some(1);
+            note.detail = Some(format!("signed with key {key}"));
+            outcome.notable.push(note);
+        }
         Ok(outcome)
     }
 }

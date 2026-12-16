@@ -6,7 +6,7 @@
 // Responsibility:   Records of the results of the commands
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -266,6 +266,10 @@ record_struct! {
         end_column: Option<u64>,
         /// Only counted, not shown in full.
         summarized: Option<bool>,
+        /// The further matches of the line, in order, when it holds more than
+        /// one and a record stands for a line (without `only_matching`);
+        /// `replace` replaces them with the first one.
+        others: Option<Vec<MatchPart>>,
     }
 }
 

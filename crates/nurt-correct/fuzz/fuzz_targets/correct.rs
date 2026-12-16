@@ -6,13 +6,18 @@
 // Responsibility:   Fuzz target of the front part of correction.
 // Dependencies:     libfuzzer_sys, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fuzz target of the front part of correction: any program text, read in
 //! every syntax variant with a small command catalog, must never panic, must
 //! give at most the allowed number of alternatives, and the corrected tree,
 //! printed and read again, must need no further correction.
+//!
+//! The directory `fuzz/seeds/correct` holds the tracked seeds of the corpus,
+//! inputs that once failed: `cargo fuzz run correct -- fuzz/seeds/correct`
+//! reads them first. The same inputs run as tests in
+//! `tests/fuzz_regressions.rs` of the crate.
 
 #![no_main]
 

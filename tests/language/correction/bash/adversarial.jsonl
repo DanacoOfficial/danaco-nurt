@@ -3,7 +3,7 @@
 {"id":"bash-adv-03","input":"remove \"/srv/app/build\"","variant":"a","expect":{"unchanged":true},"program_kind":"effect","intent":"unambiguous","corpus":"adversarial","source":"manual"}
 {"id":"bash-adv-04","input":"cat /srv/app/main.go","variant":"a","expect":{"unchanged":true},"program_kind":"read","intent":"unambiguous","corpus":"adversarial","source":"manual","note":"Without a shell feature the text takes the Nurt route."}
 {"id":"bash-adv-05","input":"rm /srv/app/build","variant":"a","expect":{"unchanged":true},"program_kind":"effect","intent":"unambiguous","corpus":"adversarial","source":"manual"}
-{"id":"bash-adv-06","input":"ls /srv/app","variant":"a","expect":{"unchanged":true},"program_kind":"read","intent":"unambiguous","corpus":"adversarial","source":"manual"}
+{"id":"bash-adv-06","input":"ls /srv/app","variant":"a","expect":{"unchanged":true},"program_kind":"read","intent":"unambiguous","corpus":"adversarial","source":"manual","note":"The translator alone sees no shell feature. Since 0.1.11 the correction pipeline sends ls with an argument to the table by its word, which gives list with hidden: false (conformance case correction/bash/b13-ls)."}
 {"id":"bash-adv-07","input":"grep TODO /srv/app","variant":"a","expect":{"unchanged":true},"program_kind":"read","intent":"unambiguous","corpus":"adversarial","source":"manual"}
 {"id":"bash-adv-08","input":"sort size order: desc","variant":"a","expect":{"unchanged":true},"program_kind":"read","intent":"unambiguous","corpus":"adversarial","source":"manual"}
 {"id":"bash-adv-09","input":"head \"/srv/app/app.log\" 20","variant":"a","expect":{"unchanged":true},"program_kind":"read","intent":"unambiguous","corpus":"adversarial","source":"manual"}

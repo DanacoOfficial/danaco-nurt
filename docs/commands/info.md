@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `info` command: describe paths, including paths that do not exist. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # info
@@ -44,6 +44,11 @@ A regular file, and a link that resolves to one, also carries `mime`,
 8192 bytes of the content. The media type comes from the signature of the
 content, then, for text, from the file name; otherwise it is `text/plain`
 or `application/octet-stream`.
+
+The text view of an existing entry shows `path`, `type`, `size`, `modified`,
+`link_target`, `real_path` and the fields that the call asked for (`lines`,
+`hash`, `details`); the other fields are in the JSON form and in the text with
+`verbosity: detailed` or `fields`.
 
 `lines`, `hash` and the `details` groups read more of the content and are
 computed only when requested. Files larger than the text limit of the

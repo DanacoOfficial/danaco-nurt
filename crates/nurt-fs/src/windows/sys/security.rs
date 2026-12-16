@@ -6,7 +6,7 @@
 // Responsibility:   Security descriptors and restoration of complete metadata.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Security descriptors and restoration of complete metadata.
@@ -42,6 +42,7 @@ use crate::windows::meta::{
 };
 use crate::windows::security::{
     SecurityDescriptor, SecurityElement, access, information, mark_sacl_capture, restore_plan,
+    with_inheritance_requests,
 };
 
 /// Size of a descriptor word.
@@ -150,7 +151,7 @@ pub(crate) fn apply_descriptor(
         .as_deref()
         .and_then(|bytes| SecurityDescriptor::parse(bytes).ok());
     let plan = restore_plan(&parsed, current.as_ref());
-    let words = aligned_words(desired);
+    let words = aligned_words(&with_inheritance_requests(desired));
     let refused = plan
         .apply
         .into_iter()

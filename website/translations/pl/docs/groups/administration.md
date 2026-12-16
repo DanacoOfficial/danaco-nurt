@@ -10,7 +10,7 @@ summary: Usługi systemowe, dostawca rejestru, CIM, zapora sieciowa, trasy, DNS 
 <!-- Responsibility:   Documents administration.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grupa administration
@@ -298,7 +298,7 @@ wyprowadza polecenie odwrotne z tych stanów:
 
 | Polecenie | Cofnięcie |
 |---|---|
-| `accounts.create` | `accounts.remove` z `keep_home: true` |
+| `accounts.create` | `accounts.remove`; z `keep_home: true`, chyba że utworzenie konta utworzyło katalog domowy |
 | `accounts.remove` | `accounts.create` z zapisanymi wartościami; katalog domowy wraca z koszem |
 | `accounts.modify` | `accounts.modify` z zapisanymi wartościami |
 | `accounts.password` | nieodwracalne |

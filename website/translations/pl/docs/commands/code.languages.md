@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents code.languages.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.languages
@@ -34,6 +34,11 @@ i nie czeka na żądania w toku, więc odpowiada, gdy inne polecenia korzystają
 z serwerów. Serwer jest zgłaszany jako znaleziony, gdy jego program znajduje
 się w `PATH`, a `code.servers_allow` na niego zezwala. Bez puli serwerów pole
 `server` podaje skonfigurowany program, a `server_found` ma wartość `false`.
+`server` to program, który Nurt uruchamia; `server_name` to nazwa, którą
+działający serwer podaje w odpowiedzi na `initialize`, na przykład `Pyright`
+dla programu `pyright-langserver` albo `basedpyright` dla
+`basedpyright-langserver`. Serwer, który nie działa albo nie podaje nazwy, nie
+ma pola `server_name`.
 
 Nurt kończy uruchomione przez siebie serwery języka, gdy są nieużywane przez
 `code.server_idle` (domyślnie `10m`), gdy katalog główny projektu serwera
@@ -77,7 +82,7 @@ code.languages |> filter server_found
 Pokazanie działających serwerów wraz z ich katalogami głównymi.
 
 ```nurt example
-code.languages |> filter server_running |> select language server server_pid server_root
+code.languages |> filter server_running |> select language server server_name server_pid server_root
 ```
 
 ## Błędy {#errors}

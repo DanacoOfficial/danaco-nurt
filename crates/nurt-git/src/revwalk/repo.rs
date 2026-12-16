@@ -6,7 +6,7 @@
 // Responsibility:   Opening repositories without external programs, repository-relative paths and the errors of the history commands.
 // Dependencies:     bstr, gix, nurt_contracts, nurt_git_transport
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Opening repositories without external programs, repository-relative paths
@@ -111,7 +111,8 @@ impl OpenRepo {
     }
 
     /// Path relative to the root of the working tree, with `/` separators;
-    /// the root itself is the empty path.
+    /// the root itself is the empty path. A relative `path` is already
+    /// relative to that root, as a path given to `git log` is.
     pub(crate) fn relative(&self, path: &str) -> Result<BString, Error> {
         let workdir = self.workdir.as_deref().ok_or_else(|| {
             Error::new(
@@ -124,7 +125,12 @@ impl OpenRepo {
             .with_problem("bare_repository")
             .with_next_step(format!("git.log {}", quote(&self.label)))
         })?;
-        let absolute = lenient_canonical(Path::new(path));
+        let given = Path::new(path);
+        let absolute = if given.is_absolute() {
+            lenient_canonical(given)
+        } else {
+            lenient_canonical(&workdir.join(given))
+        };
         let rest = absolute.strip_prefix(workdir).map_err(|_| {
             Error::new(
                 ErrorCode::GitNotRepository,

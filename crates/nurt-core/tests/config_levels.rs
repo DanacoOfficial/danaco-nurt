@@ -6,7 +6,7 @@
 // Responsibility:   Precedence of the seven configuration levels, trust of project files, protection floors and validation, through the configuration loader of the engine.
 // Dependencies:     nurt_contracts, nurt_testkit, tempfile
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Precedence of the seven configuration levels, trust of project files,
@@ -47,7 +47,9 @@ fn log_values(level: usize) -> (String, String, String) {
 
 fn log_table(level: usize) -> String {
     let (ops, age, size) = log_values(level);
-    format!("[nurt-trash]\nmax_age = \"{age}\"\nmax_size = \"{size}\"\n\n[nurt-log]\nmax_ops = {ops}\n")
+    format!(
+        "[nurt-trash]\nmax_age = \"{age}\"\nmax_size = \"{size}\"\n\n[nurt-log]\nmax_ops = {ops}\n"
+    )
 }
 
 struct Setup {
@@ -126,7 +128,11 @@ fn every_level_overrides_the_levels_below() {
         let loaded = load_up_to(top);
         let config = loaded.config();
         let trash = &config.nurt_trash;
-        for key in ["nurt-log.max_ops", "nurt-trash.max_age", "nurt-trash.max_size"] {
+        for key in [
+            "nurt-log.max_ops",
+            "nurt-trash.max_age",
+            "nurt-trash.max_size",
+        ] {
             assert_eq!(loaded.source(key), *level, "{key} at {level}");
         }
         if top == 0 {
@@ -259,7 +265,10 @@ fn golden_trusted_project_applies_its_log_keys() {
 fn system_floor_raises_user_limits() {
     let setup = Setup::new();
     let system = golden_dir().join("system-server.toml");
-    let user = setup.file("user.toml", "[nurt-trash]\nmax_age = \"2h\"\n\n[nurt-log]\nmax_ops = 15\n");
+    let user = setup.file(
+        "user.toml",
+        "[nurt-trash]\nmax_age = \"2h\"\n\n[nurt-log]\nmax_ops = 15\n",
+    );
     let loaded = setup.load(
         ConfigSources::new()
             .with_files(Some(system), Some(user))

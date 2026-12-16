@@ -6,7 +6,7 @@
 // Responsibility:   `test.run repetitions` through the public stage list, with the test program replaying another report on each call.
 // Dependencies:     analyze_support, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `test.run repetitions` through the public stage list, with the test
@@ -39,7 +39,10 @@ fn project(actions: &[&str]) -> Workspace {
     for (call, action) in actions.iter().enumerate() {
         workspace
             .file(&format!("go.{call}.report"), &report(action))
-            .file(&format!("go.{call}.exit"), if *action == "pass" { "0" } else { "1" });
+            .file(
+                &format!("go.{call}.exit"),
+                if *action == "pass" { "0" } else { "1" },
+            );
     }
     workspace.install("go");
     workspace

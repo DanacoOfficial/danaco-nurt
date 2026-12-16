@@ -6,15 +6,16 @@
 // Responsibility:   Reading and writing tar archives, plain or inside a compressed stream.
 // Dependencies:     nurt_contracts, tar
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading and writing tar archives, plain or inside a compressed stream.
 //!
 //! Long names and link targets are read from GNU and PAX extension headers;
 //! a PAX `mtime` record takes precedence over the header time. New archives
-//! use GNU headers with user and group identifiers 0 and no account names,
-//! so the output depends only on the inputs.
+//! use GNU headers with the user and group identifiers of the input (0 when
+//! it has none) and no account names, so the output depends only on the
+//! inputs.
 
 use std::borrow::Cow;
 use std::io::{self, Read, Write};
@@ -245,8 +246,9 @@ impl<W: Write> TarSink<W> {
     /// Appends one member; `content` is read only for regular files.
     pub(crate) fn add(&mut self, input: &Input, content: &mut dyn Read) -> io::Result<()> {
         let mut header = Header::new_gnu();
-        header.set_uid(0);
-        header.set_gid(0);
+        let (uid, gid) = input.owner.unwrap_or((0, 0));
+        header.set_uid(u64::from(uid));
+        header.set_gid(u64::from(gid));
         let seconds = input.modified.map_or(0, |instant| {
             instant.as_unix_nanos().div_euclid(NANOSECONDS_PER_SECOND)
         });
@@ -308,6 +310,32 @@ mod tests {
                 "{text}"
             );
         }
+    }
+
+    /// Reads back the user and group ids of the members of a plain tar.
+    fn owners(bytes: &[u8]) -> Vec<(u64, u64)> {
+        let mut archive = Archive::new(bytes);
+        archive
+            .entries()
+            .unwrap()
+            .map(|entry| {
+                let header = entry.unwrap().header().clone();
+                (header.uid().unwrap(), header.gid().unwrap())
+            })
+            .collect()
+    }
+
+    /// The owner of an input is stored in the header; an input without one
+    /// is stored as 0/0.
+    #[test]
+    fn stores_the_owner_of_the_input() {
+        let mut sink = TarSink::new(Vec::new(), None, None).unwrap();
+        let owned = Input::file("a", 1).with_owner(1000, 1001);
+        sink.add(&owned, &mut &b"x"[..]).unwrap();
+        let plain = Input::file("b", 1);
+        sink.add(&plain, &mut &b"y"[..]).unwrap();
+        let bytes = sink.finish().unwrap();
+        assert_eq!(owners(&bytes), [(1000, 1001), (0, 0)]);
     }
 
     /// Covers the case: rejects level for plain tar.

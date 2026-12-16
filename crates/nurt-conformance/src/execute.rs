@@ -6,7 +6,7 @@
 // Responsibility:   Execution of one case on a connection.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of one case on a connection.
@@ -324,8 +324,12 @@ impl CaseRun<'_, '_> {
 
     /// Checks the result against the expectations of the step.
     fn check_result(&mut self, number: usize, step: &Step, result: &Value) {
+        let before = self.failures.len();
         for expectation in &step.expectations {
             self.check_expectation(number, &step.method, expectation, result);
+        }
+        if self.failures.len() > before {
+            self.add_reported_error(number, step, result);
         }
         for pattern in &step.absent {
             for found in pointer::find_matches(result, &pointer::segments(pattern)) {
@@ -343,6 +347,29 @@ impl CaseRun<'_, '_> {
                 Some(value) => self.check_schema(Some(number), schema, at, value),
                 None => self.fail(Some(number), "validate", format!("no value at {at:?}")),
             }
+        }
+    }
+
+    /// Adds the error of a report that failed the expectations, so that the
+    /// failure names its cause even when the case does not expect an error.
+    fn add_reported_error(&mut self, number: usize, step: &Step, result: &Value) {
+        const AT: &str = "/report/error";
+        let checked = step.expectations.iter().any(|e| {
+            AT.strip_prefix(e.at.as_str())
+                .filter(|rest| rest.is_empty() || rest.starts_with('/'))
+                .is_some_and(|rest| e.value.pointer(rest).is_some())
+        });
+        if checked {
+            return;
+        }
+        if let Some(error) = result.pointer(AT) {
+            self.failures.push(Failure {
+                step: Some(number),
+                check: Some("report".to_owned()),
+                path: Some(AT.to_owned()),
+                actual: Some(error.clone()),
+                ..Failure::new("the report names an error")
+            });
         }
     }
 
@@ -825,6 +852,42 @@ mod tests {
         assert_eq!(failures, Vec::new());
         assert_eq!(connection.calls[0].1["options"]["base"], json!(base_text));
         assert_eq!(connection.calls[1].1, json!({"cursor": "c9"}));
+    }
+
+    /// Covers the case: a report that fails the expectations names its error,
+    /// and a passing report or an expected error adds nothing.
+    #[test]
+    fn a_failed_report_names_its_error() {
+        let base = tempfile::tempdir().unwrap();
+        let expect = |value: Value| {
+            let mut s = step("run", json!({"nurt": "1.0", "program": "count"}));
+            s.expectations.push(Expectation {
+                at: "/report".to_owned(),
+                value,
+                matching: Match::Subset,
+            });
+            s
+        };
+        let case = case(Plan::Steps(vec![
+            expect(json!({"status": "ok"})),
+            expect(json!({"status": "ok"})),
+            expect(json!({"status": "ok", "error": {"code": "E_X"}})),
+        ]));
+        let failed = json!({"report": {"status": "failed", "error": {"code": "E_BUSY"}}});
+        let mut connection = scripted(vec![
+            Ok(failed.clone()),
+            Ok(json!({"report": {"status": "ok", "error": {"code": "E_BUSY"}}})),
+            Ok(failed),
+        ]);
+        let failures = run(&case, &mut connection, base.path());
+        let named: Vec<_> = failures
+            .iter()
+            .filter(|f| f.check.as_deref() == Some("report"))
+            .collect();
+        assert_eq!(named.len(), 1);
+        assert_eq!(named[0].step, Some(1));
+        assert_eq!(named[0].path.as_deref(), Some("/report/error"));
+        assert_eq!(named[0].actual, Some(json!({"code": "E_BUSY"})));
     }
 
     /// Covers the case: differences errors and schema violations are reported.

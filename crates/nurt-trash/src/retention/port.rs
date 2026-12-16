@@ -6,7 +6,7 @@
 // Responsibility:   Access of retention to the log store.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Access of retention to the log store.
@@ -159,6 +159,22 @@ pub(crate) trait RetentionStore {
     /// Returns `E_IO` when the trash directory cannot be read.
     fn review_entries(&self, volume: &AbsPath) -> Result<Vec<EntryFacts>> {
         self.entries(volume)
+    }
+
+    /// Parts of the entry `op` on a volume, in every state except `expired`;
+    /// empty when the volume holds no part of it. The expiry of one entry
+    /// reads only that entry, so its cost does not grow with the log. The
+    /// default implementation filters [`RetentionStore::entries`].
+    ///
+    /// # Errors
+    ///
+    /// Returns `E_IO` when the entry cannot be read.
+    fn entry_parts(&self, volume: &AbsPath, op: OpId) -> Result<Vec<EntryFacts>> {
+        Ok(self
+            .entries(volume)?
+            .into_iter()
+            .filter(|part| part.op == op)
+            .collect())
     }
 
     /// Identifier of the account that runs the retention call, compared with

@@ -6,7 +6,7 @@
 // Responsibility:   Verdict instead of raw output: diagnostics, digest, quiet, budget and the evidence of a failed run.
 // Dependencies:     nurt_contracts, nurt_report, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Verdict instead of raw output: the counters and the first errors of a known
@@ -145,11 +145,23 @@ fn failed_build_with_causes() -> Report {
 fn the_verdict_names_the_distinct_causes_in_every_format() {
     let report = failed_build_with_causes();
     let shown = text(&report, Verbosity::Normal);
-    assert!(shown.contains("cargo: 40 errors (12 distinct), 40 warnings"), "{shown}");
-    assert!(shown.contains("  \u{2026} 30 more errors (2 more distinct)"), "{shown}");
+    assert!(
+        shown.contains("cargo: 40 errors (12 distinct), 40 warnings"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("  \u{2026} 30 more errors (2 more distinct)"),
+        "{shown}"
+    );
     let markdown = render(&report, &with(Verbosity::Normal, OutputFormat::Markdown));
-    assert!(markdown.contains("cargo: 40 errors (12 distinct), 40 warnings"), "{markdown}");
-    assert!(markdown.contains("- \u{2026} 30 more errors (2 more distinct)"), "{markdown}");
+    assert!(
+        markdown.contains("cargo: 40 errors (12 distinct), 40 warnings"),
+        "{markdown}"
+    );
+    assert!(
+        markdown.contains("- \u{2026} 30 more errors (2 more distinct)"),
+        "{markdown}"
+    );
     let compact = render(&report, &with(Verbosity::Normal, OutputFormat::Compact));
     assert!(
         compact.contains("diagnostics tool=cargo errors=40 warnings=40 more=30 distinct=12"),
@@ -286,6 +298,23 @@ fn the_result_of_a_job_without_the_fields_is_written_as_before() {
     let mut running = Report::new(ReportStatus::Running, "run");
     running.job = Some(job_record(false));
     assert!(text(&running, Verbosity::Normal).contains("job j7"));
+}
+
+/// Covers the case: reading a job that failed is no failure of `jobs`. The
+/// verdict is `OK`, and the first line names the job, its state and its exit
+/// code; a run that failed itself keeps the verdict `ERROR`.
+#[test]
+fn reading_a_failed_job_is_ok_and_the_line_shows_the_failure() {
+    let shown = text(&job_result(job_record(false)), Verbosity::Normal);
+    let first = shown.lines().next().unwrap_or_default();
+    assert!(first.starts_with("OK jobs"), "{shown}");
+    assert!(first.contains("job j7"), "{shown}");
+    assert!(first.contains("failed"), "{shown}");
+    assert!(first.contains("101"), "{shown}");
+    let mut run = job_result(job_record(false));
+    run.kind = "run".to_owned();
+    let shown = text(&run, Verbosity::Normal);
+    assert!(shown.starts_with("ERROR run"), "{shown}");
 }
 
 #[test]
@@ -583,6 +612,33 @@ fn the_error_of_a_run_of_an_unknown_tool_writes_the_last_five_lines() {
         shown.contains("    exec full /spool/j2-stderr.txt"),
         "{shown}"
     );
+}
+
+#[test]
+fn the_first_line_of_a_rolled_back_effect_says_how_many_entries_were_restored() {
+    let line = |restored: serde_json::Value| {
+        let error = Error::new(
+            ErrorCode::RolledBack,
+            "the verification failed and the effect was rolled back",
+        )
+        .with_detail("restored", restored);
+        let mut report = Report::new(ReportStatus::RolledBack, "write");
+        report.error = Some(error);
+        text(&report, Verbosity::Normal)
+            .lines()
+            .next()
+            .unwrap()
+            .to_owned()
+    };
+    let one = line(json!(["/work/a.txt"]));
+    assert!(one.starts_with("ERROR write \u{b7} E_ROLLED_BACK"), "{one}");
+    assert!(one.contains("restored 1 entry"), "{one}");
+    assert!(!one.contains("restored 1 entries"), "{one}");
+    assert!(
+        line(json!(["/work/a.txt", "/work/dir"])).contains("restored 2 entries"),
+        "a file and a directory"
+    );
+    assert!(!line(json!([])).contains("restored"), "no files");
 }
 
 #[test]

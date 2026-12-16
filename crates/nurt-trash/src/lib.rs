@@ -6,7 +6,7 @@
 // Responsibility:   Operation log of Danaco Nurt.
 // Dependencies:     commands, retention, store
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Operation log of Danaco Nurt.
@@ -50,6 +50,7 @@ pub mod salvage;
 pub(crate) mod seq;
 pub(crate) mod session;
 pub(crate) mod staging;
+pub(crate) mod standing;
 pub mod store;
 /// Serves only the performance tests.
 #[cfg(feature = "testing")]

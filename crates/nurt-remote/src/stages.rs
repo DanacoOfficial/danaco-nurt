@@ -6,7 +6,7 @@
 // Responsibility:   The stages of `remote.run` and `remote.exec`: the static check, the preview and the execution.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stages of `remote.run` and `remote.exec`: the static check, the
@@ -23,9 +23,9 @@ use std::hash::{BuildHasher, Hasher};
 use std::sync::Arc;
 use std::time::Duration;
 
-use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::log::MutationTx;
+use nurt_contracts::error::{Error, ErrorCode, Result, STARTED_DETAIL};
 use nurt_contracts::kinds::Implementation;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_contracts::stage::{
@@ -198,11 +198,14 @@ impl EffectStage for Remote {
     }
 }
 
-/// Returns the words that start `nurt serve` with NDJSON framing on the remote side.
+/// Returns the words that start `nurt serve` on the remote side: attached to
+/// its standard streams (`--stdio`, which `serve` requires) and with NDJSON
+/// framing.
 fn remote_words(target: &Target) -> Vec<String> {
     vec![
         target.nurt.clone(),
         "serve".to_owned(),
+        "--stdio".to_owned(),
         "--framing".to_owned(),
         "ndjson".to_owned(),
     ]
@@ -222,12 +225,7 @@ fn run_program(ctx: &ExecCtx, asked: &Request) -> Result<Vec<Record>> {
         Ok(answer) => answer,
         Err(error) => {
             let stderr = String::from_utf8_lossy(&outcome.stderr);
-            let stderr = stderr.trim();
-            return Err(if stderr.is_empty() {
-                error
-            } else {
-                Error::new(error.code(), format!("{error}: {stderr}"))
-            });
+            return Err(unanswered(error, &output, &stderr));
         }
     };
     if answer.records.is_empty() {
@@ -245,6 +243,33 @@ fn run_program(ctx: &ExecCtx, asked: &Request) -> Result<Vec<Record>> {
         return Ok(vec![record]);
     }
     Ok(answer.records)
+}
+
+/// Completes the error of a conversation without an answer to the program.
+/// The first line that the remote side wrote to its standard error joins the
+/// message, which stays one line and names its code once; all its lines go to
+/// the detail `stderr`. When the output holds no message of the engine at
+/// all, the remote engine did not start, nothing ran there, and the error
+/// says so in the detail `started`.
+fn unanswered(mut error: Error, output: &str, stderr: &str) -> Error {
+    let lines: Vec<&str> = stderr
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    if let Some(first) = lines.first() {
+        error.message = format!("{}: {first}", error.message);
+        error = error.with_detail("stderr", serde_json::json!(lines));
+    }
+    let answered = output.lines().any(|line| {
+        serde_json::from_str::<serde_json::Value>(line.trim())
+            .is_ok_and(|message| message.is_object())
+    });
+    if answered {
+        error
+    } else {
+        error.with_detail(STARTED_DETAIL, serde_json::json!(false))
+    }
 }
 
 /// Runs the command on the target through the transport of the target.

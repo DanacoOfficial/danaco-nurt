@@ -1,7 +1,7 @@
 ---
 command: undo
 group: core
-summary: Undo operations from the log while the trash keeps their previous content (30 minutes by default, nurt-trash.max_age).
+summary: Undo operations from the log while the trash keeps their previous content (24 hours by default, nurt-trash.max_age).
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `undo` command: undo operations from the log. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # undo
@@ -29,9 +29,10 @@ undo [<id>] [name: value]...
 the trash. It repairs a mistake; it does not replace checking the result of
 an operation before relying on it.
 
-An operation can be undone while the trash keeps it: by default for 30 minutes
-after the operation (`nurt-trash.max_age`, variable `NURT_TRASH_MAX_AGE`); the
-step limit, the size budget and the need for free space can end it earlier.
+An operation can be undone while the trash keeps it: by default for 24 hours
+after the operation (`nurt-trash.max_age`, variable `NURT_TRASH_MAX_AGE`), and
+at least until its session ends; the step limit, the size budget and the need
+for free space can end it earlier.
 `history` shows the earliest time in `expires` for every operation that is
 still available. After that `undo` fails with `E_TRASH_EXPIRED`.
 
@@ -88,7 +89,11 @@ Before anything is written, every item of the whole selection is compared
 with the state the trash recorded after the operation: content hash, kind,
 size and permission bits, absence of deleted entries, the content preserved
 for overwritten and deleted files, and later operations that changed the same
-items. A difference changes nothing and consumes no operation number;
+items. A change of permissions is compared by its kind and permission bits
+only, and a later write, append or truncation of the content of the file is
+not a conflict for it: the permissions return and the content stays. A later
+change of the permissions, a removal or a rename of the file still is one. A
+difference changes nothing and consumes no operation number;
 `on_conflict` decides what happens instead:
 
 | `on_conflict` | Behaviour |

@@ -6,7 +6,7 @@
 // Responsibility:   Interface to semantic analysis provided by language servers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-30
+// Version:          0.1.11, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface to semantic analysis provided by language servers.
@@ -255,6 +255,8 @@ pub struct ServerStatus {
     pub running: bool,
     /// Process identifier of the running server.
     pub pid: Option<u32>,
+    /// Name that the running server gives in its `initialize` response.
+    pub server_name: Option<String>,
     /// Project root of the running server.
     pub root: Option<PathBuf>,
     /// The running server is still loading the project.

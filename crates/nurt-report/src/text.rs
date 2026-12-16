@@ -6,7 +6,7 @@
 // Responsibility:   Renderer of the text format.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Renderer of the text format.
@@ -86,18 +86,16 @@ fn corrections(out: &mut Lines, report: &Report, verbosity: Verbosity) {
 }
 
 /// Writes the parameters of changing commands that took their default, as
-/// `defaulted mode=create`. Verbosity `quiet` leaves the line out.
-fn defaults(out: &mut Lines, report: &Report, verbosity: Verbosity, base: Option<&str>) {
-    if verbosity == Verbosity::Quiet || report.defaulted.is_empty() {
+/// `defaulted mode=create`. Only the detailed text writes the line: the
+/// defaults are the documented values of the parameters, and the report keeps
+/// them in `defaulted` for every format.
+fn defaults(out: &mut Lines, report: &Report, verbosity: Verbosity) {
+    if verbosity != Verbosity::Detailed || report.defaulted.is_empty() {
         return;
     }
     let parts: Vec<String> = report
         .defaulted
         .iter()
-        .filter(|given| {
-            verbosity == Verbosity::Detailed
-                || !(given.param == "cwd" && Some(given.value.to_string().as_str()) == base)
-        })
         .map(|given| format!("{}={}", given.param, given.value))
         .collect();
     if parts.is_empty() {
@@ -120,9 +118,17 @@ fn trace(out: &mut Lines, report: &Report) {
 /// step follows it (the cause of a failure, the records, the changes), and the
 /// counters and the other facts about the call come last.
 pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
-    let report = &shaped.report;
     let base = options.base.as_deref();
     let detailed = options.verbosity == Verbosity::Detailed;
+    // The paths of an error are written relative to `base` as the records and
+    // changes are; the detailed text keeps them whole.
+    let relative = match base {
+        Some(base) if !detailed && shaped.report.error.is_some() => {
+            Some(crate::facts::with_relative_error(&shaped.report, base))
+        }
+        _ => None,
+    };
+    let report = relative.as_ref().unwrap_or(&shaped.report);
     let mut out = Lines::new();
     if crate::check::render(&mut out, report) {
         return out.finish(options.width, options.color);
@@ -141,7 +147,7 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
         exec_place(&mut out, report, options.verbosity);
     }
     corrections(&mut out, report, options.verbosity);
-    defaults(&mut out, report, options.verbosity, base);
+    defaults(&mut out, report, options.verbosity);
     trace(&mut out, report);
     targets(&mut out, report, options.verbosity);
     for (label, record, detailed_only) in [
@@ -155,6 +161,7 @@ pub(crate) fn render(shaped: &Shaped, options: &RenderOptions) -> String {
     }
     let changed = !report.changes.is_empty() || !shaped.folded.is_empty();
     notable(&mut out, report, base, options.verbosity, &first, changed);
+    loop_notes(&mut out, report);
     irreversible(&mut out, report, base, detailed);
     if let Some(path) = &report.result_file {
         out.plain(single_line(&format!("result file {path}")));
@@ -257,8 +264,27 @@ fn exec_output(out: &mut Lines, report: &Report, folded: &[FoldedDirectory], bas
     let Some(exec) = &report.exec else {
         return;
     };
+    if report.projected {
+        projected_run(out, exec);
+    }
     run_result(out, exec);
     run_changes(out, report, folded, exec, base);
+}
+
+/// Writes the fields of a run that a `select` kept, other than its output,
+/// as name and value pairs: the blocks of the output show none of them.
+fn projected_run(out: &mut Lines, exec: &Record) {
+    let parts: Vec<String> = exec
+        .field_names()
+        .filter(|name| !matches!(*name, "stdout" | "stderr"))
+        .filter_map(|name| {
+            exec.get(name)
+                .map(|value| format!("{name} {}", value_text(value)))
+        })
+        .collect();
+    if !parts.is_empty() {
+        out.plain(single_line(&parts.join("  ")));
+    }
 }
 
 /// Writes where a run happened and how much it wrote. The place (`cwd`,
@@ -334,10 +360,9 @@ fn digest_shown(record: &Record) -> Option<&str> {
     verdict::digest_of(record).filter(|_| headline::succeeded(record) && output_cut(record))
 }
 
-/// Lines of a stream that the run left out of its record: what `shown` says
-/// about the stream, else the lines that the stream counts and the record does
-/// not hold.
-fn left_out(record: &Record, stream: &str) -> u64 {
+/// A count that the field `shown` of a run gives for a stream: `head`, `tail`
+/// or `omitted_lines`.
+fn shown_count(record: &Record, stream: &str, name: &str) -> Option<u64> {
     /// Returns the member of the map or record value by name.
     fn member<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
         match value {
@@ -346,13 +371,36 @@ fn left_out(record: &Record, stream: &str) -> u64 {
             _ => None,
         }
     }
-    let reported = record
+    record
         .get("shown")
         .and_then(|shown| member(shown, stream))
-        .and_then(|shown| member(shown, "omitted_lines"))
-        .and_then(Value::as_int);
-    if let Some(omitted) = reported {
-        return u64::try_from(omitted).unwrap_or(0);
+        .and_then(|shown| member(shown, name))
+        .and_then(Value::as_int)
+        .map(|count| u64::try_from(count).unwrap_or(0))
+}
+
+/// Which lines of a stream the text holds, for the caption of a shortened
+/// output: the first ones (`head:`), the last ones, or both ends.
+fn shown_lines(record: &Record, stream: &str, held: u64) -> String {
+    let head = shown_count(record, stream, "head").unwrap_or(0);
+    let tail = shown_count(record, stream, "tail").unwrap_or(0);
+    match (head, tail) {
+        (0, _) => format!("last {}", format_count(held)),
+        (_, 0) => format!("first {}", format_count(held)),
+        _ => format!(
+            "first {} and last {}",
+            format_count(head),
+            format_count(tail)
+        ),
+    }
+}
+
+/// Lines of a stream that the run left out of its record: what `shown` says
+/// about the stream, else the lines that the stream counts and the record does
+/// not hold.
+fn left_out(record: &Record, stream: &str) -> u64 {
+    if let Some(omitted) = shown_count(record, stream, "omitted_lines") {
+        return omitted;
     }
     let held = field_str(record, stream).map_or(0, |text| text.lines().count() as u64);
     field_u64(record, &format!("{stream}_lines"))
@@ -403,8 +451,8 @@ fn output_block(out: &mut Lines, exec: &Record, stream: &str, both: bool) {
         let mut caption = if cut {
             let total = field_u64(exec, &format!("{stream}_lines")).unwrap_or(0);
             format!(
-                "{stream} last {} of {total} lines",
-                format_count(shown.len() as u64)
+                "{stream} {} of {total} lines",
+                shown_lines(exec, stream, shown.len() as u64)
             )
         } else {
             stream.to_owned()
@@ -496,7 +544,7 @@ fn marker_row(change: &Change, base: Option<&str>) -> Vec<String> {
         format!(
             "{} {}",
             change_marker(change.action),
-            relative_to(change.path.as_str(), base)
+            crate::facts::changed_path(change.path.as_str(), base)
         ),
         cells.sizes,
         cells.hashes,
@@ -524,10 +572,13 @@ fn job_block(out: &mut Lines, report: &Report) {
     if let Some(pid) = field_u64(job, "pid") {
         parts.push(format!("pid {pid}"));
     }
-    parts.push(format!(
-        "command {}",
-        json_array(&field_texts(job, "command"))
-    ));
+    // A call that continues in the background runs a program of the
+    // language, kept in `label`, and has no command line of a process.
+    let command = field_texts(job, "command");
+    match field_str(job, "label").filter(|_| command.is_empty()) {
+        Some(program) => parts.push(format!("program {program}")),
+        None => parts.push(format!("command {}", json_array(&command))),
+    }
     for (label, name) in [("cwd", "cwd"), ("started", "started")] {
         if let Some(value) = job.get(name) {
             parts.push(format!("{label} {}", value_text(value)));
@@ -597,6 +648,7 @@ fn default_columns(kind: RecordKind) -> Option<&'static [&'static str]> {
         RecordKind::Cell => Some(&["path", "index", "cell_type", "source", "outputs_summary"]),
         RecordKind::Finding => Some(&["path", "line", "severity", "rule", "message"]),
         RecordKind::Job => Some(&["id", "state", "exit_code", "elapsed", "label"]),
+        RecordKind::Exec => Some(&["command", "exit_code", "elapsed", "stdout"]),
         RecordKind::Process => Some(&["pid", "name", "user", "cpu", "memory"]),
         RecordKind::Disk => Some(&["mount", "total", "free", "type"]),
         RecordKind::TestRun => Some(&[
@@ -746,13 +798,44 @@ fn expand_cells(page: &RecordsPage) -> Option<RecordsPage> {
     })
 }
 
-/// Fields of the answer of `info` that follow from its `path` or that are
-/// rarely needed; the verbosity `detailed` and `fields` give them.
-const INFO_DERIVED: [&str; 6] = ["name", "stem", "extension", "parent", "created", "accessed"];
+/// Fields of the answer of `info` that follow from its `path` or that describe
+/// the file beyond its type, size and time of change; the verbosity
+/// `detailed` and `fields` give them. A field that the call asked for (`hash`,
+/// `details`) is not in the list and stays.
+const INFO_DERIVED: [&str; 24] = [
+    "name",
+    "stem",
+    "extension",
+    "parent",
+    "created",
+    "accessed",
+    "mode",
+    "owner",
+    "group",
+    "readonly",
+    "hidden",
+    "links",
+    "volume",
+    "file_id",
+    "language",
+    "mime",
+    "binary",
+    "encoding",
+    "line_ending",
+    "bom",
+    "etag",
+    "acl",
+    "xattrs",
+    "streams",
+];
 
-/// The hunks of a conflict of a file as `1: 2-6, 2: 21-25` (the number of the
-/// hunk and the lines of the file it spans), for a list of maps that has the
-/// fields `number`, `start` and `end`.
+/// Field of the answer of `info` that is shown only when some path does not
+/// exist.
+const INFO_EXISTS: &str = "exists";
+
+/// The hunks of a conflict of a file as `1: 2-6 ours "a" theirs "b"` (the
+/// number of the hunk, the lines of the file it spans and the start of each
+/// side), for a list of maps that has the fields `number`, `start` and `end`.
 fn conflict_hunks(value: &Value) -> Option<String> {
     let Value::List(items) = value else {
         return None;
@@ -764,14 +847,34 @@ fn conflict_hunks(value: &Value) -> Option<String> {
         };
         let number = fields.get("number")?;
         let (start, end) = (fields.get("start")?, fields.get("end")?);
-        parts.push(format!(
+        let mut part = format!(
             "{}: {}-{}",
             value_text(number),
             value_text(start),
             value_text(end)
-        ));
+        );
+        for side in ["ours", "theirs"] {
+            if let Some(Value::Text(text)) = fields.get(side) {
+                part.push_str(&format!(" {side} {}", side_preview(text)));
+            }
+        }
+        parts.push(part);
     }
     (!parts.is_empty()).then(|| parts.join(", "))
+}
+
+/// Longest number of characters of one side of a conflict in a table cell.
+const SIDE_PREVIEW_CHARS: usize = 40;
+
+/// One side of a conflict in quotes on one line: the line breaks as `\n`,
+/// a longer text cut with `…`; the whole side stays in the JSON form.
+fn side_preview(text: &str) -> String {
+    let flat = text.trim_end_matches('\n');
+    let mut shown: String = flat.chars().take(SIDE_PREVIEW_CHARS).collect();
+    if flat.chars().count() > SIDE_PREVIEW_CHARS {
+        shown.push('…');
+    }
+    format!("{shown:?}")
 }
 
 /// The text without the base directory in front of the paths that lie under
@@ -1232,7 +1335,7 @@ fn row_kind(page: &RecordsPage) -> RecordKind {
 /// to the default columns of the record type (and, for `info`, without the
 /// fields that follow from the path) unless the call names `fields` or the
 /// verbosity is `detailed`.
-fn shown_columns<'a>(
+pub(crate) fn shown_columns<'a>(
     report: &Report,
     page: &'a RecordsPage,
     options: &RenderOptions,
@@ -1262,7 +1365,11 @@ fn shown_columns<'a>(
         }
     }
     if narrowed && report.kind == "info" {
-        names.retain(|name| !INFO_DERIVED.contains(name));
+        let all_exist = page
+            .rows
+            .iter()
+            .all(|row| matches!(row.get(INFO_EXISTS), Some(Value::Bool(true))));
+        names.retain(|name| !INFO_DERIVED.contains(name) && !(all_exist && *name == INFO_EXISTS));
     }
     (names, narrowed)
 }
@@ -1450,7 +1557,7 @@ fn changes(out: &mut Lines, shaped: &Shaped, verbosity: Verbosity, base: Option<
             .map(|change| {
                 let cells = change_cells(change);
                 vec![
-                    relative_to(change.path.as_str(), base).to_owned(),
+                    crate::facts::changed_path(change.path.as_str(), base).to_owned(),
                     strip_base(&cells.detail, base),
                     cells.sizes,
                     cells.hashes,
@@ -1578,7 +1685,8 @@ fn bulk(out: &mut Lines, report: &Report) {
 /// Writes the block `notable`. At the verbosities `quiet` and `normal` an
 /// entry that the first line `first` says completely is left out (see
 /// [`headline::says_entry`]), and so is the note `detection_scope` of a run
-/// that changed nothing it could observe. The notes of the severity `info` that
+/// that changed nothing it could observe, unless the note has a higher
+/// severity, as the note that detection was skipped has. The notes of the severity `info` that
 /// tell where the run was observed and not what to do next (`detection_scope`,
 /// `post_stages_deferred`) are written only at the verbosity `detailed`; a
 /// `detection_scope` note that needs action has a higher severity.
@@ -1597,7 +1705,9 @@ fn notable(
         .filter(|entry| {
             !((terse
                 && (headline::says_entry(first, entry)
-                    || (entry.code == Notable::DetectionScope && !changed)
+                    || (entry.code == Notable::DetectionScope
+                        && entry.severity == Severity::Info
+                        && !changed)
                     || is_context_note(entry)))
                 || (verbosity == Verbosity::Quiet && entry.severity == Severity::Info))
         })
@@ -1617,7 +1727,7 @@ fn notable(
         shown.path = entry
             .path
             .as_deref()
-            .map(|path| relative_to(path, base).to_owned());
+            .map(|path| crate::facts::changed_path(path, base).to_owned());
         let text = format!(
             "{INDENT}{mark} {}",
             single_line(&notable_parts(&shown).join("  "))
@@ -1626,6 +1736,22 @@ fn notable(
             Some(style) => out.styled(text, style),
             None => out.plain(text),
         }
+    }
+}
+
+/// Writes the remark of every loop part that has one, such as the
+/// `parallel: N` of an `each` that ran in order: `each · 3 iterations ·
+/// parallel: …`.
+fn loop_notes(out: &mut Lines, report: &Report) {
+    for part in report.parts.iter().filter(|part| part.kind == "loop") {
+        let Some(note) = &part.note else {
+            continue;
+        };
+        let iterations = part
+            .iterations
+            .map(|count| format!(" · {}", plural(count, "iteration", "iterations")))
+            .unwrap_or_default();
+        out.plain(single_line(&format!("{}{iterations} · {note}", part.at)));
     }
 }
 
@@ -1646,7 +1772,7 @@ fn irreversible(out: &mut Lines, report: &Report, base: Option<&str>, detailed: 
     if report.irreversible.is_empty() {
         return;
     }
-    let show = |path: &str| relative_to(path, base).to_owned();
+    let show = |path: &str| crate::facts::changed_path(path, base).to_owned();
     if detailed {
         out.plain("irreversible");
         for entry in &report.irreversible {

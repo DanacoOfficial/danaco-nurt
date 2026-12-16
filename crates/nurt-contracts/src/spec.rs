@@ -6,7 +6,7 @@
 // Responsibility:   Command and parameter specifications loaded from `catalog/*.toml`.
 // Dependencies:     schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command and parameter specifications loaded from `catalog/*.toml`.
@@ -1110,6 +1110,11 @@ pub struct ParamSpec {
     /// has names the parameter and the value in its `fix`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shape: Option<ParamShape>,
+    /// For a parameter of type `pipeline`: the record kind of the record that
+    /// the pipeline receives. The binder checks the field names and types
+    /// that the pipeline reads against that kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input: Option<String>,
 }
 
 /// Shape of the records of a command for one value of a parameter.
@@ -1427,6 +1432,7 @@ impl StageSpec {
         {
             problems.push("exclusive_group is not an identifier".to_owned());
         }
+        check_input(param, &mut problems);
         self.check_shape(param, &mut problems);
         check_values(param, &mut problems);
         for problem in problems {
@@ -1641,6 +1647,24 @@ impl StageSpec {
                 primary.name
             )));
         }
+    }
+}
+
+/// Checks the `input` of a parameter: only a pipeline names the kind of its
+/// input record, and the kind is a typed record kind.
+fn check_input(param: &ParamSpec, problems: &mut Vec<String>) {
+    let Some(kind) = param.input.as_deref() else {
+        return;
+    };
+    if param.ty != ParamType::Scalar(ScalarType::Pipeline) {
+        problems.push("input is given for a parameter that is not a pipeline".to_owned());
+    }
+    let typed = kind
+        .parse::<crate::value::RecordKind>()
+        .ok()
+        .and_then(crate::record::TypedRecord::field_types);
+    if typed.is_none() {
+        problems.push(format!("input `{kind}` is not a typed record kind"));
     }
 }
 

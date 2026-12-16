@@ -7,7 +7,7 @@
 # Responsibility:   Finds the crates that a change touches and the crates that depend on them, and the check steps that the change needs.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-09
+# Version:          0.1.11, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Find the scope of a change: the touched crates and the crates that depend on them.
@@ -65,7 +65,8 @@ PREFIX_STEPS = (
     ("bindings/go/", ("bindings-go",)),
     ("bindings/dotnet/", ("bindings-dotnet",)),
     ("bindings/java/", ("bindings-java",)),
-    ("conformance/", ("bindings-python-test", "bindings-node", "bindings-go", "bindings-dotnet", "bindings-java")),
+    ("conformance/", ("conformance", "bindings-python-test", "bindings-node", "bindings-go", "bindings-dotnet", "bindings-java")),
+    ("crates/nurt-conformance/", ("conformance",)),
     ("packaging/", ("release-tests",)),
     ("tools/release/", ("release-tests", "shell-scripts", "generated-files")),
     ("tools/ci/", ("shell-scripts", "generated-files")),

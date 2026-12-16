@@ -6,7 +6,7 @@
 // Responsibility:   Polish meanings and fixes of the error codes.
 // Dependencies:     nurt_contracts, errors
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Polish meanings and fixes of the error codes, in the order of the codes,
@@ -201,7 +201,7 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
     ),
     note(
         ErrorCode::Assert,
-        "asercja nie zachodzi; przed skutkiem nic się nie zmieniło, po skutku skutek pozostaje",
+        "asercja nie zachodzi; przed skutkiem nic się nie zmieniło, po skutku skutek pozostaje, chyba że asercja stoi w sprawdzeniu `verify`, które go wycofuje",
         "sprawdź rzeczywistą wartość podaną w błędzie i popraw program albo oczekiwanie",
     ),
     note(
@@ -223,6 +223,11 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
         ErrorCode::Encrypted,
         "archiwum lub dokument jest zaszyfrowany",
         "odszyfruj go programem spoza konsoli",
+    ),
+    note(
+        ErrorCode::ArchiveUnsafe,
+        "element archiwum wskazuje poza katalog docelowy, a `strict` jest ustawione",
+        "wypakuj bez `strict: true`, aby pominąć te elementy, albo wypakuj zaufane archiwum",
     ),
     note(
         ErrorCode::UnsupportedConstruct,
@@ -345,14 +350,19 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
         "przeczytaj powód, a potem powtórz ten sam program z opcją wywołania approve: true (wiersz poleceń: --approve)",
     ),
     note(
+        ErrorCode::ShellDenied,
+        "run uruchamia powłokę, której konfiguracja zabrania (run.denied_shells); nic nie zostało uruchomione",
+        "użyj programu z fix albo poleceń Nurt: run [\"program\", \"argument\"] cwd: z |> lines |> filter |> first, search, lines",
+    ),
+    note(
         ErrorCode::StageFailed,
         "etap zakończył się błędem",
         "przeczytaj przyczynę w błędzie oraz wynik częściowy, jeśli jest",
     ),
     note(
         ErrorCode::RolledBack,
-        "weryfikacja nie powiodła się, a skutek został wycofany",
-        "sprawdź wynik weryfikacji i popraw zmianę",
+        "weryfikacja albo część konstrukcji (`steps`, `atomic`) nie powiodła się, a skutek został wycofany",
+        "przeczytaj przyczynę w błędzie, a potem popraw zmianę albo część, która zawiodła",
     ),
     note(
         ErrorCode::RollbackFailed,

@@ -1,1 +1,1 @@
-printf 'a\nb\n' | { mapfile x; printf '[%s]' "${x[@]}" | od -c | head -2; }
+printf 'a\nb\n' | { mapfile x; printf '[%s]' "${x[@]}" | od -An -v -tx1 | tr -d " \n"; echo; }

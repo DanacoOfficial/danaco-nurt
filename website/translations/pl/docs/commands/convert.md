@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents convert.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # convert
@@ -35,7 +35,9 @@ konfiguracji `text.legacy_encodings`. Cała konwersja jest sprawdzana przed
 zmianą jakiegokolwiek pliku: znak, którego kodowanie docelowe nie potrafi
 przedstawić, kończy się błędem `E_ENCODING` ze ścieżką, wierszem i kolumną
 znaku, a żaden plik nie jest zapisywany. Plik, który ma już żądaną postać, nie
-jest zapisywany i jest zgłaszany jako `unchanged`.
+jest zapisywany i jest zgłaszany jako `unchanged`. Tak samo plik, którego bajty
+są w żądanym kodowaniu takie same: tekst ze znaków ASCII jest tym samym plikiem
+w UTF-8 i w `windows-1250`, więc nie powstaje dla niego żadna operacja.
 
 `line_ending` konwertuje każde zakończenie wiersza, także w plikach z mieszanymi
 zakończeniami; brakujące zakończenie wiersza na końcu pliku pozostaje

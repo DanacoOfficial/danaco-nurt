@@ -6,7 +6,7 @@
 // Responsibility:   Selection of hunks and rows by identifier, and the index content that results from it.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of hunks and rows by identifier, and the index content that results from it.
@@ -293,8 +293,8 @@ mod tests {
         let root = fixture.open().workdir().unwrap().to_path_buf();
         let expected = format!(
             "git.stage {} action: list paths: [{}]",
-            serde_json::Value::String(root.to_string_lossy().into_owned()),
-            serde_json::Value::String(root.join("a.txt").to_string_lossy().into_owned())
+            serde_json::Value::String(root.to_string_lossy().replace('\\', "/")),
+            serde_json::Value::String(root.join("a.txt").to_string_lossy().replace('\\', "/"))
         );
         assert_eq!(error.next_steps[0], expected);
         let error = selected_content(

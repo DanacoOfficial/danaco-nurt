@@ -6,7 +6,7 @@
 // Responsibility:   Tests of store.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::collections::{HashMap, HashSet};
@@ -209,10 +209,10 @@ use nurt_contracts::config::{
 };
 use nurt_contracts::fs::{
     AbsPath, ContentHash, DirEntry, Durability, Etag, ExtendedMeta, FileId, FileKind, FileLock,
-    FileMeta, Follow, Fs, FsError, FsErrorKind, FsFeatures, FsResult, FsWrite, Holder,
-    LinkKind, MetaChange, MetaTransferReport, PathKey, Provider, ProviderCaps, ProviderChild,
-    ProviderKey, ProviderScheme, ProviderSnapshot, ProviderValue, ProviderWrite, ReadHandle,
-    RemoveStats, RenameMode, SpaceInfo, TxScope, VolumeId, VolumeInfo, VolumeKind, WriteHandle,
+    FileMeta, Follow, Fs, FsError, FsErrorKind, FsFeatures, FsResult, FsWrite, Holder, LinkKind,
+    MetaChange, MetaTransferReport, PathKey, Provider, ProviderCaps, ProviderChild, ProviderKey,
+    ProviderScheme, ProviderSnapshot, ProviderValue, ProviderWrite, ReadHandle, RemoveStats,
+    RenameMode, SpaceInfo, TxScope, VolumeId, VolumeInfo, VolumeKind, WriteHandle,
 };
 use nurt_contracts::log::{
     Admission, AdmissionDecision, AdmissionRequest, EffectiveRetention, Eligibility,
@@ -221,9 +221,7 @@ use nurt_contracts::log::{
 use nurt_fs::clock::VirtualClock;
 use sha2::{Digest, Sha256};
 
-use super::{
-    LogBuilder, LogCtx, TrashLocation, RetentionLimits, Settings, VolumeTrashes,
-};
+use super::{LogBuilder, LogCtx, RetentionLimits, Settings, TrashLocation, VolumeTrashes};
 use crate::layout::{self, StateLayout};
 
 /// Names of the two test volumes.
@@ -866,11 +864,7 @@ impl FsWrite for SharedFs {
         }))
     }
 
-    fn open_in_place(
-        &self,
-        _scope: &TxScope,
-        path: &AbsPath,
-    ) -> FsResult<Box<dyn WriteHandle>> {
+    fn open_in_place(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         self.record("open_in_place", &[path.as_path()])?;
         let file = std::fs::OpenOptions::new()
             .read(true)
@@ -1087,8 +1081,7 @@ impl FsWrite for SharedFs {
             && let Ok(file) = std::fs::File::options().write(true).open(path.as_path())
         {
             let time = if modified_ns >= 0 {
-                std::time::UNIX_EPOCH
-                    + std::time::Duration::from_nanos(modified_ns.unsigned_abs())
+                std::time::UNIX_EPOCH + std::time::Duration::from_nanos(modified_ns.unsigned_abs())
             } else {
                 std::time::UNIX_EPOCH
             };
@@ -1215,7 +1208,8 @@ fn sourced<T>(value: T) -> Sourced<T> {
     }
 }
 
-/// Default limits: 30 steps, 30 minutes, no size budget.
+/// Limits of the tests: 30 steps, 30 minutes (shorter than the built-in
+/// 24 hours, so that the tests reach the age limit), no size budget.
 pub(crate) fn default_retention() -> EffectiveRetention {
     EffectiveRetention {
         max_ops: sourced(StepLimit::Limited(30)),
@@ -1350,12 +1344,7 @@ impl ProviderWrite for MemProvider {
         Ok(())
     }
 
-    fn duplicate(
-        &self,
-        _scope: &TxScope,
-        from: &ProviderKey,
-        to: &ProviderKey,
-    ) -> FsResult<()> {
+    fn duplicate(&self, _scope: &TxScope, from: &ProviderKey, to: &ProviderKey) -> FsResult<()> {
         let mut values = self.values.lock().unwrap();
         let value = values
             .get(from)
@@ -1420,6 +1409,7 @@ impl Fixture {
                 lock_timeout: Duration::from_millis(200),
                 reference_schemes: vec![ProviderScheme("gitref".to_owned())],
                 review_interval: Duration::ZERO,
+                review_in_background: false,
             },
             space: None,
             startup: OnceLock::new(),

@@ -1,0 +1,148 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/packaging-winget.yml
+# Responsibility:   Configuration or workflow definition of .github/workflows/packaging-winget.yml.
+# Dependencies:     packaging/release/render.py, packaging/winget/submit.sh
+# Author:           Danaco Official
+# Version:          0.1.11, 2026-12-15
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+name: winget
+
+# The event release publishes the package Danaco.Nurt of a published release in
+# winget: the manifests are rendered from packaging/winget with the sums of
+# checksums.txt of the release, checked with winget validate, and sent as a
+# pull request to microsoft/winget-pkgs from the fork DanacoGroup/winget-pkgs
+# (packaging/winget/submit.sh). A pre-release is not published.
+#
+# Both jobs that read the repository check out the commit of the run: the tag
+# of the release for the event release. workflow_dispatch repeats the
+# publication of an existing release and is run from the tag of that release
+# ("Use workflow from: v<version>"), because the templates must be those of the
+# release and the environment release admits only the tags v*. A release
+# older than this workflow is published by hand.
+#
+# The environment release holds the secret WINGET_PUBLISH_TOKEN: a classic personal
+# access token of DanacoGroup with the scopes public_repo and workflow.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version, for example 1.0.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winget-${{ github.event.release.tag_name || inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    name: Render the manifests
+    if: github.event_name != 'release' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Read the version
+        id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version=${TAG#v}
+          version=${version:-$INPUT_VERSION}
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::version '$version' is not X.Y.Z"
+            exit 1
+          fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Download and verify the release files
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p release
+          gh release download "v$VERSION" --dir release \
+            --pattern checksums.txt --pattern checksums.txt.asc \
+            --pattern "nurt-$VERSION-x86_64-pc-windows-msvc.zip" \
+            --pattern "nurt-$VERSION-aarch64-pc-windows-msvc.zip"
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -p "$GNUPGHOME"
+          chmod 700 "$GNUPGHOME"
+          gpg --batch --quiet --import packaging/release/danaco-nurt.asc
+          gpg --batch --verify release/checksums.txt.asc release/checksums.txt
+          (cd release && grep -E " \*?nurt-$VERSION-(x86_64|aarch64)-pc-windows-msvc\.zip\$" checksums.txt | sha256sum --check --strict)
+      - name: Render the winget manifests
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PUBLISHED_AT: ${{ github.event.release.published_at }}
+        run: |
+          published=${PUBLISHED_AT:-$(gh release view "v$VERSION" --json publishedAt --jq .publishedAt)}
+          # Only the winget templates are rendered: the other channels need
+          # archives that this workflow does not download.
+          mkdir -p "$RUNNER_TEMP/templates"
+          cp -r packaging/winget "$RUNNER_TEMP/templates/"
+          python3 -I packaging/release/render.py --checksums release/checksums.txt \
+            --output rendered --source "$RUNNER_TEMP/templates" \
+            --version "$VERSION" --epoch "$(date -d "$published" +%s)"
+          DRY_RUN=1 bash packaging/winget/submit.sh "$VERSION" "rendered/winget/manifests/d/Danaco/Nurt/$VERSION"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: winget-manifests
+          path: rendered/winget/manifests/d/Danaco/Nurt/${{ steps.version.outputs.version }}
+          if-no-files-found: error
+
+  validate:
+    name: Validate the manifests
+    needs: render
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: winget-manifests
+          path: manifests
+      - name: winget validate
+        shell: pwsh
+        run: |
+          winget settings --enable LocalManifestFiles
+          winget validate --manifest manifests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  submit:
+    name: Submit to microsoft/winget-pkgs
+    needs: [render, validate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: winget-manifests
+          path: manifests
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_PUBLISH_TOKEN }}
+          VERSION: ${{ needs.render.outputs.version }}
+        run: bash packaging/winget/submit.sh "$VERSION" manifests
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

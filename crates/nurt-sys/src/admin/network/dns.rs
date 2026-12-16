@@ -6,7 +6,7 @@
 // Responsibility:   DNS servers and search domains: `network.dns_set`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! DNS servers and search domains: `network.dns_set`.
@@ -22,8 +22,8 @@ use std::net::IpAddr;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::log::{FileOp, MutationTx, apply_ops};
 use nurt_contracts::kinds::Implementation;
+use nurt_contracts::log::{FileOp, MutationTx, apply_ops};
 use nurt_contracts::record::{Change, ChangeAction, EffectStatus};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, ExternalProgram,

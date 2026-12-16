@@ -6,7 +6,7 @@
 // Responsibility:   Precedence of the seven configuration levels, project trust and the environment layer.
 // Dependencies:     ConfigLevel, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Precedence of the seven configuration levels, project trust and the
@@ -20,7 +20,7 @@
 )]
 
 use nurt_contracts::config::{
-    AgeLimit, ConfigLayer, ConfigLevel, ConfigNoteKind, DurationSetting, LogFloor, KeyAccess,
+    AgeLimit, ConfigLayer, ConfigLevel, ConfigNoteKind, DurationSetting, KeyAccess, LogFloor,
     SizeLimit, SizeSetting, StepLimit, allowed_at, env_layer, resolve, trusted_projects,
 };
 use serde_json::{Map, Value};
@@ -66,7 +66,11 @@ fn expect_retention(layers: &[ConfigLayer], trusted: bool, level: ConfigLevel) -
         SizeLimit::Bytes(SizeSetting::from_gib(u64::from(value))),
         "max_size, top {level}"
     );
-    for key in ["nurt-log.max_ops", "nurt-trash.max_age", "nurt-trash.max_size"] {
+    for key in [
+        "nurt-log.max_ops",
+        "nurt-trash.max_age",
+        "nurt-trash.max_size",
+    ] {
         assert_eq!(resolved.source(key), level, "{key}");
     }
     true
@@ -334,7 +338,10 @@ fn environment_layer_converts_values() {
     assert_eq!(config.scope.project_roots, ["/home/user/a", "/home/user/b"]);
     assert_eq!(config.limits.threads, Some(8));
     assert_eq!(config.session.id.as_deref(), Some("session-1"));
-    assert_eq!(resolved.source("nurt-log.max_ops"), ConfigLevel::Environment);
+    assert_eq!(
+        resolved.source("nurt-log.max_ops"),
+        ConfigLevel::Environment
+    );
 }
 
 #[test]
@@ -360,7 +367,9 @@ fn a_higher_level_cannot_lower_a_floor() {
     let floor = |level: ConfigLevel, ops: &str, age: &str| {
         layer(
             level,
-            &format!("[nurt-trash.floor]\nmax_age = \"{age}\"\n\n[nurt-log.floor]\nmax_ops = {ops}\n"),
+            &format!(
+                "[nurt-trash.floor]\nmax_age = \"{age}\"\n\n[nurt-log.floor]\nmax_ops = {ops}\n"
+            ),
         )
     };
 

@@ -6,7 +6,7 @@
 // Responsibility:   The stage schedule.run: runs the action of a schedule at once, outside its run times and its run limit.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `schedule.run`.
@@ -19,7 +19,7 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::{Instant, Record};
 
-use super::{now, running_link, schedule_record, store, text_arg};
+use super::{now, run_record, running_link, schedule_record, store, text_arg};
 use crate::action::{PIPELINE_KIND, definition_hash};
 use crate::errors::{busy_elsewhere, conflict, failed, not_found};
 use crate::module::ModuleRequest;
@@ -92,7 +92,11 @@ impl EffectStage for Run {
                     "schedule.run",
                     serde_json::json!({ "id": definition.id }),
                 ))?;
-                output_records(&reply)
+                let output = output_records(&reply);
+                let run = reply
+                    .get("run")
+                    .and_then(|run| serde_json::from_value::<RunRecord>(run.clone()).ok());
+                or_the_run(output, run.as_ref())
             }
             None => run_here(&definition, ctx)?,
         };
@@ -110,7 +114,13 @@ fn definition(args: &BoundArgs, ctx: &ExecCtx) -> Result<Definition, Error> {
             "`schedule.run` needs a value for `id`",
         )
     })?;
-    let store = store(ctx)?;
+    named(&store(ctx)?, &id)
+}
+
+/// The definition of the schedule that `id` names: by its identifier, or by
+/// the label of exactly one schedule.
+pub(super) fn named(store: &Store, id: &str) -> Result<Definition, Error> {
+    let id = id.to_owned();
     let named_by_id = check_id(&id);
     if named_by_id.is_ok()
         && let Some(definition) = store.load_definition(&id)?
@@ -140,6 +150,16 @@ fn definition(args: &BoundArgs, ctx: &ExecCtx) -> Result<Definition, Error> {
                 ids.join(", ")
             )))
         }
+    }
+}
+
+/// The records of the output of the run, or the record of the run itself when
+/// the pipeline gave none, as a `write` does: the run happened, and the result
+/// says so instead of `nothing matched`.
+fn or_the_run(output: Vec<Record>, run: Option<&RunRecord>) -> Vec<Record> {
+    match run {
+        Some(run) if output.is_empty() => vec![run_record(run)],
+        _ => output,
     }
 }
 
@@ -202,7 +222,7 @@ fn run_here(definition: &Definition, ctx: &ExecCtx) -> Result<Vec<Record>, Error
     // The run happened; a history that cannot be written does not hide its
     // result.
     let keep = ScheduleSettings::from_extensions(ctx.extensions()).history_keep;
-    record_run(
+    let recorded = record_run(
         &store,
         definition,
         (started, timer.elapsed()),
@@ -210,7 +230,7 @@ fn run_here(definition: &Definition, ctx: &ExecCtx) -> Result<Vec<Record>, Error
         keep,
     )
     .ok();
-    result
+    result.map(|output| or_the_run(output, recorded.as_ref()))
 }
 
 /// Appends a manual run of `definition` to the history of the schedule.
@@ -220,7 +240,7 @@ fn record_run(
     (started, elapsed): (Instant, std::time::Duration),
     (state, message): (RunState, String),
     keep: u32,
-) -> Result<(), Error> {
+) -> Result<RunRecord, Error> {
     let mut file = store.read_state()?;
     let last = file
         .history
@@ -240,7 +260,7 @@ fn record_run(
     }
     let keep = usize::try_from(keep).unwrap_or(usize::MAX);
     let history = file.history.entry(definition.id.clone()).or_default();
-    history.push(RunRecord {
+    let run = RunRecord {
         schedule: definition.id.clone(),
         run: number,
         trigger: RunTrigger::Manual,
@@ -256,12 +276,14 @@ fn record_run(
         output_sha256: None,
         changed: None,
         message: Some(message),
-    });
+    };
+    history.push(run.clone());
     if history.len() > keep {
         let excess = history.len() - keep;
         history.drain(..excess);
     }
-    store.write_state(&file)
+    store.write_state(&file)?;
+    Ok(run)
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

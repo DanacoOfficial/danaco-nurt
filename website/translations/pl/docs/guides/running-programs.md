@@ -11,7 +11,7 @@ commands: [run, jobs, stop, retry, assert, sleep, project.check]
 <!-- Responsibility:   Guide: running external programs, waiting for them, reading their output and recording their changes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # uruchamianie programów {#running-programs}
@@ -41,6 +41,18 @@ jobs state: running
 run ["npm", "run", "build"] cwd: "/srv/app" show: errors tail: 40
 ```
 
+## Długie wywołania agenta {#long-calls-of-an-agent}
+
+`nurt serve` (serwer bibliotek i narzędzia Nurt w Danaco Code CLI) i `nurt mcp` nie trzymają wywołania agenta dłużej niż 3,5 s; na podgląd i anulowane wywołanie czekają do końca. Wywołanie, które do tego czasu się nie skończyło, także `run` z potokiem albo przekierowaniem, blok `steps` czy `verify`, odpowiada od razu statusem `running` i identyfikatorem wywołania (`c1`), a dalej trwa w tle. Zwykły `run` po swoim `wait` (domyślnie 3 s) staje się zadaniem (`j3`) i jest śledzony tak samo. Wynik wywołania albo zadania przychodzi raz z następną odpowiedzią tej samej sesji, przed wynikiem tej odpowiedzi:
+
+```text
+finished in the background: c1 · 41.2s · run ["cargo", "test"] cwd: "/srv/app" show: errors
+  OK run · exit_code 0 · 41.2s
+OK read · matched 1 · shown 1
+```
+
+Agent może więc zająć się inną pracą i nie musi odpytywać `jobs`; raport JSON niesie ten sam wynik w `background`. Takie wyniki niesie tylko odpowiedź oddana klientowi, więc wynik wywołania, które samo przeszło w tło, nigdy nie zawiera innego. Wyniki są przechowywane w pamięci serwera: serwer, który się kończy, traci te jeszcze nieoddane.
+
 ## Kody zakończenia {#exit-codes}
 
 Program, który kończy się kodem niezerowym, nie jest błędem `run`: kod jest polem wyniku. `assert exit_code: 0` zamienia nieoczekiwany kod w `E_ASSERT`, a `E_TIMEOUT` zgłasza program zatrzymany przez swój limit.
@@ -55,6 +67,8 @@ Cel złożony z kroków zależnych (zbuduj, potem przetestuj, potem pierwsza prz
 project.check path: "/srv/app" steps: [build, test]
 ```
 
+## Ciąg dowolnych programów {#a-chain-of-any-programs}
+
 `steps` jest ciągiem dowolnych programów. Wykonuje kroki po kolei i zatrzymuje się na pierwszym kroku, który się nie udał; wcześniejsze zmiany plików są cofane, a błąd wskazuje nieudany krok i niesie polecenie, kod zakończenia, pierwsze błędy zapisane przez znane narzędzie (`diagnostics`) oraz ostatnie wiersze wyjścia. Skrypt (`script: true`) także zatrzymuje się na pierwszym potoku, który się nie udał, i wymienia potoki, które się nie wykonały.
 
 ```nurt
@@ -68,11 +82,13 @@ steps {
 
 Pliki, które program zmienia, są wykrywane tylko w ścieżkach wskazanych przez `watch`; wartością domyślną jest katalog roboczy programu. `track_changes` wybiera `scan`, `events`, `auto` lub `none`. Zmiana dokonana przez program jest rejestrowana w koszu, a gdy jej poprzedniego stanu nie udało się zachować, jest oznaczana jako nieodwracalna.
 
-`watch` obserwuje katalogi: moduł śledzenia zmian porównuje obserwowane katalogi przed programem i po nim. Gdy wywołanie może użyć systemowego mechanizmu do tego, moduł poznaje też proces, który zapisał każdy plik, i pomija zmianę, którą zapisały wyłącznie procesy spoza drzewa procesów programu. Mechanizmem jest fanotify w Linuksie (uprawnienie `CAP_SYS_ADMIN`), ślad zdarzeń dostawców plików i procesów w Windows (uprawnienia administratora) oraz `fs_usage` w macOS (root). Zapis procesu, którego nie da się rozpoznać, pozostaje przypisany programowi. Bez uprawnień żaden proces nie jest przypisywany: plik, który inny proces zmienia w obserwowanym katalogu w czasie działania programu, na przykład kompilacja uruchomiona gdzie indziej, jest zgłaszany jako zmiana tego uruchomienia, a uwaga `detection_scope` to mówi. Pomijana i liczona w `other_sessions` jest tylko zmiana, którą kosz zapisał w operacji innej sesji, zatwierdzonej w czasie działania programu. Gdy obserwowany katalog jest współdzielony (katalog tymczasowy systemu albo katalog, w którym zmieniały pliki inne sesje), raport zawiera `changes_scope: shared` i uwagę `detection_scope`; zawęź `watch` do katalogu, który program zmienia.
-
 ```nurt
 run ["./build.sh"] cwd: "/srv/app" watch: ["/srv/app/dist"] track_changes: scan
 ```
+
+## Procesy, które zapisały pliki {#the-processes-that-wrote-the-files}
+
+`watch` obserwuje katalogi: moduł śledzenia zmian porównuje obserwowane katalogi przed programem i po nim. Gdy wywołanie może użyć systemowego mechanizmu do tego, moduł poznaje też proces, który zapisał każdy plik, i pomija zmianę, którą zapisały wyłącznie procesy spoza drzewa procesów programu. Mechanizmem jest fanotify w Linuksie (uprawnienie `CAP_SYS_ADMIN`), ślad zdarzeń dostawców plików i procesów w Windows (uprawnienia administratora) oraz `fs_usage` w macOS (root). Zapis procesu, którego nie da się rozpoznać, pozostaje przypisany programowi. Bez uprawnień żaden proces nie jest przypisywany: plik, który inny proces zmienia w obserwowanym katalogu w czasie działania programu, na przykład kompilacja uruchomiona gdzie indziej, jest zgłaszany jako zmiana tego uruchomienia, a uwaga `detection_scope` to mówi. Pomijana i liczona w `other_sessions` jest tylko zmiana, którą kosz zapisał w operacji innej sesji, zatwierdzonej w czasie działania programu. Gdy obserwowany katalog jest współdzielony (katalog tymczasowy systemu albo katalog, w którym zmieniały pliki inne sesje), raport zawiera `changes_scope: shared` i uwagę `detection_scope`; zawęź `watch` do katalogu, który program zmienia.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

@@ -6,7 +6,7 @@
 // Responsibility:   The `git.clone` command.
 // Dependencies:     gix, nurt_contracts, nurt_git_transport, stage
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.clone` command.
@@ -176,8 +176,9 @@ pub fn clone(
     if let Some(reservation) = &reservation {
         reservation.record(tx, &host_keys)?;
     }
-    let mut marker = IrreversibleEntry::new(Irreversible::RemoteRefUpdated);
-    marker.detail = Some(head::anonymize(&stored));
+    let mut marker = IrreversibleEntry::new(Irreversible::RemoteRefsFetched);
+    marker.path = Some(request.to.to_string_lossy().replace('\\', "/"));
+    marker.detail = Some(format!("from {}", head::anonymize(&stored)));
     tx.mark_irreversible(marker);
     Ok(outcome)
 }

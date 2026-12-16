@@ -6,7 +6,7 @@
 // Responsibility:   Author and committer identity of new commits and reflog entries.
 // Dependencies:     gix, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Author and committer identity of new commits and reflog entries.
@@ -50,6 +50,7 @@ impl Identity {
         let nanos = ctx.clock().now().unix_nanos();
         let now = i64::try_from(nanos.div_euclid(NANOS_PER_SECOND)).unwrap_or_default();
         let offset = jiff::tz::TimeZone::get(&info.timezone)
+            .or_else(|_| jiff::tz::TimeZone::posix(&info.timezone))
             .ok()
             .zip(jiff::Timestamp::from_second(now).ok())
             .map_or(0, |(zone, instant)| zone.to_offset(instant).seconds());

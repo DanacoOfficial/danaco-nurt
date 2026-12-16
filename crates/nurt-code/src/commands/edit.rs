@@ -6,7 +6,7 @@
 // Responsibility:   The `code.edit` stage: a change of a definition named by its symbol.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.edit` stage: a change of a definition named by its symbol.
@@ -1214,7 +1214,7 @@ fn reindent(text: &str, indent: &str, first_too: bool) -> String {
 /// numbers of added and removed lines; `None` when the texts are equal.
 ///
 /// A change of one region of a file, as `code.edit` makes it, is one hunk.
-fn difference(path: &str, old: &str, new: &str) -> Option<(Hunk, u64, u64)> {
+pub(crate) fn difference(path: &str, old: &str, new: &str) -> Option<(Hunk, u64, u64)> {
     if old == new {
         return None;
     }
@@ -1272,9 +1272,96 @@ fn difference(path: &str, old: &str, new: &str) -> Option<(Hunk, u64, u64)> {
     Some((hunk, added, removed))
 }
 
+/// Line differences between two texts of a file, one hunk per group of
+/// changes with [`DIFF_CONTEXT`] lines around it, and the numbers of added and
+/// removed lines; `None` when the texts are equal.
+///
+/// Changes far apart, such as the places of a renamed name, make separate
+/// hunks instead of one hunk from the first change to the last.
+pub(crate) fn differences(path: &str, old: &str, new: &str) -> Option<(Vec<Hunk>, u64, u64)> {
+    if old == new {
+        return None;
+    }
+    let diff = similar::TextDiff::from_lines(old, new);
+    let mut hunks = Vec::new();
+    let mut added = 0_u64;
+    let mut removed = 0_u64;
+    for group in diff.grouped_ops(DIFF_CONTEXT) {
+        let (Some(first), Some(last)) = (group.first(), group.last()) else {
+            continue;
+        };
+        let old_range = first.old_range().start..last.old_range().end;
+        let new_range = first.new_range().start..last.new_range().end;
+        let mut lines = Vec::new();
+        for op in &group {
+            for change in diff.iter_changes(op) {
+                let sign = match change.tag() {
+                    similar::ChangeTag::Equal => ' ',
+                    similar::ChangeTag::Delete => {
+                        removed += 1;
+                        '-'
+                    }
+                    similar::ChangeTag::Insert => {
+                        added += 1;
+                        '+'
+                    }
+                };
+                let text = change.value();
+                lines.push(format!("{sign}{}", text.strip_suffix('\n').unwrap_or(text)));
+                if !text.ends_with('\n') {
+                    lines.push(NO_NEWLINE_MARKER.to_owned());
+                }
+            }
+        }
+        let start = |range: &std::ops::Range<usize>| {
+            u64::try_from(if range.is_empty() {
+                range.start
+            } else {
+                range.start + 1
+            })
+            .unwrap_or(0)
+        };
+        hunks.push(Hunk {
+            path: nurt_contracts::value::Path::new(path),
+            old_start: start(&old_range),
+            old_len: u64::try_from(old_range.len()).unwrap_or(u64::MAX),
+            new_start: start(&new_range),
+            new_len: u64::try_from(new_range.len()).unwrap_or(u64::MAX),
+            lines,
+            ..Hunk::default()
+        });
+    }
+    Some((hunks, added, removed))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Covers the case: changes far apart make separate hunks with only the
+    /// changed lines marked.
+    #[test]
+    fn changes_far_apart_make_separate_hunks() {
+        let old: String = (1..=20).map(|n| format!("line {n}\n")).collect();
+        let new = old
+            .replace("line 2\n", "line two\n")
+            .replace("line 18\n", "line eighteen\n");
+        let (hunks, added, removed) = differences("/a.txt", &old, &new).unwrap();
+        assert_eq!((added, removed), (2, 2));
+        assert_eq!(hunks.len(), 2);
+        assert_eq!((hunks[0].old_start, hunks[0].old_len), (1, 5));
+        assert_eq!((hunks[1].old_start, hunks[1].old_len), (15, 6));
+        let marked = |hunk: &Hunk| {
+            hunk.lines
+                .iter()
+                .filter(|line| !line.starts_with(' '))
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(marked(&hunks[0]), ["-line 2", "+line two"]);
+        assert_eq!(marked(&hunks[1]), ["-line 18", "+line eighteen"]);
+        assert!(differences("/a.txt", &old, &old).is_none());
+    }
 
     /// Covers the case: text is reindented with its relative indentation.
     #[test]

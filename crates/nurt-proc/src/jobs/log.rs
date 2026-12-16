@@ -6,7 +6,7 @@
 // Responsibility:   Log transaction of a run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log transaction of a run.
@@ -24,12 +24,12 @@ use nurt_contracts::bound::{
 };
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{FileKind, WriteHandle};
+use nurt_contracts::kinds::EffectKind;
 use nurt_contracts::log::{
     AfterState, Applied, BeforeState, BeginRequest, ExemptWrite, ExternalChange,
     ExternalChangeKind, InactiveReason, Mutation, MutationTx, OpHandle, OpId, OpKind, PreserveMode,
     Preserved, RollbackReason, RollbackReport, SessionId, TargetIndex, TargetSpec,
 };
-use nurt_contracts::kinds::EffectKind;
 use nurt_contracts::report::IrreversibleEntry;
 use nurt_contracts::stage::ExecCtx;
 

@@ -6,7 +6,7 @@
 // Responsibility:   Binding of program text with notation correction.
 // Dependencies:     ScalarType, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of program text with notation correction.
@@ -326,7 +326,12 @@ pub fn offer_candidates<C: Clock>(mut error: Error, store: &mut Store<C>) -> Err
 /// parameter that takes no text) reads as a regular expression. The text
 /// would fail with `E_TYPE` in that place, so no other reading exists and the
 /// correction is not left to the caller, whatever the kind of the program.
+/// The same holds for a path without quotes that the lexer read as an
+/// expression (`/tmp/.cache/a.txt`) in a place that takes a path.
 fn is_sole_reading(applied: &Applied) -> bool {
+    if applied.sole {
+        return true;
+    }
     applied.correction.rule == Rule::L24.rule_id()
         && applied.alternatives.is_empty()
         && matches!(&applied.edit.change, Change::Expr(Expr::Regex { .. }))
@@ -988,6 +993,12 @@ impl Editor<'_> {
             self.take(stage.span, |change| matches!(change, Change::Command(_)))
         {
             stage.name = name;
+        }
+        if let Some(Change::Synonym { name, extra }) = self.take(stage.span, |change| {
+            matches!(change, Change::Synonym { .. })
+        }) {
+            stage.name = name;
+            stage.args.extend(extra);
         }
         for arg in &mut stage.args {
             if arg.name.is_some()

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.log.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.log
@@ -74,7 +74,7 @@ według dnia autora, od najczęstszych.
 | `repo` | `path` | wymagany | Repozytorium lub ścieżka wewnątrz niego. |
 | `count` | `int` | `20` | Maksymalna liczba rewizji. |
 | `skip` | `int` | `0` | Liczba rewizji do pominięcia. |
-| `path` | `list<path>` | brak | Tylko rewizje, które zmieniają te pliki lub katalogi. |
+| `path` | `list<path>` | brak | Tylko rewizje, które zmieniają te pliki lub katalogi; ścieżka względna jest liczona od korzenia repozytorium. |
 | `revision` | `text` | `"HEAD"` | Wersja lub zakres do wyświetlenia. |
 | `author` | `text` | brak | Tylko rewizje, których autor pasuje do tego tekstu. |
 | `since` | `instant` | brak | Tylko rewizje z tej chwili lub późniejsze. |

@@ -6,7 +6,7 @@
 # Responsibility:   Runs the acceptance scenarios of undo and redo on Linux, macOS and Windows on request.
 # Dependencies:     tests/acceptance/linux/undo_files.py, tests/acceptance/windows/undo.ps1
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-08
+# Version:          0.1.11, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: Undo acceptance
@@ -37,7 +37,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Install toolchain
-        run: rustup toolchain install && rustup show active-toolchain
+        shell: bash
+        run: tools/ci/install-toolchain.sh
       - name: Build the command-line program
         run: cargo build --release -p nurt-cli --locked
       - name: Hard links, metadata, special files, sparse files and trees with links
@@ -61,8 +62,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Install toolchain
-        run: rustup toolchain install && rustup show active-toolchain
         shell: bash
+        run: tools/ci/install-toolchain.sh
       - name: Build the command-line program
         run: cargo build --release -p nurt-cli --locked
         shell: bash

@@ -6,7 +6,7 @@
 // Responsibility:   Log entries as seen by `history`, `undo`, `redo` and `trash.pin`.
 // Dependencies:     nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log entries as seen by `history`, `undo`, `redo` and `trash.pin`.
@@ -28,8 +28,9 @@ use nurt_contracts::env::WallTime;
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::{AbsPath, ContentHash, Follow, FsErrorKind, VolumeId};
 use nurt_contracts::log::{
-    EntryState, ExpiryReason, HistoryQuery, ItemDetail, OpId, OpKind, OpState, OperationDetails,
-    OperationRecord, SessionId, TargetAction, TargetIndex, TargetOutcome, TargetPath, UndoScope,
+    EntryStanding, EntryState, ExpiryReason, HistoryQuery, ItemDetail, OpId, OpKind, OpState,
+    OperationDetails, OperationRecord, SessionId, TargetAction, TargetIndex, TargetOutcome,
+    TargetPath, UndoScope,
 };
 use nurt_contracts::report::IrreversibleEntry;
 use nurt_contracts::value::{Instant, Size};
@@ -183,7 +184,9 @@ impl LogEntry {
 }
 
 /// The items and the irreversible entries of the entry, collected from its parts in order: every record of a manifest becomes an item with the state of its part, and the markers of the manifests and of the records that were not kept are listed once.
-fn collect_items(parts: &[(Manifest, StateRecord, Items)]) -> (Vec<EntryItem>, Vec<IrreversibleEntry>) {
+fn collect_items(
+    parts: &[(Manifest, StateRecord, Items)],
+) -> (Vec<EntryItem>, Vec<IrreversibleEntry>) {
     let mut items = Vec::new();
     let mut irreversible: Vec<IrreversibleEntry> = Vec::new();
     for (manifest, _, states) in parts {
@@ -443,19 +446,26 @@ pub(crate) fn record_index(parts: &[StoredPart]) -> RecordIndex<'_> {
     index
 }
 
-/// Record of target `index` in the given role, with the directory of its
-/// part. A rename across volumes keeps one record per role under one index,
-/// so the role decides which preserved content belongs to which address.
-pub(crate) fn record_for(
-    parts: &[StoredPart],
-    index: TargetIndex,
-    role: TargetRole,
-) -> Option<(&EntryLayout, &TargetRecord)> {
-    parts.iter().find_map(|part| {
-        part.manifest
-            .target(index, role)
-            .map(|record| (&part.entry, record))
-    })
+/// Records of the targets of an entry by target index and role, with the
+/// directory of their part.
+pub(crate) type RoleIndex<'a> =
+    HashMap<(TargetIndex, TargetRole), (&'a EntryLayout, &'a TargetRecord)>;
+
+/// Index of the records among the parts of an entry by target index and
+/// role; the first record of a pair in the order of the parts is taken. A
+/// rename across volumes keeps one record per role under one index, so the
+/// role decides which preserved content belongs to which address. The index
+/// is built once, because a restore of many targets looks up each of them.
+pub(crate) fn role_index(parts: &[StoredPart]) -> RoleIndex<'_> {
+    let mut index = RoleIndex::new();
+    for part in parts {
+        for record in &part.manifest.targets {
+            index
+                .entry((record.index, record.role))
+                .or_insert((&part.entry, record));
+        }
+    }
+    index
 }
 
 /// Preserved content of one target.
@@ -665,7 +675,204 @@ fn corrupt_from_index(ctx: &LogCtx, op: OpId) -> Result<Option<LogEntry>> {
 ///
 /// Fails as [`history_with`].
 pub(crate) fn history(ctx: &LogCtx, query: &HistoryQuery) -> Result<Vec<OperationRecord>> {
-    history_with(ctx, query)
+    let mut records = history_with(ctx, query)?;
+    // The protection of the sessions only moves `expires` later; a store whose
+    // configuration cannot be read keeps the times of the age limit. Only the
+    // configuration is read, not the entries of the logs.
+    if records.iter().any(|record| record.expires.is_some())
+        && let Ok(resolved) = crate::retention::expiry::resolve_config(&CtxStore(ctx))
+    {
+        let idle = resolved.config.nurt_log.session_idle.as_std();
+        let now = Instant::saturating_from_wall(ctx.clock.now());
+        protect_sessions_of(ctx, &mut records, idle, now);
+    }
+    Ok(records)
+}
+
+/// Lists entries as [`history`] does, with the states that the host gives
+/// through `standing` applied before the filter of the state: an entry that
+/// the log keeps as available is `undone` or `expired` when the host says so,
+/// so `state: available` does not list it and `state: undone` or
+/// `state: expired` does. The other filters stay in the log; a query with one
+/// of these states reads the entries without the filter of the state, in
+/// growing pages from the newest, until the limit is filled after the states
+/// or the log has no more entries.
+///
+/// Fails as [`history`].
+pub(crate) fn history_standing(
+    ctx: &LogCtx,
+    query: &HistoryQuery,
+    standing: &dyn EntryStanding,
+) -> Result<Vec<OperationRecord>> {
+    listed_with(query, standing, |query| history(ctx, query))
+}
+
+/// The listing of [`history_standing`] over the history `list`.
+fn listed_with(
+    query: &HistoryQuery,
+    standing: &dyn EntryStanding,
+    list: impl Fn(&HistoryQuery) -> Result<Vec<OperationRecord>>,
+) -> Result<Vec<OperationRecord>> {
+    let wanted = query.state;
+    let relaxed = matches!(
+        wanted,
+        Some(OpState::Available | OpState::Undone | OpState::Expired)
+    );
+    if !relaxed {
+        let mut records = list(query)?;
+        apply_standing(&mut records, standing);
+        return Ok(records);
+    }
+    let limit = query.limit.unwrap_or(DEFAULT_LIMIT);
+    let mut page = limit.max(1);
+    loop {
+        let mut records = list(&HistoryQuery {
+            state: None,
+            limit: Some(page),
+            ..query.clone()
+        })?;
+        let exhausted = records.len() < usize::try_from(page).unwrap_or(usize::MAX);
+        apply_standing(&mut records, standing);
+        records.retain(|record| Some(record.state) == wanted);
+        let wanted_count = usize::try_from(limit).unwrap_or(usize::MAX);
+        if exhausted || records.len() >= wanted_count || page == u32::MAX {
+            records.truncate(wanted_count);
+            return Ok(records);
+        }
+        page = page.saturating_mul(PAGE_GROWTH);
+    }
+}
+
+/// Factor by which the page of entries read grows while a filter of the state
+/// that the host gives leaves fewer entries than the limit.
+const PAGE_GROWTH: u32 = 4;
+
+/// Gives the available `records` the states that `standing` knows, asked for
+/// all of them at once. An entry that can no longer be undone has no time of
+/// expiry.
+fn apply_standing(records: &mut [OperationRecord], standing: &dyn EntryStanding) {
+    let asked: Vec<(OpId, u64, bool)> = records
+        .iter()
+        .filter(|record| record.state == OpState::Available)
+        .map(|record| {
+            (
+                OpId(record.id),
+                record.files,
+                !record.irreversible.is_empty(),
+            )
+        })
+        .collect();
+    if asked.is_empty() {
+        return;
+    }
+    let mut states = standing.states_of(&asked).into_iter();
+    for record in records
+        .iter_mut()
+        .filter(|record| record.state == OpState::Available)
+    {
+        let Some(found) = states.next() else {
+            break;
+        };
+        let Some((state, reason)) = found else {
+            continue;
+        };
+        record.state = state;
+        record.expires = None;
+        if state == OpState::Expired {
+            record.expired_by = reason.map(|reason| reason.as_str().to_owned());
+        }
+    }
+}
+
+/// Moves `expires` of the records of sessions that have not ended, the newest
+/// entry of each session read from `store`; see [`protect_sessions`].
+fn protect_sessions_of<S>(
+    store: &S,
+    records: &mut [OperationRecord],
+    idle: std::time::Duration,
+    now: Instant,
+) where
+    S: EntrySource + TargetProbe + ?Sized,
+{
+    let newest = newest_of_sessions(store, records);
+    protect_sessions(records, &newest, idle, now);
+}
+
+/// Time of the newest entry of each session of `records`, in nanoseconds
+/// since the Unix epoch.
+///
+/// A query with `before`, `limit`, `state` or `path` may leave out the newest
+/// entry of a session, so the newest entry of every session is read again
+/// with a query of that session alone.
+fn newest_of_sessions<S>(
+    store: &S,
+    records: &[OperationRecord],
+) -> std::collections::BTreeMap<String, i64>
+where
+    S: EntrySource + TargetProbe + ?Sized,
+{
+    let mut newest = std::collections::BTreeMap::new();
+    for record in records {
+        if let Some(session) = &record.session {
+            let time = record.time.as_unix_nanos();
+            newest
+                .entry(session.clone())
+                .and_modify(|known: &mut i64| *known = (*known).max(time))
+                .or_insert(time);
+        }
+    }
+    for (session, time) in &mut newest {
+        let query = HistoryQuery {
+            session: Some(nurt_contracts::log::SessionId(session.clone())),
+            limit: Some(1),
+            ..HistoryQuery::default()
+        };
+        if let Ok(found) = history_with(store, &query)
+            && let Some(first) = found.first()
+        {
+            *time = (*time).max(first.time.as_unix_nanos());
+        }
+    }
+    newest
+}
+
+/// Moves `expires` of the operations of a session that has not ended to the
+/// end of the session at the earliest: the step and age limits do not expire
+/// the entries of such a session, so `undo` works at least until the newest
+/// entry of the session (`newest`) is older than `idle`
+/// (`nurt-log.session_idle`).
+fn protect_sessions(
+    records: &mut [OperationRecord],
+    newest: &std::collections::BTreeMap<String, i64>,
+    idle: std::time::Duration,
+    now: Instant,
+) {
+    let idle = i64::try_from(idle.as_nanos()).unwrap_or(i64::MAX);
+    let ends: std::collections::BTreeMap<&str, Instant> = newest
+        .iter()
+        .map(|(session, time)| {
+            (
+                session.as_str(),
+                Instant::from_unix_nanos(time.saturating_add(idle)),
+            )
+        })
+        .collect();
+    for record in records {
+        let OperationRecord {
+            session: Some(session),
+            expires: Some(expires),
+            ..
+        } = record
+        else {
+            continue;
+        };
+        if let Some(&end) = ends.get(session.as_str())
+            && end > now
+            && end > *expires
+        {
+            *expires = end;
+        }
+    }
 }
 
 /// Number of the newest entry or tombstone of the active logs, read from
@@ -987,7 +1194,7 @@ mod tests {
     fn the_record_of_a_rename_across_volumes_is_found_by_its_role() {
         use nurt_contracts::log::TargetAction;
 
-        use super::{StoredPart, record_for, record_index};
+        use super::{StoredPart, record_index, role_index};
         use crate::layout::EntryLayout;
         use crate::manifest::tests::sample;
         use crate::manifest::{Items, StateRecord, TargetRole};
@@ -1013,8 +1220,11 @@ mod tests {
             items: Items::default(),
         };
         let parts = [part];
+        let roles = role_index(&parts);
         let blob = |role| {
-            record_for(&parts, index, role).and_then(|(_, record)| record.before.blob.clone())
+            roles
+                .get(&(index, role))
+                .and_then(|(_, record)| record.before.blob.clone())
         };
         assert_eq!(blob(TargetRole::Source).as_deref(), Some("source-blob"));
         assert_eq!(
@@ -1031,16 +1241,13 @@ mod tests {
     #[test]
     fn history_filters_by_session() {
         let log = TestLog::new();
-        log
-            .op(Some("agent-a"))
+        log.op(Some("agent-a"))
             .create("/home/user/a", b"x")
             .commit();
-        log
-            .op(Some("agent-b"))
+        log.op(Some("agent-b"))
             .create("/home/user/b", b"x")
             .commit();
-        log
-            .op(Some("agent-a"))
+        log.op(Some("agent-a"))
             .create("/home/user/c", b"x")
             .commit();
         let records = history(
@@ -1079,8 +1286,7 @@ mod tests {
     fn history_lists_newest_first_with_default_limit() {
         let log = TestLog::new();
         for n in 0..25 {
-            log
-                .op(None)
+            log.op(None)
                 .create(&format!("/home/user/f{n}"), b"x")
                 .commit();
         }
@@ -1095,8 +1301,7 @@ mod tests {
     fn history_applies_id_before_since_and_limit() {
         let log = TestLog::new();
         for n in 0..6 {
-            log
-                .op(None)
+            log.op(None)
                 .create(&format!("/home/user/f{n}"), b"x")
                 .commit();
         }
@@ -1213,8 +1418,7 @@ mod tests {
     #[test]
     fn history_shows_tombstones_as_expired_with_metrics() {
         let log = TestLog::new();
-        log
-            .op(None)
+        log.op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
             .commit();
@@ -1252,8 +1456,7 @@ mod tests {
             "a pinned entry does not expire by age"
         );
         let expected = Instant::saturating_from_wall(
-            log
-                .entry(OpId(1))
+            log.entry(OpId(1))
                 .time
                 .saturating_add(Duration::from_mins(30)),
         );
@@ -1261,6 +1464,61 @@ mod tests {
         log.set_state(OpId(1), EntryState::Undone);
         let undone = history(&log, &query()).unwrap();
         assert_eq!(undone[2].expires, None, "an undone entry has no deadline");
+    }
+
+    /// History with the protection of the sessions, one hour of idle time and
+    /// the clock at the time of the first entry.
+    fn protected(log: &TestLog, query: &HistoryQuery) -> Vec<super::OperationRecord> {
+        let mut records = history(log, query).unwrap();
+        let now = Instant::saturating_from_wall(log.entry(OpId(1)).time);
+        super::protect_sessions_of(log, &mut records, Duration::from_hours(1), now);
+        records
+    }
+
+    /// Checks that an entry of a session that has not ended expires no
+    /// earlier than the end of the session.
+    #[test]
+    fn an_entry_of_a_session_that_has_not_ended_expires_when_the_session_ends() {
+        let log = TestLog::new();
+        log.op(Some("s1")).create("/home/user/a", b"a").commit();
+        log.set_expires_after(OpId(1), Duration::from_mins(30));
+        let records = protected(&log, &query());
+        let by_age = Instant::saturating_from_wall(
+            log.entry(OpId(1))
+                .time
+                .saturating_add(Duration::from_mins(30)),
+        );
+        assert!(
+            records[0].expires > Some(by_age),
+            "{:?} is not after {by_age:?}",
+            records[0].expires
+        );
+    }
+
+    /// Checks that a query that leaves out the newest entry of a session
+    /// gives the same `expires` as a query that shows it.
+    #[test]
+    fn a_query_before_the_newest_entry_of_a_session_keeps_the_end_of_the_session() {
+        let log = TestLog::new();
+        log.op(Some("s1")).create("/home/user/a", b"a").commit();
+        log.op(Some("s1")).create("/home/user/b", b"b").commit();
+        log.set_expires_after(OpId(1), Duration::from_mins(30));
+        let all = protected(&log, &query());
+        let older = protected(
+            &log,
+            &HistoryQuery {
+                before: Some(OpId(2)),
+                ..query()
+            },
+        );
+        let first = |records: &[super::OperationRecord]| {
+            records
+                .iter()
+                .find(|record| record.id == 1)
+                .and_then(|record| record.expires)
+        };
+        assert!(first(&older).is_some());
+        assert_eq!(first(&older), first(&all));
     }
 
     /// Checks that history names why an entry expired.
@@ -1307,8 +1565,7 @@ mod tests {
     fn history_summarizes_effects() {
         let log = TestLog::new();
         log.put("/home/user/a", b"a");
-        log
-            .op(None)
+        log.op(None)
             .write("/home/user/a", b"a2")
             .create("/home/user/b", b"b")
             .create("/home/user/c", b"c")
@@ -1323,8 +1580,7 @@ mod tests {
     #[test]
     fn details_reports_items_with_undone_and_released_markers() {
         let log = TestLog::new();
-        log
-            .op(None)
+        log.op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
             .commit();
@@ -1344,15 +1600,9 @@ mod tests {
         let log = TestLog::new();
         log.op(None).create("/home/user/a", b"a").commit();
         log.op(None).create("/home/user/b", b"b").commit();
-        assert_eq!(
-            details(&log, OpId(9)).unwrap_err().code,
-            ErrorCode::LogNoop
-        );
+        assert_eq!(details(&log, OpId(9)).unwrap_err().code, ErrorCode::LogNoop);
         log.set_state(OpId(1), EntryState::RollingBack);
-        assert_eq!(
-            details(&log, OpId(1)).unwrap_err().code,
-            ErrorCode::LogNoop
-        );
+        assert_eq!(details(&log, OpId(1)).unwrap_err().code, ErrorCode::LogNoop);
         log.set_state(OpId(2), EntryState::Corrupt);
         assert_eq!(
             details(&log, OpId(2)).unwrap_err().code,
@@ -1451,12 +1701,9 @@ mod tests {
                 undone_by: Some(OpId(40)),
             }],
         };
-        let entry = LogEntry::from_parts(&[(
-            manifest,
-            StateRecord::new(EntryState::Committed),
-            states,
-        )])
-        .unwrap();
+        let entry =
+            LogEntry::from_parts(&[(manifest, StateRecord::new(EntryState::Committed), states)])
+                .unwrap();
         assert_eq!(entry.op, OpId(18));
         assert_eq!((entry.files, entry.bytes), (1, 1131));
         assert_eq!(entry.manifest_hash, digest);
@@ -1512,8 +1759,7 @@ mod tests {
     fn history_bounds_exclude_the_named_entry_and_a_zero_limit_lists_nothing() {
         let log = TestLog::new();
         for n in 0..5 {
-            log
-                .op(None)
+            log.op(None)
                 .create(&format!("/home/user/f{n}"), b"x")
                 .commit();
         }
@@ -1615,6 +1861,87 @@ mod tests {
         assert_eq!(listed(OpState::Available), [2]);
         assert_eq!(listed(OpState::Expired), [1]);
         assert!(listed(OpState::Partial).is_empty());
+    }
+
+    /// The states of the host in the test: entry 3 was undone by inverse
+    /// programs and entry 2 left nothing to restore.
+    #[derive(Default)]
+    struct HostStates {
+        /// How many times the log asked for states.
+        asked: std::sync::atomic::AtomicUsize,
+    }
+
+    impl nurt_contracts::log::EntryStanding for HostStates {
+        /// The states of entries 2 and 3; the others stay available. Each
+        /// listing asks once, with every available entry of the page.
+        fn states_of(
+            &self,
+            entries: &[(OpId, u64, bool)],
+        ) -> Vec<Option<(OpState, Option<nurt_contracts::log::ExpiryReason>)>> {
+            self.asked
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            entries
+                .iter()
+                .map(|(op, _, _)| match op.0 {
+                    3 => Some((OpState::Undone, None)),
+                    2 => Some((
+                        OpState::Expired,
+                        Some(nurt_contracts::log::ExpiryReason::Irreversible),
+                    )),
+                    _ => None,
+                })
+                .collect()
+        }
+    }
+
+    /// Checks that the states of the host apply before the filter of the state
+    /// and the limit, and that an expired entry names why.
+    #[test]
+    fn the_states_of_the_host_apply_before_the_filter_of_the_state() {
+        let log = TestLog::new();
+        for name in ["a", "b", "c", "d"] {
+            log.op(None)
+                .create(&format!("/home/user/{name}"), b"x")
+                .commit();
+        }
+        let host = HostStates::default();
+        let listed = |state: Option<OpState>, limit: Option<u32>| {
+            super::listed_with(
+                &HistoryQuery {
+                    state,
+                    limit,
+                    ..query()
+                },
+                &host,
+                |query| history(&log, query),
+            )
+            .unwrap()
+        };
+        assert_eq!(ids(&listed(Some(OpState::Available), None)), [4, 1]);
+        assert_eq!(ids(&listed(Some(OpState::Available), Some(1))), [4]);
+        assert_eq!(ids(&listed(Some(OpState::Undone), None)), [3]);
+        let expired = listed(Some(OpState::Expired), None);
+        assert_eq!(ids(&expired), [2]);
+        assert_eq!(expired[0].expired_by.as_deref(), Some("irreversible"));
+        assert_eq!(expired[0].expires, None);
+        let all = listed(None, None);
+        let states: Vec<OpState> = all.iter().map(|record| record.state).collect();
+        assert_eq!(
+            states,
+            [
+                OpState::Available,
+                OpState::Undone,
+                OpState::Expired,
+                OpState::Available
+            ]
+        );
+        let before = host.asked.load(std::sync::atomic::Ordering::Relaxed);
+        listed(None, None);
+        assert_eq!(
+            host.asked.load(std::sync::atomic::Ordering::Relaxed),
+            before + 1,
+            "one listing asks the host once"
+        );
     }
 }
 

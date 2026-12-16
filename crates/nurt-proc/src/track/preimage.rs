@@ -6,7 +6,7 @@
 // Responsibility:   Keeping the previous content of files before a run.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Keeping the previous content of files before a run: declared targets of
@@ -19,9 +19,7 @@ use std::time::Duration;
 
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::{AbsPath, Fs};
-use nurt_contracts::log::{
-    Expect, MutationTx, PreserveMode, TargetAction, TargetPath, TargetSpec,
-};
+use nurt_contracts::log::{Expect, MutationTx, PreserveMode, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::report::Irreversible;
 use nurt_contracts::stage::ExecCtx;
 use serde::{Deserialize, Serialize};

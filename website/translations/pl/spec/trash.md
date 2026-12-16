@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Log and file system contract. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Kontrakt kosza i systemu plików {#trash-and-file-system-contract}
@@ -487,7 +487,7 @@ Operacje poza systemem plików są cofane przez operacje odwrotne:
 | `clock.timezone_set`, `clock.ntp` | cele `clock:timezone` i `clock:ntp` | to samo polecenie z poprzednią wartością |
 | `clock.set` | cel `clock:time` | nieodwracalne; raport zachowuje znacznik `external_effect`, a jego `detail` podaje przyczynę |
 | `windows.cim` z `invoke` | cel `cim:<class>.<method>` z przestrzenią nazw i warunkiem | udokumentowana metoda przeciwna na tych samych instancjach; w przeciwnym razie nieodwracalne |
-| `accounts.create` | wcześniej nieobecne | `accounts.remove` z `keep_home: true` |
+| `accounts.create` | wcześniej nieobecne; stan po zmianie jest odczytywany z systemu i zawiera `home_made`, gdy utworzenie konta utworzyło katalog domowy | `accounts.remove`; z `keep_home: true`, chyba że zapisano `home_made` |
 | `accounts.modify` | powłoka, katalog domowy, grupy, komentarz i stan blokady przed i po | `accounts.modify` z zapisanymi wartościami pól, które się zmieniły |
 | `accounts.remove` | cały stan konta; katalog domowy przechodzi przez kosz | `accounts.create` z zapisanym identyfikatorem, powłoką, katalogiem domowym, grupami i komentarzem oraz `accounts.modify` dla konta zablokowanego; kosz przywraca katalog domowy |
 | `accounts.password` | brak | nieodwracalne |

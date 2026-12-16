@@ -6,7 +6,7 @@
 // Responsibility:   Preparation and start of a test run, shared by `test.run` and `test.failed`.
 // Dependencies:     nurt_contracts, nurt_proc, serde
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Preparation and start of a test run, shared by `test.run` and
@@ -45,7 +45,6 @@ const QUIET_ENV: [(&str, &str); 2] = [("CI", "1"), ("NO_COLOR", "1")];
 
 /// Source of log events of the test commands.
 const LOG_SOURCE: &str = "test";
-
 
 /// Chooses the framework and checks that the run can start.
 ///
@@ -173,7 +172,10 @@ pub(super) fn command_for(ctx: &ExecCtx, prepared: &Prepared, run_id: &str) -> C
             notes: Vec::new(),
         };
     }
-    let packages: &[String] = prepared.selection.as_ref().map_or(&[], Chosen::run_packages);
+    let packages: &[String] = prepared
+        .selection
+        .as_ref()
+        .map_or(&[], Chosen::run_packages);
     let plan_request = PlanRequest {
         framework,
         targets: &request.targets,

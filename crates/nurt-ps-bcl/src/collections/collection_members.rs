@@ -6,7 +6,7 @@
 // Responsibility:   Member calls of the list, queue, linked list, set and map types, and the Hashtable and Delegate modules.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -434,7 +434,10 @@ pub(super) fn linked_call(
 }
 
 /// Runs the function on the set of the collection.
-pub(super) fn with_set<R>(c: &CollData, f: impl FnOnce(&mut IndexMap<HashKey, Value>) -> R) -> Option<R> {
+pub(super) fn with_set<R>(
+    c: &CollData,
+    f: impl FnOnce(&mut IndexMap<HashKey, Value>) -> R,
+) -> Option<R> {
     match &mut *c.store.lock() {
         Store::Set(set) => Some(f(set)),
         _ => None,

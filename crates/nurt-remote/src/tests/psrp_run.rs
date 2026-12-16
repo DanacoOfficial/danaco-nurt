@@ -6,7 +6,7 @@
 // Responsibility:   Test of the run of a script in a PowerShell runspace on recorded answers of a host.
 // Dependencies:     crate::psrp_run, crate::winrm
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::cell::RefCell;
@@ -71,7 +71,10 @@ fn a_script_runs_in_a_pool_on_recorded_answers() {
                 "<rsp:Shell><rsp:ShellId>SH</rsp:ShellId></rsp:Shell>".to_owned(),
                 stream(pool, &[(RUNSPACEPOOL_STATE, opened)]),
                 "<rsp:CommandResponse/>".to_owned(),
-                stream(pool, &[(PIPELINE_OUTPUT, "<S>hello</S>"), (PIPELINE_STATE, ended)]),
+                stream(
+                    pool,
+                    &[(PIPELINE_OUTPUT, "<S>hello</S>"), (PIPELINE_STATE, ended)],
+                ),
                 String::new(),
             ]
             .into(),

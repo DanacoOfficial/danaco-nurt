@@ -6,7 +6,7 @@
 // Responsibility:   Clock and host of the running process, read from the operating system.
 // Dependencies:     nurt_contracts, nurt_sys
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Clock and host of the running process, read from the operating system.
@@ -25,6 +25,11 @@ use nurt_contracts::stage::{CancelReason, CancelToken};
 /// sleeping.
 const SLEEP_SLICE: Duration = Duration::from_millis(10);
 const UNKNOWN: &str = "unknown";
+/// Zone reported when the host names none.
+const UTC: &str = "UTC";
+/// File with the name of the time zone on a system whose `/etc/localtime` is a
+/// copy of the zone file.
+const TIMEZONE_FILE: &str = "/etc/timezone";
 
 /// Whether the output code page of the console of this process is UTF-8. On a
 /// system other than Windows the answer is `false`.
@@ -187,9 +192,7 @@ impl SystemHost {
             } else {
                 PathStyle::Posix
             },
-            timezone: var("TZ")
-                .or_else(system_zone)
-                .unwrap_or_else(|| "UTC".to_owned()),
+            timezone: host_time_zone(),
             locale: var("LC_ALL").or_else(|| var("LANG")),
             cpus: std::thread::available_parallelism()
                 .ok()
@@ -217,18 +220,48 @@ impl Host for SystemHost {
     }
 }
 
-/// Time zone of the system on Windows, where the variable `TZ` is not set by
-/// the system; elsewhere the variable alone names the zone.
-#[cfg(windows)]
-fn system_zone() -> Option<String> {
-    nurt_sys::host::system_time_zone()
+/// The time zone of the host: its name in the IANA database, or the rule of
+/// POSIX that the variable `TZ` holds.
+///
+/// The sources, in order: the variable `TZ` when it names a zone that the time
+/// zone database knows (`Europe/Warsaw`, `:Europe/Warsaw`, the path of a zone
+/// file such as `:/etc/localtime`) or holds a rule of POSIX (`UTC0`,
+/// `EST5EDT,J60,J300`), as `git` and the C library read it; the zone the
+/// system is set to (the link `/etc/localtime` on Linux and macOS, the
+/// registry on Windows);
+/// the file `/etc/timezone`, which names the zone where `/etc/localtime` is a
+/// copy of the zone file and not a link to it. The answer is `UTC` when none
+/// of them names a zone.
+///
+/// ```
+/// assert!(!nurt_core::system::host_time_zone().is_empty());
+/// ```
+/// The example shows the use of `host_time_zone`.
+#[must_use]
+pub fn host_time_zone() -> String {
+    first_zone(
+        std::env::var("TZ")
+            .ok()
+            .and_then(|value| nurt_sys::host::zone_name(&value)),
+        nurt_sys::host::system_time_zone,
+        || read_trimmed(TIMEZONE_FILE).and_then(|value| nurt_sys::host::zone_name(&value)),
+    )
 }
 
-/// Time zone of the system on Windows, where the variable `TZ` is not set by
-/// the system; elsewhere the variable alone names the zone.
-#[cfg(not(windows))]
-fn system_zone() -> Option<String> {
-    None
+/// First source that names a zone: the variable, then the setting of the
+/// system, then the file; `UTC` when none does. A later source is not read
+/// when an earlier one answers.
+fn first_zone(
+    variable: Option<String>,
+    system: impl FnOnce() -> Option<String>,
+    file: impl FnOnce() -> Option<String>,
+) -> String {
+    variable
+        .map(|zone| zone.trim().to_owned())
+        .filter(|zone| !zone.is_empty())
+        .or_else(system)
+        .or_else(file)
+        .unwrap_or_else(|| UTC.to_owned())
 }
 
 /// Reads the file and trims it.
@@ -242,6 +275,27 @@ fn read_trimmed(path: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Covers the case: the zone comes from the variable, then from the
+    /// setting of the system, then from the file, and is `UTC` without them.
+    #[test]
+    fn the_zone_of_the_host_comes_from_the_first_source_that_names_it() {
+        let zone = |name: &str| Some(name.to_owned());
+        let none = || None;
+        assert_eq!(
+            first_zone(zone("Asia/Tokyo"), || zone("Europe/Warsaw"), none),
+            "Asia/Tokyo"
+        );
+        assert_eq!(
+            first_zone(None, || zone("Europe/Warsaw"), || zone("Europe/Paris")),
+            "Europe/Warsaw"
+        );
+        assert_eq!(
+            first_zone(zone("  "), none, || zone("Europe/Paris")),
+            "Europe/Paris"
+        );
+        assert_eq!(first_zone(None, none, none), "UTC");
+    }
 
     /// Covers the case: monotonic time does not decrease.
     #[test]

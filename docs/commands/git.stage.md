@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.stage. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.stage
@@ -35,8 +35,9 @@ changed in between.
 as `git add` does: changed and new files are staged, files deleted from the
 working tree are removed from the index, and a staged conflicted file is
 resolved, with its stages kept as resolve-undo data. A directory, and `.` for
-the whole working tree, stands for the files below it: the entries of the
-index and the untracked files that are not ignored. Files matching a pattern
+the whole working tree, stands for the files below it: the entries of the index and the untracked files that are not ignored, so `paths: ["."]`
+stages every change as `git add -A` does. A relative path in `paths` lies
+inside the repository, as in `git add calc.py`. Files matching a pattern
 of `exclude` are left out and counted. An ignored file named explicitly in
 `paths` is staged, which `git add` refuses without `-f`; the report carries an
 `ignored` note that lists such files.

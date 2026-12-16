@@ -6,7 +6,7 @@
 <!-- Responsibility:   Reference of the `nurt` executable: invocation, interactive session and the protocol servers that it hosts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt {#nurt}
@@ -41,7 +41,7 @@ Powłoka usuwa własne cudzysłowy, zanim uruchomi program, więc tekst języka 
 | `--version` | flaga | | Wypisz wersję wraz z danymi kompilacji, prawami autorskimi i licencją. |
 | `-h`, `--help` | flaga | | Wypisz sposób użycia. Jako pierwszy argument po nazwie podpolecenia wypisuje sposób użycia tego podpolecenia i kończy działanie z kodem wyjścia 0, bez jego uruchamiania. |
 
-Opcje programu (`--variant`, `--preview`, `--approve`, `--trace`, `--answer`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) są przyjmowane przed pierwszym słowem programu, więc `nurt --preview remove ...` jest równoważne `nurt exec --preview remove ...`. Słowa po pierwszym słowie programu należą do programu. Język nie ma opcji z myślnikiem.
+Opcje programu (`--variant`, `--preview`, `--approve`, `--trace`, `--answer`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) są przyjmowane przed pierwszym słowem programu, więc `nurt --preview remove ...` jest równoważne `nurt exec --preview remove ...`. Słowa po pierwszym słowie programu należą do programu. Język nie ma opcji z myślnikiem, więc opcja zapisana po programie, jak w `nurt 'evaluate 1' --format=json`, jest odrzucana jako część programu; wiersz poleceń wskazuje wtedy tę opcję na standardowym wyjściu błędów i podaje, że jej miejsce jest przed programem.
 
 ## Wyjście i kolor {#output-and-colour}
 
@@ -59,7 +59,7 @@ Kod wyjścia procesu jest kodem wyjścia interpretera (`ERRORLEVEL`, `$LASTEXITC
 
 Instalatory rejestrują te nazwy. Archiwa Linux i macOS zawierają dowiązania `sh`, `bash`, `pwsh`, `node`, `npm` i `npx` do `nurt`; instalator Windows tworzy w katalogu Nurt pliki `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` i `bash.exe` (dowiązania twarde albo kopie, gdy katalog leży na innym woluminie), dopisuje katalog na początek `PATH` maszyny i ustawia `ComSpec`. Zob. [Instalacja](../site/installation.md).
 
-`run` korzysta z tych samych interpreterów jako rozwiązania zastępczego: `run ["bash", "-c", "echo hi"]` uruchamia program `bash` z `PATH`, a gdy `PATH` go nie ma, plik wykonywalny Nurt z `NURT_PERSONALITY=bash`. To samo dotyczy `sh`, `cmd`, `pwsh`, `powershell` (interpreter `pwsh`), `node`, `npm` i `npx`. Przy `NURT_PREFER_INTERNAL=1` w środowisku programu kolejność jest odwrócona: interpreter Nurt jest uruchamiany nawet wtedy, gdy `PATH` ma ten program. Nazwa z katalogiem (`./sh`, `/usr/bin/bash`) zawsze uruchamia wskazany plik. Szczegóły opisuje dokumentacja polecenia `run`.
+`run` korzysta z tych samych interpreterów jako rozwiązania zastępczego (dla `bash`, `sh`, `dash` i `ash` tylko wtedy, gdy `run.denied_shells` ich nie wymienia; domyślnie wymienia): `run ["bash", "-c", "echo hi"]` uruchamia program `bash` z `PATH`, a gdy `PATH` go nie ma, plik wykonywalny Nurt z `NURT_PERSONALITY=bash`. To samo dotyczy `sh`, `cmd`, `pwsh`, `powershell` (interpreter `pwsh`), `node`, `npm` i `npx`. Przy `NURT_PREFER_INTERNAL=1` w środowisku programu kolejność jest odwrócona: interpreter Nurt jest uruchamiany nawet wtedy, gdy `PATH` ma ten program. Nazwa z katalogiem (`./sh`, `/usr/bin/bash`) zawsze uruchamia wskazany plik. Szczegóły opisuje dokumentacja polecenia `run`.
 
 W systemie Windows istnieje też ukryte wejście `nurt cmd-ifeo <image> [arguments]`: wartość debuggera z opcji instalatora „Zastąp cmd.exe (IFEO)” sprawia, że Windows uruchamia je zamiast `cmd.exe`; uruchamia ono interpreter `cmd` z `[arguments]`, bez ścieżki obrazu.
 
@@ -125,7 +125,7 @@ nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--answer] [--json
 |---|---|---|---|
 | `--variant` | `a`, `b`, `c` | skonfigurowany wariant | Notacja tekstu programu. |
 | `--preview` | flaga | wyłączone | Oblicz skutek bez jego zastosowania. |
-| `--approve` | flaga | wyłączone | Zatwierdź polecenie krytyczne albo uruchomienie z podniesionymi uprawnieniami; bez tego zwracany jest plan i błąd `E_APPROVAL_REQUIRED`. Ustawia opcję wywołania `approve: true`; polecenie `erase` jej nie podlega. |
+| `--approve` | flaga | wyłączone | Zatwierdź polecenie krytyczne albo uruchomienie z podniesionymi uprawnieniami; bez tego zwracany jest plan i błąd `E_APPROVAL_REQUIRED`. Ustawia opcję wywołania `approve: true`; polecenie `erase` jest poleceniem krytycznym i jej wymaga. |
 | `--trace` | flaga | wyłączone | Zapisz w wyniku ślad wykonania: wiersz dla każdej instrukcji, gałęzi i iteracji, z numerem wiersza programu (`spec/report.md`, sekcja 2.3). Ustawia opcję wywołania `trace: true`; odpowiednik `set -x` i `Set-PSDebug -Trace 1`. |
 | `--answer` | flaga | wyłączone | Umieść na początku tekstu wyniku krótką odpowiedź zdaniami wraz z uruchomionym programem (najwyżej 300 znaków). Ustawia opcję wywołania `answer: true`; program podany jako zdanie w języku naturalnym dostaje odpowiedź bez tej opcji. |
 | `--json` | flaga | wyłączone | To samo co `--format json`. |
@@ -463,7 +463,7 @@ nurt serve --stdio | --socket <path> [--framing ndjson|content-length] [--stub <
 | Parametr | Typ | Wartość domyślna | Znaczenie |
 |---|---|---|---|
 | `--stdio` | flaga | brak | Obsługuje jednego klienta na standardowym wejściu i wyjściu. |
-| `--socket <path>` | ścieżka | brak | Zarezerwowane dla transportu przez gniazdo lokalne. Opcja jest rozpoznawana i w wydaniu 0.1.9 kończy działanie z kodem wyjścia 3; należy łączyć się przez `--stdio`. |
+| `--socket <path>` | ścieżka | brak | Zarezerwowane dla transportu przez gniazdo lokalne. Opcja jest rozpoznawana i w wydaniu 0.1.11 kończy działanie z kodem wyjścia 3; należy łączyć się przez `--stdio`. |
 | `--framing` | `ndjson` lub `content-length` | `ndjson` | Ramkowanie komunikatów. |
 | `--stub <directory>` | ścieżka | brak | Odpowiada na żądania z zarejestrowanych przypadków zamiast z silnika. Wymaga funkcji `stub`; bez niej polecenie kończy działanie z kodem wyjścia 3. |
 

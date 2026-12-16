@@ -6,7 +6,7 @@
 // Responsibility:   End-to-end tests of the continuation of shortened results.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! End-to-end tests of the continuation of shortened results: the field
@@ -81,6 +81,9 @@ fn command(home: &Path, args: &[&str]) -> Command {
     command
         .args(args)
         .env_clear()
+        // The programs of these tests start `sh`, which `run.denied_shells`
+        // denies by default.
+        .env("NURT_RUN_DENIED_SHELLS", "")
         .env("HOME", home)
         .env("XDG_STATE_HOME", home.join("state"))
         .env("XDG_CONFIG_HOME", home.join("config"))
@@ -821,6 +824,9 @@ fn a_new_repl_still_sees_the_operations_made_before_it() {
     let mut child = Command::new(bin())
         .arg("repl")
         .env_clear()
+        // The programs of these tests start `sh`, which `run.denied_shells`
+        // denies by default.
+        .env("NURT_RUN_DENIED_SHELLS", "")
         .env("HOME", home.path())
         .env("XDG_STATE_HOME", home.path().join("state"))
         .env("XDG_CONFIG_HOME", home.path().join("config"))

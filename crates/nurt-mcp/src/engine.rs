@@ -6,7 +6,7 @@
 // Responsibility:   [`Backend`] implementation on [`nurt_core::Engine`].
 // Dependencies:     nurt_contracts, nurt_core, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-30
+// Version:          0.1.11, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! [`Backend`] implementation on [`nurt_core::Engine`].
@@ -18,7 +18,7 @@
 //! with the status of [`ErrorCode::abi`].
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use nurt_contracts::envelope::{Language, Request, Response};
 use nurt_contracts::error::{AbiStatus, Error, ErrorCode};
@@ -34,6 +34,11 @@ use crate::backend::{
 const MAX_INFLIGHT: usize = 16;
 /// Interval at which a running request is checked for cancellation.
 const CANCEL_POLL: Duration = Duration::from_millis(20);
+/// Time after which a call that has not ended continues in the background
+/// and the tool answers at once; the result comes with the next answer of the
+/// session. It is longer than the default `wait` of `run` (3 s), so that a
+/// plain program becomes a job of its own first.
+const BACKGROUND_AFTER: Duration = Duration::from_millis(3_500);
 /// Report kind of a request cancelled before it started.
 const CANCELLED_KIND: &str = "program";
 
@@ -95,14 +100,20 @@ impl Backend for Engine {
             return Ok(Response::new(report));
         }
         let handle = self.start(request, Arc::new(SinkListener(events)));
+        let started = Instant::now();
+        let may_continue = !request.options.preview();
         let mut cancelled = false;
         loop {
             if let Some(response) = handle.wait(Some(CANCEL_POLL)) {
-                return Ok(response);
+                return Ok(self.finish_call(request, response));
             }
             if !cancelled && cancel.is_cancelled() {
                 handle.cancel();
                 cancelled = true;
+            }
+            let waited = started.elapsed();
+            if may_continue && !cancelled && waited >= BACKGROUND_AFTER {
+                return Ok(self.continue_in_background(request, &handle, waited));
             }
         }
     }

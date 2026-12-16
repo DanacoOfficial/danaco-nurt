@@ -6,7 +6,7 @@
 // Responsibility:   Tests of undo.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::collections::HashMap;
@@ -19,13 +19,14 @@ use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{
     AbsPath, ContentHash, DirEntry, ExtendedMeta, FileLock, FileMeta, Follow, Fs, FsFeatures,
     FsResult, FsWrite, Holder, LinkKind, MetaChange, MetaTransferReport, PathKey, ProviderKey,
-    ProviderScheme, ProviderValue, ReadHandle, RemoveStats, RenameMode, ScopePurpose,
-    SpaceInfo, TxScope, VolumeId, VolumeInfo, WriteHandle,
+    ProviderScheme, ProviderValue, ReadHandle, RemoveStats, RenameMode, ScopePurpose, SpaceInfo,
+    TxScope, VolumeId, VolumeInfo, WriteHandle,
 };
 use nurt_contracts::log::{
-    BeginRequest, EntryState, Expect, ExpiryReason, FileOp, HistoryQuery, Mutation, OnConflict,
-    OpId, OpKind, OpState, PinRequest, RedoRequest, RollbackReason, TargetAction, TargetPath,
-    TargetSpec, UndoRequest, UndoScope, UndoSelector, UndoneCause, apply_ops,
+    BeginRequest, EntryState, Expect, ExpiryReason, ExternalChange, ExternalChangeKind, FileOp,
+    HistoryQuery, Mutation, OnConflict, OpId, OpKind, OpState, PinRequest, RedoRequest,
+    RollbackReason, TargetAction, TargetPath, TargetSpec, UndoRequest, UndoScope, UndoSelector,
+    UndoneCause, apply_ops,
 };
 use nurt_fs::clock::VirtualClock;
 use nurt_fs::failpoint::NoFailpoints;
@@ -34,15 +35,15 @@ use nurt_fs::mem::{MemFs, VolumeSpec};
 use super::testkit::program;
 use super::{apply_source_updates, redo, rollback_committed, undo};
 use crate::history::{details, history};
-use crate::layout::{TrashLayout, StateLayout};
+use crate::layout::{StateLayout, TrashLayout};
 use crate::manifest;
 use crate::pin::{PinSet, pin};
 use crate::retention::ctx::CtxStore;
 use crate::retention::tomb::{self, Tombstone};
 use crate::store::test_support::{
-    MemProvider, TestAdmission, TestLogs, TestLimits, default_retention,
+    MemProvider, TestAdmission, TestLimits, TestLogs, default_retention,
 };
-use crate::store::{self, LogCtx, TrashLocation, Settings};
+use crate::store::{self, LogCtx, Settings, TrashLocation};
 
 /// Mount point of the single test volume.
 const MOUNT: &str = "/a";
@@ -110,6 +111,7 @@ impl World {
                 lock_timeout: Duration::from_millis(50),
                 reference_schemes: Vec::new(),
                 review_interval: std::time::Duration::ZERO,
+                review_in_background: false,
             },
             space: None,
             startup: OnceLock::new(),
@@ -573,6 +575,63 @@ fn undo_of_a_created_directory_removes_it_when_it_holds_only_what_the_operation_
     undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap();
     assert_eq!(world.read("/a/newdir/inner"), None);
     assert_eq!(world.state(op).state, EntryState::Undone);
+}
+
+/// Records a run of a program that created the directory `dir` and wrote
+/// `file` into it; the log records only the directory, as after a scan.
+fn run_creating_directory(world: &World, dir: &str, file: &str) -> OpId {
+    let mut tx = crate::tx::begin(&world.ctx, begin("run"));
+    world.fs.seed_dir(&abs(dir)).unwrap();
+    world
+        .fs
+        .seed_file(&abs(file), b"made by a program")
+        .unwrap();
+    tx.observe_external(&[ExternalChange {
+        path: abs(dir),
+        kind: ExternalChangeKind::Created,
+        declared: None,
+    }])
+    .unwrap();
+    tx.commit().unwrap().op.unwrap()
+}
+
+/// Checks that undo of a directory that a program created removes it together with what the program wrote into it.
+#[test]
+fn undo_of_a_directory_a_program_created_removes_what_the_program_wrote_into_it() {
+    let world = World::new();
+    let op = run_creating_directory(&world, "/a/modules", "/a/modules/index.js");
+    undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap();
+    assert_eq!(world.read("/a/modules/index.js"), None);
+    assert!(
+        world
+            .fs
+            .metadata(&abs("/a/modules"), Follow::NoFollow)
+            .is_err()
+    );
+    assert_eq!(world.state(op).state, EntryState::Undone);
+    redo(&world.ctx, &redo_latest()).unwrap();
+    assert_eq!(
+        world.read("/a/modules/index.js").as_deref(),
+        Some(&b"made by a program"[..])
+    );
+}
+
+/// Checks that undo of a directory that a program created is refused while a later entry keeps its change inside it.
+#[test]
+fn undo_of_a_directory_a_program_created_is_refused_while_a_later_entry_changed_it() {
+    let world = World::new();
+    let op = run_creating_directory(&world, "/a/modules", "/a/modules/index.js");
+    world.run(vec![FileOp::create(
+        abs("/a/modules/later"),
+        b"later".to_vec(),
+    )]);
+    let error = undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap_err();
+    assert_eq!(error.code, ErrorCode::LogConflict);
+    assert_eq!(
+        world.read("/a/modules/later").as_deref(),
+        Some(&b"later"[..])
+    );
+    assert_eq!(world.state(op).state, EntryState::Committed);
 }
 
 /// Covers the case: undo of an entry that appends twice truncates to the oldest length.
@@ -1152,11 +1211,8 @@ fn pin_on_the_log_store_keeps_pins_outside_the_manifest() {
     let outcome = pin(&world.ctx, &request).unwrap();
     assert_eq!(outcome.changed, [op]);
     assert_eq!(outcome.not_available, [OpId(9)]);
-    let file = manifest::read_bytes(
-        &*world.fs,
-        &TrashLayout::new(abs(LOG)).pins().unwrap(),
-    )
-    .unwrap();
+    let file =
+        manifest::read_bytes(&*world.fs, &TrashLayout::new(abs(LOG)).pins().unwrap()).unwrap();
     let now = nurt_contracts::env::Clock::now(&*world.ctx.clock);
     assert!(PinSet::parse(&file).unwrap().is_pinned(op, now));
     let record = history(&world.ctx, &HistoryQuery::default()).unwrap()[0].clone();
@@ -1332,6 +1388,31 @@ fn undo_of_an_append_restores_the_previous_modification_time() {
     assert_eq!(world.read("/a/log").as_deref(), Some(&b"abc"[..]));
     assert_eq!(restored.mode & 0o777, 0o640);
     assert_eq!(restored.modified_ns, OLD_MTIME_NS);
+}
+
+/// Covers the case: the expiry of an irreversible entry that keeps nothing
+/// reads that entry alone and not the manifests of the other entries of the
+/// log, so the call that made the entry does not wait longer as the log of
+/// the volume grows.
+#[test]
+fn the_expiry_of_an_entry_that_keeps_nothing_reads_that_entry_alone() {
+    let (world, counter) = World::with_read_counter();
+    let removed = abs("/a/other");
+    world.fs.seed_file(&removed, b"kept").unwrap();
+    let other = world.run(vec![FileOp::remove(removed)]);
+    let mut tx = crate::tx::begin(&world.ctx, begin("restart"));
+    tx.mark_irreversible(nurt_contracts::report::IrreversibleEntry::new(
+        nurt_contracts::report::Irreversible::ExternalEffect,
+    ));
+    tx.record_exempt(nurt_contracts::log::ExemptWrite::ObjectStore { repo: abs(MOUNT) });
+    let op = tx.commit().unwrap().op.unwrap();
+    let layout = TrashLayout::new(abs(LOG));
+    let other_manifest = layout.entry(other).unwrap().manifest().unwrap();
+    counter.reset();
+    crate::standing::mark_expired(&world.ctx, op, ExpiryReason::Irreversible).unwrap();
+    assert_eq!(counter.reads_of(&other_manifest), 0);
+    let state = layout.entry(op).unwrap().state().unwrap();
+    assert!(manifest::read_state(&*world.fs, &state).is_err());
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Configuration `nurt-config/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Configuration `nurt-config/1`
@@ -112,7 +112,7 @@ so that a user file cannot lower a floor set in the system file.
 | size | number with `b`, `kb`, `mb`, `gb`, `tb` (powers of 1000) or `kib`, `mib`, `gib`, `tib` (powers of 1024); a fraction is allowed; an integer means bytes | `"256mib"`, `"1.5tb"`, `4096` |
 | percentage | number with up to two decimal places followed by `%` | `"15%"`, `"12.5%"` |
 | step limit | integer `1` to `100000`, or `"unlimited"`; `0` is not accepted | `30`, `"unlimited"` |
-| age limit | duration from `10s` to `365d`, or `"unlimited"` | `"30m"` |
+| age limit | duration from `10s` to `365d`, or `"unlimited"` | `"24h"` |
 | size budget | size of at least `1mib`, percentage of the volume capacity (`1%` to `90%`), percentage of the free space including trash data (`1%free` to `100%free`), or `"unlimited"` | `"20gib"`, `"10%"`, `"50%free"` |
 | byte limit | size or `"unlimited"` | `"unlimited"` |
 | size or percentage | size, or percentage of the volume capacity | `"5gib"`, `"15%"` |
@@ -147,6 +147,7 @@ unit that represents the value exactly: `"120s"` is written as `"2m"`,
 | `NURT_SPACE_POLL_MS` | `space.poll_ms` | integer |
 | `NURT_RUN_TIMEOUT` | `run.timeout` | text |
 | `NURT_RUN_WAIT` | `run.wait` | text |
+| `NURT_RUN_DENIED_SHELLS` | `run.denied_shells` | list |
 | `NURT_LANGUAGE` | `output.language` | text |
 | `NURT_COLOR` | `output.color` | text |
 | `NURT_RESULTS_DIR` | `output.results_dir` | text |
@@ -200,28 +201,28 @@ behaviour in the meaning column applies.
 | `scope.approve_bytes` | size | `10gib` | size of a change (the larger of the sizes before and after, summed over the targets) from which the report gets the entry `target_count_high`; the change is applied; `0` turns the check off; not a key of a project file |
 | `scope.zones` | boolean | `true` | the rule of the zones of risk: a critical command and an operation with elevated rights need an approval whatever their size; `false` turns the approval off; not a key of a project file |
 
-The thresholds `scope.approve_targets` and `scope.approve_bytes` do not stop a change: the executor adds the targets and the bytes of every effect of the program or script, and the effect that brings the sum to a threshold is applied and gets the entry `target_count_high` in `notable`, with `count` (the targets of the program) and `detail` (the sum and the threshold). An effect that the rule of the zones holds back is not applied: the status is `planned`, the report lists the planned changes of that effect and `error` is `E_APPROVAL_REQUIRED` with the problem `approval_required`; `error.details` holds `command`, `zone`, `reason`, `targets` and `bytes` (the sum of the program including the stopped effect), `effect_targets`, `effect_bytes`, `approve_targets`, `approve_bytes` and `approve`, the ways to repeat the program with an approval: the call option `approve: true` (command line `--approve`) or the variable `NURT_APPROVE` set to `1` for the call; `error.fix` holds the same program. A host can also set the extension `ApprovalPolicy::Granted` of the executor; the extension wins over the option, and the option, also an explicit `approve: false`, over the variable. Effects of the program that were applied before the stopped one stay applied, except in a control construct, which is rolled back as a whole. A target counts once, and so do the files and directories below a removed directory that the change reports. A program with `preview: true` is never stopped, and the command `erase` is not counted: it reports what it removed permanently. The variable is not a configuration key: it is read from the environment of the call only, and a configuration file cannot set it.
+The thresholds `scope.approve_targets` and `scope.approve_bytes` do not stop a change: the executor adds the targets and the bytes of every effect of the program or script, and the effect that brings the sum to a threshold is applied and gets the entry `target_count_high` in `notable`, with `count` (the targets of the program) and `detail` (the sum and the threshold). An effect that the rule of the zones holds back is not applied: the status is `planned`, the report lists the planned changes of that effect and `error` is `E_APPROVAL_REQUIRED` with the problem `approval_required`; `error.details` holds `command`, `zone`, `reason`, `targets` and `bytes` (the sum of the program including the stopped effect), `effect_targets`, `effect_bytes`, `approve_targets`, `approve_bytes` and `approve`, the ways to repeat the program with an approval: the call option `approve: true` (command line `--approve`) or the variable `NURT_APPROVE` set to `1` for the call; `error.fix` holds the same program. A host can also set the extension `ApprovalPolicy::Granted` of the executor; the extension wins over the option, and the option, also an explicit `approve: false`, over the variable. Effects of the program that were applied before the stopped one stay applied, except in a control construct, which is rolled back as a whole. A target counts once, and so do the files and directories below a removed directory that the change reports. A program with `preview: true` is never stopped. The command `erase` is counted like any other effect and is a critical command (see the zones of risk). The variable is not a configuration key: it is read from the environment of the call only, and a configuration file cannot set it.
 
 #### Zones of risk
 
 With `scope.zones = true` (the default) the approval does not depend on the size alone. The rule is deterministic and reads its facts from the list of the critical commands and from the call options. Whatever its size, a program needs an approval when it
 
-- runs a critical command: a change outside the host that cannot be undone or a destruction of data that `undo` does not restore. The list is `git.push` with `force` set to `true`, `yes` or `lease`, with `force_with_lease` or with `delete: true`, and `disks.format`, `disks.partition`, `directory.remove` and `power.shutdown` in every call. Any other command, also one whose `effect` in the catalog is `external` or whose `reversibility` is `irreversible` (a plain `git.push`, `package.install`, `mount`, `trash.purge`), needs no approval for its class; its report marks what cannot be undone;
+- runs a critical command: a change outside the host that cannot be undone or a destruction of data that `undo` does not restore. The list is `git.push` with `force` set to `true`, `yes` or `lease`, with `force_with_lease` or with `delete: true`, and `disks.format`, `disks.partition`, `directory.remove`, `power.shutdown` and `erase` in every call, so a call of `erase` without `preview` needs the approval, and `confirm` of `erase` only binds the call to a known set of targets. Any other command, also one whose `effect` in the catalog is `external` or whose `reversibility` is `irreversible` (a plain `git.push`, `package.install`, `mount`, `trash.purge`), needs no approval for its class; its report marks what cannot be undone;
 - runs with elevated rights: `privilege: elevated` or `as_user` in the call or on the stage, and the elevated run of `privilege: auto`.
 
-Where a change writes does not matter: a write, a removal or a move outside the project, in the home directory or in a system directory runs without an approval below the thresholds, is recorded in the log and is reversed by `undo`; the report marks a target in a system directory (`system_path`) or outside the project (`outside_project`). The command `erase` is outside the rule: it removes its targets in one call and reports what it removed permanently.
+Where a change writes does not matter: a write, a removal or a move outside the project, in the home directory or in a system directory runs without an approval below the thresholds, is recorded in the log and is reversed by `undo`; the report marks a target in a system directory (`system_path`) or outside the project (`outside_project`). The command `erase` is on the list of the critical commands: it removes its targets permanently in one approved call and reports the absolute paths of what it removed.
 
 Without the approval the answer is the same as for a threshold: the status `planned`, the plan of the effect and the error `E_APPROVAL_REQUIRED` with a `fix` that holds the same program. `error.message` states the zone and the reason in one line, for example `` git.push needs approval (zone: approval): critical command `git.push`; the change cannot be undone ``, and `error.details` holds `zone` (`free` for a threshold, `approval` for the rule of the zones), `reason` (the same line without the command) and the fields of the thresholds. A project file cannot set `scope.zones`: a repository cannot switch the rule off.
 
 ### 7.4 `[nurt-trash]` and `[nurt-log]`
 
-`[nurt-trash]` holds the keeping of previous content in the trash (`nurt.trash`): retention by age and size, the age floor and the volumes. `[nurt-log]` holds the steps of the operation log (`nurt.log`) that `undo` can reverse: the step limit, its floor and the sessions. Release 0.1.10 and earlier used one section `[journal]` for both; a key of that section is a configuration error whose message names the new key (for example `journal.max_ops` → `nurt-log.max_ops`, `journal.max_age` → `nurt-trash.max_age`). The variables `NURT_JOURNAL_*` became `NURT_TRASH_*` and `NURT_LOG_MAX_OPS`.
+`[nurt-trash]` holds the keeping of previous content in the trash (`nurt.trash`): retention by age and size, the age floor and the volumes. `[nurt-log]` holds the steps of the operation log (`nurt.log`) that `undo` can reverse: the step limit, its floor and the sessions. Release 0.1.11 and earlier used one section `[journal]` for both; a key of that section is a configuration error whose message names the new key (for example `journal.max_ops` → `nurt-log.max_ops`, `journal.max_age` → `nurt-trash.max_age`). The variables `NURT_JOURNAL_*` became `NURT_TRASH_*` and `NURT_LOG_MAX_OPS`.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `nurt-trash.enabled` | boolean | `true` | record changes in the trash |
 | `nurt-log.max_ops` | step limit | `30` | number of recent changing operations that can be undone |
-| `nurt-trash.max_age` | age limit | `30m` | how long previous content is kept |
+| `nurt-trash.max_age` | age limit | `24h` | how long previous content is kept |
 | `nurt-trash.max_size` | size budget | `unlimited` | size budget per volume; the space reserve always applies |
 | `nurt-trash.max_size_min` | size | `2gib` | lower clamp of percentage budgets |
 | `nurt-trash.max_size_max` | size | `50gib` | upper clamp of percentage budgets |
@@ -282,6 +283,7 @@ Without the approval the answer is the same as for a threshold: the status `plan
 | `run.supervisor` | `auto`, `none` | `auto` | supervision of programs that continue in the background after the command line exits; `none` allows background programs only inside a long-lived process |
 | `run.waits_threshold` | duration | `3s` | waiting time above which a program is listed among the waits of a checked program |
 | `run.max_wait` | duration | `10m` | longest time one call of `jobs` waits for jobs (`wait` with `until`); a longer `wait` is shortened to it and the result carries a note |
+| `run.denied_shells` | list of names | `["bash", "sh", "dash", "ash"]` | shells that `run` does not start, by the name of the program without its directory and `.exe`; a run of one of them (`run ["bash", "-c", "…"]`, a script `run ["sh", "build.sh"]`, `shell: bash`, also after `env`, `sudo`, `doas`, `nice`, `nohup`, `timeout`, `stdbuf`, `setsid`, `time`) is refused with `E_SHELL_DENIED` before anything runs, and `fix` holds the program of Nurt that replaces the line when the correction has one; Nurt replaces these shells; `[]` allows every shell |
 
 ### 7.7 `[output]`
 

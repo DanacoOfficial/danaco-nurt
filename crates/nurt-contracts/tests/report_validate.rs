@@ -6,7 +6,7 @@
 // Responsibility:   Stable codes of the report enumerations and the rules checked by `Report::validate`.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stable codes of the report enumerations and the rules checked by
@@ -113,6 +113,7 @@ fn reports_enumerations_contain_the_documented_values() {
     for reason in [
         "external_effect",
         "remote_ref_updated",
+        "remote_refs_fetched",
         "network",
         "database",
         "process_stopped",
@@ -134,7 +135,8 @@ fn reports_enumerations_contain_the_documented_values() {
     ] {
         assert!(reasons.contains(reason), "{reason}");
     }
-    assert_eq!(Notable::ALL.len(), 102);
+    assert_eq!(Notable::ALL.len(), 106);
+    assert_eq!(Notable::ApprovalNeeded.as_str(), "approval_needed");
     assert_eq!(Notable::NativeFallback.as_str(), "native_fallback");
     assert_eq!(Notable::NativeFallback.default_severity(), Severity::Notice);
     assert!(!Notable::NativeFallback.computed_by_report());
@@ -317,10 +319,7 @@ fn correction_rules() {
     };
     let mut report = ok_report();
     report.ran = Some("remove \"/srv/app/old.log\"".to_owned());
-    assert_eq!(
-        report.validate(),
-        Err(ReportViolation::RanWithoutCorrections)
-    );
+    assert!(report.validate().is_ok());
     report.corrections.push(correction.clone());
     assert!(report.validate().is_ok());
     report.corrections[0].rule = "X1".to_owned();
@@ -704,10 +703,6 @@ fn violations_describe_the_broken_rule() {
         (
             ReportViolation::PartialWithoutRemainder,
             "must list irreversible effects or an error",
-        ),
-        (
-            ReportViolation::RanWithoutCorrections,
-            "present without corrections",
         ),
         (
             ReportViolation::InvalidCorrectionRule {

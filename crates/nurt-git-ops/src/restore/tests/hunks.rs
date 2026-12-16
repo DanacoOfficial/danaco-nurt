@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (hunks).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::log::MutationTx;
@@ -109,12 +109,7 @@ fn worktree_hunk_is_taken_back_and_other_hunk_stays() {
 fn all_worktree_hunks_restore_the_index_content() {
     let fixture = worktree_fixture();
     let log = RecordingLog::new();
-    restore(
-        &fixture,
-        &log,
-        &request(&["."], &["a.txt#1", "a.txt#2"]),
-    )
-    .expect("restore");
+    restore(&fixture, &log, &request(&["."], &["a.txt#1", "a.txt#2"])).expect("restore");
     assert_eq!(read(&fixture, "a.txt").as_deref(), Some(LINES));
 }
 

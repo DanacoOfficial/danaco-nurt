@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of the control constructs: conditions, loops, `steps`, functions and script parameters, in the three syntax variants.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-30
+// Version:          0.1.11, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing of the control constructs: conditions, loops, `steps`, functions
@@ -114,6 +114,26 @@ fn parses_script_parameters() {
     };
     assert_eq!(params.params.len(), 4);
     assert_eq!(params.params[3].ty, "list<text>");
+}
+
+#[test]
+fn parses_script_parameters_on_one_line() {
+    for text in [
+        "params { dir: path  days: int = 30  dry: bool = false }\nfind @dir\n",
+        "params { dir: path, days: int = 30, dry: bool = false }\nfind @dir\n",
+    ] {
+        let document = parse_a(text);
+        assert_eq!(kinds(&document), ["params", "pipeline"], "{text}");
+        let Statement::Params(params) = &document.program.statements[0] else {
+            panic!("not params")
+        };
+        let names: Vec<&str> = params
+            .params
+            .iter()
+            .map(|param| param.name.as_str())
+            .collect();
+        assert_eq!(names, ["dir", "days", "dry"], "{text}");
+    }
 }
 
 #[test]

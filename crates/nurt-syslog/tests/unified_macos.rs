@@ -6,7 +6,7 @@
 // Responsibility:   Reads of the unified log of the running system and of log archives on macOS.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 #![allow(
@@ -54,7 +54,9 @@ mod system {
 
     fn assert_newest_first(events: &[LogEvent]) {
         for pair in events.windows(2) {
-            assert!(pair[0].time >= pair[1].time, "{pair:?}");
+            if let [newer, older] = pair {
+                assert!(newer.time >= older.time, "{pair:?}");
+            }
         }
         assert!(
             events

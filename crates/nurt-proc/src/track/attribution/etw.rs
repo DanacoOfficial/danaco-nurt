@@ -6,7 +6,7 @@
 // Responsibility:   Reading of the events of the file system and of the processes from the text of a trace of Windows.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of the events of the file system and of the processes from the text
@@ -148,8 +148,14 @@ mod tests {
         assert_eq!(
             trace.files,
             [
-                (0x2114, "\\Device\\HarddiskVolume3\\praca\\etw\\watched\\a.txt".to_owned()),
-                (0x0E64, "\\Device\\HarddiskVolume3\\praca\\etw\\watched\\b, c.txt".to_owned()),
+                (
+                    0x2114,
+                    "\\Device\\HarddiskVolume3\\praca\\etw\\watched\\a.txt".to_owned()
+                ),
+                (
+                    0x0E64,
+                    "\\Device\\HarddiskVolume3\\praca\\etw\\watched\\b, c.txt".to_owned()
+                ),
             ]
         );
         assert_eq!(trace.parents.get(&13068), Some(&11032));
@@ -174,7 +180,10 @@ mod tests {
             drive_path("\\Device\\harddiskvolume3\\praca\\a.txt", &devices),
             Some("C:\\praca\\a.txt".to_owned())
         );
-        assert_eq!(drive_path("\\Device\\HarddiskVolume30\\a.txt", &devices), None);
+        assert_eq!(
+            drive_path("\\Device\\HarddiskVolume30\\a.txt", &devices),
+            None
+        );
         assert_eq!(drive_path("\\Device\\Other\\a.txt", &devices), None);
     }
 }

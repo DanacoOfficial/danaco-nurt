@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('permission') binding: the permission model of Node.js (--permission) and the guards of the bindings that it restricts.
 // Dependencies:     nurt_js, crate::environment, crate::bindings::permission_guard
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `permission` binding.
@@ -22,7 +22,7 @@
 //! The binding answers `has(scope, reference)` and `drop(scope, reference)`.
 //! The restricted bindings (`fs`, `fs_dir`, `spawn_sync`, `process_wrap`,
 //! `worker`, `wasi` and `process_methods`) are wrapped by
-//! [`super::permission_guard`] when the model is on, so that a refused call
+//! the private module `permission_guard` when the model is on, so that a refused call
 //! throws `ERR_ACCESS_DENIED` before it reaches the operating system.
 
 use std::cell::RefCell;

@@ -6,7 +6,7 @@
 // Responsibility:   Parsing and application of patches in unified and git format.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing and application of patches in unified and git format.
@@ -398,8 +398,14 @@ impl fmt::Display for PatchError {
             Self::Exists { path } => write!(f, "file to create already exists: {path}"),
             Self::Rejected { path, rejection } => write!(
                 f,
-                "hunk {} does not apply to {path} at line {}; check the file version or raise fuzz",
-                rejection.hunk, rejection.line
+                "hunk {} does not apply to {path} at line {}; check the file version or raise fuzz{}",
+                rejection.hunk,
+                rejection.line,
+                if rejection.line <= 1 {
+                    "; a hunk whose old lines start at line 1 is tied to the start of the file, as in `git apply`"
+                } else {
+                    ""
+                }
             ),
             Self::Leftover { path } => write!(
                 f,
@@ -1801,7 +1807,7 @@ mod tests {
         let error = plan(&patch, &ApplyOptions::default(), |_| Some("9\n".to_owned())).unwrap_err();
         assert_eq!(
             error.to_string(),
-            "hunk 1 does not apply to a at line 1; check the file version or raise fuzz"
+            "hunk 1 does not apply to a at line 1; check the file version or raise fuzz; a hunk whose old lines start at line 1 is tied to the start of the file, as in `git apply`"
         );
     }
 }

@@ -65,6 +65,25 @@ ran = 'move "${base}/a.txt" "${base}/archive"'
 notable = [{ code = "to_is_dir" }]
 
 [[case]]
+id = "correction/targets/b03-mv-hidden-lower-case-directory"
+kind = "correction"
+summary = "A corrected mv whose paths hold a hidden directory of lower-case letters moves the file; the lexer reads such a path as an expression."
+program = "mv ${base}/.cache/a.txt ${base}/.cache/archive"
+fs_before = { entries = [
+  { path = ".cache/a.txt", type = "file", content_utf8 = "one\n" },
+  { path = ".cache/archive", type = "dir" },
+] }
+fs_after = { entries = [
+  { path = ".cache/archive/a.txt", type = "file", content_utf8 = "one\n" },
+] }
+
+[case.expect.report]
+status = "ok"
+kind = "move"
+ran = 'move "${base}/.cache/a.txt" "${base}/.cache/archive"'
+notable = [{ code = "to_is_dir" }]
+
+[[case]]
 id = "correction/targets/b14-find-delete-selects-the-same-files"
 kind = "correction"
 summary = "find -name -delete removes the matching files at every depth and nothing else."

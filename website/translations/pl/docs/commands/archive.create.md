@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents archive.create.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # archive.create
@@ -38,7 +38,9 @@ swoją zawartość bez własnego składnika.
 
 Składniki są zapisywane w kolejności bajtowej ich nazw, z uprawnieniami
 i czasami modyfikacji plików oraz bez nazw kont, więc to samo drzewo zawsze
-daje to samo archiwum. Dowiązania symboliczne są zapisywane jako dowiązania;
+daje to samo archiwum. Archiwum tar zapisuje identyfikatory użytkownika i grupy
+plików (`owner: preserve`, wartość domyślna) albo `0/0` przy `owner: root`; zip
+i 7z nie zapisują właściciela. Dowiązania symboliczne są zapisywane jako dowiązania;
 przy `follow_links: true` zapisywane są zamiast nich pliki i katalogi, do
 których prowadzą, a dowiązanie prowadzące z powrotem do zapisywanego katalogu
 jest pomijane i zgłaszane jako `link_loop_skipped`. Urządzenia, kolejki FIFO
@@ -63,6 +65,7 @@ Puste wejście tworzy puste archiwum.
 | `base` | `path` | brak | Katalog, względem którego liczone są nazwy wpisów w archiwum. |
 | `level` | `int` | brak | Poziom kompresji formatu. |
 | `follow_links` | `bool` | `false` | Zapisuje cele dowiązań symbolicznych zamiast samych dowiązań. |
+| `owner` | `enum(preserve\|root)` | `preserve` | Właściciel zapisany w archiwum tar: preserve zapisuje identyfikatory użytkownika i grupy plików, root zapisuje 0/0. Inne formaty nie zapisują właściciela. |
 
 ## Wejście i wyjście {#input-and-output}
 

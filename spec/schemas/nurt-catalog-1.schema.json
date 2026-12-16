@@ -476,6 +476,13 @@
               "type": "null"
             }
           ]
+        },
+        "input": {
+          "description": "For a parameter of type `pipeline`: the record kind of the record that\nthe pipeline receives. The binder checks the field names and types\nthat the pipeline reads against that kind.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "additionalProperties": false,

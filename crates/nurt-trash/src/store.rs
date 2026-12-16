@@ -6,7 +6,7 @@
 // Responsibility:   Log store: construction, shared context and services.
 // Dependencies:     nurt_contracts, nurt_fs, sha2
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log store: construction, shared context and services.
@@ -30,15 +30,15 @@ use nurt_contracts::fs::{
 };
 use nurt_contracts::log::{
     Admission, BeginRequest, EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason, Forecast,
-    ForecastTarget, HistoryQuery, InactiveReason, LogState, LogStore, LimitsOutcome,
-    LimitsRequest, MarkOutcome, MarkRequest, MutationTx, OpId, OperationDetails, OperationRecord,
-    PinOutcome, PinRequest, PurgeCandidate, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport,
-    RedoRequest, RollbackReason, SessionChanges, SessionChangesQuery, SessionId, SessionMark,
-    SessionReason, StatusRequest, SweepReport, UndoOutcome, UndoPreview, UndoRequest, VolumeSpace,
+    ForecastTarget, HistoryQuery, InactiveReason, LimitsOutcome, LimitsRequest, LogState, LogStore,
+    MarkOutcome, MarkRequest, MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome,
+    PinRequest, PurgeCandidate, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest,
+    RollbackReason, SessionChanges, SessionChangesQuery, SessionId, SessionMark, SessionReason,
+    StatusRequest, SweepReport, UndoOutcome, UndoPreview, UndoRequest, VolumeSpace,
 };
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, NoFailpoints};
 
-use crate::layout::{TrashLayout, StateLayout};
+use crate::layout::{StateLayout, TrashLayout};
 use crate::{catalog, history, pin, recovery, retention, session, tx, undo};
 
 /// Time to wait for a log or account lock before the log is treated
@@ -309,6 +309,10 @@ pub(crate) struct Settings {
     /// skipped after a review (see [`LogBuilder::review_interval`]); zero
     /// reviews at every call.
     pub(crate) review_interval: Duration,
+    /// The expiry review after a commit runs on a thread of its own, so that
+    /// the call that committed does not wait for it (see
+    /// [`LogBuilder::review_in_background`]).
+    pub(crate) review_in_background: bool,
 }
 
 /// Context shared by all modules of the log store.
@@ -343,6 +347,27 @@ pub(crate) struct LogCtx {
 }
 
 impl LogCtx {
+    /// A context with the same services and settings for a thread of its
+    /// own, such as the expiry review after a commit. The cascade of
+    /// preservation paths and the recovery of the process are not shared: a
+    /// review keeps no previous content and does not recover.
+    pub(crate) fn detached(&self) -> Self {
+        Self {
+            fs: Arc::clone(&self.fs),
+            providers: self.providers.clone(),
+            admission: Arc::clone(&self.admission),
+            limits: Arc::clone(&self.limits),
+            clock: Arc::clone(&self.clock),
+            logs: Arc::clone(&self.logs),
+            state: self.state.clone(),
+            failpoints: Arc::clone(&self.failpoints),
+            settings: self.settings.clone(),
+            space: self.space.clone(),
+            startup: OnceLock::new(),
+            rescue: crate::rescue::Rescue::default(),
+        }
+    }
+
     /// Layouts of the trash directories of all volumes with an active
     /// log.
     pub(crate) fn active_logs(&self) -> Vec<TrashLayout> {
@@ -449,6 +474,7 @@ impl LogBuilder {
                     lock_timeout: DEFAULT_LOCK_TIMEOUT,
                     reference_schemes: Vec::new(),
                     review_interval: Duration::ZERO,
+                    review_in_background: false,
                 },
                 space: None,
                 startup: OnceLock::new(),
@@ -499,6 +525,19 @@ impl LogBuilder {
     #[must_use]
     pub fn review_interval(mut self, interval: Duration) -> Self {
         self.ctx.settings.review_interval = interval;
+        self
+    }
+
+    /// Runs the expiry review that follows a commit on a thread of its own.
+    /// The review reads every entry of every log volume, which takes seconds
+    /// for a log of hundreds of thousands of entries; on its own thread it
+    /// does not delay the call that committed. One review runs at a time in a
+    /// process; a review stopped by the end of the process is continued by a
+    /// later one, because reclaiming an entry can be resumed. The default is
+    /// off: the review runs before the commit returns.
+    #[must_use]
+    pub fn review_in_background(mut self, on: bool) -> Self {
+        self.ctx.settings.review_in_background = on;
         self
     }
 
@@ -592,7 +631,10 @@ impl LogBuilder {
                 ),
             ));
         }
-        Ok(Log { ctx: self.ctx })
+        Ok(Log {
+            ctx: self.ctx,
+            standing: std::sync::OnceLock::new(),
+        })
     }
 }
 
@@ -615,6 +657,9 @@ impl LogBuilder {
 /// service at start, and in [`LogStore::sweep`].
 pub struct Log {
     ctx: LogCtx,
+    /// Source of the states of the entries that the host knows and the log
+    /// does not, applied by `history`; set once by the host.
+    standing: std::sync::OnceLock<std::sync::Arc<dyn nurt_contracts::log::EntryStanding>>,
 }
 
 impl Log {
@@ -713,6 +758,31 @@ impl LogStore for Log {
     /// Returns the operation records that match the query.
     fn history(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>> {
         history::history(&self.ctx, query)
+    }
+
+    /// Returns the operation records that match the query, with the states
+    /// that the host knows applied before the filter of the state.
+    fn listing(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>> {
+        match self.standing.get() {
+            Some(standing) => history::history_standing(&self.ctx, query, standing.as_ref()),
+            None => history::history(&self.ctx, query),
+        }
+    }
+
+    /// Keeps the source of the states that the host knows; a second source is
+    /// ignored.
+    fn set_standing(&self, standing: std::sync::Arc<dyn nurt_contracts::log::EntryStanding>) {
+        self.standing.set(standing).ok();
+    }
+
+    /// Records that inverse programs undid the committed entry.
+    fn mark_undone(&self, op: OpId) -> Result<()> {
+        crate::standing::mark_undone(&self.ctx, op)
+    }
+
+    /// Expires at once the committed entry that holds nothing to restore.
+    fn mark_expired(&self, op: OpId, reason: ExpiryReason) -> Result<()> {
+        crate::standing::mark_expired(&self.ctx, op, reason)
     }
 
     /// Returns the newest operation when there is one.

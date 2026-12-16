@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/text.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.11, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -128,7 +128,7 @@ summary = "Number of context lines that may differ when a hunk is placed."
 name = "strip"
 type = "int"
 default = "0"
-summary = "Number of leading path components removed from the paths in the diff."
+summary = "Number of leading path components removed from the paths in the diff; without it 1 for the `a/` and `b/` prefixes of git."
 
 [[command.param]]
 name = "validate"
@@ -413,7 +413,7 @@ name = "kind"
 type = "enum(inner|left)"
 default = "inner"
 values = ["inner", "left"]
-summary = "inner drops records without a match; left keeps them with an empty list."
+summary = "`inner` drops records without a match; `left` keeps them with an empty list."
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.fetch. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-11-30 -->
+<!-- Version:          0.1.11, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.fetch
@@ -49,8 +49,8 @@ side of a refspec and no longer exist on the remote are deleted.
 
 When no object was received and no reference moved, the state is `up_to_date`:
 the report carries the note `unchanged`, neither `nothing_matched` nor the
-irreversible effect `remote_ref_updated`, because nothing changed. The
-effect `remote_ref_updated` is reported only for a fetch that received objects
+irreversible effect `remote_refs_fetched`, because nothing changed. The
+effect `remote_refs_fetched` is reported only for a fetch that received objects
 or moved a reference. `git.pull` follows the same rule for its transfer.
 
 `depth` limits the fetched history to that many commits from each fetched
@@ -104,7 +104,7 @@ git.fetch "/home/user/app"
 ```
 
 ```text expected
-OK git.fetch · irreversible: remote_ref_updated
+OK git.fetch · irreversible: remote_refs_fetched
 ```
 
 Fetches all tags and removes the remote-tracking references of deleted

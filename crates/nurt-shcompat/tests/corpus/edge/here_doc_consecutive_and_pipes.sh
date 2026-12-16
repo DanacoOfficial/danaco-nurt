@@ -1,4 +1,4 @@
-cat <<A | wc -l
+cat <<A | wc -l | tr -d ' '
 1
 2
 A

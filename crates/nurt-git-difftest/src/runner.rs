@@ -6,7 +6,7 @@
 // Responsibility:   Runner of scenarios: preparation, the two sides, comparison, undo and the summary of a run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runner of scenarios: preparation, the two sides, comparison, undo and the
@@ -37,7 +37,7 @@ use crate::compare::{DifferenceReport, Sides, compare};
 use crate::corpus::{self, Corpus, REPO_DIR};
 use crate::error::{DifftestError, Result, io_error, scenario_error};
 use crate::fsutil::{self, Entry};
-use crate::git::{GLOBAL_CONFIG, GitEnv, GitProgram, expect_exit, join_args};
+use crate::git::{GLOBAL_CONFIG, GitEnv, GitProgram, GitVersion, expect_exit, join_args};
 use crate::log::{self, RecordingLog, UndoResult};
 use crate::normalize::{Normalizer, RepoState, SERVER_PLACEHOLDER};
 use crate::process::ScenarioProcessHost;
@@ -92,6 +92,48 @@ pub struct Outcome {
     pub status: Status,
     /// Remarks that do not fail the scenario.
     pub notes: Vec<String>,
+}
+
+/// First version of `git` whose `fetch` sets `refs/remotes/<remote>/HEAD`.
+const FETCH_SETS_REMOTE_HEAD: GitVersion = GitVersion {
+    major: 2,
+    minor: 48,
+    patch: 0,
+};
+
+/// First version of `git` whose rebase writes the subject of a commit as a
+/// comment in its list of steps (`pick <id> # <subject>`).
+const REBASE_COMMENTS_SUBJECT: GitVersion = GitVersion {
+    major: 2,
+    minor: 50,
+    patch: 0,
+};
+
+/// The reason to skip `scenario` with the `git` program of `version`: the
+/// Nurt commands follow one behaviour of `git`, and a scenario whose `git`
+/// side runs a command that an older `git` performs differently cannot agree
+/// with it. `None` when the program is new enough for the scenario.
+fn newer_behaviour(version: GitVersion, scenario: &Scenario) -> Option<String> {
+    let runs = |commands: &[&str]| {
+        scenario
+            .git
+            .steps
+            .iter()
+            .any(|step| step.iter().any(|word| commands.contains(&word.as_str())))
+    };
+    if version < FETCH_SETS_REMOTE_HEAD && runs(&["fetch", "pull"]) {
+        return Some(format!(
+            "git {version} is older than {FETCH_SETS_REMOTE_HEAD}, since which `fetch` sets \
+             `refs/remotes/<remote>/HEAD`"
+        ));
+    }
+    if version < REBASE_COMMENTS_SUBJECT && runs(&["rebase", "pull"]) {
+        return Some(format!(
+            "git {version} is older than {REBASE_COMMENTS_SUBJECT}, since which a rebase writes \
+             `pick <id> # <subject>` in its list of steps"
+        ));
+    }
+    None
 }
 
 /// Directory of the case, next to the repository, that a test server serves
@@ -387,6 +429,13 @@ impl Runner {
         let platform = Platform::current();
         if !scenario.runs_on(platform) {
             return Some(format!("not run on {}", platform.as_str()));
+        }
+        // Without a Nurt side nothing is compared, so the version of `git`
+        // cannot make the two sides disagree.
+        if self.commands.get(&scenario.nurt.command).is_some()
+            && let Some(reason) = newer_behaviour(self.git.version(), scenario)
+        {
+            return Some(reason);
         }
         match corpus::find(&scenario.corpus) {
             Some(repo) if repo.heavy && !self.options.heavy => Some(format!(

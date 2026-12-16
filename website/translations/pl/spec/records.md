@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Values and records. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Wartości i rekordy {#values-and-records}
@@ -121,6 +121,9 @@ Rekordy poleceń systemu plików (`entry`, `content`, `line`, `match`, `hunk`, `
 | [`git_trash_entry`](#git_trash_entry) | Zachowana kopia usuniętej gałęzi lub odrzuconego wpisu schowka. |
 | [`check_run`](#check_run) | Werdykt kontroli projektu. |
 | [`check_step`](#check_step) | Jeden krok kontroli projektu. |
+| [`serve_request`](#serve_request) | Żądanie przekazywane potokowi `handler` polecenia `http.serve`. |
+| [`serve_message`](#serve_message) | Zdarzenie WebSocket przekazywane potokowi `websocket` polecenia `http.serve`. |
+| [`serve_listen`](#serve_listen) | Adres nasłuchu przekazywany potokowi `on_listen` polecenia `http.serve`. |
 | `map` | Rekord pól obliczanych lub zdefiniowanych w źródle, bez ustalonego rodzaju, na przykład wynik `select` z polami obliczanymi. |
 
 ### entry {#entry}
@@ -261,6 +264,7 @@ Dopasowanie wyszukiwania.
 | `end_line` | int | nie | Ostatni wiersz dopasowania wielowierszowego. |
 | `end_column` | int | nie | Kolumna za dopasowaniem w ostatnim wierszu. |
 | `summarized` | bool | nie | Tylko policzone, niepokazane w całości. |
+| `others` | list<object [`MatchPart`](#matchpart)> | nie | Dalsze dopasowania wiersza, po kolei, gdy wiersz ma ich więcej niż jedno, a rekord oznacza wiersz (bez `only_matching`); `replace` zastępuje je razem z pierwszym. |
 
 ### item {#item}
 
@@ -1310,6 +1314,7 @@ Obsługiwany język i jego serwer.
 | `server_running` | bool | nie | Serwer działa. |
 | `server_pid` | int | nie | Proces serwera. |
 | `server_root` | path | nie | Katalog główny serwera. |
+| `server_name` | text | nie | Nazwa, którą działający serwer podaje w odpowiedzi na `initialize`. |
 
 ### rename_edit {#renameedit}
 
@@ -1622,6 +1627,48 @@ Jeden krok kontroli projektu.
 | `command` | list<text> | nie | Polecenie kroku. |
 | `output_file` | path | nie | Plik z pełnym wyjściem kroku. |
 
+### serve_request {#serve_request}
+
+Żądanie, które `http.serve` przekazuje swojemu potokowi `handler`.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `method` | text | tak | Metoda wielkimi literami. |
+| `path` | text | tak | Ścieżka bez zapytania, ze zdekodowanymi sekwencjami procentowymi. |
+| `target` | text | tak | Cel żądania w postaci wysłanej. |
+| `query` | map<any> | tak | Parametry zapytania; powtórzona nazwa zachowuje ostatnią wartość. |
+| `headers` | map<any> | tak | Nagłówki według nazwy małymi literami; powtórzone nagłówki są łączone przez `, `. |
+| `body` | text | nie | Treść jako tekst; nieobecna, gdy nie jest poprawnym UTF-8. |
+| `size` | int | tak | Długość treści w bajtach. |
+| `json` | any | nie | Treść odczytana jako JSON, gdy `Content-Type` wskazuje JSON, a treść jest poprawna. |
+| `remote` | text | tak | Adres klienta. |
+| `version` | text | tak | Wersja protokołu. |
+| `secure` | bool | tak | Żądanie przyszło przez HTTPS. |
+
+### serve_message {#serve_message}
+
+Zdarzenie połączenia WebSocket, które `http.serve` przekazuje swojemu potokowi `websocket`.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `type` | text | tak | `open`, `text`, `binary` albo `close`. |
+| `data` | text | tak | Tekst wiadomości albo jej zawartość w base64. |
+| `path` | text | tak | Ścieżka punktu końcowego WebSocket. |
+| `remote` | text | tak | Adres klienta. |
+| `connection` | int | tak | Numer połączenia. |
+
+### serve_listen {#serve_listen}
+
+Adres, na którym nasłuchuje `http.serve`, przekazywany jego potokowi `on_listen`.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `address` | text | tak | Adres z portem. |
+| `host` | text | tak | Adres bez portu. |
+| `port` | int | tak | Port. |
+| `secure` | bool | tak | Serwer odpowiada przez HTTPS. |
+| `url` | text | tak | Adres URL serwera. |
+
 ## Obiekty zagnieżdżone {#nested-objects}
 
 ### ContentImage {#contentimage}
@@ -1645,6 +1692,17 @@ Symbol obejmujący dopasowanie.
 | `kind` | enum(function\|method\|class\|struct\|interface\|enum\|variable\|constant\|field\|module\|type\|macro\|other) | tak | Rodzaj symbolu. |
 | `line` | int | tak | Pierwszy wiersz, od 1. |
 | `end_line` | int | nie | Ostatni wiersz. |
+
+### MatchPart {#matchpart}
+
+Dalsze dopasowanie w wierszu rekordu `match`, po pierwszym.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `column` | int | tak | Kolumna dopasowania, od 1. |
+| `text` | text | tak | Dopasowany tekst. |
+| `groups` | list<text> | nie | Grupy przechwytujące według numeru; `null` dla grupy, która nic nie dopasowała. |
+| `named` | map<text> | nie | Nazwane grupy przechwytujące. |
 
 ### RelatedLocation {#relatedlocation}
 

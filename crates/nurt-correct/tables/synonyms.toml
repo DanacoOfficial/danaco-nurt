@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-correct/tables/synonyms.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.7, 2026-12-04
+# Version:          0.1.11, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-correction-table/1"
@@ -35,6 +35,8 @@ class = "C"
 kind = "command"
 from = ["ls", "dir", "gci"]
 to = "list"
+# `ls`, `dir` and `Get-ChildItem` do not list hidden entries; `list` does.
+with = { hidden = false }
 
 [[entry]]
 rule = "L06"
@@ -365,6 +367,20 @@ to = "follow_links"
 rule = "L06"
 class = "C"
 kind = "param"
+from = ["op", "operation"]
+to = "action"
+
+[[entry]]
+rule = "L06"
+class = "C"
+kind = "param"
+from = ["title"]
+to = "label"
+
+[[entry]]
+rule = "L06"
+class = "C"
+kind = "param"
 from = ["if_exists"]
 to = "on_exists"
 
@@ -381,6 +397,15 @@ class = "C"
 kind = "param"
 from = ["name"]
 to = "symbol"
+
+# `name` also names the label of a new item; a command with both `label` and
+# `symbol` (git.checkpoint) gets no correction and the caller chooses.
+[[entry]]
+rule = "L06"
+class = "C"
+kind = "param"
+from = ["name"]
+to = "label"
 
 [[entry]]
 rule = "L06"
@@ -715,6 +740,13 @@ class = "C"
 kind = "field"
 from = ["bytes", "length", "filesize", "file_size"]
 to = "size"
+
+[[entry]]
+rule = "V02"
+class = "C"
+kind = "field"
+from = ["enabled", "startup_type", "start_mode"]
+to = "start_type"
 
 [[entry]]
 rule = "V02"

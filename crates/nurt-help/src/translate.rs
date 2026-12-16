@@ -6,7 +6,7 @@
 // Responsibility:   Polish texts of the messages, notes and irreversible effects of a report.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Polish texts of the messages, notes and irreversible effects of a report.
@@ -168,7 +168,7 @@ const ERROR_TEXTS: &[(ErrorCode, &str)] = &[
     (ErrorCode::Spawn, "nie udało się uruchomić programu"),
     (
         ErrorCode::Assert,
-        "asercja nie jest spełniona; przed skutkiem nic się nie zmieniło, po skutku skutek pozostaje",
+        "asercja nie jest spełniona; przed skutkiem nic się nie zmieniło, po skutku skutek pozostaje, chyba że asercja stoi w sprawdzeniu `verify`, które go wycofuje",
     ),
     (
         ErrorCode::Binary,
@@ -185,6 +185,10 @@ const ERROR_TEXTS: &[(ErrorCode, &str)] = &[
     (
         ErrorCode::Encrypted,
         "archiwum lub dokument jest zaszyfrowany",
+    ),
+    (
+        ErrorCode::ArchiveUnsafe,
+        "element archiwum wskazuje poza katalog docelowy, a `strict` jest ustawione",
     ),
     (
         ErrorCode::UnsupportedConstruct,
@@ -249,10 +253,14 @@ const ERROR_TEXTS: &[(ErrorCode, &str)] = &[
         ErrorCode::ApprovalRequired,
         "polecenie krytyczne albo uruchomienie z podniesionymi uprawnieniami nie jest zatwierdzone przez wywołanie; plan został zwrócony, nic się nie zmieniło",
     ),
+    (
+        ErrorCode::ShellDenied,
+        "run uruchamia powłokę, której konfiguracja zabrania; nic nie zostało uruchomione",
+    ),
     (ErrorCode::StageFailed, "etap zakończył się błędem"),
     (
         ErrorCode::RolledBack,
-        "weryfikacja nie powiodła się, a skutek został wycofany",
+        "weryfikacja albo część konstrukcji (`steps`, `atomic`) nie powiodła się, a skutek został wycofany",
     ),
     (
         ErrorCode::RollbackFailed,
@@ -473,6 +481,9 @@ pub fn notable_text(code: Notable) -> Option<&'static str> {
         }
         Notable::KeysCreated => "utworzono klucze pośrednie",
         Notable::DuplicateKey => "dokument ma powtórzony klucz; zmieniono ostatnie wystąpienie",
+        Notable::SyntaxErrorsAdded => {
+            "zmiana zachowana przy validate: warn dodaje błędy składni do pliku znanego formatu"
+        }
         Notable::SemanticFallback => "operacja na kodzie wróciła do analizy składniowej",
         Notable::ReferencesLeft => "po zmianie pozostały tekstowe odwołania do starej nazwy",
         Notable::RenameIncomplete => "zmiana nazwy nie objęła wszystkich odwołań",
@@ -580,6 +591,15 @@ pub fn notable_text(code: Notable) -> Option<&'static str> {
         Notable::SessionConclusion => {
             "wniosek łączący wynik z faktami sesji, na przykład przebieg dłuższy niż poprzedni; szczegół to zdanie, a po `; next: ` program następnego kroku"
         }
+        Notable::ApprovalNeeded => {
+            "podgląd zmiany, którą wywołanie zastosuje tylko z opcją approve: true: polecenia krytycznego albo uruchomienia z podniesionymi uprawnieniami; szczegół podaje przyczynę"
+        }
+        Notable::LockSkipped => {
+            "nie wzięto blokady, która wyklucza równoczesne zmiany hosta, bo konto nie może utworzyć jej pliku (w Windows: jej muteksu); ścieżka wskazuje plik albo muteks, a szczegół przyczynę"
+        }
+        Notable::LogStateNotRecorded => {
+            "dziennik nie zapisał stanu, który operacja nadała wpisowi (cofnięty programami odwrotnymi albo wygasły jako nieodwracalny); szczegół podaje wpis i błąd"
+        }
         _ => return None,
     })
 }
@@ -592,8 +612,9 @@ pub fn irreversible_text(reason: Irreversible) -> Option<&'static str> {
         Irreversible::ExternalEffect => {
             "uruchomiono program ze skutkiem poza lokalnym systemem plików"
         }
-        Irreversible::RemoteRefUpdated => {
-            "zaktualizowano lub pobrano referencje zdalnego repozytorium"
+        Irreversible::RemoteRefUpdated => "zaktualizowano referencje zdalnego repozytorium",
+        Irreversible::RemoteRefsFetched => {
+            "pobrano referencje zdalnego repozytorium do lokalnego repozytorium"
         }
         Irreversible::Network => "wysłano żądanie sieciowe zmieniające stan zdalny",
         Irreversible::Database => "zmieniono bazę danych bez zachowanej kopii",
@@ -729,9 +750,27 @@ pub fn localize_error(error: &mut Error, language: Language) {
 fn with_detail(text: &str, detail: Option<&String>) -> String {
     match detail {
         Some(detail) if detail.starts_with(text) => detail.clone(),
-        Some(detail) if !detail.is_empty() => format!("{text}; {detail}"),
+        Some(detail) if !detail.is_empty() => match crate::details_pl::detail_pl(detail) {
+            Some(polish) => format!("{text}; {polish}"),
+            // A value such as a path, a name or a reference is no sentence
+            // and stays as it is; an English sentence without a Polish text
+            // is set apart from the Polish one.
+            None if !is_sentence(detail) => format!("{text}; {detail}"),
+            None => format!("{text} (szczegół po angielsku: {detail})"),
+        },
         _ => text.to_owned(),
     }
+}
+
+/// Whether a detail is a sentence and not a value: it holds three words of
+/// lower-case letters in a row.
+fn is_sentence(detail: &str) -> bool {
+    let words: Vec<&str> = detail.split_whitespace().collect();
+    words.windows(3).any(|three| {
+        three
+            .iter()
+            .all(|word| word.chars().all(|character| character.is_ascii_lowercase()))
+    })
 }
 
 /// Translates the error, the notes and the irreversible effects of a report
@@ -903,7 +942,7 @@ mod tests {
         localize(&mut report, Language::Pl);
         assert_eq!(
             report.notable[0].detail.as_deref(),
-            Some("pominięto pliki dopasowane przez exclude; 3 paths left out by `exclude`")
+            Some("pominięto pliki dopasowane przez exclude; ścieżki pominięte przez `exclude`: 3")
         );
         assert_eq!(report.notable[0].count, Some(3));
         assert_eq!(

@@ -6,7 +6,7 @@
 # Responsibility:   Checks undo and redo of NTFS metadata, streams, links and junctions on Windows.
 # Dependencies:     Windows PowerShell 5.1, nurt.exe under test
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-08
+# Version:          0.1.11, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 #
 # Usage: powershell -NoProfile -File undo.ps1 -Nurt <nurt.exe> -ResultsDirectory <dir> [-Work <dir>]
@@ -127,6 +127,10 @@ $withAttributes = {
     param($r)
     New-File "$r\f" 'attributes'
     (Get-Item -LiteralPath "$r\f").Attributes = 'ReadOnly,Hidden,Archive'
+    # The read-only attribute stops a change of the content (E_PERMISSION), so
+    # the edited file has the other attributes only.
+    New-File "$r\h" 'attributes'
+    (Get-Item -LiteralPath "$r\h").Attributes = 'Hidden,Archive'
     New-File "$r\g" 'plain'
     $acl = Get-Acl "$r\g"
     $acl.SetAccessRuleProtection($true, $true)
@@ -141,8 +145,11 @@ $withLinks = {
     New-Item -ItemType Directory -Path "$r\tree\sub" | Out-Null
     New-Item -ItemType Junction -Path "$r\tree\junction" -Target "$r\tree\sub" | Out-Null
     New-Item -ItemType SymbolicLink -Path "$r\tree\symlink" -Target "$r\tree\file" | Out-Null
-    New-Item -ItemType SymbolicLink -Path "$r\tree\relative" -Target 'file' | Out-Null
-    New-Item -ItemType SymbolicLink -Path "$r\tree\missing" -Target 'no-such-target' | Out-Null
+    # New-Item of Windows PowerShell 5.1 resolves a relative target against the
+    # current directory and refuses a target that does not exist, so mklink
+    # creates the relative and the dangling link.
+    cmd /c mklink "$r\tree\relative" file | Out-Null
+    cmd /c mklink "$r\tree\missing" no-such-target | Out-Null
     New-Item -ItemType HardLink -Path "$r\tree\hard" -Target "$r\tree\file" | Out-Null
     New-Item -ItemType Directory -Path "$r\dest" | Out-Null
 }
@@ -153,7 +160,7 @@ Test-Scenario 'W3' 'remove a file with alternate data streams' $withStreams { pa
 Test-Scenario 'W4' 'overwrite a file with alternate data streams' $withStreams { param($r) "write $(Q "$r\f") `"new`"" }
 Test-Scenario 'W5' 'move a file with streams over another' $withStreams { param($r) "move $(Q "$r\f") $(Q "$r\g") on_conflict: overwrite" }
 Test-Scenario 'W6' 'remove a file with attributes and an explicit ACL' $withAttributes { param($r) "remove $(Q "$r\g")" }
-Test-Scenario 'W7' 'edit a file with attributes' $withAttributes { param($r) "replace `"attributes`" `"edited`" in: $(Q "$r\f")" }
+Test-Scenario 'W7' 'edit a file with attributes' $withAttributes { param($r) "replace `"attributes`" `"edited`" in: $(Q "$r\h")" }
 Test-Scenario 'W8' 'change the attributes of a file with an ACL' $withAttributes { param($r) "attributes $(Q "$r\g") readonly: true hidden: true" }
 Test-Scenario 'W9' 'remove a tree with links and junctions' $withLinks { param($r) "remove $(Q "$r\tree")" }
 Test-Scenario 'W10' 'copy a tree with links and junctions' $withLinks { param($r) "copy $(Q "$r\tree") $(Q "$r\dest\tree")" }

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Effect report and request envelope. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Raport skutków i koperta żądania {#effect-report-and-request-envelope}
@@ -51,7 +51,7 @@ nigdy nie pojawia się w wyjściu programu.
 | `verdict` | `OK`, `ERROR`, `DECISION` | werdykt wyniku, sekcja 4.1; ustawiany, gdy raport jest redukowany do odpowiedzi, nieobecny w raporcie takim, jaki buduje wykonawca |
 | `kind` | tekst, wymagane | polecenie zmieniające albo polecenie źródłowe programu odczytującego (`replace`, `remove`, `run`, `find`); `request` dla błędów koperty wykrytych, zanim znany jest jakikolwiek program |
 | `op` | liczba całkowita od 1 | wpis logu operacji; nieobecne dla programów odczytujących, podglądów i programów zmieniających bez celów |
-| `ran` | tekst | kanoniczny tekst programu, który się wykonał; obecne tylko wtedy, gdy zastosowano poprawki |
+| `ran` | tekst | kanoniczny tekst programu, który się wykonał; obecne tylko wtedy, gdy zastosowano poprawki albo zamiast zapisanego tekstu wykonał się inny program: odczytanie zdania, przyjęty kandydat lub uzupełniony parametr |
 | `elevated` | `true` | obecne tylko wtedy, gdy operacja wykonała się z podwyższonymi uprawnieniami |
 | `backend` | `self`, `broker`, `sudo`, `doas`, `run0` | backend podwyższania uprawnień, który wykonał operację; obecne tylko z `elevated` |
 | `as_user` | tekst | konto, jako które wykonała się operacja, gdy wywołanie podało `as_user` |
@@ -80,6 +80,7 @@ nigdy nie pojawia się w wyjściu programu.
 | `timing` | obiekt | `parse_ms`, `read_ms`, `plan_ms`, `apply_ms` (szczegółowość `detailed`) |
 | `parts` | lista | części konstrukcji sterującej w kolejności, sekcja 2.1 |
 | `parts_total` | liczba całkowita | liczba części, gdy `parts` jest skrócone do pierwszych 200 |
+| `background` | niepusta lista | wyniki wcześniejszych wywołań sesji, które zakończyły się w tle od poprzedniej odpowiedzi sesji, każdy podany raz, sekcja 2.4 |
 
 ### 2.1 Części konstrukcji sterującej {#21-parts-of-a-control-construct}
 
@@ -179,6 +180,32 @@ kontynuowany od pierwszego wiersza pliku. Zachowane wyniki podlegają kluczom
 `continuation.max_age`, `continuation.max_count` i `continuation.max_size`;
 kontynuacja, która wygasła, kończy się błędem `E_CONTINUATION_EXPIRED`.
 
+### 2.4 Wyniki kończące się w tle {#2-4-results-that-end-in-the-background}
+
+Host obsługujący agentów (`nurt serve`, `nurt mcp`) nie trzyma wywołania dłużej niż 3,5 s.
+Wywołanie, które do tego czasu się nie skończyło, odpowiada od razu statusem
+`running` i rekordem `job`, którego `id` nazywa wywołanie (`c1`), a `delivery`
+ma wartość `next_answer`; wywołanie trwa dalej w tle, także gdy zawiera potok,
+przekierowanie, `steps` albo `verify`. Program `run`, który po `wait` polecenia
+`run` przeszedł w zadanie (`j3`), jest śledzony tak samo. Gdy wywołanie albo
+zadanie się skończy, jego wynik jest zachowywany dla sesji, a następna
+odpowiedź sesji podaje go raz w `background`, z polami:
+
+| Pole | Znaczenie |
+|---|---|
+| `id` | identyfikator wywołania (`c1`) albo zadania (`j3`) |
+| `program` | program wywołania |
+| `kind`, `status` | rodzaj i status raportu zakończonego wywołania |
+| `elapsed_ms` | milisekundy od początku wywołania do jego końca |
+| `op` | wpis dziennika zmiany, dla `undo` |
+| `text` | wynik w postaci tekstowej, taki jak odpowiedź wywołania |
+
+Postaci tekstowe zapisują każdy wynik przed wynikiem odpowiedzi jako wiersz
+`finished in the background: c1 · 41.2s · <program>`, a pod nim jego tekst
+wcięty o dwie spacje; te wiersze nie wliczają się do `budget_chars`. Podgląd i
+anulowane wywołanie nigdy nie przechodzą w tło, a wiersz poleceń, którego
+proces kończy się z wywołaniem, czeka na wywołanie.
+
 ## 3. Status {#3-status}
 
 | Status | Znaczenie | Reguły |
@@ -217,9 +244,19 @@ same słowo w polu `verdict`.
 
 | Werdykt | Kiedy |
 |---|---|
-| `ERROR` | raport zawiera błąd, który nie prosi o decyzję; uruchomienie, które nie zakończyło się kodem 0 (albo zakończyło się sygnałem, limitem czasu lub zablokowaniem), przebieg testów, który zawiódł albo się nie odbył, analiza, która nie przeszła, i kontrola projektu, która zawiodła, chociaż sam program się zakończył; lista ustaleń (`git.review`), która zawiera ustalenie o wadze `error` |
+| `ERROR` | raport zawiera błąd, który nie prosi o decyzję; uruchomienie, które nie zakończyło się kodem 0 (albo zakończyło się sygnałem, limitem czasu lub zablokowaniem), przebieg testów, który zawiódł albo się nie odbył, analiza, która nie przeszła, i kontrola projektu, która zawiodła, chociaż sam program się zakończył (odczyt zadania przez `jobs` albo zapisanego przebiegu testów przez `test.show` nie jest takim uruchomieniem: werdykt to `OK`, a pierwszy wiersz podaje stan i kod zakończenia zadania); lista ustaleń (`git.review`), która zawiera ustalenie o wadze `error` |
 | `DECISION` | wynik czeka na zatwierdzenie lub wybór: status `planned`; błąd `E_CONFIRM`, `E_APPROVAL_REQUIRED` lub `E_AMBIGUOUS`; `E_LIMIT` z problemem `approval_required`; operacja repozytorium, która zatrzymała się z konfliktami do rozstrzygnięcia |
 | `OK` | każdy inny wynik |
+
+Pętla, której warunek czyta `exit_code`, podaje kod zakończenia, na który
+czeka. Gdy ten warunek kończy pętlę (`repeat until: exit_code == 1` albo
+`while exit_code == 0`, którego warunek przestaje być spełniony), ostatni
+program jest wierszem rekordów, raport nie ma pola `exec`, a kod zakończenia
+tego programu nie jest wynikiem programu: werdykt to `OK`, a proces `nurt`
+kończy się kodem 0. Dotyczy to wyłącznie kodu zakończenia różnego od 0: pętla
+zakończona programem, który zakończył się kodem 0 (`repeat until: exit_code ==
+0`), zachowuje ten program w `exec`. Pętla zakończona innym warunkiem, przez
+`break` albo przez limit podlega regule powyżej.
 
 Reszta wiersza to, w tej kolejności, to, co wynik zawiera:
 
@@ -270,7 +307,7 @@ Przykłady:
 OK replace · 2 repl · 1 file · undo 19775
 OK remove · nothing matched
 OK git.push · irreversible: remote_ref_updated
-DECISION erase · E_CONFIRM · 30 000 files · confirm: "<token>"
+DECISION erase · E_APPROVAL_REQUIRED · critical command `erase` · next: approve: true
 DECISION git.push · E_APPROVAL_REQUIRED · critical command `git.push` · next: approve: true
 ERROR git.review · 2 errors · 1 warning
 OK git.commit · 4a2da36 "feat: add files" · master · 2 files · lines +6 −0 · undo 5
@@ -400,7 +437,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `system_path` | alert | report | cel w katalogu systemowym |
 | `home_config` | warning | report | konfiguracja w katalogu domowym (`~/.ssh`, `~/.config`, profile powłoki) |
 | `mass_delete` | warning, alert przy dziesięciokrotności progu | report | usunięte pliki od `mass_files` (100), bajty od `mass_bytes` (1 GiB) lub udział od `mass_ratio` (80%) |
-| `delete_tree` | notice | report | rekurencyjne usunięcie niepustego katalogu |
+| `delete_tree` | notice | report | rekurencyjne usunięcie niepustego katalogu; `count` to liczba wpisów usuniętych w drzewie, łącznie z samym katalogiem, tak jak liczą je liczniki podsumowania |
 | `overwrote_existing` | warning | report | istniejące pliki zastąpione przez zapis, przeniesienie lub kopię |
 | `file_emptied` | warning | report | plik z zawartością stał się pusty |
 | `size_shrunk` | warning | report | rozmiar zmalał o `shrink_ratio` (50%, pliki od 1 KiB) lub więcej |
@@ -433,6 +470,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `alias_shared` | warning | command | zmieniono węzeł, do którego odwołują się aliasy |
 | `keys_created` | info | command | utworzono klucze pośrednie |
 | `duplicate_key` | warning | command | powtórzony klucz; zmieniono ostatnie wystąpienie |
+| `syntax_errors_added` | warning | command | zmiana zachowana przy `validate: warn` dodaje błędy składni do pliku znanego formatu; `count` podaje ich liczbę |
 | `semantic_fallback` | notice | command | operacja na kodzie przeszła na analizę składniową |
 | `references_left` | notice | command | tekstowe odwołania do starej nazwy pozostają |
 | `rename_incomplete` | warning | command | zmiana nazwy nie dotarła do każdego odwołania |
@@ -487,7 +525,10 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `opaque_script` | notice | command | program uruchomił skrypt podany w swoich argumentach (`bash -c`, `python -c`); skutki skryptu nie są klasyfikowane |
 | `low_space` | warning | command | zapis zostawia na swoim woluminie mniej wolnego miejsca niż `space.warn_below` (`path` wskazuje pierwszy cel na woluminie); zapis jest wykonywany, a nota pozostaje przy szczegółowości `quiet` |
 | `native_fallback` | notice | command | polecenie administracyjne uruchomiło program systemu, ponieważ interfejs natywny (wywołanie systemowe, netlink albo D-Bus) nie jest dostępny w tym systemie (`path` wskazuje cel, `detail` ma postać `fallback: program` z przyczyną) |
+| `approval_needed` | info | command | podgląd zmiany, którą wywołanie zastosuje tylko z opcją wywołania `approve: true`: polecenia krytycznego albo uruchomienia z podniesionymi uprawnieniami; `detail` podaje przyczynę, a pierwszy wiersz tekstu kończy się `next: preview: false approve: true` |
 | `session_conclusion` | info | command | wniosek łączący wynik z faktami sesji (`detail` to jedno zdanie, a po `; next: ` program następnego kroku): przebieg `run`, test albo kontrola, który trwał co najmniej o 50% dłużej niż wcześniejszy tego samego rodzaju w sesji (i co najmniej 2 s), z programem `session.changes diff: true`, gdy między nimi zmieniły się pliki |
+| `lock_skipped` | warning | command | nie wzięto blokady, która wyklucza równoczesne zmiany hosta, bo konto nie może utworzyć jej pliku: `firewall.allow`, `firewall.deny` i `firewall.remove` bez prawa zapisu w `/run` (w Windows: konto niebędące administratorem, które nie wejdzie do prywatnej przestrzeni nazw muteksu `NurtFirewall\Changes`) działają bez blokady hosta; `path` wskazuje plik blokady albo muteks, a `detail` przyczynę |
+| `log_state_not_recorded` | warning | command | dziennik nie zapisał stanu, który operacja nadała wpisowi: `undo` programami odwrotnymi nie oznaczyło wpisu jako `undone` albo wpis bez niczego do przywrócenia nie wygasł jako nieodwracalny; `detail` podaje wpis i błąd, a `history` pokazuje wpis jako `available` do następnego cofnięcia albo przebiegu wygasania |
 | `deprecated_shell` | warning | command | uruchomienie użyło powłoki: parametru `shell` albo wywołania `bash -c`, `sh -c`, `pwsh -Command` lub `cmd /C`; postać pozostaje dla zgodności, a `detail` zawiera `deprecated: shell` oraz zamiennik: gdy wiersz ma tłumaczenie, program Nurt, który go zastępuje, gdy mieści się w jednym wierszu do 120 znaków (w przeciwnym razie wskazanie `help skill: "bash-migration"`), a gdy go nie ma, zamiennik ogólny `use: run ["program", "argument"] or a command of Nurt`; nota jest podawana raz dla sesji, w jednym wierszu |
 
 ## 7. Skutki nieodwracalne (`irreversible`) {#7-irreversible-effects-irreversible}
@@ -498,7 +539,8 @@ zawiera natywne bajty `path`, gdy nie jest ono poprawnym Unicode.
 | Przyczyna | Kiedy |
 |---|---|
 | `external_effect` | uruchomiono program ze skutkiem poza lokalnym systemem plików (publikowanie, wdrożenie, zdalne powłoki) |
-| `remote_ref_updated` | referencje zdalnego repozytorium zostały zaktualizowane lub pobrane |
+| `remote_ref_updated` | referencje zdalnego repozytorium zostały zaktualizowane (`git.push`) |
+| `remote_refs_fetched` | referencje zdalnego repozytorium zostały pobrane do lokalnego repozytorium wskazanego w `path`, z adresem zdalnego w `detail` (`git.clone`, `git.fetch`, `git.pull`) |
 | `network` | wysłano żądanie sieciowe zmieniające stan zdalny |
 | `database` | baza danych została zmieniona bez zachowanej kopii |
 | `process_stopped` | proces lub zadanie zostało zatrzymane |
@@ -523,9 +565,11 @@ Cel jest wymieniony raz: wpis zmiany i wpis dziennika o tej samej przyczynie i
 utworzony przez operację nie miał poprzedniej zawartości do utracenia i nie ma
 wpisu. Zmiana ścieżki pod nazwą z `run.preimage_exclude`, pod katalogiem
 pamięci podręcznej narzędzia (`__pycache__`, `.pytest_cache`, `.mypy_cache`,
-`.ruff_cache`, `.tox`, `.hypothesis`) albo ignorowanej przez plik `.gitignore`
-jej repozytorium nie jest ogłaszana jako nieodwracalna, gdy jej poprzednia
-zawartość nie została zachowana; zmiana zostaje w `changes`. Postać JSON i
+`.ruff_cache`, `.tox`, `.hypothesis`) nie jest ogłaszana jako nieodwracalna,
+gdy jej poprzednia zawartość nie została zachowana; zmiana zostaje w
+`changes`. Ścieżka wymieniona tylko w pliku `.gitignore` jest ogłaszana jak
+każda inna, bo takie pliki wymieniają też konfigurację i dane (`.env`,
+`*.db`). Postać JSON i
 szczegółowość `detailed` wymieniają każdy wpis z jego opisem. Pozostałe postaci
 tekstowe i zwarta zapisują jeden wiersz na przyczynę:
 `irreversible  <przyczyna>  <N> files  (first: <ścieżka>)`, samą ścieżkę przy

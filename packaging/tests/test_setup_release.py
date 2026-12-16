@@ -6,7 +6,7 @@
 # Responsibility:   Tests of the setup wizard step of tools/release/build-release.sh: arguments, modes, version check, signing order and checksums.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-04
+# Version:          0.1.11, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the Windows setup wizard step of tools/release/build-release.sh.
@@ -58,7 +58,13 @@ case "$words" in
     exit 0 ;;
 esac
 if [ -n "${STUB_CARGO_FAIL:-}" ]; then exit 1; fi
-mkdir -p "$target_dir/$target/release"
+# The library is built with its own profile (--profile library) into
+# <target>/library; the program into <target>/release.
+library_dir="$target_dir/$target/release"
+case "$words" in
+  *" --profile library "*) library_dir="$target_dir/$target/library" ;;
+esac
+mkdir -p "$target_dir/$target/release" "$library_dir"
 if [ "$1" = xwin ]; then
   case "$words" in
     *" --manifest-path "*)
@@ -69,13 +75,13 @@ if [ "$1" = xwin ]; then
       exit 0 ;;
   esac
   printf 'program-exe %s\n' "$target" > "$target_dir/$target/release/nurt.exe"
-  printf 'library-dll' > "$target_dir/$target/release/nurt_ffi.dll"
+  printf 'library-dll' > "$library_dir/nurt_ffi.dll"
   exit 0
 fi
 printf 'program-elf' > "$target_dir/$target/release/nurt"
 case "$target" in
-  *-linux-musl) printf 'library-static' > "$target_dir/$target/release/libnurt_ffi.a" ;;
-  *) printf 'library-so' > "$target_dir/$target/release/libnurt_ffi.so" ;;
+  *-linux-musl) printf 'library-static' > "$library_dir/libnurt_ffi.a" ;;
+  *) printf 'library-so' > "$library_dir/libnurt_ffi.so" ;;
 esac
 exit 0
 """
@@ -367,6 +373,9 @@ class PipelineTest(unittest.TestCase):
             "NURT_RELEASE_MUSL": "0",
             "NURT_RELEASE_AARCH64": "0",
             "NURT_RELEASE_PARALLEL": "0",
+            # The stubs build nothing, so the check of free disk space must not
+            # depend on the disk of the machine that runs the tests.
+            "NURT_MIN_FREE_GIB": "0",
             "NURT_MSVC_CLANG": str(self.stubs / "clang"),
             "STUB_LOG": str(self.log),
             "STUB_DIR": str(self.stubs),

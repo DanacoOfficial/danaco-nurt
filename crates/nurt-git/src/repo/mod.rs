@@ -6,7 +6,7 @@
 // Responsibility:   Repository access: opening without external programs, configuration, path specifications, attributes, content filters, error mapping and record conversion.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repository access: opening without external programs, configuration, path specifications, attributes, content filters, error mapping and record conversion.
@@ -27,8 +27,8 @@ pub mod index;
 pub mod lock;
 pub mod pathspec;
 pub mod records;
-pub mod revision;
 mod reftable_view;
+pub mod revision;
 
 use std::path::{Path, PathBuf};
 

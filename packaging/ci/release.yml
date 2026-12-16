@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or workflow definition of packaging/ci/release.yml.
 # Dependencies:     tools/release/build-release.sh, packaging/release/pack.py, CHANGELOG.md
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-14
+# Version:          0.1.11, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 
@@ -102,7 +102,7 @@ jobs:
           persist-credentials: false
       - name: Install the toolchain and the targets
         run: |
-          rustup toolchain install
+          tools/ci/install-toolchain.sh
           rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-gnu aarch64-unknown-linux-musl \
             x86_64-pc-windows-msvc aarch64-pc-windows-msvc
           rustup show active-toolchain
@@ -172,7 +172,7 @@ jobs:
           persist-credentials: false
       - name: Install the toolchain and the macOS target
         run: |
-          rustup toolchain install
+          tools/ci/install-toolchain.sh
           rustup target add "$MACOS_TARGET"
       - name: Build the executable and the shared library
         run: |

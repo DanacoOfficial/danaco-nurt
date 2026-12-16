@@ -1,0 +1,76 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/website.yml
+# Responsibility:   Builds and checks the website of a release and keeps the build as the artifact website.
+# Dependencies:     website/package.json, website/scripts
+# Author:           Danaco Official
+# Version:          0.1.11, 2026-12-15
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+name: website
+
+# The workflow runs on request (workflow_dispatch) from the tag of a release
+# ("Use workflow from: v<version>"); tools/release/after-publish.sh starts it
+# after the publication. It builds website/ on the tree of the tag, runs every
+# check of the package (npm run check: languages, content, links, markup and
+# the search engine rules with the sitemap), writes the file RELEASE and keeps
+# website/dist as the artifact website. Nothing is deployed here: the machine
+# of the release deploys the artifact.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and check the website
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Install the dependencies
+        working-directory: website
+        run: npm ci
+      - name: Build the website
+        working-directory: website
+        run: npm run build
+      - name: Check the website
+        working-directory: website
+        run: npm run check
+      - name: Write the file RELEASE
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          SHA: ${{ github.sha }}
+        run: |
+          version=$(node -p "require('./website/package.json').version")
+          {
+            printf 'version=%s\n' "$version"
+            printf 'built=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            printf 'source=%s %s, commit %s\n' "$REF_TYPE" "$REF_NAME" "$SHA"
+            printf 'site=https://nurt.danaco-group.pl/\n'
+          } > website/dist/RELEASE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: website
+          path: website/dist
+          if-no-files-found: error
+          retention-days: 30
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

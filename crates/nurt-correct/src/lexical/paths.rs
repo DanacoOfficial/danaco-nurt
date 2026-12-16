@@ -6,7 +6,7 @@
 // Responsibility:   Rules for literals in path, regular expression and text places.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-30
+// Version:          0.1.11, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rules for literals in path, regular expression and text places.
@@ -534,6 +534,36 @@ pub fn written_literal(source: &str, span: Span) -> Option<&str> {
     source
         .get(start..end)
         .filter(|text| text.len() >= 2 && text.starts_with('"') && text.ends_with('"'))
+}
+
+/// The unquoted path at the span of an expression, as written in the program
+/// text the tree was read from; `None` when the text at the span does not
+/// start with `/` or holds whitespace.
+///
+/// The lexer reads `/tmp/.cache/a.txt` as the regular expression `/tmp/`, the
+/// field `.cache`, a division by `a` and the field `.txt`; a place of type
+/// `path` takes the text of that expression as the path (`L22`).
+///
+/// # Examples
+///
+/// ```
+/// use nurt_contracts::ast::Span;
+/// use nurt_correct::lexical::paths::written_glued_path;
+///
+/// let source = "move /tmp/.cache/a.txt /srv";
+/// let span = Span { line: 1, column: 6, end_line: 1, end_column: 23 };
+/// assert_eq!(written_glued_path(source, span), Some("/tmp/.cache/a.txt"));
+/// let wide = Span { line: 1, column: 6, end_line: 1, end_column: 28 };
+/// assert_eq!(written_glued_path(source, wide), None);
+/// ```
+/// The example shows the use of `written_glued_path`.
+#[must_use]
+pub fn written_glued_path(source: &str, span: Span) -> Option<&str> {
+    let start = offset_of(source, span.line, span.column);
+    let end = offset_of(source, span.end_line, span.end_column);
+    source
+        .get(start..end)
+        .filter(|text| text.starts_with('/') && !text.contains(char::is_whitespace))
 }
 
 /// Reads the text literal at the span of a node of the tree according to its

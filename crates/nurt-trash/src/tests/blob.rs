@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (blob).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::fs::{Fs, ScopePurpose};
@@ -245,6 +245,32 @@ fn copies_and_removes_trees_with_links() {
     assert_eq!(discard(fs, &scope, &file), Ok(()));
     fs.fail("remove_file", "sub", FsErrorKind::Io);
     assert!(discard(fs, &scope, &fs.path("vol-a/tree/sub/f")).is_err());
+}
+
+/// Two names of one file inside a tree stay two names of one file in the
+/// copy, as a rename keeps them; undo of a removed tree brings back the link.
+#[cfg(unix)]
+#[test]
+fn hard_links_inside_a_tree_stay_one_file_in_the_copy() {
+    use std::os::unix::fs::MetadataExt;
+
+    let fixture = Fixture::new();
+    let fs = &fixture.fs;
+    let scope = scope(OpId(1), ScopePurpose::Operation);
+    let tree = fs.path("vol-a/linked");
+    std::fs::create_dir_all(tree.as_path()).unwrap();
+    std::fs::write(tree.as_path().join("file"), b"12345").unwrap();
+    std::fs::hard_link(tree.as_path().join("file"), tree.as_path().join("hard")).unwrap();
+    let copy = fs.path("vol-b/linked");
+    assert_eq!(copy_entry(fs, &scope, &tree, &copy), Ok(5));
+    let file = std::fs::metadata(copy.as_path().join("file")).unwrap();
+    let hard = std::fs::metadata(copy.as_path().join("hard")).unwrap();
+    assert_eq!(file.ino(), hard.ino());
+    assert_eq!(file.nlink(), 2);
+    assert_eq!(
+        std::fs::read(copy.as_path().join("hard")).unwrap(),
+        b"12345"
+    );
 }
 
 /// The pack files of a repository have the mode `0444`: a tree that holds

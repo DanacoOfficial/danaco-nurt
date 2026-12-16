@@ -6,7 +6,7 @@
 // Responsibility:   Crash corpus of undo and redo.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Crash corpus of undo and redo.
@@ -28,8 +28,8 @@ use std::sync::Arc;
 
 use nurt_contracts::fs::{FsError, FsErrorKind, FsResult, FsWrite};
 use nurt_contracts::log::{
-    FileOp, LogStore, OnConflict, OpId, OpState, RedoRequest, TargetPath, UndoOutcome,
-    UndoRequest, UndoSelector,
+    FileOp, LogStore, OnConflict, OpId, OpState, RedoRequest, TargetPath, UndoOutcome, UndoRequest,
+    UndoSelector,
 };
 use nurt_crashfs::crash::{CrashFs, CrashProfile, VolumeSpec};
 use nurt_crashfs::oracle::{

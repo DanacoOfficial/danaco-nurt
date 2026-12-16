@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Summary of the rules of the Nurt language that the documentation uses: programs, pipelines and values. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Language
 
@@ -89,7 +89,7 @@ Positional arguments follow the order of the positions in the catalog. Named arg
 
 ## Expressions
 
-`filter`, `sort`, `select`, `assert` and `evaluate` take expressions evaluated on each record. Operators, from the loosest binding, are `or`, `and`, `not`, `== != < <= > >= ~ !~ in`, `+ -`, `* / %`, `**` and the unary `-`. `~` matches a regular expression. `%` is the remainder with the sign of the left operand and `**` is the power, which associates to the right (`2 ** 3 ** 2` is `2 ** 9`) and applies to a negated operand as written (`-2 ** 2` is `(-2) ** 2`). Neither operator has a node of its own in the syntax tree: `a % b` is the call `mod(a, b)` and `a ** b` is the call `pow(a, b)`, and the printer writes the call. A field whose name has a hyphen is written as a text after the dot, `headers."content-type"`, because `headers.content-type` subtracts the field `type` from `headers.content`; the quoted form works in `select` and `filter`.
+`filter`, `sort`, `select`, `assert` and `evaluate` take expressions evaluated on each record. Operators, from the loosest binding, are `or`, `and`, `not`, `== != < <= > >= ~ !~ in`, `+ -`, `* / %`, `**` and the unary `-`. `~` matches a regular expression. `%` is the remainder with the sign of the left operand and `**` is the power, which associates to the right (`2 ** 3 ** 2` is `2 ** 9`) and applies to a negated operand as written (`-2 ** 2` is `(-2) ** 2`). Neither operator has a node of its own in the syntax tree: `a % b` is the call `mod(a, b)` and `a ** b` is the call `pow(a, b)`, and the printer writes the call. A hyphen joined to the words around it after a path is part of the key: `headers.content-type` is the key `content-type` of `headers` in `select` and in `filter` alike, and a bare `content-type` is the field of that name when the input records have it; otherwise it is a subtraction. A subtraction is written with spaces (`end - start`). The key can also be written as a text after the dot, `headers."content-type"`, or in brackets, `headers["content-type"]`.
 
 ### Numeric functions
 
@@ -151,6 +151,7 @@ The commands `sort` and `summarize` work on records; these functions work on a l
 | `sort(list)`, `sort(list, "desc")` | the items in ascending or descending order; items of different families are `E_TYPE` |
 | `reverse(list)` | the items in the opposite order |
 | `at(list, index)`, `list[index]` | the item at a position counted from 0, from the end when negative, `null` outside the list; `@xs[0]` written right after a value is `at(@xs, 0)` |
+| `at(map, key)`, `map[key]` | the value under a text key of a map or a field of a record, `null` when absent; `headers["content-type"]` reads a key that is not a name |
 | `format_time(instant, layout)`, `format_time(instant, layout, zone)` | the instant written by a `strftime` layout such as `%Y-%m-%d %H:%M`; the zone is an IANA name such as `"Europe/Warsaw"`, UTC without it |
 | `time_parts(instant)`, `time_parts(instant, zone)` | a map with `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday` (1 is Monday), `day_of_year` and `unix` |
 | `tz()` | the IANA name of the time zone of the evaluation, `"UTC"` unless the environment says otherwise |

@@ -6,7 +6,7 @@
 // Responsibility:   The `search` command: search file content for literal text, regular expressions or syntax patterns.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `search` command: search file content for literal text, regular
@@ -54,9 +54,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Follow, FsError, FsErrorKind, ReadHandle};
 use nurt_contracts::record::{
-    self, Content, Entry, EntryType, Line, Match, MatchContainer, RegexEngine,
+    self, Content, Entry, EntryType, Line, Match, MatchContainer, MatchPart, RegexEngine,
 };
-use nurt_contracts::report::Notable;
+use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::services::{
     ClassifiedSpan, CodeService, LanguageId, SpanClass, SymbolKind, SyntaxMatch, SyntaxPattern,
     TextCodecService, TextEncoding,
@@ -204,7 +204,7 @@ impl ReadStage for Search {
         if let (Matcher::Syntax(syntax), Some(language), Some(service)) =
             (&matcher, &params.language, ctx.code())
         {
-            syntax.compiled(service, language, true)?;
+            syntax.compiled(service, language, true, ctx)?;
         }
         let run = Arc::new(Run::new(params, matcher, ctx));
         let source = input.is_none();
@@ -713,13 +713,15 @@ struct SyntaxSearch {
 
 impl SyntaxSearch {
     /// Patterns compiled for `language`. A pattern that does not compile
-    /// fails when the language was given; for a detected language the file
-    /// is not searched.
+    /// fails when the language was given; for a detected language the files
+    /// of the language are not searched and the note `nothing_matched` says
+    /// why, once per language.
     fn compiled(
         &self,
         service: &dyn CodeService,
         language: &LanguageId,
         given: bool,
+        ctx: &ExecCtx,
     ) -> Result<CompiledPatterns> {
         let mut cache = self.compiled.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(patterns) = cache.get(language.as_str()) {
@@ -733,7 +735,17 @@ impl SyntaxSearch {
         let patterns = match compiled {
             Ok(patterns) => Arc::new(patterns),
             Err(error) if given => return Err(error),
-            Err(_) => Arc::new(Vec::new()),
+            Err(error) => {
+                ctx.note(NotableEntry {
+                    detail: Some(format!(
+                        "the syntax pattern does not parse as {name}, so the {name} files were not searched: {}; write a complete construct of the language or give `language:`",
+                        error.message,
+                        name = language.as_str()
+                    )),
+                    ..NotableEntry::new(Notable::NothingMatched)
+                });
+                Arc::new(Vec::new())
+            }
         };
         cache.insert(language.as_str().to_owned(), Arc::clone(&patterns));
         Ok(patterns)

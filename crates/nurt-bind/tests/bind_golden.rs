@@ -6,7 +6,7 @@
 // Responsibility:   Golden bound trees of the conformance programs of `spec/golden/ast`.
 // Dependencies:     bind_support, nurt_contracts, nurt_syntax, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Golden bound trees of the conformance programs of `spec/golden/ast`.
@@ -80,7 +80,9 @@ fn spec_golden() -> PathBuf {
 }
 
 fn bound_golden(variant: &str) -> PathBuf {
-    workspace().join("tests/language/golden/bound").join(variant)
+    workspace()
+        .join("tests/language/golden/bound")
+        .join(variant)
 }
 
 fn json_files(dir: &Path) -> Vec<PathBuf> {

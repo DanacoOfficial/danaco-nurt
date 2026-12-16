@@ -6,7 +6,7 @@
 // Responsibility:   Rendering of a report in the requested format and the response envelope.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-30
+// Version:          0.1.11, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rendering of a report in the requested format and the response envelope.
@@ -57,7 +57,48 @@ fn render_shaped(shaped: &Shaped, options: &RenderOptions) -> String {
         OutputFormat::Compact => compact::render(shaped, options),
         _ => text::render(shaped, options),
     };
-    fit_budget(text, &shaped.report, options.budget_chars)
+    let text = fit_budget(text, &shaped.report, options.budget_chars);
+    match background_block(&shaped.report) {
+        Some(block) => format!("{block}\n{text}"),
+        None => text,
+    }
+}
+
+/// Longest program named in the line of a result that ended in the
+/// background, in characters.
+const BACKGROUND_PROGRAM_CHARS: usize = 120;
+
+/// The results of earlier calls of the session that ended in the background,
+/// written before the result of this call, each as a line
+/// `finished in the background: c1 · 41.2s · <program>` followed by its text
+/// indented. They are not counted in `budget_chars`: they are what an earlier
+/// call would have answered.
+fn background_block(report: &Report) -> Option<String> {
+    if report.background.is_empty() {
+        return None;
+    }
+    let mut block = String::new();
+    for result in &report.background {
+        let mut program: String = crate::lines::single_line(&result.program)
+            .chars()
+            .take(BACKGROUND_PROGRAM_CHARS)
+            .collect();
+        if result.program.chars().count() > BACKGROUND_PROGRAM_CHARS {
+            program.push('\u{2026}');
+        }
+        let elapsed =
+            crate::units::format_duration(i64::try_from(result.elapsed_ms).unwrap_or(i64::MAX));
+        block.push_str(&format!(
+            "finished in the background: {} \u{b7} {elapsed} \u{b7} {program}\n",
+            result.id
+        ));
+        for line in result.text.lines() {
+            block.push_str("  ");
+            block.push_str(line);
+            block.push('\n');
+        }
+    }
+    Some(block)
 }
 
 /// Where the full result of a report is: the file `save_to` gave, else the

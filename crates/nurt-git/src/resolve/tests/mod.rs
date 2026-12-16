@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `git.resolve` on repositories in temporary directories, with a recording log that can undo each resolution.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `git.resolve` on repositories in temporary directories, with a
@@ -247,6 +247,28 @@ fn hunks_chosen_by_side_resolve_the_file_and_stage_it() {
     );
 }
 
+/// Covers the case: the change of a resolved file counts the hunks replaced
+/// as replacements and gives no counts of lines.
+#[test]
+fn the_change_of_a_resolved_file_counts_its_hunks_as_replacements() {
+    let fixture = conflicted(TWO_HUNKS);
+    let ctx = test_ctx();
+    let bound = args(
+        fixture.root(),
+        &[
+            action("resolve"),
+            text("path", "f.txt"),
+            hunks(&[("1", "ours"), ("2", "theirs")]),
+        ],
+    );
+    let effect = GitResolveCommand
+        .plan(&bound, StageInput::none(), &ctx)
+        .unwrap();
+    let file = &effect.changes[0];
+    assert_eq!(file.replacements, Some(2));
+    assert_eq!((file.added, file.removed), (None, None));
+}
+
 #[test]
 fn the_report_gives_the_next_step_of_the_operation_in_progress() {
     let fixture = conflicted(TWO_HUNKS);
@@ -410,23 +432,13 @@ fn a_deletion_on_the_chosen_side_removes_the_file() {
     );
     fixture.write("gone.txt", "g ours\n");
     let log = RecordingLog::new();
-    let effect = resolve(
-        &fixture,
-        &log,
-        &[text("path", "gone.txt"), take("theirs")],
-    )
-    .unwrap();
+    let effect = resolve(&fixture, &log, &[text("path", "gone.txt"), take("theirs")]).unwrap();
     assert!(!fixture.root().join("gone.txt").exists());
     assert_eq!(effect.conflicts_left, Some(0));
     log.undo_last();
     assert_eq!(read(&fixture, "gone.txt"), "g ours\n");
     assert_eq!(stage_count(&fixture), 1);
-    resolve(
-        &fixture,
-        &log,
-        &[text("path", "gone.txt"), take("ours")],
-    )
-    .unwrap();
+    resolve(&fixture, &log, &[text("path", "gone.txt"), take("ours")]).unwrap();
     assert_eq!(read(&fixture, "gone.txt"), "g ours\n");
     assert_eq!(stage_count(&fixture), 0);
 }

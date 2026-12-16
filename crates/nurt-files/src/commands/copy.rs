@@ -6,7 +6,7 @@
 // Responsibility:   `copy`: copies files, links and directory trees.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-03
+// Version:          0.1.11, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `copy`: copies files, links and directory trees.
@@ -29,6 +29,7 @@ use nurt_contracts::stage::{
     StageImpl, StageInput,
 };
 use nurt_contracts::value::{RecordKind, Size};
+use nurt_text::hash::{HashAlgorithm, hash_reader};
 use serde_json::Value as Json;
 
 use super::conflict::{
@@ -213,6 +214,17 @@ fn plan_registry(
     Ok(plan)
 }
 
+/// Whether the two files hold the same bytes; a file that cannot be read is
+/// not the same as any other.
+fn same_content(fs: &dyn Fs, first: &AbsPath, second: &AbsPath) -> bool {
+    let digest = |path: &AbsPath| {
+        fs.open_read(path)
+            .ok()
+            .and_then(|handle| hash_reader(HashAlgorithm::Blake3, handle).ok())
+    };
+    matches!((digest(first), digest(second)), (Some(a), Some(b)) if a == b)
+}
+
 struct Planner<'a> {
     fs: &'a dyn Fs,
     ctx: &'a ExecCtx,
@@ -365,6 +377,12 @@ impl Planner<'_> {
             Occupant::Directory(_) => return Err(directory_exists_error(&target)),
             Occupant::Other(existing) => match self.settings.on_conflict {
                 OnConflict::Overwrite => {
+                    if self.already_copied(source, meta, &target, &existing) {
+                        // The destination already is this file: nothing is
+                        // written, so no change is reported.
+                        self.placer.note(Notable::Unchanged, &target, None);
+                        return Ok(());
+                    }
                     self.summary.overwritten += 1;
                     self.placer.note(
                         Notable::OverwroteExisting,
@@ -396,6 +414,26 @@ impl Planner<'_> {
         };
         self.steps.push(step.with_source(source));
         Ok(())
+    }
+
+    /// Whether the file at `target` already is the copy that the call would
+    /// make: a file of the same size and content and, when the copy keeps the
+    /// attributes, of the same mode and modification time. The content is
+    /// compared only when the sizes agree.
+    fn already_copied(
+        &self,
+        source: &AbsPath,
+        meta: &FileMeta,
+        target: &AbsPath,
+        existing: &FileMeta,
+    ) -> bool {
+        let same_attributes = !self.settings.preserve
+            || (existing.mode == meta.mode && existing.modified_ns == meta.modified_ns);
+        meta.kind == FileKind::File
+            && existing.kind == FileKind::File
+            && existing.size == meta.size
+            && same_attributes
+            && same_content(self.fs, source, target)
     }
 
     /// Whether copying the file writes its content anew. A block clone shares
@@ -434,8 +472,12 @@ impl Planner<'_> {
     fn finish(self) -> EffectPlan {
         let (mut steps, mut notable) = self.placer.finish();
         steps.extend(self.steps);
-        if steps.is_empty() && self.summary.skipped == 0 {
-            notable.push(NotableEntry::new(Notable::NothingMatched));
+        if steps.is_empty() {
+            notable.push(if self.summary.skipped == 0 {
+                NotableEntry::new(Notable::NothingMatched)
+            } else {
+                super::conflict::all_skipped(self.summary.skipped)
+            });
         }
         let changes = steps.iter().map(Step::change).collect();
         let bulk = steps.len() > 1;
@@ -617,7 +659,13 @@ mod tests {
             choice_arg("skip"),
         );
         let skipped = run(&Copy, &test, &skipping, None).unwrap();
-        assert!(skipped.codes().is_empty());
+        assert_eq!(skipped.codes(), [Notable::Unchanged]);
+        let kept = skipped
+            .notable
+            .iter()
+            .find(|entry| entry.code == Notable::Unchanged)
+            .unwrap();
+        assert_eq!(kept.count, Some(1));
     }
 
     /// Covers the case: an existing directory is never replaced by a file.

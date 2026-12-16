@@ -6,7 +6,7 @@
 // Responsibility:   Stage implementation interface, record streams and execution context.
 // Dependencies:     indexmap, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage implementation interface, record streams and execution context.
@@ -56,8 +56,8 @@ use crate::env::{Clock, Host};
 use crate::envelope::RequestOptions;
 use crate::error::{Error, ErrorCode, Result};
 use crate::fs::Fs;
-use crate::log::{LogStore, MutationTx};
 use crate::kinds::{EffectKind, Implementation};
+use crate::log::{LogStore, MutationTx};
 use crate::report::{Change, IrreversibleEntry, NotableEntry, ReportStatus};
 use crate::services::{CodeService, DocService, FileListService, ProcessHost, Services};
 use crate::spec::StageSpec;

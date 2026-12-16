@@ -6,7 +6,7 @@
 // Responsibility:   Refusals of binding that name the way forward.
 // Dependencies:     bind_support, nurt_bind, nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -84,6 +84,45 @@ fn a_job_name_given_to_stop_offers_the_pipeline_that_reads_the_job() {
 }
 
 #[test]
+fn a_number_given_to_stop_offers_the_pipeline_that_reads_the_process() {
+    let error = corrected("stop 4242").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.fix, ["processes pid: 4242 |> stop"], "{error:?}");
+    assert!(corrected("processes pid: 4242 |> stop").is_ok());
+}
+
+#[test]
+fn another_text_given_to_stop_offers_the_pipeline_that_reads_the_service() {
+    let error = corrected("stop \"nginx\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.fix, ["services \"nginx\" |> stop"], "{error:?}");
+    assert!(corrected("services \"nginx\" |> stop").is_ok());
+}
+
+#[test]
+fn a_mixed_list_given_to_stop_offers_one_pipeline_per_kind() {
+    let error = corrected("stop \"j1\" 4242 \"nginx\" \"j2\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(
+        error.fix,
+        [
+            "jobs \"j1\" |> stop",
+            "processes pid: 4242 |> stop",
+            "services \"nginx\" |> stop",
+            "jobs \"j2\" |> stop",
+        ],
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_source_form_of_a_stage_that_takes_no_such_records_offers_nothing() {
+    let error = corrected("retry 4242").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert!(error.fix.is_empty(), "{error:?}");
+}
+
+#[test]
 fn a_text_for_an_enumeration_offers_the_bare_word() {
     let error = corrected("write \"/home/user/a.txt\" \"x\" mode: \"overwrite\"").unwrap_err();
     assert_eq!(error.code(), ErrorCode::Type);
@@ -126,6 +165,39 @@ fn a_text_for_an_enumeration_in_a_map_offers_the_bare_word() {
     assert_eq!(error.code(), ErrorCode::Type);
     assert_eq!(error.fix, [format!("{call}{{\"1\": ours}}")], "{error:?}");
     assert!(corrected(&format!("{call}{{\"1\": ours, \"2\": theirs}}")).is_ok());
+}
+
+#[test]
+fn a_field_written_with_hyphens_is_one_field() {
+    for (program, canonical) in [
+        (
+            "lines \"/tmp/a.csv\" |> split \",\" names: [\"content-type\", \"id\"] |> select content-type id",
+            "select content-type id",
+        ),
+        (
+            "lines \"/tmp/a.csv\" |> split \",\" names: [\"content-type\"] |> select cells.content-type",
+            "select cells.content-type",
+        ),
+        (
+            "lines \"/tmp/a.csv\" |> split \",\" names: [\"x-a-b\"] |> sort cells.x-a-b",
+            "sort cells.x-a-b",
+        ),
+    ] {
+        let outcome = corrected(program).unwrap_or_else(|error| panic!("{program}: {error:?}"));
+        assert!(outcome.corrections.is_empty(), "{program}");
+        assert!(
+            outcome.canonical.contains(canonical),
+            "{}",
+            outcome.canonical
+        );
+    }
+}
+
+#[test]
+fn a_hyphen_joined_to_a_word_gets_no_fix_that_cuts_the_word() {
+    let error = corrected("write \"/tmp/a.txt\" content-type").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Uncorrectable, "{error:?}");
+    assert!(error.fix.is_empty(), "{error:?}");
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

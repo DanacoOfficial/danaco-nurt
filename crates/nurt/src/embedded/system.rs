@@ -6,7 +6,7 @@
 // Responsibility:   Clock and host of the operating system for an embedded engine.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Clock and host of the operating system for an embedded engine.
@@ -21,7 +21,6 @@ use nurt_contracts::stage::{CancelReason, CancelToken};
 
 const UNKNOWN: &str = "unknown";
 const DEFAULT_HOST_NAME: &str = "localhost";
-const DEFAULT_TIMEZONE: &str = "UTC";
 const BOOT_ID_FILE: &str = "/proc/sys/kernel/random/boot_id";
 const OS_RELEASE_FILE: &str = "/proc/sys/kernel/osrelease";
 const HOST_NAME_FILE: &str = "/proc/sys/kernel/hostname";
@@ -117,7 +116,7 @@ impl SystemHost {
                 home,
                 temp,
                 path_style,
-                timezone: var("TZ").unwrap_or_else(|| DEFAULT_TIMEZONE.to_owned()),
+                timezone: nurt_core::system::host_time_zone(),
                 locale: var("LC_ALL").or_else(|| var("LANG")),
                 cpus,
             },

@@ -6,7 +6,7 @@
 // Responsibility:   `create`: files, directories, links and junctions, and entries with a unique name in a temporary directory.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `create`: files, directories, links and junctions, and entries with a
@@ -829,6 +829,38 @@ mod tests {
         assert!(run.bulk);
         assert_eq!(kind_of(&test, "/data/a/b"), FileKind::Directory);
         assert_every_change_declared(&test);
+    }
+
+    /// Covers the case: the plan states that a directory to create, and each
+    /// parent it creates, is a directory, and says nothing of the kind of a file.
+    #[test]
+    fn the_plan_marks_the_directories_it_creates() {
+        let test = TestContext::new();
+        let directories = Create
+            .plan(
+                &args(&["/data/a/b"], "directory"),
+                StageInput::none(),
+                &test.ctx(),
+            )
+            .unwrap();
+        assert_eq!(directories.changes.len(), 3);
+        for change in &directories.changes {
+            assert_eq!(
+                change.flags.as_deref(),
+                Some(&["directory".to_owned()][..]),
+                "{:?}",
+                change.path
+            );
+        }
+        let file = Create
+            .plan(
+                &args(&["/data/a/f.txt"], "file"),
+                StageInput::none(),
+                &test.ctx(),
+            )
+            .unwrap();
+        let last = file.changes.last().unwrap();
+        assert_eq!(last.flags, None);
     }
 
     /// Covers the case: nested new directories are created once.

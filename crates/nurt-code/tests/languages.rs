@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `code.languages`: grammar languages, configured servers and the state of the server pool.
 // Dependencies:     nurt_contracts, rename_support
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `code.languages`: grammar languages, configured servers and the
@@ -61,6 +61,7 @@ fn running_server_is_reported_with_its_process_and_root() {
             allowed: true,
             running: true,
             pid: Some(4242),
+            server_name: Some("Pyright".to_owned()),
             root: Some(PathBuf::from("/work/app")),
             loading: false,
         }],
@@ -77,6 +78,7 @@ fn running_server_is_reported_with_its_process_and_root() {
     assert!(python.server_found);
     assert_eq!(python.server_running, Some(true));
     assert_eq!(python.server_pid, Some(4242));
+    assert_eq!(python.server_name.as_deref(), Some("Pyright"));
     assert_eq!(
         python.server_root.as_ref().map(|root| root.as_str()),
         Some("/work/app")
@@ -93,6 +95,7 @@ fn server_not_allowed_is_not_reported_as_found() {
             allowed: false,
             running: false,
             pid: None,
+            server_name: None,
             root: None,
             loading: false,
         }],

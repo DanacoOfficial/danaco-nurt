@@ -526,7 +526,7 @@
     {
       "id": "parity/files/entries/move-conflict-overwrite",
       "kind": "parity",
-      "summary": "Moving onto an existing file replaces it by default.",
+      "summary": "Moving onto an existing file with on_conflict overwrite replaces it.",
       "fs_before": {
         "entries": [
           {
@@ -551,7 +551,7 @@
           }
         ]
       },
-      "program": "move \"a.txt\" to: \"keep.txt\"",
+      "program": "move \"a.txt\" to: \"keep.txt\" on_conflict: overwrite",
       "expect": {
         "report": {
           "status": "ok",

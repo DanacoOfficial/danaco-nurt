@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the detached supervisor that the `nurt` executable starts for the runs that outlive their wait.
 // Dependencies:     tempfile
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the detached supervisor that the `nurt` executable starts for the
@@ -63,6 +63,9 @@ impl Account {
         command
             .arg(program)
             .env_clear()
+            // The programs of these tests start `sh`, which `run.denied_shells`
+            // denies by default.
+            .env("NURT_RUN_DENIED_SHELLS", "")
             .env("HOME", self.home.path())
             .env("XDG_STATE_HOME", self.home.path().join("state"))
             .env("XDG_CONFIG_HOME", self.home.path().join("config"))

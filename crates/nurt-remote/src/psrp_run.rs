@@ -6,7 +6,7 @@
 // Responsibility:   The run of a script in a PowerShell runspace of a host through WS-Management.
 // Dependencies:     crate::psrp, crate::winrm
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The run of a script in a PowerShell runspace of a host.
@@ -27,7 +27,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 
 use crate::psrp::{
     self, ERROR_RECORD, INIT_RUNSPACEPOOL, Message, PIPELINE_COMPLETED, PIPELINE_OUTPUT,
-    PIPELINE_STATE, Reassembler, RUNSPACE_OPENED, RUNSPACEPOOL_STATE, SESSION_CAPABILITY,
+    PIPELINE_STATE, RUNSPACE_OPENED, RUNSPACEPOOL_STATE, Reassembler, SESSION_CAPABILITY,
     WARNING_RECORD,
 };
 use crate::winrm::{Winrm, attribute, element_text, elements};
@@ -85,7 +85,12 @@ impl Winrm<'_> {
         let pool = psrp::guid_bytes(&pool_text)
             .ok_or_else(|| network("the identifier of the runspace pool is not valid"))?;
         let opening = [
-            Message::to_server(SESSION_CAPABILITY, pool, [0; 16], psrp::session_capability()),
+            Message::to_server(
+                SESSION_CAPABILITY,
+                pool,
+                [0; 16],
+                psrp::session_capability(),
+            ),
             Message::to_server(INIT_RUNSPACEPOOL, pool, [0; 16], psrp::init_runspace_pool()),
         ];
         let created = self.call(
@@ -176,7 +181,9 @@ impl Winrm<'_> {
             &format!("{SHELL_ACTION}/Receive"),
             Some(shell),
             &[],
-            &format!("<rsp:Receive><rsp:DesiredStream{id}>stdout</rsp:DesiredStream></rsp:Receive>"),
+            &format!(
+                "<rsp:Receive><rsp:DesiredStream{id}>stdout</rsp:DesiredStream></rsp:Receive>"
+            ),
         ) {
             Ok(reply) => reply,
             Err(error) if error.to_string().contains(FAULT_TIMEOUT) => return Ok(Vec::new()),

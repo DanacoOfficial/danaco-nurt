@@ -6,7 +6,7 @@
 // Responsibility:   Undo check: comparison of the current state of items with the log.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Undo check: comparison of the current state of items with the log.
@@ -385,6 +385,21 @@ pub(crate) fn expected_after(
     let Some(after) = &target.after else {
         return Vec::new();
     };
+    if target.action == TargetAction::Attributes {
+        // A change of attributes records the kind and the permissions only;
+        // the size and the content are not its business, and a later write
+        // of the content does not make it a conflict.
+        let expected = match Expected::after(after) {
+            Expected::Present { kind, mode, .. } => Expected::Present {
+                kind,
+                size: None,
+                mode,
+                hash: None,
+            },
+            absent => absent,
+        };
+        return vec![(target.path.clone(), expected)];
+    }
     match local_rename(target, role) {
         Some(to) => vec![
             (target.path.clone(), Expected::Absent),
@@ -760,9 +775,12 @@ pub(crate) fn expiry_cause(reason: ExpiryReason) -> &'static str {
     match reason {
         ExpiryReason::Ops => "it fell out of the step limit of the trash (nurt-log.max_ops)",
         ExpiryReason::Time => "its time in the trash ran out (nurt-trash.max_age)",
-        ExpiryReason::Size => "it was released for the size budget of the trash (nurt-trash.max_size)",
+        ExpiryReason::Size => {
+            "it was released for the size budget of the trash (nurt-trash.max_size)"
+        }
         ExpiryReason::Space => "it was released to give free space on the volume to other programs",
         ExpiryReason::Purge => "it was released by trash.purge",
+        ExpiryReason::Irreversible => "it left nothing to restore",
         _ => "it expired",
     }
 }
@@ -782,18 +800,43 @@ pub(crate) fn corrupt_error(op: OpId) -> Error {
 /// `E_LOG_CONFLICT` listing the differences, with ready programs that
 /// resolve them.
 pub(crate) fn conflict_error(conflicts: &[Conflict], fixes: &[String]) -> Error {
+    let later = has_later_entry(conflicts);
     let message = format!(
-        "{} changed after the operation; nothing changed, choose on_conflict: force or include_later",
-        count_phrase(conflicts.len(), "item")
+        "{} changed after the operation; nothing changed, choose on_conflict: {}",
+        count_phrase(conflicts.len(), "item"),
+        if later {
+            "force or include_later"
+        } else {
+            "force or restore (the change was made outside the log, so include_later has no later entry to undo)"
+        }
     );
     let mut error = Error::new(ErrorCode::LogConflict, message).with_detail(
         "conflicts",
         serde_json::to_value(conflicts).unwrap_or_default(),
     );
-    for fix in fixes {
+    for fix in offered_fixes(conflicts, fixes) {
         error = error.with_fix(fix.clone());
     }
     error
+}
+
+/// Whether a later entry of the log changed an item, which
+/// `on_conflict: include_later` can undo with the operation.
+fn has_later_entry(conflicts: &[Conflict]) -> bool {
+    conflicts
+        .iter()
+        .any(|found| matches!(found.kind, ConflictKind::LaterEntry { .. }))
+}
+
+/// The ready programs that can resolve the conflicts: `include_later` only
+/// when a later entry of the log changed an item, since for a change made
+/// outside the log it fails with the same conflict.
+fn offered_fixes<'a>(conflicts: &[Conflict], fixes: &'a [String]) -> Vec<&'a String> {
+    let later = has_later_entry(conflicts);
+    fixes
+        .iter()
+        .filter(|fix| later || !fix.contains("include_later"))
+        .collect()
 }
 
 /// `E_LOG_CONFLICT` for `on_conflict: partial` when items differ from the log:
@@ -802,8 +845,13 @@ pub(crate) fn conflict_error(conflicts: &[Conflict], fixes: &[String]) -> Error 
 pub(crate) fn partial_conflict_error(conflicts: &[Conflict], fixes: &[String]) -> Error {
     let mut error = conflict_error(conflicts, fixes);
     error.message = format!(
-        "{} changed after the operation; nothing changed, on_conflict: partial applies only to items released for space, choose on_conflict: force, restore or include_later",
-        count_phrase(conflicts.len(), "item")
+        "{} changed after the operation; nothing changed, on_conflict: partial applies only to items released for space, choose on_conflict: {}",
+        count_phrase(conflicts.len(), "item"),
+        if has_later_entry(conflicts) {
+            "force, restore or include_later"
+        } else {
+            "force or restore"
+        }
     );
     error
 }
@@ -1045,9 +1093,7 @@ mod tests {
 
     use nurt_contracts::error::Error;
     use nurt_contracts::fs::{ProviderKey, ProviderScheme};
-    use nurt_contracts::log::{
-        Conflict, PreserveMode, TargetAction, TargetIndex, TargetOutcome,
-    };
+    use nurt_contracts::log::{Conflict, PreserveMode, TargetAction, TargetIndex, TargetOutcome};
 
     use super::{
         BlobHashes, ItemKey, TargetProbe, addresses, check_address, check_blob, conflict_error,
@@ -1497,9 +1543,53 @@ mod tests {
         let error = partial_conflict_error(&[conflict], &["undo 1 on_conflict: force".to_owned()]);
         assert_eq!(error.code, ErrorCode::LogConflict);
         assert!(error.message.starts_with("1 item changed"));
-        assert!(error.message.contains("on_conflict: partial applies only to items released for space"));
-        assert!(error.message.contains("force, restore or include_later"));
+        assert!(
+            error
+                .message
+                .contains("on_conflict: partial applies only to items released for space")
+        );
+        assert!(
+            error
+                .message
+                .contains("choose on_conflict: force or restore")
+        );
+        assert!(!error.message.contains("include_later"));
         assert_eq!(error.details["conflicts"].as_array().map(Vec::len), Some(1));
+    }
+
+    /// Checks that `include_later` is offered only for a change of a later
+    /// entry of the log: for a change made outside the log it fails with the
+    /// same conflict.
+    #[test]
+    fn include_later_is_offered_only_for_a_later_entry_of_the_log() {
+        let fixes = [
+            "undo 1 on_conflict: include_later".to_owned(),
+            "undo 1 on_conflict: force".to_owned(),
+        ];
+        let conflict = |kind| Conflict {
+            op: OpId(1),
+            path: TargetPath::Fs(abs("/home/user/a")),
+            kind,
+            expected: None,
+            actual: None,
+        };
+        let outside = conflict_error(&[conflict(ConflictKind::Modified)], &fixes);
+        assert!(
+            !outside
+                .message
+                .contains("choose on_conflict: force or include_later")
+        );
+        assert_eq!(outside.fix, vec!["undo 1 on_conflict: force".to_owned()]);
+        let later = conflict_error(
+            &[conflict(ConflictKind::LaterEntry { op: OpId(2) })],
+            &fixes,
+        );
+        assert!(
+            later
+                .message
+                .contains("choose on_conflict: force or include_later")
+        );
+        assert_eq!(later.fix, fixes.to_vec());
     }
 
     /// Covers the case: the noop error names the state of the entry.

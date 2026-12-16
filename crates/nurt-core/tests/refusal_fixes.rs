@@ -6,7 +6,7 @@
 // Responsibility:   Refusals of the engine that carry a program to send again.
 // Dependencies:     nurt_contracts, nurt_core, nurt_fs, tempfile
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
@@ -74,6 +74,50 @@ fn real(dir: &Path) -> std::path::PathBuf {
         return dir.to_path_buf();
     }
     dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf())
+}
+
+/// A removal whose previous content exceeds `nurt-trash.max_op_size` stops
+/// before it changes anything with `E_APPROVAL_REQUIRED` that names the limit;
+/// the same program with the approval removes the file.
+#[test]
+fn a_change_that_the_trash_cannot_keep_needs_an_approval() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = real(temp.path()).join("large.bin");
+    std::fs::write(&file, vec![7_u8; 10 * 1024]).unwrap();
+    let engine = engine(temp.path(), "[nurt-trash]\nmax_op_size = \"1kib\"");
+    let program = format!("remove {}", quoted(&file));
+    let report = run(&engine, &program);
+    assert_eq!(report.status, ReportStatus::Planned, "{report:?}");
+    let error = report.error.unwrap();
+    assert_eq!(error.code, ErrorCode::ApprovalRequired, "{error:?}");
+    assert!(
+        error.message.contains("too_large_for_trash"),
+        "{}",
+        error.message
+    );
+    assert!(file.exists(), "the file was removed without the approval");
+    let approved = engine
+        .run(
+            &Request::program(program).with_options(nurt_contracts::envelope::RequestOptions {
+                approve: Some(true),
+                ..Default::default()
+            }),
+        )
+        .report;
+    assert_eq!(approved.status, ReportStatus::Ok, "{approved:?}");
+    assert!(!file.exists());
+}
+
+/// A removal that the trash keeps needs no approval.
+#[test]
+fn a_change_that_the_trash_keeps_needs_no_approval() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = real(temp.path()).join("small.bin");
+    std::fs::write(&file, b"small").unwrap();
+    let engine = engine(temp.path(), "[nurt-trash]\nmax_op_size = \"1kib\"");
+    let report = run(&engine, &format!("remove {}", quoted(&file)));
+    assert_eq!(report.status, ReportStatus::Ok, "{report:?}");
+    assert!(!file.exists());
 }
 
 #[test]
@@ -198,24 +242,30 @@ fn refusal(engine: &Engine, program: &str) -> nurt_contracts::error::Error {
 }
 
 #[test]
-fn a_missing_entry_without_a_similar_one_lists_the_entries_of_its_directory() {
+fn a_missing_entry_lists_only_similar_names_of_its_directory() {
     let temp = tempfile::tempdir().unwrap();
-    for name in ["notes.txt", "todo.md"] {
+    for name in ["notes.txt", "todo.md", "note.txt", "evil.tar", "db.sqlite"] {
         std::fs::write(temp.path().join(name), "x").unwrap();
     }
     let engine = engine(temp.path(), "");
-    let missing = temp.path().join("zzzzzz.toml");
-    let error = refusal(&engine, &format!("read {}", quoted(&missing)));
+    let unrelated = temp.path().join("zzzzzz.toml");
+    let error = refusal(&engine, &format!("read {}", quoted(&unrelated)));
     assert_eq!(error.code(), ErrorCode::NotFound, "{error:?}");
     assert!(error.fix.is_empty(), "{error:?}");
-    let listed = error.expected.clone().expect("the accepted paths");
-    let listed = listed.as_array().unwrap();
-    assert!(
-        listed
+    assert!(error.expected.is_none(), "no unrelated name: {error:?}");
+    let close = temp.path().join("nots.md");
+    let error = refusal(&engine, &format!("read {}", quoted(&close)));
+    if let Some(listed) = error.expected.clone() {
+        let listed: Vec<&str> = listed
+            .as_array()
+            .unwrap()
             .iter()
-            .any(|path| path.as_str().unwrap().ends_with("/notes.txt")),
-        "{listed:?}"
-    );
+            .map(|name| name.as_str().unwrap())
+            .collect();
+        assert!(listed.len() <= 3, "{listed:?}");
+        assert!(!listed.iter().any(|name| name.contains('/')), "{listed:?}");
+        assert!(!listed.contains(&"evil.tar"), "{listed:?}");
+    }
 }
 
 #[cfg(unix)]
@@ -288,6 +338,57 @@ fn a_range_in_the_wrong_order_is_offered_in_the_right_one() {
     assert!(error.fix[0].contains("2..5"), "{}", error.fix[0]);
     let fixed = run(&engine, &error.fix[0]);
     assert_eq!(fixed.status, ReportStatus::Ok, "{fixed:?}");
+}
+
+#[test]
+fn edit_with_old_and_new_offers_a_program_with_replace_and_with() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("a.txt");
+    std::fs::write(&file, "alpha\nbeta\n").unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(
+        &engine,
+        &format!(
+            "edit {} changes: [{{old: \"alpha\", new: \"gamma\"}}]",
+            quoted(&file)
+        ),
+    );
+    assert_eq!(error.code(), ErrorCode::InvalidValue, "{error:?}");
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(
+        error.fix[0].contains("{replace: \"alpha\", with: \"gamma\"}"),
+        "{}",
+        error.fix[0]
+    );
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "alpha\nbeta\n");
+    let fixed = run(&engine, &error.fix[0]);
+    assert_eq!(fixed.status, ReportStatus::Ok, "{fixed:?}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "gamma\nbeta\n");
+}
+
+#[test]
+fn the_offered_program_quotes_a_text_with_a_line_break_and_a_quote_on_one_line() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("a.rs");
+    std::fs::write(&file, "f(\"1\");\nf(\"2\");\n").unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(
+        &engine,
+        &format!(
+            r#"edit {} changes: [{{old: "f(\"1\");\nf(\"2\");", new: "g(\"1\");\ng(\"2\");"}}]"#,
+            quoted(&file)
+        ),
+    );
+    assert_eq!(error.code(), ErrorCode::InvalidValue, "{error:?}");
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    let fix = &error.fix[0];
+    assert!(!fix.contains('\n') && !fix.contains("r#"), "{fix}");
+    let fixed = run(&engine, fix);
+    assert_eq!(fixed.status, ReportStatus::Ok, "{fixed:?}");
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "g(\"1\");\ng(\"2\");\n"
+    );
 }
 
 #[test]
@@ -404,8 +505,13 @@ fn a_directory_that_is_not_a_repository_offers_to_create_one() {
     assert_eq!(error.code(), ErrorCode::GitNotRepository, "{error:?}");
     assert_eq!(error.fix.len(), 1, "{error:?}");
     assert!(
-        error.fix[0].starts_with("run [\"git\", \"init\"]"),
-        "{}",
+        error.fix[0].starts_with("git.init "),
+        "the fix is the own command of the product: {}",
+        error.fix[0]
+    );
+    assert!(
+        !error.fix[0].contains("run ["),
+        "no program of the shell: {}",
         error.fix[0]
     );
 }
@@ -421,6 +527,24 @@ fn a_program_that_is_not_in_the_path_offers_the_nearest_one() {
     assert_eq!(error.code(), ErrorCode::ProgramNotFound, "{error:?}");
     assert_eq!(error.fix.len(), 1, "{error:?}");
     assert!(error.fix[0].contains("\"sleep\""), "{}", error.fix[0]);
+}
+
+/// A short name of a program is answered with a program of the path only at an
+/// edit distance of 1: `nurx` is not `chrt`, which is 2 edits away from `nurt`
+/// and exists on many hosts.
+#[test]
+fn a_short_program_name_is_not_answered_with_a_program_two_edits_away() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(
+        &engine,
+        &format!("run [\"nurx\", \"--version\"] cwd: {}", quoted(temp.path())),
+    );
+    assert_eq!(error.code(), ErrorCode::ProgramNotFound, "{error:?}");
+    assert!(
+        error.fix.iter().all(|fix| !fix.contains("chrt")),
+        "{error:?}"
+    );
 }
 
 #[test]

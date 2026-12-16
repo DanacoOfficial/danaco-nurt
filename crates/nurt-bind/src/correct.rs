@@ -6,7 +6,7 @@
 // Responsibility:   Correction of names, values and literals during binding.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction of names, values and literals during binding.
@@ -28,15 +28,19 @@ use nurt_contracts::ast::{Arg, BinOp, Expr, Ref, Span, Stage};
 use nurt_contracts::bound::BoundExpr;
 use nurt_contracts::config::CorrectionConfig;
 use nurt_contracts::error::ErrorCode;
-use nurt_contracts::kinds::SyntaxVariant;
+use nurt_contracts::kinds::{EffectKind, SyntaxVariant};
 use nurt_contracts::report::TextPosition;
 use nurt_contracts::spec::{ParamType, ScalarType, StageSpec};
-use nurt_correct::distance::{EXPECTED_LIMIT, NameEntry, NameIndex, NameKind, Options, expected};
+use nurt_correct::distance::{
+    EXPECTED_LIMIT, NameEntry, NameIndex, NameKind, Options, expected, osa,
+};
 use nurt_correct::lexical::Rule;
-use nurt_correct::lexical::paths::{EscapePlace, LiteralFix, normalize_path, read_escapes_at_on};
+use nurt_correct::lexical::paths::{
+    EscapePlace, LiteralFix, normalize_path, read_escapes_at_on, written_glued_path,
+};
 use nurt_correct::policy::{Class, MODE_PARAMS, is_effecting};
 use nurt_correct::record::{Correction, CorrectionKind, RuleFamily, RuleId};
-use nurt_correct::tables::Tables;
+use nurt_correct::tables::{SynonymArg, Tables};
 use nurt_correct::types::{self, Outcome, TypeTarget, Written};
 use nurt_correct::values::{self, FUNCTIONS, Match};
 use nurt_syntax::print::print_expr;
@@ -134,6 +138,10 @@ pub(crate) enum PathReading {
     Text,
     /// A regular expression written in a path place (`L22`).
     Regex,
+    /// A path without quotes that the lexer read as an expression led by a
+    /// regular expression (`/tmp/.cache/a.txt`); the place admits no other
+    /// reading (`L22`).
+    Glued,
     /// A text with escapes, read as written (`L24`).
     Escapes,
 }
@@ -182,6 +190,14 @@ pub(crate) enum Change {
     },
     /// The name of the stage with the span.
     Command(String),
+    /// The name of the stage with the span, and the arguments that the
+    /// synonym written as its name adds (`ls` gives `list hidden: false`).
+    Synonym {
+        /// Canonical name of the command.
+        name: String,
+        /// Arguments appended to the stage.
+        extra: Vec<Arg>,
+    },
     /// The name of the named argument with the span.
     Param(String),
     /// The expression with the span is replaced.
@@ -213,6 +229,9 @@ pub(crate) struct Applied {
     /// correction: the regular expression written in a path place (`L22`),
     /// or the characters of a text with escapes (`L24`).
     pub(crate) reading: Option<String>,
+    /// The correction is the only reading its place admits; without it the
+    /// value fails with `E_TYPE`.
+    pub(crate) sole: bool,
 }
 
 impl Applied {
@@ -224,6 +243,7 @@ impl Applied {
             alternatives: Vec::new(),
             effecting: false,
             reading: None,
+            sole: false,
         }
     }
 
@@ -271,6 +291,20 @@ pub(crate) fn quoted(text: &str) -> String {
         },
         SyntaxVariant::A,
     )
+}
+
+/// The named arguments `args` as the program writes them, `hidden: false`.
+fn shown_args(args: &[Arg]) -> String {
+    args.iter()
+        .map(|arg| {
+            format!(
+                "{}: {}",
+                arg.name.as_deref().unwrap_or_default(),
+                print_expr(&arg.value, SyntaxVariant::A)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Text of a text literal, or `None` for any other expression.
@@ -400,6 +434,37 @@ fn is_mode(place: Place<'_>) -> bool {
         || (place.command == CREATE_COMMAND && place.param == CREATE_TYPE)
 }
 
+/// Returns the commands of the group that an unknown dotted name names before
+/// its last dot (`documents.get` names the group `documents`), split into those
+/// that only read and those that change, each with the one whose last part is
+/// nearest to the part after the dot first. Both lists are empty when the name
+/// has no dot or the part before it names no group.
+fn group_commands(catalog: &Catalog, name: &str) -> (Vec<String>, Vec<String>) {
+    let Some((group, leaf)) = name.rsplit_once('.') else {
+        return (Vec::new(), Vec::new());
+    };
+    let leaf = leaf.to_ascii_lowercase();
+    let mut ranked: Vec<(bool, usize, &str)> = catalog
+        .commands()
+        .iter()
+        .filter(|command| command.group.eq_ignore_ascii_case(group))
+        .map(|command| {
+            let last = command.name.rsplit('.').next().unwrap_or(&command.name);
+            let changes = command.effect != EffectKind::Read;
+            (changes, osa(&leaf, last), command.name.as_str())
+        })
+        .collect();
+    ranked.sort_unstable();
+    let (changing, reading): (Vec<_>, Vec<_>) = ranked.into_iter().partition(|entry| entry.0);
+    let names = |entries: Vec<(bool, usize, &str)>| {
+        entries
+            .into_iter()
+            .map(|(_, _, name)| name.to_owned())
+            .collect::<Vec<_>>()
+    };
+    (names(reading), names(changing))
+}
+
 /// Joins the names of a tie and the nearest names, without repetition, up to
 /// `limit` names.
 fn nearest_first(tie: Vec<String>, nearest: Vec<String>, limit: usize) -> Vec<String> {
@@ -517,6 +582,50 @@ impl<'a> Binder<'a> {
         Some(changed)
     }
 
+    /// The arguments that the synonym written as the name of `stage` adds
+    /// for the command `spec` (`with` of the table of synonyms), without
+    /// those that the stage gives and those that the command does not take.
+    pub(crate) fn synonym_extra(&self, stage: &Stage, spec: &StageSpec) -> Vec<Arg> {
+        let Some(corrector) = self.active() else {
+            return Vec::new();
+        };
+        if self.catalog.command(&stage.name).is_some() {
+            return Vec::new();
+        }
+        let Some(synonym) = corrector
+            .tables
+            .synonym_entry(NameKind::Command, &stage.name)
+            .filter(|synonym| synonym.to == spec.name)
+        else {
+            return Vec::new();
+        };
+        synonym
+            .with
+            .iter()
+            .filter(|(name, _)| {
+                spec.param(name).is_some()
+                    && !stage
+                        .args
+                        .iter()
+                        .any(|arg| arg.name.as_deref() == Some(name.as_str()))
+            })
+            .map(|(name, value)| Arg {
+                name: Some(name.clone()),
+                value: match value {
+                    SynonymArg::Bool(flag) => Expr::Bool {
+                        v: *flag,
+                        span: None,
+                    },
+                    SynonymArg::Text(text) => Expr::Text {
+                        v: text.clone(),
+                        span: None,
+                    },
+                },
+                span: None,
+            })
+            .collect()
+    }
+
     /// Looks up the command of a stage, correcting its name.
     pub(crate) fn spec(&mut self, stage: &Stage) -> Result<&'a StageSpec, BindError> {
         if let Some(spec) = self.catalog.command(&stage.name) {
@@ -534,12 +643,19 @@ impl<'a> Binder<'a> {
             ) {
                 Match::Corrected(found) => {
                     if let Some(spec) = self.catalog.command(&found.to) {
-                        let mut applied = Applied::new(
-                            found.correction(&stage.name),
-                            stage.span,
-                            Change::Command(found.to.clone()),
-                        )
-                        .named(&stage.name);
+                        let extra = self.synonym_extra(stage, spec);
+                        let mut correction = found.correction(&stage.name);
+                        let change = if extra.is_empty() {
+                            Change::Command(found.to.clone())
+                        } else {
+                            correction.to = format!("{} {}", found.to, shown_args(&extra));
+                            Change::Synonym {
+                                name: found.to.clone(),
+                                extra,
+                            }
+                        };
+                        let mut applied =
+                            Applied::new(correction, stage.span, change).named(&stage.name);
                         applied.effecting = found.effecting;
                         self.record(applied);
                         return Ok(spec);
@@ -560,11 +676,20 @@ impl<'a> Binder<'a> {
                         .map(|function| NameEntry::name(function.name.clone(), NameKind::Command)),
                 ),
         );
-        let nearest = nearest_first(
-            tie,
-            expected(&stage.name, &index, NameKind::Command, EXPECTED_LIMIT),
+        // The commands of the group that only read come first, then those
+        // that change, then the nearest names of the whole catalog: a
+        // mistyped `documents.get` is offered a reading command before
+        // `documents.set`, and both before names of other groups.
+        let (reading, changing) = group_commands(self.catalog, &stage.name);
+        let mut candidates = reading;
+        candidates.extend(changing);
+        candidates.extend(expected(
+            &stage.name,
+            &index,
+            NameKind::Command,
             EXPECTED_LIMIT,
-        );
+        ));
+        let nearest = nearest_first(tie, candidates, EXPECTED_LIMIT);
         let function = nearest
             .first()
             .is_some_and(|name| self.functions.iter().any(|function| &function.name == name));
@@ -767,8 +892,8 @@ impl<'a> Binder<'a> {
         .found(written.to_owned())
         .expected(&nearest_first(
             tie,
-            expected(written, &index, NameKind::Field, known.len()),
-            known.len(),
+            expected(written, &index, NameKind::Field, EXPECTED_LIMIT),
+            EXPECTED_LIMIT,
         ))
         .help("records"))
     }
@@ -938,6 +1063,27 @@ impl<'a> Binder<'a> {
         nurt_correct::lexical::paths::regex_to_path(&written, at).map(|_| written)
     }
 
+    /// Returns the path written without quotes that the lexer read as an
+    /// expression led by a regular expression (`/tmp/.cache/a.txt`), as the
+    /// text of the path (`L22`); `None` for any other expression.
+    pub(crate) fn glued_path(&self, expr: &Expr) -> Option<String> {
+        let corrector = self.active()?;
+        let mut leftmost = expr;
+        loop {
+            leftmost = match leftmost {
+                Expr::Bin { l, .. } => l,
+                Expr::Field { of: Some(of), .. } => of,
+                Expr::Regex { .. } => break,
+                _ => return None,
+            };
+        }
+        let span = match expr {
+            Expr::Bin { span, .. } | Expr::Field { span, .. } => (*span)?,
+            _ => return None,
+        };
+        written_glued_path(corrector.source, span).map(str::to_owned)
+    }
+
     /// Reads a text literal that has escapes changing a pattern or a path
     /// (`L24`) according to the place of its type; `None` when the literal
     /// needs no other reading, or when correction is off.
@@ -985,7 +1131,7 @@ impl<'a> Binder<'a> {
             span: None,
         });
         let mut chain = Vec::new();
-        if reading == PathReading::Regex {
+        if matches!(reading, PathReading::Regex | PathReading::Glued) {
             chain.push((Rule::L22, written.to_owned(), quoted(written)));
         }
         let absolute = PathHost {
@@ -1025,6 +1171,7 @@ impl<'a> Binder<'a> {
             if reading != PathReading::Text {
                 applied.reading = Some(written.to_owned());
             }
+            applied.sole = reading == PathReading::Glued;
             self.record(applied);
         }
     }

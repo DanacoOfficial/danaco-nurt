@@ -6,12 +6,11 @@
 // Responsibility:   Tests of lexer.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::{
-    Mode, Tokenizer, lex_number, negate_constant, number_from_word, tokenize,
-    unescape_expandable,
+    Mode, Tokenizer, lex_number, negate_constant, number_from_word, tokenize, unescape_expandable,
 };
 use crate::literal::Constant;
 use crate::token::{Redirection, RedirectionStream, Token, TokenKind, TokenValue};

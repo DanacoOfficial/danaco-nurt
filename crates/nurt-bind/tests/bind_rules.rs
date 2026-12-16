@@ -6,7 +6,7 @@
 // Responsibility:   Binding rules: signature order and defaults, casts, expansion of source forms, phases and the rule of one effect, and the errors of stage `1`.
 // Dependencies:     bind_support, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding rules: signature order and defaults, casts, expansion of source
@@ -167,6 +167,54 @@ fn write_without_mode_binds_the_mode_auto() {
 }
 
 #[test]
+fn a_command_read_as_a_field_is_the_pipeline_of_join() {
+    let changes = Expr::Field {
+        name: "changes".to_owned(),
+        of: Some(Box::new(ident("session"))),
+        span: None,
+    };
+    let tree = bound(&single(
+        stage("find", vec![pos(text("/srv/app/src"))]),
+        vec![stage(
+            "join",
+            vec![pos(changes), named("on", ident("path"))],
+        )],
+    ));
+    let join = stages_of(&tree, 0)[1];
+    assert!(
+        matches!(arg(join, "right").value, BoundExpr::Sub { .. }),
+        "{:?}",
+        arg(join, "right").value
+    );
+}
+
+#[test]
+fn right_on_of_join_names_a_field_of_the_right_side() {
+    let changes = Expr::Field {
+        name: "changes".to_owned(),
+        of: Some(Box::new(ident("session"))),
+        span: None,
+    };
+    let tree = bound(&single(
+        stage("find", vec![pos(text("/srv/app/src"))]),
+        vec![stage(
+            "join",
+            vec![
+                pos(changes),
+                named("on", ident("path")),
+                named("right_on", ident("file")),
+            ],
+        )],
+    ));
+    let join = stages_of(&tree, 0)[1];
+    assert!(
+        matches!(&arg(join, "right_on").value, BoundExpr::Field { name, of: None } if name == "file"),
+        "{:?}",
+        arg(join, "right_on").value
+    );
+}
+
+#[test]
 fn missing_create_type_is_reported() {
     let error = failed(&single(stage("create", vec![pos(text("/srv/a"))]), vec![]));
     assert_eq!(error.code(), ErrorCode::MissingParam);
@@ -176,7 +224,7 @@ fn missing_create_type_is_reported() {
     assert!(data.fix[0].ends_with("type: file"), "{}", data.fix[0]);
     assert_eq!(
         expected_names(&error),
-        ["directory", "link", "junction", "fifo", "device"]
+        ["file", "directory", "link", "junction", "fifo", "device"]
     );
 }
 
@@ -205,6 +253,18 @@ fn unknown_command_lists_nearest_names() {
     let names = expected_names(&error);
     assert_eq!(names.first().map(String::as_str), Some("remove"));
     assert!(names.len() <= 8);
+}
+
+#[test]
+fn unknown_command_of_a_group_lists_the_reading_commands_of_the_group_first() {
+    let error = failed(&single(
+        stage("documents.get", vec![pos(text("/srv/a.json"))]),
+        vec![],
+    ));
+    assert_eq!(error.code(), ErrorCode::UnknownCommand);
+    let names = expected_names(&error);
+    assert_eq!(names.first().map(String::as_str), Some("query"));
+    assert!(names.iter().any(|name| name == "set"), "{names:?}");
 }
 
 #[test]
@@ -247,6 +307,28 @@ fn relative_path_needs_base() {
     assert_eq!(
         arg(stages_of(&tree, 0)[0], "path").value,
         path_list("/srv/app/src")
+    );
+}
+
+#[test]
+fn relative_paths_of_a_git_command_are_paths_inside_its_repository() {
+    let document = single(
+        stage(
+            "git.stage",
+            vec![
+                pos(text("/srv/repo")),
+                named("action", ident("add")),
+                named("paths", list(vec![text("calc.py"), text(".")])),
+            ],
+        ),
+        vec![],
+    );
+    let tree = bound(&document);
+    assert_eq!(
+        arg(stages_of(&tree, 0)[0], "paths").value,
+        BoundExpr::List {
+            items: vec![path("calc.py"), path(".")],
+        }
     );
 }
 

@@ -6,7 +6,7 @@
 // Responsibility:   `diff stat: true` and `diff ignore_moved: true` on the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `diff stat: true` and `diff ignore_moved: true` on the virtual file system.
@@ -37,7 +37,9 @@ fn path(text: &str) -> Value {
 fn with_files(files: &[(&str, &str)]) -> TestContext {
     let test = TestContext::new();
     for (name, content) in files {
-        test.fs().write_file(&abs(name), content.as_bytes()).unwrap();
+        test.fs()
+            .write_file(&abs(name), content.as_bytes())
+            .unwrap();
     }
     test
 }
@@ -78,7 +80,12 @@ fn stat_gives_one_change_record_with_the_numbers_of_lines() {
         ("/p/old.txt", "one\ntwo\nthree\n"),
         ("/p/new.txt", "one\nTWO\nthree\nfour\n"),
     ]);
-    let records = diff(&test, "/p/old.txt", "/p/new.txt", &[("stat", Value::Bool(true))]);
+    let records = diff(
+        &test,
+        "/p/old.txt",
+        "/p/new.txt",
+        &[("stat", Value::Bool(true))],
+    );
     assert_eq!(records.len(), 1);
     assert_eq!(records[0].kind, RecordKind::Change);
     let change = Change::try_from(records[0].clone()).unwrap();
@@ -92,7 +99,12 @@ fn stat_gives_one_change_record_with_the_numbers_of_lines() {
 #[test]
 fn stat_of_equal_files_gives_nothing() {
     let test = with_files(&[("/p/a.txt", "x\n"), ("/q/a.txt", "x\n")]);
-    let records = diff(&test, "/p/a.txt", "/q/a.txt", &[("stat", Value::Bool(true))]);
+    let records = diff(
+        &test,
+        "/p/a.txt",
+        "/q/a.txt",
+        &[("stat", Value::Bool(true))],
+    );
     assert!(records.is_empty());
 }
 
@@ -103,13 +115,21 @@ fn ignore_moved_leaves_out_a_moved_block() {
     let old = format!("{block}{}", numbered("keep", 30));
     let new = format!("{}{block}", numbered("keep", 30));
     let test = with_files(&[("/p/old.txt", &old), ("/p/new.txt", &new)]);
-    let plain = diff(&test, "/p/old.txt", "/p/new.txt", &[("context", Value::Int(0))]);
+    let plain = diff(
+        &test,
+        "/p/old.txt",
+        "/p/new.txt",
+        &[("context", Value::Int(0))],
+    );
     assert_eq!(plain.len(), 2);
     let ignored = diff(
         &test,
         "/p/old.txt",
         "/p/new.txt",
-        &[("context", Value::Int(0)), ("ignore_moved", Value::Bool(true))],
+        &[
+            ("context", Value::Int(0)),
+            ("ignore_moved", Value::Bool(true)),
+        ],
     );
     assert!(ignored.is_empty());
 }

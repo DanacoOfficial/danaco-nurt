@@ -6,7 +6,7 @@
 // Responsibility:   Errors, handles and the interfaces of the file system, of the providers and of the registry access.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -483,13 +483,17 @@ pub trait Fs: Send + Sync {
         self.metadata(path, follow).map(|meta| meta.etag())
     }
 
-    /// Whether two paths are on the same volume.
+    /// Whether two paths are on the same volume and under the same mount
+    /// point. Two mount points of one file system (a bind mount) are not the
+    /// same volume here: the system refuses a rename between them as a move
+    /// across devices.
     ///
     /// # Errors
     ///
     /// Fails as [`Fs::volume`].
     fn same_volume(&self, a: &AbsPath, b: &AbsPath) -> FsResult<bool> {
-        Ok(self.volume(a)?.id == self.volume(b)?.id)
+        let (first, second) = (self.volume(a)?, self.volume(b)?);
+        Ok(first.id == second.id && first.mount == second.mount)
     }
 }
 

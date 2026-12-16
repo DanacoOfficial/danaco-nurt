@@ -6,7 +6,7 @@
 // Responsibility:   Descriptions for search engines of the documentation pages whose source file has no description of its own and whose first paragraph is longer than a search result shows. Each description states what the page holds in at most 160 characters; the key is the address of the English page, and a language without an entry keeps the description taken from the source.
 // Dependencies:     website.config.i18n
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { Locale } from '../../config/i18n';
@@ -35,6 +35,10 @@ export const docsDescriptions: Record<string, Partial<Record<Locale, string>>> =
   '/docs/commands/git.resolve/': {
     en: 'The git.resolve command of Danaco Nurt settles the conflicts of a stopped merge or rebase in two steps, list and resolve, without editing conflict markers.',
     pl: 'Polecenie git.resolve w Danaco Nurt rozstrzyga konflikty zatrzymanego scalania lub rebase w dwóch krokach, list i resolve, bez edycji znaczników konfliktu.',
+  },
+  '/docs/commands/log.status/': {
+    en: 'The log.status command of Danaco Nurt reports the entries, the space and the oldest entry of the log, and the limits in force with their sources.',
+    pl: 'Polecenie log.status w Danaco Nurt podaje liczbę wpisów, zajęte miejsce i najstarszy wpis dziennika oraz obowiązujące limity wraz z ich źródłem.',
   },
   '/docs/commands/session.summary/': {
     en: 'The session.summary command of Danaco Nurt writes a short Markdown summary of what a session changed, built only from the log and ready for a report.',
@@ -66,6 +70,14 @@ export const docsDescriptions: Record<string, Partial<Record<Locale, string>>> =
   '/docs/integrators/versioning/': {
     en: 'How hosts stay compatible with Danaco Nurt: minor and major versions of the formats, pinning the major version and testing with nurt-conformance.',
     pl: 'Jak hosty zachowują zgodność z Danaco Nurt: wersje podrzędne i główne formatów, przypięcie wersji głównej i testy zestawem nurt-conformance.',
+  },
+  '/docs/architecture/library-modules/': {
+    en: 'An evaluation of three libnurt modules loaded on demand and checked by SHA-256 sum and ABI version: where the weight of the library is, and the recommendation.',
+    pl: 'Ocena trzech modułów libnurt ładowanych na żądanie i sprawdzanych sumą SHA-256 oraz wersją ABI: gdzie leży rozmiar biblioteki i jakie jest zalecenie.',
+  },
+  '/docs/integrators/library-acceptance/': {
+    en: 'The conditions under which a release offers the libnurt library backend of the bindings as equal to the process backend, and how each is checked.',
+    pl: 'Warunki, pod którymi wydanie oferuje backend biblioteki libnurt w bindingach na równi z backendem procesowym, oraz sposób sprawdzenia każdego z nich.',
   },
   '/docs/providers/registry/': {
     en: 'The registry: provider of Danaco Nurt shows the Windows registry as a tree of paths that list, find, read, write and the other file commands accept.',

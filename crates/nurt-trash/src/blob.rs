@@ -6,7 +6,7 @@
 // Responsibility:   Preserved content and metadata files.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Preserved content and metadata files.
@@ -17,7 +17,7 @@
 //! or exchanged into the trash keeps its file identity, so it is recognised
 //! by the identity recorded in the manifest.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 
 use nurt_contracts::fs::{
@@ -199,6 +199,19 @@ pub(crate) fn remove_entry(fs: &dyn FsWrite, scope: &TxScope, path: &AbsPath) ->
 /// a pipe or a socket, which cannot be copied. The check runs before anything
 /// is written, so a refused tree leaves no partial copy behind.
 fn refuse_special_entries(fs: &dyn FsWrite, source: &AbsPath) -> FsResult<()> {
+    match first_special_entry(fs, source)? {
+        Some(path) => Err(FsError::new(
+            FsErrorKind::Unsupported,
+            "copy",
+            Some(path.as_path()),
+        )),
+        None => Ok(()),
+    }
+}
+
+/// The first device, pipe or socket in `source` or below it, or none. Such an
+/// entry cannot be copied, so a tree that holds one is moved as a whole.
+pub(crate) fn first_special_entry(fs: &dyn FsWrite, source: &AbsPath) -> FsResult<Option<AbsPath>> {
     let mut pending = vec![source.clone()];
     while let Some(path) = pending.pop() {
         match fs.extended_metadata(&path, Follow::NoFollow)?.basic.kind {
@@ -211,32 +224,43 @@ fn refuse_special_entries(fs: &dyn FsWrite, source: &AbsPath) -> FsResult<()> {
                     pending.push(path.join_name(name)?);
                 }
             }
-            FileKind::Special => {
-                return Err(FsError::new(
-                    FsErrorKind::Unsupported,
-                    "copy",
-                    Some(path.as_path()),
-                ));
-            }
+            FileKind::Special => return Ok(Some(path)),
             _ => {}
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 /// Copies an entry of any kind to the new path `dest`: files by
 /// [`FsWrite::copy_file`], directories recursively, links as links. Used when
-/// a rename crosses volumes or overlay layers. Returns the copied bytes.
+/// a rename crosses volumes or overlay layers. Names of one file inside the
+/// tree stay hard links of one file, as a rename keeps them. Returns the
+/// copied bytes.
 pub(crate) fn copy_entry(
     fs: &dyn FsWrite,
     scope: &TxScope,
     source: &AbsPath,
     dest: &AbsPath,
 ) -> FsResult<u64> {
-    refuse_special_entries(fs, source)?;
+    copy_entries(fs, scope, vec![(source.clone(), dest.clone())])
+}
+
+/// Copies several entries, each pair from its source to its new path, as
+/// [`copy_entry`] copies one. Names of one file among all the entries stay
+/// hard links of one file. Returns the copied bytes.
+pub(crate) fn copy_entries(
+    fs: &dyn FsWrite,
+    scope: &TxScope,
+    pairs: Vec<(AbsPath, AbsPath)>,
+) -> FsResult<u64> {
+    for (source, _) in &pairs {
+        refuse_special_entries(fs, source)?;
+    }
     let mut copied = 0;
     let mut sealed: Vec<(AbsPath, u32)> = Vec::new();
-    let mut pending = vec![(source.clone(), dest.clone())];
+    // The first copy of each file with more than one name, by its identity.
+    let mut linked: HashMap<FileId, AbsPath> = HashMap::new();
+    let mut pending = pairs;
     while let Some((from, to)) = pending.pop() {
         let meta = fs.extended_metadata(&from, Follow::NoFollow)?;
         match meta.basic.kind {
@@ -276,6 +300,14 @@ pub(crate) fn copy_entry(
                 }
             }
             FileKind::File | FileKind::Special | _ => {
+                let shared = meta.basic.links > 1;
+                if shared && let Some(first) = linked.get(&meta.basic.file_id) {
+                    fs.hard_link(scope, first, &to)?;
+                    continue;
+                }
+                if shared {
+                    linked.insert(meta.basic.file_id, to.clone());
+                }
                 copied += fs.copy_file(scope, &from, &to)?;
                 // The copy takes the place of a rename, so it keeps the
                 // permissions, owner and times of the entry as a rename does.

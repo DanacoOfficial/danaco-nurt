@@ -6,7 +6,7 @@
 // Responsibility:   Unit tests of reference transactions on repositories built in temporary directories.
 // Dependencies:     bstr, gix_hash, gix_ref, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Unit tests of reference transactions on repositories built in temporary
@@ -894,15 +894,11 @@ fn every_file_is_one_target_checked_against_its_previous_content() {
         })
         .unwrap();
     assert_eq!(main.action, nurt_contracts::log::TargetAction::Modify);
-    assert!(matches!(
-        main.expect,
-        nurt_contracts::log::Expect::Hash(_)
-    ));
+    assert!(matches!(main.expect, nurt_contracts::log::Expect::Hash(_)));
     let topic = targets
         .iter()
         .find(|target| {
-            target.path
-                == nurt_contracts::log::TargetPath::Fs(abs(&fx.path("refs/heads/topic")))
+            target.path == nurt_contracts::log::TargetPath::Fs(abs(&fx.path("refs/heads/topic")))
         })
         .unwrap();
     assert_eq!(topic.expect, nurt_contracts::log::Expect::Absent);

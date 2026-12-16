@@ -6,7 +6,7 @@
 // Responsibility:   The cycle of one run, executed by a job thread.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cycle of one run, executed by a job thread.
@@ -280,6 +280,13 @@ impl JobRun {
         let sink: Arc<dyn OutputSink> = store.clone();
         // The time limit covers the preparation of the run as well.
         let mut spawn = request.spawn.clone();
+        // An interpreter of Nurt started by the program (the npm of Nurt)
+        // leaves the changes in these directories to the entry of this run,
+        // only when the run keeps their previous content and while the marker
+        // file exists; the marker is held to the end of the job.
+        let (env, mut watch_marker) =
+            crate::spawn::mark_watch(Arc::clone(&spawn.env), &scan.kept_watch(), ctx.state_dir());
+        spawn.env = env;
         spawn.limits.timeout = spawn
             .limits
             .timeout
@@ -318,6 +325,13 @@ impl JobRun {
             &cancel,
         );
         output.pump(ctx, store.as_ref(), true);
+        // An interpreter that left its changes to this job, also one that the
+        // program left running, ends before the scan; a cancelled wait scans
+        // at once. The marker keeps the lock of its users to the end of the
+        // job, so an interpreter that starts after the scan records itself.
+        if let Some(marker) = watch_marker.as_mut() {
+            marker.wait_for_users(ctx).ok();
+        }
         self.finish(supervised, process.as_ref(), end, scan, tx, store.as_ref());
         Ok(())
     }

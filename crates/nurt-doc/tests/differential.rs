@@ -6,7 +6,7 @@
 // Responsibility:   Differential tests of the value model against `yq`.
 // Dependencies:     nurt_contracts, serde_json, xml_support
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Differential tests of the value model against `yq`.
@@ -590,7 +590,11 @@ fn check_format(format: &Format) -> bool {
 }
 
 /// Uses of each known difference, counts per class and the unclassified differences per file.
-type Classification = (Vec<usize>, BTreeMap<String, usize>, BTreeMap<String, Vec<String>>);
+type Classification = (
+    Vec<usize>,
+    BTreeMap<String, usize>,
+    BTreeMap<String, Vec<String>>,
+);
 
 /// Assigns every difference between Nurt and the recorded yq output to a known difference.
 fn classify(format: &Format, known: &[Known], records: &[Record]) -> Classification {

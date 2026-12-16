@@ -6,7 +6,7 @@
 // Responsibility:   Language front end of the engine.
 // Dependencies:     nurt_contracts, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Language front end of the engine.
@@ -131,6 +131,21 @@ pub trait Frontend: Send + Sync {
     ///
     /// Returns `E_AST_SCHEMA` for a tree that cannot be printed.
     fn print(&self, ast: &AstDocument, variant: SyntaxVariant) -> Result<String, Error>;
+
+    /// Prints the syntax tree in the variant with every text literal on one
+    /// line, for the ready programs of messages, which a report shows on one
+    /// line. The default prints as [`Frontend::print`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Frontend::print`].
+    fn print_on_one_line(
+        &self,
+        ast: &AstDocument,
+        variant: SyntaxVariant,
+    ) -> Result<String, Error> {
+        self.print(ast, variant)
+    }
 
     /// Formats program text written in `from` as canonical text of `to`; a
     /// missing variant is the configured one.

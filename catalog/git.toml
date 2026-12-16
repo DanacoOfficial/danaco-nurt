@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/git.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-05
+# Version:          0.1.11, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -182,7 +182,7 @@ summary = "Number of commits to skip."
 [[command.param]]
 name = "path"
 type = "list<path>"
-summary = "Only commits that change these files or directories."
+summary = "Only commits that change these files or directories; a relative path is relative to the root of the repository."
 
 [[command.param]]
 name = "revision"
@@ -1056,7 +1056,7 @@ summary = "Directory of the repository; a bare repository needs a path that does
 [[command.param]]
 name = "initial_branch"
 type = "text"
-summary = "Name of the branch HEAD points to; init.defaultBranch of the user configuration, else master, when not given."
+summary = "Name of the branch HEAD points to; init.defaultBranch of the user configuration, else main, when not given."
 
 [[command.param]]
 name = "bare"

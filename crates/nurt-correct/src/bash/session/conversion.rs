@@ -6,7 +6,7 @@
 // Responsibility:   Implementation of Convert for the session and the helpers of the conversion: durations, paths, descriptors and pipeline pieces.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -468,7 +468,9 @@ pub(super) fn fold_programs(mut piece: Piece) -> Piece {
                     .collect(),
                 span,
             };
-            if super::super::tree::print_stage(&written).len() < super::super::tree::print_stage(&listed).len() {
+            if super::super::tree::print_stage(&written).len()
+                < super::super::tree::print_stage(&listed).len()
+            {
                 written
             } else {
                 listed

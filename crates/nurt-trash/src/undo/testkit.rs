@@ -6,7 +6,7 @@
 // Responsibility:   Tests of undo.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! In-memory log of test builds: a world of files and provider
@@ -22,14 +22,13 @@ use nurt_contracts::bound::{BoundDocument, BoundProgram};
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
-    AbsPath, ContentHash, DirEntry, ExtendedMeta, FileId, FileKind, FileMeta, Follow, Fs,
-    FsError, FsErrorKind, FsResult, Holder, PathKey, ProviderKey, ProviderScheme, ReadHandle,
-    SpaceInfo, VolumeId, VolumeInfo,
+    AbsPath, ContentHash, DirEntry, ExtendedMeta, FileId, FileKind, FileMeta, Follow, Fs, FsError,
+    FsErrorKind, FsResult, Holder, PathKey, ProviderKey, ProviderScheme, ReadHandle, SpaceInfo,
+    VolumeId, VolumeInfo,
 };
 use nurt_contracts::log::{
     AfterState, BeforeState, EntryState, Expect, ExpiryReason, OpId, OpKind, PreserveMode,
-    RollbackReport, SessionId, TargetAction, TargetIndex, TargetOutcome, TargetPath,
-    UndoneCause,
+    RollbackReport, SessionId, TargetAction, TargetIndex, TargetOutcome, TargetPath, UndoneCause,
 };
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_fs::failpoint::{FailPoint, Failpoints, NoFailpoints};
@@ -796,9 +795,9 @@ impl Fs for WorldFs<'_> {
 
     /// Returns the content hash of the node at the path.
     fn content_hash(&self, path: &AbsPath) -> FsResult<ContentHash> {
-        self.node("hash", path)?.hash().ok_or_else(|| {
-            FsError::new(FsErrorKind::IsADirectory, "hash", Some(path.as_path()))
-        })
+        self.node("hash", path)?
+            .hash()
+            .ok_or_else(|| FsError::new(FsErrorKind::IsADirectory, "hash", Some(path.as_path())))
     }
 
     /// Reports that volume information is not supported.
@@ -941,12 +940,7 @@ impl UndoBackend for TestLog {
     }
 
     /// Sets the state of the entry and the optional cause of the undo.
-    fn set_state(
-        &self,
-        op: OpId,
-        state: EntryState,
-        _cause: Option<UndoneCause>,
-    ) -> Result<()> {
+    fn set_state(&self, op: OpId, state: EntryState, _cause: Option<UndoneCause>) -> Result<()> {
         self.lock().entries.get_mut(&op).unwrap().state = state;
         Ok(())
     }
@@ -1199,8 +1193,7 @@ impl RestoreTx for TestTx<'_> {
     /// Returns the error of updating the sources, marked as applied.
     fn commit(mut self: Box<Self>) -> Result<Executed> {
         let op = self.op.unwrap();
-        let restored: Vec<TargetOutcome> =
-            self.done.iter().map(|done| done.3.clone()).collect();
+        let restored: Vec<TargetOutcome> = self.done.iter().map(|done| done.3.clone()).collect();
         let items = restored
             .iter()
             .zip(&self.plan.items)

@@ -4,21 +4,30 @@ description: "Stan projektu Danaco Nurt: bieżąca wersja, obsługiwane systemy 
 section: project
 order: 2
 eyebrow: Projekt
-lead: "Bieżąca wersja Danaco Nurt to 0.1.9 z datą 9 grudnia 2026."
-updated: 2026-12-06
+lead: "Bieżąca wersja Danaco Nurt to 0.1.11 z datą 15 grudnia 2026."
+updated: 2026-12-15
 related: [project/releases, project/versioning, quality/testing, product/platforms]
-keywords: [stan bieżący, wersja 0.1.9, systemy, architektury, interfejsy, katalog poleceń]
+keywords: [stan bieżący, wersja 0.1.11, systemy, architektury, interfejsy, katalog poleceń]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Wersja 0.1.9
+## Wersja 0.1.11
 
-Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, zbudowane dla ludzi i agentów AI. Bieżąca wersja to 0.1.9 z datą 9 grudnia 2026. Front-end języka, silnik, katalog poleceń, kosz cofania, program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C są zaimplementowane i działają razem.
+Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, zbudowane dla ludzi i agentów AI. Bieżąca wersja to 0.1.11 z datą 15 grudnia 2026. Front-end języka, silnik, katalog poleceń, kosz cofania, program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C są zaimplementowane i działają razem.
 
-Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji; zmianę między wersjami 0.x zapisuje [dziennik zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.9/CHANGELOG.md) oraz strona [wydania](/pl/project/releases/). Zasady wersjonowania opisuje strona [wersjonowanie](/pl/project/versioning/).
+Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji; zmianę między wersjami 0.x zapisuje [dziennik zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.11/CHANGELOG.md) oraz strona [wydania](/pl/project/releases/). Zasady wersjonowania opisuje strona [wersjonowanie](/pl/project/versioning/).
+
+Wersja 0.1.11 zmieniła, razem ze zmianami wersji 0.1.10, która została scalona z gałęzią `main` bez wydania:
+
+- `erase` jest poleceniem krytycznym i wymaga zatwierdzenia wywołania, a `archive.extract` nie nadpisuje pliku bez `on_conflict: overwrite` ([`erase`](/pl/docs/commands/erase/));
+- `archive.extract` ze `strict: true` odrzuca archiwum, którego elementy wychodzą poza katalog docelowy (`E_ARCHIVE_UNSAFE`);
+- błąd formy podaje najwyżej trzech kandydatów, a `each`, którego iteracje uruchamiają programy, zwraca rekord każdego programu;
+- `validate: warn` zgłasza błędy składni dodane przez zmianę, a `find` i `list` wypełniają pola treści pliku, gdy dalszy etap je wskazuje;
+- `undo` i `redo` operacji, która zmieniła wiele celów, trwają proporcjonalnie do ich liczby;
+- zdalne sesje PowerShell przez WS-Management, konfiguracja stanu docelowego i `workflow`; warstwy TLS, IPC i uprawnień Node.js; repozytoria Git w formacie reftable.
 
 Wersja 0.1.9 zmieniła:
 
@@ -78,11 +87,11 @@ Liczby testów zmierzono dla wersji 0.1.9; zakres testów opisuje strona [testow
 
 Danaco Nurt to jeden plik wykonywalny dla każdego systemu operacyjnego: `nurt` w Linuksie i macOS, `nurt.exe` w Windows. Plik wykonywalny nie ma zależności uruchomieniowych poza samym systemem.
 
-| System | Architektury | Archiwa wydania 0.1.9 |
+| System | Architektury | Archiwa wydania 0.1.11 |
 |---|---|---|
 | Linux | x86-64, aarch64 | glibc i statyczne musl |
 | Windows | x86-64, aarch64 | MSVC, jako archiwum i jako kreator instalacji |
-| macOS | x86-64, aarch64 | budowa ze źródeł |
+| macOS | x86-64, aarch64 | archiwum, od wersji 0.1.11 |
 
 W Linuksie plik wykonywalny łączy liblzma statycznie i działa w systemie bez `liblzma.so.5`. Wersja musl jest połączona statycznie. Strona [instalacja](/pl/docs/guide/installation/) opisuje instalatory, pakiety i budowę ze źródeł; strona [platformy](/pl/product/platforms/) opisuje zachowanie w każdym systemie.
 
@@ -90,7 +99,7 @@ W Linuksie plik wykonywalny łączy liblzma statycznie i działa w systemie bez 
 
 | Interfejs | Identyfikator | Wersja |
 |---|---|---|
-| Program | `nurt` | 0.1.9, Semantic Versioning 2.0.0 |
+| Program | `nurt` | 0.1.11, Semantic Versioning 2.0.0 |
 | Drzewo składni | `nurt-ast/1` | 1.2; dokumenty wersji 1.1 są czytane bez zmian |
 | Drzewo powiązane | `nurt-bound/1` | 1 |
 | Katalog poleceń | `nurt-catalog/1` | 1 |

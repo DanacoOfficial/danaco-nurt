@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents stop.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # stop
@@ -35,8 +35,24 @@ procesów obsługuje ta implementacja (sygnał trafia do procesu rekordu
 `process`); rekordy usług obsługują implementacje poleceń systemowych,
 wybierane według rodzaju rekordu wejściowego.
 
+`stop` bierze rekordy z poprzedniego etapu i nie może rozpoczynać programu.
+`stop "j1"`, `stop 4242` i `stop "nginx"` są odrzucane kodem `E_TYPE`, a `fix`
+błędu zawiera program do wysłania w zamian. Rodzaj wynika z kształtu
+identyfikatora: `j` z cyframi to zadanie, liczba całkowita to proces, a każdy
+inny tekst to usługa. Lista, która miesza rodzaje, dostaje po jednym programie
+na identyfikator, ponieważ różne rodzaje czytają różne źródła.
+
+| Zapis | Program w `fix` |
+|---|---|
+| `stop "j1"` | `jobs "j1" \|> stop` |
+| `stop 4242` | `processes pid: 4242 \|> stop` |
+| `stop "nginx"` | `services "nginx" \|> stop` |
+
 `signal` jest dowolnym sygnałem systemu, podanym nazwą (`usr1`, `SIGUSR1`,
-`winch`) lub numerem (`10`); `signals` je wypisuje. `terminate`, `kill`,
+`winch`) lub numerem (`10`); `signals` je wypisuje. `signals` podaje nazwy w postaci
+systemu (`TERM`, `USR1`); `stop` czyta nazwę pisaną dowolną wielkością liter, więc
+`signal: TERM` zostaje poprawione na `signal: term`, a `signal: "TERM"` jest czytane
+bez zmian. `terminate`, `kill`,
 `interrupt` i `hangup` domyślnie kończą program. Każdy inny sygnał program może
 obsłużyć, więc `stop` po jego wysłaniu czeka `grace` na zakończenie, a potem
 zabija program; `signal` wysyła sygnał i pozostawia program uruchomiony.

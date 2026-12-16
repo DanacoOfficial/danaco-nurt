@@ -6,7 +6,7 @@
 // Responsibility:   Selection of the directory of the command log of an account and moving its files there.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of the directory of the command log of an account and moving
@@ -66,10 +66,8 @@ pub fn log_dir(
 /// account, otherwise `.nurt/nurt.log` on the volume of the state directory,
 /// otherwise the state directory.
 fn select(fs: &dyn FsWrite, config: &NurtTrashConfig, state_dir: &AbsPath) -> FsResult<AbsPath> {
-    if let (Some(owner), Some(root)) = (
-        fs.log_owner(),
-        location::system_log_root(anchor::HOST_OS),
-    ) && let Some(dir) = location::account_dir(fs, &root, owner)?
+    if let (Some(owner), Some(root)) = (fs.log_owner(), location::system_log_root(anchor::HOST_OS))
+        && let Some(dir) = location::account_dir(fs, &root, owner)?
     {
         return Ok(dir);
     }

@@ -6,7 +6,7 @@
 // Responsibility:   The stages `group`, `summarize` and `distinct`.
 // Dependencies:     nurt_contracts, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-03
+// Version:          0.1.11, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stages `group`, `summarize` and `distinct`.
@@ -274,10 +274,20 @@ fn numeric_texts(field: &str) -> Error {
     .with_expected(json!(["int", "number", "size", "duration"]))
     .with_actual(json!("text"))
     .with_help("summarize");
-    if field.starts_with("expression_") {
-        error
-    } else {
+    // The fix is a program only for a plain field name: the name of a field of
+    // `select` cannot hold a path such as `value.v.n`.
+    let plain = !field.starts_with("expression_")
+        && field
+            .chars()
+            .next()
+            .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+        && field
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '_');
+    if plain {
         error.with_fix(format!("select {field}: int({field})"))
+    } else {
+        error
     }
 }
 
@@ -538,6 +548,22 @@ impl ReadStage for Distinct {
             render: None,
         }
         .output(records))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::numeric_texts;
+
+    /// Covers the case: the fix of numbers written as text is offered only for
+    /// a plain field name, because a field of `select` cannot name a path.
+    #[test]
+    fn the_conversion_is_offered_only_for_a_plain_field_name() {
+        assert_eq!(numeric_texts("n").fix, ["select n: int(n)"]);
+        assert_eq!(numeric_texts("size_2").fix, ["select size_2: int(size_2)"]);
+        assert!(numeric_texts("value.v.n").fix.is_empty());
+        assert!(numeric_texts("cells[0]").fix.is_empty());
+        assert!(numeric_texts("expression_1").fix.is_empty());
     }
 }
 

@@ -6,7 +6,7 @@
 // Responsibility:   The `code.diagnostics` stage.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.diagnostics` stage.
@@ -272,7 +272,10 @@ impl CodeDiagnostics {
                     "language servers are not available in this engine; use source: syntax",
                 ));
             }
-            return Ok(Err((false, "language servers are not available".to_owned())));
+            return Ok(Err((
+                false,
+                "language servers are not available".to_owned(),
+            )));
         };
         match provider.diagnostics(ctx, scope, path, None) {
             Ok(items) => Ok(Ok(items)),

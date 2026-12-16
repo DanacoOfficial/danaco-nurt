@@ -6,7 +6,7 @@
 // Responsibility:   Mutation transaction implementation.
 // Dependencies:     nurt_contracts, nurt_fs, sha2
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mutation transaction implementation.
@@ -137,6 +137,17 @@ pub(crate) fn begin(ctx: &LogCtx, request: BeginRequest) -> Box<dyn MutationTx +
 /// Opens a transaction that records an undo or redo.
 pub(crate) fn begin_linked(ctx: &LogCtx, request: BeginRequest, link: Link) -> Tx<'_> {
     Tx::new(ctx, request, link)
+}
+
+/// Entries that an undo or a redo restores from, sorted and without
+/// repetition.
+fn link_sources(link: &Link) -> Vec<OpId> {
+    let mut sources: Vec<OpId> = link.items.iter().map(|item| item.op).collect();
+    sources.extend(link.undo_of.iter().copied());
+    sources.extend(link.redo_of);
+    sources.sort_unstable();
+    sources.dedup();
+    sources
 }
 
 /// Relation of an undo or redo entry to its source entries.
@@ -335,6 +346,9 @@ pub(crate) struct Tx<'a> {
     ctx: &'a LogCtx,
     request: BeginRequest,
     link: Link,
+    /// Entries that an undo or a redo restores from, sorted and without
+    /// repetition; computed once, because admission asks for them per target.
+    sources: Vec<OpId>,
     phase: Phase,
     op: Option<OpId>,
     unavailable: Option<Irreversible>,
@@ -381,6 +395,10 @@ pub(crate) struct Tx<'a> {
     /// Numbers of targets declared when each open savepoint was set, the
     /// innermost last.
     savepoints: Vec<usize>,
+    /// Bytes of the content after the change that the records of the targets
+    /// keep, summed over the targets; `finish` keeps it up to date, so the
+    /// budget of the kept content is checked without a pass over the targets.
+    kept_after_bytes: u64,
     /// A crash was injected while the cascade of preservation paths opened a
     /// part; the transaction stops at the next check.
     halt_pending: bool,
@@ -675,11 +693,7 @@ fn accepts(action: &TargetAction, mutation: &Mutation, provider: bool) -> bool {
 /// # Errors
 ///
 /// Returns the error of reading the metadata, other than a missing path.
-fn after_record(
-    ctx: &LogCtx,
-    path: &AbsPath,
-    hash: Option<ContentHash>,
-) -> FsResult<AfterRecord> {
+fn after_record(ctx: &LogCtx, path: &AbsPath, hash: Option<ContentHash>) -> FsResult<AfterRecord> {
     match ctx.fs.metadata(path, Follow::NoFollow) {
         Ok(meta) => Ok(AfterRecord {
             exists: true,
@@ -708,6 +722,7 @@ impl<'a> Tx<'a> {
             ast_hash: ast_hash(&ast),
             ast,
             request,
+            sources: link_sources(&link),
             link,
             phase: Phase::Open,
             op: None,
@@ -731,6 +746,7 @@ impl<'a> Tx<'a> {
             unsynced: Unsynced::default(),
             incremental: false,
             savepoints: Vec::new(),
+            kept_after_bytes: 0,
             halt_pending: false,
         }
     }
@@ -1051,9 +1067,7 @@ impl<'a> Tx<'a> {
     fn renumbered(&mut self, volume: &VolumeInfo) -> std::result::Result<OpId, Located> {
         match self.renumber() {
             Ok(Some(renumbered)) => Ok(renumbered),
-            Ok(None) | Err(Fault::Fs(_)) => {
-                Err(self.mark_failed(volume, Irreversible::TrashError))
-            }
+            Ok(None) | Err(Fault::Fs(_)) => Err(self.mark_failed(volume, Irreversible::TrashError)),
             Err(Fault::Halt) => Err(Located::Halt),
         }
     }
@@ -1710,7 +1724,7 @@ impl MutationTx for Tx<'_> {
             // interval has passed, so that a long-running process does not
             // keep entries over the limits until its next start. A failure
             // of the review does not fail the change that was committed.
-            crate::retention::expiry::sweep_after_commit(self.ctx).ok();
+            crate::retention::expiry::review_after_commit(self.ctx);
         }
         result
     }

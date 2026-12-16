@@ -6,7 +6,7 @@
 // Responsibility:   Binding of one stage to its command signature.
 // Dependencies:     nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of one stage to its command signature.
@@ -23,8 +23,8 @@ use nurt_contracts::ast::{Arg, Expr, Stage};
 use nurt_contracts::bound::{
     BoundArg, BoundExpr, BoundMapEntry, BoundStage, Phase, STAGE_CALL_PARAMETERS,
 };
-use nurt_contracts::envelope::Privilege;
-use nurt_contracts::error::ErrorCode;
+use nurt_contracts::envelope::{OutputFormat, Privilege};
+use nurt_contracts::error::{CALL_OPTION_DETAIL, ErrorCode};
 use nurt_contracts::kinds::{Category, EffectKind, Reversibility};
 use nurt_contracts::spec::{FormSpec, IoSpec, Os, ParamSpec, ParamType, ScalarType, StageSpec};
 use nurt_correct::distance::{EXPECTED_LIMIT, NameEntry, NameIndex, NameKind, expected};
@@ -38,6 +38,24 @@ use crate::phase::{effect_of, waits_of};
 
 /// Name of the record kind of the jobs of a session.
 const JOB_RECORD: &str = "job";
+
+/// Name of the record kind of the processes of the system.
+const PROCESS_RECORD: &str = "process";
+
+/// Name of the record kind of the services of the system.
+const SERVICE_RECORD: &str = "service";
+
+/// Source of the jobs of a session.
+const JOB_SOURCE: &str = "jobs";
+
+/// Source of the processes of the system.
+const PROCESS_SOURCE: &str = "processes";
+
+/// Source of the services of the system.
+const SERVICE_SOURCE: &str = "services";
+
+/// Parameter of the source of processes that selects one by its identifier.
+const PID_PARAMETER: &str = "pid";
 
 /// Command that heads an expanded source form.
 const EXPANSION_HEAD: &str = "info";
@@ -98,6 +116,20 @@ const CALL_OPTIONS: [&str; 19] = [
 /// parameter.
 const MAX_DERIVATION_DEPTH: usize = 4;
 
+/// Whether `format:` gives a word that names no format of the call, as
+/// `format: zstd` written for `algorithm: zstd`: such an argument is a
+/// mistaken parameter of the command and gets the programs of the other
+/// parameters, not the advice to move it to the call.
+fn not_a_call_format(name: &str, arg: &Arg) -> bool {
+    name == "format"
+        && match &arg.value {
+            Expr::Ident { v, .. } | Expr::Text { v, .. } => !OutputFormat::ALL
+                .iter()
+                .any(|format| format.as_str() == v.as_str()),
+            _ => true,
+        }
+}
+
 /// A bound stage with the facts the pipeline needs to assign its phase.
 pub(crate) struct Bound {
     pub(crate) stage: BoundStage,
@@ -154,7 +186,14 @@ impl<'s> Accepted<'s> {
                 .iter()
                 .map(|name| NameEntry::name(*name, NameKind::Param)),
         );
-        expected(written, &index, NameKind::Param, self.names.len())
+        let mut names = expected(written, &index, NameKind::Param, self.names.len());
+        // A parameter of which the written name is a whole part (`id` of
+        // `checkpoint_id`) is the likeliest meaning, though far by spelling;
+        // it comes first. The sort is stable, so the rest keep their order.
+        let whole_part =
+            |name: &str| name != written && name.split('_').any(|part| part == written);
+        names.sort_by_key(|name| !whole_part(name));
+        names
     }
 }
 
@@ -173,6 +212,14 @@ impl<'a> Binder<'a> {
     /// Binds the arguments of a command.
     fn bind_command(&mut self, stage: &Stage, flow: &Flow) -> Result<Vec<Bound>, BindError> {
         let spec = self.spec(stage)?;
+        // A synonym such as `ls` adds its arguments (`hidden: false`).
+        let extra = self.synonym_extra(stage, spec);
+        let widened = (!extra.is_empty()).then(|| {
+            let mut widened = stage.clone();
+            widened.args.extend(extra);
+            widened
+        });
+        let stage = widened.as_ref().unwrap_or(stage);
         let elevated = self.elevated_run(stage);
         let stage = elevated.as_ref().unwrap_or(stage);
         let (stripped, call) = call_parameters(stage, spec)?;
@@ -184,51 +231,66 @@ impl<'a> Binder<'a> {
         Ok(bound)
     }
 
-    /// The pipeline that reads the job named by the one positional argument
-    /// of a stage that takes jobs as input and was written as a source:
-    /// `stop "j1"` becomes `jobs "j1" |> stop`. The source is the one command
-    /// of the catalog that reads `job` records; `None` for any other stage.
-    fn job_source_fix(&self, spec: &StageSpec, flow: &Flow, stage: &Stage) -> Option<String> {
-        let reads_jobs = |kinds: &[IoSpec]| {
-            kinds
-                .iter()
-                .any(|kind| matches!(kind, IoSpec::Record(name) if name == JOB_RECORD))
-        };
-        if !matches!(flow, Flow::Start | Flow::Open) || !reads_jobs(&spec.input) {
-            return None;
+    /// The pipelines that read the records named by the positional arguments
+    /// of a stage that takes jobs, processes or services as input and was
+    /// written as a source. The kind of an identifier follows from its shape:
+    /// `stop "j1"` becomes `jobs "j1" |> stop`, `stop 4242` becomes
+    /// `processes pid: 4242 |> stop` and `stop "nginx"` becomes
+    /// `services "nginx" |> stop`. An identifier of each kind gets its own
+    /// program, so a mixed list is never bound as one kind. The source of each
+    /// kind is named by `identifier_record` and must exist in the catalog as a
+    /// source of that kind; the result is empty for any other stage, for an identifier of a kind that the
+    /// stage does not take and for an argument that is not an identifier.
+    fn record_source_fixes(&self, spec: &StageSpec, flow: &Flow, stage: &Stage) -> Vec<String> {
+        if !matches!(flow, Flow::Start | Flow::Open) {
+            return Vec::new();
         }
         let (positional, named): (Vec<&Arg>, Vec<&Arg>) =
             stage.args.iter().partition(|arg| arg.name.is_none());
-        let [identifier] = positional.as_slice() else {
-            return None;
+        let mut programs = Vec::new();
+        for identifier in positional {
+            let Some(program) = self.record_source_fix(spec, identifier, &named) else {
+                return Vec::new();
+            };
+            if !programs.contains(&program) {
+                programs.push(program);
+            }
+        }
+        programs
+    }
+
+    /// The pipeline that reads the record named by one identifier, see
+    /// `record_source_fixes`.
+    fn record_source_fix(
+        &self,
+        spec: &StageSpec,
+        identifier: &Arg,
+        named: &[&Arg],
+    ) -> Option<String> {
+        let (kind, source_name, written) = identifier_record(identifier)?;
+        let reads = |kinds: &[IoSpec]| {
+            kinds
+                .iter()
+                .any(|accepted| matches!(accepted, IoSpec::Record(name) if name == kind))
         };
-        let is_job = matches!(
-            &identifier.value,
-            Expr::Text { v, .. } if v.strip_prefix('j').is_some_and(|digits| {
-                !digits.is_empty() && digits.chars().all(|digit| digit.is_ascii_digit())
-            })
-        );
-        if !is_job {
+        if !reads(&spec.input) {
             return None;
         }
-        let mut sources = self.catalog.commands().iter().filter(|command| {
-            command.category == Category::Source
+        let source = self.catalog.commands().iter().find(|command| {
+            command.name == source_name
+                && command.category == Category::Source
                 && command.input == [IoSpec::None]
-                && reads_jobs(&command.output)
-        });
-        let source = sources.next()?;
-        if sources.next().is_some() {
-            return None;
-        }
+                && reads(&command.output)
+        })?;
         let pipeline = nurt_contracts::ast::Pipeline {
             head: nurt_contracts::ast::Head::Stage(Stage {
                 name: source.name.clone(),
-                args: vec![(*identifier).clone()],
+                args: vec![written],
                 span: None,
             }),
             stages: vec![Stage {
                 name: spec.name.clone(),
-                args: named.into_iter().cloned().collect(),
+                args: named.iter().map(|arg| (*arg).clone()).collect(),
                 span: None,
             }],
             span: None,
@@ -247,11 +309,9 @@ impl<'a> Binder<'a> {
         let (previewless, preview) = split_preview(stage, spec);
         let stage = previewless.as_ref().unwrap_or(stage);
         let (input, form) = select(spec, flow).ok_or_else(|| {
-            let error = input_error(spec, flow, stage);
-            match self.job_source_fix(spec, flow, stage) {
-                Some(program) => error.fix(program),
-                None => error,
-            }
+            self.record_source_fixes(spec, flow, stage)
+                .into_iter()
+                .fold(input_error(spec, flow, stage), BindError::fix)
         })?;
         let accepted = Accepted::new(spec, form);
         let collects_names = named_expression_param(spec).is_some();
@@ -720,13 +780,14 @@ impl<'a> Binder<'a> {
         if error.code() != ErrorCode::UnknownParam
             || !CALL_OPTIONS.contains(&name)
             || spec.param(name).is_some()
+            || not_a_call_format(name, arg)
         {
             return error;
         }
         if name == CALL_LIMIT {
             // The message and the program of `limit` come from
             // `with_call_option_fix`; the name of the option is added here.
-            return error.detail("call_option", serde_json::Value::from(name));
+            return error.detail(CALL_OPTION_DETAIL, serde_json::Value::from(name));
         }
         let message = if name == CALL_APPROVE {
             format!(
@@ -743,7 +804,7 @@ impl<'a> Binder<'a> {
             .at(arg.span)
             .found(name.to_owned())
             .expected(&expected_names(&error))
-            .detail("call_option", serde_json::Value::from(name))
+            .detail(CALL_OPTION_DETAIL, serde_json::Value::from(name))
             .help(spec.name.clone());
         // A program without `approve` would only be refused again for the
         // missing approval, so the approval gets no corrected program.
@@ -1150,6 +1211,36 @@ fn output_flow(spec: &StageSpec, form: Option<&FormSpec>, flow: &Flow) -> Flow {
         }
     }
     Flow::Records(kinds)
+}
+
+/// The record kind that an identifier written for a stage that takes its
+/// records as input names, the source of that kind and the argument that reads
+/// the record from it: `j<digits>` is a job, an integer is a process and any
+/// other text is a service. `None` for an argument that is none of these.
+fn identifier_record(identifier: &Arg) -> Option<(&'static str, &'static str, Arg)> {
+    let (kind, source, name) = match &identifier.value {
+        Expr::Text { v, .. } if is_job_name(v) => (JOB_RECORD, JOB_SOURCE, None),
+        Expr::Text { .. } => (SERVICE_RECORD, SERVICE_SOURCE, None),
+        Expr::Int { .. } => (
+            PROCESS_RECORD,
+            PROCESS_SOURCE,
+            Some(PID_PARAMETER.to_owned()),
+        ),
+        _ => return None,
+    };
+    let written = Arg {
+        name,
+        value: identifier.value.clone(),
+        span: None,
+    };
+    Some((kind, source, written))
+}
+
+/// Whether the text is the name of a job: `j` and the digits of its number.
+fn is_job_name(text: &str) -> bool {
+    text.strip_prefix('j').is_some_and(|digits| {
+        !digits.is_empty() && digits.chars().all(|digit| digit.is_ascii_digit())
+    })
 }
 
 /// Creates the error of an input that cannot be used.

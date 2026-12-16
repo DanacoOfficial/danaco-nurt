@@ -6,7 +6,7 @@
 // Responsibility:   Records and report entries of a finished run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Records and report entries of a finished run.
@@ -143,12 +143,13 @@ pub(super) fn combine(command: &[String], runs: &[BatchRun<'_>]) -> Option<Exec>
     combined.cpu_time = Some(duration(
         runs.iter().map(|run| run.result.end.usage.cpu_time).sum(),
     ));
-    combined.max_rss = Some(Size::from_bytes(
-        runs.iter()
-            .map(|run| run.result.end.usage.max_rss)
-            .max()
-            .unwrap_or(0),
-    ));
+    // 0 is a size that was not measured; the field is then absent.
+    combined.max_rss = runs
+        .iter()
+        .map(|run| run.result.end.usage.max_rss)
+        .max()
+        .filter(|&bytes| bytes > 0)
+        .map(Size::from_bytes);
     combined.preimage_entries = Some(
         runs.iter()
             .map(|run| run.result.track.preimage_entries)

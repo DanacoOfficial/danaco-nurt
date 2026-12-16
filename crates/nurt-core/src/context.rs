@@ -6,7 +6,7 @@
 // Responsibility:   Facts of a session: the last result, the files changed and the calls that failed.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Facts of a session.
@@ -23,7 +23,7 @@
 use std::path::{Path, PathBuf};
 
 use nurt_contracts::bound::{SESSION_CHANGED, SESSION_FAILED, SESSION_LAST, SESSION_REFS};
-use nurt_contracts::report::Report;
+use nurt_contracts::report::{Report, ReportStatus};
 use nurt_contracts::value::{Record, RecordKind, Value};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
@@ -31,6 +31,22 @@ use serde_json::Value as Json;
 use crate::session::SessionId;
 use crate::state::{StateArea, StateDir, read_optional, sha256_hex, write_atomic};
 use crate::timing::{self, Timing};
+
+/// Whether the changes of the report are in the world: a finished call, a
+/// call applied to part of its targets, or an error after the effect, as a
+/// failed check in stage `5a`. A preview, a change that waits for approval,
+/// an error before the effect, a rollback and a run still in the background
+/// changed nothing yet.
+fn effect_in_world(report: &Report) -> bool {
+    match report.status {
+        ReportStatus::Ok | ReportStatus::Partial => true,
+        ReportStatus::Failed => report
+            .error
+            .as_ref()
+            .is_some_and(|error| error.effect_applied),
+        _ => false,
+    }
+}
 
 /// Names of the references to the facts of a session.
 pub const REFERENCES: [&str; 3] = SESSION_REFS;
@@ -123,7 +139,10 @@ pub struct SessionFacts {
 
 impl SessionFacts {
     /// Adds the facts of one finished call: its error, the files it changed
-    /// and, when it returned records, the records.
+    /// and, when it returned records, the records. Only changes that are in
+    /// the world count as changed: a preview, a change waiting for approval,
+    /// an error before the effect, a rollback and a run still in the
+    /// background leave `@changed` as it was.
     pub fn record(&mut self, program: Option<&str>, report: &Report) {
         self.calls += 1;
         let call = self.calls;
@@ -137,9 +156,11 @@ impl SessionFacts {
             });
             keep_latest(&mut self.failed, MAX_FAILED);
         }
-        for change in &report.changes {
-            if let Ok(Json::Object(fields)) = serde_json::to_value(change) {
-                self.note_change(call, &fields);
+        if effect_in_world(report) {
+            for change in &report.changes {
+                if let Ok(Json::Object(fields)) = serde_json::to_value(change) {
+                    self.note_change(call, &fields);
+                }
             }
         }
         timing::note(&mut self.timings, call, report);
@@ -330,6 +351,42 @@ mod tests {
         }
         assert_eq!(facts.failed.len(), MAX_FAILED);
         assert_eq!(facts.failed[MAX_FAILED - 1].call, (MAX_FAILED + 5) as u64);
+    }
+
+    /// A report of `kind` with `status` that names a deletion of `path`.
+    fn deleting(status: ReportStatus, path: &str) -> Report {
+        let mut report = Report::new(status, "erase");
+        report.changes.push(nurt_contracts::record::Change::new(
+            path,
+            nurt_contracts::record::ChangeAction::Delete,
+        ));
+        report
+    }
+
+    /// Only a change that is in the world joins `@changed`: a preview, a
+    /// change that waits for approval and a rollback do not, an error after
+    /// the effect does.
+    #[test]
+    fn only_an_applied_change_joins_the_changed_files() {
+        let mut facts = SessionFacts::default();
+        facts.record(None, &deleting(ReportStatus::Planned, "/a"));
+        let mut approval = deleting(ReportStatus::Failed, "/b");
+        approval.error = Some(Error::new(ErrorCode::ApprovalRequired, "approve"));
+        facts.record(None, &approval);
+        let mut rolled_back = deleting(ReportStatus::RolledBack, "/c");
+        rolled_back.error = Some(Error::new(ErrorCode::RolledBack, "undone"));
+        facts.record(None, &rolled_back);
+        assert!(facts.changed.is_empty(), "{:?}", facts.changed);
+        let mut after_effect = deleting(ReportStatus::Failed, "/d");
+        after_effect.error = Some(Error::new(ErrorCode::Assert, "check").with_effect_applied(true));
+        facts.record(None, &after_effect);
+        facts.record(None, &deleting(ReportStatus::Ok, "/e"));
+        let paths: Vec<&str> = facts
+            .changed
+            .iter()
+            .map(|file| file.path.as_str())
+            .collect();
+        assert_eq!(paths, ["/d", "/e"]);
     }
 
     /// A file changed again moves to the end of the list and keeps one entry.

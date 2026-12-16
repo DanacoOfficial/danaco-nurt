@@ -6,7 +6,7 @@
 // Responsibility:   Methods of the scope that read typed array and buffer views and attach host objects.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -85,7 +85,12 @@ impl QjsScope {
     }
 
     /// Reports whether the attributes of the property pass the check.
-    pub(super) fn attributes_pass(&self, object: JSValue, atom: JSAtom, filter: &KeyFilter) -> bool {
+    pub(super) fn attributes_pass(
+        &self,
+        object: JSValue,
+        atom: JSAtom,
+        filter: &KeyFilter,
+    ) -> bool {
         // SAFETY: reads and releases the descriptor of an own property.
         unsafe {
             let mut desc: JSPropertyDescriptor = std::mem::zeroed();
@@ -112,7 +117,10 @@ impl QjsScope {
     }
 
     /// Converts the property attributes into engine flags.
-    pub(super) fn attribute_flags(attributes: crate::PropertyAttributes, include_writable: bool) -> c_int {
+    pub(super) fn attribute_flags(
+        attributes: crate::PropertyAttributes,
+        include_writable: bool,
+    ) -> c_int {
         let mut flags = 0u32;
         if include_writable && attributes.writable {
             flags |= JS_PROP_WRITABLE;

@@ -6,7 +6,7 @@
 // Responsibility:   Round-trip harness for document formats.
 // Dependencies:     harness, log, kv, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Round-trip harness for document formats.
@@ -39,15 +39,15 @@
 //! ```
 
 mod harness;
-mod log;
 mod kv;
+mod log;
 
 pub use harness::{
     FileFilter, Guard, HarnessOperation, HarnessOptions, Summary, Violation, first_change_outside,
     run_corpus, run_document,
 };
-pub use log::{MemoryLog, MemoryTx};
 pub use kv::{KeyValueFormat, KeyValueReference};
+pub use log::{MemoryLog, MemoryTx};
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

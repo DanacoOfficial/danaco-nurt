@@ -10,7 +10,7 @@ order: 6
 <!-- Responsibility:   Documents Effect report. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Raport skutków {#effect-report}
 
@@ -47,9 +47,9 @@ Operacja z 200 lub większą liczbą celów jest operacją masową. Opis pokazuj
 
 ## Duże zmiany wymagają zatwierdzenia {#large-changes-need-approval}
 
-Program, który tylko czyta, zwraca swój wynik. Zmiana, która pozostaje poniżej progów, jest stosowana i zgłaszana. Zmiany, które razem osiągają `scope.approve_targets` celów (domyślnie 5000) lub `scope.approve_bytes` bajtów (domyślnie `10gib`) w jednym programie lub skrypcie, również są stosowane; raport skutku, który doprowadza sumę do progu, otrzymuje wpis `target_count_high` z liczbą celów i opisem podającym sumę i próg. `erase` nie jest liczone i podaje, co usunęło trwale.
+Program, który tylko czyta, zwraca swój wynik. Zmiana, która pozostaje poniżej progów, jest stosowana i zgłaszana. Zmiany, które razem osiągają `scope.approve_targets` celów (domyślnie 5000) lub `scope.approve_bytes` bajtów (domyślnie `10gib`) w jednym programie lub skrypcie, również są stosowane; raport skutku, który doprowadza sumę do progu, otrzymuje wpis `target_count_high` z liczbą celów i opisem podającym sumę i próg. `erase` jest liczone jak każda inna zmiana, jest poleceniem krytycznym wymagającym zatwierdzenia wywołania i podaje ścieżki bezwzględne tego, co usunęło trwale.
 
-Rozmiar nigdy nie jest przyczyną zatwierdzenia. Miejsce zmiany nie ma znaczenia: zapis, usunięcie lub przeniesienie poza projektem, w katalogu domowym albo w katalogu systemowym działa bez zatwierdzenia, jest zapisane w logu i cofane przez `undo`. Polecenie krytyczne (`git.push` z `force` albo `delete`, `disks.format`, `disks.partition`, `directory.remove`, `power.shutdown`), oraz operacja z `privilege: elevated` wymagają zatwierdzenia niezależnie od rozmiaru; nic poza nimi go nie wymaga. Błąd `E_APPROVAL_REQUIRED` podaje strefę i przyczynę w jednym wierszu, na przykład `` needs approval (zone: approval): critical command `git.push`; the change cannot be undone ``, a jego `fix` powtarza ten sam program. Inne polecenie ze skutkiem zewnętrznym lub nieodwracalnym (`git.push` bez `force`, `trash.purge`, `package.install`) działa bez zatwierdzenia, a jego raport oznacza to, czego nie można cofnąć. `scope.zones = false` wyłącza zatwierdzanie; plik projektu nie może zmienić `scope.zones`.
+Rozmiar nigdy nie jest przyczyną zatwierdzenia. Miejsce zmiany nie ma znaczenia: zapis, usunięcie lub przeniesienie poza projektem, w katalogu domowym albo w katalogu systemowym działa bez zatwierdzenia, jest zapisane w logu i cofane przez `undo`. Polecenie krytyczne (`git.push` z `force` albo `delete`, `disks.format`, `disks.partition`, `directory.remove`, `power.shutdown`, `erase` bez `preview`), oraz operacja z `privilege: elevated` wymagają zatwierdzenia niezależnie od rozmiaru; nic poza nimi go nie wymaga. Błąd `E_APPROVAL_REQUIRED` podaje strefę i przyczynę w jednym wierszu, na przykład `` needs approval (zone: approval): critical command `git.push`; the change cannot be undone ``, a jego `fix` powtarza ten sam program. Inne polecenie ze skutkiem zewnętrznym lub nieodwracalnym (`git.push` bez `force`, `trash.purge`, `package.install`) działa bez zatwierdzenia, a jego raport oznacza to, czego nie można cofnąć. `scope.zones = false` wyłącza zatwierdzanie; plik projektu nie może zmienić `scope.zones`.
 
 Błąd mówi, jak powtórzyć program z zatwierdzeniem: ustaw dla wywołania zmienną środowiskową `NURT_APPROVE` na `1`. `0` dla któregokolwiek progu wyłącza tę kontrolę, a progi nie są kluczami pliku projektu, więc projekt nie może ich obniżyć. Wywołanie z `preview: true` nigdy nie jest zatrzymywane.
 

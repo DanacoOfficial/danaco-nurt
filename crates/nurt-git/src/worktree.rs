@@ -6,7 +6,7 @@
 // Responsibility:   The `git.worktree` command.
 // Dependencies:     gix, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.worktree` command.
@@ -1473,11 +1473,7 @@ mod tests {
         );
         let log = RecordingLog::default();
         let path = fixture.base().join("old");
-        add(
-            &fixture,
-            &log,
-            &request(&path, Some("old"), Some("HEAD~1")),
-        );
+        add(&fixture, &log, &request(&path, Some("old"), Some("HEAD~1")));
         assert_eq!(read(&path.join("a.txt")), "one\n");
         assert_eq!(fixture.rev("old"), fixture.rev("HEAD~1"));
         assert!(

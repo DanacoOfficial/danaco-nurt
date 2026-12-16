@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of the operators `%` and `**` and of the assignments `%=` and `**=`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing of the operators `%` and `**` and of the assignments `%=` and
@@ -40,6 +40,17 @@ fn the_remainder_is_a_call_of_mod() {
         printed("let a = evaluate 1\nlet r = @a % 2 == 0"),
         "let a = evaluate 1\nlet r = evaluate mod(@a, 2) == 0"
     );
+}
+
+#[test]
+fn a_name_written_with_hyphens_is_printed_as_written() {
+    let joined = printed("find \"/srv\" |> select headers.content-type x-a-b");
+    assert!(
+        joined.ends_with("select headers.content-type x-a-b"),
+        "{joined}"
+    );
+    let spaced = printed("let r = evaluate 7 - 2");
+    assert_eq!(spaced, "let r = evaluate 7 - 2");
 }
 
 #[test]

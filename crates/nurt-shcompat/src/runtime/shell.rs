@@ -6,7 +6,7 @@
 // Responsibility:   The shell: its state, subshells, substitutions, traps and the reading of text.
 // Dependencies:     expand, jobs, parser, state, sys
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The shell: its state, subshells, substitutions, traps and the reading of text.
@@ -438,7 +438,9 @@ impl Shell {
             libc::SIGPROF => "Profiling timer expired",
             libc::SIGSYS => "Bad system call",
             libc::SIGIO => "I/O possible",
+            #[cfg(target_os = "linux")]
             libc::SIGPWR => "Power failure",
+            #[cfg(target_os = "linux")]
             libc::SIGSTKFLT => "Stack fault",
             _ => return,
         };

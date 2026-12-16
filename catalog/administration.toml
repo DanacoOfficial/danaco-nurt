@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/administration.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-05
+# Version:          0.1.11, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -527,7 +527,7 @@ implementation = "system_program"
 input = ["none"]
 output = ["effect"]
 summary = "Create a user account."
-reversibility_note = "Undo removes the account and keeps its home directory."
+reversibility_note = "Undo removes the account, and its home directory when the creation made it; a home directory that stood before the account is kept."
 external = { kind = "system_program", programs = ["useradd", "sysadminctl", "net"], note = "Accounts are created with useradd on Linux, sysadminctl on macOS and net user on Windows." }
 
 [[command.param]]

@@ -168,6 +168,42 @@
     }
   },
   {
+    "kind": "serve_request",
+    "record": {
+      "method": "POST",
+      "path": "/api/items",
+      "target": "/api/items?id=7",
+      "query": {"id": {"t": "text", "v": "7"}},
+      "headers": {"content-type": {"t": "text", "v": "application/json"}},
+      "body": "{\"n\": 1}",
+      "size": 8,
+      "json": {"t": "map", "v": {"n": {"t": "int", "v": 1}}},
+      "remote": "192.0.2.7",
+      "version": "HTTP/1.1",
+      "secure": false
+    }
+  },
+  {
+    "kind": "serve_message",
+    "record": {
+      "type": "text",
+      "data": "hello",
+      "path": "/ws",
+      "remote": "192.0.2.7",
+      "connection": 3
+    }
+  },
+  {
+    "kind": "serve_listen",
+    "record": {
+      "address": "127.0.0.1:8080",
+      "host": "127.0.0.1",
+      "port": 8080,
+      "secure": false,
+      "url": "http://127.0.0.1:8080"
+    }
+  },
+  {
     "kind": "ping_result",
     "record": {
       "host": "example.com",

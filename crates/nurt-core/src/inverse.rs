@@ -6,7 +6,7 @@
 // Responsibility:   Inverse operations of changes outside the file system.
 // Dependencies:     nurt_contracts, nurt_directory, nurt_sys, serde
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Inverse operations of changes outside the file system.
@@ -41,6 +41,7 @@
 //! | `iis.site`, `iis.pool`, `iis.binding`, `iis.app`, `iis.state` | states before and after of the site, the pool, the binding or the application | the program of `nurt_sys::iis::undo::derive` for `start` and `stop`; a change of `applicationHost.config` is undone by the log, which restores the file; a recycle is irreversible |
 //! | `directory.create`, `directory.modify`, `directory.member`, `directory.account` | states before and after of the object, the membership or the account, and the connection in the marker | the program of `nurt_directory::undo::derive`; `directory.remove`, `directory.password` and an unlock are irreversible |
 
+use std::collections::{HashMap, HashSet};
 use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -48,8 +49,11 @@ use std::sync::Arc;
 
 use nurt_contracts::bound::BoundDocument;
 use nurt_contracts::envelope::{Request, Response};
+use nurt_contracts::log::{EntryStanding, ExpiryReason, OpId, OpState};
 use nurt_contracts::record::ChangeAction;
-use nurt_contracts::report::{Irreversible, IrreversibleEntry, Report, ReportStatus};
+use nurt_contracts::report::{
+    Irreversible, IrreversibleEntry, Notable, NotableEntry, Report, ReportStatus,
+};
 use nurt_contracts::stage::{CancelToken, EventSink};
 #[cfg(feature = "directory")]
 use nurt_directory::undo as directory;
@@ -59,8 +63,10 @@ use nurt_sys::hyperv::undo as hyperv;
 use nurt_sys::iis::undo as iis;
 use serde::{Deserialize, Serialize};
 
+use nurt_contracts::error::{Error, ErrorCode};
+
 use crate::elevated::entry_id;
-use crate::engine::{Engine, Prepared};
+use crate::engine::{Engine, Prepared, failed_report, input_kind, respond_with};
 
 /// Options with which `winget show --id <package>` lists the versions of the
 /// package without a question to the user.
@@ -497,6 +503,51 @@ fn derive_services(report: &Report) -> Derived {
     }
 }
 
+/// The states that the log does not know, from the file of the inverse
+/// operations: an available entry whose inverse programs ran is `undone`, and
+/// an available entry that left nothing to restore and carries reasons of
+/// irreversibility, as an immediate `restart` or `disks.format`, is `expired`
+/// with `expired_by` [`ExpiryReason::Irreversible`]. The engine records both
+/// states in the log when they arise (`LogStore::mark_undone`,
+/// `LogStore::mark_expired`); this source answers for the entries written
+/// before those records and for an entry whose record the log could not write.
+/// The log applies them in `history` before the filter of the state and the
+/// later stages, and asks for the entries of one listing at once: the file is
+/// read once per listing.
+#[derive(Debug, Clone)]
+pub(crate) struct InverseStanding {
+    log: InverseLog,
+}
+
+impl InverseStanding {
+    /// The states of the file of the inverse operations `log`.
+    pub(crate) const fn new(log: InverseLog) -> Self {
+        Self { log }
+    }
+}
+
+impl EntryStanding for InverseStanding {
+    /// The states of the available `entries` from their newest inverse lines.
+    fn states_of(
+        &self,
+        entries: &[(OpId, u64, bool)],
+    ) -> Vec<Option<(OpState, Option<ExpiryReason>)>> {
+        let newest = self.log.newest_of(entries.iter().map(|(op, _, _)| op.0));
+        entries
+            .iter()
+            .map(
+                |(op, items, irreversible)| match Standing::of(*items, newest.get(&op.0)) {
+                    Standing::Undone => Some((OpState::Undone, None)),
+                    Standing::Nothing if *irreversible => {
+                        Some((OpState::Expired, Some(ExpiryReason::Irreversible)))
+                    }
+                    Standing::Restorable | Standing::Nothing => None,
+                },
+            )
+            .collect()
+    }
+}
+
 /// File of the inverse operations of one state directory.
 #[derive(Debug, Clone)]
 pub(crate) struct InverseLog {
@@ -524,6 +575,11 @@ impl InverseLog {
 
     /// The newest line of entry `op`, when the entry was not undone.
     pub(crate) fn find(&self, op: u64) -> Option<InverseOperation> {
+        self.newest(op).filter(|operation| !operation.undone)
+    }
+
+    /// The newest line of entry `op`, whether or not the entry was undone.
+    pub(crate) fn newest(&self, op: u64) -> Option<InverseOperation> {
         let file = std::fs::File::open(&self.path).ok()?;
         BufReader::new(file)
             .lines()
@@ -531,7 +587,59 @@ impl InverseLog {
             .filter_map(|line| serde_json::from_str::<InverseOperation>(&line).ok())
             .filter(|operation| operation.op == op)
             .last()
-            .filter(|operation| !operation.undone)
+    }
+
+    /// The newest line of each of the entries `ops`, read in one pass over
+    /// the file; an entry without a line is absent from the map.
+    pub(crate) fn newest_of(
+        &self,
+        ops: impl IntoIterator<Item = u64>,
+    ) -> HashMap<u64, InverseOperation> {
+        let wanted: HashSet<u64> = ops.into_iter().collect();
+        let mut newest = HashMap::new();
+        if wanted.is_empty() {
+            return newest;
+        }
+        let Ok(file) = std::fs::File::open(&self.path) else {
+            return newest;
+        };
+        for operation in BufReader::new(file)
+            .lines()
+            .map_while(Result::ok)
+            .filter_map(|line| serde_json::from_str::<InverseOperation>(&line).ok())
+            .filter(|operation| wanted.contains(&operation.op))
+        {
+            newest.insert(operation.op, operation);
+        }
+        newest
+    }
+}
+
+/// What `undo` can do with an entry that the log lists as available, by the
+/// inverse programs of the entry and the number of items that the log
+/// restores. The log restores files only: it does not know that inverse
+/// programs undid an entry, and it lists as available an entry that has
+/// nothing to restore.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Standing {
+    /// The log restores items, or inverse programs wait to run.
+    Restorable,
+    /// The inverse programs of the entry ran: the entry is undone.
+    Undone,
+    /// The entry left nothing to restore, as an irreversible `restart`.
+    Nothing,
+}
+
+impl Standing {
+    /// The standing of an entry with `items` items in the log and the
+    /// newest line `inverse` in the file of the inverse operations.
+    pub(crate) fn of(items: u64, inverse: Option<&InverseOperation>) -> Self {
+        match inverse {
+            Some(kept) if kept.undone => Self::Undone,
+            Some(_) => Self::Restorable,
+            None if items > 0 => Self::Restorable,
+            None => Self::Nothing,
+        }
     }
 }
 
@@ -555,9 +663,17 @@ impl Engine {
                         marker.detail = Some(reason.clone());
                     }
                 }
+                self.expire_when_nothing_kept(op, report);
                 return;
             }
-            Derived::None => return,
+            Derived::None => {
+                // Most entries carry no reason of irreversibility; they are
+                // not read again.
+                if !report.irreversible.is_empty() {
+                    self.expire_when_nothing_kept(op, report);
+                }
+                return;
+            }
         };
         let entry = InverseOperation {
             op,
@@ -580,6 +696,80 @@ impl Engine {
         }
     }
 
+    /// The answer of a bare `undo` that finds no entry to undo while the log,
+    /// in its own states, would still choose one: an entry that inverse
+    /// programs wrote, which is undone only by its number. The log would fail
+    /// on it with a message about that entry; the answer says that the
+    /// session has nothing left to undo. `None` for every other program.
+    fn nothing_to_undo(
+        &self,
+        request: &Request,
+        prepared: &Prepared,
+        bound: &BoundDocument,
+    ) -> Option<Response> {
+        if crate::elevated::bare_stage(bound) != Some("undo") {
+            return None;
+        }
+        let left = self.bare_log_target(prepared.session.as_ref())?;
+        let written = self
+            .inner
+            .inverses
+            .as_ref()
+            .and_then(|log| log.newest(left))
+            .is_some_and(|kept| kept.restores.is_some());
+        let error = if written {
+            Error::new(
+                ErrorCode::LogNoop,
+                format!(
+                    "nothing left to undo in the session; operation {left} is an undo made by inverse programs and is undone only by its number"
+                ),
+            )
+            .with_next_step(format!("undo {left}"))
+        } else {
+            Error::new(
+                ErrorCode::LogNoop,
+                format!(
+                    "nothing left to undo in the session; operation {left} was undone by inverse programs or left nothing to restore"
+                ),
+            )
+            .with_fix("history limit: 5")
+        }
+        .with_problem("nothing_restorable");
+        Some(respond_with(
+            &failed_report(input_kind(request), error),
+            &prepared.options,
+        ))
+    }
+
+    /// Expires at once the entry `op` when it holds no item and carries
+    /// reasons of irreversibility (an immediate `restart`, `disks.format`):
+    /// no program and no item of the log restore it. The log records the
+    /// state with `expired_by: irreversible`; a log that cannot write it
+    /// leaves the state to [`InverseStanding`]. A failure of the write is
+    /// the note `log_state_not_recorded` of `report`.
+    fn expire_when_nothing_kept(&self, op: u64, report: &mut Report) {
+        let Ok(store) = self.log() else {
+            return;
+        };
+        let query = nurt_contracts::log::HistoryQuery {
+            id: Some(OpId(op)),
+            ..nurt_contracts::log::HistoryQuery::default()
+        };
+        let nothing_kept = store.history(&query).ok().is_some_and(|found| {
+            found.first().is_some_and(|record| {
+                record.state == OpState::Available
+                    && record.files == 0
+                    && !record.irreversible.is_empty()
+            })
+        });
+        if nothing_kept && let Err(error) = store.mark_expired(OpId(op), ExpiryReason::Irreversible)
+        {
+            report
+                .notable
+                .push(state_not_recorded(op, "expired", &error));
+        }
+    }
+
     /// Runs the programs that undo the entry named by an `undo` of the
     /// program, when the engine kept them; the response is that of the last
     /// program, or of the first that failed.
@@ -598,11 +788,31 @@ impl Engine {
     ) -> Option<Response> {
         let log = self.inner.inverses.as_ref()?;
         let named = entry_id(bound);
-        let op = named.or_else(|| self.bare_undo_target(bound, prepared.session.as_ref()))?;
-        let entry = log.find(op).filter(|entry| {
+        let Some(op) = named.or_else(|| self.bare_undo_target(bound, prepared.session.as_ref()))
+        else {
+            return self.nothing_to_undo(request, prepared, bound);
+        };
+        let kept = log.find(op).filter(|entry| {
             named.is_some()
                 || (entry.restores.is_none() && !(entry.elevated && prepared.elevation.is_none()))
-        })?;
+        });
+        let Some(entry) = kept else {
+            // The log alone would choose for a bare `undo` an entry that
+            // inverse programs undid or that left nothing to restore, and
+            // fail on it: the entry that can be undone is named instead.
+            if named.is_none() && self.bare_log_target(prepared.session.as_ref()) != Some(op) {
+                let inner =
+                    Request::program(format!("undo {op}")).with_options(request.options.clone());
+                return Some(self.execute_local(
+                    &inner,
+                    cancel,
+                    events,
+                    prepared.elevation.clone(),
+                    None,
+                ));
+            }
+            return None;
+        };
         let preview = prepared.options.preview();
         let run = |program: String| {
             let mut inner = Request::program(program).with_options(request.options.clone());
@@ -643,6 +853,20 @@ impl Engine {
         })
         .ok();
         let Some(companion) = companion else {
+            // The entry holds nothing that the log restores: the log records
+            // the state itself, so its filters and the choice of a bare `undo`
+            // read it. A log that cannot write it (an entry of an elevated
+            // process) leaves the state to the file of the inverse operations.
+            let mut last = last;
+            if let Ok(store) = self.log()
+                && let Err(error) = store.mark_undone(OpId(op))
+                && let Some(response) = last.as_mut()
+            {
+                response
+                    .report
+                    .notable
+                    .push(state_not_recorded(op, "undone", &error));
+            }
             return last;
         };
         // The files that the change edited or removed are kept by the log,
@@ -653,6 +877,16 @@ impl Engine {
         }
         carry_companion(log, last.as_ref(), &response);
         last.or(Some(response))
+    }
+}
+
+/// The note that the log did not record the state `state` of the entry `op`.
+fn state_not_recorded(op: u64, state: &str, error: &Error) -> NotableEntry {
+    NotableEntry {
+        detail: Some(format!(
+            "entry {op}: the log did not record the state {state}: {error}; history shows it as available"
+        )),
+        ..NotableEntry::new(Notable::LogStateNotRecorded)
     }
 }
 
@@ -717,6 +951,19 @@ mod tests {
             report.changes.push(change);
         }
         report
+    }
+
+    /// Covers the case: a state that the log did not record is a warning
+    /// that names the entry.
+    #[test]
+    fn a_state_that_the_log_did_not_record_is_a_warning() {
+        let error = Error::new(ErrorCode::InUse, "the entry is locked");
+        let note = state_not_recorded(7, "undone", &error);
+        assert_eq!(note.code, Notable::LogStateNotRecorded);
+        assert_eq!(note.severity, nurt_contracts::report::Severity::Warning);
+        let detail = note.detail.unwrap_or_default();
+        assert!(detail.starts_with("entry 7: "), "{detail}");
+        assert!(detail.contains("undone"), "{detail}");
     }
 
     /// Returns the programs of the derived result for the tests.
@@ -1024,6 +1271,28 @@ mod tests {
         assert_eq!(derive(&other), Derived::None);
     }
 
+    /// Covers the case: the standing of an entry follows its inverse programs and its items.
+    #[test]
+    fn the_standing_of_an_entry_follows_its_inverse_programs_and_its_items() {
+        let kept = |undone| InverseOperation {
+            op: 7,
+            kind: "unmount".to_owned(),
+            programs: vec!["mount \"/mnt/a\"".to_owned()],
+            undone,
+            elevated: false,
+            restores: None,
+            companion: None,
+        };
+        // Inverse programs that wait to run, and items of the log.
+        assert_eq!(Standing::of(0, Some(&kept(false))), Standing::Restorable);
+        assert_eq!(Standing::of(3, None), Standing::Restorable);
+        // The programs ran: the log still lists the entry as available.
+        assert_eq!(Standing::of(0, Some(&kept(true))), Standing::Undone);
+        assert_eq!(Standing::of(3, Some(&kept(true))), Standing::Undone);
+        // An irreversible `restart`: no items and no programs.
+        assert_eq!(Standing::of(0, None), Standing::Nothing);
+    }
+
     /// Covers the case: the log returns the newest line until the entry is undone.
     #[test]
     fn the_log_returns_the_newest_line_until_the_entry_is_undone() {
@@ -1043,6 +1312,9 @@ mod tests {
         assert_eq!(log.find(4).unwrap().programs, ["a"]);
         log.append(&entry(&["a"], true)).unwrap();
         assert!(log.find(4).is_none());
+        // The undone line stays readable: `history` shows the entry as undone.
+        assert!(log.newest(4).unwrap().undone);
+        assert!(log.newest(5).is_none());
     }
 
     /// Covers the case: the answer of an undo is the last program that wrote an entry.

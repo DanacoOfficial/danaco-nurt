@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `git.pull` stage against repositories in temporary directories.
 // Dependencies:     bstr, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `git.pull` stage against repositories in temporary
@@ -396,7 +396,7 @@ fn fast_forwards_in_one_transaction_that_undo_restores() {
     let effect = effect(&records);
     assert_eq!(
         effect.irreversible.unwrap()[0].reason,
-        Irreversible::RemoteRefUpdated
+        Irreversible::RemoteRefsFetched
     );
     assert_eq!(effect.target.as_deref(), Some("remote:origin"));
     let git = effect.git.unwrap();

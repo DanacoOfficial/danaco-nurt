@@ -6,7 +6,7 @@
 // Responsibility:   Value model of the JSON corpus edit runs: paths of all values and the expected value after a set, a removal or an addition.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-09
+// Version:          0.1.11, 2026-12-09
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Value model of the JSON corpus edit runs: the paths of all values of a
@@ -102,7 +102,11 @@ pub(super) fn remove_at(model: &Value, segments: &[KeySegment]) -> Value {
 
 /// Path of a new member or element inside the container at `segments`,
 /// and the model after adding `value` there; `None` for scalars.
-pub(super) fn add_below(model: &Value, segments: &[KeySegment], value: &Value) -> (Option<AddedPaths>, Value) {
+pub(super) fn add_below(
+    model: &Value,
+    segments: &[KeySegment],
+    value: &Value,
+) -> (Option<AddedPaths>, Value) {
     let mut result = model.clone();
     let mut slot = &mut result;
     for segment in segments {

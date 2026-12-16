@@ -6,7 +6,7 @@
 // Responsibility:   Splits a page of records of several kinds into one page per kind.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Splits a page of records of several kinds into one page per kind.
@@ -63,7 +63,10 @@ mod tests {
             record_type: RecordKind::Entry,
             matched: None,
             header: None,
-            rows: vec![Record::new(RecordKind::Entry), Record::new(RecordKind::Entry)],
+            rows: vec![
+                Record::new(RecordKind::Entry),
+                Record::new(RecordKind::Entry),
+            ],
         };
         assert!(by_kind(&page).is_none());
     }

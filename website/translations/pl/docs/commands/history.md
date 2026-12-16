@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents history.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # history
@@ -41,7 +41,16 @@ Każda operacja ma stan:
 | `expired` | operacji nie można już cofnąć; jej metryki pozostają na liście |
 
 Operacje wciąż zapisywane lub wycofywane nie są wyświetlane. Operacja, która nie
-przeszła kontroli integralności, jest wyświetlana jako `expired`.
+przeszła kontroli integralności, jest wyświetlana jako `expired`. Operacja poza
+systemem plików, którą `undo` cofnęło programami odwrotnymi (`unmount`, `stop`,
+`disable`, `sysctl.set`), jest wyświetlana jako `undone`, a operacja
+nieodwracalna, która nie zostawiła niczego do przywrócenia (`restart`,
+`disks.format`), jako `expired` z `expired_by: irreversible`. Te stany są
+nadawane przed filtrem `state` i przed kolejnymi etapami, więc `state: undone`
+oraz `filter state == "undone"` wyświetlają taką operację, a `state: available`
+jej nie wyświetla. `undo` bez numeru pomija oba rodzaje. Dziennik zapisuje te
+stany we wpisie w chwili, gdy powstają; operacja zapisana przez wcześniejszą
+wersję otrzymuje je z pliku operacji odwrotnych w katalogu stanu.
 
 Filtry łączą się ze sobą. `path` wybiera operacje, które zmieniły plik,
 porównując ścieżki tak, jak robi to wolumin (wielkość liter i normalizacja
@@ -70,8 +79,21 @@ Przy `details: true` każdy wyświetlany rekord zawiera także `items`, czyli ce
 operacji; lista jest pusta dla operacji `expired`, a bez `details` pole jest
 nieobecne.
 
-Wynik podaje, czy operację można cofnąć, nigdy do kiedy; limity przechowywania i
-stan kosza raportuje `log.status`.
+Operacja `available` albo `partial`, która nie jest przypięta, pokazuje
+`expires`, czyli najwcześniejszy czas, w którym limit wieku
+(`nurt-trash.max_age`) spowoduje jej wygaśnięcie, tak że `undo` przestanie
+działać; limit kroków, budżet rozmiaru i potrzeba miejsca mogą spowodować
+wygaśnięcie wcześniej. Operacje sesji, która się nie zakończyła, nie wygasają
+przed końcem sesji, czyli przed upływem `nurt-log.session_idle` od jej
+najnowszej operacji: `expires` pokazuje późniejszy z dwóch czasów, limit wieku
+albo koniec sesji. Przy limitach domyślnych (`24h` i `4h`) jest to czas limitu
+wieku, 24 godziny po operacji, a każda kolejna operacja sesji może go tylko
+przesunąć na później. Operacja `expired` pokazuje `expired_by`: `ops` (limit
+kroków), `time` (limit wieku), `size` (budżet rozmiaru), `space` (wolne miejsce
+dla innych programów), `purge` (`trash.purge`) albo `irreversible` (operacja
+nieodwracalna, która nie zostawiła niczego do przywrócenia). Limity
+przechowywania i stan
+kosza raportuje `log.status`.
 
 ## Parametry {#parameters}
 

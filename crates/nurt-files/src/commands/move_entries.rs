@@ -6,7 +6,7 @@
 // Responsibility:   `move`: moves files, links and directory trees.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `move`: moves files, links and directory trees.
@@ -346,8 +346,12 @@ impl Planner<'_> {
     fn finish(self) -> EffectPlan {
         let (mut steps, mut notable) = self.placer.finish();
         steps.extend(self.steps);
-        if steps.is_empty() && self.summary.skipped == 0 {
-            notable.push(NotableEntry::new(Notable::NothingMatched));
+        if steps.is_empty() {
+            notable.push(if self.summary.skipped == 0 {
+                NotableEntry::new(Notable::NothingMatched)
+            } else {
+                super::conflict::all_skipped(self.summary.skipped)
+            });
         }
         let changes = steps.iter().map(Step::change).collect();
         let bulk = steps.len() > 1;

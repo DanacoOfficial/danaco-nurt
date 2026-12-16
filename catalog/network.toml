@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/network.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-05
+# Version:          0.1.11, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -365,11 +365,13 @@ summary = "File served for a request of a directory."
 [[command.param]]
 name = "handler"
 type = "pipeline"
+input = "serve_request"
 summary = "Pipeline that answers the other requests; it receives the request record and returns the response."
 
 [[command.param]]
 name = "websocket"
 type = "pipeline"
+input = "serve_message"
 summary = "Pipeline that answers the events of the WebSocket endpoint: open, text, binary and close."
 
 [[command.param]]
@@ -381,6 +383,7 @@ summary = "Path of the WebSocket endpoint."
 [[command.param]]
 name = "on_listen"
 type = "pipeline"
+input = "serve_listen"
 summary = "Pipeline that runs once when the server listens; it receives the record of the address."
 
 [[command.param]]

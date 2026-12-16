@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the messages of the PowerShell remoting protocol.
 // Dependencies:     crate::psrp
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -29,14 +29,16 @@ fn a_message_goes_through_its_fragments_and_an_answer_is_read() {
     }
     assert_eq!(found, vec![sent.clone()]);
     assert!(sent.data.contains("<S N=\"Cmd\">1 -lt 2</S>"));
-    let answer = Message::decode(&Message {
-        destination: TO_CLIENT,
-        kind: PIPELINE_OUTPUT,
-        pool,
-        pipeline: [7; 16],
-        data: "<S>line_x000D__x000A_</S>".to_owned(),
-    }
-    .encode())
+    let answer = Message::decode(
+        &Message {
+            destination: TO_CLIENT,
+            kind: PIPELINE_OUTPUT,
+            pool,
+            pipeline: [7; 16],
+            data: "<S>line_x000D__x000A_</S>".to_owned(),
+        }
+        .encode(),
+    )
     .unwrap();
     assert_eq!(display(&answer.data), "line\r\n");
     let state = "<Obj RefId=\"0\"><MS><I32 N=\"PipelineState\">4</I32></MS></Obj>";

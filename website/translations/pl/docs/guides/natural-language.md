@@ -1,7 +1,7 @@
 ---
 name: natural-language
 description: Polecenia zapisane jako zdanie po polsku lub po angielsku, program, którym każde się staje, oraz wybór, który Nurt proponuje, gdy zdanie ma kilka znaczeń.
-commands: [find, search, summarize, project.check, context, accept]
+commands: [find, search, summarize, project.check, context]
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
@@ -11,7 +11,7 @@ commands: [find, search, summarize, project.check, context, accept]
 <!-- Responsibility:   Guide: sentences in Polish and in English that Nurt turns into programs with rules and a dictionary of intents, with no language model. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-10 -->
+<!-- Version:          0.1.11, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # język naturalny {#natural-language}
@@ -69,12 +69,9 @@ Bez parametru zdanie ma odpowiedź, a żaden inny program jej nie ma.
 
 Pytanie o wiersze kodu, które nie nazywa języka, ma po jednym programie dla
 `rs`, `py`, `ts` i `go`. Nurt nie wykonuje żadnego z nich: błąd wymienia
-programy jako `candidates`, każdy ze zdaniem mówiącym, co robi, a `accept`
-wykonuje wybrany.
-
-```nurt
-accept "c1"
-```
+programy jako `candidates`, każdy ze zdaniem mówiącym, co robi. Parametr
+wywołania `accept` z identyfikatorem kandydata, na przykład `accept: "c1"`
+zamiast `program`, wykonuje wybrany.
 
 ## Zdanie, którego żadna reguła nie rozumie {#a-sentence-that-no-rule-understands}
 

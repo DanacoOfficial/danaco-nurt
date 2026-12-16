@@ -1,4 +1,4 @@
-#!/danaco-nexus/danaco-programs/web/searchconsole/srodowisko/bin/python
+#!/usr/bin/env python3
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
@@ -11,15 +11,16 @@
 #                 with impressions and a low click rate), and the Core Web Vitals
 #                 of real Chrome users (CrUX, through PageSpeed Insights) once
 #                 Google has collected them. Writes one Markdown file per day to
-#                 data/production/website/search-console/ of the project
-#                 directory (or to --output) and resubmits the sitemap.
+#                 the directory --output (data/production/website/search-console/
+#                 of the project directory) and resubmits the sitemap. Run it with
+#                 the Python interpreter of the environment web/searchconsole.
 # Dependencies:   google-api-python-client, google-auth (environment
 #                 web/searchconsole), the service account key of Search Console
 # Author:         Danaco Official
-# Version:        0.1.0, 2026-12-04
+# Version:        0.1.11, 2026-12-04
 # License:        see the LICENSE file or https://www.danaco-group.pl
 #
-# Usage: tools/website/search-console-report.py [--key PATH] [--output DIRECTORY] [--no-submit]
+# Usage: tools/website/search-console-report.py [--key PATH] --output DIRECTORY [--no-submit]
 # Exit codes: 0 report written, 1 the API refused or could not be reached.
 
 import argparse
@@ -44,7 +45,6 @@ FIELD_METRICS = {
     'EXPERIMENTAL_TIME_TO_FIRST_BYTE': ('TTFB', 'ms', 800),
 }
 KEY_PAGES = ['/', '/pl/', '/product/', '/product/migration/', '/product/trash-and-undo/', '/docs/', '/docs/commands/find/', '/pl/docs/']
-OUTPUT = pathlib.Path('/danaco-nexus/danaco-projects/danaco-nurt/data/production/website/search-console')
 
 
 def table(rows, header):
@@ -58,7 +58,7 @@ def main():
     """Builds the weekly report of Google Search Console and writes it to the output file."""
     parser = argparse.ArgumentParser()
     parser.add_argument('--key', default='/etc/danaco/secrets/api/google-search-console.json')
-    parser.add_argument('--output', default=str(OUTPUT))
+    parser.add_argument('--output', required=True)
     parser.add_argument('--no-submit', action='store_true')
     args = parser.parse_args()
     output = pathlib.Path(args.output)

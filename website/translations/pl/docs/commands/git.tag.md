@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.tag.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.tag
@@ -57,6 +57,8 @@ tworzony w procesie albo przez `gpg.ssh.program`, gdy jest ustawiony, a podpis
 X.509 przez `gpg.x509.program`, jak opisuje `git.commit`.
 Znacznik podpisany wymaga komunikatu; znacznik bez komunikatu pozostaje lekki
 i niepodpisany.
+Wynik podpisanego znacznika ma uwagę `signed` z kluczem, który go podpisał,
+tak jak wynik `git.commit`.
 
 `action: delete` usuwa odwołanie znacznika, z jego pliku luźnego i z `packed-refs`;
 obiekt znacznika pozostaje w bazie obiektów.

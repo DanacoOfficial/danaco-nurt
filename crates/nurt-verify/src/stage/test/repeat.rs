@@ -6,7 +6,7 @@
 // Responsibility:   Repetitions of a test run that find the tests whose results differ (`test.run repetitions`).
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repetitions of a test run that find the tests whose results differ
@@ -25,9 +25,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::record::{
-    FieldValue, TestResult, TestRunStatus, TestStatus, TestUnstable,
-};
+use nurt_contracts::record::{FieldValue, TestResult, TestRunStatus, TestStatus, TestUnstable};
 use nurt_contracts::stage::{EffectOutcome, ExecCtx, RecordStream, StageOutput};
 use nurt_contracts::value::{Duration as ValueDuration, Record, Value};
 use nurt_proc::ToolResult;
@@ -72,7 +70,10 @@ pub(super) struct Repeated {
 impl Repeated {
     /// Sets `repetitions`, and `unstable` and `flaky` when a test differed.
     pub(super) fn add_to(&self, record: &mut Record) {
-        record.set("repetitions", Value::Int(i64::try_from(self.count).unwrap_or(i64::MAX)));
+        record.set(
+            "repetitions",
+            Value::Int(i64::try_from(self.count).unwrap_or(i64::MAX)),
+        );
         if self.unstable.is_empty() {
             return;
         }
@@ -117,10 +118,9 @@ fn merge(rounds: &[Round]) -> (Vec<TestResult>, TestRunStatus, Vec<TestUnstable>
         }
         let better = tally.shown.is_none()
             || (failed
-                && tally
-                    .shown
-                    .as_ref()
-                    .is_some_and(|shown| !matches!(shown.status, TestStatus::Failed | TestStatus::Error)));
+                && tally.shown.as_ref().is_some_and(|shown| {
+                    !matches!(shown.status, TestStatus::Failed | TestStatus::Error)
+                }));
         if better {
             tally.shown = Some(case);
         }
@@ -308,11 +308,17 @@ mod tests {
     /// unstable test.
     #[test]
     fn equal_rounds_have_no_unstable_test() {
-        let passed = round(TestRunStatus::Passed, vec![case("a", TestStatus::Passed, None)]);
+        let passed = round(
+            TestRunStatus::Passed,
+            vec![case("a", TestStatus::Passed, None)],
+        );
         let (_, status, unstable) = merge(&[passed.clone(), passed]);
         assert_eq!(status, TestRunStatus::Passed);
         assert!(unstable.is_empty());
-        let failed = round(TestRunStatus::Failed, vec![case("a", TestStatus::Failed, None)]);
+        let failed = round(
+            TestRunStatus::Failed,
+            vec![case("a", TestStatus::Failed, None)],
+        );
         let (_, status, unstable) = merge(&[failed.clone(), failed]);
         assert_eq!(status, TestRunStatus::Failed);
         assert!(unstable.is_empty());
@@ -322,8 +328,14 @@ mod tests {
     /// trip through the data of a job.
     #[test]
     fn tests_of_some_rounds_are_kept_and_a_round_is_stored_as_data() {
-        let first = round(TestRunStatus::Passed, vec![case("a", TestStatus::Passed, None)]);
-        let second = round(TestRunStatus::Passed, vec![case("b", TestStatus::Passed, None)]);
+        let first = round(
+            TestRunStatus::Passed,
+            vec![case("a", TestStatus::Passed, None)],
+        );
+        let second = round(
+            TestRunStatus::Passed,
+            vec![case("b", TestStatus::Passed, None)],
+        );
         let stored = serde_json::to_value(vec![first, second]).unwrap();
         let rounds: Vec<Round> = serde_json::from_value(stored).unwrap();
         let (results, _, unstable) = merge(&rounds);

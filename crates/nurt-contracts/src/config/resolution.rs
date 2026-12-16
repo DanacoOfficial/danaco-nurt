@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of the configuration: levels and layers, the known keys, the errors and the layer of the environment variables.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -404,7 +404,7 @@ pub fn known_keys() -> Result<Vec<String>, ConfigError> {
     Ok(keys)
 }
 
-/// Section that release 0.1.10 and earlier used for the keys of
+/// Section that release 0.1.11 and earlier used for the keys of
 /// `[nurt-trash]` and `[nurt-log]`.
 pub(super) const FORMER_SECTION: &str = "journal";
 
@@ -417,7 +417,10 @@ pub(super) fn renamed_key(segments: &[String]) -> Option<String> {
     }
     let fields: Vec<&str> = rest.iter().map(String::as_str).collect();
     let section = match fields.as_slice() {
-        ["max_ops" | "session_idle" | "count_undo_as_op" | "history_keep", ..]
+        [
+            "max_ops" | "session_idle" | "count_undo_as_op" | "history_keep",
+            ..,
+        ]
         | ["floor", "max_ops", ..] => "nurt-log",
         _ => "nurt-trash",
     };
@@ -441,7 +444,7 @@ pub(super) fn default_values() -> Result<Map<String, Json>, ConfigError> {
 /// # Errors
 ///
 /// Returns a [`ConfigError`] naming the key and the layer for a key of the
-/// former section of release 0.1.10 and earlier and for a value given for a
+/// former section of release 0.1.11 and earlier and for a value given for a
 /// table.
 pub(super) fn gate(
     known: &KnownKeys,
@@ -513,7 +516,11 @@ pub(super) fn lowers_floor(merged: &Map<String, Json>, segments: &[String], valu
 }
 
 /// Checks the value at the path against the defaults.
-pub(super) fn probe(defaults: &Map<String, Json>, segments: &[String], value: Json) -> Result<(), String> {
+pub(super) fn probe(
+    defaults: &Map<String, Json>,
+    segments: &[String],
+    value: Json,
+) -> Result<(), String> {
     let mut candidate = defaults.clone();
     set_path(&mut candidate, segments, value);
     serde_json::from_value::<Config>(Json::Object(candidate))
@@ -739,7 +746,11 @@ pub const ENV_VARS: &[EnvVar] = &[
         EnvKind::Text,
     ),
     env("NURT_TRASH_OVERSIZE", "nurt-trash.oversize", EnvKind::Text),
-    env("NURT_TRASH_OVERWRITE", "nurt-trash.overwrite", EnvKind::Text),
+    env(
+        "NURT_TRASH_OVERWRITE",
+        "nurt-trash.overwrite",
+        EnvKind::Text,
+    ),
     env(
         "NURT_TRASH_NETWORK",
         "nurt-trash.volumes.network",
@@ -755,6 +766,7 @@ pub const ENV_VARS: &[EnvVar] = &[
     env("NURT_SPACE_POLL_MS", "space.poll_ms", EnvKind::Integer),
     env("NURT_RUN_TIMEOUT", "run.timeout", EnvKind::Text),
     env("NURT_RUN_WAIT", "run.wait", EnvKind::Text),
+    env("NURT_RUN_DENIED_SHELLS", "run.denied_shells", EnvKind::List),
     env("NURT_LANGUAGE", "output.language", EnvKind::Text),
     env("NURT_COLOR", "output.color", EnvKind::Text),
     env("NURT_RESULTS_DIR", "output.results_dir", EnvKind::Text),
@@ -776,7 +788,7 @@ pub const ENV_VARS: &[EnvVar] = &[
 /// # Errors
 ///
 /// Returns [`ConfigError`] when a boolean variable has another value, and
-/// for a variable of release 0.1.10 and earlier, naming its new name.
+/// for a variable of release 0.1.11 and earlier, naming its new name.
 ///
 /// # Examples
 ///
@@ -815,11 +827,11 @@ where
     Ok(layer)
 }
 
-/// Prefix of the variables that release 0.1.10 and earlier used for the keys
+/// Prefix of the variables that release 0.1.11 and earlier used for the keys
 /// of `[nurt-trash]` and `[nurt-log]`.
 pub(super) const FORMER_VARIABLE: &str = "NURT_JOURNAL";
 
-/// New name of a variable of release 0.1.10 and earlier: the step limit moved
+/// New name of a variable of release 0.1.11 and earlier: the step limit moved
 /// to `NURT_LOG_MAX_OPS`, the switch and every other limit to `NURT_TRASH*`.
 pub(super) fn renamed_variable(name: &str) -> Option<String> {
     let rest = name.strip_prefix(FORMER_VARIABLE)?;

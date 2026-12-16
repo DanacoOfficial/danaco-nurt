@@ -3,15 +3,15 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           bench/activity/results/session-5f04dac1.md -->
-<!-- Responsibility:   Reference measurement of the session 5f04dac1 of the release 0.1.10: the calls by shape and the programs of the shell commands. -->
+<!-- Responsibility:   Reference measurement of the session 5f04dac1 of the release 0.1.11: the calls by shape and the programs of the shell commands. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-10 -->
+<!-- Version:          0.1.11, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Reference measurement: session 5f04dac1
 
-Measured on 2026-12-10 with `bench/activity/activity_map.py --session 5f04dac1` on the transcript of the session of the agent that works on the release 0.1.10, before the changes of the topics 7 and 18. The measurement is repeated on the same actions after the changes, and the two reports are compared.
+Measured on 2026-12-10 with `bench/activity/activity_map.py --session 5f04dac1` on the transcript of the session of the agent that works on the release 0.1.11, before the changes of the topics 7 and 18. The measurement is repeated on the same actions after the changes, and the two reports are compared.
 
 Transcripts: 1; calls of tools: 871; calls with a shell command: 337.
 

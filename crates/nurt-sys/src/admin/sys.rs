@@ -6,7 +6,7 @@
 // Responsibility:   The system seen by the administration commands: programs that read and change it, files that describe it, the clock and the operating system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The system seen by the administration commands: programs that read and
@@ -338,14 +338,14 @@ impl Sys for CtxSys<'_> {
             name: "LC_ALL".to_owned(),
             value: Some("C".to_owned()),
         }];
-        spec.env = call
-            .env
-            .iter()
-            .map(|(name, value)| nurt_contracts::services::EnvVar {
-                name: name.clone(),
-                value: Some(value.clone()),
-            })
-            .collect();
+        spec.env.extend(
+            call.env
+                .iter()
+                .map(|(name, value)| nurt_contracts::services::EnvVar {
+                    name: name.clone(),
+                    value: Some(value.clone()),
+                }),
+        );
         spec.timeout_ms = self
             .ctx
             .remaining()

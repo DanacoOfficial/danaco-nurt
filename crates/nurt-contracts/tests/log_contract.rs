@@ -6,7 +6,7 @@
 // Responsibility:   Checks of the log and file system contracts.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of the log and file system contracts: object safety and thread
@@ -25,8 +25,8 @@ use nurt_contracts::fs::{
     FsWrite, Provider, ProviderWrite, ReadHandle, ScopePurpose, TxScope, WriteHandle,
 };
 use nurt_contracts::log::{
-    Admission, AdmissionDecision, EntryState, Expect, LogStore, MutationTx, OpId, OpKind,
-    OpState, PreserveMode, TargetAction, TargetPath, TargetSpec,
+    Admission, AdmissionDecision, EntryState, Expect, LogStore, MutationTx, OpId, OpKind, OpState,
+    PreserveMode, TargetAction, TargetPath, TargetSpec,
 };
 use nurt_contracts::report::Irreversible;
 use serde_json::json;

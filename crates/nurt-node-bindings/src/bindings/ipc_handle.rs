@@ -6,7 +6,7 @@
 // Responsibility:   Sends and receives handles (sockets and servers) over the IPC channel of a child process.
 // Dependencies:     nurt_js, libc, crate::bindings::stream_wrap
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Handles over the IPC channel.
@@ -24,7 +24,9 @@
 //! the reading of the control messages; each one states what it relies on.
 //! Windows has no such channel: a write with a handle fails there.
 
-use nurt_js::{JsResult, PropertyKey, Scope, ScopeExt, Value};
+use nurt_js::{JsResult, Scope, Value};
+#[cfg(unix)]
+use nurt_js::{PropertyKey, ScopeExt};
 
 use crate::bindings::stream_wrap::stream_of;
 
@@ -140,10 +142,15 @@ fn send_first(
     header.msg_iov = &raw mut vector;
     header.msg_iovlen = 1;
     header.msg_control = control.as_mut_ptr().cast();
+    #[allow(
+        clippy::useless_conversion,
+        reason = "the type of msg_controllen differs between the platforms"
+    )]
     // SAFETY: `CMSG_SPACE` only computes a size.
-    header.msg_controllen = unsafe { libc::CMSG_SPACE(fd_size()) }
+    let control_length = unsafe { libc::CMSG_SPACE(fd_size()) }
         .try_into()
         .unwrap_or_default();
+    header.msg_controllen = control_length;
     // SAFETY: `msg_control` points to `control`, which is aligned to 8 bytes
     // and larger than the space of one `SCM_RIGHTS` message, so the first
     // header and its data lie inside it.
@@ -151,7 +158,12 @@ fn send_first(
         let message = libc::CMSG_FIRSTHDR(&raw const header);
         (*message).cmsg_level = libc::SOL_SOCKET;
         (*message).cmsg_type = libc::SCM_RIGHTS;
-        (*message).cmsg_len = libc::CMSG_LEN(fd_size()).try_into().unwrap_or_default();
+        #[allow(
+            clippy::useless_conversion,
+            reason = "the type of cmsg_len differs between the platforms"
+        )]
+        let length = libc::CMSG_LEN(fd_size()).try_into().unwrap_or_default();
+        (*message).cmsg_len = length;
         std::ptr::write_unaligned(libc::CMSG_DATA(message).cast::<i32>(), fd);
     }
     loop {
@@ -194,9 +206,14 @@ pub(crate) fn receive(
     header.msg_iov = &raw mut vector;
     header.msg_iovlen = 1;
     header.msg_control = control.as_mut_ptr().cast();
-    header.msg_controllen = std::mem::size_of_val(&control)
+    #[allow(
+        clippy::useless_conversion,
+        reason = "the type of msg_controllen differs between the platforms"
+    )]
+    let control_length = std::mem::size_of_val(&control)
         .try_into()
         .unwrap_or_default();
+    header.msg_controllen = control_length;
     let count = loop {
         // SAFETY: `header` and everything it points to (`vector`, `buffer`
         // and `control`) live until the call returns and are writable.
@@ -228,6 +245,10 @@ fn descriptors(header: &libc::msghdr) -> Vec<Received> {
         while !message.is_null() {
             if (*message).cmsg_level == libc::SOL_SOCKET && (*message).cmsg_type == libc::SCM_RIGHTS
             {
+                #[allow(
+                    clippy::useless_conversion,
+                    reason = "the type of cmsg_len differs between the platforms"
+                )]
                 let length = usize::try_from((*message).cmsg_len).unwrap_or_default();
                 let head = usize::try_from(libc::CMSG_LEN(0)).unwrap_or_default();
                 let size = usize::try_from(fd_size()).unwrap_or(4);
@@ -280,7 +301,7 @@ pub(crate) fn adopt(scope: &mut dyn Scope, received: Received) -> JsResult<Value
 
 /// A handle cannot be received on Windows.
 #[cfg(not(unix))]
-pub(crate) fn adopt(scope: &mut dyn Scope, received: Received) -> JsResult<Value> {
+pub(crate) fn adopt(_scope: &mut dyn Scope, received: Received) -> JsResult<Value> {
     match received {}
 }
 

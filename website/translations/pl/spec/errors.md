@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Error codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Kody błędów {#error-codes}
@@ -92,7 +92,7 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_ARITY` | 1 | `NURT_E_ARG` | Nieprawidłowa liczba argumentów. |
 | `E_INVALID_VALUE` | 1 | `NURT_E_ARG` | Wartość ma właściwy typ, ale nie jest prawidłowa dla miejsca, na przykład wyrażenie cron, strefa czasowa lub zbyt krótki interwał. |
 | `E_CONFIG` | 0, 1 | `NURT_E_ARG` | Konfiguracja jest nieprawidłowa: nieznany klucz, wartość nieprawidłowego typu lub poza zakresem albo plik, który się nie parsuje; `location` wskazuje miejsce w pliku. |
-| `E_PATH_RELATIVE` | 1 | `NURT_E_ARG` | Podano ścieżkę względną bez parametru wywołania `base`. |
+| `E_PATH_RELATIVE` | 1 | `NURT_E_ARG` | Podano ścieżkę względną bez parametru wywołania `base`. Wyjątkiem są `paths` poleceń `git.stage`, `git.restore`, `git.commit` i `git.review`: ścieżka względna leży tam wewnątrz repozytorium polecenia, jak w `git add`, także przy `base`. |
 | `E_PATH_FOREIGN` | 1 | `NURT_E_ARG` | Ścieżka jest zapisana w postaci obcej dla systemu, na przykład litera dysku w systemie Linux lub nazwa, której system Windows nie dopuszcza. |
 | `E_ONE_EFFECT` | 1 | `NURT_E_ARG` | Więcej niż jeden etap zmieniający lub uruchamiający albo etap po skutku, który nie jest tam dozwolony; `next_steps` dzieli program. |
 | `E_OS_ONLY` | 1 | `NURT_E_ARG` | Polecenie istnieje tylko w innym systemie operacyjnym. |
@@ -106,13 +106,14 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_CONTINUATION_EXPIRED` | 2 | `NURT_E_ARG` | Kontynuacja odczytywana przez `next` wygasła lub została usunięta przez limity `continuation.max_age`, `continuation.max_count` lub `continuation.max_size`, albo żadna nie jest przechowywana; `next_steps` zawiera wywołanie, które ją wytworzyło. |
 | `E_EXTERNAL_MISSING` | 1, 5 | `NURT_OK` | Program wymagany przez polecenie nie jest zainstalowany; `fix` pokazuje, jak go zainstalować. |
 | `E_EXTERNAL_FAILED` | 2, 5 | `NURT_OK` | Program zewnętrzny używany przez polecenie, taki jak serwer języka, zawiódł lub złamał swój protokół. |
-| `E_PROGRAM_NOT_FOUND` | 1, 5 | `NURT_OK` | Program do uruchomienia nie został znaleziony w ścieżce wyszukiwania; `candidates` wymienia podobne nazwy. |
+| `E_PROGRAM_NOT_FOUND` | 1, 5 | `NURT_OK` | Program do uruchomienia nie został znaleziony w ścieżce wyszukiwania; `candidates` wymienia podobne nazwy. `fix` proponuje program ze ścieżki wyszukiwania tylko w odległości do 1 edycji dla nazwy do 5 znaków i do 2 edycji dla dłuższej, a dla nazwy działającego pliku wykonywalnego (`nurt`) jego pełną ścieżkę. |
 | `E_SPAWN` | 5 | `NURT_OK` | Nie udało się uruchomić programu: brak uprawnienia do wykonania, nieznany format, brakujący interpreter lub katalog roboczy. |
-| `E_ASSERT` | 3, 4, 5a | `NURT_OK` | Asercja nie jest spełniona. Przed skutkiem nic się nie zmieniło; po skutku skutek pozostaje, a raport jest kompletny. |
+| `E_ASSERT` | 3, 4, 5a | `NURT_OK` | Asercja nie jest spełniona. Przed skutkiem nic się nie zmieniło; po skutku skutek pozostaje, a raport jest kompletny, chyba że asercja stoi w sprawdzeniu `verify`, które wycofuje skutek (`E_ROLLED_BACK`). |
 | `E_BINARY` | 2, 5 | `NURT_OK` | Zawartość binarna tam, gdzie wymagany jest tekst. |
 | `E_DOC_PARSE` | 2, 5 | `NURT_E_ARG` | Plik nie jest prawidłowym dokumentem swojego formatu; `location` pokazuje miejsce. |
 | `E_FORMAT` | 2, 4, 5 | `NURT_OK` | Format jest uszkodzony lub nieobsługiwany, na przykład archiwum lub notatnik. |
 | `E_ENCRYPTED` | 2 | `NURT_OK` | Archiwum lub dokument jest zaszyfrowany. |
+| `E_ARCHIVE_UNSAFE` | 4 | `NURT_OK` | Element archiwum wskazuje poza katalog docelowy, a wywołanie ma `strict: true`; nic nie zostało wypakowane. |
 | `E_UNSUPPORTED_CONSTRUCT` | 4, 5 | `NURT_OK` | Konstrukcji dokumentu nie można zmienić bez utraty jego układu; konstrukcja jest nazwana w `found`; nic się nie zmieniło. |
 | `E_KEY_NOT_FOUND` | 2, 5 | `NURT_OK` | Ścieżka kluczy nie istnieje w dokumencie. |
 | `E_KEY_CONFLICT` | 5 | `NURT_OK` | Ścieżka kluczy przechodzi przez wartość innego rodzaju, na przykład indeks w mapie. |
@@ -137,8 +138,9 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_LIMIT` | 2, 5 | `NURT_OK` | Osiągnięto limit zasobów. |
 | `E_CONFIRM` | 4 | `NURT_OK` | Trwałe usunięcie z `confirm`, którego token nie pasuje już do celów, bo zbiór wpisów się zmienił albo token należy do innych celów; nic nie zostało usunięte. `fix` zawiera wywołanie z bieżącym żetonem. |
 | `E_APPROVAL_REQUIRED` | 4 | `NURT_OK` | Skutek zatrzymuje reguła stref ryzyka (`scope.zones`: polecenie krytyczne, podwyższone uprawnienia), a wywołanie go nie zatwierdza: status to `planned`, plan jest wypisany, a ten skutek niczego nie zmienił. Progi `scope.approve_targets` i `scope.approve_bytes` nie dają tego błędu. `fix` zawiera ten sam program, który powtarza się z opcją wywołania `approve: true` (wiersz poleceń `--approve`); `details.approve` wskazuje opcję, flagę i zmienną hosta. Polecenie `erase` nie używa tego błędu. |
+| `E_SHELL_DENIED` | 4 | `NURT_OK` | `run` uruchamia powłokę, której zabrania `run.denied_shells` (domyślnie `bash`, `sh`, `dash` i `ash`, które zastępuje Nurt): lista polecenia wymienia ją jako pierwszą, także po `env`, `sudo`, `doas`, `nice`, `nohup`, `timeout`, `stdbuf`, `setsid` albo `time`, albo wskazuje ją parametr `shell`. Nic nie zostało uruchomione. `found` wskazuje powłokę; `fix` zawiera program Nurt zastępujący wiersz `-c`, gdy korekta go zna. Potok powłoki zastępuje `run ["program", "argument"]` z `|> lines`, `filter` i `first`. |
 | `E_STAGE_FAILED` | 2, 5, 6 | `NURT_OK` | Etap zakończył się niepowodzeniem; `partial_read` w `details` może zawierać to, co odczytano. |
-| `E_ROLLED_BACK` | 2, 5, 6 | `NURT_OK` | Weryfikacja się nie powiodła, a skutek został wycofany. |
+| `E_ROLLED_BACK` | 2, 5, 6 | `NURT_OK` | Weryfikacja albo część konstrukcji (`steps`, `atomic`) nie powiodła się, a skutek został wycofany; przyczyna wskazuje, co zawiodło. |
 | `E_ROLLBACK_FAILED` | 2, 5, 6 | `NURT_OK` | Wycofanie nie mogło przywrócić wszystkiego; pliki są wymienione wraz z instrukcjami. |
 | `E_LOG_NOOP` | 4 | `NURT_OK` | Brak takiej operacji w koszu albo nic do cofnięcia lub ponowienia. |
 | `E_TRASH_EXPIRED` | 4 | `NURT_OK` | Wpis kosza wygasł; nic się nie zmieniło. |
@@ -157,7 +159,7 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_SERVICE` | 5 | `NURT_OK` | Menedżer usług zgłosił błąd. |
 | `E_SERVICE_NOT_RUNNING` | 2, 5 | `NURT_OK` | Usługa w tle instancji nie działa. |
 | `E_CATALOG` | 2 | `NURT_OK` | Jawnie skonfigurowanego katalogu programów nie można odczytać. |
-| `E_GIT_NOT_REPOSITORY` | 2 | `NURT_OK` | Ścieżka nie leży wewnątrz repozytorium; `candidates` wymienia pobliskie repozytoria. |
+| `E_GIT_NOT_REPOSITORY` | 2 | `NURT_OK` | Ścieżka nie leży wewnątrz repozytorium; `candidates` wymienia pobliskie repozytoria. Gdy w pobliżu nie ma repozytorium, `fix` to `git.init` tej ścieżki, z wyjątkiem ścieżki chronionej, która nie ma `fix`. |
 | `E_GIT_REVISION` | 2 | `NURT_OK` | Rewizja jest nieznana, niejednoznaczna lub źle zbudowana. |
 | `E_GIT_REF` | 2, 5 | `NURT_OK` | Nazwa referencji jest nieprawidłowa, istnieje, nie istnieje, nie jest scalona lub jest wyewidencjonowana gdzie indziej. |
 | `E_GIT_DIRTY` | 4 | `NURT_OK` | Zmiany lokalne zostałyby nadpisane; nic się nie zmieniło. |

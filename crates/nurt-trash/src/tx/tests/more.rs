@@ -6,7 +6,7 @@
 // Responsibility:   Second part of the tests of the transaction of the log
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -80,7 +80,11 @@ pub(super) fn theme_key(name: &str) -> ProviderKey {
     }
 }
 
-pub(super) fn provider_target(key: ProviderKey, action: TargetAction, expect: Expect) -> TargetSpec {
+pub(super) fn provider_target(
+    key: ProviderKey,
+    action: TargetAction,
+    expect: Expect,
+) -> TargetSpec {
     TargetSpec {
         path: TargetPath::Provider(key),
         action,

@@ -6,7 +6,7 @@
 // Responsibility:   Clock and host of the process that loaded the library.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Clock and host of the process that loaded the library.
@@ -30,8 +30,6 @@ const HOSTNAME_FILE: &str = "/proc/sys/kernel/hostname";
 const UNKNOWN: &str = "unknown";
 /// Host name used when the host reports none.
 const LOCALHOST: &str = "localhost";
-/// Time rules used when `TZ` is not set.
-const UTC: &str = "UTC";
 
 /// Current wall time of the system.
 pub(crate) fn now() -> WallTime {
@@ -125,7 +123,7 @@ impl SystemHost {
             } else {
                 PathStyle::Posix
             },
-            timezone: var("TZ").unwrap_or_else(|| UTC.to_owned()),
+            timezone: nurt_core::system::host_time_zone(),
             locale: var("LC_ALL").or_else(|| var("LANG")),
             cpus: std::thread::available_parallelism()
                 .ok()

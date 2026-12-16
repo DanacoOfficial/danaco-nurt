@@ -6,7 +6,7 @@
 // Responsibility:   Reopening of the staged file of a write, also when its permission bits refuse writing.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reopening of the staged file of a write, also when its permission bits
@@ -17,7 +17,7 @@
 //! (`file_mode: "0444"`) or of the copy of a read-only file (a git object) is
 //! opened for writing again by the commit, which its bits refuse; the owner
 //! gets the write bit for the time the handle is open and the original bits are
-//! set on the handle just before the file is switched in.
+//! set on the handle before the file is switched in.
 
 use nurt_contracts::fs::{
     AbsPath, Follow, FsError, FsErrorKind, FsResult, FsWrite, MetaChange, TxScope, WriteHandle,

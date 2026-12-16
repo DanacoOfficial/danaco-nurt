@@ -6,10 +6,13 @@
 // Responsibility:   Methods of the session that translate the parameters and values of cmdlets and the cmdlets with a form of their own.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
+
+/// Field of the record of `evaluate` that holds the value of a `let` name.
+const VALUE_FIELD: &str = "value";
 
 impl<'a> Session<'a> {
     /// Converts one bound parameter and places its values.
@@ -55,7 +58,16 @@ impl<'a> Session<'a> {
             return Ok(());
         }
         match param.role {
-            Some(Role::Path) if item.value.as_ref().is_some_and(is_variable) => return Ok(()),
+            Some(Role::Path) if item.value.as_ref().is_some_and(is_variable) => {
+                if let Some(path) = self.value_let_path(item) {
+                    let stage = built
+                        .stages
+                        .first_mut()
+                        .ok_or_else(|| self.internal((item.start, item.end)))?;
+                    stage.positional.insert(0, positional(path));
+                }
+                return Ok(());
+            }
             Some(Role::Path) if place.wildcard => {
                 built.wildcard_head =
                     self.wildcard_path(item, variant, bound, &mut built.stages)?;
@@ -679,6 +691,32 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// The path that a `let` name holds as a value: `$d = "C:/logs"` names a
+    /// text and not records, so a path parameter that reads `$d` takes the
+    /// value of the name (`@d.value`) and the name is not the input of the
+    /// pipeline. `None` for `$_` and for a name whose records are known.
+    pub(in super::super) fn value_let_path(&self, item: &BoundParam<'_>) -> Option<Expr> {
+        let Some(Value {
+            kind: ValueKind::Variable(var),
+            start,
+            end,
+        }) = &item.value
+        else {
+            return None;
+        };
+        if var.is_pipeline_item() {
+            return None;
+        }
+        let name = self.known_let(&var.name)?;
+        (self.let_record(&name) == Some(None)).then(|| {
+            Expr::Ref(Ref {
+                name,
+                fields: vec![VALUE_FIELD.to_owned()],
+                span: Some(self.span(*start, *end)),
+            })
+        })
+    }
+
     /// A path argument in Nurt notation; records the path correction.
     pub(in super::super) fn path_expr(&mut self, value: &Value) -> Result<Expr, Error> {
         let span = self.span(value.start, value.end);
@@ -815,7 +853,11 @@ impl<'a> Session<'a> {
     }
 
     /// `-Include` and `-Exclude` become `filter name ~ /…/i`.
-    pub(in super::super) fn name_filter(&self, item: &BoundParam<'_>, exclude: bool) -> Result<NurtStage, Error> {
+    pub(in super::super) fn name_filter(
+        &self,
+        item: &BoundParam<'_>,
+        exclude: bool,
+    ) -> Result<NurtStage, Error> {
         let span = self.span(item.start, item.end);
         let value = item
             .value
@@ -855,7 +897,11 @@ impl<'a> Session<'a> {
     }
 
     /// `-Name` of the registry: the value name is the last part of the path.
-    pub(in super::super) fn registry_name(&self, bound: &Bound<'_>, stages: &mut [StageArgs]) -> Result<(), Error> {
+    pub(in super::super) fn registry_name(
+        &self,
+        bound: &Bound<'_>,
+        stages: &mut [StageArgs],
+    ) -> Result<(), Error> {
         let Some(value) = bound
             .with_role(Role::RegistryName)
             .and_then(|item| item.value.as_ref())
@@ -882,7 +928,11 @@ impl<'a> Session<'a> {
     }
 
     /// `New-Item -Path D -Name F` names the entry `D/F`.
-    pub(in super::super) fn child_name(&self, bound: &Bound<'_>, stages: &mut [StageArgs]) -> Result<(), Error> {
+    pub(in super::super) fn child_name(
+        &self,
+        bound: &Bound<'_>,
+        stages: &mut [StageArgs],
+    ) -> Result<(), Error> {
         let Some(item) = bound.with_role(Role::ChildName) else {
             return Ok(());
         };
@@ -910,7 +960,10 @@ impl<'a> Session<'a> {
 
     /// `-ArgumentList`: a list is kept; one text with white space is split,
     /// which is probable, and the unsplit text is the alternative.
-    pub(in super::super) fn arguments(&self, item: &BoundParam<'_>) -> Result<(Vec<Expr>, Option<Vec<Expr>>), Error> {
+    pub(in super::super) fn arguments(
+        &self,
+        item: &BoundParam<'_>,
+    ) -> Result<(Vec<Expr>, Option<Vec<Expr>>), Error> {
         let Some(value) = &item.value else {
             return Ok((Vec::new(), None));
         };

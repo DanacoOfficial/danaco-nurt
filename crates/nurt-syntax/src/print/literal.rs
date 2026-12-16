@@ -6,7 +6,7 @@
 // Responsibility:   Canonical spelling of literals, identifiers and names.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Canonical spelling of literals, identifiers and names.
@@ -106,11 +106,27 @@ pub(crate) fn text(value: &str) -> String {
     }
 }
 
+/// Spells a text literal on one line: as [`text`], except that a text with a
+/// tab or a line feed is quoted with escapes, so that a message that shows a
+/// program on one line shows it as it reads back.
+pub(crate) fn text_on_one_line(value: &str) -> String {
+    if value.contains(['\t', '\n']) {
+        quoted_text(value)
+    } else {
+        text(value)
+    }
+}
+
 /// Spells the text literal of an expression. In the quoted form the
 /// characters `{@` are written `{{@`, because `{@` starts a place for a value
-/// there; the raw form holds no places.
-pub(crate) fn text_value(value: &str) -> String {
-    let spelled = text(value);
+/// there; the raw form holds no places. `one_line` spells it as
+/// [`text_on_one_line`].
+pub(crate) fn text_value(value: &str, one_line: bool) -> String {
+    let spelled = if one_line {
+        text_on_one_line(value)
+    } else {
+        text(value)
+    };
     if spelled.starts_with('"') {
         spelled.replace("{@", "{{@")
     } else {
@@ -414,9 +430,22 @@ mod tests {
                 (r"C:\proj", r#"r"C:\proj""#),
                 (r#"import "fmt""#, r##"r#"import "fmt""#"##),
                 ("a\"#b", "r##\"a\"#b\"##"),
-                ("one \"1\"\ntwo\t", "r#\"one \"1\"\ntwo\t\"#"),
             ],
             text,
+        ));
+    }
+
+    /// Covers the case: a text with a line break keeps the raw form, and the
+    /// form on one line quotes it with escapes.
+    #[test]
+    fn text_with_a_line_break_and_a_quote_is_quoted_on_one_line() {
+        assert!(check(
+            &[("one \"1\"\ntwo\t", "r#\"one \"1\"\ntwo\t\"#")],
+            text,
+        ));
+        assert!(check(
+            &[("one \"1\"\ntwo\t", r#""one \"1\"\ntwo\t""#)],
+            text_on_one_line,
         ));
     }
 
@@ -428,7 +457,7 @@ mod tests {
                 ("a{b}", r#""a{b}""#),
                 (r#"{@"x""#, r##"r#"{@"x""#"##),
             ],
-            text_value,
+            |value| text_value(value, false),
         );
     }
 

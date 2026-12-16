@@ -6,7 +6,7 @@
 // Responsibility:   The `lines` command: the lines of a file, or of input content, as `line` records.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `lines` command: the lines of a file, or of input content, as `line`
@@ -848,9 +848,16 @@ mod tests {
         let started = std::time::Instant::now();
         let lines = source(&ctx, &args(Some(&path), None)).unwrap();
         let elapsed = started.elapsed();
-        assert!(elapsed < std::time::Duration::from_millis(200), "{elapsed:?}");
+        assert!(
+            elapsed < std::time::Duration::from_millis(200),
+            "{elapsed:?}"
+        );
         assert!(lines.len() >= 4);
-        assert!(lines.iter().all(|line| line.text == "a line of text in a large file"));
+        assert!(
+            lines
+                .iter()
+                .all(|line| line.text == "a line of text in a large file")
+        );
     }
 
     /// Checks that the start of a file cut for a demand holds complete lines

@@ -6,7 +6,7 @@
 // Responsibility:   Execution context, test project and tool programs for the tests of the analysis commands.
 // Dependencies:     nurt_contracts, nurt_testkit, services
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-03
+// Version:          0.1.11, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution context, test project and tool programs for the tests of the
@@ -253,9 +253,7 @@ impl Workspace {
         let log = Arc::new(RecordingLog::new(Arc::new(VirtualFs::new(clock))));
         let store: Arc<dyn LogStore> = log.clone();
         (
-            self.builder(self.bin.path().as_os_str())
-                .log(store)
-                .build(),
+            self.builder(self.bin.path().as_os_str()).log(store).build(),
             log,
         )
     }

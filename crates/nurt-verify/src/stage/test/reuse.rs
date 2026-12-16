@@ -6,7 +6,7 @@
 // Responsibility:   Reuse of a stored run that passed for the same code and the same command (`test.run cache: true`).
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reuse of a stored run that passed for the same code and the same command
@@ -55,8 +55,8 @@ impl Reuse {
     /// The stored run as the outcome of a call: the header and the results,
     /// without a process, a new run in the history or a change of the times.
     pub(super) fn into_outcome<'a>(self) -> EffectOutcome<'a> {
-        let output = StageOutput::records(RecordStream::from_records(self.items))
-            .with_header(self.header);
+        let output =
+            StageOutput::records(RecordStream::from_records(self.items)).with_header(self.header);
         EffectOutcome::new(output)
     }
 }

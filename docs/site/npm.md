@@ -10,7 +10,7 @@ order: 15
 <!-- Responsibility:   Documents the npm and npx personalities of Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Packages (npm and npx)
 
@@ -95,6 +95,34 @@ commands that only read run without the trash. The
 variable `NURT_NPM_TRASH=off` turns the trash off; on memory-backed volumes
 such as `tmpfs` the previous content is kept in the trash of the volume of the
 state directory of the account, so `nurt undo` works there too.
+
+npm started by a program `run` of Nurt whose watched directories hold the
+project (`watch`, by default the working directory of the program) makes no
+entry of its own: `run` passes its watched directories in the variable
+`NURT_RUN_WATCH`, and the changes are recorded once, in the entry of the run
+and in its session. `run` passes the variable only when it kept the previous
+content of every watched file; with `track_changes: none`, `run.preimage: off`,
+a skipped automatic detection or a reached limit of the previous content, npm
+makes its own entry. A project outside the watched directories is recorded by
+npm as described above. With the watched directories `run` passes
+`NURT_RUN_MARKER`, the path of a marker file that the run holds locked until
+it ends; npm leaves its changes to the run only while the run holds that
+lock, so npm started later by a process that outlived the run, or after a
+crash of the run, records its own entry. Only a path of the shape that `run`
+gives (`…/run-markers/<pid>-<n>.run`, a regular file) is a marker; another
+value is neither locked nor removed. While npm works it holds a shared lock
+on the file of the users beside the marker, and the run waits for that lock
+before its last scan, up to 10 minutes, also for npm that the program left
+running. The run keeps the lock until its marker is removed, so npm that
+starts from the last scan on records its own entry. Only when the run stopped
+waiting (the note `detection_scope`; the run removes its marker at once) does
+npm still at work write a warning on the standard error: its changes after
+the last scan of the run are in no entry.
+
+The previous content of `node_modules` is not kept. A `run` that deleted or
+changed paths there, for example `npm uninstall`, marks its entry irreversible
+with the number of paths: `undo` restores `package.json` and
+`package-lock.json`, and `npm install` installs the packages again.
 
 ## Executables and scripts
 

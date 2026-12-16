@@ -6,7 +6,7 @@
 // Responsibility:   Retention scenarios on the full log stack.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Retention scenarios on the full log stack: step, age and size limits,
@@ -26,7 +26,7 @@ use nurt_contracts::config::{
 };
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::log::{
-    Expect, LogNotable, LimitsRequest, LimitsScope, Mutation, MutationTx, OnConflict, OpId,
+    Expect, LimitsRequest, LimitsScope, LogNotable, Mutation, MutationTx, OnConflict, OpId,
     OpState, PreserveMode, RescueSite, RollbackReason, SessionId, TargetAction, TargetIndex,
     TargetPath, TargetSpec, UndoSelector,
 };

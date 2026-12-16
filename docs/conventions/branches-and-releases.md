@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the branches, the order of a release and the state of main. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-14 -->
+<!-- Version:          0.1.11, 2026-12-14 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Branches and releases
@@ -189,11 +189,15 @@ request (`gh workflow run <file> --ref release-X.Y.Z`) and do not hold the
 release. The workflows that publish packages (`bindings-python`,
 `bindings-dotnet`, `bindings-java`, `integrations-containers`,
 `integrations-devcontainer` and `integrations-vscode`) run when the release is
-published. The property tests with their full number of cases run with
+published. After the publication `tools/release/after-publish.sh` checks the
+published files and their signatures, follows winget, sets the repository on
+GitHub, announces the release, builds the website (`website.yml`), runs the
+program of the host and opens the next release branch `release-X.Y.(Z+1)`.
+The property tests with their full number of cases run with
 `NURT_PROPTEST_FULL=1`.
 
 The script `tests/run-all.sh` keeps every step of the check (`head`, `fmt`,
-`patterns`, `clippy`, `build`, `test`, `doctest`, `differential`, `doc`,
+`patterns`, `clippy`, `build`, `test`, `doctest`, `differential`, `conformance`, `doc`,
 `docgen-repository`, `deny`, `advisories`, `hygiene-content`,
 `hygiene-style`, `hygiene-headers`, `shell-scripts`, `actionlint`,
 `release-tests`, the checks of the bindings and `generated-files`) for a run on

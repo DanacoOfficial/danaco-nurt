@@ -6,7 +6,7 @@
 <!-- Responsibility:   Inventory of the identity guidelines and the commands that write them. -->
 <!-- Dependencies:     the files of this folder. -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-04 -->
+<!-- Version:          0.1.11, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Identity guidelines
 
@@ -26,7 +26,8 @@ This folder holds the two editions of the identity guidelines of Danaco Nurt and
 | `build.py`, `letters.py`, `lockup.py` | construction of the mark, the drawn letters and the lockups of the identity of release 0.1.0, used by edition 0.1.0 |
 | `raster/social-card.png`, `render/nurt-hero.png` | images of the identity of release 0.1.0 shown in edition 0.1.0 |
 | `pack/build/kit/` | the kit of the production identity: geometry, mark, wordmark, text as outlines, boards, rasterisation |
-| `pack/backgrounds/`, `pack/icons/`, `pack/lockups/`, `pack/mockups/`, `pack/render/`, `pack/board-before-after.png` | the images of the production identity shown in edition 0.1.1 |
+| `pack/icons/`, `pack/mockups/` | the images of the production identity shown in edition 0.1.1 that exist only in the pack: the application icons and the mockups |
+| `../raster/`, `../render/`, `../boards/`, `../icons/` | the other images shown in edition 0.1.1 (backgrounds, emboss lockups, social card, renders, board before/after, Linux and web icons); the repository keeps each of them once, and `book_production.py` reads them there (table `SHARED`) when the pack does not hold them |
 
 ## Writing the guidelines
 

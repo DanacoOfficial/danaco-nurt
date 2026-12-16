@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the branches, the order of a release and the state of main. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Gałęzie i wydania {#branches-and-releases}
@@ -142,7 +142,7 @@ tools/release/full-check.sh
 
 Skrypt `tests/run-all.sh` wykonuje kroki `head`, `fmt`, `patterns` (odświeżenie wzorców kontraktów,
 golden, korpusu, skrótów i definicji narzędzi, które nie może niczego zmienić),
-`clippy`, `build`, `test`, `doctest`, `differential`, `doc`,
+`clippy`, `build`, `test`, `doctest`, `differential`, `conformance`, `doc`,
 `docgen-repository`, `deny`, `advisories`, `hygiene-content`, `hygiene-style`,
 `hygiene-headers`, `shell-scripts`,
 `actionlint`, `release-tests`, następnie kontrole, które workflow powiązań

@@ -484,7 +484,7 @@
           {
             "path": "a.txt",
             "type": "file",
-            "content_utf8": "Alpha\nbetA\n"
+            "content_utf8": "AlphA\nbetA\n"
           },
           {
             "path": "b.txt",

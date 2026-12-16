@@ -6,7 +6,7 @@
 // Responsibility:   Computation and application of the edits of a rename: candidates, text positions, leftovers and the applier with its verification.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -551,7 +551,12 @@ pub(super) fn file_contains(ctx: &ExecCtx, path: &FsPath, needle: &[u8]) -> bool
 }
 
 /// Returns the occurrences that remain in the file.
-pub(super) fn leftovers_in(ctx: &ExecCtx, state: &RenameState, path: &FsPath, text: &str) -> Vec<Leftover> {
+pub(super) fn leftovers_in(
+    ctx: &ExecCtx,
+    state: &RenameState,
+    path: &FsPath,
+    text: &str,
+) -> Vec<Leftover> {
     if !text.contains(&state.from) {
         return Vec::new();
     }
@@ -847,6 +852,7 @@ impl Applier<'_> {
     pub(super) fn apply(&self, tx: &mut dyn MutationTx) -> Result<EffectOutcome<'static>> {
         self.check_fresh()?;
         let mut contents = Vec::new();
+        let mut bases = Vec::new();
         for target in &self.state.targets {
             self.ctx.checkpoint()?;
             let content = match target.action {
@@ -854,9 +860,13 @@ impl Applier<'_> {
                     let base = base_text(self.ctx, &target.base)?;
                     let after = apply_edits(&base, &target.edits);
                     let before = self.problems(target, &base);
+                    bases.push(Some(base));
                     Some((after, before))
                 }
-                TargetKind::Delete | TargetKind::Rename { .. } => None,
+                TargetKind::Delete | TargetKind::Rename { .. } => {
+                    bases.push(None);
+                    None
+                }
             };
             contents.push(content);
         }
@@ -869,7 +879,18 @@ impl Applier<'_> {
         tx.preserve(&specs)?;
         self.mutate(tx, &contents)?;
         self.verify(&contents)?;
-        Ok(self.outcome())
+        let mut outcome = self.outcome();
+        for ((change, base), content) in outcome.changes.iter_mut().zip(&bases).zip(&contents) {
+            if let (Some(base), Some((after, _))) = (base, content)
+                && let Some((hunks, added, removed)) =
+                    crate::commands::edit::differences(change.path.as_str(), base, after)
+            {
+                change.added = Some(added);
+                change.removed = Some(removed);
+                change.diff = Some(hunks);
+            }
+        }
+        Ok(outcome)
     }
 
     /// Fails with `E_STALE` when a file read by the plan changed since.
@@ -1046,7 +1067,12 @@ impl Applier<'_> {
 /// Problems of `after` that `before` does not have. Messages are compared
 /// with the new name read as the old one, so a message that names the
 /// symbol is not counted as new.
-pub(super) fn new_problems(before: &[Problem], after: &[Problem], from: &str, to: &str) -> Vec<Problem> {
+pub(super) fn new_problems(
+    before: &[Problem],
+    after: &[Problem],
+    from: &str,
+    to: &str,
+) -> Vec<Problem> {
     let mut known: BTreeMap<String, usize> = BTreeMap::new();
     for problem in before {
         *known.entry(problem.message.clone()).or_default() += 1;

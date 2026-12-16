@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `git.reset`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `git.reset`.
@@ -15,8 +15,8 @@ use nurt_contracts::stage::{ArgValue, BoundArgs, EffectStage, StageImpl, StageIn
 use nurt_contracts::value::Value;
 
 use super::testing::{
-    Fixture, Log, RepoBuilder, blob_id, ctx, git_file, index_id, read, reflog_messages, rev,
-    state, two_commits, write,
+    Fixture, Log, RepoBuilder, blob_id, ctx, git_file, index_id, read, reflog_messages, rev, state,
+    two_commits, write,
 };
 use super::*;
 
@@ -345,8 +345,7 @@ fn the_stage_plans_and_applies_a_reset_with_an_effect_record() {
     );
     assert_eq!(read(&fx, "a.txt").as_deref(), Some("a1\n"));
     assert!(
-        log
-            .last_targets()
+        log.last_targets()
             .iter()
             .any(|path| path.ends_with("ORIG_HEAD"))
     );

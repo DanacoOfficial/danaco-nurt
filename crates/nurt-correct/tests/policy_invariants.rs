@@ -6,7 +6,7 @@
 // Responsibility:   Correction invariants checked on surface and bound trees, and a property test of path literals.
 // Dependencies:     nurt_contracts, proptest, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction invariants checked on surface and bound trees, and a property
@@ -451,6 +451,14 @@ fn compares_paths_with_the_allowed_rewrites() {
         PathCheck::Preserved
     );
     assert_eq!(path_check("/", "/", None), PathCheck::Preserved);
+    assert_eq!(
+        path_check("/srv/work/../work/one.txt", "/srv/work/one.txt", None),
+        PathCheck::Preserved
+    );
+    assert_eq!(
+        path_check("/srv/work/../other/one.txt", "/srv/work/one.txt", None),
+        PathCheck::Changed
+    );
     assert_eq!(path_check("C:\\", "C:/", None), PathCheck::Preserved);
     assert_eq!(
         path_check("~/notes", "/home/user/notes", None),

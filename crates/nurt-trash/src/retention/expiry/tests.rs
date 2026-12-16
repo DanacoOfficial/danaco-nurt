@@ -6,7 +6,7 @@
 // Responsibility:   Tests of expiry.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::config::{ConfigLayer, ConfigLevel};
@@ -16,10 +16,17 @@ use super::super::age::EntryTimeBasis;
 use super::super::testing::{GIB, MIB, MemStore, entry, mount, stamp_at};
 use super::*;
 
-/// Store with the volume `/home` of 500 GiB, 200 GiB free.
+/// Store with the volume `/home` of 500 GiB, 200 GiB free, and an age limit
+/// of 30 minutes in the system layer: shorter than the built-in 24 hours, so
+/// that the tests reach it in a few hours of the clock. A user layer of a test
+/// overrides it.
 fn store() -> MemStore {
     let store = MemStore::new();
     store.volume("/home", 500 * GIB, 200 * GIB);
+    store.layer(
+        ConfigLevel::System,
+        json!({ "nurt-trash": { "max_age": "30m" } }),
+    );
     store
 }
 
@@ -88,6 +95,34 @@ fn entries_of_a_session_that_has_not_ended_ignore_the_step_and_age_limits() {
     store.set_clock(5 * HOUR);
     let report = sweep_store(&store).unwrap();
     assert_eq!(report.expired.len(), 40, "the session ended after 4 hours");
+}
+
+/// Covers the case: a review with a spent time budget reclaims one entry per
+/// pass and reports the pass as incomplete until every entry is handled.
+#[test]
+fn a_review_with_a_time_budget_leaves_the_rest_for_later_passes() {
+    let store = store();
+    for op in 1..=40 {
+        store.add(of_session(op, Some("s1"), op), StepKind::Operation);
+    }
+    store.set_clock(5 * HOUR);
+    let first = sweep_store_within(&store, Some(Duration::ZERO)).unwrap();
+    let first_ops: Vec<u64> = expired(&first.report).iter().map(|(op, _)| *op).collect();
+    assert_eq!(first_ops, vec![1], "the oldest entry goes first");
+    assert!(!first.complete, "39 entries are left for later passes");
+    let mut passes = 1;
+    let mut total = first.report.expired.len();
+    loop {
+        let pass = sweep_store_within(&store, Some(Duration::ZERO)).unwrap();
+        total += pass.report.expired.len();
+        passes += 1;
+        if pass.complete {
+            break;
+        }
+        assert!(passes <= 41, "every pass reclaims at least one entry");
+    }
+    assert_eq!(total, 40);
+    assert!(sweep_store(&store).unwrap().expired.is_empty());
 }
 
 /// Covers the case: only the session that has not ended is exempt.
@@ -651,11 +686,7 @@ fn the_scope_account_leaves_the_entries_of_other_accounts_and_the_preview_agrees
 #[test]
 fn a_number_that_another_account_holds_is_never_released_by_an_account_scope() {
     let store = two_accounts_and_two_sessions();
-    let request = scoped(
-        LogScope::Account,
-        None,
-        PurgeSelector::Ids(vec![OpId(4)]),
-    );
+    let request = scoped(LogScope::Account, None, PurgeSelector::Ids(vec![OpId(4)]));
     assert!(purge_plan_store(&store, &request).unwrap().is_empty());
     assert!(purge_store(&store, &request).unwrap().released.is_empty());
 }

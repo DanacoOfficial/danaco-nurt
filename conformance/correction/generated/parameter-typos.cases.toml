@@ -319,6 +319,19 @@ ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\" follow_li
 corrections = [{ rule = 'L05', class = 'F', from = 'fol', to = 'follow_links' }]
 
 [[case]]
+id = 'correction/generated/parameter-typos/archive-create/owner-onwer'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter name onwer is within the distance threshold of owner only.'
+method = "correct"
+program = 'find "/home/user/app" |> archive.create "/home/user/a.zip" onwer: preserve'
+
+[case.expect]
+ran = "find \"/home/user/app\"\n|> archive.create \"/home/user/a.zip\" owner: preserve"
+corrections = [{ rule = 'L02', class = 'F', from = 'onwer', to = 'owner' }]
+
+[[case]]
 id = 'correction/generated/parameter-typos/archive-extract/strip-components-srtip-components'
 kind = "correction"
 class = "mandatory"
@@ -336,13 +349,13 @@ id = 'correction/generated/parameter-typos/archive-extract/strip-components-pref
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The prefix str names only the parameter strip_components.'
+summary = 'The prefix strip names only the parameter strip_components.'
 method = "correct"
-program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" str: 0'
+program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" strip: 0'
 
 [case.expect]
 ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" strip_components: 0'
-corrections = [{ rule = 'L05', class = 'F', from = 'str', to = 'strip_components' }]
+corrections = [{ rule = 'L05', class = 'F', from = 'strip', to = 'strip_components' }]
 
 [[case]]
 id = 'correction/generated/parameter-typos/archive-extract/on-conflict-on-ocnflict'
@@ -351,10 +364,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The parameter name on_ocnflict is within the distance threshold of on_conflict only.'
 method = "correct"
-program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_ocnflict: overwrite'
+program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_ocnflict: error'
 
 [case.expect]
-ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: overwrite'
+ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: error'
 corrections = [{ rule = 'L02', class = 'F', from = 'on_ocnflict', to = 'on_conflict' }]
 
 [[case]]
@@ -364,10 +377,10 @@ class = "mandatory"
 language = "1.0"
 summary = 'The prefix on_c names only the parameter on_conflict.'
 method = "correct"
-program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_c: overwrite'
+program = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_c: error'
 
 [case.expect]
-ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: overwrite'
+ran = 'archive.extract "/home/user/app/a.zip" into: "/home/user/out" on_conflict: error'
 corrections = [{ rule = 'L05', class = 'F', from = 'on_c', to = 'on_conflict' }]
 
 [[case]]

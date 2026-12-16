@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of reports: targets, summary, operation number, listing, notable effects and irreversibility.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of reports: targets, summary, operation number, listing,
@@ -271,6 +271,43 @@ fn stated_targets_count_as_targets_when_no_change_is_listed() {
     );
 }
 
+/// A `when` whose branch that changes did not run and whose branch that reads
+/// did returns records: it matched what it read.
+#[test]
+fn a_program_that_returned_records_of_a_read_reports_no_nothing_matched() {
+    let ctx = ctx();
+    let page = |record_type, rows: Vec<Record>| RecordsPage {
+        record_type,
+        matched: Some(rows.len() as u64),
+        header: None,
+        rows,
+    };
+    let read = ReportBuilder::changing(&ctx, "when", ReportStatus::Ok)
+        .records(page(
+            RecordKind::Entry,
+            vec![Record::new(RecordKind::Entry)],
+        ))
+        .build()
+        .unwrap();
+    assert!(read.notable.is_empty(), "{:?}", read.notable);
+
+    // Without rows, or with records of an effect, the program still matched
+    // nothing.
+    let empty = ReportBuilder::changing(&ctx, "when", ReportStatus::Ok)
+        .records(page(RecordKind::Entry, Vec::new()))
+        .build()
+        .unwrap();
+    assert_eq!(empty.notable[0].code, Notable::NothingMatched);
+    let effect = ReportBuilder::changing(&ctx, "remove", ReportStatus::Ok)
+        .records(page(
+            RecordKind::Effect,
+            vec![Record::new(RecordKind::Effect)],
+        ))
+        .build()
+        .unwrap();
+    assert_eq!(effect.notable[0].code, Notable::NothingMatched);
+}
+
 #[test]
 fn a_program_that_ran_a_process_reports_no_nothing_matched() {
     let ctx = ctx();
@@ -516,11 +553,11 @@ fn corrections_require_the_canonical_text() {
         .unwrap();
     assert_eq!(report.corrections.len(), 1);
     assert_eq!(report.summary.unwrap().bytes_freed, Some(3277));
-    assert_eq!(
+    assert!(
         ReportBuilder::changing(&ctx, "remove", ReportStatus::Ok)
             .ran("remove x")
-            .build(),
-        Err(ReportViolation::RanWithoutCorrections)
+            .build()
+            .is_ok()
     );
 }
 

@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/dotnet/tests/Danaco.Nurt.Tests/SchemaConformanceTests.cs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 using System;
@@ -70,6 +70,7 @@ public sealed class SchemaConformanceTests
             Trace = true,
             Privilege = Privilege.Auto,
             AsUser = "deploy",
+            Answer = true,
         };
 
         JsonElement envelope = EnvelopeOf(Request.FromProgram("count", NotationVariant.C), options);

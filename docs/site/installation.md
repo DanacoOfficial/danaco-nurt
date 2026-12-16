@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Installation of Danaco Nurt: the executable for each operating system, the supported systems and the ways to install it. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Installation
 
@@ -18,19 +18,20 @@ Danaco Nurt is one executable for each operating system: `nurt` on Linux and mac
 
 ## Systems and archives
 
-The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.10.
+The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.11.
 
 | System | Architectures of the code | Release archive | Tests |
 |---|---|---|---|
 | Linux | x86_64, aarch64 | glibc and musl, each x86_64 and aarch64 | continuous integration |
 | Windows | x86_64, aarch64 | MSVC, x86_64 and aarch64 | continuous integration |
-| macOS | x86_64, aarch64 | none; build from source | continuous integration on macOS runners |
+| macOS | x86_64, aarch64 | x86_64 and aarch64, since 0.1.11 | continuous integration on macOS runners |
 
 | Target of the archive | System |
 |---|---|
 | `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu` | Linux with glibc |
 | `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` | Linux, static executable |
 | `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | Windows 10 or later |
+| `x86_64-apple-darwin`, `aarch64-apple-darwin` | macOS |
 
 The setup program for Windows requires Windows 10 version 1809 (build 17763) or later and checks it after it starts. `nurt.exe` is built with a Rust toolchain whose Windows targets support Windows 10 and later.
 
@@ -89,10 +90,10 @@ Every change is recorded in the log `setup-log.jsonl` in the installation folder
 The silent mode installs without a window:
 
 ```text
-nurt-0.1.10-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.10-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.10-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
-nurt-0.1.10-x86_64-pc-windows-msvc-setup.exe /S --undo
+nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
+nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S --undo
 ```
 
 | Switch | Effect |
@@ -161,7 +162,7 @@ To run a machine without the programs:
 
 1. Install Nurt and check that the names answer: `node --version`, `pwsh -Command 1+1`, `bash -c "echo ok"`, `cmd /C ver` print the answers of Nurt. `nurt doctor` lists a subcommand that the build does not contain.
 2. Remove the programs with the tool that installed them: `apt remove nodejs npm`, `brew uninstall node`, `winget uninstall OpenJS.NodeJS` for Node.js; `winget uninstall Microsoft.PowerShell` or `apt remove powershell` for PowerShell 7. Windows PowerShell 5.1 and `cmd.exe` are parts of Windows: their files stay on the disk, and with the installation for all users and the option "Replace cmd.exe (IFEO)" no start of them takes place. `bash` and `sh` of a Linux distribution are required by its own packages; remove them only on a system whose packages do not need them.
-3. Programs that run a batch file or a shell line through `run` need no program of the system either: `run ["bash", "-c", "..."]` and `run ["cmd", "/C", "..."]` start the interpreter of Nurt when `PATH` has no such program.
+3. Programs that run a batch file or a shell line through `run` need no program of the system either: `run ["bash", "-c", "..."]` and `run ["cmd", "/C", "..."]` start the interpreter of Nurt when `PATH` has no such program; `bash`, `sh`, `dash` and `ash` run only when `run.denied_shells` does not name them (by default it names them).
 
 `install.ps1`, winget, Scoop and Chocolatey install `nurt.exe` only; the names, `ComSpec` and the file types are made by the setup wizard (or its silent mode).
 

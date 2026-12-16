@@ -6,7 +6,7 @@
 // Responsibility:   Cmdlets of the core library for commands, help, locations and drives, and the registration of the core cmdlets.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -138,7 +138,10 @@ pub(super) fn get_location(cx: &mut dyn CmdletContext) -> Result<(), RuntimeErro
 }
 
 /// Resolves the text to a location.
-pub(super) fn resolve_location(cx: &mut dyn CmdletContext, text: &str) -> Result<PsLocation, RuntimeError> {
+pub(super) fn resolve_location(
+    cx: &mut dyn CmdletContext,
+    text: &str,
+) -> Result<PsLocation, RuntimeError> {
     let path = CallContext::resolve_path(cx, text);
     let metadata = std::fs::metadata(&path);
     match metadata {

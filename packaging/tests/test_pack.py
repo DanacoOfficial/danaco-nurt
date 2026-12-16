@@ -6,7 +6,7 @@
 # Responsibility:   Script test_pack.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-04
+# Version:          0.1.11, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of packaging/release/pack.py."""
@@ -73,6 +73,22 @@ class PackTest(unittest.TestCase):
                 return set(archive.namelist())
         with tarfile.open(path) as archive:
             return {member.name for member in archive.getmembers() if member.isfile()}
+
+    def test_the_archive_holds_the_images_that_the_readme_shows(self):
+        (self.repository / "branding" / "svg").mkdir(parents=True)
+        (self.repository / "branding" / "svg" / "mark.svg").write_text("<svg/>\n")
+        (self.repository / "README.md").write_text('<img src="branding/svg/mark.svg" alt="mark">\n')
+        target = "x86_64-unknown-linux-gnu"
+        result = self.pack(target, self.root / "out")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        top = f"nurt-0.1.0-{target}"
+        self.assertIn(f"{top}/branding/svg/mark.svg", self.names(self.root / "out" / f"{top}.tar.gz"))
+
+    def test_an_image_of_the_readme_that_is_absent_stops_the_packing(self):
+        (self.repository / "README.md").write_text('<img src="branding/svg/absent.svg" alt="mark">\n')
+        result = self.pack("x86_64-unknown-linux-gnu", self.root / "out")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("absent.svg", result.stderr)
 
     def test_linux_program_archive_has_the_documented_layout(self):
         target = "x86_64-unknown-linux-gnu"

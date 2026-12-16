@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of log results into records of the language.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion of log results into records of the language.
@@ -121,7 +121,10 @@ fn count_tree(fs: &dyn Fs, root: &AbsPath) -> Option<TreeContent> {
 ///
 /// A directory is marked as one. A directory that the item created, as the
 /// restoring of a removed tree does, also reports the files and directories
-/// below it and their size, read through `fs` when given.
+/// below it and their size, read through `fs` when given. A directory has no
+/// size of its own: the size that the file system gives a directory (4096 on
+/// ext4, 0 on NTFS, another value on btrfs) depends on the host, so only the
+/// bytes of the files below it count.
 pub(super) fn change(outcome: &TargetOutcome, fs: Option<&dyn Fs>) -> Change {
     let mut change = Change::new(target_text(&outcome.path), change_action(&outcome.action));
     change.raw_path = target_raw(&outcome.path);
@@ -152,6 +155,8 @@ pub(super) fn change(outcome: &TargetOutcome, fs: Option<&dyn Fs>) -> Change {
                 .flatten()
         });
     if kind == Some(FileKind::Directory) {
+        change.size_before = None;
+        change.size_after = None;
         let content = match (&outcome.path, fs) {
             (TargetPath::Fs(path), Some(fs)) if change.action == ChangeAction::Create => {
                 count_tree(fs, path)
@@ -478,6 +483,45 @@ fn describe_content(store: &dyn LogStore, op: OpId, changes: &mut [Change]) {
     }
 }
 
+/// The restored items as changes of the report.
+///
+/// A created directory reports the files and directories below it only when
+/// it stands for them: the restoring of a removed tree is one item. When the
+/// entry lists what lies below the directory item by item, as the `redo` of a
+/// copied tree does, the directory is one of the items, without a size (the
+/// size of a directory entry depends on the file system) and without the
+/// counts of its content, so that the report counts every file and directory
+/// once.
+fn restored_changes(restored: &[TargetOutcome], fs: Option<&dyn Fs>) -> Vec<Change> {
+    let listed: std::collections::BTreeSet<&std::path::Path> = restored
+        .iter()
+        .filter_map(|outcome| match &outcome.path {
+            TargetPath::Fs(path) => Some(path.as_path()),
+            _ => None,
+        })
+        .collect();
+    restored
+        .iter()
+        .map(|outcome| {
+            // The paths below a directory follow it directly in the order of
+            // paths, so the next listed path tells whether one lies below.
+            let itemised = match &outcome.path {
+                TargetPath::Fs(directory) => listed
+                    .range::<std::path::Path, _>((
+                        std::ops::Bound::Excluded(directory.as_path()),
+                        std::ops::Bound::Unbounded,
+                    ))
+                    .next()
+                    .is_some_and(|next| next.starts_with(directory.as_path())),
+                _ => false,
+            };
+            let mut item = change(outcome, fs.filter(|_| !itemised));
+            item.action = restored_action(outcome, item.action);
+            item
+        })
+        .collect()
+}
+
 /// Outcome of `undo` or `redo`: the `effect` record of the new entry and the
 /// restored items as changes of the report.
 pub(super) fn undo_outcome<'a>(
@@ -486,15 +530,7 @@ pub(super) fn undo_outcome<'a>(
     fs: Option<&dyn Fs>,
     store: Option<&dyn LogStore>,
 ) -> EffectOutcome<'a> {
-    let mut changes: Vec<Change> = result
-        .restored
-        .iter()
-        .map(|outcome| {
-            let mut restored = change(outcome, fs);
-            restored.action = restored_action(outcome, restored.action);
-            restored
-        })
-        .collect();
+    let mut changes = restored_changes(&result.restored, fs);
     if let Some(store) = store {
         describe_content(store, result.entry, &mut changes);
     }
@@ -543,9 +579,7 @@ pub(super) fn undo_outcome<'a>(
 #[cfg(test)]
 mod tests {
     use nurt_contracts::fs::{AbsPath, ContentHash};
-    use nurt_contracts::log::{
-        ConflictKind, OperationRecord, PreserveMode, SessionId, UndoScope,
-    };
+    use nurt_contracts::log::{ConflictKind, OperationRecord, PreserveMode, SessionId, UndoScope};
 
     use super::*;
 
@@ -622,13 +656,36 @@ mod tests {
         assert_eq!(item.size_after, Some(Size::from_bytes(7)));
     }
 
+    /// Covers the case: a created directory whose content the entry lists item
+    /// by item is one item, and the same directory alone stands for its tree.
+    #[test]
+    fn a_directory_listed_with_its_content_does_not_count_the_content_again() {
+        let fs = tree_fs();
+        let items = [
+            restored("/d/tree", TargetAction::Create, FileKind::Directory),
+            restored("/d/tree/sub", TargetAction::Create, FileKind::Directory),
+            restored("/d/tree/a.bin", TargetAction::Create, FileKind::File),
+        ];
+        let changes = restored_changes(&items, Some(&fs));
+        assert_eq!(changes[0].flags, Some(vec![FLAG_DIRECTORY.to_owned()]));
+        // The size of a directory depends on the file system of the host.
+        assert_eq!(changes[0].size_after, None);
+        // No item lies below `sub`, so it still stands for its content.
+        let below = changes[1].flags.clone().unwrap();
+        assert!(nurt_contracts::report::tree_counts(&below).is_some());
+        assert_eq!(changes[2].flags, None);
+        let alone = restored_changes(&items[..1], Some(&fs));
+        let flags = alone[0].flags.clone().unwrap();
+        assert_eq!(nurt_contracts::report::tree_counts(&flags), Some((3, 3)));
+    }
+
     /// Covers the case: restored directory without a file system is still marked as a directory.
     #[test]
     fn restored_directory_without_a_file_system_is_still_marked_as_a_directory() {
         let create = restored("/d/tree", TargetAction::Create, FileKind::Directory);
         let item = change(&create, None);
         assert_eq!(item.flags, Some(vec![FLAG_DIRECTORY.to_owned()]));
-        assert_eq!(item.size_after, Some(Size::from_bytes(4096)));
+        assert_eq!(item.size_after, None);
     }
 
     /// Covers the case: restored file has no directory notes.

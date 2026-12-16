@@ -6,7 +6,7 @@
 // Responsibility:   Programs and batch files: resolution through PATH and PATHEXT, process creation, pipes, Ctrl+C and start.
 // Dependencies:     interp, os, reader, builtins::core
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programs and batch files.
@@ -53,6 +53,8 @@ mod process;
 mod resolve;
 pub(crate) mod start;
 mod words;
+
+pub(crate) use process::lock_spawn;
 
 use std::path::PathBuf;
 

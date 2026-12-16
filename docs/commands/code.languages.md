@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents code.languages. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-03 -->
+<!-- Version:          0.1.11, 2026-12-03 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.languages
@@ -34,6 +34,11 @@ not start servers and does not wait for requests in progress, so it answers
 while other commands use the servers. A server is reported as found when its
 program is on `PATH` and `code.servers_allow` allows it. Without a server
 pool, `server` gives the configured program and `server_found` is `false`.
+`server` is the program that Nurt starts; `server_name` is the name that the
+running server reports in its answer to `initialize`, for example `Pyright`
+for the program `pyright-langserver` or `basedpyright` for
+`basedpyright-langserver`. A server that is not running, or that reports no
+name, has no `server_name`.
 
 Nurt stops the language servers it started when they are unused for
 `code.server_idle` (default `10m`), when the project root of a server no longer
@@ -76,7 +81,7 @@ code.languages |> filter server_found
 Show the running servers with their roots.
 
 ```nurt example
-code.languages |> filter server_running |> select language server server_pid server_root
+code.languages |> filter server_running |> select language server server_name server_pid server_root
 ```
 
 ## Errors

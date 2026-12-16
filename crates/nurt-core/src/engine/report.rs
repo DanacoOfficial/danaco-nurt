@@ -6,7 +6,7 @@
 // Responsibility:   Building of the report and the response of a request from the outcome of its execution
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -442,7 +442,11 @@ pub(super) fn pipeline_kinds(bound: &BoundDocument) -> Vec<ProgramKind> {
 /// replaces the text of the program by the text of its pipelines, one result
 /// each in the order of the source, followed by the lines that concern the
 /// program as a whole (see [`program_lines`]).
-pub(super) fn attach_pipelines(response: &mut Response, pipelines: &[Report], options: &RequestOptions) {
+pub(super) fn attach_pipelines(
+    response: &mut Response,
+    pipelines: &[Report],
+    options: &RequestOptions,
+) {
     let mut blocks: Vec<String> = Vec::new();
     for report in pipelines {
         let part = respond_with(report, options);
@@ -538,9 +542,9 @@ fn with_compiled<'c>(mut builder: ReportBuilder<'c>, compiled: &Compiled) -> Rep
     }
     if !compiled.corrections.is_empty() {
         builder = builder.corrections(compiled.corrections.clone());
-        if let Some(ran) = &compiled.ran {
-            builder = builder.ran(ran.clone());
-        }
+    }
+    if let Some(ran) = &compiled.ran {
+        builder = builder.ran(ran.clone());
     }
     if let Some(hash) = &compiled.ast_hash {
         builder = builder.ast_hash(hash.clone());
@@ -794,7 +798,10 @@ pub(super) fn stated_targets(operation: &OperationOutcome) -> u64 {
 
 /// [`lists_targets`] for an effect with or without changes and the records
 /// that describe it.
-pub(super) fn targets_listed<'r>(has_changes: bool, records: impl Iterator<Item = &'r Record>) -> bool {
+pub(super) fn targets_listed<'r>(
+    has_changes: bool,
+    records: impl Iterator<Item = &'r Record>,
+) -> bool {
     if has_changes {
         return true;
     }
@@ -868,7 +875,10 @@ pub(super) fn engine_counter(records: &[Record], name: &str) -> Option<u64> {
 
 /// Hands the counters `lsp_edits` and `syntax_edits` of the `effect` record
 /// of an operation to the report, which names the engine in its first line.
-pub(super) fn with_engine_edits<'c>(builder: ReportBuilder<'c>, records: &[Record]) -> ReportBuilder<'c> {
+pub(super) fn with_engine_edits<'c>(
+    builder: ReportBuilder<'c>,
+    records: &[Record],
+) -> ReportBuilder<'c> {
     let lsp = engine_counter(records, "lsp_edits");
     let syntax = engine_counter(records, "syntax_edits");
     if lsp.is_none() && syntax.is_none() {
@@ -877,22 +887,29 @@ pub(super) fn with_engine_edits<'c>(builder: ReportBuilder<'c>, records: &[Recor
     builder.engine_edits(lsp, syntax)
 }
 
-/// Adds the effect of an operation to the report: its notes, the irreversible entries, the changes (unless the effect was not applied and the program failed), the number of the log operation and, for the last operation, the records of the effect.
+/// Adds the effect of an operation to the report: its notes, the irreversible entries, the changes (unless the effect was not applied and the program failed), the number of the log operation and, for the last operation, the records of the effect. With `rows` the programs that ran are rows of the records and none of them is the `exec` of the report.
 fn add_effect<'c>(
     mut builder: ReportBuilder<'c>,
     effect: nurt_exec::EffectReport,
     result: &ResultData,
     status: ReportStatus,
     is_last: bool,
+    rows: bool,
 ) -> ReportBuilder<'c> {
-    let undone = status == ReportStatus::Failed && !effect.applied;
+    let undone =
+        matches!(status, ReportStatus::Failed | ReportStatus::RolledBack) && !effect.applied;
+    // The operation of an effect that a failed verification rolled back is
+    // closed: it has no number to undo.
+    let rolled_back = status == ReportStatus::RolledBack && !effect.applied;
     builder = builder
         .notes(effect.notable)
         .irreversible_entries(effect.irreversible);
     if !undone {
         builder = add_changes(builder, effect.changes);
     }
-    if let Some(op) = effect.handle.as_ref().and_then(|handle| handle.op) {
+    if rolled_back {
+        // No operation number.
+    } else if let Some(op) = effect.handle.as_ref().and_then(|handle| handle.op) {
         builder = builder.op(op.0);
     } else if let Some(op) = recorded_op(&result.records) {
         builder = builder.op(op);
@@ -900,7 +917,7 @@ fn add_effect<'c>(
         builder = builder.op(op);
     }
     if is_last {
-        builder = add_effect_records(builder, &result.records);
+        builder = add_effect_records(builder, &result.records, rows);
     }
     builder
 }
@@ -930,11 +947,16 @@ fn add_changes<'c>(
     }))
 }
 
-/// Adds the records of the last operation that the first line of the report states: the program that ran, the job, and the effect of a repository operation (the move of the head, the conflicts left).
-fn add_effect_records<'c>(mut builder: ReportBuilder<'c>, records: &[Record]) -> ReportBuilder<'c> {
+/// Adds the records of the last operation that the first line of the report states: the program that ran (unless the programs are `rows` of the records), the job, and the effect of a repository operation (the move of the head, the conflicts left).
+fn add_effect_records<'c>(
+    mut builder: ReportBuilder<'c>,
+    records: &[Record],
+    rows: bool,
+) -> ReportBuilder<'c> {
+    let one_program = !rows;
     for record in records {
         builder = match record.kind {
-            RecordKind::Exec => builder.exec(record.clone()),
+            RecordKind::Exec if one_program => builder.exec(record.clone()),
             RecordKind::Job => builder.job(record.clone()),
             RecordKind::Effect => match record.get("git") {
                 Some(Value::Record(git)) => builder.git(git.clone()),
@@ -969,6 +991,7 @@ pub(super) fn add_operation<'c>(
         result,
         effect,
         notable,
+        construct,
         ..
     } = operation;
     builder = builder.notes(notable);
@@ -976,18 +999,35 @@ pub(super) fn add_operation<'c>(
         builder = with_engine_edits(builder, &result.records);
     }
     let is_last = last == Some(index);
-    let skip: &[RecordKind] = if effect.is_some() {
-        &[RecordKind::Effect, RecordKind::Exec, RecordKind::Job]
-    } else {
-        &[]
+    // The programs of the iterations of a loop are listed as rows; one
+    // program is the `exec` of the report, and its exit code the outcome of
+    // the program. A program whose exit code the condition of a loop waited
+    // for (`repeat until: exit_code == 1`) is a row as well: the loop ended
+    // as the program asked, so that exit code is not a failure.
+    let accepted = construct.is_some_and(|construct| construct.exit_accepted);
+    let rows = accepted || several_programs(&result.records);
+    let skip: &[RecordKind] = match (effect.is_some(), rows) {
+        (true, false) => &[RecordKind::Effect, RecordKind::Exec, RecordKind::Job],
+        (true, true) => &[RecordKind::Effect, RecordKind::Job],
+        (false, _) => &[],
     };
     if let Some(effect) = effect {
-        builder = add_effect(builder, effect, &result, status, is_last);
+        builder = add_effect(builder, effect, &result, status, is_last, rows);
     }
     if is_last && let Some(page) = records_page(&result, skip, empty_kind) {
         builder = builder.records(page);
     }
     builder
+}
+
+/// Whether the records hold more than one program that ran, as the records
+/// of the iterations of an `each` whose body runs a program.
+fn several_programs(records: &[Record]) -> bool {
+    records
+        .iter()
+        .filter(|record| record.kind == RecordKind::Exec)
+        .nth(1)
+        .is_some()
 }
 
 /// Largest number of entries counted below the directory of a deletion for
@@ -1069,11 +1109,28 @@ pub(super) fn preview_conflicts(record: &Record) -> Option<NotableEntry> {
         })
         .take(5)
         .collect();
+    // `include_later` undoes later entries of the log; for a change made
+    // outside the log it fails with the same conflict, so it is offered only
+    // when a later entry changed an item.
+    let later = conflicts.iter().any(|conflict| match conflict {
+        Value::Map(fields) => match fields.get("kind") {
+            Some(Value::Map(kind)) => {
+                matches!(kind.get("kind"), Some(Value::Text(name)) if name == "later_entry")
+            }
+            Some(Value::Text(name)) => name == "later_entry",
+            _ => false,
+        },
+        _ => false,
+    });
+    let choices = if later {
+        "`on_conflict: include_later`, `force` or `restore` decide what to do"
+    } else {
+        "`on_conflict: force` or `restore` decide what to do"
+    };
     let mut entry = NotableEntry::new(Notable::Conflicts);
     entry.count = u64::try_from(conflicts.len()).ok();
     entry.detail = Some(format!(
-        "the undo would be refused with E_LOG_CONFLICT: {} item(s) differ from the log{}{}; \
-         `on_conflict: include_later`, `force` or `restore` decide what to do",
+        "the undo would be refused with E_LOG_CONFLICT: {} item(s) differ from the log{}{}; {choices}",
         conflicts.len(),
         if paths.is_empty() { "" } else { ": " },
         paths.join(", ")
@@ -1096,8 +1153,10 @@ pub(super) fn failure(
         ReportBuilder::reading(ctx, program.kind.clone(), ReportStatus::Failed)
     };
     let mut builder = builder.error(error.clone());
-    if let Some(compiled) = compiled.filter(|compiled| !compiled.corrections.is_empty()) {
-        builder = builder.corrections(compiled.corrections.clone());
+    if let Some(compiled) = compiled {
+        if !compiled.corrections.is_empty() {
+            builder = builder.corrections(compiled.corrections.clone());
+        }
         if let Some(ran) = &compiled.ran {
             builder = builder.ran(ran.clone());
         }
@@ -1176,23 +1235,41 @@ pub(super) fn default_part(request: &ContinuationRequest, prepared: &Prepared) -
 /// so far out of all, the lines of the first part when `lines` gives them, and
 /// the calls that read the next part and the whole rest. A part that ends the
 /// text while a continuation of another unit is left names only that call.
-pub(super) fn part_summary(continuation: &Continuation, lines: Option<(usize, usize)>) -> String {
+/// The words are Polish for a response in Polish; the calls (`more: next`)
+/// stay as they are, since they are programs.
+pub(super) fn part_summary(
+    continuation: &Continuation,
+    lines: Option<(usize, usize)>,
+    polish: bool,
+) -> String {
     let more = continuation.more_text();
     let call = more.strip_prefix("more: ").unwrap_or(&more);
     if continuation.unit != ContinuationUnit::Chars {
-        return format!("[end of this text; {more}]");
+        return if polish {
+            format!("[koniec tego tekstu; {more}]")
+        } else {
+            format!("[end of this text; {more}]")
+        };
     }
     let total = continuation
         .shown
         .saturating_add(u64::try_from(continuation.remaining).unwrap_or(0));
-    let counted = match lines {
-        Some((shown, all)) => format!(
-            "{} of {total} chars, {shown} of {all} lines",
-            continuation.shown
-        ),
-        None => format!("{} of {total} chars", continuation.shown),
+    let shown = continuation.shown;
+    let counted = match (lines, polish) {
+        (Some((lines_shown, all)), false) => {
+            format!("{shown} of {total} chars, {lines_shown} of {all} lines")
+        }
+        (Some((lines_shown, all)), true) => {
+            format!("{shown} z {total} znaków, {lines_shown} z {all} wierszy")
+        }
+        (None, false) => format!("{shown} of {total} chars"),
+        (None, true) => format!("{shown} z {total} znaków"),
     };
-    format!("[{counted}; {more}, the rest: {call} all]")
+    if polish {
+        format!("[{counted}; {more}, reszta: {call} all]")
+    } else {
+        format!("[{counted}; {more}, the rest: {call} all]")
+    }
 }
 
 /// Response with the result rendered for the options of the request; the

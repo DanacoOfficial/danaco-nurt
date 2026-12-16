@@ -1,7 +1,7 @@
 ---
 command: log.status
 group: log
-summary: Report the number of entries, space used, oldest entry and active limits with their sources.
+summary: Report the number of entries, space used, oldest entry and active limits with their sources; the limits steps and age expire the entries of a session only after it ended (session_idle), so entries_in_active_sessions can exceed steps.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents log.status. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # log.status

@@ -6,7 +6,7 @@
 // Responsibility:   The native interfaces of Windows used by the administration commands: the system clock.
 // Dependencies:     nurt_contracts, windows-sys
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The native interfaces of Windows used by the administration commands: the
@@ -308,6 +308,7 @@ fn read_account(name: &str) -> NativeResult<Option<AccountState>> {
         groups: Vec::new(),
         comment: from_wide_ptr(info.usri3_full_name),
         locked: info.usri3_flags & UF_ACCOUNTDISABLE != 0,
+        home_made: false,
     };
     // SAFETY: `buffer` was allocated by the interface and is not used again.
     unsafe { NetApiBufferFree(buffer.cast::<std::ffi::c_void>()) };

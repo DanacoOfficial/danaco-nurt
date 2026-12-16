@@ -1,7 +1,7 @@
 ---
 command: session
 group: core
-summary: Pokazuje lub zmienia stan sesji: katalog bazowy, zmienne środowiskowe i środowisko wirtualne.
+summary: Pokazuje lub zmienia stan sesji: katalog bazowy, zmienne środowiskowe, środowisko wirtualne i postać wyników.
 since: 0.1.5
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Documents session.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # session
@@ -48,7 +48,14 @@ ustawienia sesji, aby późniejsze wywołania sesji ich nie powtarzały:
   `umask` i `priority`. Mają znaczenie parametrów `run` o tych samych nazwach
   (zob. `run`); parametr wywołania `run` ma pierwszeństwo. W systemie Windows
   maska, limit otwartych plików, rozmiaru pliku i stosu kończą się błędem
-  `E_OS_ONLY`. `limits` wypisuje to, co programy dziedziczą.
+  `E_OS_ONLY`. `limits` wypisuje to, co programy dziedziczą;
+* `defaults`: postać wyników. Jej klucze `verbosity` (`quiet`, `normal`,
+  `detailed`), `diff` (`none`, `stat`, `unified`) i `format` (`text`, `json`,
+  `markdown`, `compact`) obowiązują w każdym późniejszym wywołaniu sesji, które
+  nie podaje parametru wywołania o tej samej nazwie, więc klient nie powtarza
+  ich w każdym wywołaniu. Parametr podany w wywołaniu ma pierwszeństwo: po
+  `session defaults: {verbosity: "quiet"}` wywołanie z `verbosity: detailed`
+  jest szczegółowe. Pusta wartość usuwa ustawienie.
 
 Parametry obowiązują razem i dodają się do stanu, więc `session env: {"A": "1"}`
 a następnie `session env: {"B": "2"}` zachowuje obie zmienne. `reset: true` najpierw
@@ -60,7 +67,8 @@ całości, także gdy `base` jest katalogiem bazowym wywołania.
 
 Wynikiem jest jeden rekord z sesją, `base`, `venv`, `env_keys` (nazwy zmiennych;
 nazwa z początkowym `-` jest zmienną, która jest usuwana), `limits` (ustawione
-limity jako teksty `name=value`) i `changed`. Wartości
+limity jako teksty `name=value`), `verbosity`, `diff`, `format` (ustawiona
+postać wyników albo null) i `changed`. Wartości
 zmiennych nigdy nie są częścią wyniku, raportu, zdarzenia ani kosza, które
 zawierają tylko nazwy; plik stanu jest czytelny tylko dla konta silnika, a jego
 nazwa jest skrótem identyfikatora sesji. Wynik `run` nie powtarza stanu sesji.
@@ -85,6 +93,7 @@ można go cofnąć, a usuwa go `reset: true`. Wywołanie bez sesji kończy się 
 | `max_memory` | `size` | brak | Limit pamięci programów sesji (ulimit -v). |
 | `core_dump` | `bool` | brak | false zabrania plików core programów sesji (ulimit -c 0). |
 | `priority` | `enum(low\|normal\|high) \| int` | brak | Priorytet szeregowania programów sesji: low, normal, high albo wartość nice od -20 do 19. |
+| `defaults` | `map<text>` | brak | Parametry wywołania verbosity, diff i format późniejszych wywołań sesji, które ich nie podają, na przykład {verbosity: "quiet", diff: "stat"}; pusta wartość usuwa ustawienie. |
 | `reset` | `bool` | `false` | Zapomina stan sesji, zanim zaczną obowiązywać pozostałe parametry. |
 
 ## Wejście i wyjście {#input-and-output}
@@ -134,6 +143,13 @@ tak jak robi to `ulimit -n 4096; ulimit -c 0`:
 
 ```nurt example
 session max_open_files: 4096 core_dump: false
+```
+
+Krótkie wyniki późniejszych wywołań sesji: mniej szczegółów, statystyka
+różnic zamiast ich wierszy, postać zwięzła:
+
+```nurt example
+session defaults: {verbosity: "quiet", diff: "stat", format: "compact"}
 ```
 
 ## Błędy {#errors}

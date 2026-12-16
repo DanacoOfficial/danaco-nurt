@@ -6,7 +6,7 @@
 // Responsibility:   ACL text with one deny entry for the `everyone` group (gid 12), whose UUID is fixed on every macOS installation.
 // Dependencies:     nurt_contracts, tempfile
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::ffi::{CString, OsString};
@@ -262,6 +262,37 @@ fn copy_refuses_directories_and_fifos_without_creating_the_destination() {
 }
 
 #[test]
+fn reading_a_fifo_is_refused_without_waiting_for_a_writer() {
+    let fs = MacosFs::new();
+    let (_dir, root) = root();
+    let fifo = root.join_name("fifo").unwrap();
+    let name = CString::new(fifo.as_path().as_os_str().as_bytes()).unwrap();
+    // SAFETY: `name` is a NUL-terminated string that outlives the call.
+    assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+    let error = fs.open_read(&fifo).err().unwrap();
+    assert_eq!(error.kind, FsErrorKind::Unsupported);
+    assert_eq!(error.op, "open_read");
+    assert_eq!(
+        fs.content_hash(&fifo).unwrap_err().kind,
+        FsErrorKind::Unsupported
+    );
+}
+
+#[test]
+fn a_symbolic_link_loop_has_the_key_and_the_volume_of_its_directory() {
+    let fs = MacosFs::new();
+    let (_dir, root) = root();
+    let (a, b) = (
+        root.join_name("loop-a").unwrap(),
+        root.join_name("loop-b").unwrap(),
+    );
+    std::os::unix::fs::symlink("loop-b", a.as_path()).unwrap();
+    std::os::unix::fs::symlink("loop-a", b.as_path()).unwrap();
+    assert!(fs.path_key(&b).is_ok());
+    assert_eq!(fs.volume(&b).unwrap().id, fs.volume(&root).unwrap().id);
+}
+
+#[test]
 fn lock_with_the_longest_timeout_is_taken_when_the_file_is_free() {
     let fs = MacosFs::new();
     let (_dir, root) = root();
@@ -295,10 +326,7 @@ fn hides_noindex_directory_and_keys_it_case_insensitively() {
     assert_ne!(meta.flags.unwrap() & u64::from(UF_HIDDEN), 0);
     if !fs.volume(&root).unwrap().features.case_sensitive {
         let spelled = root.join_name(".NURT.NOINDEX").unwrap();
-        assert_eq!(
-            fs.path_key(&log).unwrap(),
-            fs.path_key(&spelled).unwrap()
-        );
+        assert_eq!(fs.path_key(&log).unwrap(), fs.path_key(&spelled).unwrap());
     }
 }
 

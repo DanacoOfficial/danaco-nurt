@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (pin).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::time::Duration;
@@ -68,11 +68,7 @@ fn pin_writes_pin_files_outside_the_manifest() {
     assert!(outcome.not_available.is_empty());
     assert_eq!(log.entry(OpId(1)).manifest_hash, manifest);
     assert_eq!(log.seq(), seq);
-    assert!(
-        log
-            .pins_of(&volume(1))
-            .is_pinned(OpId(1), log.now_time())
-    );
+    assert!(log.pins_of(&volume(1)).is_pinned(OpId(1), log.now_time()));
 }
 
 #[test]
@@ -80,22 +76,14 @@ fn pin_uses_requested_duration_or_configured_default() {
     let log = TestLog::new();
     log.op(None).create("/home/user/a", b"a").commit();
     log.op(None).create("/home/user/b", b"b").commit();
-    pin(
-        &log,
-        &request(&[1], false, Some(Duration::from_mins(1))),
-    )
-    .unwrap();
+    pin(&log, &request(&[1], false, Some(Duration::from_mins(1)))).unwrap();
     pin(&log, &request(&[2], false, None)).unwrap();
     log.advance(Duration::from_secs(61));
     let pins = log.pins_of(&volume(1));
     assert!(!pins.is_pinned(OpId(1), log.now_time()));
     assert!(pins.is_pinned(OpId(2), log.now_time()));
     log.advance(Duration::from_hours(24));
-    assert!(
-        !log
-            .pins_of(&volume(1))
-            .is_pinned(OpId(2), log.now_time())
-    );
+    assert!(!log.pins_of(&volume(1)).is_pinned(OpId(2), log.now_time()));
 }
 
 #[test]
@@ -104,8 +92,7 @@ fn pin_protects_from_step_limit_until_release_expires_entry() {
     log.op(None).create("/home/user/a", b"a").commit();
     pin(&log, &request(&[1], false, None)).unwrap();
     for n in 0..3 {
-        log
-            .op(None)
+        log.op(None)
             .create(&format!("/home/user/n{n}"), b"n")
             .commit();
     }
@@ -126,8 +113,7 @@ fn pin_release_reports_only_released_entries_that_expired() {
     log.op(None).create("/home/user/c", b"c").commit();
     pin(&log, &request(&[1, 3], false, None)).unwrap();
     for n in 0..2 {
-        log
-            .op(None)
+        log.op(None)
             .create(&format!("/home/user/n{n}"), b"n")
             .commit();
     }
@@ -166,8 +152,7 @@ fn pin_reports_unavailable_entries() {
 #[test]
 fn pin_marks_every_volume_of_a_multi_volume_entry() {
     let log = TestLog::new();
-    log
-        .op(None)
+    log.op(None)
         .create("/home/user/a", b"a")
         .on_volumes(&[1, 2])
         .commit();
@@ -264,11 +249,7 @@ fn releasing_a_pin_stops_the_protection_at_once() {
     let outcome = pin(&log, &request(&[1], true, None)).unwrap();
     assert_eq!(outcome.changed, [OpId(1)]);
     assert!(outcome.expired.is_empty());
-    assert!(
-        !log
-            .pins_of(&volume(1))
-            .is_pinned(OpId(1), log.now_time())
-    );
+    assert!(!log.pins_of(&volume(1)).is_pinned(OpId(1), log.now_time()));
     let again = pin(&log, &request(&[1], true, None)).unwrap();
     assert_eq!(again.changed, [OpId(1)]);
 }

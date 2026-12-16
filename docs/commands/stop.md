@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `stop` command: stop jobs, processes or services. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # stop
@@ -35,8 +35,23 @@ handled by this implementation (the signal goes to the process of a `process`
 record); service records are handled by the implementations of the system
 commands, selected by the record kind of the input.
 
+`stop` takes its records from the previous stage and cannot start a program.
+`stop "j1"`, `stop 4242` and `stop "nginx"` are refused with `E_TYPE`, and the
+`fix` of the error holds the program to send instead. The shape of each
+identifier gives the kind: `j` followed by digits is a job, an integer is a
+process and any other text is a service. A list that mixes kinds gets one
+program per identifier, since the kinds are read by different sources.
+
+| Written | Program in `fix` |
+|---|---|
+| `stop "j1"` | `jobs "j1" \|> stop` |
+| `stop 4242` | `processes pid: 4242 \|> stop` |
+| `stop "nginx"` | `services "nginx" \|> stop` |
+
 `signal` is any signal of the system, by name (`usr1`, `SIGUSR1`, `winch`) or by
-number (`10`); `signals` lists them. `terminate`, `kill`, `interrupt` and
+number (`10`); `signals` lists them. `signals` writes the names in the form
+of the system (`TERM`, `USR1`); `stop` reads a name in any case, so `signal: TERM`
+is corrected to `signal: term` and `signal: "TERM"` is read as written. `terminate`, `kill`, `interrupt` and
 `hangup` end a program by default. Any other signal can be handled by the
 program, so `stop` waits `grace` for the end after it and then kills the
 program; `signal` sends a signal and leaves the program running. A suspended

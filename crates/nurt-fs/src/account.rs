@@ -6,7 +6,7 @@
 // Responsibility:   File system of a process that runs with elevated rights and keeps the log of an ordinary account (Unix systems).
 // Dependencies:     account_secure, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system of a process that runs with elevated rights and keeps the
@@ -1493,7 +1493,7 @@ mod tests {
         };
         let source = tempfile::NamedTempFile::new().unwrap();
         let source_path = AbsPath::new(source.path()).unwrap();
-        let mut meta = crate::linux::LinuxFs::default()
+        let mut meta = crate::system_fs()
             .extended_metadata(&source_path, Follow::NoFollow)
             .unwrap();
         meta.basic.uid = Some(0);

@@ -6,7 +6,7 @@
 # Responsibility:   Script types.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-05
+# Version:          0.1.11, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Types of the JSON formats ``nurt-request/1``, ``nurt-response/1`` and ``nurt-report/1``.
@@ -134,6 +134,7 @@ LineEnding = Literal["lf", "crlf", "cr", "mixed", "none"]
 IrreversibleReason = Literal[
     "external_effect",
     "remote_ref_updated",
+    "remote_refs_fetched",
     "network",
     "database",
     "process_stopped",
@@ -390,6 +391,7 @@ NotableCode = Literal[
     "alias_shared",
     "keys_created",
     "duplicate_key",
+    "syntax_errors_added",
     "semantic_fallback",
     "references_left",
     "rename_incomplete",
@@ -451,6 +453,9 @@ NotableCode = Literal[
     "native_fallback",
     "deprecated_shell",
     "session_conclusion",
+    "approval_needed",
+    "lock_skipped",
+    "log_state_not_recorded",
 ]
 
 
@@ -542,6 +547,7 @@ ErrorCode = Literal[
     "E_DOC_PARSE",
     "E_FORMAT",
     "E_ENCRYPTED",
+    "E_ARCHIVE_UNSAFE",
     "E_UNSUPPORTED_CONSTRUCT",
     "E_KEY_NOT_FOUND",
     "E_KEY_CONFLICT",
@@ -585,6 +591,7 @@ ErrorCode = Literal[
     "E_HASH_MISMATCH",
     "E_SERVICE",
     "E_SERVICE_NOT_RUNNING",
+    "E_SHELL_DENIED",
     "E_CATALOG",
     "E_CONFIG",
     "E_GIT_NOT_REPOSITORY",
@@ -776,6 +783,30 @@ class Part(_PartRequired, _PartOptional):
     """Object ``/$defs/part`` of ``nurt-report/1``."""
 
 
+_BackgroundResultRequired = TypedDict(
+    "_BackgroundResultRequired",
+    {
+        "id": str,
+        "program": str,
+        "kind": str,
+        "status": ReportStatus,
+        "elapsed_ms": int,
+        "text": str,
+    },
+)
+_BackgroundResultOptional = TypedDict(
+    "_BackgroundResultOptional",
+    {
+        "op": int,
+    },
+    total=False,
+)
+
+
+class BackgroundResult(_BackgroundResultRequired, _BackgroundResultOptional):
+    """Object ``/$defs/background_result`` of ``nurt-report/1``."""
+
+
 _ReportRequired = TypedDict(
     "_ReportRequired",
     {
@@ -819,6 +850,7 @@ _ReportOptional = TypedDict(
         "parts_total": int,
         "exit": int,
         "trace": List[str],
+        "background": List[BackgroundResult],
     },
     total=False,
 )

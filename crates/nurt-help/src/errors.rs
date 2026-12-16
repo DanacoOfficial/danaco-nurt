@@ -6,7 +6,7 @@
 // Responsibility:   Meanings and fixes of the error codes, and the help reference attached to an error.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Meanings and fixes of the error codes, and the help reference attached
@@ -215,7 +215,7 @@ pub const NOTES: &[ErrorNote] = &[
     ),
     note(
         ErrorCode::Assert,
-        "an assertion does not hold; before the effect nothing changed, after the effect the effect stays",
+        "an assertion does not hold; before the effect nothing changed, after the effect the effect stays, except in a `verify` check, which rolls it back",
         "inspect the actual value in the error and correct the program or the expectation",
     ),
     note(
@@ -237,6 +237,11 @@ pub const NOTES: &[ErrorNote] = &[
         ErrorCode::Encrypted,
         "an archive or a document is encrypted",
         "decrypt it with a program outside the console",
+    ),
+    note(
+        ErrorCode::ArchiveUnsafe,
+        "a member of an archive resolves outside the target directory and `strict` is set",
+        "extract without `strict: true` to skip the members, or extract a trusted archive",
     ),
     note(
         ErrorCode::UnsupportedConstruct,
@@ -359,14 +364,19 @@ pub const NOTES: &[ErrorNote] = &[
         "read the reason, then repeat the same program with the call option approve: true (command line: --approve)",
     ),
     note(
+        ErrorCode::ShellDenied,
+        "a run starts a shell that the configuration denies (run.denied_shells); nothing ran",
+        "use the program in fix, or commands of Nurt: run [\"program\", \"argument\"] cwd: with |> lines |> filter |> first, search, lines",
+    ),
+    note(
         ErrorCode::StageFailed,
         "a stage failed",
         "read the cause in the error and the partial result, if any",
     ),
     note(
         ErrorCode::RolledBack,
-        "the verification failed and the effect was rolled back",
-        "inspect the verification result and correct the change",
+        "a verification or a part of a construct (`steps`, `atomic`) failed and the effect was rolled back",
+        "read the cause in the error, then correct the change or the failed part",
     ),
     note(
         ErrorCode::RollbackFailed,

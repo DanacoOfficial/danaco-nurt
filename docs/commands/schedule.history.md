@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents schedule.history. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # schedule.history
@@ -27,7 +27,9 @@ schedule.history [<id>] [name: value]...
 
 `schedule.history` returns the runs recorded by the background service, the
 newest start first, at most `limit` records. With `id` it returns only the
-runs of that schedule; the runs of a removed schedule remain available.
+runs of that schedule; the runs of a removed schedule remain available. The
+schedule is named by its identifier or, as in `schedule.run`, by its label; a
+label of more than one schedule fails with `E_PARAM_CONFLICT`.
 
 Each record describes one run or one run time that did not run. `exit_state`
 holds the outcome: `ok`, `failed` (a non-zero exit code, a refused or failed
@@ -46,7 +48,7 @@ Manual runs made without the service are not recorded.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `id` | `text` | none | Only runs of this schedule. |
+| `id` | `text` | none | Only runs of this schedule, named by its identifier or its label. |
 | `limit` | `int` | `20` | Maximum number of runs, newest first. |
 
 ## Input and output
@@ -88,7 +90,7 @@ schedule.history limit: 100 |> filter exit_state != "ok" |> select schedule_id s
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_NOT_FOUND` | No schedule and no recorded run has the identifier `id`. | List the schedules with `schedule.list`. |
+| `E_NOT_FOUND` | No schedule and no recorded run has the identifier or the label `id`. | List the schedules with `schedule.list`. |
 | `E_INVALID_VALUE` | `limit` is below 1 or `id` is not a schedule identifier. | Give a positive `limit` and an identifier such as `s3`. |
 | `E_FORMAT` | `<state>/schedules/state.json` is damaged. | Restart the background service; it rewrites the file. |
 | `E_IO` | The schedule store cannot be read. | Check the permissions of the state directory. |

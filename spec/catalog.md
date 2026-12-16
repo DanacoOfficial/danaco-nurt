@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Command catalog `nurt-catalog/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Command catalog `nurt-catalog/1`
@@ -104,6 +104,7 @@ summary = "Document to change."
 | `secret` | bool | no | the value is confidential (credentials in an address or a header); it is masked in the log, the report and the printed bound tree |
 | `shape` | table `{ value, output }` | no | with this value of the parameter the command returns records of the kinds in `output`, a subset of the output of the command (`git.show hunks` with `false` returns commits only); an error about a field that only that shape has carries the program with the parameter set to `value` as `fix` |
 | `report_default` | bool | no | a default of this parameter decides the effect of a changing command (`write mode`, `run cwd`, `copy on_conflict`); when the call does not give the parameter, the text report of verbosity `normal` names it in a line `defaulted mode=create` |
+| `input` | text | no | for a parameter of type `pipeline`: the record kind of the record that the pipeline receives (`http.serve handler` receives `serve_request`); the binder checks the field names and types that the pipeline reads against that kind, so an unknown field is `E_UNKNOWN_FIELD` before the command runs |
 
 A bare-word default (`asc`, `auto`) is one of `values`; the word `all` is also
 accepted for parameters whose type contains `range` (the whole range).

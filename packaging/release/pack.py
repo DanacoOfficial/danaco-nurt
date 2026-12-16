@@ -7,7 +7,7 @@
 # Responsibility:   Script pack.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-04
+# Version:          0.1.11, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Assemble the release archives of one target.
@@ -30,6 +30,7 @@ The program archive nurt-<version>-<target> contains:
   nurt-compat.ps1         compatibility interpreters (shell; PowerShell on Windows)
   LICENSE, NOTICE,        texts of the repository
   README.md, CHANGELOG.md
+  branding/               images that README.md shows
   man/man<N>/*            manual pages (--man; not in Windows archives)
   completions/*           shell completions (--completions)
   doc/                    the documentation site (--site)
@@ -66,6 +67,9 @@ import zipfile
 from pathlib import Path
 
 ROOT_TEXTS = ("LICENSE", "NOTICE", "README.md", "CHANGELOG.md")
+# Images that README.md shows from the directory `branding`; the archive holds
+# them under the same paths, so that the packed README.md displays them.
+README_IMAGE = re.compile(r'(?:src|srcset)="(branding/[^"]+)"')
 # Names under which the executable runs a compatibility interpreter; the
 # archives of Linux and macOS hold one symbolic link of each name to `nurt`.
 INTERPRETER_LINKS = ("sh", "bash", "pwsh", "powershell", "node", "npm", "npx")
@@ -155,6 +159,9 @@ def collect(arguments):
         if not source.is_file():
             raise PackError(f"{source} does not exist")
         entries[text] = source
+    readme = (arguments.root / "README.md").read_text(encoding="utf-8")
+    for image in sorted(set(README_IMAGE.findall(readme))):
+        entries[image] = arguments.root / image
     if arguments.man is not None and not windows:
         for page in sorted(arguments.man.glob("*.[0-9]")):
             entries[f"man/man{page.suffix[1:]}/{page.name}"] = page

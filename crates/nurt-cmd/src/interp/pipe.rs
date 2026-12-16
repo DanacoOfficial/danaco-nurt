@@ -6,7 +6,7 @@
 // Responsibility:   The pipe operator: two commands that run at the same time, joined by an operating-system pipe.
 // Dependencies:     interp::frame, interp::io
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The pipe operator `a | b`.
@@ -61,7 +61,11 @@ impl Interpreter {
     /// Executes `left | right`: the two sides run at the same time and each
     /// leaves the environment as it was.
     pub(super) fn execute_pipe(&mut self, compound: &Compound) -> Flow {
-        let Ok((reader, writer)) = std::io::pipe() else {
+        let created = {
+            let _guard = crate::launch::lock_spawn();
+            std::io::pipe()
+        };
+        let Ok((reader, writer)) = created else {
             self.write_error(PIPE_UNAVAILABLE);
             return self.finish(LEVEL_FAILURE);
         };

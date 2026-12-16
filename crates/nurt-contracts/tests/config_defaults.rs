@@ -6,7 +6,7 @@
 // Responsibility:   Built-in defaults, the approved schema and the reference documentation of the configuration.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in defaults, the approved schema and the reference documentation of
@@ -76,7 +76,7 @@ fn log_limit_defaults() {
     assert_eq!(config.nurt_log.max_ops, StepLimit::Limited(30));
     assert_eq!(
         trash.max_age,
-        AgeLimit::Limited(DurationSetting::from_secs(30 * 60))
+        AgeLimit::Limited(DurationSetting::from_secs(24 * 3600))
     );
     assert_eq!(trash.max_size, SizeLimit::Unlimited);
     assert_eq!(trash.max_size_min, SizeSetting::from_gib(2));
@@ -94,7 +94,10 @@ fn log_storage_defaults() {
     assert_eq!(config.nurt_log.floor.max_ops, None);
     assert_eq!(trash.floor.max_age, None);
     assert_eq!(trash.pin_max_age, DurationSetting::from_secs(24 * 3600));
-    assert_eq!(config.nurt_log.session_idle, DurationSetting::from_secs(4 * 3600));
+    assert_eq!(
+        config.nurt_log.session_idle,
+        DurationSetting::from_secs(4 * 3600)
+    );
     assert_eq!(trash.overwrite, OverwriteStrategy::Exchange);
     assert_eq!(config.nurt_log.history_keep, 1000);
     assert_eq!(trash.dir_name, ".nurt");

@@ -6,7 +6,7 @@
 // Responsibility:   Fallback of `run` to the compatibility interpreters of the Nurt executable.
 // Dependencies:     nurt_interp_host
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fallback of `run` to the compatibility interpreters of the Nurt executable.
@@ -23,7 +23,7 @@ use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use nurt_interp_host::{PERSONALITY_VARIABLE, Personality};
+use nurt_interp_host::{MARKER_VARIABLE, PERSONALITY_VARIABLE, Personality, WATCH_VARIABLE};
 
 use super::{ChildEnv, Platform};
 
@@ -87,16 +87,43 @@ pub(crate) fn with_personality(
     vars: Arc<[(OsString, OsString)]>,
     personality: &str,
 ) -> Arc<[(OsString, OsString)]> {
+    with_variable(&vars, PERSONALITY_VARIABLE, OsString::from(personality))
+}
+
+/// The environment `vars` with the variable `variable` set to `value`; an
+/// earlier value of the variable, in any case of its name, is replaced.
+pub(crate) fn with_variable(
+    vars: &[(OsString, OsString)],
+    variable: &str,
+    value: OsString,
+) -> Arc<[(OsString, OsString)]> {
     let mut changed: Vec<(OsString, OsString)> = vars
         .iter()
-        .filter(|(name, _)| !name.eq_ignore_ascii_case(PERSONALITY_VARIABLE))
+        .filter(|(name, _)| !name.eq_ignore_ascii_case(variable))
         .cloned()
         .collect();
-    changed.push((
-        OsString::from(PERSONALITY_VARIABLE),
-        OsString::from(personality),
-    ));
+    changed.push((OsString::from(variable), value));
     Arc::from(changed)
+}
+
+/// The environment `vars` with [`WATCH_VARIABLE`] naming the directories
+/// `watch` whose changes the run records and [`MARKER_VARIABLE`] naming the
+/// marker file `marker` of the run; `None` when there are no directories or
+/// one cannot be joined into the value.
+pub(crate) fn with_watch_marker(
+    vars: &[(OsString, OsString)],
+    watch: &[PathBuf],
+    marker: &OsStr,
+) -> Option<Arc<[(OsString, OsString)]>> {
+    let joined = std::env::join_paths(watch)
+        .ok()
+        .filter(|_| !watch.is_empty())?;
+    let with_watch = with_variable(vars, WATCH_VARIABLE, joined);
+    Some(with_variable(
+        &with_watch,
+        MARKER_VARIABLE,
+        marker.to_owned(),
+    ))
 }
 
 #[cfg(test)]
@@ -175,6 +202,31 @@ mod tests {
         ] {
             assert!(!is_nurt_executable(Path::new(name)), "{name}");
         }
+    }
+
+    /// Covers the case: the watched directories and the marker file are passed
+    /// to the program, and no variable is set without directories.
+    #[test]
+    fn the_watched_directories_and_the_marker_are_passed_to_the_program() {
+        let vars: Arc<[(OsString, OsString)]> = Arc::from(vec![(
+            OsString::from(WATCH_VARIABLE),
+            OsString::from("/old"),
+        )]);
+        let watch = [PathBuf::from("/srv/app"), PathBuf::from("/srv/lib")];
+        let marker = OsStr::new("/state/run-markers/1-0.run");
+        let changed = with_watch_marker(&vars, &watch, marker).unwrap();
+        assert_eq!(changed.len(), 2);
+        let value = |name: &str| {
+            changed
+                .iter()
+                .find(|(found, _)| found == name)
+                .map(|(_, value)| value.clone())
+                .unwrap()
+        };
+        let paths: Vec<PathBuf> = std::env::split_paths(&value(WATCH_VARIABLE)).collect();
+        assert_eq!(paths, watch);
+        assert_eq!(value(MARKER_VARIABLE), marker.to_owned());
+        assert!(with_watch_marker(&vars, &[], marker).is_none());
     }
 
     /// Covers the case: personality replaces an earlier value.

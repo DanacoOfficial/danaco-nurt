@@ -6,7 +6,7 @@
 // Responsibility:   Result of an execution, in contract types.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Result of an execution, in contract types.
@@ -143,6 +143,12 @@ pub struct ConstructOutcome {
     pub name: String,
     /// Parts in order: the chosen branch, every iteration, every step.
     pub parts: Vec<nurt_contracts::report::ReportPart>,
+    /// The construct ended by the condition of a loop that reads
+    /// `exit_code` (`repeat until: exit_code == 1`), so the exit code of its
+    /// last program is the one the program waited for. The report then lists
+    /// that program among its records and does not take its exit code as the
+    /// outcome of the whole program.
+    pub exit_accepted: bool,
 }
 
 impl OperationOutcome {
@@ -406,11 +412,24 @@ impl EffectReport {
         });
     }
 
-    /// Adds the irreversible entries to the outcome.
+    /// Adds the irreversible entries to the outcome. An entry with the same
+    /// reason and the same path as an entry already listed replaces it: the
+    /// entry of the applied effect states what happened, where the entry of
+    /// the plan (the forecast of the trash) stated what would happen, and the
+    /// report names the target once.
     pub(crate) fn add_irreversible(&mut self, entries: &[IrreversibleEntry]) {
         for entry in entries {
-            if !self.irreversible.contains(entry) {
-                self.irreversible.push(entry.clone());
+            let same_target = self.irreversible.iter().position(|known| {
+                entry.path.is_some() && known.reason == entry.reason && known.path == entry.path
+            });
+            match same_target {
+                Some(position) => {
+                    if let Some(known) = self.irreversible.get_mut(position) {
+                        *known = entry.clone();
+                    }
+                }
+                None if !self.irreversible.contains(entry) => self.irreversible.push(entry.clone()),
+                None => {}
             }
         }
     }

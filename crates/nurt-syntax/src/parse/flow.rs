@@ -6,7 +6,7 @@
 // Responsibility:   Parsers of the control constructs: `when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`, `define` and `params`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsers of the control constructs: `when`, `each`, `repeat`, `while`,
@@ -549,9 +549,16 @@ fn parse_params(p: &mut Parser<'_>) -> Result<Statement, SyntaxError> {
             return Err(p.unexpected(&["a parameter", "`}`"]));
         }
         params.push(parse_param(p, &no_syntax)?);
+        // Parameters stand one per line, or on one line separated by spaces
+        // or commas: `params { dir: path  days: int = 30 }`.
         match p.kind() {
             TokenKind::Nl => skip_line_breaks(p)?,
             TokenKind::RBrace => {}
+            TokenKind::Comma => {
+                p.bump(LexContext::Value)?;
+                skip_line_breaks(p)?;
+            }
+            TokenKind::Ident if p.current().glued == Glued::Colon => {}
             _ => return Err(super::error::statement_end(p)),
         }
     }

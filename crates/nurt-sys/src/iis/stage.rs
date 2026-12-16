@@ -6,7 +6,7 @@
 // Responsibility:   The stages of the IIS commands: the static check, the preview and the execution.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stages of the IIS commands: the static check, the preview and the
@@ -19,8 +19,8 @@
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::log::MutationTx;
 use nurt_contracts::kinds::Implementation;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, ExternalProgram,
     InputKinds, ReadStage, RecordStream, StageDescriptor, StageImpl, StageInput, StageOutput,

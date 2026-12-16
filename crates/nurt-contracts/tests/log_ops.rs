@@ -6,7 +6,7 @@
 // Responsibility:   Command-level file operations, the protocol pass of `apply_ops` and the serialized names of the log types.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command-level file operations, the protocol pass of `apply_ops` and the
@@ -26,7 +26,7 @@ use nurt_contracts::fs::{AbsPath, LinkKind, MetaChange, ProviderKey, ProviderSch
 use nurt_contracts::log::{
     AdmissionDecision, AfterState, Applied, BeforeState, CloneMode, ConflictKind, Eligibility,
     EntryState, ExemptWrite, Expect, ExpiryReason, ExternalChange, FileOp, InactiveReason,
-    LogNotable, LimitsScope, Mutation, MutationTx, OnConflict, OpHandle, OpId, OpKind,
+    LimitsScope, LogNotable, Mutation, MutationTx, OnConflict, OpHandle, OpId, OpKind,
     PreserveMode, Preserved, PurgeSelector, RollbackReason, RollbackReport, ServiceLiveness,
     SessionId, Since, TargetAction, TargetIndex, TargetPath, TargetSpec, UndoSelector, UndoneCause,
     VolumeState, apply_ops,

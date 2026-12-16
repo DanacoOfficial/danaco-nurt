@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of the record stages on streams built in the tests.
 // Dependencies:     harness, nurt_catalog, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Behaviour of the record stages on streams built in the tests.
@@ -501,6 +501,79 @@ fn assert_count_and_paths_compare_with_ranges() {
     assert_eq!(error.expected, Some(serde_json::json!(3)));
     assert_eq!(error.actual, Some(serde_json::json!(2)));
     assert_eq!(error.sample, ["/a", "/b"]);
+}
+
+/// Effect record of a change: the number of its targets and its changes.
+fn change_effect(kind: &str, changed: &[&str]) -> Record {
+    let changes = changed
+        .iter()
+        .map(|path| {
+            let change = Record::new(RecordKind::Change);
+            Value::Record(change.with("path", Value::Path((*path).to_owned())))
+        })
+        .collect();
+    Record::new(RecordKind::Effect)
+        .with("status", Value::Enum("ok".to_owned()))
+        .with("kind", Value::from(kind))
+        .with("targets", Value::Int(i64::try_from(changed.len()).unwrap()))
+        .with("changes", Value::List(changes))
+}
+
+#[test]
+fn assert_count_and_paths_after_a_change_check_its_targets() {
+    // A change that altered nothing is one record without targets.
+    let nothing = vec![change_effect("replace", &[])];
+    let error = assert_fails(&assert_with("count", value(1)), nothing.clone());
+    assert_eq!(error.expected, Some(serde_json::json!(1)));
+    assert_eq!(error.actual, Some(serde_json::json!(0)));
+    assert!(error.message.contains("targets of the change"), "{error}");
+    assert_eq!(
+        records_of(&Assert, &assert_with("count", value(0)), nothing.clone()),
+        nothing
+    );
+    assert_fails(&assert_with("paths", range(1, 9)), nothing);
+    // A change of three files is one record with three targets.
+    let three = vec![change_effect("remove", &["/a", "/b", "/c"])];
+    assert_eq!(
+        records_of(&Assert, &assert_with("count", value(3)), three.clone()),
+        three
+    );
+    assert_eq!(
+        records_of(&Assert, &assert_with("paths", value(3)), three.clone()),
+        three
+    );
+    let error = assert_fails(&assert_with("count", value(1)), three);
+    assert_eq!(error.actual, Some(serde_json::json!(3)));
+    assert_eq!(error.sample, ["/a", "/b", "/c"]);
+}
+
+#[test]
+fn assert_count_counts_the_records_of_a_run_and_of_an_effect_without_targets() {
+    // The result of a run is counted as records, also inside an effect record.
+    let ran = vec![
+        Record::new(RecordKind::Effect)
+            .with("targets", Value::Int(0))
+            .with("exec", Value::Record(exec(&["make"], 0))),
+    ];
+    assert_eq!(
+        records_of(&Assert, &assert_with("count", value(1)), ran.clone()),
+        ran
+    );
+    let runs = vec![exec(&["make"], 0), exec(&["make", "test"], 0)];
+    assert_eq!(
+        records_of(&Assert, &assert_with("count", value(2)), runs.clone()),
+        runs
+    );
+    // An effect that states no targets is one record.
+    let plain = vec![harness::effect("/a")];
+    assert_eq!(
+        records_of(&Assert, &assert_with("count", value(1)), plain.clone()),
+        plain
+    );
+    assert_eq!(
+        records_of(&Assert, &assert_with("paths", value(1)), plain.clone()),
+        plain
+    );
 }
 
 #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   Repair policy of the tolerant parser for the rules `L08` to `L15`.
 // Dependencies:     nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repair policy of the tolerant parser for the rules `L08` to `L15`.
@@ -201,11 +201,30 @@ impl LexicalRepairs<'_> {
         }
         let extra = token.kind == TokenKind::Comma
             && token.space_after
-            && site.failure.brackets.is_empty()
+            && self.between_stage_arguments(site)
             && site
                 .previous()
                 .is_some_and(|token| ends_operand(&token.kind));
         extra.then(|| Repair::delete(Rule::L15.id(), token.range.clone()))
+    }
+
+    /// Whether the failure stands between the arguments of a stage: at the top
+    /// level, or inside the parentheses of a sub-pipeline or the braces of a
+    /// block, when the stage around it starts with a command name.
+    ///
+    /// The parentheses of a function call and the braces of a map hold no
+    /// command, so a comma there is never removed by rule `L15`.
+    fn between_stage_arguments(&self, site: &Site<'_>) -> bool {
+        let brackets = &site.failure.brackets;
+        if brackets.is_empty() {
+            return true;
+        }
+        brackets
+            .iter()
+            .all(|open| matches!(open.kind, TokenKind::LParen | TokenKind::LBrace))
+            && site
+                .stage_before(site.failure.index)
+                .is_some_and(|(command, _)| self.catalog.is_command(&command))
     }
 
     /// Whether a command name or a habit word starts at token `index`.
@@ -710,6 +729,25 @@ mod tests {
         let repaired = repair(Variant::A, "find \"/a\", glob: \"*.go\"").expect("repaired");
         assert_eq!(repaired.source, "find \"/a\" glob: \"*.go\"");
         assert_eq!(rules(&repaired), ["L15"]);
+    }
+
+    /// Covers the case: a comma between the arguments of a stage is removed
+    /// in a sub-pipeline as at the top level, and a comma in parentheses that
+    /// hold no command is left to the parser.
+    #[test]
+    fn removes_commas_between_arguments_of_a_nested_stage() {
+        let nested =
+            repair(Variant::A, "verify (find \"/a\", glob: \"*.go\" |> count)").expect("repaired");
+        assert_eq!(
+            nested.source,
+            "verify (find \"/a\" glob: \"*.go\" |> count)"
+        );
+        assert_eq!(rules(&nested), ["L15"]);
+        let piped =
+            repair(Variant::A, "verify (find \"/a\" |> run \"x\", \"y\")").expect("repaired");
+        assert_eq!(piped.source, "verify (find \"/a\" |> run \"x\" \"y\")");
+        assert_eq!(rules(&piped), ["L15"]);
+        assert!(repair(Variant::A, "find \"/a\" |> search (name, size)").is_none());
     }
 
     /// Covers the case: inserts a comma between call arguments.

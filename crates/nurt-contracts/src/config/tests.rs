@@ -6,21 +6,30 @@
 // Responsibility:   Tests of config.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
 
-/// A variable of release 0.1.10 and earlier is refused with its new name
+/// A variable of release 0.1.11 and earlier is refused with its new name
 /// instead of being ignored.
 #[test]
 fn a_former_variable_names_its_new_name() {
     let former = format!("{FORMER_VARIABLE}_MAX_AGE");
     let error = env_layer([(former.as_str(), "7d")], ':').unwrap_err();
-    assert!(error.to_string().contains("`NURT_TRASH_MAX_AGE`"), "{error}");
+    assert!(
+        error.to_string().contains("`NURT_TRASH_MAX_AGE`"),
+        "{error}"
+    );
     let steps = format!("{FORMER_VARIABLE}_MAX_OPS");
-    assert_eq!(renamed_variable(&steps).as_deref(), Some("NURT_LOG_MAX_OPS"));
-    assert_eq!(renamed_variable(FORMER_VARIABLE).as_deref(), Some("NURT_TRASH"));
+    assert_eq!(
+        renamed_variable(&steps).as_deref(),
+        Some("NURT_LOG_MAX_OPS")
+    );
+    assert_eq!(
+        renamed_variable(FORMER_VARIABLE).as_deref(),
+        Some("NURT_TRASH")
+    );
     assert_eq!(renamed_variable("NURT_TRASH_MAX_AGE"), None);
 }
 
@@ -142,19 +151,26 @@ fn a_value_given_for_a_table_names_the_key_level_and_origin() {
     assert_eq!(error.origin.as_deref(), Some("nurt.toml"));
 }
 
-/// Checks that a key of the former section of release 0.1.10 names its new key in
+/// Checks that a key of the former section of release 0.1.11 names its new key in
 /// `nurt-log` or `nurt-trash`.
 #[test]
 fn a_key_of_the_former_section_names_the_new_key() {
     for (former, renamed) in [
         (r#"{"journal": {"max_ops": 5}}"#, "nurt-log.max_ops"),
         (r#"{"journal": {"max_age": "1h"}}"#, "nurt-trash.max_age"),
-        (r#"{"journal": {"floor": {"max_ops": 5}}}"#, "nurt-log.floor.max_ops"),
+        (
+            r#"{"journal": {"floor": {"max_ops": 5}}}"#,
+            "nurt-log.floor.max_ops",
+        ),
     ] {
         let values: Map<String, Json> = serde_json::from_str(former).unwrap();
         let layers = [ConfigLayer::new(ConfigLevel::User, "nurt.toml", values)];
         let error = resolve(&layers, false).unwrap_err();
-        assert!(error.message.contains(renamed), "{former}: {}", error.message);
+        assert!(
+            error.message.contains(renamed),
+            "{former}: {}",
+            error.message
+        );
     }
 }
 
@@ -175,7 +191,10 @@ fn higher_levels_win_regardless_of_the_order_of_the_layers() {
     ];
     let resolved = resolve(&layers, false).unwrap();
     assert_eq!(resolved.config.nurt_log.max_ops, StepLimit::Limited(50));
-    assert_eq!(resolved.source("nurt-log.max_ops"), ConfigLevel::Environment);
+    assert_eq!(
+        resolved.source("nurt-log.max_ops"),
+        ConfigLevel::Environment
+    );
     assert_eq!(resolved.config.run.timeout.as_millis(), 20_000);
 }
 
@@ -239,7 +258,11 @@ fn every_environment_variable_sets_a_known_key() {
     }
     assert!(known.iter().any(|key| key == "nurt-trash.pin_max_age"));
     assert!(known.iter().any(|key| key == "nurt-trash.volume"));
-    assert!(!known.iter().any(|key| key.starts_with("nurt-trash.volume.")));
+    assert!(
+        !known
+            .iter()
+            .any(|key| key.starts_with("nurt-trash.volume."))
+    );
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

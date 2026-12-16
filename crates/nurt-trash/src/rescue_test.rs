@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the cascade of preservation paths and of the alert of content that could not be kept.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the cascade of preservation paths and of the alert of content
@@ -24,8 +24,8 @@ use std::sync::Arc;
 use nurt_contracts::bound::{BoundDocument, BoundProgram};
 use nurt_contracts::fs::{AbsPath, FsErrorKind};
 use nurt_contracts::log::{
-    BeginRequest, Expect, ExternalChange, ExternalChangeKind, LogNotable, LogStore,
-    Mutation, OnConflict, OpHandle, OpKind, PreserveMode, PurgeRequest, PurgeSelector, RescueSite,
+    BeginRequest, Expect, ExternalChange, ExternalChangeKind, LogNotable, LogStore, Mutation,
+    OnConflict, OpHandle, OpKind, PreserveMode, PurgeRequest, PurgeSelector, RescueSite,
     RollbackReason, TargetAction, TargetIndex, TargetPath, TargetSpec, UndoRequest, UndoSelector,
 };
 use nurt_contracts::report::Irreversible;
@@ -282,10 +282,9 @@ fn a_full_volume_skips_the_places_on_the_same_volume() {
     let ctx = fixture.ctx();
     let file = fixture.fs.path("vol-a/a.txt");
     fixture.write(&file, b"old");
-    *fixture.admission.decision.lock().unwrap() =
-        nurt_contracts::log::AdmissionDecision::Skip {
-            reason: Irreversible::NoSpaceForCopy,
-        };
+    *fixture.admission.decision.lock().unwrap() = nurt_contracts::log::AdmissionDecision::Skip {
+        reason: Irreversible::NoSpaceForCopy,
+    };
 
     let handle = overwrite(&ctx, &file, b"new");
 
@@ -553,14 +552,13 @@ fn expiry_releases_the_content_the_entry_names() {
     assert!(fixture.exists(&kept));
 
     fixture.fs.clear_faults();
-    log
-        .purge(&PurgeRequest {
-            volume: None,
-            selector: PurgeSelector::Ids(vec![handle.op.unwrap()]),
-            scope: nurt_contracts::log::LogScope::AllAccounts,
-            session: None,
-        })
-        .unwrap();
+    log.purge(&PurgeRequest {
+        volume: None,
+        selector: PurgeSelector::Ids(vec![handle.op.unwrap()]),
+        scope: nurt_contracts::log::LogScope::AllAccounts,
+        session: None,
+    })
+    .unwrap();
 
     assert!(!fixture.exists(&kept), "the purged entry left its content");
     let rescue_dir = fixture.fs.path(&format!("vol-b/{RESCUE_DIR}"));
@@ -610,10 +608,9 @@ fn truncate(ctx: &LogCtx, path: &AbsPath, length: u64) -> OpHandle {
 /// content for lack of space and no staged file can be created next to a
 /// target.
 fn fill_volume_a(fixture: &Fixture) {
-    *fixture.admission.decision.lock().unwrap() =
-        nurt_contracts::log::AdmissionDecision::Skip {
-            reason: Irreversible::NoSpaceForCopy,
-        };
+    *fixture.admission.decision.lock().unwrap() = nurt_contracts::log::AdmissionDecision::Skip {
+        reason: Irreversible::NoSpaceForCopy,
+    };
     fixture
         .fs
         .fail_always("create_new", ".nurt-tmp-", FsErrorKind::NoSpace);

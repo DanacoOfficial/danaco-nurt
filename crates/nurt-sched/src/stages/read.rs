@@ -6,7 +6,7 @@
 // Responsibility:   `schedule.list` and `schedule.history`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `schedule.list` and `schedule.history`.
@@ -142,13 +142,13 @@ impl ReadStage for History {
             _ => DEFAULT_HISTORY_LIMIT,
         };
         let state = store.read_state()?;
-        if let Some(id) = &id {
-            check_id(id)?;
-            let known = state.history.contains_key(id) || store.load_definition(id)?.is_some();
-            if !known {
-                return Err(not_found(std::slice::from_ref(id)));
-            }
-        }
+        // A schedule is named by its identifier, also after its removal while
+        // its history is kept, or by its label, as `schedule.run` names it.
+        let id = match id {
+            Some(id) if state.history.contains_key(&id) => Some(id),
+            Some(id) => Some(super::run::named(&store, &id)?.id),
+            None => None,
+        };
         let runs = newest_first(
             state
                 .history

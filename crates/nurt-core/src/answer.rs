@@ -6,7 +6,7 @@
 // Responsibility:   The answer in sentences that opens the text of the result of a command written in natural language, in the language of the command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The answer in sentences.
@@ -136,7 +136,7 @@ fn human(bytes: u64) -> String {
     if unit == 0 {
         format!("{bytes} B")
     } else {
-        format!("{value:.1} {}", UNITS[unit])
+        format!("{value:.1} {}", UNITS.get(unit).copied().unwrap_or("B"))
     }
 }
 
@@ -176,7 +176,21 @@ impl Engine {
                 (_, Some(Language::Pl)) => Tongue::Polish,
                 _ => Tongue::English,
             };
-            lines.extend(answer_of(&response.report, tongue));
+            let mut answer = answer_of(&response.report, tongue);
+            // A sentence about the files of a directory searches its whole
+            // tree; the answer says so, since `in the directory` may mean its
+            // first level only.
+            if let Some(text) = answer.as_mut()
+                && response.report.error.is_none()
+                && ran.as_deref().is_some_and(searches_the_whole_tree)
+            {
+                text.push_str(if tongue == Tongue::Polish {
+                    " Wynik obejmuje podkatalogi; tylko pierwszy poziom daje depth: 1."
+                } else {
+                    " The result includes subdirectories; depth: 1 gives the first level only."
+                });
+            }
+            lines.extend(answer);
         }
         if let (None, Some(program)) = (&response.report.ran, &prepared.shown_program) {
             lines.push(format!("ran: {program}"));
@@ -188,6 +202,12 @@ impl Engine {
             rendered.text = format!("{}\n{}", lines.join("\n"), rendered.text);
         }
     }
+}
+
+/// Whether the program finds files in the whole tree of a directory: a
+/// `find` with a glob of every depth and no `depth`.
+fn searches_the_whole_tree(program: &str) -> bool {
+    program.starts_with("find ") && program.contains("glob: \"**/") && !program.contains("depth:")
 }
 
 /// Whether the response is the result of a sentence: the program that ran, or

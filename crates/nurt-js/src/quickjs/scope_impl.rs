@@ -6,7 +6,7 @@
 // Responsibility:   Implementation of the Scope trait on the QuickJS engine.
 // Dependencies:     std, rquickjs (qjs), crate, crate::quickjs::scope, crate::quickjs::sab
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-07
+// Version:          0.1.11, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Implementation of [`Scope`] on the QuickJS engine.
@@ -206,7 +206,6 @@ impl QjsScope {
             .insert(url.to_owned(), Self::module_pointer(value) as usize);
         Ok(value)
     }
-
 }
 mod buffers_and_host_objects;
 mod modules_and_weak_references;

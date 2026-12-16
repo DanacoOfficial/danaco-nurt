@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Configuration `nurt-config/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Konfiguracja `nurt-config/1` {#configuration-nurt-config1}
@@ -117,7 +117,7 @@ systemowym.
 | rozmiar | liczba z `b`, `kb`, `mb`, `gb`, `tb` (potęgi 1000) lub `kib`, `mib`, `gib`, `tib` (potęgi 1024); dozwolony jest ułamek; liczba całkowita oznacza bajty | `"256mib"`, `"1.5tb"`, `4096` |
 | procent | liczba z co najwyżej dwoma miejscami po przecinku, po której następuje `%` | `"15%"`, `"12.5%"` |
 | limit kroków | liczba całkowita od `1` do `100000` albo `"unlimited"`; `0` nie jest akceptowane | `30`, `"unlimited"` |
-| limit wieku | czas trwania od `10s` do `365d` albo `"unlimited"` | `"30m"` |
+| limit wieku | czas trwania od `10s` do `365d` albo `"unlimited"` | `"24h"` |
 | budżet rozmiaru | rozmiar co najmniej `1mib`, procent pojemności woluminu (`1%` do `90%`), procent wolnego miejsca łącznie z danymi kosza (`1%free` do `100%free`) albo `"unlimited"` | `"20gib"`, `"10%"`, `"50%free"` |
 | limit bajtów | rozmiar albo `"unlimited"` | `"unlimited"` |
 | rozmiar lub procent | rozmiar albo procent pojemności woluminu | `"5gib"`, `"15%"` |
@@ -152,6 +152,7 @@ rozmiary używają największej jednostki, która dokładnie reprezentuje warto�
 | `NURT_SPACE_POLL_MS` | `space.poll_ms` | liczba całkowita |
 | `NURT_RUN_TIMEOUT` | `run.timeout` | tekst |
 | `NURT_RUN_WAIT` | `run.wait` | tekst |
+| `NURT_RUN_DENIED_SHELLS` | `run.denied_shells` | lista |
 | `NURT_LANGUAGE` | `output.language` | tekst |
 | `NURT_COLOR` | `output.color` | tekst |
 | `NURT_RESULTS_DIR` | `output.results_dir` | tekst |
@@ -205,16 +206,16 @@ obowiązuje zachowanie opisane w kolumnie znaczenia.
 | `scope.approve_bytes` | rozmiar | `10gib` | rozmiar zmiany (większy z rozmiarów przed zmianą i po niej, zsumowany po celach), od którego raport otrzymuje wpis `target_count_high`; zmiana jest stosowana; `0` wyłącza kontrolę; nie jest kluczem pliku projektu |
 | `scope.zones` | wartość logiczna | `true` | reguła stref ryzyka: polecenie krytyczne i operacja z podwyższonymi uprawnieniami wymagają zatwierdzenia niezależnie od rozmiaru; `false` wyłącza zatwierdzanie; nie jest kluczem pliku projektu |
 
-Progi `scope.approve_targets` i `scope.approve_bytes` nie zatrzymują zmiany: wykonawca sumuje cele i bajty każdego skutku programu lub skryptu, a skutek, który doprowadza sumę do progu, jest stosowany i otrzymuje w `notable` wpis `target_count_high` z `count` (cele programu) i `detail` (suma i próg). Skutek zatrzymany przez regułę stref nie jest stosowany: status to `planned`, raport wymienia zaplanowane zmiany tego skutku, a `error` to `E_APPROVAL_REQUIRED` z problemem `approval_required`; `error.details` zawiera `command`, `zone`, `reason`, `targets` i `bytes` (suma programu wraz z zatrzymanym skutkiem), `effect_targets`, `effect_bytes`, `approve_targets`, `approve_bytes` oraz `approve`, czyli sposoby powtórzenia programu z zatwierdzeniem: opcję wywołania `approve: true` (wiersz poleceń `--approve`) albo zmienną `NURT_APPROVE` ustawioną na `1` dla wywołania; `error.fix` zawiera ten sam program. Host może też ustawić rozszerzenie `ApprovalPolicy::Granted` wykonawcy; rozszerzenie ma pierwszeństwo przed opcją, a opcja, także jawne `approve: false`, przed zmienną. Skutki programu zastosowane przed zatrzymanym pozostają zastosowane, z wyjątkiem konstrukcji sterującej, która jest wycofywana w całości. Cel liczy się raz, podobnie pliki i katalogi pod usuwanym katalogiem, które zmiana zgłasza. Program z `preview: true` nigdy nie jest zatrzymywany, a polecenie `erase` nie jest liczone: podaje, co usunęło trwale. Zmienna nie jest kluczem konfiguracji: jest czytana wyłącznie ze środowiska wywołania, a plik konfiguracji nie może jej ustawić.
+Progi `scope.approve_targets` i `scope.approve_bytes` nie zatrzymują zmiany: wykonawca sumuje cele i bajty każdego skutku programu lub skryptu, a skutek, który doprowadza sumę do progu, jest stosowany i otrzymuje w `notable` wpis `target_count_high` z `count` (cele programu) i `detail` (suma i próg). Skutek zatrzymany przez regułę stref nie jest stosowany: status to `planned`, raport wymienia zaplanowane zmiany tego skutku, a `error` to `E_APPROVAL_REQUIRED` z problemem `approval_required`; `error.details` zawiera `command`, `zone`, `reason`, `targets` i `bytes` (suma programu wraz z zatrzymanym skutkiem), `effect_targets`, `effect_bytes`, `approve_targets`, `approve_bytes` oraz `approve`, czyli sposoby powtórzenia programu z zatwierdzeniem: opcję wywołania `approve: true` (wiersz poleceń `--approve`) albo zmienną `NURT_APPROVE` ustawioną na `1` dla wywołania; `error.fix` zawiera ten sam program. Host może też ustawić rozszerzenie `ApprovalPolicy::Granted` wykonawcy; rozszerzenie ma pierwszeństwo przed opcją, a opcja, także jawne `approve: false`, przed zmienną. Skutki programu zastosowane przed zatrzymanym pozostają zastosowane, z wyjątkiem konstrukcji sterującej, która jest wycofywana w całości. Cel liczy się raz, podobnie pliki i katalogi pod usuwanym katalogiem, które zmiana zgłasza. Program z `preview: true` nigdy nie jest zatrzymywany. Polecenie `erase` jest liczone jak każdy inny skutek i jest poleceniem krytycznym (zob. strefy ryzyka). Zmienna nie jest kluczem konfiguracji: jest czytana wyłącznie ze środowiska wywołania, a plik konfiguracji nie może jej ustawić.
 
 #### Strefy ryzyka {#zones-of-risk}
 
 Z `scope.zones = true` (wartość domyślna) zatwierdzenie nie zależy wyłącznie od rozmiaru. Reguła jest deterministyczna i czyta swoje fakty z listy poleceń krytycznych oraz z opcji wywołania. Niezależnie od rozmiaru program wymaga zatwierdzenia, gdy
 
-- uruchamia polecenie krytyczne: zmianę poza hostem, której nie można cofnąć, albo zniszczenie danych, których `undo` nie przywróci. Lista to `git.push` z `force` ustawionym na `true`, `yes` lub `lease`, z `force_with_lease` albo z `delete: true` oraz `disks.format`, `disks.partition`, `directory.remove` i `power.shutdown` w każdym wywołaniu. Każde inne polecenie, także to, którego `effect` w katalogu to `external` albo którego `reversibility` to `irreversible` (zwykły `git.push`, `package.install`, `mount`, `trash.purge`), nie wymaga zatwierdzenia ze względu na klasę; jego raport oznacza to, czego nie można cofnąć;
+- uruchamia polecenie krytyczne: zmianę poza hostem, której nie można cofnąć, albo zniszczenie danych, których `undo` nie przywróci. Lista to `git.push` z `force` ustawionym na `true`, `yes` lub `lease`, z `force_with_lease` albo z `delete: true` oraz `disks.format`, `disks.partition`, `directory.remove`, `power.shutdown` i `erase` w każdym wywołaniu, więc wywołanie `erase` bez `preview` wymaga zatwierdzenia, a `confirm` w `erase` jedynie wiąże wywołanie ze znanym zbiorem celów. Każde inne polecenie, także to, którego `effect` w katalogu to `external` albo którego `reversibility` to `irreversible` (zwykły `git.push`, `package.install`, `mount`, `trash.purge`), nie wymaga zatwierdzenia ze względu na klasę; jego raport oznacza to, czego nie można cofnąć;
 - działa z podwyższonymi uprawnieniami: `privilege: elevated` lub `as_user` w wywołaniu albo na etapie oraz podwyższone uruchomienie `privilege: auto`.
 
-Miejsce zmiany nie ma znaczenia: zapis, usunięcie lub przeniesienie poza projektem, w katalogu domowym albo w katalogu systemowym działa bez zatwierdzenia poniżej progów, jest zapisane w logu i cofane przez `undo`; raport oznacza cel w katalogu systemowym (`system_path`) albo poza projektem (`outside_project`). Polecenie `erase` leży poza tą regułą: usuwa cele w jednym wywołaniu i podaje, co usunęło trwale.
+Miejsce zmiany nie ma znaczenia: zapis, usunięcie lub przeniesienie poza projektem, w katalogu domowym albo w katalogu systemowym działa bez zatwierdzenia poniżej progów, jest zapisane w logu i cofane przez `undo`; raport oznacza cel w katalogu systemowym (`system_path`) albo poza projektem (`outside_project`). Polecenie `erase` należy do listy poleceń krytycznych: usuwa cele trwale w jednym zatwierdzonym wywołaniu i podaje ścieżki bezwzględne tego, co usunęło.
 
 Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, plan skutku i błąd `E_APPROVAL_REQUIRED` z `fix` zawierającym ten sam program. `error.message` podaje strefę i przyczynę w jednym wierszu, na przykład `` git.push needs approval (zone: approval): critical command `git.push`; the change cannot be undone ``, a `error.details` zawiera `zone` (`free` dla progu, `approval` dla reguły stref), `reason` (ten sam wiersz bez polecenia) oraz pola progów. Plik projektu nie może ustawić `scope.zones`: repozytorium nie może wyłączyć reguły.
 
@@ -226,7 +227,7 @@ Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, pla
 |---|---|---|---|
 | `nurt-trash.enabled` | wartość logiczna | `true` | zapisywanie zmian w koszu |
 | `nurt-log.max_ops` | limit kroków | `30` | liczba ostatnich operacji zmieniających, które można cofnąć |
-| `nurt-trash.max_age` | limit wieku | `30m` | jak długo poprzednia zawartość jest przechowywana |
+| `nurt-trash.max_age` | limit wieku | `24h` | jak długo poprzednia zawartość jest przechowywana |
 | `nurt-trash.max_size` | budżet rozmiaru | `unlimited` | budżet rozmiaru na wolumin; rezerwa miejsca zawsze obowiązuje |
 | `nurt-trash.max_size_min` | rozmiar | `2gib` | dolne ograniczenie budżetów procentowych |
 | `nurt-trash.max_size_max` | rozmiar | `50gib` | górne ograniczenie budżetów procentowych |
@@ -287,6 +288,7 @@ Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, pla
 | `run.supervisor` | `auto`, `none` | `auto` | nadzór nad programami, które kontynuują w tle po zakończeniu wiersza poleceń; `none` dopuszcza programy w tle wyłącznie wewnątrz długo żyjącego procesu |
 | `run.waits_threshold` | czas trwania | `3s` | czas oczekiwania, powyżej którego program jest wymieniany wśród oczekiwań sprawdzanego programu |
 | `run.max_wait` | czas trwania | `10m` | najdłuższy czas, przez który jedno wywołanie `jobs` czeka na zadania (`wait` z `until`); dłuższy `wait` jest skracany do tej wartości, a wynik zawiera notatkę |
+| `run.denied_shells` | lista nazw | `["bash", "sh", "dash", "ash"]` | powłoki, których `run` nie uruchamia, według nazwy programu bez katalogu i `.exe`; uruchomienie jednej z nich (`run ["bash", "-c", "…"]`, skrypt `run ["sh", "build.sh"]`, `shell: bash`, także po `env`, `sudo`, `doas`, `nice`, `nohup`, `timeout`, `stdbuf`, `setsid`, `time`) jest odrzucane błędem `E_SHELL_DENIED`, zanim cokolwiek się uruchomi, a `fix` zawiera program Nurt zastępujący wiersz, gdy korekta go zna; Nurt zastępuje te powłoki; `[]` dopuszcza każdą powłokę |
 
 ### 7.7 `[output]` {#77-output}
 

@@ -6,7 +6,7 @@
 // Responsibility:   Settings and operations shared by the retention scenarios, and the checks that end every scenario.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Settings and operations shared by the retention scenarios, and the checks
@@ -110,8 +110,7 @@ pub(crate) fn retention_pass(fixture: &Fixture) -> SweepReport {
 /// previous content must be kept.
 pub(crate) fn large_write(fixture: &Fixture, name: &str, size: u64) -> OpHandle {
     let path = fixture.seed_sparse(&format!("work/{name}"), size);
-    let mut tx: Box<dyn MutationTx + '_> =
-        fixture.log.begin(request::begin("write", Some("data")));
+    let mut tx: Box<dyn MutationTx + '_> = fixture.log.begin(request::begin("write", Some("data")));
     tx.preserve(&[TargetSpec {
         size_hint: Some(size),
         ..target(&path, TargetAction::Modify)
@@ -174,10 +173,7 @@ pub(crate) fn assert_states(fixture: &Fixture, ops: &[OpId], expected: OpState) 
 /// covers every log volume, including the one that holds the user
 /// configuration file, so the states of all volumes are summed.
 pub(crate) fn status_matches_history(fixture: &Fixture) {
-    let states = fixture
-        .log
-        .status(None)
-        .expect("log status is readable");
+    let states = fixture.log.status(None).expect("log status is readable");
     let status = Totals {
         entries_available: states.iter().map(|state| state.entries_available).sum(),
         entries_expired: states.iter().map(|state| state.entries_expired).sum(),

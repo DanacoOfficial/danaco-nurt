@@ -6,7 +6,7 @@
 // Responsibility:   Entries of a volume log as seen by reclaim for space.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entries of a volume log as seen by reclaim for space.
@@ -158,11 +158,7 @@ fn entry_manifest(ctx: &LogCtx, log: &VolumeTrash, op: OpId) -> Result<Manifest>
 /// Fails with `E_IN_USE` when another holder keeps the lock beyond the lock
 /// timeout, `E_NOT_FOUND` for a volume without an active log and `E_IO`
 /// when the lock directory cannot be created.
-pub(crate) fn lock_entry(
-    ctx: &LogCtx,
-    volume: &VolumeId,
-    op: OpId,
-) -> Result<Box<dyn FileLock>> {
+pub(crate) fn lock_entry(ctx: &LogCtx, volume: &VolumeId, op: OpId) -> Result<Box<dyn FileLock>> {
     let log = trash_of(ctx, volume)?;
     ensure_dir(ctx, op, &log.layout.lock_dir()?)?;
     Ok(ctx
@@ -203,12 +199,7 @@ fn reaped(fs: &dyn Fs, log: &TrashLayout) -> FsResult<Vec<OpId>> {
 
 /// Summary of one entry directory. A missing or unreadable manifest yields
 /// an entry without held bytes.
-fn summary(
-    ctx: &LogCtx,
-    entry: &EntryLayout,
-    op: OpId,
-    state: EntryState,
-) -> Result<EntrySummary> {
+fn summary(ctx: &LogCtx, entry: &EntryLayout, op: OpId, state: EntryState) -> Result<EntrySummary> {
     let fs = ctx.fs.as_ref();
     let mut summary = EntrySummary {
         op,
@@ -407,11 +398,7 @@ pub(crate) fn begin_reclaim(
         reason_text(reason).as_bytes(),
     )?;
     if !rolled_back {
-        tomb::write(
-            &CtxStore(ctx),
-            &log.mount,
-            &tombstone(&manifest, reason),
-        )?;
+        tomb::write(&CtxStore(ctx), &log.mount, &tombstone(&manifest, reason))?;
     }
     ensure_dir(ctx, op, &log.layout.reap_dir()?)?;
     Ok(ReclaimPaths {
@@ -429,11 +416,7 @@ pub(crate) fn begin_reclaim(
 /// Fails with `E_LOG_NOOP` when the entry was never being reclaimed,
 /// `E_CONFIG` for an invalid configuration and `E_IO` when the remainder
 /// cannot be removed or the tombstones cannot be pruned.
-pub(crate) fn complete_reclaim(
-    ctx: &LogCtx,
-    volume: &VolumeId,
-    op: OpId,
-) -> Result<ExpiredEntry> {
+pub(crate) fn complete_reclaim(ctx: &LogCtx, volume: &VolumeId, op: OpId) -> Result<ExpiredEntry> {
     let log = trash_of(ctx, volume)?;
     let store = CtxStore(ctx);
     let completed = expiry::complete_reap(ctx, op);

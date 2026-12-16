@@ -28,7 +28,7 @@ zones = true
 
 [nurt-trash]
 enabled = true
-max_age = "30m"
+max_age = "24h"
 max_size = "unlimited"
 max_size_min = "2gib"
 max_size_max = "50gib"
@@ -90,6 +90,7 @@ spool_max = "1gib"
 supervisor = "auto"
 waits_threshold = "3s"
 max_wait = "10m"
+denied_shells = ["bash", "sh", "dash", "ash"]
 
 [run.env_defaults]
 PYTHONUTF8 = "1"

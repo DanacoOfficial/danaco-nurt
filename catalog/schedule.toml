@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/schedule.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-05
+# Version:          0.1.11, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -208,7 +208,7 @@ reversibility = "reversible_if_preserved"
 effect = "process"
 implementation = "builtin"
 input = ["none"]
-output = ["exec", "job"]
+output = ["exec", "job", "schedule_run"]
 summary = "Run the action of a schedule now, outside its times and run limit."
 reversibility_note = "File changes are reversible as for run; effects outside the file system are irreversible."
 
@@ -233,7 +233,7 @@ summary = "List past runs of schedules with their result and log operation."
 name = "id"
 type = "text"
 position = 1
-summary = "Only runs of this schedule."
+summary = "Only runs of this schedule, named by its identifier or its label."
 
 [[command.param]]
 name = "limit"

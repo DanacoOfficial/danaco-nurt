@@ -6,7 +6,7 @@
 // Responsibility:   Execution of plans with mock commands on a virtual file system and a recording log; `assert`, `verify` and `count` are the record stages of the crate.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_plan, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of plans with mock commands on a virtual file system and a
@@ -31,12 +31,12 @@ use nurt_contracts::bound::{
 };
 use nurt_contracts::config::Config;
 use nurt_contracts::envelope::RequestOptions;
-use nurt_contracts::error::{Error, ErrorCode, Result};
+use nurt_contracts::error::{Error, ErrorCode, Result, STARTED_DETAIL};
 use nurt_contracts::fs::{AbsPath, Etag, FileKind, Follow};
-use nurt_contracts::log::{Expect, FileOp, MutationTx, TargetPath, apply_ops};
 use nurt_contracts::kinds::{EffectKind, Reversibility};
+use nurt_contracts::log::{Expect, FileOp, MutationTx, TargetPath, apply_ops};
 use nurt_contracts::record::{Change, ChangeAction};
-use nurt_contracts::report::{Notable, ReportStatus};
+use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, ReportStatus};
 use nurt_contracts::stage::{
     BoundArgs, CancelReason, CancelToken, DeliveredEvent, Demand, EffectOutcome, EffectPlan,
     EffectStage, Event, ExecCtx, ExecStep, InputKinds, ReadStage, RecordStream, StageDescriptor,
@@ -301,6 +301,51 @@ impl EffectStage for Runner {
     }
 }
 
+/// An effect outside the file system whose plan marks it irreversible and
+/// whose apply step fails: with `started` the error states whether the effect
+/// started.
+struct Unreachable {
+    started: Option<bool>,
+}
+
+impl StageImpl for Unreachable {
+    fn descriptor(&self) -> StageDescriptor {
+        descriptor(RUN, true, InputKinds::None)
+    }
+
+    fn as_effect(&self) -> Option<&dyn EffectStage> {
+        Some(self)
+    }
+}
+
+impl EffectStage for Unreachable {
+    fn plan<'a>(
+        &'a self,
+        _args: &'a BoundArgs,
+        _input: StageInput<'a>,
+        _ctx: &'a ExecCtx,
+    ) -> Result<EffectPlan> {
+        let mut plan = EffectPlan::new();
+        plan.irreversible
+            .push(IrreversibleEntry::new(Irreversible::ExternalEffect));
+        Ok(plan)
+    }
+
+    fn apply<'a>(
+        &'a self,
+        _args: &'a BoundArgs,
+        _plan: EffectPlan,
+        _tx: &mut dyn MutationTx,
+        _ctx: &'a ExecCtx,
+    ) -> Result<EffectOutcome<'a>> {
+        let error = Error::new(ErrorCode::ExternalFailed, "the host gave no answer");
+        Err(match self.started {
+            Some(started) => error.with_detail(STARTED_DETAIL, serde_json::json!(started)),
+            None => error,
+        })
+    }
+}
+
 /// Cancels the execution when it runs and passes its input on.
 struct Stopper {
     cancel: CancelToken,
@@ -340,11 +385,7 @@ impl World {
         let vfs = Arc::new(VirtualFs::new(clock.clone()));
         vfs.create_dir_all(&test_path("/data").unwrap()).unwrap();
         let log = Arc::new(RecordingLog::keeping(vfs.clone()));
-        Self {
-            clock,
-            vfs,
-            log,
-        }
+        Self { clock, vfs, log }
     }
 
     fn file(&self, name: &str) -> String {
@@ -716,6 +757,25 @@ fn failed_assertion_after_a_run_keeps_the_effect() {
 }
 
 #[test]
+fn an_effect_that_did_not_start_leaves_no_irreversible_mark() {
+    let marks = |started: Option<bool>| {
+        let world = World::new();
+        let env = world.env(vec![Arc::new(Unreachable { started })]);
+        let outcome = Executor::new().run(&single(vec![stage(RUN, Phase::Run, Vec::new())]), &env);
+        assert_eq!(error_of(&outcome).code(), ErrorCode::ExternalFailed);
+        let operation = outcome.last().unwrap();
+        let effect = operation.effect.as_ref().unwrap();
+        assert!(!effect.applied);
+        effect.irreversible.len()
+    };
+    // Nothing ran in the world: the mark of the plan is left out.
+    assert_eq!(marks(Some(false)), 0);
+    // An effect that started, or that does not say, keeps the mark.
+    assert_eq!(marks(Some(true)), 1);
+    assert_eq!(marks(None), 1);
+}
+
+#[test]
 fn running_job_defers_the_stages_after_the_effect() {
     let world = World::new();
     let env = world.env(vec![Arc::new(Runner {
@@ -832,6 +892,34 @@ fn rolled_back_verification_passes_the_whole_cause_of_a_failed_run_on() {
     assert_eq!(cause.code(), ErrorCode::Assert);
     assert_eq!(cause.actual, Some(serde_json::json!(101)));
     assert_failed_build_evidence(&cause.details["exec"]);
+    assert_eq!(world.content(&file), ORIGINAL);
+}
+
+/// The report of an effect that a failed verification took back does not call
+/// it applied: nothing stays to be listed or undone.
+#[test]
+fn a_rolled_back_effect_is_not_reported_as_applied() {
+    let world = World::new();
+    let file = world.file("a.txt");
+    let env = world.env(vec![
+        Arc::new(Source::default()),
+        Arc::new(Writer::default()),
+    ]);
+    let outcome = Executor::new().run(
+        &single(vec![
+            list(&[&file]),
+            stage(WRITE, Phase::Mutate, Vec::new()),
+            verify(
+                assert(Phase::Check, "empty", BoundExpr::Bool { v: true }),
+                Vec::new(),
+            ),
+        ]),
+        &env,
+    );
+    assert_eq!(outcome.status, ReportStatus::RolledBack);
+    let effect = outcome.last().unwrap().effect.as_ref().unwrap();
+    assert!(!effect.applied);
+    assert!(effect.rollback.is_some());
     assert_eq!(world.content(&file), ORIGINAL);
 }
 

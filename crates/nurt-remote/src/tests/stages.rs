@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (stages).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::stage::ArgValue;
@@ -131,6 +131,54 @@ fn an_exec_record_has_the_streams_and_the_code() {
     );
     assert_eq!(record.get("exit_code"), Some(&Value::Int(2)));
     assert_eq!(record.get("stdout"), Some(&Value::Text("out".to_owned())));
+}
+
+#[test]
+fn the_remote_engine_is_started_on_its_standard_streams() {
+    let asked = request(
+        RUN,
+        &args(RUN, &[("host", word("h")), ("program", word("p"))]),
+        &no_env,
+    )
+    .unwrap();
+    // `serve` refuses to start without `--stdio` or `--socket`.
+    assert_eq!(
+        remote_words(&asked.target),
+        ["nurt", "serve", "--stdio", "--framing", "ndjson"]
+    );
+}
+
+#[test]
+fn an_unanswered_conversation_names_its_code_once_on_one_line() {
+    let error = protocol::answer("").unwrap_err();
+    let usage = "nurt: `serve` needs `--stdio` or `--socket <path>`\nusage: nurt serve\n";
+    let failed = unanswered(error.clone(), "", usage);
+    assert_eq!(failed.code(), ErrorCode::ExternalFailed);
+    assert!(!failed.message.contains('\n'), "{}", failed.message);
+    assert!(
+        !failed.message.contains("E_EXTERNAL_FAILED"),
+        "{}",
+        failed.message
+    );
+    assert!(
+        failed
+            .message
+            .ends_with(": nurt: `serve` needs `--stdio` or `--socket <path>`"),
+        "{}",
+        failed.message
+    );
+    assert_eq!(
+        failed.details["stderr"],
+        serde_json::json!([
+            "nurt: `serve` needs `--stdio` or `--socket <path>`",
+            "usage: nurt serve"
+        ])
+    );
+    // No message of the engine in the output: nothing ran on the remote side.
+    assert_eq!(failed.details[STARTED_DETAIL], serde_json::json!(false));
+    let answered = unanswered(error, "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}\n", "");
+    assert!(!answered.details.contains_key(STARTED_DETAIL));
+    assert!(!answered.details.contains_key("stderr"));
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

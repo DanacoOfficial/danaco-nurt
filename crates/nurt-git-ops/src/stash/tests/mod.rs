@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `git.stash`.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `git.stash`.
@@ -687,8 +687,7 @@ fn the_stage_pushes_and_lists_entries() {
     let push_args = args(&fx, "push");
     let plan = command.plan(&push_args, StageInput::none(), &ctx).unwrap();
     assert_eq!(plan.changes.len(), 1);
-    log
-        .run(fx.path(), |tx| command.apply(&push_args, plan, tx, &ctx))
+    log.run(fx.path(), |tx| command.apply(&push_args, plan, tx, &ctx))
         .unwrap();
     let list_args = args(&fx, "list");
     assert!(

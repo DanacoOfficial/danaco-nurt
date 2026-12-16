@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the restoring log, of names and special entries of the virtual file system and of the host styles.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the restoring log, of names and special entries of the
@@ -20,9 +20,7 @@ use std::sync::Arc;
 use nurt_contracts::env::{Host, Os, PathStyle};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{FileKind, Follow, Fs};
-use nurt_contracts::log::{
-    FileOp, LogStore, PreserveMode, RollbackReason, TargetPath, apply_ops,
-};
+use nurt_contracts::log::{FileOp, LogStore, PreserveMode, RollbackReason, TargetPath, apply_ops};
 use nurt_testkit::fixtures::begin_request;
 use nurt_testkit::host::TestHost;
 use nurt_testkit::log::{RecordingLog, TxState};

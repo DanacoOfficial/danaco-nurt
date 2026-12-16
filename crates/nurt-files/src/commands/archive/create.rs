@@ -6,7 +6,7 @@
 // Responsibility:   `archive.create`: creates an archive from the input entries.
 // Dependencies:     nurt_archive, nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `archive.create`: creates an archive from the input entries.
@@ -62,6 +62,8 @@ const FORMAT: &str = "format";
 const BASE: &str = "base";
 const LEVEL: &str = "level";
 const FOLLOW_LINKS: &str = "follow_links";
+const OWNER: &str = "owner";
+const OWNER_VALUES: [&str; 2] = ["preserve", "root"];
 const AUTO: &str = "auto";
 const FORMAT_VALUES: [&str; 8] = [
     AUTO, "zip", "tar", "tar_gz", "tar_zst", "tar_xz", "tar_bz2", SEVEN_ZIP,
@@ -159,6 +161,7 @@ impl EffectStage for ArchiveCreate {
             fs,
             ctx,
             follow_links: flag(args, FOLLOW_LINKS, false)?,
+            keep_owner: keep_owner(args)?,
             members: BTreeMap::new(),
             sources: HashMap::new(),
             descended: Vec::new(),
@@ -384,6 +387,9 @@ struct Collector<'a> {
     fs: &'a dyn Fs,
     ctx: &'a ExecCtx,
     follow_links: bool,
+    /// Whether the user and group ids of the files are stored (`owner:
+    /// preserve`).
+    keep_owner: bool,
     members: BTreeMap<String, Input>,
     sources: HashMap<String, AbsPath>,
     /// Real paths of the directories being stored, outermost first, used to
@@ -417,7 +423,8 @@ impl Collector<'_> {
                 } else {
                     text.to_owned()
                 };
-                if self.insert(name, with_meta(Input::symlink(name, stored), &meta), None) {
+                let input = with_meta(Input::symlink(name, stored), &meta, self.keep_owner);
+                if self.insert(name, input, None) {
                     self.summary.links += 1;
                 }
                 Ok(())
@@ -432,7 +439,7 @@ impl Collector<'_> {
         match meta.kind {
             FileKind::File => {
                 let name = required_name(name, path)?;
-                let input = with_meta(Input::file(name, meta.size), meta);
+                let input = with_meta(Input::file(name, meta.size), meta, self.keep_owner);
                 if self.insert(name, input, Some(path)) {
                     self.summary.files += 1;
                     self.summary.bytes = self.summary.bytes.saturating_add(meta.size);
@@ -460,7 +467,8 @@ impl Collector<'_> {
             None
         };
         if let Some(name) = name {
-            if !self.insert(name, with_meta(Input::directory(name), meta), None) {
+            let input = with_meta(Input::directory(name), meta, self.keep_owner);
+            if !self.insert(name, input, None) {
                 return Ok(());
             }
             self.summary.directories += 1;
@@ -514,11 +522,26 @@ fn required_name<'n>(name: Option<&'n str>, path: &AbsPath) -> Result<&'n str> {
     })
 }
 
-/// Input with the permissions and modification time of a file.
-fn with_meta(input: Input, meta: &FileMeta) -> Input {
-    input
+/// Whether `owner` asks for the user and group ids of the files; `preserve`
+/// is the default.
+fn keep_owner(args: &BoundArgs) -> Result<bool> {
+    match choice(args, OWNER)? {
+        None | Some("preserve") => Ok(true),
+        Some("root") => Ok(false),
+        Some(other) => Err(unknown_value(OWNER, other, &OWNER_VALUES)),
+    }
+}
+
+/// Input with the permissions, the modification time and, when `owner` is
+/// kept and the file system knows it, the owner of a file.
+fn with_meta(input: Input, meta: &FileMeta, keep_owner: bool) -> Input {
+    let input = input
         .with_mode(meta.mode & PERMISSION_BITS)
-        .with_modified(Instant::from_unix_nanos(meta.modified_ns))
+        .with_modified(Instant::from_unix_nanos(meta.modified_ns));
+    match (keep_owner, meta.uid, meta.gid) {
+        (true, Some(uid), Some(gid)) => input.with_owner(uid, gid),
+        _ => input,
+    }
 }
 
 #[cfg(test)]
@@ -581,6 +604,30 @@ mod tests {
         test.fs()
             .write_file(&abs("/src/app/sub/b.txt"), b"bb")
             .unwrap();
+    }
+
+    /// `owner` is `preserve` by default; `root` stores no owner, and `preserve`
+    /// stores the ids of the file when its file system knows them.
+    #[test]
+    fn the_owner_of_a_file_is_stored_unless_root_is_asked_for() {
+        assert!(keep_owner(&args("/out/a.tar", &[])).unwrap());
+        let root = args("/out/a.tar", &[(OWNER, Value::Enum("root".to_owned()))]);
+        assert!(!keep_owner(&root).unwrap());
+        let unknown = args("/out/a.tar", &[(OWNER, Value::Enum("me".to_owned()))]);
+        assert_eq!(
+            keep_owner(&unknown).unwrap_err().code(),
+            ErrorCode::UnknownValue
+        );
+
+        let test = TestContext::new();
+        tree(&test);
+        let meta = test
+            .fs()
+            .metadata(&abs("/src/app/a.txt"), Follow::NoFollow)
+            .unwrap();
+        let kept = with_meta(Input::file("a.txt", 1), &meta, true);
+        assert_eq!(kept.owner, meta.uid.zip(meta.gid));
+        assert_eq!(with_meta(Input::file("a.txt", 1), &meta, false).owner, None);
     }
 
     /// Covers the case: directories add their whole tree.

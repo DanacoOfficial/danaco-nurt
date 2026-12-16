@@ -6,7 +6,7 @@
 // Responsibility:   Commands that change the cells of a notebook.
 // Dependencies:     nurt_contracts, nurt_notebook, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands that change the cells of a notebook: `notebook.insert`,
@@ -404,7 +404,11 @@ impl EditParams {
                 let inserted = notebook
                     .insert(position, *cell_type, source)
                     .map_err(failed)?;
-                Ok(cell_report(CELLS_INSERTED, inserted.index, inserted.id.as_deref()))
+                Ok(cell_report(
+                    CELLS_INSERTED,
+                    inserted.index,
+                    inserted.id.as_deref(),
+                ))
             }
             Self::Replace {
                 target,
@@ -434,7 +438,11 @@ impl EditParams {
                 let inserted = notebook
                     .copy_cell(&CellRef::Index(*from), Some(*to))
                     .map_err(failed)?;
-                Ok(cell_report(CELLS_COPIED, inserted.index, inserted.id.as_deref()))
+                Ok(cell_report(
+                    CELLS_COPIED,
+                    inserted.index,
+                    inserted.id.as_deref(),
+                ))
             }
             Self::Remove(selection) => {
                 let removed = notebook.remove(selection).map_err(failed)?;

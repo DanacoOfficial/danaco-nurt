@@ -6,7 +6,7 @@
 // Responsibility:   Integers and strings of the reftable format: varints, big-endian numbers and the error of a damaged table.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Integers and strings of the reftable format.
@@ -122,7 +122,7 @@ mod tests {
         write_varint(&mut bytes, 128);
         assert_eq!(bytes, [0x80, 0x00]);
         let mut number = Vec::new();
-        put_be(&mut number, 0x0102_03, 3);
+        put_be(&mut number, 0x0001_0203, 3);
         assert_eq!(number, [1, 2, 3]);
         assert_eq!(be(&number, 0, 3).unwrap(), 0x0001_0203);
     }

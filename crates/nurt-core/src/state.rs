@@ -6,7 +6,7 @@
 // Responsibility:   State directory of the engine.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! State directory of the engine.
@@ -133,9 +133,7 @@ impl StateDir {
     ///
     /// Returns [`EngineError`] when the directory is not absolute, is not a
     /// directory of the account or an area cannot be created.
-    pub fn open_for_account(
-        account: &crate::elevation::AccountLog,
-    ) -> Result<Self, EngineError> {
+    pub fn open_for_account(account: &crate::elevation::AccountLog) -> Result<Self, EngineError> {
         #[cfg(unix)]
         {
             let root = account.state_dir.clone();

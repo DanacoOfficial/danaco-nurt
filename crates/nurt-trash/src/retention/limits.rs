@@ -6,7 +6,7 @@
 // Responsibility:   Run-time limit changes and retention status.
 // Dependencies:     nurt_contracts, nurt_testkit, serde, serde_json, sha2, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Run-time limit changes and retention status.
@@ -32,8 +32,8 @@ use nurt_contracts::env::{ClockStamp, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
 use nurt_contracts::log::{
-    EffectiveRetention, EntryState, LogScope, LogState, LimitsOutcome, LimitsRequest,
-    LimitsScope, OldestEntry, OpId, SessionId, StatusRequest, VolumeRetention,
+    EffectiveRetention, EntryState, LimitsOutcome, LimitsRequest, LimitsScope, LogScope, LogState,
+    OldestEntry, OpId, SessionId, StatusRequest, VolumeRetention,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -330,7 +330,10 @@ fn edit_user_config(
         };
         let target = match mount {
             Some(mount) => child_table(
-                child_table(child_table(document.as_table_mut(), TRASH_SECTION)?, "volume")?,
+                child_table(
+                    child_table(document.as_table_mut(), TRASH_SECTION)?,
+                    "volume",
+                )?,
                 mount,
             )?,
             None => child_table(document.as_table_mut(), section)?,
@@ -374,10 +377,18 @@ fn setting_texts(values: &LimitValues) -> Vec<(&'static str, &'static str, Value
         ));
     }
     if let Some(age) = values.age {
-        settings.push((TRASH_SECTION, "max_age", Value::from(AgeLimit::to_string(&age))));
+        settings.push((
+            TRASH_SECTION,
+            "max_age",
+            Value::from(AgeLimit::to_string(&age)),
+        ));
     }
     if let Some(size) = values.size {
-        settings.push((TRASH_SECTION, "max_size", Value::from(SizeLimit::to_string(&size))));
+        settings.push((
+            TRASH_SECTION,
+            "max_size",
+            Value::from(SizeLimit::to_string(&size)),
+        ));
     }
     settings
 }
@@ -1023,7 +1034,10 @@ mod tests {
         request.age = Some(AgeLimit::Limited(DurationSetting::from_secs(2 * HOUR)));
         limits_store(&store, &request).unwrap();
         let written = store.user_config().unwrap();
-        let table = format!("[nurt-trash.volume.\"{}\"]", nurt_testkit::paths::abs("/home"));
+        let table = format!(
+            "[nurt-trash.volume.\"{}\"]",
+            nurt_testkit::paths::abs("/home")
+        );
         assert!(written.contains(&table), "{written}");
         assert!(written.contains("max_ops = 15"));
         assert!(written.contains("max_age = \"2h\""));
@@ -1277,7 +1291,11 @@ mod tests {
             steps: Some(StepLimit::Limited(10)),
             ..LimitValues::default()
         };
-        for current in ["[nurt-log", "nurt-trash = 5\n", "[nurt-trash]\nvolume = 1\n"] {
+        for current in [
+            "[nurt-log",
+            "nurt-trash = 5\n",
+            "[nurt-trash]\nvolume = 1\n",
+        ] {
             let error = edit_user_config(Some(current), Some("/mnt/data"), &values).unwrap_err();
             assert_eq!(error.code(), ErrorCode::Config, "{current:?}");
         }

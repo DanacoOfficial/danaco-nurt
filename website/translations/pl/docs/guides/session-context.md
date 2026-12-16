@@ -11,7 +11,7 @@ commands: [context, session.changes, session.summary, info, read, find, summariz
 <!-- Responsibility:   Guide: the facts of a session, the conclusions Nurt draws from them and the answer in sentences of a natural-language command. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-10 -->
+<!-- Version:          0.1.11, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # kontekst sesji {#session-context}
@@ -25,28 +25,37 @@ między procesami.
 | Odwołanie | Rekordy |
 |---|---|
 | `@last` | rekordy ostatniego wywołania, które zwróciło rekordy, najwyżej 200 |
-| `@changed` | pliki zmienione w sesji, najpóźniej zmieniony na końcu, najwyżej 500 |
+| `@changed` | pliki zmienione w sesji, najpóźniej zmieniony na końcu, najwyżej 500; tylko zmiany, które zaszły: podgląd, zmiana czekająca na `approve`, błąd przed skutkiem i wycofanie niczego nie dodają |
 | `@failed` | wywołania zakończone błędem, najpóźniejsze pierwsze, najwyżej 20 |
 
-Każdy program czyta je bez `let`, a `context` podsumowuje je w jednym rekordzie:
-liczba wywołań, ostatni wynik, liczby zmienionych plików i nieudanych wywołań,
-ostatni błąd i działające zadania.
-
-```nurt
-context
-```
+Każdy program czyta je bez `let`, na przykład pliki zmienione w sesji,
+posortowane według ścieżki:
 
 ```nurt
 @changed |> sort path
 ```
 
+## Podsumowanie sesji {#the-summary-of-a-session}
+
+`context` podsumowuje fakty w jednym rekordzie: liczba wywołań, ostatni wynik,
+liczby zmienionych plików i nieudanych wywołań, ostatni błąd i działające
+zadania.
+
+```nurt
+context
+```
+
 ## Parametr, który uzupełnia sesja {#a-parameter-that-the-session-fills}
 
-Wywołanie jednego etapu, w którym brakuje tylko parametru `path`, wykonuje się
-z plikiem zmienionym w sesji jako ostatni, a tekst wyniku zaczyna się wierszem
-`ran: info path: "/src/a.rs"`, więc uzupełniona wartość nigdy nie jest ukryta
-(pole `ran` raportu zostaje dla korekt). Wywołanie bez
-sesji albo sesja bez zmienionego pliku zachowuje błąd `E_MISSING_PARAM`.
+Wywołanie jednego etapu, które tylko czyta i w którym brakuje tylko parametru
+`path`, wykonuje się z plikiem zmienionym w sesji jako ostatni, a tekst wyniku
+zaczyna się wierszem `ran: info path: "/src/a.rs"`, więc uzupełniona wartość
+nigdy nie jest ukryta (pole `ran` raportu zostaje dla korekt). Wywołanie, które
+zmienia pliki albo uruchamia program (`remove`, `rename`, `write`, `run` i inne
+zmiany), nigdy nie wykonuje się ze ścieżką, której nie podało: zachowuje błąd
+`E_MISSING_PARAM`, a program z plikiem zmienionym jako ostatni jest jego
+następnym krokiem do wysłania po sprawdzeniu. Wywołanie bez sesji albo sesja
+bez zmienionego pliku zachowuje błąd `E_MISSING_PARAM` bez następnego kroku.
 Katalogiem bazowym sesji jest ten, który ustawiło `session`.
 
 ## Wnioski z faktów {#conclusions-from-the-facts}

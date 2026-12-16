@@ -12,7 +12,7 @@ since: 0.1.8
 <!-- Responsibility:   Documents git.init. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.init
@@ -37,8 +37,7 @@ tree is made unless `bare: true` is given. A bare repository needs a path that
 does not exist, because its files are written into the directory itself.
 
 Without `initial_branch` the branch is `init.defaultBranch` of the system and
-the user configuration of Git, and `master` when the setting is not there, as
-`git init` names it. The name must be a valid branch name; `HEAD` and a name
+the user configuration of Git, and `main` when the setting is not there. The name must be a valid branch name; `HEAD` and a name
 that starts with `-` are refused.
 
 Unlike `git init`, the command does not reinitialize: a directory that holds
@@ -53,7 +52,7 @@ Undo removes what the call created: the new directory with the repository, or
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `path` | `path` | required | Directory of the repository; a bare repository needs a path that does not exist. |
-| `initial_branch` | `text` | none | Name of the branch HEAD points to; init.defaultBranch of the user configuration, else master, when not given. |
+| `initial_branch` | `text` | none | Name of the branch HEAD points to; init.defaultBranch of the user configuration, else main, when not given. |
 | `bare` | `bool` | `false` | Create a repository without a working tree. |
 
 ## Input and output

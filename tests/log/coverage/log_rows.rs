@@ -6,7 +6,7 @@
 // Responsibility:   Coverage cases of the log commands and of the parameters common to every command, run against the log implementation itself.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Coverage cases of the log commands and of the parameters common to
@@ -134,10 +134,7 @@ fn reads_change_nothing(fixture: &Fixture, read: impl FnOnce(&Fixture)) {
 pub(crate) fn history_changes_nothing(_case: &Case) {
     reads_change_nothing(&Fixture::standard(), |fixture| {
         let newest = OpId(fixture.history()[0].id);
-        fixture
-            .log
-            .details(newest)
-            .expect("details are readable");
+        fixture.log.details(newest).expect("details are readable");
     });
 }
 
@@ -677,9 +674,8 @@ pub(crate) fn log_limits_user_is_undone_or_marked_irreversible(_case: &Case) {
 /// Writes a result file as `save_to` of a read command: a new entry with one
 /// created or overwritten target.
 fn save_result(fixture: &Fixture, path: &AbsPath, action: TargetAction) -> OpHandle {
-    let mut tx: Box<dyn MutationTx + '_> = fixture
-        .log
-        .begin(request::begin("list", Some("save_to")));
+    let mut tx: Box<dyn MutationTx + '_> =
+        fixture.log.begin(request::begin("list", Some("save_to")));
     tx.preserve(&[spec(path, action, Expect::Unchecked)])
         .expect("result file is preserved");
     tx.apply(TargetIndex(0), Mutation::WriteBytes(AFTER.to_vec()))

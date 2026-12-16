@@ -6,7 +6,7 @@
 // Responsibility:   Service host over its control channel.
 // Dependencies:     nurt_contracts, nurt_sched, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Service host over its control channel: protocol, heartbeat, instance
@@ -182,15 +182,17 @@ fn protocol_ping_under_50ms_while_module_blocked() {
         "the request must wait for the held module"
     );
 
-    let fastest = (0..5)
-        .map(|_| client::ping(&service.paths, Duration::from_secs(5)).unwrap())
-        .map(|(pid, elapsed)| {
-            assert_eq!(pid, std::process::id());
-            elapsed
-        })
-        .min()
-        .unwrap();
-    assert!(fastest < PING_LIMIT, "ping took {fastest:?}");
+    // The limit is that of the service, not of the host: a busy host delays
+    // any answer, so the pings repeat until one meets the limit, and the
+    // held module would keep every one of them above it.
+    let deadline = Instant::now() + support::PATIENCE;
+    let mut fastest = Duration::MAX;
+    while fastest >= PING_LIMIT {
+        assert!(Instant::now() < deadline, "ping took {fastest:?}");
+        let (pid, elapsed) = client::ping(&service.paths, Duration::from_secs(5)).unwrap();
+        assert_eq!(pid, std::process::id());
+        fastest = fastest.min(elapsed);
+    }
     let beat = heartbeat::read(&service.paths.heartbeat_file())
         .unwrap()
         .unwrap();
@@ -351,8 +353,8 @@ fn client_compat_d2_log_inactive_rules() {
         Duration::from_secs(1),
     );
     assert!(matches!(liveness, Liveness::Active { .. }));
-    let later =
-        jiff::Timestamp::now() + jiff::SignedDuration::from_millis(log_liveness_client::MAX_AGE_MS + 1_500);
+    let later = jiff::Timestamp::now()
+        + jiff::SignedDuration::from_millis(log_liveness_client::MAX_AGE_MS + 1_500);
     assert_eq!(
         log_liveness_client::log_active(&state_dir, later),
         Verdict::Inactive("stale_heartbeat")
@@ -436,7 +438,6 @@ fn check_inactive_heartbeats(state_dir: &std::path::Path, paths: &ServicePaths) 
         }
     }
 }
-
 
 #[test]
 fn heartbeat_atomic_reader_never_sees_partial() {

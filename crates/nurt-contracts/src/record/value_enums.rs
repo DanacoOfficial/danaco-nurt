@@ -6,7 +6,7 @@
 // Responsibility:   Enumerations and small records of the fields of the results
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -710,6 +710,20 @@ object_struct! {
         line: u64,
         /// Last line.
         end_line: Option<u64>,
+    }
+}
+
+object_struct! {
+    /// Further match on the line of a `match` record, after the first one.
+    MatchPart {
+        /// Column of the match, from 1.
+        column: u64,
+        /// Matched text.
+        text: String,
+        /// Capture groups by number; `null` for a group that did not match.
+        groups: Option<Vec<Option<String>>>,
+        /// Named capture groups.
+        named: Option<IndexMap<String, Option<String>>>,
     }
 }
 

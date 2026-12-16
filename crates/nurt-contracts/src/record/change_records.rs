@@ -6,7 +6,7 @@
 // Responsibility:   Records of the changes, the hunks and the effect reports
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -270,8 +270,10 @@ record_struct! {
         /// the operation, so that `undo` stops working; absent for an
         /// operation that is not available, for a pinned one and when the age
         /// is unlimited. The step limit, the size budget and the need for
-        /// space can expire it earlier, and the entries of a session that has
-        /// not ended expire later.
+        /// space can expire it earlier. An entry of a session that has not
+        /// ended does not expire before the session ends
+        /// (`nurt-log.session_idle` after its newest entry): the field then
+        /// holds the later of the two times.
         expires: Option<Instant>,
         /// Why an expired operation expired: `ops` (step limit), `time` (age
         /// limit), `size` (size budget), `space` (free space for other
@@ -932,6 +934,69 @@ record_struct! {
         path: String,
         /// Properties.
         properties: IndexMap<String, Value>,
+    }
+}
+
+record_struct! {
+    /// Request that `http.serve` hands to its pipeline `handler`.
+    ServeRequest (ServeRequest) {
+        /// Method in upper case.
+        method: String,
+        /// Path without the query, with percent escapes decoded.
+        path: String,
+        /// Request target as sent.
+        target: String,
+        /// Parameters of the query; a repeated name keeps the last value.
+        query: IndexMap<String, Value>,
+        /// Headers by lower-case name; repeated headers joined with `, `.
+        headers: IndexMap<String, Value>,
+        /// Body as text; absent when it is not valid UTF-8.
+        body: Option<String>,
+        /// Length of the body in bytes.
+        size: u64,
+        /// Body parsed as JSON when `Content-Type` names JSON and the body is
+        /// valid.
+        json: Option<Value>,
+        /// Address of the client.
+        remote: String,
+        /// Protocol version.
+        version: String,
+        /// The request came over HTTPS.
+        secure: bool,
+    }
+}
+
+record_struct! {
+    /// Event of a WebSocket connection that `http.serve` hands to its pipeline
+    /// `websocket`.
+    ServeMessage (ServeMessage) {
+        /// `open`, `text`, `binary` or `close`.
+        kind as "type": String,
+        /// Text of the message, or its content in base64.
+        data: String,
+        /// Path of the WebSocket endpoint.
+        path: String,
+        /// Address of the client.
+        remote: String,
+        /// Number of the connection.
+        connection: u64,
+    }
+}
+
+record_struct! {
+    /// Address that `http.serve` listens on, handed to its pipeline
+    /// `on_listen`.
+    ServeListen (ServeListen) {
+        /// Address and port.
+        address: String,
+        /// Address without the port.
+        host: String,
+        /// Port.
+        port: u64,
+        /// The server answers over HTTPS.
+        secure: bool,
+        /// URL of the server.
+        url: String,
     }
 }
 

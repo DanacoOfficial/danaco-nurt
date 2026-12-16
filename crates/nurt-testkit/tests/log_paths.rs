@@ -6,7 +6,7 @@
 // Responsibility:   Mutations, expectations, restoring and failure paths of the pass-through and keeping logs, and the fixed-answer admission.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mutations, expectations, restoring and failure paths of the pass-through
@@ -34,10 +34,10 @@ use nurt_contracts::fs::{
 };
 use nurt_contracts::log::{
     Admission, AdmissionDecision, AdmissionRequest, CloneMode, Eligibility, ExemptWrite, Expect,
-    ExternalChange, ExternalChangeKind, HistoryQuery, InactiveReason, LogStore, LimitsRequest,
-    LimitsScope, Mutation, OpId, PinRequest, PreserveMode, PurgeRequest, PurgeSelector,
-    RedoRequest, RollbackReason, ServiceLiveness, TargetAction, TargetIndex, TargetPath,
-    TargetSpec, UndoRequest, UndoSelector, VolumeState, VolumeStatus,
+    ExternalChange, ExternalChangeKind, HistoryQuery, InactiveReason, LimitsRequest, LimitsScope,
+    LogStore, Mutation, OpId, PinRequest, PreserveMode, PurgeRequest, PurgeSelector, RedoRequest,
+    RollbackReason, ServiceLiveness, TargetAction, TargetIndex, TargetPath, TargetSpec,
+    UndoRequest, UndoSelector, VolumeState, VolumeStatus,
 };
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_testkit::clock::VirtualClock;
@@ -123,24 +123,13 @@ fn every_store_query_of_both_logs_is_answered_and_recorded() {
         ($log:expr) => {{
             let log = &$log;
             assert!(log.recover().is_ok());
-            assert!(
-                log
-                    .history(&HistoryQuery::default())
-                    .unwrap()
-                    .is_empty()
-            );
-            assert_eq!(
-                log.details(OpId(1)).unwrap_err().code(),
-                ErrorCode::LogNoop
-            );
+            assert!(log.history(&HistoryQuery::default()).unwrap().is_empty());
+            assert_eq!(log.details(OpId(1)).unwrap_err().code(), ErrorCode::LogNoop);
             assert_eq!(
                 log.undo(&undo_request()).unwrap_err().code(),
                 ErrorCode::LogNoop
             );
-            assert_eq!(
-                log.redo(&redo).unwrap_err().code(),
-                ErrorCode::LogNoop
-            );
+            assert_eq!(log.redo(&redo).unwrap_err().code(), ErrorCode::LogNoop);
             assert_eq!(log.pin(&pin).unwrap().not_available, [OpId(3)]);
             assert_eq!(log.purge(&purge).unwrap().bytes, 0);
             assert!(log.status(None).unwrap().is_empty());
@@ -148,8 +137,7 @@ fn every_store_query_of_both_logs_is_answered_and_recorded() {
             assert!(log.space(None).unwrap().is_empty());
             assert!(log.sweep().is_ok());
             assert_eq!(
-                log
-                    .rollback_committed(OpId(1), RollbackReason::Cancelled)
+                log.rollback_committed(OpId(1), RollbackReason::Cancelled)
                     .unwrap_err()
                     .code(),
                 ErrorCode::LogNoop
@@ -670,8 +658,7 @@ fn observed_external_changes_are_registered() {
     assert_eq!(handle.targets.len(), 2);
     assert_eq!(handle.exempt.len(), 1);
     assert!(
-        log
-            .calls()
+        log.calls()
             .iter()
             .any(|call| matches!(call, LogCall::RecordExempt { .. }))
     );

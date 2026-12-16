@@ -6,15 +6,15 @@
 // Responsibility:   Tests of write.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::path::Path;
 use std::time::Duration;
 
 use nurt_contracts::fs::{ContentHash, Fs};
-use nurt_contracts::log::{LogStore, RollbackReason};
 use nurt_contracts::keypath::KeyPath;
+use nurt_contracts::log::{LogStore, RollbackReason};
 use nurt_contracts::record::{ChangeAction, LineEnding as RecordLineEnding};
 use nurt_contracts::services::{
     ByteRange, DocFormatInfo, DocItem, DocService, IssueSeverity, Services, SyntaxIssue,
@@ -158,9 +158,7 @@ fn records(kind: RecordKind, rows: &[&[(&str, Value)]]) -> Vec<Record> {
 fn text_records(lines: &[&str]) -> Vec<Record> {
     lines
         .iter()
-        .map(|line| {
-            Record::new(RecordKind::Line).with(TEXT_FIELD, Value::Text((*line).to_owned()))
-        })
+        .map(|line| Record::new(RecordKind::Line).with(TEXT_FIELD, Value::Text((*line).to_owned())))
         .collect()
 }
 
@@ -725,8 +723,7 @@ fn data_is_written_in_place_at_an_offset() {
 
     let append = super::tests::run(&test, &at("/data/a.bin", "append", Some(1))).unwrap_err();
     assert_eq!(append.code(), ErrorCode::ParamConflict);
-    let negative =
-        super::tests::run(&test, &at("/data/a.bin", "overwrite", Some(-1))).unwrap_err();
+    let negative = super::tests::run(&test, &at("/data/a.bin", "overwrite", Some(-1))).unwrap_err();
     assert_eq!(negative.code(), ErrorCode::InvalidValue);
     let alone = set(args("/data/a.bin", "overwrite"), OFFSET, Value::Int(1));
     assert_eq!(
@@ -797,8 +794,7 @@ fn records_and_text_together_are_rejected() {
 fn yaml_needs_the_documents_group() {
     let test = data_dir();
     let input = StageInput::records(RecordStream::from_records(text_records(&["a"])));
-    let error =
-        run_with(&test, &test.ctx(), &args("/data/a.yaml", "create"), input).unwrap_err();
+    let error = run_with(&test, &test.ctx(), &args("/data/a.yaml", "create"), input).unwrap_err();
     assert_eq!(error.code(), ErrorCode::Unsupported);
     assert!(!test.fs().exists(&abs("/data/a.yaml")));
 }
@@ -1085,8 +1081,7 @@ impl DocService for BraceChecker {
 
 /// Creates the context with the validating services for the tests.
 fn checked() -> TestContext {
-    let test =
-        TestContext::new().with_services(Services::new().with_doc(Arc::new(BraceChecker)));
+    let test = TestContext::new().with_services(Services::new().with_doc(Arc::new(BraceChecker)));
     test.fs().create_dir_all(&abs("/data")).unwrap();
     test
 }

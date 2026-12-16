@@ -11,7 +11,7 @@ commands: [diff, git.diff, summarize, group, search, find, project.check]
 <!-- Responsibility:   Guide: compare directories, branches, versions of a file and two runs, and compute statistics, with a conclusion in the first line. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-10 -->
+<!-- Version:          0.1.11, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # comparisons
@@ -41,7 +41,9 @@ diff "/srv/app/config.old.toml" "/srv/app/config.toml"
 
 ## Branches
 
-`git.diff` compares two revisions in the same form.
+`git.diff` compares two revisions in the same form, file by file; with
+`stat: true` it gives only the numbers of added and removed lines of each
+changed file.
 
 ```nurt
 git.diff "/home/user/repo" from: "main" to: "feature" stat: true

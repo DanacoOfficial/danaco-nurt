@@ -6,7 +6,7 @@
 // Responsibility:   Writing and reading the MOF documents of a configuration.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The MOF document of a node: a comment with the target node, one instance
@@ -132,7 +132,11 @@ impl Reader {
         {
             self.at += 1;
         }
-        self.chars[start..self.at].iter().collect()
+        self.chars
+            .get(start..self.at)
+            .unwrap_or_default()
+            .iter()
+            .collect()
     }
 
     /// Consumes `expected` or reports what was found.

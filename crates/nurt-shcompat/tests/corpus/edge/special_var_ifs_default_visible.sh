@@ -1,1 +1,1 @@
-printf '%s' "$IFS" | od -c | head -1
+printf '%s' "$IFS" | od -An -v -tx1 | tr -d " \n"; echo

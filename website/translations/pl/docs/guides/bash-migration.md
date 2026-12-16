@@ -11,7 +11,7 @@ commands: [remove, move, copy, create, read, find, search, replace, write, run, 
 <!-- Responsibility:   Guide: habits from bash and how Nurt corrects or translates them, including conditions, loops, functions, script parameters and administration commands. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # migracja z basha {#bash-migration}
@@ -34,7 +34,7 @@ find "/srv/app" glob: "**/*.tmp" |> remove
 
 ## Polecenia i flagi {#commands-and-flags}
 
-`mv A B` staje się `move "A" to: "B"`, `cp -r A B` staje się `copy "A" to: "B"`, `mkdir -p D` staje się `create "D" type: directory`, `touch F` staje się `create "F" type: file on_exists: touch`, `cat F` staje się `read "F"`, a `ls D` staje się `list "D"`. Rekurencja i tworzenie brakujących katalogów nadrzędnych są wartością domyślną, więc `-r` i `-p` nie potrzebują odpowiednika.
+`mv A B` staje się `move "A" to: "B"`, `cp -r A B` staje się `copy "A" to: "B"`, `mkdir -p D` staje się `create "D" type: directory`, `touch F` staje się `create "F" type: file on_exists: touch`, `cat F` staje się `read "F"`, a `ls D` staje się `list "D" hidden: false` (`ls` ukrywa nazwy zaczynające się od kropki). Rekurencja i tworzenie brakujących katalogów nadrzędnych są wartością domyślną, więc `-r` i `-p` nie potrzebują odpowiednika.
 
 Flaga długa lub krótka staje się parametrem nazwanym polecenia o tym samym znaczeniu: `grep -i` staje się `case_sensitive: false`, `grep -v` staje się `invert: true`, `grep -l` staje się `output: files`. Flaga bez odpowiednika nie kończy wywołania, gdy system ma ten program: program jest uruchamiany tak, jak zapisano, bez powłoki, jako `run ["grep", "--null-data", "a", "/srv/app/a.txt"]`, a raport podaje korektę `B61` i założenie `fallback: run: external program, not translated`. To samo dotyczy postaci z brakującym lub nadmiarowym operandem (`du -h`, `date +%F`) oraz predykatu `find` bez odpowiednika (`find . -type f -perm 600`). Wywołanie jest błędem wymieniającym parametry polecenia tylko wtedy, gdy programu nie ma w `PATH`, gdy polecenie jest etapem po `|` (program nie może przyjąć rekordów poprzedniego etapu) albo gdy któreś słowo jest niecytowanym wzorcem.
 
@@ -426,7 +426,7 @@ run ["make"] cwd: "/srv/app" || exit 2
 
 ## Co jest odrzucane {#what-is-rejected}
 
-Podpowłoka `( … )` jest blokiem `steps { … }` (pojedyncze polecenie pozostaje bez zmian). `read -p "Q: " v` to `let v = ask "Q: "`, a `$v` staje się `@v.value`. `eval "tekst"` z tekstem zapisanym w skrypcie jest tłumaczeniem tego tekstu; `eval "$cmd"` nie ma tłumaczenia, ponieważ program budowany w czasie działania to polecenie `eval` języka. Tylko postacie zależne od samej powłoki nie mają tłumaczenia: `read -s`, `read -t`, `read` kilku nazw, `eval` tekstu budowanego w czasie działania oraz dokumenty here inne niż `cat > file`. `cd D && CMD` jest tłumaczone tylko dla ścieżki bezwzględnej w tym samym wierszu, jako `cwd` polecenia `run` lub jako ścieżki rozwiązywane względem `D`; inne użycia `cd` są odrzucane z adnotacją o parametrze wywołania `base`. Skrypt, który potrzebuje którejś z nich, działa bez zmian przez `run ["bash", "script.sh"] cwd: "/srv/app"`. Postać bez tłumaczenia jest nazwana razem z jej miejscem w skrypcie i problemem; należy zapisać ją w Nurt (`each`, `while`, `repeat`, `when`, `steps`) albo wysłać jej polecenia jako osobne programy. Błąd nigdy nie proponuje powłoki.
+Podpowłoka `( … )` jest blokiem `steps { … }` (pojedyncze polecenie pozostaje bez zmian). `read -p "Q: " v` to `let v = ask "Q: "`, a `$v` staje się `@v.value`. `eval "tekst"` z tekstem zapisanym w skrypcie jest tłumaczeniem tego tekstu; `eval "$cmd"` nie ma tłumaczenia, ponieważ program budowany w czasie działania to polecenie `eval` języka. Tylko postacie zależne od samej powłoki nie mają tłumaczenia: `read -s`, `read -t`, `read` kilku nazw, `eval` tekstu budowanego w czasie działania oraz dokumenty here inne niż `cat > file`. `cd D && CMD` jest tłumaczone tylko dla ścieżki bezwzględnej w tym samym wierszu, jako `cwd` polecenia `run` lub jako ścieżki rozwiązywane względem `D`; inne użycia `cd` są odrzucane z adnotacją o parametrze wywołania `base`. Skrypt, który potrzebuje którejś z nich, działa bez zmian jako plik wykonywalny z wierszem `#!`, `run ["/srv/app/script.sh"] cwd: "/srv/app"`; `run ["bash", "script.sh"]` jest odrzucane błędem `E_SHELL_DENIED`, dopóki `run.denied_shells` wymienia `bash` (domyślnie). Postać bez tłumaczenia jest nazwana razem z jej miejscem w skrypcie i problemem; należy zapisać ją w Nurt (`each`, `while`, `repeat`, `when`, `steps`) albo wysłać jej polecenia jako osobne programy. Błąd nigdy nie proponuje powłoki.
 
 ## Skrypty {#scripts}
 

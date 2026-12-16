@@ -6,7 +6,7 @@
 // Responsibility:   Causes of the failed tests of a run, with their counts.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Causes of the failed tests of a run.
@@ -43,9 +43,8 @@ pub(super) struct Causes {
 /// [`MAX_CAUSES`] are listed. Returns nothing when the tests that did not
 /// pass are no more than `detailed`, the number whose detail the run shows.
 pub(super) fn causes(results: &[TestResult], detailed: usize) -> Causes {
-    let not_passed = |result: &&TestResult| {
-        matches!(result.status, TestStatus::Failed | TestStatus::Error)
-    };
+    let not_passed =
+        |result: &&TestResult| matches!(result.status, TestStatus::Failed | TestStatus::Error);
     if results.iter().filter(not_passed).count() <= detailed {
         return Causes::default();
     }
@@ -126,7 +125,9 @@ mod tests {
     /// No cause is listed when the detail of every failure is shown.
     #[test]
     fn nothing_is_listed_when_the_detail_of_every_failure_is_shown() {
-        let results: Vec<TestResult> = (0..3).map(|n| failed(&format!("t{n}"), Some("x"))).collect();
+        let results: Vec<TestResult> = (0..3)
+            .map(|n| failed(&format!("t{n}"), Some("x")))
+            .collect();
         assert_eq!(causes(&results, 3), Causes::default());
         assert_eq!(causes(&results, 2).listed.len(), 1);
     }

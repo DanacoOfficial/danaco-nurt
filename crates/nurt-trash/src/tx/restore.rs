@@ -6,7 +6,7 @@
 // Responsibility:   Restoration of the targets after a failure
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -15,13 +15,19 @@ use super::*;
 impl Tx<'_> {
     /// Restores the targets from position `mark` on, in reverse order, and
     /// returns those that could not be restored.
-    pub(super) fn restore_from(&mut self, mark: usize) -> std::result::Result<Vec<TargetPath>, Fault> {
+    pub(super) fn restore_from(
+        &mut self,
+        mark: usize,
+    ) -> std::result::Result<Vec<TargetPath>, Fault> {
         let mut failed = Vec::new();
         for position in (mark.min(self.targets.len())..self.targets.len()).rev() {
             self.discard_staged(position);
             let target = table_at(&self.targets, position)?;
             let dest_changed = target.dest.as_ref().is_some_and(|d| d.moved || d.created);
             if !target.changed && !dest_changed {
+                continue;
+            }
+            if self.external_write_left_untouched(position) {
                 continue;
             }
             match self
@@ -48,7 +54,10 @@ impl Tx<'_> {
     /// # Errors
     ///
     /// Returns a halt fault when a fail point halts the run, or the fault of a table lookup.
-    pub(super) fn restore_all(&mut self, cause: UndoneCause) -> std::result::Result<RollbackReport, Fault> {
+    pub(super) fn restore_all(
+        &mut self,
+        cause: UndoneCause,
+    ) -> std::result::Result<RollbackReport, Fault> {
         self.unsynced = Unsynced::default();
         self.mark_rolling_back(cause)?;
         if let Err(Fault::Halt) = self.ctx.hit(FailPoint::RollbackStarted, None) {
@@ -85,7 +94,10 @@ impl Tx<'_> {
     /// # Errors
     ///
     /// Returns the fault of a table lookup.
-    pub(super) fn mark_rolling_back(&mut self, cause: UndoneCause) -> std::result::Result<(), Fault> {
+    pub(super) fn mark_rolling_back(
+        &mut self,
+        cause: UndoneCause,
+    ) -> std::result::Result<(), Fault> {
         let fs = self.ctx.fs.as_ref();
         let log_scope = self.log_scope();
         for part in 0..self.parts.len() {
@@ -125,6 +137,12 @@ impl Tx<'_> {
             if !target.changed && !dest_changed {
                 continue;
             }
+            // A file that a program was allowed to write and did not write has
+            // nothing to put back: it is neither rewritten nor reported.
+            if self.external_write_left_untouched(position) {
+                table_at_mut(&mut self.targets, position)?.changed = false;
+                continue;
+            }
             // A restored target is durable before the entry becomes undone and
             // loses its marker; otherwise the rollback stays incomplete and
             // recovery repeats it.
@@ -144,6 +162,88 @@ impl Tx<'_> {
             }
         }
         Ok((restored, failed))
+    }
+
+    /// Whether the target at the position is a file that a program was
+    /// allowed to write (`ExternalWrite`), that no observation reported as
+    /// changed, that still has the kind, the size and the modification time it
+    /// had when the transaction declared it, and whose content is the content
+    /// that the log kept of it. The modification time alone does not decide:
+    /// a program can keep it (`cp -p`, `touch -r`, `rsync -t`) and a file
+    /// system can record it coarsely, so the content is compared whenever its
+    /// previous state is known. A file whose previous content was not kept has
+    /// nothing to restore, and the metadata decides. Kept content that cannot
+    /// be read does not let the metadata decide: the program may have written
+    /// the file and kept its size and time, so the target is restored (or
+    /// reported as not restored).
+    ///
+    /// Such a target counts as changed from its declaration, because the
+    /// program may write it at any moment. A rollback that restored every one
+    /// of them would rewrite each file under the watched directory of a `run`
+    /// that changed nothing, and would fail for the files whose content the
+    /// budget did not let it keep.
+    pub(super) fn external_write_left_untouched(&self, position: usize) -> bool {
+        let Some(target) = self.targets.get(position) else {
+            return false;
+        };
+        if target.spec.action != TargetAction::ExternalWrite
+            || target.observed
+            || target.dest.is_some()
+        {
+            return false;
+        }
+        let before = &target.record.before;
+        let Some(path) = &target.path else {
+            return false;
+        };
+        let same_metadata = before.exists
+            && before.kind == Some(FileKind::File)
+            && self
+                .ctx
+                .fs
+                .metadata(path, Follow::NoFollow)
+                .is_ok_and(|meta| {
+                    meta.kind == FileKind::File
+                        && Some(meta.size) == before.size
+                        && Some(meta.modified_ns) == before.modified_ns
+                });
+        same_metadata
+            && match self.kept_hash(position) {
+                KeptHash::Hash(kept) => self.ctx.fs.content_hash(path).is_ok_and(|now| now == kept),
+                KeptHash::NotKept => true,
+                KeptHash::Unreadable => false,
+            }
+    }
+
+    /// Hash of the content that the log kept of the target at the position:
+    /// the recorded hash, the hash of the content kept in the manifest or the
+    /// hash of the kept block.
+    fn kept_hash(&self, position: usize) -> KeptHash {
+        let Some(target) = self.targets.get(position) else {
+            return KeptHash::Unreadable;
+        };
+        let before = &target.record.before;
+        if let Some(hash) = before.hash {
+            return KeptHash::Hash(hash);
+        }
+        if let Some(bytes) = before.inline.as_deref() {
+            return KeptHash::Hash(crate::manifest::hash_bytes(bytes));
+        }
+        if target.mode() == PreserveMode::None {
+            return KeptHash::NotKept;
+        }
+        let Some(index) = target.part else {
+            return KeptHash::NotKept;
+        };
+        self.parts
+            .get(index)
+            .and_then(|part| {
+                part.entry
+                    .blob(BlobId::new(target.index(), BlobRole::Previous))
+                    .ok()
+            })
+            .and_then(|blob| self.ctx.fs.content_hash(&blob).ok())
+            .map_or(KeptHash::Unreadable, KeptHash::Hash)
     }
 
     /// Writes the terminal state of a part (when given), removes its marker
@@ -395,6 +495,16 @@ impl Tx<'_> {
         }
         Ok(())
     }
+}
+
+/// What the log knows of the previous content of a target.
+enum KeptHash {
+    /// The hash of the kept content.
+    Hash(ContentHash),
+    /// No content was kept: there is nothing to restore.
+    NotKept,
+    /// Content was kept but cannot be read.
+    Unreadable,
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

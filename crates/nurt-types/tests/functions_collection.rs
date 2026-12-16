@@ -6,7 +6,7 @@
 // Responsibility:   Functions of lists and of time: `sum`, `sort`, `reverse`, `at`, `format_time`, `time_parts` and `url_encode`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Functions of lists and of time: `sum`, `sort`, `reverse`, `at`,
@@ -15,7 +15,7 @@
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use nurt_contracts::bound::BoundExpr;
+use nurt_contracts::bound::{BoundExpr, BoundMapEntry};
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::value::{Instant, Value};
 use nurt_types::{Evaluator, FixedEnv};
@@ -126,6 +126,29 @@ fn reverse_and_at_work_on_a_list() {
     assert_eq!(value("at", vec![items.clone(), int(0)]), Value::Int(1));
     assert_eq!(value("at", vec![items.clone(), int(-1)]), Value::Int(3));
     assert_eq!(value("at", vec![items, int(5)]), Value::Null);
+}
+
+#[test]
+fn at_with_a_text_key_reads_a_key_that_is_not_a_name() {
+    let headers = BoundExpr::Map {
+        entries: vec![BoundMapEntry {
+            k: "content-type".to_owned(),
+            v: text("application/json"),
+        }],
+    };
+    assert_eq!(
+        value("at", vec![headers.clone(), text("content-type")]),
+        Value::Text("application/json".to_owned())
+    );
+    assert_eq!(value("at", vec![headers, text("accept")]), Value::Null);
+    assert_eq!(
+        value("at", vec![BoundExpr::Null, text("accept")]),
+        Value::Null
+    );
+    assert_eq!(
+        failure("at", vec![int(1), text("accept")]).code,
+        ErrorCode::Type
+    );
 }
 
 #[test]

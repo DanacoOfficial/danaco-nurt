@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents schedule.run.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # schedule.run
@@ -25,7 +25,7 @@ schedule.run <id>
 
 ## Opis {#description}
 
-`schedule.run` uruchamia akcję harmonogramu jednokrotnie i zwraca rekordy wyjściowe akcji, na przykład rekord `exec` etapu `run`. Uruchomienie nie zmienia następnego terminu uruchomienia i nie wlicza się do `max_runs`. Można uruchamiać także harmonogramy wstrzymane, zakończone i wygasłe.
+`schedule.run` uruchamia akcję harmonogramu jednokrotnie i zwraca rekordy wyjściowe akcji, na przykład rekord `exec` etapu `run`. Akcja bez rekordów wyjściowych, taka jak `write`, daje zamiast nich rekord `schedule_run` uruchomienia ze stanem i komunikatem, taki jak w wyniku `schedule.history`. Uruchomienie nie zmienia następnego terminu uruchomienia i nie wlicza się do `max_runs`. Można uruchamiać także harmonogramy wstrzymane, zakończone i wygasłe.
 
 Przy działającej usłudze w tle usługa wykonuje uruchomienie jako operację sesji `schedule:<id>`, zapisuje je w historii z `trigger: manual` i wraca po jego zakończeniu. Trwające uruchomienie tego samego harmonogramu, zaplanowane lub ręczne, powoduje niepowodzenie polecenia z błędem `E_JOB_STATE`; blokadę współdzielą usługa i każdy proces konsoli.
 
@@ -45,7 +45,7 @@ Definicja, której akcja nie zgadza się już ze skrótem integralności, nie je
 
 | Postać | Wejście | Wyjście |
 |---|---|---|
-| default | `none` | `exec`, `job` |
+| default | `none` | `exec`, `job`, `schedule_run` |
 
 ## Skutek {#effect}
 

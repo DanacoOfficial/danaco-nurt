@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the IPC channel of child processes of the node personality: fork, spawn with an ipc entry, send and disconnect.
 // Dependencies:     the nurt binary
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-07
+// Version:          0.1.11, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the IPC channel between a process of the node personality and the
@@ -158,7 +158,8 @@ if (process.argv[2] === 'child') {
 }
 
 /// A server that the parent sends keeps accepting connections in the child,
-/// which answers them over the new handle.
+/// which answers them over the new handle and closes it when the parent
+/// disconnects.
 #[test]
 fn a_server_sent_to_the_child_accepts_in_the_child() {
     let script = r#"
@@ -171,6 +172,9 @@ if (process.argv[2] === 'child') {
     if (message !== 'server') return;
     assert.ok(server instanceof net.Server);
     server.on('connection', (socket) => socket.end('hello from the child'));
+    // A listening server keeps the child alive, as in Node.js: it is closed
+    // when the parent disconnects, so the child can exit.
+    process.on('disconnect', () => server.close());
     process.send('listening');
   });
 } else {

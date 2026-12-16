@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of catalog/core.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-08
+# Version:          0.1.11, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog/1"
@@ -912,7 +912,7 @@ summary = "Type of a registry value; only for registry: paths."
 [[command.param]]
 name = "file_mode"
 type = "text"
-summary = "Permissions of a new file, such as \"0644\"."
+summary = "Permissions of a new file, such as \"0644\"; a read-only mode such as \"0444\" is applied after the content is written, so the file is created with that mode."
 
 [[command.param]]
 name = "size"
@@ -1969,7 +1969,7 @@ name = "shell"
 type = "enum(none|sh|bash|powershell|cmd)"
 default = "none"
 values = ["none", "sh", "bash", "powershell", "cmd"]
-summary = "Deprecated. Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. Replacement: run [\"program\", \"argument\"] without a shell, or a command of Nurt; the report carries the note deprecated_shell."
+summary = "Deprecated. Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. Replacement: `run [\"program\", \"argument\"]` without a shell, or a command of Nurt; the report carries the note `deprecated_shell`. A shell named in `run.denied_shells` (by default `sh` and `bash`) is refused with `E_SHELL_DENIED` before anything runs."
 
 [[command.param]]
 name = "stdin_file"
@@ -2234,7 +2234,7 @@ effect = "read"
 implementation = "builtin"
 input = ["none"]
 output = ["any"]
-summary = "Show or change the state of the session: base directory, environment variables and virtual environment."
+summary = "Show or change the state of the session: base directory, environment variables, virtual environment and the form of the results."
 reversibility_note = "With parameters it changes the settings of the session in the state directory, outside the trash; reset: true or new values restore them."
 
 [[command.param]]
@@ -2297,6 +2297,11 @@ name = "priority"
 type = "enum(low|normal|high) | int"
 values = ["low", "normal", "high"]
 summary = "Scheduling priority of the programs of the session: low, normal, high, or a niceness from -20 to 19."
+
+[[command.param]]
+name = "defaults"
+type = "map<text>"
+summary = "Call parameters verbosity, diff and format of the later calls of the session that do not give them, for example {verbosity: \"quiet\", diff: \"stat\"}; an empty value removes the setting."
 
 [[command.param]]
 name = "reset"
@@ -2484,7 +2489,7 @@ effect = "local"
 implementation = "builtin"
 input = ["none"]
 output = ["effect"]
-summary = "Undo operations from the log while the trash keeps their previous content (30 minutes by default, nurt-trash.max_age)."
+summary = "Undo operations from the log while the trash keeps their previous content (24 hours by default, nurt-trash.max_age)."
 reversibility_note = "An undo can be reversed with redo."
 
 [[command.param]]

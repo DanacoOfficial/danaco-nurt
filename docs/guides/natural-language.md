@@ -1,7 +1,7 @@
 ---
 name: natural-language
 description: Commands written as a sentence in Polish or in English, the program each becomes, and the choices Nurt offers when a sentence has several meanings.
-commands: [find, search, summarize, project.check, context, accept]
+commands: [find, search, summarize, project.check, context]
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
@@ -11,7 +11,7 @@ commands: [find, search, summarize, project.check, context, accept]
 <!-- Responsibility:   Guide: sentences in Polish and in English that Nurt turns into programs with rules and a dictionary of intents, with no language model. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-10 -->
+<!-- Version:          0.1.11, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # natural-language
@@ -69,12 +69,9 @@ sentence. Without the parameter a sentence is answered and no other program is.
 
 A question about lines of code that names no language has one program for each
 of `rs`, `py`, `ts` and `go`. Nurt does not run any of them: the error lists the
-programs as `candidates`, each with a sentence that says what it does, and
-`accept` runs the one that was chosen.
-
-```nurt
-accept "c1"
-```
+programs as `candidates`, each with a sentence that says what it does. The
+call parameter `accept` with the identifier of a candidate, for example
+`accept: "c1"` in place of `program`, runs the one that was chosen.
 
 ## A sentence that no rule understands
 

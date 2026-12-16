@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('tcp_wrap') binding: TCP connections and servers as stream handles.
 // Dependencies:     nurt_js, crate::bindings::stream_wrap, crate::environment, crate::loop_api, crate::uv
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-07
+// Version:          0.1.11, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `tcp_wrap` binding.
@@ -170,7 +170,9 @@ fn bind(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 }
 
 /// The role of a socket descriptor: `Ok(true)` for a listening stream
-/// socket, `Ok(false)` for another stream socket.
+/// socket, `Ok(false)` for another stream socket. A system without the option
+/// `SO_ACCEPTCONN` for `getsockopt` (macOS answers `ENOPROTOOPT`) is asked for
+/// the peer instead: a listening socket has none.
 #[cfg(unix)]
 fn socket_role(fd: i32) -> std::io::Result<bool> {
     let read_option = |option: libc::c_int| -> std::io::Result<libc::c_int> {
@@ -186,7 +188,33 @@ fn socket_role(fd: i32) -> std::io::Result<bool> {
     if read_option(libc::SO_TYPE)? != libc::SOCK_STREAM {
         return Err(std::io::Error::from_raw_os_error(libc::EINVAL));
     }
-    Ok(read_option(libc::SO_ACCEPTCONN)? != 0)
+    match read_option(libc::SO_ACCEPTCONN) {
+        Ok(listening) => Ok(listening != 0),
+        Err(error) if error.raw_os_error() == Some(libc::ENOPROTOOPT) => without_peer(fd),
+        Err(error) => Err(error),
+    }
+}
+
+/// Whether the stream socket `fd` has no peer, which for a socket that came
+/// over the channel of a parent means that it listens.
+#[cfg(unix)]
+fn without_peer(fd: i32) -> std::io::Result<bool> {
+    // SAFETY: an all-zero `sockaddr_storage` is a valid buffer for any address.
+    #[allow(unsafe_code, reason = "getpeername on a descriptor given by the script")]
+    let mut address: libc::sockaddr_storage = unsafe { std::mem::zeroed() };
+    let mut length = num_traits::AsPrimitive::<libc::socklen_t>::as_(std::mem::size_of::<libc::sockaddr_storage>());
+    // SAFETY: `address` and `length` are valid for writes of the size given.
+    #[allow(unsafe_code, reason = "getpeername on a descriptor given by the script")]
+    let result = unsafe { libc::getpeername(fd, (&raw mut address).cast(), &raw mut length) };
+    if result == 0 {
+        return Ok(false);
+    }
+    let error = std::io::Error::last_os_error();
+    if error.raw_os_error() == Some(libc::ENOTCONN) {
+        Ok(true)
+    } else {
+        Err(error)
+    }
 }
 
 /// `open(fd)`: takes over a socket descriptor, as `uv_tcp_open` does.

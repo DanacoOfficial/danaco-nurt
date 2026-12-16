@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the rules that turn the sentences in Polish and in English into programs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::super::lexicon::tokenize;
@@ -34,6 +34,10 @@ fn the_largest_files_of_a_place() {
 /// A count of the files of a language.
 #[test]
 fn a_count_of_the_files_of_a_language() {
+    assert_eq!(
+        programs("ile jest plik\u{f3}w txt w katalogu \"/srv/dane\""),
+        ["find \"/srv/dane\" glob: \"**/*.txt\" type: file |> count"]
+    );
     assert_eq!(
         programs("ile plik\u{f3}w rust w crates"),
         ["find \"crates\" glob: \"**/*.rs\" type: file |> count"]

@@ -6,7 +6,7 @@
 // Responsibility:   Tests of tx.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::collections::BTreeSet;
@@ -15,9 +15,7 @@ use std::sync::Arc;
 use nurt_contracts::bound::{BoundDocument, BoundProgram};
 use nurt_contracts::config::{OverwriteStrategy, SizeSetting};
 use nurt_contracts::fs::{Fs, MetaChange, ProviderKey, ProviderScheme, ProviderValue};
-use nurt_contracts::log::{
-    EntryState, ExternalChangeKind, InactiveReason, OpKind, RescueSite,
-};
+use nurt_contracts::log::{EntryState, ExternalChangeKind, InactiveReason, OpKind, RescueSite};
 use nurt_fs::failpoint::{FailAction, FailPlan, FailRule, NoFailpoints, SeededFailpoints};
 
 use super::*;
@@ -877,6 +875,83 @@ fn external_writes_are_copied_before_and_observed_after() {
     assert!(!env.fixture.exists(&env.blob(0, 1, 1, BlobRole::Previous)));
 }
 
+/// Covers the case: a rollback puts back the external write that a program
+/// changed and neither rewrites nor reports the one it did not touch.
+#[test]
+fn a_rollback_restores_only_the_external_writes_that_changed() {
+    let env = Env::new();
+    let db = env.file("vol-a/db.sqlite", b"old db");
+    let untouched = env.file("vol-a/untouched", b"same");
+    let mut tx = begin(&env.ctx, request("run"));
+    tx.preserve(&[
+        spec(&db, TargetAction::ExternalWrite),
+        spec(&untouched, TargetAction::ExternalWrite),
+    ])
+    .unwrap();
+    env.fixture.write(&db, b"a new and longer db");
+    let report = tx.rollback(RollbackReason::TargetFailed).unwrap();
+    assert_eq!(report.restored.len(), 1);
+    assert!(report.failed.is_empty());
+    assert_eq!(env.read(&db), b"old db");
+    assert_eq!(env.read(&untouched), b"same");
+}
+
+/// Covers the case: a program that rewrites a file with the same size and
+/// puts its modification time back (`cp -p`, `touch -r`, `rsync -t`) does not
+/// hide the change from a rollback: the content decides.
+#[test]
+fn a_rollback_restores_an_external_write_that_kept_the_size_and_the_time() {
+    let env = Env::new();
+    let kept = env.file("vol-a/kept-time", b"same");
+    let modified = std::fs::metadata(kept.as_path())
+        .unwrap()
+        .modified()
+        .unwrap();
+    let mut tx = begin(&env.ctx, request("run"));
+    tx.preserve(&[spec(&kept, TargetAction::ExternalWrite)])
+        .unwrap();
+    env.fixture.write(&kept, b"diff");
+    std::fs::File::options()
+        .write(true)
+        .open(kept.as_path())
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+    let report = tx.rollback(RollbackReason::TargetFailed).unwrap();
+    assert_eq!(report.restored.len(), 1);
+    assert_eq!(env.read(&kept), b"same");
+}
+
+/// Covers the case: kept content that cannot be read does not let the size
+/// and the time decide; the target is restored or reported as not restored,
+/// never skipped as untouched.
+#[test]
+fn a_rollback_does_not_skip_an_external_write_whose_kept_content_is_unreadable() {
+    let env = Env::new();
+    let before = vec![b'a'; 256 * 1024];
+    let kept = env.file("vol-a/kept-unreadable", &before);
+    let modified = std::fs::metadata(kept.as_path())
+        .unwrap()
+        .modified()
+        .unwrap();
+    let mut tx = begin(&env.ctx, request("run"));
+    tx.preserve(&[spec(&kept, TargetAction::ExternalWrite)])
+        .unwrap();
+    let blob = env.blob(0, 1, 0, BlobRole::Previous);
+    if env.fixture.exists(&blob) {
+        std::fs::remove_file(blob.as_path()).unwrap();
+    }
+    env.fixture.write(&kept, &vec![b'b'; 256 * 1024]);
+    std::fs::File::options()
+        .write(true)
+        .open(kept.as_path())
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+    let report = tx.rollback(RollbackReason::TargetFailed).unwrap();
+    assert_eq!(report.restored.len() + report.failed.len(), 1);
+}
+
 /// Covers the case: an undeclared created entry is not irreversible.
 #[test]
 fn an_undeclared_created_entry_is_not_irreversible() {
@@ -1531,7 +1606,10 @@ fn staged_content_with_a_read_only_mode_is_switched_in_with_that_mode() {
     assert_eq!(applied.after.hash, Some(manifest::hash_bytes(b"fixed")));
     tx.commit().unwrap();
     assert_eq!(env.read(&target), b"fixed");
-    let mode = std::fs::metadata(target.as_path()).unwrap().permissions().mode();
+    let mode = std::fs::metadata(target.as_path())
+        .unwrap()
+        .permissions()
+        .mode();
     assert_eq!(mode & 0o777, 0o444);
     let leftovers = std::fs::read_dir(target.as_path().parent().unwrap())
         .unwrap()
@@ -1565,7 +1643,10 @@ fn copy_of_a_read_only_file_is_made_with_the_mode_of_the_source() {
     assert_eq!(applied.after.hash, Some(manifest::hash_bytes(b"packed")));
     tx.commit().unwrap();
     assert_eq!(env.read(&target), b"packed");
-    let mode = std::fs::metadata(target.as_path()).unwrap().permissions().mode();
+    let mode = std::fs::metadata(target.as_path())
+        .unwrap()
+        .permissions()
+        .mode();
     assert_eq!(mode & 0o777, 0o444);
 }
 

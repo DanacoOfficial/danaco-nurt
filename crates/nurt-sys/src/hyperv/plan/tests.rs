@@ -6,7 +6,7 @@
 // Responsibility:   Tests of plan.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -50,9 +50,7 @@ fn object(class: &str, path: &str, pairs: &[(&str, Value)]) -> CimObject {
 fn machine_object(name: &str, display: &str, state: i64) -> CimObject {
     object(
         COMPUTER_SYSTEM,
-        &format!(
-            "Msvm_ComputerSystem.CreationClassName=\"Msvm_ComputerSystem\",Name=\"{name}\""
-        ),
+        &format!("Msvm_ComputerSystem.CreationClassName=\"Msvm_ComputerSystem\",Name=\"{name}\""),
         &[
             ("Name", Value::Text(name.to_owned())),
             ("ElementName", Value::Text(display.to_owned())),
@@ -84,8 +82,7 @@ impl Wmi for Fake {
             found.retain(|machine| {
                 let display = text_of(machine, "ElementName").unwrap_or_default();
                 let guid = text_of(machine, "Name").unwrap_or_default();
-                wanted.contains(&format!("'{display}'"))
-                    || wanted.contains(&format!("'{guid}'"))
+                wanted.contains(&format!("'{display}'")) || wanted.contains(&format!("'{guid}'"))
             });
             return Ok(found);
         }
@@ -367,9 +364,7 @@ fn a_machine_is_defined_with_its_memory_and_processors() {
     let mut wmi = Fake::default();
     wmi.outputs = vec![(
         "ResultingSystem".to_owned(),
-        format!(
-            "Msvm_ComputerSystem.CreationClassName=\"Msvm_ComputerSystem\",Name=\"{GUID}\""
-        ),
+        format!("Msvm_ComputerSystem.CreationClassName=\"Msvm_ComputerSystem\",Name=\"{GUID}\""),
     )];
     wmi.associations = vec![
         (

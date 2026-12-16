@@ -6,7 +6,7 @@
 // Responsibility:   Reclaim of log entries.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_trash, rayon
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reclaim of log entries.
@@ -550,10 +550,7 @@ pub(crate) mod testing {
 
     /// Builds the error for an entry `op` that does not exist.
     fn unknown(op: OpId) -> Error {
-        Error::new(
-            ErrorCode::LogNoop,
-            format!("entry {} does not exist", op.0),
-        )
+        Error::new(ErrorCode::LogNoop, format!("entry {} does not exist", op.0))
     }
 
     impl EntryCatalog for TestCatalog {

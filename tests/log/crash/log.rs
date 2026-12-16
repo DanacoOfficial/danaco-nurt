@@ -6,7 +6,7 @@
 // Responsibility:   Crash corpus of the log transaction protocol.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Crash corpus of the log transaction protocol.
@@ -644,8 +644,7 @@ impl Scenario for LogCase {
     fn recover(&self, fs: &CrashFs, failpoints: &Arc<SeededFailpoints>) -> FsResult<()> {
         let registry: Arc<dyn Failpoints> = Arc::clone(failpoints) as Arc<dyn Failpoints>;
         let log = log(Arc::new(fs.clone()), fs, Some(registry), self.0.strategy());
-        log
-            .recover()
+        log.recover()
             .map(|_| ())
             .map_err(|error| FsError::new(FsErrorKind::Io, &format!("recover: {error}"), None))
     }

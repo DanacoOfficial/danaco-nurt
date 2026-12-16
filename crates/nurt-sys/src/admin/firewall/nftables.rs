@@ -6,7 +6,7 @@
 // Responsibility:   Nftables backend: rules in a table of the family `inet`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! nftables backend: rules in a table of the family `inet`.
@@ -316,10 +316,26 @@ impl Backend for Nftables {
         Ok(())
     }
 
-    /// Removes the rule from the backend.
+    /// Removes the rule from the backend. A table that the removal leaves
+    /// with no rule and with nothing but accepting filter chains, as
+    /// `Nftables::ensure` creates them, filters nothing: it is deleted, so
+    /// that the removal of the last rule (and the `undo` of the first `add`)
+    /// leaves the ruleset as it was without the table. The ruleset is listed
+    /// again after the rules are deleted, and the table is deleted only when
+    /// that listing shows it still empty and still holding nothing but
+    /// accepting chains, so a rule or an object that another process added
+    /// between the two listings keeps the table. The caller holds the lock of
+    /// the host (module `lock` of the firewall), so no other change of Nurt runs between
+    /// that listing and the deletion of the table.
     fn remove(&self, tool: &Tool<'_>, rule: &Rule) -> Result<()> {
         let chain = Self::chain_of(rule.direction);
-        let handles: Vec<u64> = Self::rules(tool)?
+        let ruleset = tool.ok(&Call::new("nft", &["-j", "list", "ruleset"]))?;
+        let rules = parse_ruleset(&ruleset.stdout)?;
+        let in_table = rules
+            .iter()
+            .filter(|found| found.table == self.table)
+            .count();
+        let handles: Vec<u64> = rules
             .into_iter()
             .filter(|found| {
                 found.table == self.table
@@ -334,6 +350,7 @@ impl Backend for Nftables {
                 format!("no rule `{}` in the table `{}`", rule.key(), self.table),
             ));
         }
+        let removed = handles.len();
         for handle in handles {
             tool.ok(&Call::owned(
                 "nft",
@@ -348,8 +365,50 @@ impl Backend for Nftables {
                 ],
             ))?;
         }
+        if in_table == removed && holds_only_accepting_chains(&ruleset.stdout, &self.table) {
+            let after = tool.ok(&Call::new("nft", &["-j", "list", "ruleset"]))?;
+            let left = parse_ruleset(&after.stdout)?
+                .iter()
+                .filter(|found| found.table == self.table)
+                .count();
+            if left == 0 && holds_only_accepting_chains(&after.stdout, &self.table) {
+                tool.ok(&Call::new("nft", &["delete", "table", "inet", &self.table]))?;
+            }
+        }
         Ok(())
     }
+}
+
+/// Whether the table `table` of the family `inet` in the JSON of a ruleset
+/// holds chains, every one of them a filter chain that accepts, and nothing
+/// else but rules: no set, map or other object. Such a table without rules
+/// filters nothing. Text that is not the JSON of a ruleset gives `false`.
+fn holds_only_accepting_chains(text: &str, table: &str) -> bool {
+    let Ok(document) = serde_json::from_str::<Json>(text) else {
+        return false;
+    };
+    let Some(items) = document.get("nftables").and_then(Json::as_array) else {
+        return false;
+    };
+    let of_table = |body: &Json| body.get("table").and_then(Json::as_str) == Some(table);
+    let other_objects = items
+        .iter()
+        .filter_map(Json::as_object)
+        .flat_map(|object| object.iter())
+        .any(|(kind, body)| !matches!(kind.as_str(), "chain" | "rule") && of_table(body));
+    let mut chains = items
+        .iter()
+        .filter_map(|item| item.get("chain"))
+        .filter(|&chain| of_table(chain))
+        .peekable();
+    !other_objects
+        && chains.peek().is_some()
+        && chains.all(|chain| {
+            let text_of = |name: &str| chain.get(name).and_then(Json::as_str);
+            text_of("family") == Some("inet")
+                && text_of("type") == Some("filter")
+                && text_of("policy") == Some("accept")
+        })
 }
 
 #[cfg(test)]

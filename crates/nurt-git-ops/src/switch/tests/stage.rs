@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (stage).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::stage::{ArgValue, StageData};
@@ -76,11 +76,7 @@ fn stage_switches_branch_and_undo_restores_the_state() {
     let root = fixture.path();
     let before = tree_state(root);
     let log = RecordingLog::new();
-    let done = run(
-        &args(root, &[("branch", Value::Text("side".into()))]),
-        &log,
-    )
-    .expect("switch");
+    let done = run(&args(root, &[("branch", Value::Text("side".into()))]), &log).expect("switch");
     assert_eq!(done.records.len(), 1);
     assert_eq!(done.changes, 2);
     assert_eq!(
@@ -199,12 +195,9 @@ fn stage_refuses_local_change_before_anything_is_written() {
     std::fs::write(root.join("a.txt"), "local\n").expect("write");
     let before = tree_state(root);
     let log = RecordingLog::new();
-    let error = run(
-        &args(root, &[("branch", Value::Text("side".into()))]),
-        &log,
-    )
-    .err()
-    .expect("dirty");
+    let error = run(&args(root, &[("branch", Value::Text("side".into()))]), &log)
+        .err()
+        .expect("dirty");
     assert_eq!(error.code(), ErrorCode::GitDirty);
     assert_eq!(tree_state(root), before);
 }

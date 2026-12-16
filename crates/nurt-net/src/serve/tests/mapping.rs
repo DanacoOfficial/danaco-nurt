@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (mapping).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -33,7 +33,7 @@ fn a_request_becomes_a_record_with_its_json_body() {
             b"POST /api/items?id=7&id=8&name=a+b HTTP/1.1\r\nContent-Type: application/json\r\nX-A: 1\r\nX-A: 2\r\nContent-Length: 10\r\n\r\n{\"n\": [1]}",
         );
     let record = request_record(&request, peer(), true);
-    assert_eq!(record.kind, RecordKind::Map);
+    assert_eq!(record.kind, RecordKind::ServeRequest);
     assert_eq!(record.get("method"), Some(&Value::Text("POST".to_owned())));
     assert_eq!(
         record.get("path"),
@@ -67,6 +67,7 @@ fn a_body_that_is_not_text_or_json_gives_null_fields() {
 #[test]
 fn a_message_becomes_a_record_in_text_or_base64() {
     let text = message_record(b"hello", false, "/ws", peer(), 3);
+    assert_eq!(text.kind, RecordKind::ServeMessage);
     assert_eq!(text.get("type"), Some(&Value::Text("text".to_owned())));
     assert_eq!(text.get("data"), Some(&Value::Text("hello".to_owned())));
     assert_eq!(text.get("connection"), Some(&Value::Int(3)));

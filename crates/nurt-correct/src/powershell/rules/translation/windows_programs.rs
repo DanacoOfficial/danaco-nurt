@@ -6,7 +6,7 @@
 // Responsibility:   Helpers of the translation of Windows programs, schtasks, command lines, variable names and the choice of a variant.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -304,7 +304,11 @@ pub(crate) fn let_name(name: &str) -> Option<String> {
 }
 
 /// The first variant whose conditions hold.
-pub(crate) fn select_variant<'t>(cmdlet: &'t Cmdlet, bound: &Bound<'_>, place: Place) -> Option<&'t Variant> {
+pub(crate) fn select_variant<'t>(
+    cmdlet: &'t Cmdlet,
+    bound: &Bound<'_>,
+    place: Place,
+) -> Option<&'t Variant> {
     cmdlet.variants.iter().find(|variant| {
         variant.when.iter().all(|name| bound.has(name))
             && (variant.when_any.is_empty() || variant.when_any.iter().any(|name| bound.has(name)))

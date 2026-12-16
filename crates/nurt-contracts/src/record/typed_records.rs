@@ -6,7 +6,7 @@
 // Responsibility:   Records of code navigation, network, schedules, analysis, project checks and git, and the enumeration of all typed records.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -94,6 +94,8 @@ record_struct! {
         server_pid: Option<u64>,
         /// Root directory of the server.
         server_root: Option<Path>,
+        /// Name that the running server reports in its answer to `initialize`.
+        server_name: Option<String>,
     }
 }
 
@@ -717,6 +719,9 @@ typed_records! {
     GitTrashEntry(GitTrashEntry) = "git_trash_entry",
     CheckRun(CheckRun) = "check_run",
     CheckStep(CheckStep) = "check_step",
+    ServeRequest(ServeRequest) = "serve_request",
+    ServeMessage(ServeMessage) = "serve_message",
+    ServeListen(ServeListen) = "serve_listen",
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

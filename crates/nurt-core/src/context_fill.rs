@@ -6,18 +6,22 @@
 // Responsibility:   A parameter `path` that a call omits is the file that the session changed last, and the program that ran says so in `ran`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Omitted parameters filled from the facts of the session.
 //!
 //! A program of one stage that fails with `E_MISSING_PARAM` for the parameter
 //! `path` runs with `path` set to the file that the session changed last
-//! (the last record of `@changed`), when the session has one. The report names
-//! the program that ran in `ran`, so the filled value is always visible. The
-//! base directory of the session is filled by the call itself (`base` of the
-//! state of the session).
+//! (the last record of `@changed`), when the session has one and the program
+//! only reads. The report names the program that ran in `ran`, so the filled
+//! value is always visible. A program that changes the world or runs a
+//! program is not run with a path nobody wrote: its error keeps
+//! `E_MISSING_PARAM` and names the program with the filled path as the next
+//! step. The base directory of the session is filled by the call itself
+//! (`base` of the state of the session).
 
+use nurt_contracts::bound::{BoundHead, BoundStatement};
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::kinds::SyntaxVariant;
 
@@ -45,6 +49,36 @@ fn quote(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
+/// A program completed from the facts of the session.
+pub(crate) enum Filled {
+    /// A program that only reads, ready to run.
+    Ready(Box<Compiled>),
+    /// A program that changes the world, offered as the next step and not run.
+    Offered(String),
+}
+
+/// Whether a stage of the program changes the world or runs a program; a
+/// statement other than a pipeline counts as one that does.
+fn changes_the_world(compiled: &Compiled) -> bool {
+    compiled
+        .bound
+        .program
+        .statements
+        .iter()
+        .any(|statement| match statement {
+            BoundStatement::Pipeline(pipeline) => {
+                let head = match &pipeline.head {
+                    BoundHead::Stage(stage) => Some(stage),
+                    _ => None,
+                };
+                head.into_iter()
+                    .chain(&pipeline.stages)
+                    .any(|stage| stage.phase.is_effect())
+            }
+            _ => true,
+        })
+}
+
 /// Whether `text` is one stage: one line without a pipe.
 fn is_one_stage(text: &str) -> bool {
     let text = text.trim();
@@ -53,16 +87,18 @@ fn is_one_stage(text: &str) -> bool {
 
 impl Engine {
     /// Compiles `text` again with `path` set to the file that the session
-    /// changed last, when `error` says that only `path` is missing. Returns
-    /// `None` when the error is another, the program has several stages, the
-    /// session has no changed file or the program does not compile.
+    /// changed last, when `error` says that only `path` is missing: ready to
+    /// run when the program only reads, offered when it changes the world.
+    /// Returns `None` when the error is another, the program has several
+    /// stages, the session has no changed file or the program does not
+    /// compile.
     pub(crate) fn fill_from_context(
         &self,
         error: &Error,
         text: &str,
         variant: Option<SyntaxVariant>,
         prepared: &Prepared,
-    ) -> Option<Compiled> {
+    ) -> Option<Filled> {
         if missing_parameter(error) != Some(FILLED_PARAMETER) || !is_one_stage(text) {
             return None;
         }
@@ -80,8 +116,11 @@ impl Engine {
             .frontend
             .compile(&program, variant, &request_config(prepared))
             .ok()?;
+        if changes_the_world(&compiled) {
+            return Some(Filled::Offered(program));
+        }
         compiled.ran = Some(program);
-        Some(compiled)
+        Some(Filled::Ready(Box::new(compiled)))
     }
 }
 

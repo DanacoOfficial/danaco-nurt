@@ -6,7 +6,7 @@
 // Responsibility:   Choice of the Cargo packages that the changed files of a repository affect.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Choice of the Cargo packages that the changed files of a repository
@@ -300,7 +300,9 @@ mod tests {
         let mixed = changed(&["docs/commands/summarize.md", "crates/alone/src/lib.rs"]);
         assert_eq!(
             select(&workspace(), &mixed, Path::new("/repo")),
-            Selection::All(Reason::OutsidePackage("docs/commands/summarize.md".to_owned()))
+            Selection::All(Reason::OutsidePackage(
+                "docs/commands/summarize.md".to_owned()
+            ))
         );
         for file in ["spec/format.md", "website/translations/pl/docs/a.md"] {
             assert!(

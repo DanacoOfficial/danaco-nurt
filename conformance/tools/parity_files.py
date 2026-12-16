@@ -6,7 +6,7 @@
 # Responsibility:   Script parity_files.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-04
+# Version:          0.1.11, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Parity scenarios of the file tools: reading, searching, finding, writing and editing.
@@ -728,7 +728,8 @@ def remove_scenarios() -> Collection:
           report={"status": "ok"}, after=changed(base, a_dot_txt=REMOVED, dir__a_dot_txt="a\n"))
     c.add("move-conflict-error", "Moving onto an existing file fails when asked.", fs,
           'move "a.txt" to: "keep.txt" on_conflict: error', report={"status": "failed", "error": {"code": "E_EXISTS"}})
-    c.add("move-conflict-overwrite", "Moving onto an existing file replaces it by default.", fs, 'move "a.txt" to: "keep.txt"',
+    c.add("move-conflict-overwrite", "Moving onto an existing file with on_conflict overwrite replaces it.", fs,
+              'move "a.txt" to: "keep.txt" on_conflict: overwrite',
           report={"status": "ok", "notable": [{"code": "overwrote_existing"}]},
           after=tree({"keep.txt": "a\n", "dir/b.txt": "b\n", "dir/sub/c.txt": "c\n"}))
     c.add("move-found", "Moves the files found by find into a directory.", tree({"in/a.log": "a\n", "in/b.log": "b\n", "in/c.txt": "c\n", "arch": None}),

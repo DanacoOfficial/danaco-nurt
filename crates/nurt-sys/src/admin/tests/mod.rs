@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the administration commands on the in-memory system: the plan, the programs, the recorded states and the undo of every command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-04
+// Version:          0.1.11, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the administration commands on the in-memory system: the plan,
@@ -25,6 +25,7 @@ use nurt_contracts::log::Mutation;
 use nurt_contracts::stage::{ArgValue, BoundArgs};
 use nurt_contracts::value::{Duration, Value};
 
+use super::sys::PathKind;
 use super::testsys::FakeSys;
 use super::{Inverse, Plan, inverse, plan};
 
@@ -215,6 +216,129 @@ fn an_account_is_created_with_useradd_and_undone_by_remove() {
             "accounts.remove name: \"nurt-test-a\" keep_home: true".to_owned()
         ])
     );
+}
+
+/// Creates the account `name` on the in-memory system, with the home
+/// directory `home` or the default one, and returns the plan with the changes
+/// that the stage records. `before` is the kind of the object at the home
+/// directory before the creation; the system program makes the directory
+/// when nothing stands there.
+fn created_with_home(sys: &FakeSys, name: &str, home: Option<&str>, before: PathKind) -> Plan {
+    let path = home.map_or_else(|| format!("{}/{name}", sys.homes()), str::to_owned);
+    sys.set_path(&path, before);
+    let mut given = vec![("name", text(name))];
+    if let Some(home) = home {
+        given.push(("home", text(home)));
+    }
+    let planned = execute(sys, &bound("accounts.create", &given));
+    Plan {
+        changes: super::accounts::observed(sys, &planned),
+        ..planned
+    }
+}
+
+#[test]
+fn the_undo_of_a_creation_removes_the_home_directory_that_the_creation_made() {
+    let sys = FakeSys::linux();
+    let recorded = created_with_home(&sys, "nurt-test-o", Some("/srv/made"), PathKind::Missing);
+    assert_eq!(recorded.home_absent.as_deref(), Some("/srv/made"));
+    let after = recorded.changes[0].after.as_deref().unwrap();
+    let state = super::accounts::AccountState::from_text(after).unwrap();
+    assert!(state.home_made, "{after}");
+    // The recorded state is the one of the system, not the planned one.
+    assert_eq!(state.shell.as_deref(), Some("/bin/sh"));
+    assert!(state.uid.is_some());
+    assert_eq!(
+        derive("accounts.create", &recorded),
+        Inverse::Programs(vec![
+            "accounts.remove name: \"nurt-test-o\" keep_home: false".to_owned()
+        ])
+    );
+}
+
+#[test]
+fn the_undo_of_a_creation_keeps_a_home_directory_that_stood_before() {
+    let sys = FakeSys::linux();
+    let recorded = created_with_home(&sys, "nurt-test-k", Some("/srv/kept"), PathKind::Directory);
+    assert!(recorded.home_absent.is_none());
+    assert_eq!(
+        derive("accounts.create", &recorded),
+        Inverse::Programs(vec![
+            "accounts.remove name: \"nurt-test-k\" keep_home: true".to_owned()
+        ])
+    );
+    // A path that cannot be examined is not taken as absent: the undo keeps
+    // what stands there.
+    let sys = FakeSys::linux();
+    let args = bound(
+        "accounts.create",
+        &[
+            ("name", text("nurt-test-n")),
+            ("home", text("/srv/unknown")),
+        ],
+    );
+    let planned = execute(&sys, &args);
+    assert!(planned.home_absent.is_none());
+    let recorded = Plan {
+        changes: super::accounts::observed(&sys, &planned),
+        ..planned
+    };
+    assert_eq!(
+        derive("accounts.create", &recorded),
+        Inverse::Programs(vec![
+            "accounts.remove name: \"nurt-test-n\" keep_home: true".to_owned()
+        ])
+    );
+}
+
+#[test]
+fn the_undo_of_a_creation_removes_the_default_home_directory_that_it_made() {
+    let sys = FakeSys::linux();
+    let recorded = created_with_home(&sys, "nurt-test-d", None, PathKind::Missing);
+    let default = format!("{}/nurt-test-d", sys.homes());
+    assert_eq!(recorded.home_absent.as_deref(), Some(default.as_str()));
+    let after = recorded.changes[0].after.as_deref().unwrap();
+    let state = super::accounts::AccountState::from_text(after).unwrap();
+    assert!(state.home_made, "{after}");
+    assert_eq!(state.home.as_deref(), Some(default.as_str()));
+    assert_eq!(
+        derive("accounts.create", &recorded),
+        Inverse::Programs(vec![
+            "accounts.remove name: \"nurt-test-d\" keep_home: false".to_owned()
+        ])
+    );
+}
+
+/// Covers the case: the default home directory is read from `useradd -D`, so a
+/// system whose home directories are not in the usual directory gets the undo
+/// that removes the directory the creation made there.
+#[test]
+fn the_default_home_directory_follows_the_default_of_useradd() {
+    let sys = FakeSys::linux();
+    sys.set_homes("/srv/people");
+    let recorded = created_with_home(&sys, "nurt-test-p", None, PathKind::Missing);
+    assert_eq!(
+        recorded.home_absent.as_deref(),
+        Some("/srv/people/nurt-test-p")
+    );
+    let after = recorded.changes[0].after.as_deref().unwrap();
+    let state = super::accounts::AccountState::from_text(after).unwrap();
+    assert!(state.home_made, "{after}");
+    assert_eq!(
+        derive("accounts.create", &recorded),
+        Inverse::Programs(vec![
+            "accounts.remove name: \"nurt-test-p\" keep_home: false".to_owned()
+        ])
+    );
+    // A directory that stood at the usual place is not taken for the new one.
+    let sys = FakeSys::linux();
+    sys.set_homes("/srv/people");
+    sys.set_path(
+        &format!("{}/nurt-test-q", super::testsys::DEFAULT_HOMES),
+        PathKind::Missing,
+    );
+    let recorded = created_with_home(&sys, "nurt-test-q", None, PathKind::Directory);
+    assert!(recorded.home_absent.is_none());
 }
 
 #[test]

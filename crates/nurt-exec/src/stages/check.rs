@@ -6,7 +6,7 @@
 // Responsibility:   The stages `assert` and `verify`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stages `assert` and `verify`.
@@ -193,8 +193,70 @@ fn sample<'a>(records: impl IntoIterator<Item = &'a Record>) -> Vec<String> {
         .collect()
 }
 
-/// Checks that the number of records lies in the range.
+/// Fields of an effect record that hold the run of a program, whose count is
+/// the count of the records.
+const RUN_FIELDS: [&str; 3] = ["exec", "job", "test"];
+
+/// The records as the effects of changes: `Some` when every record is the
+/// effect of a change that counts its targets and none holds the run of a
+/// program.
+///
+/// After a change the stage gets one effect record however many targets it
+/// had, so `count` and `paths` count its targets and the paths of its changes.
+fn change_effects(records: &[Record]) -> Option<&[Record]> {
+    let changes = !records.is_empty()
+        && records.iter().all(|record| {
+            record.kind == RecordKind::Effect
+                && record.get("targets").and_then(Value::as_int).is_some()
+                && RUN_FIELDS.iter().all(|field| record.get(field).is_none())
+        });
+    changes.then_some(records)
+}
+
+/// Number of targets of the effects of changes.
+fn effect_targets(effects: &[Record]) -> i64 {
+    effects
+        .iter()
+        .filter_map(|record| record.get("targets").and_then(Value::as_int))
+        .sum()
+}
+
+/// The paths of the changes of the effects, and the path of an effect that
+/// names one.
+fn effect_paths(effects: &[Record]) -> BTreeSet<&str> {
+    let mut paths = BTreeSet::new();
+    for record in effects {
+        if let Some(Value::List(changes)) = record.get("changes") {
+            for change in changes {
+                let path = match change {
+                    Value::Record(change) => change.get(PATH_FIELD).and_then(Value::as_str),
+                    Value::Map(fields) => fields.get(PATH_FIELD).and_then(Value::as_str),
+                    _ => None,
+                };
+                paths.extend(path);
+            }
+        }
+        paths.extend(record.get(PATH_FIELD).and_then(Value::as_str));
+    }
+    paths
+}
+
+/// Checks that the number of records lies in the range; after a change, the
+/// number of its targets.
 fn check_count(range: Range, records: &[Record]) -> Option<Failure> {
+    if let Some(effects) = change_effects(records) {
+        let found = effect_targets(effects);
+        return (!range.contains(found)).then(|| Failure {
+            message: format!("expected {range} targets of the change, found {found}"),
+            expected: range_json(range),
+            actual: json!(found),
+            sample: effect_paths(effects)
+                .into_iter()
+                .take(SAMPLE_SIZE)
+                .map(str::to_owned)
+                .collect(),
+        });
+    }
     let found = len_i64(records.len());
     (!range.contains(found)).then(|| Failure {
         message: format!("expected {range} records, found {found}"),
@@ -204,8 +266,23 @@ fn check_count(range: Range, records: &[Record]) -> Option<Failure> {
     })
 }
 
-/// Checks that the number of distinct paths lies in the range.
+/// Checks that the number of distinct paths lies in the range; after a
+/// change, the paths of its changes.
 fn check_paths(range: Range, records: &[Record]) -> Option<Failure> {
+    if let Some(effects) = change_effects(records) {
+        let paths = effect_paths(effects);
+        let found = len_i64(paths.len());
+        return (!range.contains(found)).then(|| Failure {
+            message: format!("expected {range} distinct paths of the change, found {found}"),
+            expected: range_json(range),
+            actual: json!(found),
+            sample: paths
+                .into_iter()
+                .take(SAMPLE_SIZE)
+                .map(str::to_owned)
+                .collect(),
+        });
+    }
     // Two paths that are not valid Unicode can show the same display text; the
     // native bytes tell them apart.
     let paths: BTreeSet<(&str, Option<&[u8]>)> = records

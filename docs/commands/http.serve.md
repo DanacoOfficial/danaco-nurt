@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents http.serve. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-05 -->
+<!-- Version:          0.1.11, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # http.serve
@@ -46,7 +46,7 @@ A request is answered in this order:
    answer is `404`.
 
 **The pipeline `handler`.** It runs once per request, with one input record of
-kind `map`:
+kind `serve_request`:
 
 | Field | Type | Content |
 |---|---|---|
@@ -93,9 +93,36 @@ sends a value as JSON text, `binary` sends base64 content as a binary message,
 and a record with none of these fields is sent as JSON text. A pipeline that
 fails closes the connection with 1011.
 
+The pipeline runs for the event `open` as for a message: the records it
+returns for `open` are the first messages the client receives, so a pipeline
+that answers only messages starts with `filter type == "text"`. The records
+it returns for `close` are not sent, because the connection has ended.
+
+**Field names in the pipelines.** The input record of `handler` is of kind
+`serve_request`, that of `websocket` of kind `serve_message` and that of
+`on_listen` of kind `serve_listen`; the catalog names these kinds, so the
+fields that a pipeline reads, their types, the command names and the
+parameters are checked before the server starts. A field that the record does
+not have (`filter colour == "red"`) ends the call with `E_UNKNOWN_FIELD`, and
+the server does not start. A pipeline that starts with a source, such as
+`evaluate`, reads no input record and is not checked against it. Only the
+first segment of a path is checked: the keys of `headers`, `query` and `json`
+come from the request, so `headers.authorization`, `query.page` and
+`json.name` are accepted. A hyphen joined to the words around it after a
+path is part of the key, in a list of fields and in an expression alike:
+`select headers.content-type` and `filter headers.content-type == "x"` read
+the header `content-type`. A subtraction is written with spaces
+(`size - 1`). The key can also be written as a quoted text after the dot or
+in brackets: `filter headers."content-type" ~ /json/` or
+`filter headers["content-type"] ~ /json/`. Header names are in lower case; a
+header that the request does not have gives `null`.
+
 **The pipeline `on_listen`.** It runs once after the server is bound, with the
 fields `address`, `host`, `port`, `secure` and `url`. With `port: 0` it tells
-the program which port the system picked.
+the program which port the system picked. It runs next to the server, so it may
+send requests to the server itself; the records it returns are the field
+`on_listen` of the result. When it fails, the server stops and the call ends
+with its error; when the server stops first, the pipeline is cancelled.
 
 **HTTPS.** `cert` and `key` name PEM files with the certificate chain and the
 private key. The server speaks TLS 1.2 and 1.3 and offers `http/1.1`. A file
@@ -177,6 +204,7 @@ The result is one `map` record:
 | `last_error` | Request or event, code and message of the last pipeline that failed, or `null`; the client only gets `500`, so the cause is read here. |
 | `rejected` | Connections and requests refused by `max_connections` and `rate_limit`. |
 | `websocket_connections`, `websocket_messages` | WebSocket connections opened and messages received. |
+| `on_listen` | Records that the pipeline `on_listen` returned; present when the call has the pipeline and it ended before the server. |
 
 Log events of the level `info` report the address and the stop, of the level
 `warn` the failures of pipelines and of the level `debug` each answered

@@ -6,7 +6,7 @@
 // Responsibility:   Triggers of schedules: cron expressions, intervals and single times.
 // Dependencies:     jiff, nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Triggers of schedules: cron expressions, intervals and single times.
@@ -332,7 +332,7 @@ fn parse_duration(text: &str) -> Option<Duration> {
 /// RFC 3339 form of `instant` with the offset of the time zone `zone`.
 #[must_use]
 pub fn format_local(instant: Instant, zone: &str) -> Option<String> {
-    let zone = TimeZone::get(zone).ok()?;
+    let zone = zone::get(zone).ok()?;
     let zoned = time::timestamp(instant)?.to_zoned_datetime(zone);
     Some(zoned.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string())
 }

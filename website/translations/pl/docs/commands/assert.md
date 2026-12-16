@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents assert.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # assert
@@ -41,8 +41,8 @@ oraz plik z całym wyjściem.
 
 | Warunek | Jest spełniony, gdy |
 |---|---|
-| `count` | liczba rekordów mieści się w zakresie |
-| `paths` | liczba różnych wartości `path` mieści się w zakresie |
+| `count` | liczba rekordów mieści się w zakresie; po zmianie liczba jej celów |
+| `paths` | liczba różnych wartości `path` mieści się w zakresie; po zmianie liczba ścieżek jej zmian |
 | `exit_code` | każdy rekord ma `exit_code` w zakresie; kończy się niepowodzeniem, gdy nie uruchomiono żadnego programu |
 | `all` | wyrażenie ma wartość `true` dla każdego rekordu |
 | `any` | wyrażenie ma wartość `true` dla co najmniej jednego rekordu |
@@ -53,6 +53,17 @@ oraz plik z całym wyjściem.
 Przed skutkiem (etap `3`) nieudana asercja niczego nie zmienia. Po skutku
 (etap `5a`), na przykład po `run`, skutek pozostaje, raport jest kompletny,
 a błąd ma etap `5a`; skutek wycofuje wyłącznie `verify`.
+
+Po zmianie wejściem jest jeden rekord `effect` niezależnie od liczby celów.
+Gdy ten rekord podaje `targets`, `count` sprawdza tę liczbę, a `paths` różne
+ścieżki jej zmian: `replace "a" "b" in: "/f" |> assert count: 1` kończy się
+`E_ASSERT`, gdy nic nie zostało dopasowane. Cel to wpis, który zmiana
+zmieniła, dla `replace` plik: kilka zamian w jednym pliku to jeden cel,
+a dopasowanie zastąpione tym samym tekstem niczego nie zmienia. Liczbę zamian
+sprawdza `expect` polecenia `replace`. Etap `count` po zmianie nadal zwraca
+liczbę rekordów. Po uruchomieniu programu (`run`, zadanie, przebieg testów)
+oraz po zmianie, której rekord nie podaje `targets`, `count` liczy rekordy,
+tak jak przed skutkiem.
 
 Zakres zapisuje się jako `5`, `1..5`, `40..` lub `..9`; obie granice są
 włączone.

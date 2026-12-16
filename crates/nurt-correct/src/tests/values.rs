@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (values).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -269,11 +269,23 @@ fn corrects_parameter_synonyms_to_the_names_of_the_command() {
     let options = Options::default();
     let params = ["path", "symbol", "cell_type"];
     assert_eq!(
-        corrected(resolve_in("name", NameKind::Param, &params, &tables, &options)),
+        corrected(resolve_in(
+            "name",
+            NameKind::Param,
+            &params,
+            &tables,
+            &options
+        )),
         ("symbol".into(), "L06".into(), Class::Certain)
     );
     assert_eq!(
-        corrected(resolve_in("type", NameKind::Param, &params, &tables, &options)),
+        corrected(resolve_in(
+            "type",
+            NameKind::Param,
+            &params,
+            &tables,
+            &options
+        )),
         ("cell_type".into(), "L06".into(), Class::Certain)
     );
 }

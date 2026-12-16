@@ -6,7 +6,7 @@
 // Responsibility:   Keeping previous content before a run: clone, copy, budget and limits.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Keeping previous content before a run: clone, copy, budget and limits.
@@ -243,31 +243,36 @@ fn a_cache_of_a_tool_that_nobody_keeps_is_not_irreversible() {
 }
 
 #[test]
-fn a_path_ignored_by_gitignore_is_not_irreversible() {
+fn a_path_ignored_by_gitignore_is_still_irreversible() {
     let h = Harness::with_config(config(|config| {
         config.run.preimage = PreimageMode::Off;
     }));
     h.write(".git/HEAD", "ref: refs/heads/main");
-    h.write(".gitignore", "*.log\nout/\n");
+    h.write(".gitignore", "*.log\nout/\n.env\n");
+    h.write(".env", "TOKEN=old");
     h.write("run.log", "old");
     h.write("out/result.bin", "old");
     h.write("notes.txt", "old");
     let mut tx = RecordingTx::new();
     let outcome = h.run(&h.spec(TrackMode::Scan), &mut tx, |h| {
+        h.write(".env", "TOKEN=a longer new one");
         h.write("run.log", "a longer log");
         h.write("out/result.bin", "a longer result");
         h.write("notes.txt", "longer notes");
     });
-    assert_eq!(h.change(&outcome, "run.log").irreversible, None);
-    assert_eq!(h.change(&outcome, "out/result.bin").irreversible, None);
-    assert_eq!(
-        h.change(&outcome, "notes.txt").irreversible,
-        Some(Irreversible::PreviousContentNotKept)
-    );
+    // Only the explicit list of caches is disposable: `.gitignore` also
+    // lists configuration and data such as `.env`.
+    for path in [".env", "run.log", "out/result.bin", "notes.txt"] {
+        assert_eq!(
+            h.change(&outcome, path).irreversible,
+            Some(Irreversible::PreviousContentNotKept),
+            "{path}"
+        );
+    }
     assert_eq!(
         tx.declared_indexes().len(),
-        1,
-        "only the file that is not ignored is reported to the log"
+        4,
+        "every file without a copy is reported to the log"
     );
 }
 
@@ -319,6 +324,47 @@ fn disabled_preimage_marks_changes_without_flag() {
     );
     assert_eq!(change.flags, None);
     assert_eq!(tx.declared_indexes(), vec![None]);
+}
+
+/// Covers the case: a run passes its watched directories to the program in
+/// `NURT_RUN_WATCH` only when it keeps the previous content of every watched
+/// file; with the previous content off, or a limit that kept only a part, or
+/// without detection, the program records its own changes.
+#[test]
+fn the_watched_directories_are_passed_only_when_every_previous_content_is_kept() {
+    use crate::iface::PreparedScan;
+    let kept = |h: &Harness, mode: TrackMode| {
+        let mut tx = RecordingTx::new();
+        crate::track::Tracker::default()
+            .capture(&h.ctx, &h.spec(mode), &mut tx)
+            .unwrap()
+            .kept_watch()
+    };
+    let complete = Harness::new();
+    complete.write("a", "x");
+    assert_eq!(
+        kept(&complete, TrackMode::Scan),
+        std::slice::from_ref(&complete.root)
+    );
+    assert_eq!(
+        kept(&complete, TrackMode::Auto),
+        std::slice::from_ref(&complete.root)
+    );
+    assert!(kept(&complete, TrackMode::None).is_empty());
+
+    let off = Harness::with_config(config(|config| {
+        config.run.preimage = PreimageMode::Off;
+    }));
+    off.write("a", "x");
+    assert!(kept(&off, TrackMode::Scan).is_empty());
+
+    let partial = Harness::with_config(config(|config| {
+        config.run.preimage_max_entries = 1;
+    }));
+    for name in ["a", "b", "c"] {
+        partial.write(name, "x");
+    }
+    assert!(kept(&partial, TrackMode::Scan).is_empty());
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

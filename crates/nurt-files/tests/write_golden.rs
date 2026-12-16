@@ -6,7 +6,7 @@
 // Responsibility:   Examples of `docs/commands/write.md`, run on the virtual file system, and the validation of written text.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of `docs/commands/write.md`, run on the virtual file system,
@@ -22,8 +22,8 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Follow, Fs};
-use nurt_contracts::log::{LogStore, RollbackReason};
 use nurt_contracts::keypath::KeyPath;
+use nurt_contracts::log::{LogStore, RollbackReason};
 use nurt_contracts::record::{Change, ChangeAction, LineEnding};
 use nurt_contracts::report::Notable;
 use nurt_contracts::services::{
@@ -152,7 +152,10 @@ fn an_overwrite_shows_the_difference_of_the_text() {
     .unwrap();
     let change = &written.changes[0];
     assert_eq!((change.added, change.removed), (Some(1), Some(1)));
-    let hunks = change.diff.as_ref().expect("the change carries the difference");
+    let hunks = change
+        .diff
+        .as_ref()
+        .expect("the change carries the difference");
     assert_eq!(hunks.len(), 1);
     assert_eq!(hunks[0].lines, [" a=1", "-b=2", "+b=5", " c=3"]);
 }
@@ -394,10 +397,13 @@ fn a_new_syntax_error_rolls_the_write_back() {
     );
     // The new content is checked before the first change: nothing is
     // declared or written, so the file keeps its content.
-    assert!(!test.log().calls().iter().any(|call| matches!(
-        call,
-        LogCall::Preserve { .. } | LogCall::Apply { .. }
-    )));
+    assert!(
+        !test
+            .log()
+            .calls()
+            .iter()
+            .any(|call| matches!(call, LogCall::Preserve { .. } | LogCall::Apply { .. }))
+    );
     assert_eq!(test.fs().read_file(&config).unwrap(), b"{\"port\": 80}\n");
 }
 

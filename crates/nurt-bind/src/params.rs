@@ -6,7 +6,7 @@
 // Responsibility:   Values of the parameters of a script.
 // Dependencies:     nurt_contracts, nurt_correct, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values of the parameters of a script.
@@ -197,17 +197,26 @@ pub fn bind_params(
                     .expected(std::slice::from_ref(&param.ty))
                     .detail("declaration", declaration_detail(declared))
                 })?;
-                binder
-                    .value(
-                        &expr,
-                        &ty,
-                        Place {
-                            command: "params",
-                            param: &param.name,
-                            per_record: false,
+                let place = Place {
+                    command: "params",
+                    param: &param.name,
+                    per_record: false,
+                };
+                let value = match (binder.value(&expr, &ty, place), json, &expr) {
+                    // A JSON text that reads as a word of the language and
+                    // does not fit the type is a text, not a bare word: the
+                    // caller wrote `"two"`, and the error says so.
+                    (Err(_), Json::String(text), Expr::Ident { .. }) => binder.value(
+                        &Expr::Text {
+                            v: text.clone(),
+                            span: None,
                         },
-                    )
-                    .map_err(|error| error.detail("declaration", declaration_detail(declared)))?
+                        &ty,
+                        place,
+                    ),
+                    (value, _, _) => value,
+                };
+                value.map_err(|error| error.detail("declaration", declaration_detail(declared)))?
             }
             None => match &param.default {
                 Some(default) => default.clone(),

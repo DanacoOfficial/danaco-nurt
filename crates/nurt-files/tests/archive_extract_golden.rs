@@ -6,7 +6,7 @@
 // Responsibility:   The examples of the `archive.extract` page of the command documentation and the transaction checks of the command, run on the virtual file system.
 // Dependencies:     archive_support, nurt_archive, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The examples of the `archive.extract` page of the command documentation
@@ -195,7 +195,11 @@ fn overwritten_files_are_reported() {
         "archive.extract",
         &args(
             "archive.extract",
-            &[("path", path("/srv/dl/a.zip")), ("into", path("/srv/out"))],
+            &[
+                ("path", path("/srv/dl/a.zip")),
+                ("into", path("/srv/out")),
+                ("on_conflict", choice("overwrite")),
+            ],
         ),
         StageInput::none(),
     )
@@ -263,7 +267,11 @@ fn every_change_goes_through_the_transaction() {
 fn stale_args() -> nurt_contracts::stage::BoundArgs {
     args(
         "archive.extract",
-        &[("path", path("/in/a.zip")), ("into", path("/out"))],
+        &[
+            ("path", path("/in/a.zip")),
+            ("into", path("/out")),
+            ("on_conflict", choice("overwrite")),
+        ],
     )
 }
 

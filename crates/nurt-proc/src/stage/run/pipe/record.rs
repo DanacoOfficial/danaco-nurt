@@ -6,7 +6,7 @@
 // Responsibility:   The `exec` record of a byte pipe.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `exec` record of a byte pipe.
@@ -91,14 +91,14 @@ pub(super) fn build(plan: &PipePlan, finished: &Finished) -> Result<Built, Error
             .map(|stage| stage.end.usage.cpu_time)
             .sum(),
     ));
-    exec.max_rss = Some(Size::from_bytes(
-        finished
-            .stages
-            .iter()
-            .map(|stage| stage.end.usage.max_rss)
-            .max()
-            .unwrap_or(0),
-    ));
+    // 0 is a size that was not measured; the field is then absent.
+    exec.max_rss = finished
+        .stages
+        .iter()
+        .map(|stage| stage.end.usage.max_rss)
+        .max()
+        .filter(|&bytes| bytes > 0)
+        .map(Size::from_bytes);
     exec.env_keys = union(plan.programs.iter().map(|launch| &launch.info.env_keys));
     exec.external_effect = union(
         plan.programs

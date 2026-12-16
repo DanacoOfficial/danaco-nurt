@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `jobs` command: read the state, output or result of background jobs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # jobs
@@ -70,6 +70,17 @@ With `id` the command returns one job record, filled according to `view`:
   `elapsed`, `changes`, `op`, output files) with the kept output selected by
   the same parameters. For a job of `test.*` or `analyze.*` the stream header
   holds the final record of the tool, a `test_run` or an `analysis`.
+
+The verdict of the result is the verdict of reading the job, `OK`, also for a
+job that ended with an exit code other than 0, by a signal, a time limit or a
+stall: the first line states the outcome of the job, its state and its exit
+code (`OK jobs · job j6 · failed · exit_code 1 · 4s`), and the output and the
+errors of a recognised tool are written below it. The report has the status
+`ok` and the process `nurt` ends with 0. The program run in the foreground
+keeps the verdict `ERROR` for such an end. A program that must fail when the
+job fails adds a check: `jobs "j6" wait: 5m |> assert exit_code: 0` ends with
+`E_ASSERT` for any other exit code, and also when the job is still running
+after 5 minutes (its `exit_code` is then `null`).
 
 `wait` blocks the call until the job ends or the duration elapses, whichever
 is first; the job record is then returned as it is. Without `wait` the call

@@ -6,7 +6,7 @@
 // Responsibility:   Fixed texts of the help and of the description layers, in English and Polish.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixed texts of the help and of the description layers, in English and
@@ -122,6 +122,11 @@ const PROGRAM: Block = Block {
         },
         Line {
             priority: 0,
+            en: r#"No shell: bash, sh, dash and ash are denied (run.denied_shells, E_SHELL_DENIED). Pipe of programs: run line: "git log | grep fix" cwd: "/r"; output as lines: run ["git", "diff"] cwd: "/r" |> lines |> filter text ~ /x/ |> first 20."#,
+            pl: r#"Bez powłoki: bash, sh, dash i ash są zabronione (run.denied_shells, E_SHELL_DENIED). Potok programów: run line: "git log | grep fix" cwd: "/r"; wyjście jako wiersze: run ["git", "diff"] cwd: "/r" |> lines |> filter text ~ /x/ |> first 20."#,
+        },
+        Line {
+            priority: 0,
             en: r##"Literals: path = quoted text "/srv/app" or "C:/proj" (always quoted, absolute, `/` separator; relative only with call parameter `base`); text "…" (escapes \\ \" \n \t \u{..}) or raw r"…" / r#"…"#; regex /…/i (flags i m s x; `\/` for slash; RE2 syntax); glob "**/*.go"."##,
             pl: r##"Literały: ścieżka = tekst w cudzysłowie "/srv/app" lub "C:/proj" (zawsze w cudzysłowie, bezwzględna, separator `/`; względna tylko z parametrem wywołania `base`); tekst "…" (sekwencje \\ \" \n \t \u{..}) lub surowy r"…" / r#"…"#; wyrażenie regularne /…/i (flagi i m s x; `\/` dla ukośnika; składnia RE2); glob "**/*.go"."##,
         },
@@ -229,8 +234,8 @@ const RULES: Block = Block {
         },
         Line {
             priority: 1,
-            en: "8. Limits: the console does not prevent logic errors of the programs you run; changes made by run are detected only under `watch` (default: the working directory of the program) and may be marked irreversible. run finds a program in PATH of the environment it gives (inherited, run.env_defaults, session, env; with elevated rights /usr/sbin:/usr/bin:/sbin:/bin). Only a critical command (git.push with force or delete, disks.format, disks.partition, directory.remove, power.shutdown) or elevated rights start with approve: true; otherwise E_APPROVAL_REQUIRED and nothing runs.",
-            pl: "8. Ograniczenia: konsola nie zapobiega błędom logicznym uruchamianych programów; zmiany wykonane przez run są wykrywane tylko w `watch` (domyślnie katalog roboczy programu) i mogą być oznaczone jako nieodwracalne. run szuka programu w PATH środowiska, które mu przekazuje (dziedziczone, run.env_defaults, sesja, env; z podniesionymi uprawnieniami /usr/sbin:/usr/bin:/sbin:/bin). Tylko polecenie krytyczne (git.push z force albo delete, disks.format, disks.partition, directory.remove, power.shutdown) albo podniesione uprawnienia startują z approve: true; inaczej E_APPROVAL_REQUIRED i nic nie jest uruchamiane.",
+            en: "8. Limits: the console does not prevent logic errors of the programs you run; changes made by run are detected only under `watch` (default: the working directory of the program) and may be marked irreversible. run finds a program in PATH of the environment it gives (inherited, run.env_defaults, session, env; with elevated rights /usr/sbin:/usr/bin:/sbin:/bin). Only a critical command (git.push with force or delete, disks.format, disks.partition, directory.remove, power.shutdown, erase without preview) or elevated rights start with approve: true; otherwise E_APPROVAL_REQUIRED and nothing runs.",
+            pl: "8. Ograniczenia: konsola nie zapobiega błędom logicznym uruchamianych programów; zmiany wykonane przez run są wykrywane tylko w `watch` (domyślnie katalog roboczy programu) i mogą być oznaczone jako nieodwracalne. run szuka programu w PATH środowiska, które mu przekazuje (dziedziczone, run.env_defaults, sesja, env; z podniesionymi uprawnieniami /usr/sbin:/usr/bin:/sbin:/bin). Tylko polecenie krytyczne (git.push z force albo delete, disks.format, disks.partition, directory.remove, power.shutdown, erase bez preview) albo podniesione uprawnienia startują z approve: true; inaczej E_APPROVAL_REQUIRED i nic nie jest uruchamiane.",
         },
     ],
 };
@@ -240,8 +245,8 @@ pub(crate) const HEAD: &[Block] = &[INTRO, PROGRAM, CONSTRUCTS, RULES];
 /// Heading of the command section of the core layer.
 pub(crate) const COMMANDS_LEGEND: Line = Line {
     priority: 0,
-    en: "CORE COMMANDS (UPPER = positional, * = required, … = list; name:value = default; name:a|b = enumeration, default first; name: = no default; … at the end = more parameters, see help \"name\")",
-    pl: "POLECENIA RDZENIA (WERSALIKI = pozycyjny, * = wymagany, … = lista; name:value = wartość domyślna; name:a|b = wyliczenie, domyślna pierwsza; name: = bez wartości domyślnej; … na końcu = więcej parametrów, patrz help \"name\")",
+    en: "CORE COMMANDS (UPPER = positional, * = required, … = list; name:value = default; name:a|b = enumeration, default first; name:(a|b) = enumeration without default; name: = no default; … at the end = more parameters, see help \"name\")",
+    pl: "POLECENIA RDZENIA (WERSALIKI = pozycyjny, * = wymagany, … = lista; name:value = wartość domyślna; name:a|b = wyliczenie, domyślna pierwsza; name:(a|b) = wyliczenie bez wartości domyślnej; name: = bez wartości domyślnej; … na końcu = więcej parametrów, patrz help \"name\")",
 };
 
 /// Headings of the subsections of the command section.
@@ -297,6 +302,10 @@ const EXAMPLES: Block = Block {
         Line::same(
             2,
             r#"run ["go","test","./..."] cwd: "/srv/app" |> assert exit_code: 0"#,
+        ),
+        Line::same(
+            2,
+            r#"run ["git","log","--oneline"] cwd: "/srv/app" |> lines |> filter text ~ /fix/ |> first 5"#,
         ),
         Line::same(
             4,

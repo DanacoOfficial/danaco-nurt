@@ -7,7 +7,7 @@
 # Responsibility:   Checks that undo and redo restore the changes of programs started with run, also outside their directory, and that irreversible runs are announced.
 # Dependencies:     python3, flock, the nurt executable under test
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-08
+# Version:          0.1.11, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 #
 # Usage: python3 -I undo_run.py NURT [--results DIR] [--volume NAME=DIR ...] [--directory NAME]
@@ -278,17 +278,17 @@ def announced(binary, session, program, needle):
 
 
 def erase_announced(binary, session, d):
-    """`erase` without a confirmation removes nothing and says that undo cannot bring the files back."""
+    """`erase` without an approval removes nothing and says that the change cannot be undone."""
     shutil.rmtree(d, ignore_errors=True)
     write_file(d + "/a.txt", "a\n")
     report = nurt(binary, session, 'erase "%s/a.txt"' % d, approve=False)
     error = report.get("error") or {}
-    if error.get("code") != "E_CONFIRM":
-        return "expected E_CONFIRM, got %s" % json.dumps(error)[:300]
-    if "cannot bring them back" not in error.get("message", ""):
-        return "the answer does not say that undo cannot bring the files back: %s" % error.get("message", "")[:300]
+    if error.get("code") != "E_APPROVAL_REQUIRED":
+        return "expected E_APPROVAL_REQUIRED, got %s" % json.dumps(error)[:300]
+    if "cannot be undone" not in error.get("message", ""):
+        return "the answer does not say that the change cannot be undone: %s" % error.get("message", "")[:300]
     if not os.path.exists(d + "/a.txt"):
-        return "the file was removed without a confirmation"
+        return "the file was removed without an approval"
     return None
 
 

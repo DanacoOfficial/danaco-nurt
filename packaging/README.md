@@ -6,7 +6,7 @@
 <!-- Responsibility:   Overview of the package definitions and installers of Danaco Nurt and how to build and install each of them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-15 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Packaging
@@ -82,6 +82,7 @@ The program archive of Linux and macOS contains the directory `nurt-<version>-<t
 | `nurt` | executable | yes |
 | `sh`, `bash`, `pwsh`, `node`, `npm`, `npx` | symbolic links to `nurt`, the names of the compatibility interpreters | yes |
 | `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md` | texts | yes |
+| `branding/` | the images that `README.md` shows, under the paths of the repository | yes |
 | `man/man1/*.1` | manual pages | no |
 | `completions/nurt.bash`, `completions/_nurt`, `completions/nurt.fish` | shell completions | no |
 | `doc/` | the documentation site | no |
@@ -201,7 +202,7 @@ The workflows in `ci/` are installed as `.github/workflows/packaging.yml` and `.
 | `RELEASE_SIGNING_KEY` | private key that signs `checksums.txt` and the apt repository |
 | `APT_DEPLOY_KEY`, `APT_DEPLOY_TARGET`, `APT_DEPLOY_KNOWN_HOSTS` | upload of the apt repository |
 | `TAP_PUSH_TOKEN` | push access to `DanacoOfficial/homebrew-tap` and `DanacoOfficial/scoop-bucket` |
-| `WINGET_PUBLISH_TOKEN` | pull requests to the winget package repository |
+| `WINGET_PUBLISH_TOKEN` | pull requests to `microsoft/winget-pkgs` from the fork `DanacoGroup/winget-pkgs`, read by `packaging-winget.yml` (section "Publication in winget") |
 | `CHOCOLATEY_API_KEY` | push to the Chocolatey community repository |
 
 ## Workflows of the bindings and integrations on a release
@@ -218,6 +219,22 @@ Six workflows other than `release.yml` start when a GitHub release is published 
 | `integrations-vscode.yml` | `publish` | disabled | `VSCODE_PUBLISH` is `true` | `vsce` ended with "Personal Access Token verification has failed" in 0.1.1, 0.1.2 and 0.1.3; the secrets `VSCE_PAT` and `OVSX_PAT` need renewal |
 
 The tests, the `package` job of the VS Code extension and the `pack` job of the .NET binding for a push or a manual run are not affected. Set `NURT_NATIVE_BINDINGS` after a release carries the macOS archives (the job `macos` of `release.yml` provides them) and a shared library for every runtime identifier of the .NET package; the variable stays unset while the `linux-musl-x64` library archive holds only a static library; set `VSCODE_PUBLISH` after the two tokens are valid. The workflow `bindings-dotnet.yml` also runs on `workflow_dispatch` with a tag, which ignores the variable.
+
+## Publication in winget
+
+The workflow `.github/workflows/packaging-winget.yml` starts when a GitHub release is published (`release: published`); a pre-release is skipped. Its jobs:
+
+| Job | Runner | Work |
+|---|---|---|
+| `render` | `ubuntu-latest` | downloads `checksums.txt`, `checksums.txt.asc` and the two Windows program archives of the release, verifies the signature with `packaging/release/danaco-nurt.asc` and the archive sums with `sha256sum --check`, renders the three winget manifests with `render.py` (the release date is the publication time of the release) and uploads them as the artifact `winget-manifests` |
+| `validate` | `windows-latest` | `winget validate --manifest` on the rendered manifests |
+| `submit` | `ubuntu-latest`, environment `release` | `packaging/winget/submit.sh <version> <manifest-directory>` with the secret `WINGET_PUBLISH_TOKEN` |
+
+`submit.sh` replaces the producer header of each manifest with the line `# Created by Danaco Official from packaging/winget of github.com/DanacoOfficial/danaco-nurt`, brings the branch `master` of `DanacoGroup/winget-pkgs` level with `microsoft/winget-pkgs` (`merge-upstream`), creates the branch `Danaco.Nurt-<version>` in the fork through the GitHub API with the directory `manifests/d/Danaco/Nurt/<version>/`, and opens the pull request into `microsoft/winget-pkgs:master`. The title is `New package: Danaco.Nurt version <version>` while winget-pkgs has no `manifests/d/Danaco/Nurt`, and `New version: Danaco.Nurt version <version>` afterwards. The script ends with code 0 and no change when winget-pkgs already has the version or the fork has an open pull request for it, so a repeated run is safe. `DRY_RUN=1` prints the manifests without contacting GitHub; the job `render` runs it as a check.
+
+`WINGET_PUBLISH_TOKEN` is a classic personal access token of the account `DanacoGroup` with the scopes `public_repo` (branch in the fork, pull request) and `workflow` (`merge-upstream` of a fork whose upstream changes workflow files). Without the secret the job `submit` fails with the message `GH_TOKEN is empty`. The Microsoft Contributor License Agreement is signed once for the account `DanacoGroup` (in the pull request of 0.1.9) and covers the later pull requests.
+
+A run by hand (`workflow_dispatch` with the input `version`) is started from the tag of the release ("Use workflow from: v<version>"): the templates are those of the release, and the environment `release` admits only the tags `v*`. A release older than the workflow is submitted by hand.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

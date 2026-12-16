@@ -6,7 +6,7 @@
 // Responsibility:   Log steps shared by the undo, reclaim and scale corpora.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log steps shared by the undo, reclaim and scale corpora.
@@ -38,7 +38,7 @@ use nurt_contracts::log::{
 use nurt_crashfs::crash::CrashFs;
 use nurt_crashfs::oracle::{Change, OpOutcome, TreeSnapshot, Violation, check_history};
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, SeededFailpoints};
-use nurt_trash::layout::{self, BLOBS_DIR, TrashLayout, OPS_DIR, REAP_DIR};
+use nurt_trash::layout::{self, BLOBS_DIR, OPS_DIR, REAP_DIR, TrashLayout};
 
 // Name of the trash directory in the crash tests.
 const DIR_NAME: &str = "nurt.trash";
@@ -175,8 +175,7 @@ pub fn instrumented(fs: &CrashFs, failpoints: &Arc<SeededFailpoints>) -> Log {
 ///
 /// Fails with an `E_IO` file system error naming the recovery error.
 pub fn recover(log: &Log) -> FsResult<()> {
-    log
-        .recover()
+    log.recover()
         .map(|_| ())
         .map_err(|error| FsError::new(FsErrorKind::Io, &format!("recover: {error}"), None))
 }
@@ -379,9 +378,7 @@ pub fn records(log: &Log) -> Result<BTreeMap<u64, OperationRecord>, Violation> {
         limit: Some(ALL_ENTRIES),
         ..HistoryQuery::default()
     };
-    let listed = log
-        .history(&query)
-        .map_err(|error| unreadable(&error))?;
+    let listed = log.history(&query).map_err(|error| unreadable(&error))?;
     check_history(&listed)?;
     Ok(listed
         .into_iter()
@@ -428,9 +425,7 @@ pub fn check_blocks(log: &Log, fs: &dyn Fs) -> Result<(), Violation> {
         });
     }
     let volume = volume_id(fs).map_err(|error| unreadable(&error))?;
-    let entries = log
-        .entries(&volume)
-        .map_err(|error| unreadable(&error))?;
+    let entries = log.entries(&volume).map_err(|error| unreadable(&error))?;
     let mut held: HashSet<AbsPath> = HashSet::new();
     for entry in &entries {
         if entry.state == EntryState::Expiring {

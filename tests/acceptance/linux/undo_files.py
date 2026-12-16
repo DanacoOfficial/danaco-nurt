@@ -7,7 +7,7 @@
 # Responsibility:   Checks undo and redo of hard links, metadata, special files, symbolic-link trees and large files on Linux.
 # Dependencies:     python3, a nurt binary
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-08
+# Version:          0.1.11, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Acceptance of undo and redo for file kinds and metadata.
@@ -81,6 +81,10 @@ def extents_of(path, size):
 def xattrs_of(path):
     out = {}
     if not hasattr(os, "listxattr"):
+        # The xattr tool of macOS opens the entry, and the open of a fifo waits
+        # for a writer; fifos and sockets are recorded without attributes.
+        if stat.S_IFMT(os.lstat(path).st_mode) in (stat.S_IFIFO, stat.S_IFSOCK):
+            return out
         listing = subprocess.run(["xattr", path], capture_output=True, text=True, check=False)
         for name in sorted(listing.stdout.split()):
             value = subprocess.run(["xattr", "-p", name, path], capture_output=True, check=False)
@@ -197,7 +201,7 @@ class Session:
             NURT_APPROVE="1",
         )
 
-    def run(self, *args, timeout=3600):
+    def run(self, *args, timeout=600):
         started = time.monotonic()
         done = subprocess.run(
             [self.nurt, *args],

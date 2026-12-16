@@ -6,7 +6,7 @@
 // Responsibility:   The `code.definition` stage.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.definition` stage.
@@ -830,15 +830,18 @@ pub(crate) mod shared {
         Ok((code, language))
     }
 
-    /// The file below `directory`, in the given language, that defines
-    /// `symbol`.
+    /// The file below `directory` that defines `symbol`: among the files in
+    /// the given language, or, without a language, among the files whose
+    /// language is detected from their extension, each read in its own
+    /// language.
     ///
     /// # Errors
     ///
-    /// Fails with `E_UNSUPPORTED_LANGUAGE` without a language (a directory has
-    /// none to detect), with `E_SYMBOL_NOT_FOUND` when no file defines the
-    /// symbol, with `E_SYMBOL_AMBIGUOUS` when several do (the paths are listed
-    /// as samples), and when the execution is cancelled.
+    /// Fails with `E_UNSUPPORTED_LANGUAGE` when no code analysis is available
+    /// or, without a language, when no file below the directory has a known
+    /// language, with `E_SYMBOL_NOT_FOUND` when no file defines the symbol,
+    /// with `E_SYMBOL_AMBIGUOUS` when several do (the paths are listed as
+    /// samples), and when the execution is cancelled.
     fn defining_file(
         ctx: &ExecCtx,
         files: &Files<'_>,
@@ -846,9 +849,32 @@ pub(crate) mod shared {
         language: Option<&LanguageId>,
         symbol: &str,
     ) -> Result<PathBuf> {
-        let (code, language) = require_code(ctx, language, directory)?;
-        let accept = |path: &Path| code.language_of(Some(path), &[]).as_ref() == Some(&language);
+        let code = ctx.code().ok_or_else(|| {
+            Error::new(
+                ErrorCode::UnsupportedLanguage,
+                format!(
+                    "no grammar is available for {}; set language",
+                    directory.display()
+                ),
+            )
+        })?;
+        let language_of = |path: &Path| match language {
+            Some(wanted) => {
+                (code.language_of(Some(path), &[]).as_ref() == Some(wanted)).then(|| wanted.clone())
+            }
+            None => code.language_of(Some(path), &[]),
+        };
+        let accept = |path: &Path| language_of(path).is_some();
         let (paths, _) = files.walk(directory, &accept)?;
+        if paths.is_empty() && language.is_none() {
+            return Err(Error::new(
+                ErrorCode::UnsupportedLanguage,
+                format!(
+                    "no file below {} has a language with a grammar; set language",
+                    directory.display()
+                ),
+            ));
+        }
         let name = symbol
             .rsplit(|character: char| !(character.is_alphanumeric() || character == '_'))
             .next()
@@ -857,6 +883,9 @@ pub(crate) mod shared {
         for path in paths {
             ctx.checkpoint()?;
             let Some(file) = files.get(&path) else {
+                continue;
+            };
+            let Some(language) = language_of(&path) else {
                 continue;
             };
             if file.text.contains(name)
@@ -868,7 +897,18 @@ pub(crate) mod shared {
                 defining.push(path);
             }
         }
-        match defining.as_slice() {
+        only_definition(directory, symbol, &defining)
+    }
+
+    /// The one file of `defining` that defines `symbol` below `directory`.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_SYMBOL_NOT_FOUND` when no file defines the symbol and
+    /// with `E_SYMBOL_AMBIGUOUS` when several do (the paths are listed as
+    /// samples).
+    fn only_definition(directory: &Path, symbol: &str, defining: &[PathBuf]) -> Result<PathBuf> {
+        match defining {
             [] => Err(Error::new(
                 ErrorCode::SymbolNotFound,
                 format!(

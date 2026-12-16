@@ -6,7 +6,7 @@
 # Responsibility:   Prepares the change of version of a release on GitHub Actions: bump_version.py and the regeneration of the patterns that record the version, given back as a patch.
 # Dependencies:     tools/release/bump_version.py, tools/release/release.sh
 # Author:           Danaco Official
-# Version:          0.1.10, 2026-12-14
+# Version:          0.1.11, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 
@@ -55,7 +55,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the toolchain
-        run: rustup toolchain install && rustup show active-toolchain
+        shell: bash
+        run: tools/ci/install-toolchain.sh
       - name: Raise the version
         run: |
           old="$(python3 -I -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["workspace"]["package"]["version"])' Cargo.toml)"

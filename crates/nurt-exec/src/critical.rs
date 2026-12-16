@@ -6,12 +6,12 @@
 // Responsibility:   The commands that need an approval whatever their targets.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands that need an approval whatever their targets.
 //!
-//! An approval is kept only for the five commands of the list approved by
+//! An approval is kept only for the six commands of the list approved by
 //! Danaco Official. The list names each command with the condition on its
 //! arguments; every other command, also one that the catalog marks external
 //! or irreversible, runs without an approval and its result shows what cannot
@@ -19,14 +19,18 @@
 
 use nurt_contracts::bound::{BoundExpr, BoundStage};
 
+/// The condition on the bound arguments of a command that needs an approval.
+type Condition = fn(&BoundStage) -> bool;
+
 /// The commands that need an approval, each with the condition on its bound
 /// arguments.
-const CRITICAL: &[(&str, fn(&BoundStage) -> bool)] = &[
+const CRITICAL: &[(&str, Condition)] = &[
     ("git.push", rewrites_the_remote),
     ("disks.format", always),
     ("disks.partition", always),
     ("directory.remove", always),
     ("power.shutdown", always),
+    ("erase", always),
 ];
 
 /// The name of the command of `stage` when the list holds it and its
@@ -112,6 +116,8 @@ mod tests {
             command_of(&stage("power.shutdown", vec![])),
             Some("power.shutdown")
         );
+        assert_eq!(command_of(&stage("erase", vec![])), Some("erase"));
+        assert_eq!(command_of(&stage("remove", vec![])), None);
         assert_eq!(command_of(&stage("power.restart", vec![])), None);
         assert_eq!(command_of(&stage("trash.purge", vec![])), None);
     }

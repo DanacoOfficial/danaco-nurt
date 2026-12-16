@@ -6,7 +6,7 @@
 // Responsibility:   Log test double that applies mutations to the real file system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log test double that applies mutations to the real file system.
@@ -678,11 +678,7 @@ impl MutationTx for RecordingTx<'_> {
                 .into_iter()
                 .flat_map(|declared| declared.saved)
                 .collect();
-            self.log
-                .entries
-                .lock()
-                .expect("log lock")
-                .push(saved);
+            self.log.entries.lock().expect("log lock").push(saved);
         }
         Ok(OpHandle {
             op: changed.then_some(OpId(1)),

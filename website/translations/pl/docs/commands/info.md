@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents info.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # info
@@ -44,6 +44,11 @@ Zwykły plik, a także dowiązanie, które do niego prowadzi, zawiera również
 8192 bajtów zawartości. Typ nośnika pochodzi z sygnatury zawartości, a dla
 tekstu następnie z nazwy pliku; w pozostałych przypadkach jest to `text/plain`
 lub `application/octet-stream`.
+
+Widok tekstowy istniejącego wpisu pokazuje `path`, `type`, `size`,
+`modified`, `link_target`, `real_path` i pola, o które prosiło wywołanie
+(`lines`, `hash`, `details`); pozostałe pola są w postaci JSON oraz w tekście
+przy `verbosity: detailed` albo `fields`.
 
 `lines`, `hash` i grupy `details` odczytują więcej zawartości i są obliczane
 tylko na żądanie. Pliki większe niż limit tekstu wykonania nie mają liczby

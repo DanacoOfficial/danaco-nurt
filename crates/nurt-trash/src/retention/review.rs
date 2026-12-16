@@ -6,7 +6,7 @@
 // Responsibility:   Stamp of the last expiry review of an account.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stamp of the last expiry review of an account.
@@ -90,7 +90,9 @@ impl ReviewStamp {
     /// operation index cannot be inspected.
     pub(crate) fn observe(store: &dyn RetentionStore) -> Result<Self> {
         let resolved = resolve_config(store)?;
-        let settings = serde_json::to_vec(&(&resolved.config.nurt_trash, &resolved.config.nurt_log)).map_err(|e| internal(&e))?;
+        let settings =
+            serde_json::to_vec(&(&resolved.config.nurt_trash, &resolved.config.nurt_log))
+                .map_err(|e| internal(&e))?;
         Ok(Self {
             at: store.clock(),
             index_len: store.file_len(Area::State, INDEX_FILE)?.unwrap_or(0),

@@ -6,7 +6,7 @@
 // Responsibility:   Translation of shell structure.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-08
+// Version:          0.1.11, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of shell structure: lists, `&&`, `||`, `;`, pipes, `cd`,
@@ -173,7 +173,12 @@ impl Variants {
 struct Pending {
     rule: String,
     class: CorrectionClass,
+    /// Place of the corrected command; it orders the corrections.
     span: Span,
+    /// Place the correction shows instead of `span`: the pipe sign for the
+    /// rule of a pipe, so that the correction does not repeat the one of the
+    /// command after the sign.
+    shown: Option<Span>,
     to: String,
     kind: &'static str,
 }
@@ -1014,13 +1019,7 @@ impl<'a> Session<'a> {
                 (Some(previous), _) => {
                     let kind = previous.primary().kind.clone();
                     let stage = self.after_output(simple, &kind, &own)?;
-                    self.record(
-                        "B24",
-                        CorrectionClass::Certain,
-                        simple.span,
-                        piece_text(stage.primary()),
-                        "pipe",
-                    );
+                    self.record_pipe(simple.span, piece_text(stage.primary()));
                     previous.then(stage)
                 }
             });
@@ -1339,7 +1338,6 @@ impl<'a> Session<'a> {
         };
         self.apply_run_options(translated, options, simple.span)
     }
-
 }
 mod descriptors_and_coprocesses;
 mod program_execution;

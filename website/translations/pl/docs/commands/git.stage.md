@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.stage.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.11, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.stage
@@ -36,7 +36,9 @@ jak robi to `git add`: zmienione i nowe pliki są dodawane do indeksu, pliki
 usunięte z drzewa roboczego są usuwane z indeksu, a plik z konfliktem dodany do
 indeksu jest uznawany za rozwiązany, przy czym jego etapy są zachowywane jako
 dane resolve-undo. Katalog, a także `.` dla całego drzewa roboczego, oznacza
-pliki pod nim: wpisy indeksu i nieśledzone pliki, które nie są ignorowane.
+pliki pod nim: wpisy indeksu i nieśledzone pliki, które nie są ignorowane, więc
+`paths: ["."]` dodaje do indeksu każdą zmianę, jak `git add -A`. Ścieżka
+względna w `paths` leży wewnątrz repozytorium, jak w `git add calc.py`.
 Pliki pasujące do wzorca z `exclude` są pomijane i zliczane. Ignorowany plik
 wskazany jawnie w `paths` jest dodawany do indeksu, czego `git add` odmawia bez
 `-f`; raport zawiera uwagę `ignored`, która wymienia takie pliki.

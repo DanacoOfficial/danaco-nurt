@@ -6,7 +6,7 @@
 // Responsibility:   System tree with `os-release`, `meminfo`, `uptime` and `stat`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-27
+// Version:          0.1.11, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::path::Path;
@@ -29,7 +29,7 @@ use super::{HostStage, SysRoot, procfs};
 
 /// System tree with `os-release`, `meminfo`, `uptime` and `stat`.
 fn fixture_root() -> SysRoot {
-    SysRoot::new(test_support::fixtures().join("sysroot"))
+    SysRoot::new(test_support::fixtures())
 }
 
 fn host_record(records: Vec<Record>) -> HostRecord {
@@ -538,6 +538,86 @@ fn it_host_matches_uname_id_differential() {
     expected.sort_unstable();
     found.sort_unstable();
     assert_eq!(found, expected);
+}
+
+/// Covers the case: the variable `TZ` gives a zone in the forms that name one
+/// and a rule of POSIX as it stands; an unknown name gives none, so the next
+/// source is read instead of UTC. The names are checked against a fixed list,
+/// so the test does not depend on the time zone database of the host.
+#[test]
+fn the_variable_tz_names_a_zone_or_gives_a_rule() {
+    let zone = |value: &str| {
+        super::zone_name_with(value, |name| {
+            ["Europe/Warsaw", "Asia/Tokyo", "UTC"].contains(&name)
+        })
+    };
+    assert_eq!(zone("Europe/Warsaw").as_deref(), Some("Europe/Warsaw"));
+    assert_eq!(zone(" :Europe/Warsaw ").as_deref(), Some("Europe/Warsaw"));
+    assert_eq!(zone("UTC").as_deref(), Some("UTC"));
+    assert_eq!(zone("UTC0").as_deref(), Some("UTC0"));
+    assert_eq!(zone("EST5").as_deref(), Some("EST5"));
+    assert_eq!(zone("Mars/Olympus"), None);
+    assert_eq!(zone(":"), None);
+    assert_eq!(zone(""), None);
+    #[cfg(unix)]
+    {
+        assert_eq!(
+            zone(":/nonexistent/zoneinfo/Europe/Warsaw").as_deref(),
+            Some("Europe/Warsaw")
+        );
+        assert_eq!(
+            zone("/nonexistent/zoneinfo/posix/Asia/Tokyo").as_deref(),
+            Some("Asia/Tokyo")
+        );
+        assert_eq!(zone("/nonexistent/zoneinfo/Mars/Olympus"), None);
+        assert_eq!(zone("/nonexistent/localtime"), None);
+    }
+}
+
+/// Covers the case: a host without a time zone database takes no name, as
+/// Nurt could not count its time, and still takes a rule of POSIX.
+#[test]
+fn without_a_database_a_name_is_not_taken_and_a_rule_is() {
+    let zone = |value: &str| super::zone_name_with(value, |_| false);
+    assert_eq!(zone("Europe/Warsaw"), None);
+    assert_eq!(zone(":Europe/Warsaw"), None);
+    assert_eq!(zone("UTC0").as_deref(), Some("UTC0"));
+    assert_eq!(
+        zone("EST5EDT,J60,J300").as_deref(),
+        Some("EST5EDT,J60,J300")
+    );
+    #[cfg(unix)]
+    assert_eq!(zone("/nonexistent/zoneinfo/Europe/Warsaw"), None);
+}
+
+/// Covers the case: every zone that the host gives can be counted, as a
+/// name of the database of the host or as a rule of POSIX, whatever the
+/// host has installed.
+#[test]
+fn every_zone_taken_from_the_host_can_be_counted() {
+    let values = [
+        "Europe/Warsaw",
+        ":Asia/Tokyo",
+        "UTC",
+        "UTC0",
+        "EST5EDT,J60,J300",
+        "/usr/share/zoneinfo/Europe/Warsaw",
+        "Mars/Olympus",
+    ];
+    for value in values
+        .into_iter()
+        .map(str::to_owned)
+        .chain(super::system_time_zone())
+    {
+        if let Some(zone) = super::zone_name(&value) {
+            let counted =
+                jiff::tz::TimeZone::get(&zone).or_else(|_| jiff::tz::TimeZone::posix(&zone));
+            assert!(
+                counted.is_ok(),
+                "{value} gave {zone}, which cannot be counted"
+            );
+        }
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

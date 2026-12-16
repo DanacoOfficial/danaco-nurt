@@ -6,7 +6,7 @@
 // Responsibility:   Verdict of a result and its first line.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Verdict of a result and its first line.
@@ -25,7 +25,6 @@ use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::facts::{SEPARATOR, count_parts, field_millis, field_str, field_u64, value_text};
 use crate::lines::single_line;
-use crate::tree;
 use crate::units::{format_count, format_duration, format_size, plural};
 use crate::verdict::{self, Diagnostics};
 
@@ -39,6 +38,9 @@ const LIMIT_CODE: &str = "E_LIMIT";
 /// is a decision when the operation changed the repository (`effect_applied`),
 /// and an error when it refused to start.
 const CONFLICT_CODE: &str = "E_GIT_CONFLICT";
+
+/// Code of an effect that a failed verification took back.
+const ROLLED_BACK_CODE: &str = "E_ROLLED_BACK";
 
 /// Problem of a limit that waits for an approval.
 const APPROVAL_PROBLEM: &str = "approval_required";
@@ -120,7 +122,10 @@ pub(crate) fn run_record(report: &Report) -> Option<&Record> {
         return None;
     };
     let finished = row.get("exit_code").is_some() || row.get("signal").is_some();
-    (page.record_type == RecordKind::Job && finished).then_some(row)
+    // A job that `stop` ended ended as asked: reading it is no failure,
+    // though it ended by a signal.
+    let stopped = field_str(row, "state") == Some("stopped");
+    (page.record_type == RecordKind::Job && finished && !stopped).then_some(row)
 }
 
 /// The record of a kind that the report carries as a field or as the header
@@ -186,6 +191,19 @@ fn test_failed(record: &Record) -> bool {
     )
 }
 
+/// Whether the report only reads a stored test run (`test.show`): the run
+/// failed when it ran, and reading its results does not fail.
+fn reads_a_stored_run(report: &Report) -> bool {
+    report.kind == "test.show"
+}
+
+/// Whether the report only reads a job (`jobs`): a job that failed is shown
+/// in the content of the result (its state, exit code and output), and
+/// reading it does not fail.
+fn reads_a_job(report: &Report) -> bool {
+    report.kind == "jobs" && report.exec.is_none()
+}
+
 /// Reports whether the analysis record did not pass.
 fn analysis_failed(record: &Record) -> bool {
     matches!(record.get("passed"), Some(Value::Bool(false)))
@@ -220,7 +238,8 @@ fn conflict_count(record: &Record) -> usize {
 }
 
 /// Computes the verdict of a report: `ERROR` when the answer carries an error
-/// or a run, a test run, an analysis or a check did not succeed, `DECISION`
+/// or a run, a test run, an analysis or a check did not succeed (reading a job
+/// or a stored test run is not such a run), `DECISION`
 /// when the result is a plan, a refusal that waits for an approval or a
 /// choice, or a repository that holds conflicts to resolve, and `OK`
 /// otherwise.
@@ -239,9 +258,9 @@ pub(crate) fn verdict_of(report: &Report) -> Verdict {
         ReportStatus::Planned => return Verdict::Decision,
         _ => {}
     }
-    let failed = run_record(report).is_some_and(exec_failed)
+    let failed = (run_record(report).is_some_and(exec_failed) && !reads_a_job(report))
         || finding_counts(report).is_some_and(|counts| counts[0] > 0)
-        || test_record(report).is_some_and(test_failed)
+        || (test_record(report).is_some_and(test_failed) && !reads_a_stored_run(report))
         || record_of(report, RecordKind::Analysis).is_some_and(analysis_failed)
         || crate::check::run_of(report)
             .is_some_and(|run| matches!(run.get("passed"), Some(Value::Bool(false))));
@@ -269,9 +288,28 @@ pub(crate) fn line(report: &Report, quiet: bool) -> String {
     parts.extend(tail_parts(report, verdict));
     if report.status == ReportStatus::Planned {
         let approval = report.error.as_ref().is_some_and(approval_error);
+        // The preview of a change that needs an approval says that the call
+        // that applies it needs the approval too.
+        let critical = report.error.is_none()
+            && report
+                .notable
+                .iter()
+                .any(|entry| entry.code == Notable::ApprovalNeeded);
+        // The preview of an undo that the log refuses would fail as it is:
+        // the next step is the choice of `on_conflict`, which the note
+        // `conflicts` explains.
+        let refused = matches!(report.kind.as_str(), "undo" | "redo")
+            && report
+                .notable
+                .iter()
+                .any(|entry| entry.code == Notable::Conflicts);
         parts.push(
             if approval {
                 "next: approve: true"
+            } else if refused {
+                "next: choose on_conflict (see conflicts)"
+            } else if critical {
+                "next: preview: false approve: true"
             } else {
                 "next: preview: false"
             }
@@ -340,15 +378,38 @@ fn result_parts(report: &Report, quiet: bool) -> Vec<String> {
     } else if let Some(counts) = finding_counts(report) {
         parts.extend(finding_parts(report, counts));
     } else if let Some(page) = &report.records {
+        let summary = summary_rows(page);
         if let Some(matched) = page.matched {
-            parts.push(format!("matched {}", format_count(matched)));
+            parts.push(format!(
+                "matched {}",
+                format_count(matched.saturating_sub(summary))
+            ));
         }
-        parts.push(format!("shown {}", format_count(shown_entries(page))));
+        parts.push(format!(
+            "shown {}",
+            format_count(shown_entries(page).saturating_sub(summary))
+        ));
         parts.extend(crate::conclusion::of(page));
     } else {
         parts.extend(effect_parts(report));
     }
     parts
+}
+
+/// 1 when the last row of the page is a `map` that sums up rows of another
+/// kind (the plan of `code.rename` after its edits), which the text shows as
+/// a summary and not as a row; 0 otherwise.
+fn summary_rows(page: &RecordsPage) -> u64 {
+    match page.rows.split_last() {
+        Some((last, rest))
+            if last.kind == RecordKind::Map
+                && !rest.is_empty()
+                && rest.iter().all(|row| row.kind != RecordKind::Map) =>
+        {
+            1
+        }
+        _ => 0,
+    }
 }
 
 /// The numbers of findings of the severities `error`, `warning` and the other
@@ -440,16 +501,11 @@ fn commit_parts(commit: &Record) -> Vec<String> {
     parts
 }
 
-/// Entries on a page of records. A tree also draws the directories that its
-/// rows pass through, so `shown` counts them and `matched` counts the hits.
+/// Records on a page. A tree also draws the directories that its rows pass
+/// through; they are not records of the result, so `shown` does not count
+/// them and `shown` never exceeds `matched` when the whole result is shown.
 fn shown_entries(page: &RecordsPage) -> u64 {
-    let rows = page.rows.len();
-    let drawn = if page.record_type == RecordKind::Entry && tree::is_tree(&page.rows) {
-        tree::passed_through(&page.rows)
-    } else {
-        0
-    };
-    (rows + drawn) as u64
+    page.rows.len() as u64
 }
 
 /// The state of a program that continues in the background.
@@ -461,7 +517,13 @@ fn job_parts(job: &Record) -> Vec<String> {
         field_millis(job, "elapsed")
             .map(|elapsed| format!("wait {} elapsed", format_duration(elapsed))),
     );
-    parts.extend(id.map(|id| format!("next: jobs \"{id}\"")));
+    // A host that follows the job gives its result with the next answer of
+    // the session; otherwise the job is read with `jobs`.
+    if field_str(job, "delivery") == Some("next_answer") {
+        parts.push("result with the next answer".to_owned());
+    } else {
+        parts.extend(id.map(|id| format!("next: jobs \"{id}\"")));
+    }
     parts
 }
 
@@ -742,6 +804,21 @@ pub(crate) fn error_summary(error: &Error) -> (Vec<String>, Vec<&'static str>) {
         }
     }
     parts.push(data.message.clone());
+    if error.code().to_string() == ROLLED_BACK_CODE {
+        let restored = data
+            .details
+            .get("restored")
+            .and_then(serde_json::Value::as_array)
+            .map_or(0, Vec::len);
+        if restored > 0 {
+            parts.push(format!(
+                "restored {}",
+                // The list names files and directories alike, so the count
+                // is of entries.
+                plural(restored as u64, "entry", "entries")
+            ));
+        }
+    }
     if let Some(fix) = data.fix.first() {
         parts.push(format!("fix: {fix}"));
         used.push("fix");
@@ -762,7 +839,18 @@ pub(crate) fn error_summary(error: &Error) -> (Vec<String>, Vec<&'static str>) {
         used.push("exec");
     }
     if data.effect_applied {
-        parts.push("effect applied".to_owned());
+        // An error of a run carries the facts of the run; for it the flag
+        // says only that the program was started, and the changes it made,
+        // if any, are listed by the report.
+        let ran = data.details.contains_key("command") && data.details.contains_key("elapsed");
+        parts.push(
+            if ran {
+                "the program ran"
+            } else {
+                "effect applied"
+            }
+            .to_owned(),
+        );
         used.push("effect");
     }
     (parts, used)
@@ -902,11 +990,39 @@ fn undoable(report: &Report) -> bool {
     (paths.len() as u64) < targets
 }
 
+/// Marker of the detail of an `archive_path_escape` entry for a member that
+/// was extracted although it left the target directory.
+const EXTRACTED_OUTSIDE: &str = "extracted with";
+
+/// The number of members that an extraction skipped because their path leaves
+/// the target directory: the entries `archive_path_escape` whose member was
+/// not extracted.
+fn skipped_unsafe_entries(report: &Report) -> u64 {
+    report
+        .notable
+        .iter()
+        .filter(|entry| entry.code == Notable::ArchivePathEscape)
+        .filter(|entry| {
+            !entry
+                .detail
+                .as_deref()
+                .is_some_and(|detail| detail.contains(EXTRACTED_OUTSIDE))
+        })
+        .count() as u64
+}
+
 /// The warnings, the irreversible effects and the operation to undo.
 fn tail_parts(report: &Report, verdict: Verdict) -> Vec<String> {
     let mut parts = Vec::new();
     let ran = run_record(report).is_some();
     let mut warnings: Vec<String> = Vec::new();
+    let skipped = skipped_unsafe_entries(report);
+    if skipped > 0 {
+        parts.push(format!(
+            "skipped {}",
+            plural(skipped, "unsafe entry", "unsafe entries")
+        ));
+    }
     for entry in &report.notable {
         let exit = entry.code == Notable::ExitNonzero && ran;
         let code = entry.code.to_string();

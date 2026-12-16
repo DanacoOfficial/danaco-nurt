@@ -6,7 +6,7 @@
 // Responsibility:   Approval through the engine: the critical commands, the changes that need none and the call option.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.11, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Approval through the engine.
@@ -47,6 +47,7 @@ const PUSH: &str = "git.push";
 /// Program text of a push that overwrites the remote branch.
 const FORCED_PUSH: &str = "git.push force: true";
 const PURGE: &str = "trash.purge";
+const ERASE: &str = "erase";
 
 /// A stage that changes nothing and reports its name.
 struct Quiet(&'static str);
@@ -122,7 +123,8 @@ fn world() -> World {
         .with(REMOVE_ALL, program(find_stage(), vec![remove_stage()]))
         .with(PUSH, program(external(PUSH), Vec::new()))
         .with(FORCED_PUSH, program(forced_push(), Vec::new()))
-        .with(PURGE, program(local(PURGE), Vec::new()));
+        .with(PURGE, program(local(PURGE), Vec::new()))
+        .with(ERASE, program(local(ERASE), Vec::new()));
     let clock = Arc::new(VirtualClock::new());
     let vfs = Arc::new(VirtualFs::new(clock.clone()));
     vfs.create_dir_all(&test_path("/data").unwrap()).unwrap();
@@ -140,7 +142,8 @@ fn world() -> World {
         .with_stage(Arc::new(Find))
         .with_stage(Arc::new(Remove))
         .with_stage(Arc::new(Quiet(PUSH)))
-        .with_stage(Arc::new(Quiet(PURGE)));
+        .with_stage(Arc::new(Quiet(PURGE)))
+        .with_stage(Arc::new(Quiet(ERASE)));
     World {
         engine: Engine::open(config).unwrap(),
         vfs,
@@ -241,6 +244,43 @@ fn a_forced_push_needs_approval_whatever_the_project() {
     assert_eq!(error.fix, vec![FORCED_PUSH.to_owned()]);
 
     let approved = call(&world, FORCED_PUSH, Some("/data"), Some(true));
+    assert_eq!(
+        approved.report.status,
+        ReportStatus::Ok,
+        "{:?}",
+        approved.report.error
+    );
+}
+
+/// `erase` is a critical command: a call needs the approval, and a preview
+/// of it needs none.
+#[test]
+fn an_erase_needs_approval_and_its_preview_needs_none() {
+    let world = world();
+    let response = call(&world, ERASE, Some("/data"), None);
+    let report = &response.report;
+    assert_eq!(report.status, ReportStatus::Planned, "{:?}", report.error);
+    let error = report.error.as_ref().unwrap();
+    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
+    assert!(
+        error.message.contains("critical command `erase`"),
+        "{}",
+        error.message
+    );
+    assert_eq!(error.details["irreversible"], true);
+
+    let options = RequestOptions {
+        base: Some(nurt_testkit::paths::abs("/data")),
+        preview: Some(true),
+        ..RequestOptions::default()
+    };
+    let preview = world
+        .engine
+        .run(&Request::program(ERASE).with_options(options));
+    assert_eq!(preview.report.status, ReportStatus::Planned);
+    assert!(preview.report.error.is_none(), "{:?}", preview.report.error);
+
+    let approved = call(&world, ERASE, Some("/data"), Some(true));
     assert_eq!(
         approved.report.status,
         ReportStatus::Ok,

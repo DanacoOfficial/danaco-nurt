@@ -6,7 +6,7 @@
 // Responsibility:   Builds the extended member that `Add-Member -MemberType` describes, for every member type including `MemberSet`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-10
+// Version:          0.1.11, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The members that `Add-Member -MemberType` creates.
@@ -88,7 +88,7 @@ pub(crate) fn build(
         }),
         "propertyset" => Ok(PsMember::PropertySet {
             name,
-            properties: items(value).iter().map(|item| text(item)).collect(),
+            properties: items(value).iter().map(text).collect(),
         }),
         "memberset" => {
             let mut members = Vec::new();

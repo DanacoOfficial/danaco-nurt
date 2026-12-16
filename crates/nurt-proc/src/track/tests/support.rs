@@ -6,7 +6,7 @@
 // Responsibility:   Test doubles: a file system over a real directory, a virtual clock, a host and a log transaction that keeps byte copies in memory.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-11-30
+// Version:          0.1.11, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test doubles: a file system over a real directory, a virtual clock, a
@@ -30,9 +30,9 @@ use nurt_contracts::fs::{
     FsErrorKind, FsResult, Holder, PathKey, ReadHandle, SpaceInfo, VolumeId, VolumeInfo,
 };
 use nurt_contracts::log::{
-    AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, ExternalChangeKind,
-    LogStore, Mutation, MutationTx, OpHandle, OpId, OpKind, PreserveMode, Preserved,
-    RollbackReason, RollbackReport, TargetIndex, TargetPath, TargetSpec,
+    AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, ExternalChangeKind, LogStore,
+    Mutation, MutationTx, OpHandle, OpId, OpKind, PreserveMode, Preserved, RollbackReason,
+    RollbackReport, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::Change;
 use nurt_contracts::report::{ChangeAction, IrreversibleEntry};
