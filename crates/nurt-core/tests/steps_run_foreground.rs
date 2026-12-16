@@ -129,12 +129,12 @@ fn the_time_limit_stops_the_processes_of_the_run_before_the_rollback() {
     let work = temp.path().join("work");
     std::fs::create_dir(&work).unwrap();
     let kept = work.join("f");
-    let late = work.join("g");
+    let ticks = work.join("g");
     let engine = engine(temp.path());
     let report = run_within(
         &engine,
         &format!(
-            "steps {{\n  write {kept} \"B\\n\"\n  run [\"sh\", \"-c\", \"(sleep 1; echo A > g) & wait\"] cwd: {dir}\n}}",
+            "steps {{\n  write {kept} \"B\\n\"\n  run [\"sh\", \"-c\", \"(while :; do echo A >> g; sleep 0.1; done) & wait\"] cwd: {dir}\n}}",
             dir = quoted(&work),
             kept = quoted(&kept)
         ),
@@ -148,8 +148,12 @@ fn the_time_limit_stops_the_processes_of_the_run_before_the_rollback() {
         "{error:?}"
     );
     assert!(!kept.exists(), "the write was not rolled back");
-    std::thread::sleep(Duration::from_millis(1_500));
-    assert!(!late.exists(), "a process of the run outlived the rollback");
+    // The loop appends a line every 100 ms until it is stopped; a slow host
+    // may stop it late, so only growth after the end of the call counts.
+    let written = || std::fs::read(&ticks).map_or(0, |text| text.len());
+    let at_end = written();
+    std::thread::sleep(Duration::from_millis(1_000));
+    assert_eq!(written(), at_end, "a process of the run outlived the rollback");
 }
 
 /// A read of a running job inside a script, `steps` or `each` returns its
