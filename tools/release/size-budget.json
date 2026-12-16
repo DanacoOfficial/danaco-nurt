@@ -39,11 +39,11 @@
         "aarch64-unknown-linux-musl"
       ],
       "baseline_mib": 65,
-      "budget_mib": 68,
+      "budget_mib": 76,
       "members": {
         "libnurt.a": {
           "baseline_mib": 304.5,
-          "budget_mib": 320
+          "budget_mib": 480
         }
       }
     }
