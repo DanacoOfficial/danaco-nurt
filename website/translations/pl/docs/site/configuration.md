@@ -50,7 +50,7 @@ Późniejsze poziomy nadpisują wcześniejsze:
 
 | Klucz | Zmienna | Wartość domyślna | Znaczenie |
 |---|---|---|---|
-| `syntax.variant` | `NURT_SYNTAX` | `a` | zapis, w którym nurt pisze i formatuje programy: `a` słowa (`find "C:\logs" glob: "*.log"`), `b` wywołania (`find("C:\logs", glob: "*.log")`), `c` nazwy (`find path="C:\logs" glob="*.log"`) |
+| `syntax.variant` | `NURT_SYNTAX` | `a` | zapis, w którym nurt pisze i formatuje programy: `a` słowa (`find "C:/logs" glob: "*.log"`), `b` wywołania (`find("C:/logs", glob: "*.log")`), `c` nazwy (`find path="C:/logs" glob="*.log"`) |
 | `syntax.tolerant` | `NURT_SYNTAX_TOLERANT` | `true` | akceptowanie składni pozostałych wariantów |
 | `correction.enabled` | `NURT_CORRECTION` | `true` | korekty formy |
 | `nurt-trash.enabled` | `NURT_TRASH` | `true` | kosz zmian |

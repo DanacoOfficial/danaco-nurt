@@ -347,9 +347,9 @@ mod tests {
     /// The NSIS forms `/s` and `/D=<path>` work together with `--undo`.
     #[test]
     fn nsis_style_directory_and_undo() {
-        let cli = parse(&args(&["/s", "/D=C:\\Tools\\Nurt\\bin", "--undo"])).unwrap_or_default();
+        let cli = parse(&args(&["/s", "/D=C:/Tools/Nurt/bin", "--undo"])).unwrap_or_default();
         assert!(cli.silent && cli.undo);
-        assert_eq!(cli.dir.as_deref(), Some("C:\\Tools\\Nurt\\bin"));
+        assert_eq!(cli.dir.as_deref(), Some("C:/Tools/Nurt/bin"));
     }
 
     /// An unknown switch, a switch without its value and invalid values are refused.

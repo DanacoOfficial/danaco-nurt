@@ -84,17 +84,17 @@ const CONFIG_GROUPS: [(&str, &str, &str, [ConfigChoice; 3]); 3] = [
             (
                 "a",
                 "words",
-                "find \"C:\\logs\" glob: \"*.log\"\twords: the arguments follow the command (the default)",
+                "find \"C:/logs\" glob: \"*.log\"\twords: the arguments follow the command (the default)",
             ),
             (
                 "b",
                 "calls",
-                "find(\"C:\\logs\", glob: \"*.log\")\tcalls: the arguments in parentheses, as in a function call",
+                "find(\"C:/logs\", glob: \"*.log\")\tcalls: the arguments in parentheses, as in a function call",
             ),
             (
                 "c",
                 "names",
-                "find path=\"C:\\logs\" glob=\"*.log\"\tnames: every argument with its name",
+                "find path=\"C:/logs\" glob=\"*.log\"\tnames: every argument with its name",
             ),
         ],
     ),

@@ -50,7 +50,7 @@ Later levels override earlier ones:
 
 | Key | Variable | Default | Meaning |
 |---|---|---|---|
-| `syntax.variant` | `NURT_SYNTAX` | `a` | notation in which nurt writes and formats programs: `a` words (`find "C:\logs" glob: "*.log"`), `b` calls (`find("C:\logs", glob: "*.log")`), `c` names (`find path="C:\logs" glob="*.log"`) |
+| `syntax.variant` | `NURT_SYNTAX` | `a` | notation in which nurt writes and formats programs: `a` words (`find "C:/logs" glob: "*.log"`), `b` calls (`find("C:/logs", glob: "*.log")`), `c` names (`find path="C:/logs" glob="*.log"`) |
 | `syntax.tolerant` | `NURT_SYNTAX_TOLERANT` | `true` | accept the syntax of the other variants |
 | `correction.enabled` | `NURT_CORRECTION` | `true` | corrections of the form |
 | `nurt-trash.enabled` | `NURT_TRASH` | `true` | trash of changes |
