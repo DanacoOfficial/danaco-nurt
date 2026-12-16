@@ -6,7 +6,7 @@
 // Responsibility:   Integration with terminals: the profile of Windows Terminal, its default profile and the tab completion of PowerShell.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-11-28
+// Version:          0.1.12, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Integration with terminals.
@@ -21,9 +21,9 @@ use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::process::Command;
 
-use crate::setup_log::{ProfileRecord, SettingsRecord};
 use crate::model::UserPaths;
 use crate::paths;
+use crate::setup_log::{ProfileRecord, SettingsRecord};
 use crate::shortcuts::CREATE_NO_WINDOW;
 use crate::textedit::{
     POWERSHELL_GUID, PROFILE_GUID, default_profile, profile_with_block, profile_without_block,

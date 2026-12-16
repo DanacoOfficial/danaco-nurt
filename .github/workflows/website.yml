@@ -6,7 +6,7 @@
 # Responsibility:   Builds and checks the website of a release and keeps the build as the artifact website.
 # Dependencies:     website/package.json, website/scripts
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-15
+# Version:          0.1.12, 2026-12-15
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: website
@@ -15,7 +15,8 @@ name: website
 # ("Use workflow from: v<version>"); tools/release/after-publish.sh starts it
 # after the publication. It builds website/ on the tree of the tag, runs every
 # check of the package (npm run check: languages, content, links, markup and
-# the search engine rules with the sitemap), writes the file RELEASE and keeps
+# the search engine rules with the sitemap; the search index needs the program
+# pagefind, installed from npm in the version of the machine of the release), writes the file RELEASE and keeps
 # website/dist as the artifact website. Nothing is deployed here: the machine
 # of the release deploys the artifact.
 on:
@@ -45,6 +46,8 @@ jobs:
       - name: Install the dependencies
         working-directory: website
         run: npm ci
+      - name: Install Pagefind
+        run: npm install --global pagefind@1.5.2
       - name: Build the website
         working-directory: website
         run: npm run build

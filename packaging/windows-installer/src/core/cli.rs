@@ -6,7 +6,7 @@
 // Responsibility:   Command line of the setup program: parsing of the arguments of the silent mode and of the internal switches.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-04
+// Version:          0.1.12, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command line of the setup program.
@@ -48,6 +48,8 @@ pub(crate) struct Cli {
     pub(crate) terminal_default: bool,
     /// Tab completion in PowerShell.
     pub(crate) completions: bool,
+    /// Interpreter names, `ComSpec` and file types (off by default).
+    pub(crate) interpreters: bool,
     /// No interpreter names, no `ComSpec` and no file types.
     pub(crate) no_interpreters: bool,
     /// Replaces `cmd.exe` through Image File Execution Options (all users).
@@ -92,8 +94,9 @@ Usage: setup [/S] [options]\n\
   --terminal-profile        add the Windows Terminal profile\n\
   --terminal-default        make the profile the default of Windows Terminal\n\
   --completions             tab completion in PowerShell\n\
+  --interpreters            nurt in place of cmd, PowerShell, bash and Node.js (off by default)\n\
   --no-interpreters         no cmd.exe, pwsh.exe, node.exe and the other names, no ComSpec\n\
-  --replace-cmd             replace cmd.exe through IFEO (all users only; off by default)\n\
+  --replace-cmd             replace cmd.exe everywhere (IFEO; all users only; implies --interpreters)\n\
   --no-config               do not write nurt.toml\n\
   --version <X.Y.Z>         version to install; the setup carries exactly one\n\
   --no-animation            open the wizard without the splash\n\
@@ -114,7 +117,7 @@ type Flag = (&'static [&'static str], fn(&mut Cli) -> &mut bool);
 type Valued = (&'static str, fn(&mut Cli, String) -> Result<(), String>);
 
 /// The switches without a value.
-const FLAGS: [Flag; 18] = [
+const FLAGS: [Flag; 19] = [
     (&["/s", "--silent", "--quiet"], |cli| &mut cli.silent),
     (&["--no-path"], |cli| &mut cli.no_path),
     (&["--no-docs"], |cli| &mut cli.no_docs),
@@ -124,13 +127,16 @@ const FLAGS: [Flag; 18] = [
     (&["--terminal-profile"], |cli| &mut cli.terminal_profile),
     (&["--terminal-default"], |cli| &mut cli.terminal_default),
     (&["--completions"], |cli| &mut cli.completions),
+    (&["--interpreters"], |cli| &mut cli.interpreters),
     (&["--no-interpreters"], |cli| &mut cli.no_interpreters),
     (&["--replace-cmd"], |cli| &mut cli.replace_cmd),
     (&["--no-config"], |cli| &mut cli.no_config),
     (&["--remove-config"], |cli| &mut cli.remove_config),
     (&["--no-animation", "--noanim"], |cli| &mut cli.no_animation),
     (&["--repair"], |cli| &mut cli.repair),
-    (&["--undo", "--uninstall", "/uninstall"], |cli| &mut cli.undo),
+    (&["--undo", "--uninstall", "/uninstall"], |cli| {
+        &mut cli.undo
+    }),
     (&["--elevated"], |cli| &mut cli.elevated),
     (&["-h", "--help", "/?"], |cli| &mut cli.help),
 ];
@@ -184,7 +190,10 @@ pub(crate) fn parse(arguments: &[String]) -> Result<Cli, String> {
         index += 1;
         let (name, inline) = split_value(argument);
         let lower = name.to_ascii_lowercase();
-        if let Some((_, field)) = FLAGS.iter().find(|(names, _)| names.contains(&lower.as_str())) {
+        if let Some((_, field)) = FLAGS
+            .iter()
+            .find(|(names, _)| names.contains(&lower.as_str()))
+        {
             *field(&mut cli) = true;
             continue;
         }
@@ -248,7 +257,8 @@ pub(crate) fn options_of(cli: &Cli, base: Options) -> Options {
         completions: cli.completions || base.completions,
         write_config: !cli.no_config && base.write_config,
         config: base.config,
-        interpreters: !cli.no_interpreters && base.interpreters,
+        interpreters: !cli.no_interpreters
+            && (cli.interpreters || cli.replace_cmd || base.interpreters),
         replace_cmd: cli.replace_cmd || base.replace_cmd,
     }
 }
@@ -316,12 +326,15 @@ mod tests {
         assert_eq!(cli.dir.as_deref(), Some("C:\\Program Files\\Nurt\\bin"));
     }
 
-    /// The interpreter switches turn the names off and the replacement of
-    /// `cmd.exe` on, which applies only to the scope of all users.
+    /// The names are off by default; `--interpreters` turns them on, `--no-interpreters` off,
+    /// and the replacement of `cmd.exe`, which applies only to the scope of all users, implies
+    /// them.
     #[test]
     fn interpreter_switches_change_the_options() {
         let defaults = options_of(&Cli::default(), Options::default());
-        assert!(defaults.interpreters && !defaults.replace_cmd);
+        assert!(!defaults.interpreters && !defaults.replace_cmd);
+        let cli = parse(&args(&["/S", "--interpreters"])).unwrap_or_default();
+        assert!(options_of(&cli, Options::default()).interpreters);
         let cli = parse(&args(&["/S", "--no-interpreters", "--replace-cmd"])).unwrap_or_default();
         assert!(cli.no_interpreters && cli.replace_cmd);
         let options = options_of(&cli, Options::default());
@@ -334,9 +347,9 @@ mod tests {
     /// The NSIS forms `/s` and `/D=<path>` work together with `--undo`.
     #[test]
     fn nsis_style_directory_and_undo() {
-        let cli = parse(&args(&["/s", "/D=C:\\Tools\\Nurt\\bin", "--undo"])).unwrap_or_default();
+        let cli = parse(&args(&["/s", "/D=C:/Tools/Nurt/bin", "--undo"])).unwrap_or_default();
         assert!(cli.silent && cli.undo);
-        assert_eq!(cli.dir.as_deref(), Some("C:\\Tools\\Nurt\\bin"));
+        assert_eq!(cli.dir.as_deref(), Some("C:/Tools/Nurt/bin"));
     }
 
     /// An unknown switch, a switch without its value and invalid values are refused.

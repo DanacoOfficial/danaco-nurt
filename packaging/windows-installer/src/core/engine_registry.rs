@@ -6,13 +6,13 @@
 // Responsibility:   Stage path of an installation: the uninstall entry, App Paths, PATH and the registry values of the interpreter names.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-10
+// Version:          0.1.12, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry changes of an installation.
 
-use super::engine_previous_installation::entries_of;
 use super::engine_plan::{ValuesKind, describe_kind, values_kind};
+use super::engine_previous_installation::entries_of;
 use super::engine_undo_entry::undo_entry;
 use super::{Install, Mode};
 use crate::error::{SetupError, SetupResult};

@@ -7,7 +7,7 @@
 # Responsibility:   Builds the archives of the executable and of nurt-lib for every target and writes their checksums.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-08
+# Version:          0.1.12, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -euo pipefail
@@ -110,7 +110,8 @@ set -euo pipefail
 #                       are checked and used (as for rustup)
 #   ZIG                 the zig executable of the zig cc wrappers; zig when unset
 #   NURT_MSVC_CLANG     the clang executable of the MSVC wrappers of
-#                       packaging/release/msvc-clang; /usr/bin/clang when unset
+#                       packaging/release/msvc-clang; /usr/bin/clang when unset,
+#                       or the newest /usr/bin/clang-<major> when that is missing
 #   NURT_RC             the resource compiler of nurt.exe and of the setup wizard
 #                       (a Windows target is built with NURT_REQUIRE_RESOURCES=1,
 #                       so without a compiler the build stops); when unset
@@ -146,6 +147,24 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cycle_name=build-release
 # shellcheck source=tools/release/cycle-lib.sh
 . "$root/tools/release/cycle-lib.sh"
+
+# The clang of the MSVC wrappers, exported as NURT_MSVC_CLANG for the wrappers, the
+# preflight and the resource compiler: the value of the caller, otherwise clang of
+# PATH, otherwise the newest versioned clang-<major> of PATH (Debian installs
+# clang-21 without the link clang).
+if [ -z "${NURT_MSVC_CLANG:-}" ]; then
+  msvc_clang="$(command -v clang 2>/dev/null || true)"
+  if [ -z "$msvc_clang" ]; then
+    versioned_clang="$(compgen -c clang- | grep -E '^clang-[0-9]+$' | sort -u -t- -k2,2n | tail -n 1)"
+    if [ -n "$versioned_clang" ]; then
+      msvc_clang="$(command -v "$versioned_clang")"
+    fi
+  fi
+  if [ -n "$msvc_clang" ]; then
+    NURT_MSVC_CLANG="$msvc_clang"
+    export NURT_MSVC_CLANG
+  fi
+fi
 
 usage() {
   sed -n '/^# Usage:/,/^# The output/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
@@ -229,7 +248,7 @@ if [ "$use_config" -eq 1 ]; then load_signing_config; fi
 printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
   || die "invalid version: $version"
 
-substitution_1=$(ls -A "$output") || true
+substitution_1=$(ls -A "$output" 2>/dev/null) || true
 if [ -e "$output" ] && [ -n "${substitution_1}" ]; then
   die "output directory is not empty: $output"
 fi
@@ -264,9 +283,10 @@ if [ "$codesign" -eq 1 ]; then
   check_codesign_certificates
 fi
 
-# The version of the package of the setup wizard.
+# The version of the package of the setup wizard. The preflight of the release command
+# runs before its step version raises the version, so --preflight does not compare it.
 setup_manifest="$root/packaging/windows-installer/Cargo.toml"
-if [ "$windows" -eq 1 ] && [ "$setup" -eq 1 ]; then
+if [ "$windows" -eq 1 ] && [ "$setup" -eq 1 ] && [ "$preflight_only" -eq 0 ]; then
   setup_version="$(sed -n '/^\[package\]/,/^\[/{s/^version *= *"\([^"]*\)".*/\1/p}' "$setup_manifest" | head -n 1)"
   [ -n "$setup_version" ] || die "no version in $setup_manifest"
   [ "$setup_version" = "$version" ] \

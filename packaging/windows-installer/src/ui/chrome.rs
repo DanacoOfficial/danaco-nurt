@@ -6,7 +6,7 @@
 // Responsibility:   Frame of the wizard: the caption bar, the footer with the actions, the dialog and the scrollbar.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-10
+// Version:          0.1.12, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Frame of the wizard.
@@ -144,6 +144,27 @@ impl App {
         let thumb_y = view_top + (view_h - thumb_h) * self.scroll / self.max_scroll;
         let thumb =
             Rect::from_min_size(pos2(track.min.x, c.origin.y + thumb_y), vec2(10.0, thumb_h));
+        // A click on the track above or below the thumb moves the screen by a page.
+        let track_area = c.rect(WINDOW_W - MARGIN - 14.0, view_top, 18.0, view_h);
+        let track_response = c.ui.interact(
+            track_area,
+            c.ui.scope_id().with("scroll-track"),
+            Sense::click(),
+        );
+        if c.live
+            && track_response.clicked()
+            && let Some(pos) = track_response.interact_pointer_pos()
+        {
+            let page = (view_h - 40.0).max(40.0);
+            let target = if pos.y < thumb.min.y {
+                self.scroll - page
+            } else if pos.y > thumb.max.y {
+                self.scroll + page
+            } else {
+                self.scroll
+            };
+            self.scroll = target.clamp(0.0, self.max_scroll);
+        }
         let response = c.ui.interact(
             thumb.expand2(vec2(4.0, 0.0)),
             c.ui.scope_id().with("scroll-thumb"),

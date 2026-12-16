@@ -6,7 +6,7 @@
 # Responsibility:   Runs the repository checks of a release, once on request: hygiene, formatting, clippy, tests on Linux and Windows, documentation, dependency policy, cross-target checks and the Linux acceptance of the Node.js host.
 # Dependencies:     tools/ci/repo-hygiene.sh, tools/ci/check-commits.sh, tests/acceptance/linux/prepare.sh, tests/acceptance/linux/node.sh
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-14
+# Version:          0.1.12, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: CI
@@ -135,6 +135,8 @@ jobs:
         run: tools/ci/install-toolchain.sh
       - name: Check formatting
         run: cargo fmt --all --check
+      - name: Check the formatting of the Windows setup wizard
+        run: cargo fmt --check --manifest-path packaging/windows-installer/Cargo.toml
 
   # The job runs clippy on all targets of the workspace and fails on any
   # warning. The workspace denies unsafe code through [workspace.lints]. The

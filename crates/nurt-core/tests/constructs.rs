@@ -6,7 +6,7 @@
 // Responsibility:   Control constructs run end to end: the language front end, the planner, the executor, the log and `undo`, over a real directory.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-05
+// Version:          0.1.12, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Control constructs run end to end: the language front end, the planner,

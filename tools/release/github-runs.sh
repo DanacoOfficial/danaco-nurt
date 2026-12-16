@@ -7,7 +7,7 @@
 # Responsibility:   Functions of the release tools that start or follow the runs of GitHub Actions, run the release check of a release branch and read the commit status nurt/release-check.
 # Dependencies:     gh, git
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-14
+# Version:          0.1.12, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -euo pipefail
@@ -16,9 +16,8 @@ set -euo pipefail
 # Runs of GitHub Actions for the release tools.
 #
 # The file is sourced by tools/release/full-check.sh and tools/release/release.sh.
-# Every build and every test of a release runs on GitHub runners; these functions
-# only start or follow a run and read its result, so nothing is built on the
-# machine that calls them.
+# The release check and the build of the macOS archives run on GitHub runners;
+# these functions only start or follow a run and read its result.
 #
 # The release check (.github/workflows/release-check.yml) starts by itself when the
 # pull request release-X.Y.Z -> main is opened or its branch changes, and on
@@ -37,9 +36,9 @@ github_check_workflow=release-check.yml
 github_run_id=""
 
 # The number of polls of 6 seconds for a run to appear, and the seconds between the
-# polls of a run that is not complete.
-github_appear_polls=20
-github_poll_seconds=30
+# polls of a run that is not complete; the environment can change both.
+github_appear_polls=${NURT_GITHUB_APPEAR_POLLS:-20}
+github_poll_seconds=${NURT_GITHUB_POLL_SECONDS:-30}
 
 # Prints a line of progress to the standard error. Arguments: the words of the message.
 github_runs_log() { printf '[github] %s\n' "$*" >&2; }
@@ -84,13 +83,13 @@ github_follow() {
   [ "$conclusion" = success ]
 }
 
-# Starts a workflow on request and waits for the end of its run. The run that is
-# followed is the one that this call started: its identifier is above the newest
+# Starts a workflow on request and sets github_run_id to the run that this call
+# started, without waiting for its end: its identifier is above the newest
 # identifier before the start and its commit is the given commit, so the run of an
 # earlier attempt is never taken. Arguments: workflow file, reference (branch or
 # tag), commit of the reference, then the options of gh workflow run (for example
-# -f version=1.2.3). Returns 0 when the run succeeded.
-github_dispatch() {
+# -f version=1.2.3). Returns 0 when the run started.
+github_start() {
   local workflow="$1" ref="$2" sha="$3" before filter run_id=""
   shift 3
   before="$(gh run list --workflow "$workflow" --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
@@ -109,7 +108,16 @@ github_dispatch() {
     github_runs_log "the workflow $workflow did not start on $ref"
     return 1
   fi
-  github_follow "$run_id"
+  # shellcheck disable=SC2034
+  github_run_id="$run_id"
+  github_runs_log "run $run_id of $workflow started on $ref"
+}
+
+# Starts a workflow on request (github_start) and waits for the end of its run.
+# Arguments: as github_start. Returns 0 when the run succeeded.
+github_dispatch() {
+  github_start "$@" || return 1
+  github_follow "$github_run_id"
 }
 
 # Prints the number of the open pull request of a release branch into main,

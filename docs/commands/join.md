@@ -2,7 +2,7 @@
 command: join
 group: text
 summary: Attach to each record the records of another stream that have the same key.
-since: 0.1.11
+since: 0.1.12
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
@@ -12,7 +12,7 @@ since: 0.1.11
 <!-- Responsibility:   Reference of the `join` command: attach to each record the records of another stream that have the same key. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.11, 2026-12-10 -->
+<!-- Version:          0.1.12, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # join

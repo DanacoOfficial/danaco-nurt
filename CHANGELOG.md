@@ -6,7 +6,7 @@
 <!-- Responsibility:   Release notes of Danaco Nurt: the notable changes of every version in the Keep a Changelog format. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.11, 2026-12-14 -->
+<!-- Version:          0.1.12, 2026-12-14 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -19,6 +19,51 @@ The language, the syntax tree, the command catalog and the C interface carry
 their own version numbers, described in the specification.
 
 ## [Unreleased]
+
+## [0.1.12] - 2026-12-16
+
+### Changed
+
+- The release command builds and signs the Linux and Windows archives and the
+  setup wizards on the machine of the release (`build-release.sh --release`,
+  the keys of the signing configuration of the account) while the workflow
+  `release.yml` builds only the two macOS archives on GitHub; the command then
+  downloads the macOS archives, writes `checksums.txt` of every archive, signs
+  it with the release key of the machine and publishes every file under the one
+  tag. `release.yml` reads no secret, and the preflight of the release checks
+  the local toolchain and keys (`build-release.sh --release --preflight`).
+- The Windows setup no longer puts nurt in place of cmd, PowerShell, bash and
+  Node.js unless asked: the option is off by default, the new switch
+  `--interpreters` turns it on in the silent mode, `--replace-cmd` implies it,
+  and a repair or an update keeps the choice of the installation before.
+- `build-release.sh` looks for `clang` and the newest `clang-<major>` in
+  `PATH` instead of `/usr/bin`, and the polls of `tools/release/github-runs.sh`
+  can be changed with `NURT_GITHUB_APPEAR_POLLS` and
+  `NURT_GITHUB_POLL_SECONDS`.
+
+### Fixed
+
+- The workflow `website.yml` installs Pagefind 1.5.2 before the build, so the
+  search index of the site is built on GitHub as on the machine of the release.
+- The job Format of CI also checks the formatting of the Windows setup, a
+  crate outside the workspace, and its five files that had drifted from
+  `rustfmt.toml` are formatted.
+- The card "Write the first configuration" of the Windows setup says what each
+  key changes: a line below the buttons of the language, the colours and the
+  notation explains the key (`output.language`, `output.color`,
+  `syntax.variant`), the notation states that nurt reads every notation and
+  only writes and formats programs in the selected one, and the card says that
+  every value can be changed in `nurt.toml` later. The group "How programs are
+  written" is named "Notation of the programs".
+- The Licence screen of the Windows setup no longer makes the reader scroll the
+  whole text before Next is enabled: the Apache License, Version 2.0 needs no
+  acceptance, the lead says so, and the line below the box says that LICENSE
+  and NOTICE are also copied to the installation folder.
+- The option "Run cmd, PowerShell, Node.js, sh and bash with nurt" of the
+  Windows setup is named "Use nurt in place of cmd, PowerShell, bash and
+  Node.js" and has one short line: what starts nurt and that the option is
+  meant for a computer without those programs. "Replace cmd.exe (IFEO)" is
+  named "Replace cmd.exe everywhere".
 
 ## [0.1.11] - 2026-12-15
 
@@ -5077,7 +5122,8 @@ First release.
   the publisher as unverified until a certificate of a public authority replaces
   it.
 
-[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.11...HEAD
+[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.12...HEAD
+[0.1.12]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.11...v0.1.12
 [0.1.11]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.9...v0.1.11
 [0.1.9]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.7...v0.1.9
 [0.1.8]: https://github.com/DanacoOfficial/danaco-nurt/releases/tag/v0.1.9

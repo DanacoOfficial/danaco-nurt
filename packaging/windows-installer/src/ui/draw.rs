@@ -6,7 +6,7 @@
 // Responsibility:   Drawing context of the wizard: placement in the 960 x 600 window, fade and offset of a screen, and the text of the design.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-11-28
+// Version:          0.1.12, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Drawing context of the wizard.
@@ -137,7 +137,8 @@ impl<'a> Canvas<'a> {
             );
         }
         job.wrap.max_width = width;
-        job.wrap.break_anywhere = runs.iter().all(|run| run.mono);
+        // Lines break between words; a word wider than the line (a long path) is still split.
+        job.wrap.break_anywhere = false;
         job
     }
 

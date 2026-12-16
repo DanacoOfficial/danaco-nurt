@@ -6,7 +6,7 @@
 <!-- Responsibility:   Overview of the package definitions and installers of Danaco Nurt and how to build and install each of them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.11, 2026-12-15 -->
+<!-- Version:          0.1.12, 2026-12-15 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Packaging
@@ -62,7 +62,7 @@ Next to `nurt`, `install.sh` creates the symbolic links `sh`, `bash`, `pwsh`, `p
 
 ## Release archives
 
-The release job publishes the archives of every target and `checksums.txt` in the format of `sha256sum`. `pack.py` assembles them: the program archive `nurt-<version>-<target>` and, when `--library` is given, the library archive `nurt-lib-<version>-<target>`. `checksums.txt` lists both kinds, and `checksums.txt.asc` signs both. The macOS archives are built by the job `macos` of `release.yml` (both targets on an Apple silicon runner; the library is `libnurt.1.dylib` with the install name `@rpath/libnurt.1.dylib`); the job `prepare` adds them to the release and to `checksums.txt` before it signs the file.
+The release job publishes the archives of every target and `checksums.txt` in the format of `sha256sum`. `pack.py` assembles them: the program archive `nurt-<version>-<target>` and, when `--library` is given, the library archive `nurt-lib-<version>-<target>`. `checksums.txt` lists both kinds, and `checksums.txt.asc` signs both. The macOS archives are built by the job `macos` of `release.yml` (both targets on an Apple silicon runner; the library is `libnurt.1.dylib` with the install name `@rpath/libnurt.1.dylib`); the release command `tools/release/release.sh` downloads them, adds them to the archives that `build-release.sh` builds on the server and to `checksums.txt`, and then signs the file.
 
 | Target | Archive | Used by |
 |---|---|---|
@@ -195,7 +195,7 @@ The tests build the packages and run the scripts against a mock release archive.
 
 ## Publication workflow
 
-The workflows in `ci/` are installed as `.github/workflows/packaging.yml` and `.github/workflows/release.yml`. `release.yml` runs in the environment `release` and reads these secrets:
+The workflows in `ci/` are installed as `.github/workflows/packaging.yml` and `.github/workflows/release.yml`. `release.yml` builds only the macOS archives and reads no secret; the release command signs on the server. The secrets of the publication channels:
 
 | Secret | Use |
 |---|---|

@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (setup log).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-08
+// Version:          0.1.12, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -106,7 +106,7 @@ fn options_of_an_earlier_setup_log_get_the_defaults_of_the_new_choices() {
     assert!(
         options
             .as_ref()
-            .is_some_and(|options| options.interpreters && !options.replace_cmd)
+            .is_some_and(|options| !options.interpreters && !options.replace_cmd)
     );
 }
 

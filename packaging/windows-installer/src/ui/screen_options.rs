@@ -6,7 +6,7 @@
 // Responsibility:   The Options screen of the wizard: the options of the installation and the first configuration of the program.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-10
+// Version:          0.1.12, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The Options screen.
@@ -71,11 +71,11 @@ const OPTION_ROWS: [(&str, &str, bool, &str); 10] = [
     ),
     (
         "names",
-        "Run cmd, PowerShell, Node.js, sh and bash with nurt",
+        "Use nurt in place of cmd, PowerShell, bash and Node.js",
         true,
-        "Makes cmd.exe, pwsh.exe, powershell.exe, node.exe, npm.exe, npx.exe, sh.exe and bash.exe next to nurt.exe, puts the folder first in PATH and sets ComSpec and the file types .bat, .cmd and .ps1. Those programs can then be removed from the computer.",
+        "cmd, powershell, bash, node and .bat and .ps1 files start nurt instead of those programs. Only for a computer without them; otherwise leave it off.",
     ),
-    ("ifeo", "Replace cmd.exe (IFEO)", true, ""),
+    ("ifeo", "Replace cmd.exe everywhere", true, ""),
 ];
 
 /// A row of the card of the options.
@@ -140,11 +140,11 @@ impl App {
                 ),
                 "default" => ("Windows Terminal is not installed for your account.", false),
                 "ifeo" if machine => (
-                    "Windows starts nurt in place of every cmd.exe, also when a program names the full path. Security tools can report the Debugger value of Image File Execution Options. Off by default.",
+                    "Also replaces cmd.exe started by its full path. Antivirus programs may report it.",
                     self.options.interpreters,
                 ),
                 "ifeo" => (
-                    "Needs the choice \"For all users of this PC\" and the option above. Off by default.",
+                    "Needs \"For all users of this PC\" and the option above.",
                     false,
                 ),
                 _ => continue,

@@ -10,7 +10,7 @@ order: 8
 <!-- Responsibility:   Describes the configuration format `nurt-config/1`: the files, their order and the keys. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.11, 2026-12-05 -->
+<!-- Version:          0.1.12, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Konfiguracja {#configuration}
 
@@ -50,7 +50,7 @@ Późniejsze poziomy nadpisują wcześniejsze:
 
 | Klucz | Zmienna | Wartość domyślna | Znaczenie |
 |---|---|---|---|
-| `syntax.variant` | `NURT_SYNTAX` | `a` | wariant składni tekstowej |
+| `syntax.variant` | `NURT_SYNTAX` | `a` | zapis, w którym nurt pisze i formatuje programy: `a` słowa (`find "C:/logs" glob: "*.log"`), `b` wywołania (`find("C:/logs", glob: "*.log")`), `c` nazwy (`find path="C:/logs" glob="*.log"`) |
 | `syntax.tolerant` | `NURT_SYNTAX_TOLERANT` | `true` | akceptowanie składni pozostałych wariantów |
 | `correction.enabled` | `NURT_CORRECTION` | `true` | korekty formy |
 | `nurt-trash.enabled` | `NURT_TRASH` | `true` | kosz zmian |
@@ -59,7 +59,7 @@ Późniejsze poziomy nadpisują wcześniejsze:
 | `nurt-log.session_idle` | brak | `"4h"` | czas bez operacji, po którym sesja się zakończyła; powyższe limity nie dotyczą sesji, która się nie zakończyła |
 | `run.timeout` | `NURT_RUN_TIMEOUT` | `"0s"` | limit czasu `run`; `0s` oznacza brak limitu |
 | `output.language` | `NURT_LANGUAGE` | `"en"` | język `help`, `describe`, komunikatów błędów i uwag w wyniku (`en` lub `pl`); kody i programy nigdy nie są tłumaczone |
-| `output.color` | `NURT_COLOR` | `"auto"` | kolory dla człowieka |
+| `output.color` | `NURT_COLOR` | `"auto"` | kolory wyniku: `auto` tylko w terminalu (pliki i potoki dostają czysty tekst), `always`, `never` |
 | `session.id` | `NURT_SESSION` | brak | identyfikator sesji w koszu |
 | `session.prompt` | brak | brak | format lewego znaku zachęty sesji interaktywnej, na przykład `"{dir}{git: (\|)} {sigil} "` |
 

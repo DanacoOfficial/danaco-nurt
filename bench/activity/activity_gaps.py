@@ -7,7 +7,7 @@
 # Responsibility:   Lists the gaps of Nurt that the actions of agents in the transcripts show: the activities that agents do with a shell or an external program, with the command of Nurt that takes each over.
 # Dependencies:     bench/activity/activity_map.py
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-10
+# Version:          0.1.12, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """List the gaps of Nurt that the transcripts of sessions show.
@@ -53,7 +53,7 @@ EXTRA_NAMES = {
 
 # The activities that the decision of the topic 18 names. Each has a name, the pattern that
 # finds it in the text of a shell command, the command of Nurt that takes it over and the
-# state in 0.1.11: `exists` (the command exists, the agent does not choose it or needs a
+# state in 0.1.12: `exists` (the command exists, the agent does not choose it or needs a
 # pipe of programs) or `gap` (the replacement is missing or gives no summary).
 ACTIVITIES = (
     ("in-place edit with sed or perl", r"\bsed\s+(?:-[A-Za-z]*i|--in-place)|\bperl\s+-[A-Za-z]*i", "replace, edit", "exists"),
@@ -86,7 +86,7 @@ PYTHON_PURPOSES = (
     ("time", r"\bdatetime\b|\btime\.(?:time|sleep)\b", "evaluate"),
 )
 
-# The item of the release 0.1.11 that closes each gap of the table of the activities.
+# The item of the release 0.1.12 that closes each gap of the table of the activities.
 ACTIVITY_CLOSED = {
     "rename over a list of files with sed or perl": "18.2 `code.rename` of several symbols, skipping literals and comments",
     "comparison of the literals of a text before and after a change": "18.4 comparison of texts and of literals",
@@ -288,14 +288,14 @@ DOCUMENT_HEAD = """<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Grou
 <!-- Responsibility:   List of the gaps of Nurt that the actions of agents show, each with the command of Nurt that takes it over. -->
 <!-- Dependencies:     bench/activity/activity_gaps.py -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.11, {date} -->
+<!-- Version:          0.1.12, {date} -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Gaps of Nurt in the actions of agents
 
-Measured on {date} with `bench/activity/activity_gaps.py` on every transcript of Danaco Code CLI of the build host (item 18.1 of the release 0.1.11). The transcripts are read only; the document holds names of known programs (any other name is `other`), categories and numbers, and no command, path, address or result.
+Measured on {date} with `bench/activity/activity_gaps.py` on every transcript of Danaco Code CLI of the build host (item 18.1 of the release 0.1.12). The transcripts are read only; the document holds names of known programs (any other name is `other`), categories and numbers, and no command, path, address or result.
 
-A gap is an action that an agent does with `bash -c`, the tool Bash or PowerShell, or a program that `run [...]` starts, and that Nurt does with a command of its own or does not do yet. The state `exists` means that the command is there and the agent does not choose it or needs a pipe of several programs; `gap` means that the replacement is missing. The column `Closed by` names the item of the release 0.1.11 that takes the action over. The states are those after the item 18.3: `run` summarises the output of `cargo`, `go`, `npm`, `pytest`, `tsc`, `eslint`, `ruff`, `mypy`, `make` and `git`.
+A gap is an action that an agent does with `bash -c`, the tool Bash or PowerShell, or a program that `run [...]` starts, and that Nurt does with a command of its own or does not do yet. The state `exists` means that the command is there and the agent does not choose it or needs a pipe of several programs; `gap` means that the replacement is missing. The column `Closed by` names the item of the release 0.1.12 that takes the action over. The states are those after the item 18.3: `run` summarises the output of `cargo`, `go`, `npm`, `pytest`, `tsc`, `eslint`, `ruff`, `mypy`, `make` and `git`.
 
 """
 

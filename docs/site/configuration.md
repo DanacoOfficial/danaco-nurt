@@ -10,7 +10,7 @@ order: 8
 <!-- Responsibility:   Describes the configuration format `nurt-config/1`: the files, their order and the keys. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.11, 2026-12-08 -->
+<!-- Version:          0.1.12, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Configuration
 
@@ -50,7 +50,7 @@ Later levels override earlier ones:
 
 | Key | Variable | Default | Meaning |
 |---|---|---|---|
-| `syntax.variant` | `NURT_SYNTAX` | `a` | variant of the text syntax |
+| `syntax.variant` | `NURT_SYNTAX` | `a` | notation in which nurt writes and formats programs: `a` words (`find "C:/logs" glob: "*.log"`), `b` calls (`find("C:/logs", glob: "*.log")`), `c` names (`find path="C:/logs" glob="*.log"`) |
 | `syntax.tolerant` | `NURT_SYNTAX_TOLERANT` | `true` | accept the syntax of the other variants |
 | `correction.enabled` | `NURT_CORRECTION` | `true` | corrections of the form |
 | `nurt-trash.enabled` | `NURT_TRASH` | `true` | trash of changes |
@@ -59,7 +59,7 @@ Later levels override earlier ones:
 | `nurt-log.session_idle` | none | `"4h"` | time without an operation after which a session has ended; the limits above do not apply to a session that has not ended |
 | `run.timeout` | `NURT_RUN_TIMEOUT` | `"0s"` | time limit of `run`; `0s` is no limit |
 | `output.language` | `NURT_LANGUAGE` | `"en"` | language of `help`, `describe`, the messages of errors and the notes of a result (`en` or `pl`); codes and programs are never translated |
-| `output.color` | `NURT_COLOR` | `"auto"` | colors for a person |
+| `output.color` | `NURT_COLOR` | `"auto"` | colours of the output: `auto` in a terminal only (files and pipes get plain text), `always`, `never` |
 | `session.id` | `NURT_SESSION` | none | session identifier in the trash |
 | `session.prompt` | none | none | format of the left prompt of the interactive session, for example `"{dir}{git: (\|)} {sigil} "` |
 

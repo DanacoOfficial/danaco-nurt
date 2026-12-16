@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the setup wizard of Danaco Nurt for Windows: steps, files, switches, setup log, build, signing and limits. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.11, 2026-12-05 -->
+<!-- Version:          0.1.12, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Setup wizard for Windows
@@ -50,9 +50,9 @@ Screens, the log of the installation and the dialogs are operated by keyboard (T
 | Step | Content |
 |---|---|
 | Welcome | The requirements: Windows build, architecture, free space, presence of the embedded archive. A failed requirement blocks the step and states that nothing was changed. |
-| Licence | The full text of `LICENSE` and `NOTICE` from the archive. The button Next is enabled after the text is scrolled to the end; there is no checkbox. |
+| Licence | The full text of `LICENSE` and `NOTICE` from the archive in a box that the wheel, the keys and the scroll bar move. The Apache License, Version 2.0 needs no acceptance, so Next is always enabled and there is no checkbox; the two files are also copied to the installation folder (`doc` when the offline documentation is installed). |
 | Location | Scope ("Only for me": `%LOCALAPPDATA%\Programs\Nurt\bin`; "For all users of this PC": `%ProgramFiles%\Nurt\bin`) and the folder of `nurt.exe`, with a folder picker. The folder is checked for a full path, for writability and for free space; for all users it must lie inside `%ProgramFiles%`. |
-| Options | Integration: add to `PATH`, the offline documentation (HTML; off by default in the wizard), Start menu shortcuts, desktop shortcut, Quick Launch shortcut, Windows Terminal profile (optionally the default profile), tab completion in PowerShell, the interpreter names ("Run cmd, PowerShell, Node.js, sh and bash with nurt", on by default) and "Replace cmd.exe (IFEO)" (off by default, for all users only). First configuration: language, color and syntax variant of the written `nurt.toml`. |
+| Options | Integration: add to `PATH`, the offline documentation (HTML; off by default in the wizard), Start menu shortcuts, desktop shortcut, Quick Launch shortcut, Windows Terminal profile (optionally the default profile), tab completion in PowerShell, the interpreter names ("Use nurt in place of cmd, PowerShell, bash and Node.js", off by default; one line: what starts nurt and that it is meant for a computer without those programs) and "Replace cmd.exe everywhere" (off by default, for all users only). First configuration (check "Write the first configuration", on by default): `%APPDATA%\Nurt\nurt.toml` with three keys, each a row of buttons with a line that says what the key changes and a line that explains the selected value; an existing file is never changed, and every key can be edited in the file later. **Language of the messages** (`output.language`, `en` or `pl`): the language of the messages, errors and help of `nurt`. **Colours of the output** (`output.color`, `auto`, `always` or `never`): `auto` colours in a terminal only and writes plain text to files and pipes. **Notation of the programs** (`syntax.variant`, `a` words, `b` calls, `c` names): the form in which `nurt` writes and formats programs, shown on the command `find "C:/logs" glob: "*.log"`, `find("C:/logs", glob: "*.log")` and `find path="C:/logs" glob="*.log"`; `nurt` reads every notation whatever is selected (`syntax.tolerant = true`). |
 | Review | The list of setup log entries that the installation will write, in order. |
 | Install | Six stages with progress: verify the SHA-256 sum of the embedded archive, extract, copy files, register and update `PATH`, create shortcuts and profiles, write the setup log. Details are shown on request as a log in the form of a `nurt` session. An error or Cancel undoes every change made so far. |
 | Finish | Two checkboxes: open a terminal and start nurt; show the documentation (available when the documentation was installed). Close applies them. |
@@ -78,8 +78,9 @@ Both `--name value` and `--name=value` are accepted. Switch names are not case s
 | `--terminal-profile` | Add the Windows Terminal profile. |
 | `--terminal-default` | Make the profile the default profile of Windows Terminal (implies `--terminal-profile`). |
 | `--completions` | Tab completion in PowerShell. |
-| `--no-interpreters` | No `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe` next to `nurt.exe`, no `ComSpec`, no file types, and `PATH` gets the folder at its end as before. |
-| `--replace-cmd` | Replace `cmd.exe` through Image File Execution Options. Effective only with `--scope machine` and without `--no-interpreters`; otherwise the setup warns and ignores it. |
+| `--interpreters` | Use nurt in place of cmd, PowerShell, bash and Node.js: `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe` next to `nurt.exe`, the folder first in `PATH`, `ComSpec` and the file types `.bat`, `.cmd` and `.ps1`. Off by default; a repair keeps the choice of the installation before. |
+| `--no-interpreters` | No names, no `ComSpec`, no file types, and `PATH` gets the folder at its end; switches off a choice that a repair would keep. |
+| `--replace-cmd` | Replace `cmd.exe` everywhere, through Image File Execution Options; implies `--interpreters`. Effective only with `--scope machine` and without `--no-interpreters`; otherwise the setup warns and ignores it. |
 | `--no-config` | Do not write `nurt.toml`. |
 | `--version <X.Y.Z>` | Version that the caller expects. The setup carries exactly one version; another value ends with exit code 2. |
 | `--no-animation` | Open the wizard without the splash. |
@@ -104,11 +105,11 @@ The switches `--elevated`, `--resume <file>`, `--worker <file> --job-sha256 <sum
 Examples:
 
 ```text
-nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path --version 0.1.11
-nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S --repair
-nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S --undo --remove-config
+nurt-0.1.12-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.12-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.12-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path --version 0.1.12
+nurt-0.1.12-x86_64-pc-windows-msvc-setup.exe /S --repair
+nurt-0.1.12-x86_64-pc-windows-msvc-setup.exe /S --undo --remove-config
 ```
 
 ## What an installation writes
@@ -163,7 +164,7 @@ Every line has the fields `n` (number of the entry, 0 for `begin`), `t` (UTC tim
 Example (paths shortened by line breaks only in this document; each entry is one line in the file):
 
 ```text
-{"n":0,"t":"2026-11-28T09:14:02Z","op":"begin","format":"nurt-setup-log/1","version":"0.1.11","target":"x86_64-pc-windows-msvc","bin":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin","root":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt","options":{"scope":"user","dir":"","path":true,"docs":true,"start_menu":true,"terminal_profile":false,"terminal_default":false,"desktop":false,"quick_launch":false,"completions":false,"write_config":true,"config":{"language":"en","color":"auto","syntax":"a"}}}
+{"n":0,"t":"2026-11-28T09:14:02Z","op":"begin","format":"nurt-setup-log/1","version":"0.1.12","target":"x86_64-pc-windows-msvc","bin":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin","root":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt","options":{"scope":"user","dir":"","path":true,"docs":true,"start_menu":true,"terminal_profile":false,"terminal_default":false,"desktop":false,"quick_launch":false,"completions":false,"write_config":true,"config":{"language":"en","color":"auto","syntax":"a"}}}
 {"n":1,"t":"2026-11-28T09:14:02Z","op":"create_dirs","paths":["C:\\Users\\user\\AppData\\Local\\Programs\\Nurt","C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin"]}
 {"n":2,"t":"2026-11-28T09:14:03Z","op":"write_files","dir":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin","files":[{"path":"nurt.exe","sha256":"<64 hexadecimal digits>","size":7898112,"replaced":false}]}
 {"n":3,"t":"2026-11-28T09:14:04Z","op":"registry","scope":"user","keys":[{"key":"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DanacoNurt","previous":{"existed":false,"values":[]}},{"key":"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\nurt.exe","previous":{"existed":false,"values":[]}}]}
@@ -215,13 +216,13 @@ cargo xwin clippy --manifest-path packaging/windows-installer/Cargo.toml --targe
 Verification on Windows:
 
 ```text
-Get-AuthenticodeSignature .\nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
+Get-AuthenticodeSignature .\nurt-0.1.12-x86_64-pc-windows-msvc-setup.exe | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
 ```
 
 `Status` is `Valid` when the Danaco authority is installed and `UnknownError` or `NotTrusted` when it is not; the signer subject is `CN=Danaco Holding Group Sp. z o.o.`. Verification on Linux:
 
 ```text
-osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe
+osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt-0.1.12-x86_64-pc-windows-msvc-setup.exe
 ```
 
 The command exits with 0 when the signature, the digest and the chain to the given authority are valid. The files of the releases 0.1.1 to 0.1.5 are signed with the self-signed certificate `CN=Danaco Nurt`, kept as `packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`; verify them with that file as `-CAfile`. The SHA-256 sums of the setup files are in `checksums.txt` of the release, which is signed with GnuPG (`checksums.txt.asc`).

@@ -6,7 +6,7 @@
 # Responsibility:   Definition of the APT source of the Danaco Nurt package repository.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-11-27
+# Version:          0.1.12, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 Types: deb

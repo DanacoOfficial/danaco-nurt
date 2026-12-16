@@ -7,7 +7,7 @@
 # Responsibility:   Submits the rendered winget manifests of a release as a pull request to microsoft/winget-pkgs.
 # Dependencies:     gh, jq
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-15
+# Version:          0.1.12, 2026-12-15
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -euo pipefail
@@ -25,7 +25,7 @@ set -euo pipefail
 # already has the version or an open pull request of the fork for it.
 #
 # Usage: packaging/winget/submit.sh <version> <manifest-directory>
-# Example: packaging/winget/submit.sh 0.1.11 rendered/winget/manifests/d/Danaco/Nurt/0.1.11
+# Example: packaging/winget/submit.sh 0.1.12 rendered/winget/manifests/d/Danaco/Nurt/0.1.12
 #
 # Environment:
 #   GH_TOKEN      token of the owner of the fork: a classic personal access

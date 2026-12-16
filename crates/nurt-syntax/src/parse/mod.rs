@@ -6,7 +6,7 @@
 // Responsibility:   Parsers of the syntax variants A, B and C.
 // Dependencies:     nurt_contracts, repair
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-05
+// Version:          0.1.12, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsers of the syntax variants A, B and C.

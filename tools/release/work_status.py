@@ -7,7 +7,7 @@
 # Responsibility:   Rewrite the state columns of a release work list from git commits, worktrees and agent transcripts.
 # Dependencies:     git
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-09
+# Version:          0.1.12, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Keep the state of a release work list current without manual marking.
@@ -40,7 +40,7 @@ Usage::
 
     work_status.py --list LIST.md --repo REPO --base COMMIT
         --agent 'Agent 1=WORKTREE=TRANSCRIPT' --agent 'Agent 2=WORKTREE=TRANSCRIPT'
-        [--ref origin/release-0.1.11] [--idle 10] [--check]
+        [--ref origin/release-0.1.12] [--idle 10] [--check]
 
 TRANSCRIPT is a JSONL file or a directory; for a directory the most recently
 modified ``*.jsonl`` file below it is used. ``--check`` prints the regenerated
@@ -264,7 +264,7 @@ def record_texts(record: dict) -> list[str]:
 def worked_item(transcript: Path | None, open_items: list[str]) -> str:
     """Return the open item that the newest assistant records of the transcript name, or an empty string.
 
-    An item is named by its ID standing alone (not inside a version such as 0.1.11); the newest record
+    An item is named by its ID standing alone (not inside a version such as 0.1.12); the newest record
     that names an open item of the agent decides, so the item in work is shown even when the agent
     does not take the items in the order of the list.
     """

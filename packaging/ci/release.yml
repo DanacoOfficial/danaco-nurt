@@ -4,33 +4,26 @@
 #
 # Module:           packaging/ci/release.yml
 # Responsibility:   Configuration or workflow definition of packaging/ci/release.yml.
-# Dependencies:     tools/release/build-release.sh, packaging/release/pack.py, CHANGELOG.md
+# Dependencies:     packaging/release/pack.py, CHANGELOG.md, tools/release/release.sh
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-14
+# Version:          0.1.12, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 
-name: Build the release
+name: Build the macOS archives of the release
 
-# Builds, signs and uploads the release v<version> as a draft GitHub Release. Every
-# build runs on GitHub runners; nothing is built on the server of the project.
+# Builds the macOS archives of the release v<version> on GitHub runners and keeps
+# them as artifacts of the run. The release command (tools/release/release.sh)
+# starts this workflow on the tag, builds and signs the Linux and Windows archives
+# on the machine of the release in the meantime, downloads the artifacts
+# macos-archive-*, writes checksums.txt of every archive, signs it with the release
+# key of that machine and uploads the GitHub Release. The workflow reads no secret
+# and signs nothing but the ad hoc signature of the shared library.
 #
 #   verify   the tag v<version> exists, its commit has the commit status
 #            nurt/release-check with the state success (the workflow
 #            release-check.yml) and CHANGELOG.md has the section of the version
-#   build    the Linux targets (x86_64 and aarch64, glibc and musl) and the Windows
-#            targets (x86_64 and aarch64 MSVC) with tools/release/build-release.sh,
-#            nurt.exe and the setup wizards signed with Authenticode
 #   macos    the archives of the two macOS targets on the Apple silicon runner
-#   publish  checksums.txt of every archive, its signature checksums.txt.asc made
-#            with the release key, and the draft GitHub Release with every file
-#
-# The keys live in the secrets of the environment release, which only the tags v*
-# may use: NURT_CODESIGN_P12 (the PKCS#12 file in base64), NURT_CODESIGN_PASSWORD
-# and NURT_RELEASE_GPG_KEY (the armored secret release key). A key is written to the
-# temporary directory of the runner for the step that uses it and removed after it.
-# The release command (tools/release/release.sh) publishes the draft, so that the
-# event release: published starts the workflows that publish the packages.
 
 on:
   workflow_dispatch:
@@ -52,7 +45,6 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_NET_RETRY: "10"
   RUSTUP_MAX_RETRIES: "10"
-  RELEASE_KEY_ID: F6F1FF0DA87FDE26E4537B50C54ED0C4ED9C0643
 
 jobs:
   verify:
@@ -77,73 +69,6 @@ jobs:
           state="$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/status" \
             --jq '[.statuses[] | select(.context == "nurt/release-check")] | first | .state // "missing"')"
           [ "$state" = success ] || { echo "the commit $sha has the status nurt/release-check $state, not success" >&2; exit 1; }
-
-  build:
-    name: Build the Linux and Windows archives
-    needs: verify
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    environment: release
-    env:
-      NURT_MIN_FREE_GIB: "12"
-      NURT_TARGET_LIMIT_GIB: "60"
-      ZIG_VERSION: 0.16.0
-      ZIG_SHA256: 70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00
-      CARGO_XWIN_VERSION: 0.23.1
-    steps:
-      - name: Free the disk of the runner
-        run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
-          df -h /
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: v${{ inputs.version }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Install the toolchain and the targets
-        run: |
-          tools/ci/install-toolchain.sh
-          rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-gnu aarch64-unknown-linux-musl \
-            x86_64-pc-windows-msvc aarch64-pc-windows-msvc
-          rustup show active-toolchain
-      - name: Install zig, cargo-xwin, osslsigncode and the LLVM tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends osslsigncode pkg-config
-          llvm_bin="$(dirname "$(readlink -f /usr/bin/clang)")"
-          echo "$llvm_bin" >> "$GITHUB_PATH"
-          archive="$RUNNER_TEMP/zig.tar.xz"
-          curl -fsSL --retry 5 -o "$archive" "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
-          echo "$ZIG_SHA256  $archive" | sha256sum --check --strict
-          mkdir -p "$RUNNER_TEMP/zig"
-          tar -xJf "$archive" -C "$RUNNER_TEMP/zig" --strip-components=1
-          rm -f "$archive"
-          echo "$RUNNER_TEMP/zig" >> "$GITHUB_PATH"
-          cargo install cargo-xwin --version "$CARGO_XWIN_VERSION" --locked
-      - name: Write the Authenticode key
-        env:
-          NURT_CODESIGN_P12: ${{ secrets.NURT_CODESIGN_P12 }}
-          NURT_CODESIGN_PASSWORD: ${{ secrets.NURT_CODESIGN_PASSWORD }}
-        run: |
-          umask 077
-          mkdir -p "$RUNNER_TEMP/signing"
-          printf '%s' "$NURT_CODESIGN_P12" | base64 --decode > "$RUNNER_TEMP/signing/codesign.p12"
-          printf '%s' "$NURT_CODESIGN_PASSWORD" > "$RUNNER_TEMP/signing/codesign-pass.txt"
-          [ -s "$RUNNER_TEMP/signing/codesign.p12" ] && [ -s "$RUNNER_TEMP/signing/codesign-pass.txt" ] \
-            || { echo "the secrets NURT_CODESIGN_P12 and NURT_CODESIGN_PASSWORD of the environment release are empty" >&2; exit 1; }
-      - name: Build, sign and pack the six targets
-        run: |
-          bash tools/release/build-release.sh "$VERSION" "$RUNNER_TEMP/out" \
-            --codesign "$RUNNER_TEMP/signing/codesign.p12" "$RUNNER_TEMP/signing/codesign-pass.txt" --keep-output
-      - name: Remove the Authenticode key
-        if: ${{ always() }}
-        run: rm -rf "$RUNNER_TEMP/signing"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: release-linux-windows
-          path: ${{ runner.temp }}/out
-          retention-days: 7
-          if-no-files-found: error
 
   macos:
     name: Build the macOS archives (${{ matrix.target }})
@@ -220,82 +145,6 @@ jobs:
           path: archives
           retention-days: 7
           if-no-files-found: error
-
-  publish:
-    name: Sign the checksums and upload the draft release
-    needs: [build, macos]
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment: release
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: v${{ inputs.version }}
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: release-linux-windows
-          path: ${{ runner.temp }}/out
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          pattern: macos-archive-*
-          path: ${{ runner.temp }}/macos
-          merge-multiple: true
-      - name: Add the macOS archives to checksums.txt
-        run: |
-          out="$RUNNER_TEMP/out"
-          for archive in "$RUNNER_TEMP"/macos/nurt-*.tar.gz; do
-            name="$(basename "$archive")"
-            cp -- "$archive" "$out/$name"
-            grep -v -F " $name" "$out/checksums.txt" > "$out/checksums.new" || true
-            mv "$out/checksums.new" "$out/checksums.txt"
-            (cd "$out" && sha256sum -- "$name" >> checksums.txt)
-          done
-          cd "$out"
-          sort -k 2 checksums.txt -o checksums.txt
-          sha256sum --check --strict checksums.txt
-          count="$(wc -l < checksums.txt)"
-          echo "checksums.txt lists $count files"
-      - name: Sign checksums.txt with the release key
-        env:
-          NURT_RELEASE_GPG_KEY: ${{ secrets.NURT_RELEASE_GPG_KEY }}
-        run: |
-          umask 077
-          export GNUPGHOME="$RUNNER_TEMP/gnupg"
-          mkdir -p "$GNUPGHOME"
-          trap 'gpgconf --kill gpg-agent || true; rm -rf "$GNUPGHOME"' EXIT
-          [ -n "$NURT_RELEASE_GPG_KEY" ] || { echo "the secret NURT_RELEASE_GPG_KEY of the environment release is empty" >&2; exit 1; }
-          printf '%s\n' "$NURT_RELEASE_GPG_KEY" | gpg --batch --quiet --import
-          out="$RUNNER_TEMP/out"
-          rm -f "$out/checksums.txt.asc"
-          gpg --batch --yes --armor --detach-sign -u "$RELEASE_KEY_ID" --output "$out/checksums.txt.asc" "$out/checksums.txt"
-          gpg --batch --verify "$out/checksums.txt.asc" "$out/checksums.txt"
-      - name: Verify the signature with the public key of the repository
-        run: |
-          export GNUPGHOME="$RUNNER_TEMP/gnupg-public"
-          mkdir -p "$GNUPGHOME"
-          chmod 700 "$GNUPGHOME"
-          gpg --batch --quiet --import packaging/release/danaco-nurt.asc
-          gpg --batch --verify "$RUNNER_TEMP/out/checksums.txt.asc" "$RUNNER_TEMP/out/checksums.txt"
-          rm -rf "$GNUPGHOME"
-      - name: Upload the draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          out="$RUNNER_TEMP/out"
-          notes="$RUNNER_TEMP/notes.md"
-          heading="$(printf '## [%s]' "$VERSION")"
-          awk -v heading="$heading" 'index($0, heading) == 1 { found = 1; next } found && /^## \[/ { exit } found { print }' CHANGELOG.md > "$notes"
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            gh release upload "v$VERSION" --clobber "$out"/nurt-* "$out/checksums.txt" "$out/checksums.txt.asc"
-            gh release edit "v$VERSION" --notes-file "$notes"
-          else
-            gh release create "v$VERSION" --draft --verify-tag --title "v$VERSION" --notes-file "$notes" \
-              "$out"/nurt-* "$out/checksums.txt" "$out/checksums.txt.asc"
-          fi
-          gh release view "v$VERSION" --json isDraft,assets --jq '"draft: \(.isDraft), files: \(.assets | length)"'
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

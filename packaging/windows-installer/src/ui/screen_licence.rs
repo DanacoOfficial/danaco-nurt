@@ -3,16 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           packaging/windows-installer/src/ui/screen_licence.rs
-// Responsibility:   The Licence screen of the wizard: the text of the licence in a box that the reader scrolls to the end.
+// Responsibility:   The Licence screen of the wizard: the text of the licence in a box that the reader can scroll; the licence needs no acceptance.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-10
+// Version:          0.1.12, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The Licence screen.
 //!
 //! The text of LICENSE and NOTICE stands in a box of 236 points that the wheel, the keys, the drag
-//! and the scroll bar move; the setup continues once the reader reached the end of the text.
+//! and the scroll bar move. The Apache License, Version 2.0 needs no acceptance, so Next is always
+//! enabled.
 
 use eframe::egui::{self, Key, Rect, Sense, pos2, vec2};
 
@@ -27,7 +28,7 @@ impl App {
     pub(super) fn screen_licence(&mut self, c: &mut Canvas<'_>) -> f32 {
         let pal = c.pal;
         let lead = [Run::sans(
-            "Danaco Nurt is released under the Apache License, Version 2.0. Read the licence to the end to continue.",
+            "Danaco Nurt is released under the Apache License, Version 2.0. The licence needs no acceptance; its text is below.",
             15.0,
             400.0,
             pal.text_soft,
@@ -63,9 +64,6 @@ impl App {
                 self.licence_track(c, rect, inner, view, max);
             }
         }
-        if max <= 0.0 || self.licence.scroll >= max - 2.0 {
-            self.licence.read = true;
-        }
         c.painter
             .with_clip_rect(inner.expand2(vec2(0.0, 0.0)))
             .galley(
@@ -79,7 +77,7 @@ impl App {
         if c.live && c.ring && response.has_focus() {
             c.focus_ring(rect, 3.0, None);
         }
-        self.licence_note(c, y + 236.0 + 16.0, view)
+        self.licence_note(c, y + 236.0 + 16.0)
     }
 
     /// Moves the licence text by the wheel over the box, the keys and the drag of the pointer.
@@ -152,48 +150,23 @@ impl App {
         );
     }
 
-    /// The line under the licence box: the tick once the text was read to the end, otherwise the
-    /// share of the text already read. Returns the y of the bottom of the line.
-    fn licence_note(&self, c: &mut Canvas<'_>, note_y: f32, view: f32) -> f32 {
+    /// The line under the licence box: where the text stays after the installation. Returns the y
+    /// of the bottom of the line.
+    fn licence_note(&self, c: &mut Canvas<'_>, note_y: f32) -> f32 {
         let pal = c.pal;
-        if self.licence.read {
-            shape::tick(
-                &c.painter,
-                c.point(X + 2.0, note_y + 4.0),
-                c.col(pal.silver),
-            );
-            c.text(
-                X + 22.0,
-                note_y,
-                W - 22.0,
-                &[Run::sans(
-                    "You have read the licence to the end.",
-                    13.0,
-                    400.0,
-                    pal.text_soft,
-                )],
-                19.0,
-            );
-        } else {
-            let percent = if self.licence.content > 0.0 {
-                ((self.licence.scroll + view) / self.licence.content * 100.0).min(99.0)
-            } else {
-                0.0
-            };
-            c.text(
-                X,
-                note_y,
-                W,
-                &[Run::sans(
-                    format!("Scroll to the end of the licence to continue ({percent:.0} %)."),
-                    13.0,
-                    400.0,
-                    pal.text_muted,
-                )],
-                19.0,
-            );
-        }
-        note_y + 19.0
+        let height = c.text(
+            X,
+            note_y,
+            W,
+            &[Run::sans(
+                "The files LICENSE and NOTICE are also copied to the installation folder.",
+                13.0,
+                400.0,
+                pal.text_soft,
+            )],
+            19.0,
+        );
+        note_y + height
     }
 }
 

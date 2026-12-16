@@ -6,7 +6,7 @@
 // Responsibility:   Installation engine: runs an installation or an undo as stages, writes the setup log of every change and rolls back when a stage fails.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-10
+// Version:          0.1.12, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Installation engine.
@@ -32,8 +32,6 @@ use crate::model::{
 use crate::setup_log::{self, Entry, SetupLog};
 use crate::{location, logfile, payload};
 
-#[path = "engine_previous_installation.rs"]
-mod engine_previous_installation;
 #[path = "engine_files.rs"]
 mod engine_files;
 #[path = "engine_finish.rs"]
@@ -42,6 +40,8 @@ mod engine_finish;
 mod engine_integration;
 #[path = "engine_plan.rs"]
 mod engine_plan;
+#[path = "engine_previous_installation.rs"]
+mod engine_previous_installation;
 #[path = "engine_registry.rs"]
 mod engine_registry;
 #[path = "engine_undo.rs"]
@@ -49,9 +49,9 @@ mod engine_undo;
 #[path = "engine_undo_entry.rs"]
 mod engine_undo_entry;
 
+pub(crate) use engine_plan::{describe, plan};
 pub(crate) use engine_previous_installation::{damaged_files, inspect, recorded_options};
 use engine_previous_installation::{earlier_folders, inheritable, inherited_dirs};
-pub(crate) use engine_plan::{describe, plan};
 pub(crate) use engine_undo::{UndoEnv, undo};
 
 /// Stages of an installation with their share of the progress.

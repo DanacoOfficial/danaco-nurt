@@ -6,7 +6,7 @@
 # Responsibility:   Tests of tests/run-all.sh and tools/release/full-check.sh: the list of steps, the coverage of the workflows of the bindings, the arguments, the log files, the summary and the exit code.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-14
+# Version:          0.1.12, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the steps of the check of the repository, tests/run-all.sh, and of the full check, tools/release/full-check.sh.
@@ -214,7 +214,7 @@ class FullCheckTest(unittest.TestCase):
 
     def test_the_check_names_the_platforms_of_the_release(self):
         configuration = json.loads((ROOT / ".github" / "git-test.json").read_text(encoding="utf-8"))
-        self.assertEqual(configuration["platforms"], ["linux", "windows-x64", "windows-arm64"])
+        self.assertEqual(configuration["platforms"], ["linux", "windows-x64"])
 
     def test_the_budgets_of_the_levels_are_those_of_the_cycle(self):
         code = (
@@ -292,7 +292,13 @@ class RunTest(unittest.TestCase):
     def run_script(self, *arguments, **extra):
         # The stubs build nothing, so the check of free disk space must not
         # depend on the disk of the machine that runs the tests.
-        env = {"PATH": str(self.bin), "STUB_LOG": str(self.log), "HOME": str(self.dir), "NURT_MIN_FREE_GIB": "0"}
+        env = {
+            "PATH": str(self.bin),
+            "STUB_LOG": str(self.log),
+            "HOME": str(self.dir),
+            "TMPDIR": str(self.dir),
+            "NURT_MIN_FREE_GIB": "0",
+        }
         env.update({key: str(value) for key, value in extra.items()})
         return subprocess.run(
             [shutil.which("bash"), str(SCRIPT), "--out", str(self.out), "--keep-logs", *arguments],
@@ -338,6 +344,7 @@ class RunTest(unittest.TestCase):
             "PATH": str(self.bin),
             "STUB_LOG": str(self.log),
             "HOME": str(self.dir),
+            "TMPDIR": str(self.dir),
             "STUB_CARGO_FAIL_WORD": "fmt",
             "NURT_MIN_FREE_GIB": "0",
         }
@@ -354,16 +361,16 @@ class RunTest(unittest.TestCase):
         results = self.dir / "results"
         first = self.run_script("--only", "fmt", NURT_CHECK_RESULTS_DIR=results)
         self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
-        self.assertEqual(self.log.read_text().count("cargo fmt"), 1)
+        self.assertEqual(self.log.read_text().count("cargo fmt --all"), 1)
         shutil.rmtree(self.out)
         second = self.run_script("--only", "fmt", NURT_CHECK_RESULTS_DIR=results)
         self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
-        self.assertEqual(self.log.read_text().count("cargo fmt"), 1)
+        self.assertEqual(self.log.read_text().count("cargo fmt --all"), 1)
         self.assertIn("cached", self.summary()["fmt"][1])
         shutil.rmtree(self.out)
         third = self.run_script("--only", "fmt", "--no-cache", NURT_CHECK_RESULTS_DIR=results)
         self.assertEqual(third.returncode, 0, third.stdout + third.stderr)
-        self.assertEqual(self.log.read_text().count("cargo fmt"), 2)
+        self.assertEqual(self.log.read_text().count("cargo fmt --all"), 2)
 
     def test_the_step_advisories_is_run_again_for_the_same_tree(self):
         """The database of advisories changes daily, so a passed run is not kept."""
@@ -380,7 +387,7 @@ class RunTest(unittest.TestCase):
         shutil.rmtree(self.out)
         again = self.run_script("--only", "fmt", NURT_CHECK_RESULTS_DIR=results)
         self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
-        self.assertEqual(self.log.read_text().count("cargo fmt"), 2)
+        self.assertEqual(self.log.read_text().count("cargo fmt --all"), 2)
 
     def test_the_unused_dependencies_may_not_exceed_the_limit(self):
         limit = script_limit("UNUSED_DEPENDENCIES_LIMIT")

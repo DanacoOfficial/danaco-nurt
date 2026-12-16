@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the engine on Windows: the interpreter names, ComSpec, the file types and the replacement of cmd.exe.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-10
+// Version:          0.1.12, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -23,7 +23,14 @@ fn with_interpreters(fixture: &Fixture) -> Options {
     }
 }
 
-const SYSTEM_COMSPEC: &str = "C:\\Windows\\System32\\cmd.exe";
+/// The cmd.exe of Windows: the System32 folder of Windows PowerShell, which the setup resolves.
+fn system_comspec() -> String {
+    crate::shortcuts::powershell()
+        .ancestors()
+        .nth(3)
+        .map(|system32| system32.join("cmd.exe").display().to_string())
+        .unwrap_or_default()
+}
 
 /// Checks that the interpreter names and their registry values are installed, logged and undone.
 #[test]
@@ -104,7 +111,7 @@ fn assert_interpreter_entries(fixture: &Fixture, options: &Options) {
         .iter()
         .map(|record| describe(&record.entry))
         .collect();
-    let planned: Vec<String> = plan(&options, &fixture.user)
+    let planned: Vec<String> = plan(options, &fixture.user)
         .into_iter()
         .filter(|item| {
             item.contains("interpreter") || item.contains("ComSpec") || item.contains(".bat")
@@ -188,7 +195,14 @@ fn replacing_cmd_needs_all_users_and_the_names() {
 fn a_second_run_keeps_what_the_first_run_replaced() {
     let _guard = serial();
     let fixture = Fixture::new();
-    registry::write_text(Scope::User, "Environment", "ComSpec", SYSTEM_COMSPEC, true).unwrap();
+    registry::write_text(
+        Scope::User,
+        "Environment",
+        "ComSpec",
+        &system_comspec(),
+        true,
+    )
+    .unwrap();
     let options = with_interpreters(&fixture);
     success(install_plain(&options, &fixture.user));
     success(install_plain(&options, &fixture.user));
@@ -199,7 +213,7 @@ fn a_second_run_keeps_what_the_first_run_replaced() {
     undo_run(&fixture.root(), &fixture.user, false).unwrap();
     assert_eq!(
         registry::read_text(Scope::User, "Environment", "ComSpec"),
-        Some(SYSTEM_COMSPEC.to_string())
+        Some(system_comspec())
     );
 }
 
@@ -208,7 +222,14 @@ fn a_second_run_keeps_what_the_first_run_replaced() {
 fn a_run_without_the_names_undoes_the_registration_of_the_run_before() {
     let _guard = serial();
     let fixture = Fixture::new();
-    registry::write_text(Scope::User, "Environment", "ComSpec", SYSTEM_COMSPEC, true).unwrap();
+    registry::write_text(
+        Scope::User,
+        "Environment",
+        "ComSpec",
+        &system_comspec(),
+        true,
+    )
+    .unwrap();
     success(install_plain(&with_interpreters(&fixture), &fixture.user));
     let without = Options {
         interpreters: false,
@@ -217,7 +238,7 @@ fn a_run_without_the_names_undoes_the_registration_of_the_run_before() {
     success(install_plain(&without, &fixture.user));
     assert_eq!(
         registry::read_text(Scope::User, "Environment", "ComSpec"),
-        Some(SYSTEM_COMSPEC.to_string()),
+        Some(system_comspec()),
         "ComSpec must not point at a removed file"
     );
     assert!(!registry::capture(Scope::User, BAT_KEY).unwrap().existed);
@@ -233,11 +254,18 @@ fn a_value_that_somebody_changed_stays_when_undoing() {
     let _guard = serial();
     let fixture = Fixture::new();
     success(install_plain(&with_interpreters(&fixture), &fixture.user));
-    registry::write_text(Scope::User, "Environment", "ComSpec", SYSTEM_COMSPEC, true).unwrap();
+    registry::write_text(
+        Scope::User,
+        "Environment",
+        "ComSpec",
+        &system_comspec(),
+        true,
+    )
+    .unwrap();
     undo_run(&fixture.root(), &fixture.user, false).unwrap();
     assert_eq!(
         registry::read_text(Scope::User, "Environment", "ComSpec"),
-        Some(SYSTEM_COMSPEC.to_string())
+        Some(system_comspec())
     );
 }
 
@@ -252,10 +280,10 @@ fn describe_names_the_interpreter_entries() {
     };
     assert_eq!(
         describe(&Entry::InterpreterNames {
-            dir: "C:\\N\\bin".into(),
+            dir: "N/bin".into(),
             files: vec![file]
         }),
-        "create the interpreter names in C:\\N\\bin"
+        "create the interpreter names in N/bin"
     );
     let record = |key: &str, name: &str| registry::ValueRecord {
         key: key.into(),
