@@ -20,6 +20,17 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Changed
+
+- The release command builds and signs the Linux and Windows archives and the
+  setup wizards on the machine of the release (`build-release.sh --release`,
+  the keys of the signing configuration of the account) while the workflow
+  `release.yml` builds only the two macOS archives on GitHub; the command then
+  downloads the macOS archives, writes `checksums.txt` of every archive, signs
+  it with the release key of the machine and publishes every file under the one
+  tag. `release.yml` reads no secret, and the preflight of the release checks
+  the local toolchain and keys (`build-release.sh --release --preflight`).
+
 ## [0.1.11] - 2026-12-15
 
 The version 0.1.10 was merged into `main` without a release; its changes below

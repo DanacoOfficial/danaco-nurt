@@ -110,7 +110,8 @@ set -euo pipefail
 #                       are checked and used (as for rustup)
 #   ZIG                 the zig executable of the zig cc wrappers; zig when unset
 #   NURT_MSVC_CLANG     the clang executable of the MSVC wrappers of
-#                       packaging/release/msvc-clang; /usr/bin/clang when unset
+#                       packaging/release/msvc-clang; /usr/bin/clang when unset,
+#                       or the newest /usr/bin/clang-<major> when that is missing
 #   NURT_RC             the resource compiler of nurt.exe and of the setup wizard
 #                       (a Windows target is built with NURT_REQUIRE_RESOURCES=1,
 #                       so without a compiler the build stops); when unset
@@ -146,6 +147,16 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cycle_name=build-release
 # shellcheck source=tools/release/cycle-lib.sh
 . "$root/tools/release/cycle-lib.sh"
+
+# The clang of the MSVC wrappers: /usr/bin/clang, otherwise the newest versioned
+# /usr/bin/clang-<major> of the distribution (Debian installs clang-21 without the
+# link clang), unless the caller has set NURT_MSVC_CLANG.
+if [ -z "${NURT_MSVC_CLANG:-}" ] && [ ! -x /usr/bin/clang ]; then
+  versioned_clang="$(find /usr/bin -maxdepth 1 -name 'clang-[0-9]*' -printf '%f\n' 2>/dev/null | grep -E '^clang-[0-9]+$' | sort -t- -k2,2n | tail -n 1)"
+  if [ -n "$versioned_clang" ]; then
+    export NURT_MSVC_CLANG="/usr/bin/$versioned_clang"
+  fi
+fi
 
 usage() {
   sed -n '/^# Usage:/,/^# The output/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2

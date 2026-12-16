@@ -4,8 +4,8 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           tools/release/release.sh
-# Responsibility:   The command of the release: preflight, version, pull request into main, release check, build, signing, tag, GitHub Release, merge into main and the steps after the publication, every build and test on GitHub Actions.
-# Dependencies:     tools/release/cycle-lib.sh, tools/release/github-runs.sh, tools/release/after-publish.sh, .github/workflows/release-prepare.yml, .github/workflows/release-check.yml, .github/workflows/release.yml, git, gh, gpg
+# Responsibility:   The command of the release: preflight, version, pull request into main, release check, build, signing, tag, GitHub Release, merge into main and the steps after the publication; the Linux and Windows archives are built on the machine of the release, the release check and the macOS archives on GitHub Actions.
+# Dependencies:     tools/release/cycle-lib.sh, tools/release/github-runs.sh, tools/release/build-release.sh, tools/release/after-publish.sh, .github/workflows/release-prepare.yml, .github/workflows/release-check.yml, .github/workflows/release.yml, git, gh, gpg, sha256sum
 # Author:           Danaco Official
 # Version:          0.1.11, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
@@ -16,13 +16,16 @@ set -euo pipefail
 # Release command.
 #
 # One command takes the release branch from the end of the work with the code to the
-# published release, without a question. Every build and every test runs on GitHub
-# Actions; the machine that runs the command only starts the workflows, waits for
-# their runs, makes the signed tag and the merge, and keeps no build directory and
-# no artifact. The order:
+# published release, without a question. The release check and the build of the two
+# macOS targets run on GitHub Actions; the Linux and Windows archives are built and
+# signed on the machine that runs the command (tools/release/build-release.sh
+# --release), which also signs checksums.txt of every archive and uploads the release.
+# The order:
 #
-#   1. preflight        gh, the changelog, the branch on GitHub, the workflows and the
-#                       secrets of the environment release, every problem in one message
+#   1. preflight        gh, the changelog, the branch on GitHub, the workflows, the
+#                       secret of winget in the environment release and the toolchain
+#                       and the keys of the local build (build-release.sh --preflight),
+#                       every problem in one message
 #   2. version          when the version changes: the workflow release-prepare.yml raises
 #                       it and regenerates the patterns, the command commits its patch
 #                       (signed) and merges it into the release branch by a pull request
@@ -31,11 +34,15 @@ set -euo pipefail
 #   4. release check    the workflow release-check.yml checks the head of the branch and
 #                       posts the commit status nurt/release-check; a failed run is run
 #                       again once the fault is fixed
-#   5. publish          only with --publish: the signed tag v<version> is pushed, the
-#                       workflow release.yml builds, signs and uploads the draft GitHub
-#                       Release, the draft is published (which starts the workflows that
-#                       publish the packages), the pull request is merged into main and
-#                       the sums of the published files are verified
+#   5. publish          only with --publish: the signed tag v<version> is pushed; the
+#                       workflow release.yml builds the macOS archives on GitHub while
+#                       build-release.sh builds and signs the Linux and Windows archives
+#                       here; the macOS archives are downloaded and added, checksums.txt
+#                       of every archive is written and signed with the release key of
+#                       the signing configuration, the draft GitHub Release is uploaded
+#                       and published (which starts the workflows that publish the
+#                       packages), the pull request is merged into main and the sums of
+#                       the published files are verified
 #   6. after            only with --publish: tools/release/after-publish.sh checks the
 #                       published files and their signatures, follows winget, sets the
 #                       repository on GitHub, announces the release, builds the website,
@@ -69,9 +76,13 @@ cycle_name=release
 # shellcheck source=tools/release/github-runs.sh
 . "$root/tools/release/github-runs.sh"
 
-# The secrets of the environment release that the workflows release.yml and
-# packaging-winget.yml need.
-release_secrets=(NURT_CODESIGN_P12 NURT_CODESIGN_PASSWORD NURT_RELEASE_GPG_KEY WINGET_PUBLISH_TOKEN)
+# The secret of the environment release that the workflow packaging-winget.yml needs;
+# the keys of the signatures are those of the signing configuration of the machine.
+release_secrets=(WINGET_PUBLISH_TOKEN)
+
+# The number of macOS archives that the workflow release.yml gives: the program and
+# the library of aarch64-apple-darwin and x86_64-apple-darwin.
+release_macos_archives=4
 
 # The programs that the steps after the publication need on the machine of the release.
 release_after_programs=(jq osslsigncode unzip sha256sum gpg)
@@ -166,6 +177,12 @@ release_workflow_state() {
   fi
 }
 
+# Checks the toolchain, the tools and the keys of the local build of the Linux and
+# Windows archives without building anything. Argument: version.
+release_build_preflight() {
+  "$root/tools/release/build-release.sh" "$1" "${TMPDIR:-/tmp}/nurt-release-preflight-$$" --release --preflight
+}
+
 # Step 1: the checks before anything changes, every problem in one message. Argument:
 # version.
 release_preflight() {
@@ -199,6 +216,9 @@ release_preflight() {
     for name in "${release_secrets[@]}"; do
       grep -qx "$name" <<<"$names" || cycle_problem "the environment release has no secret $name"
     done
+    if ! problem="$(release_build_preflight "$version" 2>&1)"; then
+      cycle_problem "the local build cannot start: $(printf '%s' "$problem" | grep -F '[build-release]' | tr '\n' ' ')"
+    fi
   fi
   if [ "${#cycle_problems[@]}" -gt 0 ]; then
     for problem in "${cycle_problems[@]}"; do
@@ -306,18 +326,87 @@ release_verify_published() {
   done < <(gh api "repos/$repository/releases/tags/v$version" --jq '.assets[] | [.name, (.digest // "none")] | @tsv')
 }
 
+# Builds and signs the Linux and Windows archives of the tree of the tag on this machine
+# (build-release.sh --release: the signing configuration of the account). Arguments:
+# version, output directory.
+release_build_local() {
+  "$root/tools/release/build-release.sh" "$1" "$2" --release --keep-output
+}
+
+# Copies the macOS archives that the run of release.yml gave into the output directory
+# and writes checksums.txt of every archive of the directory again, sorted by name.
+# Arguments: output directory, directory of the downloaded artifacts.
+release_add_macos_archives() {
+  local out="$1" from="$2" archive count=0
+  while IFS= read -r archive; do
+    cp -- "$archive" "$out/"
+    count=$((count + 1))
+  done < <(find "$from" -type f -name 'nurt-*.tar.gz')
+  [ "$count" -eq "$release_macos_archives" ] \
+    || release_die "the run of release.yml gave $count macOS archives, not $release_macos_archives"
+  (
+    cd "$out"
+    find . -maxdepth 1 -type f -name 'nurt-*' -printf '%f\n' | LC_ALL=C sort | xargs -d '\n' sha256sum > checksums.txt
+    sha256sum --check --strict --quiet checksums.txt
+  )
+}
+
+# Signs checksums.txt with the release key of the signing configuration of the account
+# (checksums.txt.asc) and verifies the signature with the public key of the repository.
+# Argument: output directory.
+release_sign_checksums() {
+  local out="$1" public
+  cycle_read_signing_config || release_die "$cycle_config_error"
+  [ -n "$cycle_sign_home" ] || release_die "the signing configuration names no key for checksums.txt.asc (GNUPGHOME, SIGNING_KEY_ID)"
+  rm -f "$out/checksums.txt.asc"
+  GNUPGHOME="$cycle_sign_home" gpg --batch --yes --armor --detach-sign -u "$cycle_sign_id" \
+    --output "$out/checksums.txt.asc" "$out/checksums.txt"
+  public="$(mktemp -d "${TMPDIR:-/tmp}/nurt-release-public.XXXXXX")"
+  GNUPGHOME="$public" gpg --batch --quiet --import "$root/packaging/release/danaco-nurt.asc"
+  GNUPGHOME="$public" gpg --batch --verify "$out/checksums.txt.asc" "$out/checksums.txt"
+  gpgconf --homedir "$public" --kill gpg-agent >/dev/null 2>&1 || true
+  rm -rf "$public"
+}
+
+# Uploads every archive, checksums.txt and checksums.txt.asc as the draft GitHub Release
+# v<version> with the notes of the section of the changelog; a release that exists gets
+# the files again. Arguments: version, output directory, work directory.
+release_upload_draft() {
+  local version="$1" out="$2" notes="$3/notes.md"
+  release_notes "$version" > "$notes"
+  if gh release view "v$version" >/dev/null 2>&1; then
+    gh release upload "v$version" --clobber "$out"/nurt-* "$out/checksums.txt" "$out/checksums.txt.asc"
+    gh release edit "v$version" --notes-file "$notes" >/dev/null
+  else
+    gh release create "v$version" --draft --verify-tag --title "v$version" --notes-file "$notes" \
+      "$out"/nurt-* "$out/checksums.txt" "$out/checksums.txt.asc" >/dev/null
+  fi
+}
+
 # Step 5: publishes the release. Arguments: version, work directory. The head of the
 # release branch must have the status nurt/release-check with the state success before the
-# tag is made: the build and the merge rely on that result.
+# tag is made: the build and the merge rely on that result. The macOS archives are built
+# on GitHub while the Linux and Windows archives are built here.
 release_publish() {
-  local version="$1" work="$2" branch sha
+  local version="$1" work="$2" branch sha macos_run
   branch="release-$version"
   release_require_status
   sha="$(release_head)"
   release_log "tag v$version"
   release_tag "$version"
-  release_log "the build of the release on GitHub Actions"
-  github_dispatch release.yml "v$version" "$sha" -f "version=$version" || release_die "the workflow release.yml failed"
+  release_log "the build of the macOS archives on GitHub Actions"
+  github_start release.yml "v$version" "$sha" -f "version=$version" || release_die "the workflow release.yml did not start"
+  macos_run="$github_run_id"
+  release_log "the build of the Linux and Windows archives on this machine"
+  release_build_local "$version" "$work/out" || release_die "the build of the Linux and Windows archives failed"
+  release_log "the macOS archives of the run $macos_run"
+  github_follow "$macos_run" || release_die "the workflow release.yml failed"
+  gh run download "$macos_run" --pattern 'macos-archive-*' --dir "$work/macos"
+  release_add_macos_archives "$work/out" "$work/macos"
+  release_log "sign checksums.txt"
+  release_sign_checksums "$work/out"
+  release_log "the draft GitHub Release v$version"
+  release_upload_draft "$version" "$work/out" "$work"
   release_log "the GitHub Release v$version"
   gh release edit "v$version" --draft=false --latest --title "Danaco Nurt $version" >/dev/null
   release_log "the merge of $branch into main"
