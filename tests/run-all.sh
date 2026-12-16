@@ -57,7 +57,8 @@ set -euo pipefail
 # on the pull request or in the release command.
 #
 #   head                  commit, branch, toolchain; the working tree must be clean
-#   fmt                   cargo fmt --all --check
+#   fmt                   cargo fmt --all --check, and the same check of the Windows
+#                         setup, a crate outside the workspace
 #   patterns              refreshes the contract, golden, corpus, hash and tool
 #                         definition patterns and fails when anything changes
 #   clippy                cargo clippy --workspace --all-targets --locked -D warnings
@@ -326,6 +327,7 @@ step_head() {
 
 step_fmt() {
   cargo fmt --all --check
+  cargo fmt --check --manifest-path packaging/windows-installer/Cargo.toml
 }
 
 step_patterns() {
@@ -642,7 +644,7 @@ step_generated_files() {
   # Uses of the option --check of a generator; the checks of checksums and of
   # the formatter are not generators.
   hits="$(grep -rnE --exclude='*.md' -e '--check([^[:alnum:]_-]|$)' tools .github/workflows bindings/*/tools 2>/dev/null \
-    | grep -vE 'sha256sum .*--check|fmt --all --check' || true)"
+    | grep -vE 'sha256sum .*--check|fmt (--all )?--check' || true)"
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     file="${line%%:*}"

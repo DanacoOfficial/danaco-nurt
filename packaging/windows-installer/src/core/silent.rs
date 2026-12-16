@@ -154,6 +154,15 @@ fn checked_options(startup: &Startup, output: &mut Output) -> Result<Options, i3
         if let Some(recorded) = engine::recorded_options(&existing.root) {
             base = recorded;
         }
+    } else if let Some(recorded) = startup
+        .existing
+        .as_ref()
+        .and_then(|existing| engine::recorded_options(&existing.root))
+    {
+        // An update keeps nurt in place of the shells when the installation before had it: the
+        // option is off by default, and a run without it would undo the registration.
+        base.interpreters = recorded.interpreters;
+        base.replace_cmd = recorded.replace_cmd;
     }
     let options = crate::cli::options_of(&startup.cli, base);
     let rows = requirements::check(
