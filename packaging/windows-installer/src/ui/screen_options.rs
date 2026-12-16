@@ -71,9 +71,9 @@ const OPTION_ROWS: [(&str, &str, bool, &str); 10] = [
     ),
     (
         "names",
-        "Run cmd, PowerShell, Node.js, sh and bash with nurt",
+        "Use nurt in place of cmd, PowerShell, bash and Node.js",
         true,
-        "Makes cmd.exe, pwsh.exe, powershell.exe, node.exe, npm.exe, npx.exe, sh.exe and bash.exe next to nurt.exe, puts the folder first in PATH and sets ComSpec and the file types .bat, .cmd and .ps1. Those programs can then be removed from the computer.",
+        "For a computer from which you want to remove those programs. The commands cmd, powershell, pwsh, bash, sh, node, npm and npx, a double click on a .bat, .cmd or .ps1 file and every program that opens a command prompt then start nurt, not the real program. Leave it off when you use those programs, installers or build tools on this computer: they would all run through nurt.",
     ),
     ("ifeo", "Replace cmd.exe (IFEO)", true, ""),
 ];
@@ -140,11 +140,11 @@ impl App {
                 ),
                 "default" => ("Windows Terminal is not installed for your account.", false),
                 "ifeo" if machine => (
-                    "Windows starts nurt in place of every cmd.exe, also when a program names the full path. Security tools can report the Debugger value of Image File Execution Options. Off by default.",
+                    "Also catches the programs that start cmd.exe of Windows by its full path: Windows then starts nurt in place of every cmd.exe. Security tools can report this setting (the Debugger value of Image File Execution Options). Off by default.",
                     self.options.interpreters,
                 ),
                 "ifeo" => (
-                    "Needs the choice \"For all users of this PC\" and the option above. Off by default.",
+                    "Needs the choice \"For all users of this PC\" and the option above (nurt in place of cmd, PowerShell, bash and Node.js). Off by default.",
                     false,
                 ),
                 _ => continue,

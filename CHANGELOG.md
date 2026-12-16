@@ -44,6 +44,13 @@ their own version numbers, described in the specification.
   whole text before Next is enabled: the Apache License, Version 2.0 needs no
   acceptance, the lead says so, and the line below the box says that LICENSE
   and NOTICE are also copied to the installation folder.
+- The option "Run cmd, PowerShell, Node.js, sh and bash with nurt" of the
+  Windows setup is named "Use nurt in place of cmd, PowerShell, bash and
+  Node.js", and its text says what it is for (a computer from which those
+  programs are to be removed), what then starts nurt (the commands, the `.bat`,
+  `.cmd` and `.ps1` files and the programs that open a command prompt) and when
+  to leave it off; the text of "Replace cmd.exe (IFEO)" says that it also
+  catches the programs that name `cmd.exe` of Windows by its full path.
 
 ## [0.1.11] - 2026-12-15
 
