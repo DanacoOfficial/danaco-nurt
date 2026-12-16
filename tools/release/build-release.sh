@@ -148,13 +148,20 @@ cycle_name=build-release
 # shellcheck source=tools/release/cycle-lib.sh
 . "$root/tools/release/cycle-lib.sh"
 
-# The clang of the MSVC wrappers: clang of PATH, otherwise the newest versioned
-# clang-<major> of PATH (Debian installs clang-21 without the link clang), unless
-# the caller has set NURT_MSVC_CLANG.
-if [ -z "${NURT_MSVC_CLANG:-}" ] && ! command -v clang >/dev/null 2>&1; then
-  versioned_clang="$(compgen -c clang- | grep -E '^clang-[0-9]+$' | sort -u -t- -k2,2n | tail -n 1)"
-  if [ -n "$versioned_clang" ]; then
-    NURT_MSVC_CLANG="$(command -v "$versioned_clang")"
+# The clang of the MSVC wrappers, exported as NURT_MSVC_CLANG for the wrappers, the
+# preflight and the resource compiler: the value of the caller, otherwise clang of
+# PATH, otherwise the newest versioned clang-<major> of PATH (Debian installs
+# clang-21 without the link clang).
+if [ -z "${NURT_MSVC_CLANG:-}" ]; then
+  msvc_clang="$(command -v clang 2>/dev/null || true)"
+  if [ -z "$msvc_clang" ]; then
+    versioned_clang="$(compgen -c clang- | grep -E '^clang-[0-9]+$' | sort -u -t- -k2,2n | tail -n 1)"
+    if [ -n "$versioned_clang" ]; then
+      msvc_clang="$(command -v "$versioned_clang")"
+    fi
+  fi
+  if [ -n "$msvc_clang" ]; then
+    NURT_MSVC_CLANG="$msvc_clang"
     export NURT_MSVC_CLANG
   fi
 fi
@@ -241,7 +248,7 @@ if [ "$use_config" -eq 1 ]; then load_signing_config; fi
 printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
   || die "invalid version: $version"
 
-substitution_1=$(ls -A "$output") || true
+substitution_1=$(ls -A "$output" 2>/dev/null) || true
 if [ -e "$output" ] && [ -n "${substitution_1}" ]; then
   die "output directory is not empty: $output"
 fi
@@ -276,9 +283,10 @@ if [ "$codesign" -eq 1 ]; then
   check_codesign_certificates
 fi
 
-# The version of the package of the setup wizard.
+# The version of the package of the setup wizard. The preflight of the release command
+# runs before its step version raises the version, so --preflight does not compare it.
 setup_manifest="$root/packaging/windows-installer/Cargo.toml"
-if [ "$windows" -eq 1 ] && [ "$setup" -eq 1 ]; then
+if [ "$windows" -eq 1 ] && [ "$setup" -eq 1 ] && [ "$preflight_only" -eq 0 ]; then
   setup_version="$(sed -n '/^\[package\]/,/^\[/{s/^version *= *"\([^"]*\)".*/\1/p}' "$setup_manifest" | head -n 1)"
   [ -n "$setup_version" ] || die "no version in $setup_manifest"
   [ "$setup_version" = "$version" ] \
