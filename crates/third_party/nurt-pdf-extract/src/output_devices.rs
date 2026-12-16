@@ -6,7 +6,7 @@
 // Responsibility:   Defines the output device trait and the HTML, SVG and plain text output devices.
 // Dependencies:     adobe_cmap_parser, encoding_rs, euclid, log, lopdf, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-11-27
+// Version:          0.1.12, 2026-11-27
 
 use super::*;
 

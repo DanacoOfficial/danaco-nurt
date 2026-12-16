@@ -6,7 +6,7 @@
 // Responsibility:   The note that the changes of a run are not detected, given once for a session.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-12-14
+// Version:          0.1.12, 2026-12-14
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The note that the changes of a run are not detected, given once for a

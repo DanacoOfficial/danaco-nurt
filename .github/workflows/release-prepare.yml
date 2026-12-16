@@ -6,7 +6,7 @@
 # Responsibility:   Prepares the change of version of a release on GitHub Actions: bump_version.py and the regeneration of the patterns that record the version, given back as a patch.
 # Dependencies:     tools/release/bump_version.py, tools/release/release.sh
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-14
+# Version:          0.1.12, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 

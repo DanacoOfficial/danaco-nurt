@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/node/test/serve-smoke.mjs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.11, 2026-11-27
+// Version:          0.1.12, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Runs the process backend against a built `nurt serve`.

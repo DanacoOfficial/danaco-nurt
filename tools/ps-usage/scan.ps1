@@ -6,7 +6,7 @@
 # Responsibility:   Counts the .NET types and members used by PowerShell scripts.
 # Dependencies:     pwsh 7.5 or newer, or the interpreter of Danaco Nurt
 # Author:           Danaco Official
-# Version:          0.1.11, 2026-12-04
+# Version:          0.1.12, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 <#

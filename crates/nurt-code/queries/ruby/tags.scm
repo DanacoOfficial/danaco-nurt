@@ -6,7 +6,7 @@
 ; Responsibility:   Query of the symbols defined in Ruby sources.
 ; Dependencies:     none
 ; Author:           Danaco Official
-; Version:          0.1.11, 2026-11-27
+; Version:          0.1.12, 2026-11-27
 ; License:          see the LICENSE file or https://www.danaco-group.pl
 
 (class name: [(constant) @name (scope_resolution name: (constant) @name)]) @definition.class
