@@ -73,9 +73,9 @@ const OPTION_ROWS: [(&str, &str, bool, &str); 10] = [
         "names",
         "Use nurt in place of cmd, PowerShell, bash and Node.js",
         true,
-        "For a computer from which you want to remove those programs. The commands cmd, powershell, pwsh, bash, sh, node, npm and npx, a double click on a .bat, .cmd or .ps1 file and every program that opens a command prompt then start nurt, not the real program. Leave it off when you use those programs, installers or build tools on this computer: they would all run through nurt.",
+        "cmd, powershell, bash, node and .bat and .ps1 files start nurt instead of those programs. Only for a computer without them; otherwise leave it off.",
     ),
-    ("ifeo", "Replace cmd.exe (IFEO)", true, ""),
+    ("ifeo", "Replace cmd.exe everywhere", true, ""),
 ];
 
 /// A row of the card of the options.
@@ -140,11 +140,11 @@ impl App {
                 ),
                 "default" => ("Windows Terminal is not installed for your account.", false),
                 "ifeo" if machine => (
-                    "Also catches the programs that start cmd.exe of Windows by its full path: Windows then starts nurt in place of every cmd.exe. Security tools can report this setting (the Debugger value of Image File Execution Options). Off by default.",
+                    "Also replaces cmd.exe started by its full path. Antivirus programs may report it.",
                     self.options.interpreters,
                 ),
                 "ifeo" => (
-                    "Needs the choice \"For all users of this PC\" and the option above (nurt in place of cmd, PowerShell, bash and Node.js). Off by default.",
+                    "Needs \"For all users of this PC\" and the option above.",
                     false,
                 ),
                 _ => continue,
