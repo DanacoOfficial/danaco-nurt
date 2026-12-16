@@ -30,9 +30,22 @@ their own version numbers, described in the specification.
   it with the release key of the machine and publishes every file under the one
   tag. `release.yml` reads no secret, and the preflight of the release checks
   the local toolchain and keys (`build-release.sh --release --preflight`).
+- The Windows setup no longer puts nurt in place of cmd, PowerShell, bash and
+  Node.js unless asked: the option is off by default, the new switch
+  `--interpreters` turns it on in the silent mode, `--replace-cmd` implies it,
+  and a repair or an update keeps the choice of the installation before.
+- `build-release.sh` looks for `clang` and the newest `clang-<major>` in
+  `PATH` instead of `/usr/bin`, and the polls of `tools/release/github-runs.sh`
+  can be changed with `NURT_GITHUB_APPEAR_POLLS` and
+  `NURT_GITHUB_POLL_SECONDS`.
 
 ### Fixed
 
+- The workflow `website.yml` installs Pagefind 1.5.2 before the build, so the
+  search index of the site is built on GitHub as on the machine of the release.
+- The job Format of CI also checks the formatting of the Windows setup, a
+  crate outside the workspace, and its five files that had drifted from
+  `rustfmt.toml` are formatted.
 - The card "Write the first configuration" of the Windows setup says what each
   key changes: a line below the buttons of the language, the colours and the
   notation explains the key (`output.language`, `output.color`,

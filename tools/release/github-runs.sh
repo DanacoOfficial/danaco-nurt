@@ -36,9 +36,9 @@ github_check_workflow=release-check.yml
 github_run_id=""
 
 # The number of polls of 6 seconds for a run to appear, and the seconds between the
-# polls of a run that is not complete.
-github_appear_polls=20
-github_poll_seconds=30
+# polls of a run that is not complete; the environment can change both.
+github_appear_polls=${NURT_GITHUB_APPEAR_POLLS:-20}
+github_poll_seconds=${NURT_GITHUB_POLL_SECONDS:-30}
 
 # Prints a line of progress to the standard error. Arguments: the words of the message.
 github_runs_log() { printf '[github] %s\n' "$*" >&2; }

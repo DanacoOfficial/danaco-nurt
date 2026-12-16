@@ -120,6 +120,8 @@ Free space of the disk. Before the first step `run-all.sh`, and before the first
 
 Limit of the build directory. `NURT_TARGET_LIMIT_GIB` (default 150) is the size limit of the shared build directory. At its end `run-all.sh` runs `cycle_disk.py prune`, which removes artifacts inside the directory until it is within the limit, and never empties it: first the incremental caches (oldest first), then the profile directories of other targets, then the files of `deps`, `build` and `.fingerprint`, oldest first, so the outdated versions of the dependencies go before the current ones. A profile that another cargo process holds (the lock file `.cargo-lock` is locked) is skipped, so a build of another checkout is not disturbed. `cycle_disk.py prune --dry-run` lists what would go.
 
+Runs of GitHub Actions. `tools/release/github-runs.sh` waits for a started run to appear with up to `NURT_GITHUB_APPEAR_POLLS` polls of 6 seconds (default 20) and polls a run that is not complete every `NURT_GITHUB_POLL_SECONDS` seconds (default 30).
+
 Temporary files. The scripts remove what they create when they end: `run-all.sh` removes the build outputs that the steps of the bindings leave in `bindings/` and that git ignores (`git clean -fdX bindings`), and `build-release.sh` removes its work directory `<output>/.work`. The removal runs after a success, after an error, after an interrupt (`INT`) and after a termination (`TERM`) and is permanent, not to the trash (`cycle_remove_at_exit`, `cycle_call_at_exit` and `cycle_make_temp_dir` of `cycle-lib.sh`).
 
 Time budgets. The development cycle has budgets, and a run that exceeds one says so in its output (`budget <level>: <seconds>s of <budget>s, within the budget` or `OVER THE BUDGET by <seconds>s`):
@@ -188,7 +190,7 @@ Before anything is built, and before the output directory is created, the script
 | The Rust standard library of every target, from `rustup target list --installed` | `rustup target add <the missing targets>`; the error names the `RUSTUP_HOME` and the toolchain that were searched, because a toolchain in another home (for example a private `RUSTUP_HOME`) needs `RUSTUP_HOME` and `RUSTUP_TOOLCHAIN` set to it |
 | `rustup` itself | install rustup or put it in `PATH` |
 | `zig` (`ZIG`), for the musl and aarch64 Linux targets | install zig or set `ZIG` |
-| `cargo-xwin`, `clang` (`NURT_MSVC_CLANG`) and a resource compiler (`NURT_RC`, `llvm-rc` or `rc`), for the Windows targets | `cargo install cargo-xwin --locked`; install `clang`, `lld` and `llvm` |
+| `cargo-xwin`, `clang` (`NURT_MSVC_CLANG`; without it `clang` of `PATH`, otherwise the newest `clang-<major>` of `PATH`) and a resource compiler (`NURT_RC`, `llvm-rc` or `rc`), for the Windows targets | `cargo install cargo-xwin --locked`; install `clang`, `lld` and `llvm` |
 | `llvm-objcopy` (`LLVM_OBJCOPY`, `llvm-objcopy` or `rust-objcopy`), for the musl targets | install `llvm` or `rustup component add llvm-tools` |
 | `gpg`, with `--sign` | install GnuPG |
 
