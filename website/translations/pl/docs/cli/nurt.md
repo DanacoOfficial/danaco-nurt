@@ -61,7 +61,7 @@ Instalatory rejestrują te nazwy. Archiwa Linux i macOS zawierają dowiązania `
 
 `run` korzysta z tych samych interpreterów jako rozwiązania zastępczego (dla `bash`, `sh`, `dash` i `ash` tylko wtedy, gdy `run.denied_shells` ich nie wymienia; domyślnie wymienia): `run ["bash", "-c", "echo hi"]` uruchamia program `bash` z `PATH`, a gdy `PATH` go nie ma, plik wykonywalny Nurt z `NURT_PERSONALITY=bash`. To samo dotyczy `sh`, `cmd`, `pwsh`, `powershell` (interpreter `pwsh`), `node`, `npm` i `npx`. Przy `NURT_PREFER_INTERNAL=1` w środowisku programu kolejność jest odwrócona: interpreter Nurt jest uruchamiany nawet wtedy, gdy `PATH` ma ten program. Nazwa z katalogiem (`./sh`, `/usr/bin/bash`) zawsze uruchamia wskazany plik. Szczegóły opisuje dokumentacja polecenia `run`.
 
-W systemie Windows istnieje też ukryte wejście `nurt cmd-ifeo <image> [arguments]`: wartość debuggera z opcji instalatora „Zastąp cmd.exe (IFEO)” sprawia, że Windows uruchamia je zamiast `cmd.exe`; uruchamia ono interpreter `cmd` z `[arguments]`, bez ścieżki obrazu.
+W systemie Windows istnieje też ukryte wejście `nurt cmd-ifeo <image> [arguments]`: wartość debuggera z opcji instalatora „Zastąp cmd.exe wszędzie” sprawia, że Windows uruchamia je zamiast `cmd.exe`; uruchamia ono interpreter `cmd` z `[arguments]`, bez ścieżki obrazu.
 
 ## Funkcje kompilacji {#build-features}
 
