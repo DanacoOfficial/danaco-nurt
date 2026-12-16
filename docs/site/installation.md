@@ -79,9 +79,9 @@ Every release carries a setup wizard for each Windows architecture, `nurt-<versi
 1. Download the file for the architecture of the computer and check its sum against `checksums.txt` of the release.
 2. Start the file. A short animation plays; a key or a click skips it.
 3. Welcome: the wizard checks the Windows version, the architecture and the free space.
-4. Licence: read `LICENSE` and `NOTICE` to the end; Next is enabled at the end of the text.
+4. Licence: the text of `LICENSE` and `NOTICE`; the licence needs no acceptance, and Next is always enabled.
 5. Location: choose "Only for me" (`%LOCALAPPDATA%\Programs\Nurt`, no administrator rights) or "For all users of this PC" (`%ProgramFiles%\Nurt`; Windows asks for administrator approval when the installation starts), and the folder of `nurt.exe`.
-6. Options: add the folder to `PATH`, install the documentation, create Start menu, desktop and Quick Launch shortcuts, add a Windows Terminal profile (optionally as the default profile), add tab completion to PowerShell, write a first `nurt.toml`, and "Run cmd, PowerShell, Node.js, sh and bash with nurt" (on by default) with its sub-option "Replace cmd.exe (IFEO)" (off by default, for all users only).
+6. Options: add the folder to `PATH`, install the documentation, create Start menu, desktop and Quick Launch shortcuts, add a Windows Terminal profile (optionally as the default profile), add tab completion to PowerShell, write a first `nurt.toml`, and "Use nurt in place of cmd, PowerShell, bash and Node.js" (on by default; meant for a computer from which those programs are to be removed: the commands `cmd`, `powershell`, `pwsh`, `bash`, `sh`, `node`, `npm` and `npx`, `.bat`, `.cmd` and `.ps1` files and the programs that open a command prompt then start Nurt; leave it off when those programs, installers or build tools are used on the computer) with its sub-option "Replace cmd.exe (IFEO)" (off by default, for all users only).
 7. Review, then Install: the wizard verifies the SHA-256 sum of the embedded archive, copies the files and makes the changes. An error or Cancel undoes every change made so far.
 8. Finish: choose whether to open a terminal and start `nurt` and whether to show the documentation, then close the wizard.
 
