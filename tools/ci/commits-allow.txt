@@ -24,3 +24,16 @@ c572daf4fe84a30c32314e637872926729554aeb docs(changelog): describe the fixes of 
 2505af3242708978ed4d5ed35de7df952b47e15c docs(release): describe the header rule of bump_version and the expiry fix
 # Release 0.1.12, the pull request 765: a scope outside the list of the check.
 3c6e8d67775772996664198317632b19865796b7 chore(branding): keep each picture of the identity once
+# Release 0.1.12, the pull requests 784, 788, 790, 791 and 792, already on GitHub:
+# the bump of semver by Dependabot without a sign-off, the scopes setup,
+# windows-installer and changelog outside the list of the check, and four
+# subjects longer than 72 characters.
+6810909144c7e8302df3e06ec67db9eb7be2b372 build(deps): bump semver (Dependabot)
+892e492c012ed390dc7dfcb356b011de87f3f86a fix(setup): explain the first configuration and drop the licence gate
+97a17b3adbd9582491d09558d668a742bbd230eb fix(windows-installer): describe the option that puts nurt in place of the shells
+1a1ce42c45cc1ea0b0461996f98268e01ff3c76e fix(windows-installer): one short line for the shell options
+3c2d03a00b80063dcf7f9941153e0443e0541e67 style(windows-installer): format the setup with rustfmt and check it in ci
+a3cf2fff89b18c3d186558a3b1a73b4d213a78cd fix(windows-installer): leave nurt in place of the shells off by default
+7e52962a5e15389af6ba23d9a567d32f28abd57b fix(release): install pagefind for the website and clear the findings of the pre-push check
+fe1eb5d0103370de839423e6b3cf0f5aae7c6c5e test(ci): check the formatting of the setup in run-all and keep the tests out of /tmp
+a4a3d8446d8c4b5c0647e5343a806f482f12ed8c docs(changelog): date the section of 0.1.12
