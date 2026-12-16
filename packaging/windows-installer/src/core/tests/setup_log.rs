@@ -106,7 +106,7 @@ fn options_of_an_earlier_setup_log_get_the_defaults_of_the_new_choices() {
     assert!(
         options
             .as_ref()
-            .is_some_and(|options| options.interpreters && !options.replace_cmd)
+            .is_some_and(|options| !options.interpreters && !options.replace_cmd)
     );
 }
 
