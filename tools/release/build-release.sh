@@ -66,6 +66,7 @@ set -euo pipefail
 #   tools/release/build-release.sh <version> <output-dir>
 #       [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>]
 #       [--release] [--no-windows] [--no-setup] [--keep-output] [--preflight]
+#       [--only <target>]
 #
 #   --sign         sign checksums.txt with the key <key-id> of the GnuPG home
 #                  <gnupg-home> (checksums.txt.asc) and verify the signature
@@ -87,6 +88,12 @@ set -euo pipefail
 #   --no-windows   skip the Windows targets (and so the setup wizards); not
 #                  allowed with --sign or --codesign
 #   --no-setup     build the Windows archives but not the setup wizards
+#   --only         build, pack and check the one target <target> of the run and nothing
+#                  else: the workflow release.yml builds every target of a release in a
+#                  job of its own, so that the targets do not share one runner; the
+#                  checksums.txt of the output directory lists the files of that target
+#                  and the workflow merges the files of the targets (a release still
+#                  builds the full set of targets: the jobs together)
 #   --keep-output  keep the output directory; without it the script prints the
 #                  summary (the time of every step, the artifacts with their
 #                  sizes and the checksums, the step that failed) and then
@@ -175,6 +182,7 @@ preflight_only=0
 codesign=0
 codesign_p12=""
 codesign_pass=""
+only_target=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -194,6 +202,11 @@ while [ $# -gt 0 ]; do
       ;;
     --no-windows) windows=0; shift ;;
     --no-setup) setup=0; shift ;;
+      --only)
+        [ $# -ge 2 ] || usage
+        only_target="$2"
+        shift 2
+        ;;
     --keep-output) keep_output=1; shift ;;
     --release) use_config=1; shift ;;
     --preflight) preflight_only=1; shift ;;
@@ -336,6 +349,23 @@ else
   skipped+=("$WINDOWS and $WINDOWS_ARM (--no-windows)")
 fi
 
+# --only narrows the run to one target of the full set (a job of the workflow release.yml).
+if [ -n "$only_target" ]; then
+  only_found=0
+  for candidate in "${targets[@]}"; do
+    if [ "$candidate" = "$only_target" ]; then only_found=1; fi
+  done
+  [ "$only_found" -eq 1 ] || die "--only names $only_target, which is not a target of this run: ${targets[*]}"
+  targets=("$only_target")
+  skipped=()
+fi
+
+# The tools of the Windows targets are needed only when a Windows target is built.
+windows_in_run=0
+for candidate in "${targets[@]}"; do
+  case "$candidate" in *-windows-*) windows_in_run=1 ;; esac
+done
+
 # Prints the objcopy of LLVM, which reads the archives of every target:
 # LLVM_OBJCOPY, llvm-objcopy in PATH, or rust-objcopy of the component
 # llvm-tools of the toolchain.
@@ -393,7 +423,7 @@ preflight() {
     problems+=("zig is not installed (ZIG=$zig_command): it builds the musl and aarch64 Linux targets")
     fixes+=("install zig (https://ziglang.org/download/) or set ZIG to its executable")
   fi
-  if [ "$windows" -eq 1 ]; then
+  if [ "$windows_in_run" -eq 1 ]; then
     if ! command -v cargo-xwin >/dev/null 2>&1; then
       problems+=("cargo-xwin is not installed: it builds the Windows targets")
       fixes+=("cargo install cargo-xwin --locked")
