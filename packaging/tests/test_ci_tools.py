@@ -229,23 +229,20 @@ class WorkflowCopiesTest(unittest.TestCase):
         self.assertIn('--define "use_source_date_epoch_as_buildtime 1"', text)
         self.assertIn('--define "clamp_mtime_to_source_date_epoch 1"', text)
 
-    def test_the_release_workflow_builds_every_archive_and_keeps_the_keys_in_the_environment_release(self):
+    def test_the_release_workflow_builds_only_the_macos_archives_and_reads_no_secret(self):
+        # The Linux and Windows archives, checksums.txt, its signature and the GitHub
+        # Release are made by tools/release/release.sh on the machine of the release.
         text = (support.PACKAGING / "ci" / "release.yml").read_text(encoding="utf-8")
-        for job in ("  verify:\n", "  build:\n", "  macos:\n", "  publish:\n"):
+        jobs = re.split(r"\n  (?=[a-z]+:\n)", text.split("\njobs:\n", 1)[1])
+        self.assertEqual(len(jobs), 2)
+        for job in ("  verify:\n", "  macos:\n"):
             self.assertIn(job, text)
         self.assertIn("name: macos-archive-${{ matrix.target }}", text)
-        self.assertIn("bash tools/release/build-release.sh", text)
         self.assertIn('select(.context == "nurt/release-check")', text)
-        # The top level grants reading only; the job publish alone may write the release.
         self.assertIn("permissions:\n  contents: read\n", text)
-        self.assertEqual(text.count("contents: write"), 1)
-        # Every secret is read in a job of the environment release.
-        jobs = re.split(r"\n  (?=[a-z]+:\n)", text.split("\njobs:\n", 1)[1])
-        self.assertEqual(len(jobs), 4)
-        for job in jobs:
-            if "secrets." in job:
-                self.assertIn("    environment: release\n", job)
-        self.assertIn("--draft", text)
+        for absent in ("contents: write", "secrets.", "environment: release", "build-release.sh", "gh release"):
+            with self.subTest(absent=absent):
+                self.assertNotIn(absent, text)
         for removed in ("  musl:", "  prepare:", "  apt:", "  homebrew:", "  scoop:", "  winget:", "  chocolatey:"):
             self.assertNotIn(removed, text)
 

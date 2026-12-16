@@ -41,7 +41,7 @@ Program instalacyjny dla Windows wymaga Windows 10 w wersji 1809 (kompilacja 177
 |---|---|---|
 | Wydanie GitHub | `github.com/DanacoOfficial/danaco-nurt` | archiwa i `checksums.txt` |
 | Obraz kontenera | `ghcr.io/danacoofficial/nurt` | publikowany przez przepływ pracy `integrations-containers.yml` |
-| winget | `Danaco.Nurt` | zgłaszany przez przepływ pracy `release.yml` |
+| winget | `Danaco.Nurt` | zgłaszany przez przepływ pracy `packaging-winget.yml` po publikacji wydania |
 | NuGet (powiązanie biblioteki) | `Danaco.Nurt` | niepublikowane; repozytorium nie ma etapu publikacji |
 | Maven (powiązanie biblioteki) | `pl.danaco-group:nurt` | niepublikowane; repozytorium nie ma etapu publikacji |
 
