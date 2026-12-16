@@ -148,13 +148,14 @@ cycle_name=build-release
 # shellcheck source=tools/release/cycle-lib.sh
 . "$root/tools/release/cycle-lib.sh"
 
-# The clang of the MSVC wrappers: /usr/bin/clang, otherwise the newest versioned
-# /usr/bin/clang-<major> of the distribution (Debian installs clang-21 without the
-# link clang), unless the caller has set NURT_MSVC_CLANG.
-if [ -z "${NURT_MSVC_CLANG:-}" ] && [ ! -x /usr/bin/clang ]; then
-  versioned_clang="$(find /usr/bin -maxdepth 1 -name 'clang-[0-9]*' -printf '%f\n' 2>/dev/null | grep -E '^clang-[0-9]+$' | sort -t- -k2,2n | tail -n 1)"
+# The clang of the MSVC wrappers: clang of PATH, otherwise the newest versioned
+# clang-<major> of PATH (Debian installs clang-21 without the link clang), unless
+# the caller has set NURT_MSVC_CLANG.
+if [ -z "${NURT_MSVC_CLANG:-}" ] && ! command -v clang >/dev/null 2>&1; then
+  versioned_clang="$(compgen -c clang- | grep -E '^clang-[0-9]+$' | sort -u -t- -k2,2n | tail -n 1)"
   if [ -n "$versioned_clang" ]; then
-    export NURT_MSVC_CLANG="/usr/bin/$versioned_clang"
+    NURT_MSVC_CLANG="$(command -v "$versioned_clang")"
+    export NURT_MSVC_CLANG
   fi
 fi
 
