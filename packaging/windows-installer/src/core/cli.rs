@@ -130,7 +130,9 @@ const FLAGS: [Flag; 18] = [
     (&["--remove-config"], |cli| &mut cli.remove_config),
     (&["--no-animation", "--noanim"], |cli| &mut cli.no_animation),
     (&["--repair"], |cli| &mut cli.repair),
-    (&["--undo", "--uninstall", "/uninstall"], |cli| &mut cli.undo),
+    (&["--undo", "--uninstall", "/uninstall"], |cli| {
+        &mut cli.undo
+    }),
     (&["--elevated"], |cli| &mut cli.elevated),
     (&["-h", "--help", "/?"], |cli| &mut cli.help),
 ];
@@ -184,7 +186,10 @@ pub(crate) fn parse(arguments: &[String]) -> Result<Cli, String> {
         index += 1;
         let (name, inline) = split_value(argument);
         let lower = name.to_ascii_lowercase();
-        if let Some((_, field)) = FLAGS.iter().find(|(names, _)| names.contains(&lower.as_str())) {
+        if let Some((_, field)) = FLAGS
+            .iter()
+            .find(|(names, _)| names.contains(&lower.as_str()))
+        {
             *field(&mut cli) = true;
             continue;
         }
