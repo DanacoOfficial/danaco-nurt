@@ -88,6 +88,9 @@ their own version numbers, described in the specification.
 - `trash.purge` lists the entries of the volume once for the plan and uses
   that list when it applies; on a volume with thousands of entries it listed
   them twice and passed `run.wait`.
+- The note `detection_scope` names the skipped directories as the watch
+  scope, so a list of several directories no longer reads as one directory
+  that "holds" the entries (English and Polish).
 
 ## [0.1.12] - 2026-12-16
 

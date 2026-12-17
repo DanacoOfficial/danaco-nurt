@@ -67,12 +67,12 @@ pub const DETAILS: &[(&str, &str)] = &[
         "automatyczne wykrywanie zmian pominięte: skanowanie {1} trwało dłużej niż {2} s; podaj w `watch` katalogi, które program zmienia, albo użyj `track_changes: scan`",
     ),
     (
-        "automatic change detection skipped: {} holds more than {} entries; name the directories the program changes in `watch` or use `track_changes: scan`",
-        "automatyczne wykrywanie zmian pominięte: {1} zawiera więcej niż {2} wpisów; podaj w `watch` katalogi, które program zmienia, albo użyj `track_changes: scan`",
+        "automatic change detection skipped: the watch scope {} holds more than {} entries; name the directories the program changes in `watch` or use `track_changes: scan`",
+        "automatyczne wykrywanie zmian pominięte: zakres obserwacji {1} zawiera więcej niż {2} wpisów; podaj w `watch` katalogi, które program zmienia, albo użyj `track_changes: scan`",
     ),
     (
-        "automatic change detection skipped without a scan: {} held more than {} entries when it was scanned {} s ago; name the directories the program changes in `watch` or use `track_changes: scan`",
-        "automatyczne wykrywanie zmian pominięte bez skanowania: {1} zawierał więcej niż {2} wpisów przy skanowaniu {3} s temu; podaj w `watch` katalogi, które program zmienia, albo użyj `track_changes: scan`",
+        "automatic change detection skipped without a scan: the watch scope {} held more than {} entries when it was scanned {} s ago; name the directories the program changes in `watch` or use `track_changes: scan`",
+        "automatyczne wykrywanie zmian pominięte bez skanowania: zakres obserwacji {1} zawierał więcej niż {2} wpisów przy skanowaniu {3} s temu; podaj w `watch` katalogi, które program zmienia, albo użyj `track_changes: scan`",
     ),
     (
         "automatic change detection skipped: {} is the file system root, which holds too many entries to scan; name the directories the program changes in `watch` or use `track_changes: scan`",
