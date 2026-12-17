@@ -37,8 +37,8 @@ use nurt_contracts::record::{
 };
 use nurt_contracts::report::{Irreversible, Notable};
 use nurt_contracts::stage::{
-    ArgValue, BoundArgs, CancelReason, CancelToken, Event, EventSink, ExecCtx, Extensions,
-    OutputStream, RecordStream, StageImpl, StageInput,
+    ArgValue, BoundArgs, CancelReason, CancelToken, Event, EventSink, ExecCtx, ExecCtxBuilder,
+    Extensions, OutputStream, RecordStream, StageImpl, StageInput,
 };
 use nurt_contracts::value::{self, Record, RecordKind, Value};
 
@@ -151,6 +151,16 @@ fn context_with(
     config: Config,
     supervision: Option<Supervision>,
 ) -> (ExecCtx, Arc<Recorder>) {
+    let (builder, recorder) = builder_with(dir, config, supervision);
+    (builder.build(), recorder)
+}
+
+/// The builder of [`context_with`], for a context with more settings.
+fn builder_with(
+    dir: &Path,
+    config: Config,
+    supervision: Option<Supervision>,
+) -> (ExecCtxBuilder, Arc<Recorder>) {
     let recorder = Arc::new(Recorder::default());
     let mut extensions = Extensions::new();
     if let Some(supervision) = supervision {
@@ -171,7 +181,7 @@ fn context_with(
             cpus: 1,
         },
     };
-    let ctx = ExecCtx::builder(
+    let builder = ExecCtx::builder(
         Arc::new(SystemClock {
             origin: Instant::now(),
         }),
@@ -180,9 +190,8 @@ fn context_with(
     .state_dir(dir.to_path_buf())
     .config(Arc::new(config))
     .events(recorder.clone())
-    .extensions(extensions)
-    .build();
-    (ctx, recorder)
+    .extensions(extensions);
+    (builder, recorder)
 }
 
 fn context(dir: &Path) -> (ExecCtx, Arc<Recorder>) {

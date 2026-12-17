@@ -510,6 +510,9 @@ pub fn notable_text(code: Notable) -> Option<&'static str> {
         Notable::TrashConfigIgnored => {
             "pominięto ustawienia kosza w pliku konfiguracji niezaufanego projektu"
         }
+        Notable::UnknownConfigKey => {
+            "plik konfiguracji zawiera klucz, którego format nie definiuje; klucz pominięto"
+        }
         Notable::TrashOversize => "operacja jest większa niż limit rozmiaru kosza",
         Notable::SourceUnavailable => {
             "źródło danych systemu operacyjnego było niedostępne; wyniki są niepełne"

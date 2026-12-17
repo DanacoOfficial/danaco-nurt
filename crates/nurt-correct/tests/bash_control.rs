@@ -168,6 +168,25 @@ fn read_asks_the_user_and_the_answer_is_the_field_value() {
 }
 
 #[test]
+fn read_into_a_variable_that_is_not_a_name_is_refused() {
+    // A name built at run time or one the language does not accept would
+    // give `let  = ask ""` or `let 1x = ask ""`, which the language refuses.
+    for input in [
+        "read -r \"$v\"",
+        "read -p \"Name: \" \"$v\"",
+        "read -r ${v}",
+        "read -r x$v",
+        "read -r _x",
+        "read -r 1x",
+        "while read -r \"$v\"; do mkdir -p /srv/a; done < /srv/list.txt",
+    ] {
+        let error = error_of(input);
+        assert_eq!(error.code(), ErrorCode::Uncorrectable, "{input}");
+    }
+    assert_eq!(translated("read -r NAME_1"), "let name_1 = ask \"\"");
+}
+
+#[test]
 fn while_read_visits_the_lines_of_a_file() {
     assert_eq!(
         translated("while read line; do mkdir -p /srv/a; done < /srv/list.txt"),

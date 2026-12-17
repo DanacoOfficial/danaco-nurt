@@ -153,7 +153,11 @@ fn the_time_limit_stops_the_processes_of_the_run_before_the_rollback() {
     let written = || std::fs::read(&ticks).map_or(0, |text| text.len());
     let at_end = written();
     std::thread::sleep(Duration::from_millis(1_000));
-    assert_eq!(written(), at_end, "a process of the run outlived the rollback");
+    assert_eq!(
+        written(),
+        at_end,
+        "a process of the run outlived the rollback"
+    );
 }
 
 /// A read of a running job inside a script, `steps` or `each` returns its

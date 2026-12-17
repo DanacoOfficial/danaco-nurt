@@ -102,7 +102,7 @@ kolei w `parts`, każdą z:
 | `irreversible` | skutków części nie można wycofać; są wymienione w `irreversible` |
 | `error` | kod błędu, który zakończył część |
 | `iterations` | liczba iteracji części `loop` |
-| `op` | wpis kosza iteracji pętli z `atomic: false` |
+| `op` | wpis kosza części, która ma własny wpis; iteracje pętli z `atomic: false` go nie mają, pozostają we wpisie konstrukcji |
 | `note` | uwaga: limit zakończył pętlę, podgląd planuje jedną iterację |
 
 Gdy część zawodzi, cała konstrukcja jest wycofywana: status to `rolled_back`,
@@ -113,15 +113,24 @@ aby znaleźć jej cele i raz aby ją wykonać, oraz porównuje ścieżki po
 składnikach, z obydwoma separatorami i bez rozróżniania wielkości liter; w tym
 samym czasie działa tylko odczyt i planowanie iteracji, a ich zmiany są
 stosowane pojedynczo wewnątrz jednej transakcji. Iteracje uruchamia
-jednocześnie tylko wtedy, gdy ich cele są rozłączne, co ustala przez
+jednocześnie tylko wtedy, gdy ich cele są rozłączne i żadna iteracja nie
+przywraca własnych zmian po niepowodzeniu (`try`, łańcuch z `&&` lub `||`
+albo pętla z `atomic: false`, także w funkcji, którą wywołuje), ponieważ
+iteracje dzielą punkty zapisu jednej transakcji; ustala to przez
 zaplanowanie każdej iteracji przed startem; w przeciwnym razie iteracje
 wykonują się po kolei, a część `loop` mówi o tym w `note`. Z `preview: true`
 `repeat` lub `while` planuje jedną iterację (liczba iteracji jest znana dopiero
 po wykonaniu, `note` to podaje), a `each` planuje każdą iterację; status to
 `planned`, `changes` wymienia skutki każdej części i nic nie jest zmieniane.
-Pętla z `atomic: false` zachowuje iteracje ukończone przed niepowodzeniem,
-każdą w osobnym wpisie (`op` części); raport wskazuje iterację, która
-zawiodła.
+Pętla z `atomic: false` zachowuje iteracje ukończone przed niepowodzeniem w
+jednym wpisie konstrukcji: przywracane są tylko zmiany iteracji, która
+zawiodła, `changes` ich nie wymienia, jej części `step` mają status
+`rolled_back`, a raport wskazuje iterację, która zawiodła. Nic po pętli w
+konstrukcji się wtedy nie wykonuje. `repeat` z `atomic: false`, który
+osiąga swój limit, zachowuje swoje iteracje i kończy się błędem `E_LIMIT`;
+`repeat`, którego zmiany są wycofywane przy limicie, kończy się błędem
+`E_ROLLED_BACK` z przyczyną `E_LIMIT`. Blok `try`, który zawodzi, jest
+przywracany w ten sam sposób, zanim wykona się jego blok `on_error`.
 
 Rekordy (`exec`, `job`, `test`, `analysis`, `git`, `records.header` i
 `records.rows`) pojawiają się w swojej postaci JSON zdefiniowanej przez formaty
@@ -487,6 +496,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `trust_config_ignored` | warning | command | ustawienia zaufania w pliku konfiguracji projektu zostały zignorowane; projekt nie może sam uczynić się zaufanym |
 | `project_config_ignored` | notice | command | klucze pliku konfiguracji projektu spoza kluczy dozwolonych dla projektów zostały zignorowane |
 | `trash_config_ignored` | notice | command | ustawienia kosza niezaufanego projektu zostały zignorowane |
+| `unknown_config_key` | warning | command | plik konfiguracji zawiera klucz, którego format nie definiuje (na przykład literówka); klucz jest pomijany; `detail` podaje klucz i plik; podawane raz na sesję |
 | `trash_oversize` | warning | command | operacja przekracza limit rozmiaru kosza; pokazywane przez podgląd przed zmianą |
 | `source_unavailable` | warning | command | źródło danych systemu operacyjnego było niedostępne; wyniki są niekompletne |
 | `settings_broadcast` | notice | command | zmiana ustawień została rozesłana do działających programów |
@@ -554,7 +564,7 @@ zawiera natywne bajty `path`, gdy nie jest ono poprawnym Unicode.
 | `special_file` | zapisano urządzenie, potok, gniazdo lub plik pseudo |
 | `too_large_for_trash` | operacja jest większa niż limit dla jednego wpisu kosza |
 | `released_for_space` | zachowana zawartość części operacji zbiorczej została zwolniona dla miejsca na dysku |
-| `job_output_removed` | zachowane wyjście zadania w tle zostało usunięte wraz z zadaniem |
+| `job_output_removed` | zarezerwowana: żadne polecenie tej wersji jej nie podaje; `remove` na rekordach zadań usuwa wewnętrzny stan konsoli i nie jest oznaczane jako nieodwracalne |
 | `process_state_changed` | zmieniono stan działającego procesu: wstrzymany, wznowiony, zasygnalizowany lub z innym priorytetem |
 | `trash_entries_expired` | wpisy kosza wcześniejszych operacji wygasły z powodu tej operacji, na przykład gdy obniżono limity kosza |
 | `trash_error` | kosz zawiódł podczas zapisu operacji; zmianę wykonano bez zachowanej poprzedniej zawartości |
@@ -687,12 +697,14 @@ tablicę z jednym raportem na wykonany potok, w kolejności programu:
 ```json
 {
   "nurt": "1.0",
-  "report": { "nurt": "1.0", "status": "ok", "kind": "remove", "op": 21 },
+  "report": { "nurt": "1.0", "status": "ok", "kind": "remove",
+              "targets": { "count": 1 } },
   "reports": [
     { "nurt": "1.0", "status": "ok", "kind": "find",
       "records": { "type": "row", "rows": [ { "value": 3 } ] } },
     { "nurt": "1.0", "status": "ok", "kind": "remove", "op": 21,
-      "changes": [] }
+      "targets": { "count": 1 },
+      "changes": [ { "path": "/srv/build/a.tmp", "action": "delete" } ] }
   ]
 }
 ```
@@ -703,13 +715,17 @@ tablicę z jednym raportem na wykonany potok, w kolejności programu:
   rekordy.
 - `report` jest raportem całego programu. Jego `kind` to ostatnie polecenie
   skutkujące programu, w przeciwnym razie polecenie źródłowe pierwszego
-  potoku. Niesie zmiany, skutki nietypowe i nieodwracalne oraz błąd każdej
-  operacji, ale nie niesie rekordów, ponieważ rekordy należą do raportu ich
-  potoku.
+  potoku. Niesie skutki nietypowe i nieodwracalne oraz błąd każdej operacji,
+  a w `targets.count` liczbę ich celów, więc podaje `nothing_matched` tylko
+  wtedy, gdy żadna operacja nie wybrała celu; nie ma zmian, `op` ani
+  rekordów, ponieważ należą one do raportu ich potoku.
 - Skrypt zatrzymuje się na pierwszej operacji, która kończy się błędem;
   `reports` kończy się wtedy raportem tej operacji.
-- `rendered` zawiera tekst `report`, a po nim tekst każdego raportu z
-  `reports`, każdy zaczynający się w nowym wierszu.
+- `rendered` zawiera tekst każdego raportu z `reports`, każdy zaczynający się
+  w nowym wierszu, a po nich wiersze `report` dotyczące programu jako całości
+  (jego poprawki, wykonany program, parametry z wartościami domyślnymi i
+  czas); wiersz werdyktu oraz skutki nietypowe i nieodwracalne `report` nie są
+  powtarzane, ponieważ każdy potok podaje własne.
 - Raporty z `reports` nie są stronicowane i nie niosą `next_cursor`;
   stronicowanie i plik wyniku (`save_to`) dotyczą `report`.
 - Program z jedną operacją nie ma `reports`; jego `report` niesie rekordy jak

@@ -12,6 +12,8 @@
 //! The `doctor` subcommand: a table of checks of the installation.
 
 use comfy_table::{Table, presets};
+use nurt_contracts::config::CONFIG_FILE_VAR;
+use nurt_contracts::envelope::is_absolute_path;
 use nurt_core::Engine;
 use nurt_core::paths::PlatformPaths;
 
@@ -96,6 +98,57 @@ fn configuration_files(source: &dyn EngineSource) -> Vec<Check> {
         .collect()
 }
 
+/// Checks the file named by `NURT_CONFIG`, which the engine reads after the
+/// user file. As for the engine, an empty value names no file and a relative
+/// path is refused.
+fn named_configuration_file(source: &dyn EngineSource) -> Check {
+    let name = format!("{CONFIG_FILE_VAR} file");
+    let value = source
+        .host()
+        .env_var(CONFIG_FILE_VAR)
+        .filter(|value| !value.is_empty());
+    let Some(value) = value else {
+        return check(&name, Verdict::Ok, "not set");
+    };
+    let path = std::path::PathBuf::from(value);
+    if !is_absolute_path(&path.to_string_lossy()) {
+        check(
+            &name,
+            Verdict::Failed,
+            format!("{}, not an absolute path", path.display()),
+        )
+    } else if path.is_file() {
+        check(&name, Verdict::Ok, path.display().to_string())
+    } else {
+        check(
+            &name,
+            Verdict::Failed,
+            format!("{}, absent", path.display()),
+        )
+    }
+}
+
+/// Checks that every key of the configuration is defined by the format: a
+/// key with a typing error is ignored by the engine, so it is named here.
+fn configuration_keys(engine: &Engine) -> Check {
+    let unknown: Vec<String> = engine
+        .loaded_config()
+        .notes()
+        .iter()
+        .filter(|note| note.kind == nurt_contracts::config::ConfigNoteKind::UnknownKey)
+        .map(|note| format!("{} in {}", note.key, note.origin))
+        .collect();
+    if unknown.is_empty() {
+        check("configuration keys", Verdict::Ok, "every key is known")
+    } else {
+        check(
+            "configuration keys",
+            Verdict::Failed,
+            format!("unknown, ignored: {}", unknown.join("; ")),
+        )
+    }
+}
+
 /// Builds the check of the component from its outcome.
 fn component(name: &str, outcome: Result<(), nurt_contracts::error::Error>) -> Check {
     match outcome {
@@ -158,6 +211,8 @@ fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
         state_directory(engine),
     ];
     checks.extend(configuration_files(source));
+    checks.push(named_configuration_file(source));
+    checks.push(configuration_keys(engine));
     checks.push(services_check(&info.services));
     checks.push(trash_check(context));
     if let Some(note) = engine.volume_note() {
@@ -271,12 +326,44 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
     if !args.is_empty() {
         return Err(CliError::Usage("`doctor` takes no arguments".to_owned()));
     }
-    let context = Context::open(io.terminal, source)?;
+    let context = match Context::open(io.terminal, source) {
+        Ok(context) => context,
+        Err(error) => {
+            // The configuration files are the usual reason the engine does
+            // not open, so their checks are printed before the error, which
+            // keeps its message and its exit code.
+            write_table(io, &without_engine(&error, source))?;
+            return Err(error);
+        }
+    };
     let checks = gather(&context, source);
+    write_table(io, &checks)?;
+    let failed = checks.iter().any(|entry| entry.verdict == Verdict::Failed);
+    Ok(if failed { exit::FAILURE } else { exit::SUCCESS })
+}
+
+/// The checks that need no engine, and the failed check of the engine with
+/// the reason it did not open.
+fn without_engine(error: &CliError, source: &dyn EngineSource) -> Vec<Check> {
+    let reason = match error {
+        CliError::Language(error) => error.to_string(),
+        CliError::Usage(message) | CliError::Unavailable(message) | CliError::Failure(message) => {
+            message.clone()
+        }
+    };
+    let mut checks = vec![check("version", Verdict::Ok, text::VERSION)];
+    checks.extend(configuration_files(source));
+    checks.push(named_configuration_file(source));
+    checks.push(check("engine", Verdict::Failed, reason));
+    checks
+}
+
+/// Writes the checks as a table.
+fn write_table(io: &mut Io<'_>, checks: &[Check]) -> Result<(), CliError> {
     let mut table = Table::new();
     table.load_style(presets::NOTHING);
     table.set_header(["check", "result", "detail"]);
-    for entry in &checks {
+    for entry in checks {
         table.add_row([
             entry.name.as_str(),
             entry.verdict.label(),
@@ -284,8 +371,7 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
         ]);
     }
     writeln!(io.out, "{table}")?;
-    let failed = checks.iter().any(|entry| entry.verdict == Verdict::Failed);
-    Ok(if failed { exit::FAILURE } else { exit::SUCCESS })
+    Ok(())
 }
 
 #[cfg(test)]

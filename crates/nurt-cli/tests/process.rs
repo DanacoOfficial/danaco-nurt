@@ -459,6 +459,57 @@ fn doctor_lists_the_services_registered_by_the_engine() {
     }
 }
 
+/// The row of the check `name` in the table of `nurt doctor`.
+fn doctor_row<'t>(text: &'t str, name: &str) -> &'t str {
+    text.lines()
+        .find(|line| line.trim_start().starts_with(name))
+        .unwrap_or_else(|| panic!("no check `{name}` in {text}"))
+}
+
+#[test]
+fn doctor_reads_an_empty_nurt_config_as_not_set() {
+    // The engine reads an empty `NURT_CONFIG` as no file, so the check does
+    // not fail.
+    let home = tempfile::tempdir().unwrap();
+    let output = command(&["doctor"], home.path())
+        .env("NURT_CONFIG", "")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    let text = stdout(&output);
+    assert_eq!(output.status.code(), Some(0), "{text}{}", stderr(&output));
+    let row = doctor_row(&text, "NURT_CONFIG file");
+    assert!(row.contains(" ok ") && row.contains("not set"), "{row}");
+}
+
+#[test]
+fn doctor_lists_the_configuration_files_when_the_engine_does_not_open() {
+    let home = tempfile::tempdir().unwrap();
+    let missing = home.path().join("missing.toml");
+    let output = command(&["doctor"], home.path())
+        .env("NURT_CONFIG", &missing)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let text = stdout(&output);
+    let row = doctor_row(&text, "NURT_CONFIG file");
+    assert!(row.contains("failed") && row.contains("absent"), "{row}");
+    let engine = doctor_row(&text, "engine");
+    assert!(
+        engine.contains("failed") && engine.contains("E_IO"),
+        "{engine}"
+    );
+    for name in ["version", "system configuration", "user configuration"] {
+        doctor_row(&text, name);
+    }
+    assert!(
+        stderr(&output).contains("missing.toml"),
+        "{}",
+        stderr(&output)
+    );
+}
+
 #[test]
 fn read_of_a_key_uses_the_document_service() {
     let home = tempfile::tempdir().unwrap();

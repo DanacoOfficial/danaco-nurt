@@ -60,6 +60,11 @@ pub(crate) struct Launch {
     /// Time the run may take before it moves to the background; `None`
     /// keeps it in the foreground until it ends.
     pub(crate) wait: Option<Duration>,
+    /// Whether the deadline of the context of the job thread is the time
+    /// limit of the call that waits for the run. It is not in the detached
+    /// supervisor: its context lives as long as the supervisor, and the call
+    /// cancels the run through the job table when its own time limit passes.
+    pub(crate) call_deadline: bool,
 }
 
 impl Launch {
@@ -75,6 +80,7 @@ impl Launch {
             program,
             request,
             wait,
+            call_deadline: true,
         }
     }
 }
@@ -330,7 +336,9 @@ impl JobRun {
         // at once. The marker keeps the lock of its users to the end of the
         // job, so an interpreter that starts after the scan records itself.
         if let Some(marker) = watch_marker.as_mut() {
-            marker.wait_for_users(ctx).ok();
+            marker
+                .wait_for_users(ctx, self.call_deadline(&supervised))
+                .ok();
         }
         self.finish(supervised, process.as_ref(), end, scan, tx, store.as_ref());
         Ok(())
@@ -367,6 +375,13 @@ impl JobRun {
         self.table.write(file)
     }
 
+    /// Whether the deadline of the context still bounds the job: while the
+    /// call waits for it and the deadline is that of the call, see
+    /// [`Launch::call_deadline`].
+    fn call_deadline(&self, job: &Supervised) -> bool {
+        self.launch.call_deadline && !job.file.detached
+    }
+
     /// Supervises the process until it ends.
     fn supervise(
         &self,
@@ -380,7 +395,7 @@ impl JobRun {
             // The time limit of the program is a cancellation of the call: a
             // run that the call waits for ends with it, and the whole group
             // of its processes is stopped before the call goes on.
-            if !job.file.detached {
+            if self.call_deadline(job) {
                 self.ctx.checkpoint().ok();
             }
             // The cancellation goes first: a call cancelled in the cycle in

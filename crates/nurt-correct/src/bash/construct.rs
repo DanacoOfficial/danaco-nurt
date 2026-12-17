@@ -28,7 +28,7 @@ use super::params::{ParamKind, ScriptParam, rewrite_positionals};
 use super::session::{self, Session};
 use super::syntax::Connector;
 use super::table::BashTable;
-use super::tree::{print_program, print_text};
+use super::tree::{is_identifier, print_program, print_text};
 use super::{Assumption, Mode, TranslateContext, Translation};
 
 /// Rule of conditions, loops, functions and lists with changes.

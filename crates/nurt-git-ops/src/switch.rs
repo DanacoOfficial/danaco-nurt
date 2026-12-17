@@ -68,8 +68,9 @@ pub struct SwitchPlan {
     pub apply: ApplyPlan,
     /// Commit of `HEAD` before the switch; `None` on an unborn branch.
     pub head_before: Option<ObjectId>,
-    /// Commit of `HEAD` after the switch.
-    pub head_after: ObjectId,
+    /// Commit of `HEAD` after the switch; `None` when a branch is created
+    /// on an unborn branch, which leaves the new branch unborn as well.
+    pub head_after: Option<ObjectId>,
     /// Full name of the branch `HEAD` names after the switch; `None` when
     /// detached.
     pub branch: Option<String>,
@@ -84,8 +85,9 @@ pub struct SwitchOutcome {
     pub report: ApplyReport,
     /// Commit of `HEAD` before the switch.
     pub head_before: Option<ObjectId>,
-    /// Commit of `HEAD` after the switch.
-    pub head_after: ObjectId,
+    /// Commit of `HEAD` after the switch; `None` when the new branch is
+    /// unborn.
+    pub head_after: Option<ObjectId>,
     /// Branch named by `HEAD`; `None` when detached.
     pub branch: Option<String>,
     /// Paths whose local changes were carried over.
@@ -93,7 +95,8 @@ pub struct SwitchOutcome {
 }
 
 struct Target {
-    commit: ObjectId,
+    /// `None` for a branch created on an unborn branch without a start point.
+    commit: Option<ObjectId>,
     branch: Option<String>,
     to_label: String,
     create_from: Option<String>,
@@ -106,9 +109,10 @@ struct Target {
 ///
 /// `E_GIT_IN_PROGRESS` during a merge, rebase, cherry-pick, revert or
 /// `am`; `E_GIT_REF` when the branch exists for `create`, does not exist,
-/// or names a commit without `detach`; `E_GIT_REVISION` for an unknown
-/// revision; `E_GIT_DIRTY` when local changes or untracked files block the
-/// update; `E_IO` when the repository cannot be read.
+/// names a commit without `detach`, or is checked out in another working
+/// tree; `E_GIT_REVISION` for an unknown revision; `E_GIT_DIRTY` when local
+/// changes or untracked files block the update; `E_IO` when the repository
+/// cannot be read.
 pub fn plan_switch(ctx: &ApplyContext<'_>, request: &SwitchRequest) -> Result<SwitchPlan> {
     let repo = ctx.repo();
     refuse_in_progress(repo)?;
@@ -118,14 +122,19 @@ pub fn plan_switch(ctx: &ApplyContext<'_>, request: &SwitchRequest) -> Result<Sw
         .map(|name| name.as_bstr().to_string());
     let head_before = repo.head_id().ok().map(gix::Id::detach);
     let target = resolve(repo, request)?;
-    let head_tree = head_before.map(|id| tree_of(repo, id)).transpose()?;
-    let target_tree = tree_of(repo, target.commit)?;
-    let mut apply = if request.discard_changes {
-        plan_reset(ctx, &target_tree, ResetOptions::default())
-    } else {
-        plan_two_way(ctx, head_tree.as_ref().map(|id| id.as_ref()), &target_tree)
-    }
-    .map_err(|err| with_switch_fixes(err, request))?;
+    let mut apply = match target.commit {
+        Some(commit) => {
+            let head_tree = head_before.map(|id| tree_of(repo, id)).transpose()?;
+            let target_tree = tree_of(repo, commit)?;
+            if request.discard_changes {
+                plan_reset(ctx, &target_tree, ResetOptions::default())
+            } else {
+                plan_two_way(ctx, head_tree.as_ref().map(|id| id.as_ref()), &target_tree)
+            }
+            .map_err(|err| with_switch_fixes(err, request))?
+        }
+        None => unchanged_tree(),
+    };
     let from_label = match (&head_name, head_before) {
         (Some(name), _) => short_branch(name).to_owned(),
         (None, Some(id)) => id.to_string(),
@@ -134,15 +143,16 @@ pub fn plan_switch(ctx: &ApplyContext<'_>, request: &SwitchRequest) -> Result<Sw
     let null = ObjectId::null(repo.object_hash());
     if let Some(from) = &target.create_from
         && let Some(branch) = &target.branch
+        && let Some(commit) = target.commit
     {
         apply.refs.push(RefPlan::new(
             repo,
             branch,
-            RefTarget::Object(target.commit),
+            RefTarget::Object(commit),
             Some(line(
                 request,
                 null,
-                target.commit,
+                commit,
                 format!("branch: Created from {from}"),
             )),
         )?);
@@ -152,21 +162,28 @@ pub fn plan_switch(ctx: &ApplyContext<'_>, request: &SwitchRequest) -> Result<Sw
             .state_files
             .push(tracking_config(repo, short_branch(branch), remote, merge)?);
     }
-    let head_target = match &target.branch {
-        Some(branch) => RefTarget::Symbolic(branch.clone()),
-        None => RefTarget::Object(target.commit),
+    let head_target = match (&target.branch, target.commit) {
+        (Some(branch), _) => RefTarget::Symbolic(branch.clone()),
+        (None, Some(commit)) => RefTarget::Object(commit),
+        (None, None) => {
+            return Err(Error::new(
+                ErrorCode::Internal,
+                "a detached switch needs a commit",
+            ));
+        }
     };
-    apply.refs.push(RefPlan::new(
-        repo,
-        "HEAD",
-        head_target,
-        Some(line(
+    // `git` logs no move of `HEAD` from one unborn branch to another.
+    let head_line = target.commit.map(|commit| {
+        line(
             request,
             head_before.unwrap_or(null),
-            target.commit,
+            commit,
             format!("checkout: moving from {from_label} to {}", target.to_label),
-        )),
-    )?);
+        )
+    });
+    apply
+        .refs
+        .push(RefPlan::new(repo, "HEAD", head_target, head_line)?);
     if target.branch.is_none() {
         apply.notable.push(Notable {
             kind: "detached_head".to_owned(),
@@ -208,6 +225,18 @@ pub fn apply_switch(
         branch: plan.branch,
         carried,
     })
+}
+
+/// Plan that leaves the working tree and the index as they are.
+fn unchanged_tree() -> ApplyPlan {
+    ApplyPlan {
+        entries: Vec::new(),
+        index: None,
+        refs: Vec::new(),
+        state_files: Vec::new(),
+        carried: Vec::new(),
+        notable: Vec::new(),
+    }
 }
 
 /// Builds the reflog line of the switch.
@@ -302,7 +331,7 @@ fn resolve(repo: &gix::Repository, request: &SwitchRequest) -> Result<Target> {
     if request.detach {
         let spec = name.unwrap_or_else(|| "HEAD".to_owned());
         return Ok(Target {
-            commit: commit_of(repo, &spec)?,
+            commit: Some(commit_of(repo, &spec)?),
             branch: None,
             to_label: spec,
             create_from: None,
@@ -330,9 +359,10 @@ fn resolve(repo: &gix::Repository, request: &SwitchRequest) -> Result<Target> {
         return create_target(repo, request, name, full);
     }
     if branch_exists(repo, &full)? {
+        refuse_checked_out_elsewhere(repo, &full, &name)?;
         let commit = commit_of(repo, &full)?;
         return Ok(Target {
-            commit,
+            commit: Some(commit),
             branch: Some(full),
             to_label: name,
             create_from: None,
@@ -344,7 +374,7 @@ fn resolve(repo: &gix::Repository, request: &SwitchRequest) -> Result<Target> {
     {
         let remote_ref = format!("{REMOTES}{remote}/{name}");
         return Ok(Target {
-            commit: commit_of(repo, &remote_ref)?,
+            commit: Some(commit_of(repo, &remote_ref)?),
             branch: Some(full.clone()),
             to_label: name,
             create_from: Some(remote_ref),
@@ -352,6 +382,27 @@ fn resolve(repo: &gix::Repository, request: &SwitchRequest) -> Result<Target> {
         });
     }
     Err(not_a_branch(repo, &name))
+}
+
+/// Refuses the branch `full` when another working tree has it checked out,
+/// as `git` does.
+fn refuse_checked_out_elsewhere(repo: &gix::Repository, full: &str, name: &str) -> Result<()> {
+    // The caller has checked that the name is valid.
+    let Ok(full) = gix::refs::FullName::try_from(full) else {
+        return Ok(());
+    };
+    let Some(path) = nurt_git::branch::checked_out_elsewhere(repo, &full)? else {
+        return Ok(());
+    };
+    Err(Error::new(
+        ErrorCode::GitRef,
+        format!(
+            "'{name}' is already checked out in the working tree {}; switch that working tree to another branch first, or switch with detach: true",
+            path.to_language_string()
+        ),
+    )
+    .with_problem("checked_out_elsewhere")
+    .with_found(name.to_owned()))
 }
 
 /// Builds the target that creates the branch.
@@ -369,17 +420,34 @@ fn create_target(
         .with_problem("exists")
         .with_found(name));
     }
-    let start = request
-        .start_point
-        .clone()
-        .unwrap_or_else(|| "HEAD".to_owned());
+    let start = match &request.start_point {
+        Some(start) => start.clone(),
+        None if head_is_unborn(repo)? => {
+            return Ok(Target {
+                commit: None,
+                branch: Some(full),
+                to_label: name,
+                create_from: None,
+                tracking: None,
+            });
+        }
+        None => "HEAD".to_owned(),
+    };
     Ok(Target {
-        commit: commit_of(repo, &start)?,
+        commit: Some(commit_of(repo, &start)?),
         branch: Some(full),
         to_label: name,
         create_from: Some(start),
         tracking: None,
     })
+}
+
+/// Whether `HEAD` names a branch that has no commit yet. A branch created
+/// there without a start point is unborn too: `git` only points `HEAD` at it.
+fn head_is_unborn(repo: &gix::Repository) -> Result<bool> {
+    repo.head()
+        .map(|head| head.is_unborn())
+        .map_err(|err| io_error(err, "read HEAD"))
 }
 
 /// Builds the error for the name that is not a branch.
@@ -625,7 +693,7 @@ mod tests {
     fn switch_moves_head_and_writes_reflog() {
         let fixture = fixture();
         let outcome = switch(&fixture, &request("side")).expect("switch");
-        assert_eq!(outcome.head_after, fixture.side);
+        assert_eq!(outcome.head_after, Some(fixture.side));
         assert_eq!(git_file(&fixture, "HEAD"), "ref: refs/heads/side\n");
         let log = git_file(&fixture, "logs/HEAD");
         assert!(
@@ -665,6 +733,36 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::GitRef);
     }
 
+    /// Covers the case: creating a branch on an unborn branch points `HEAD`
+    /// at the new unborn branch and changes nothing else, as `git switch -c`.
+    #[test]
+    fn switch_create_on_an_unborn_branch_points_head_at_it() {
+        let fixture = fixture();
+        write_ref(&fixture.repo, "HEAD", "ref: refs/heads/fresh\n");
+        let root = fixture.repo.workdir().expect("workdir").to_path_buf();
+        let before = tree_state(&root);
+        let head_log = |fixture: &Fixture| {
+            std::fs::read_to_string(fixture.repo.git_dir().join("logs/HEAD")).ok()
+        };
+        let log_before = head_log(&fixture);
+        let mut create = request("topic");
+        create.create = true;
+        let outcome = switch(&fixture, &create).expect("switch");
+        assert_eq!(outcome.head_before, None);
+        assert_eq!(outcome.head_after, None);
+        assert_eq!(outcome.branch.as_deref(), Some("refs/heads/topic"));
+        assert_eq!(git_file(&fixture, "HEAD"), "ref: refs/heads/topic\n");
+        assert!(!fixture.repo.git_dir().join("refs/heads/topic").exists());
+        assert_eq!(head_log(&fixture), log_before);
+        let mut worktree_before = before.clone();
+        worktree_before.retain(|path, _| !path.starts_with(".git"));
+        let mut worktree_after = tree_state(&root);
+        worktree_after.retain(|path, _| !path.starts_with(".git"));
+        assert_eq!(worktree_after, worktree_before);
+        fixture.log.undo_last();
+        assert_eq!(tree_state(&root), before);
+    }
+
     /// Covers the case: switch detach points head at commit.
     #[test]
     fn switch_detach_points_head_at_commit() {
@@ -692,6 +790,35 @@ mod tests {
         assert_eq!(error.data().problem.as_deref(), Some("expected_branch"));
         let error = switch(&fixture, &request("nope")).expect_err("unknown");
         assert_eq!(error.code(), ErrorCode::GitRevision);
+    }
+
+    /// Covers the case: switch refuses a branch checked out in another
+    /// working tree and detach still checks out its commit.
+    #[test]
+    fn switch_refuses_a_branch_checked_out_in_another_worktree() {
+        let fixture = fixture();
+        let elsewhere = fixture._dir.path().join("wt");
+        write_ref(&fixture.repo, "worktrees/wt/HEAD", "ref: refs/heads/side\n");
+        write_ref(
+            &fixture.repo,
+            "worktrees/wt/gitdir",
+            &format!("{}\n", elsewhere.join(".git").display()),
+        );
+        let error = switch(&fixture, &request("side")).expect_err("checked out");
+        assert_eq!(error.code(), ErrorCode::GitRef);
+        assert_eq!(
+            error.data().problem.as_deref(),
+            Some("checked_out_elsewhere")
+        );
+        let message = &error.data().message;
+        assert!(message.contains("/wt"), "{message}");
+        assert_eq!(git_file(&fixture, "HEAD"), "ref: refs/heads/main\n");
+        let detach = SwitchRequest {
+            detach: true,
+            ..request("side")
+        };
+        let outcome = switch(&fixture, &detach).expect("detach");
+        assert_eq!(outcome.head_after, Some(fixture.side));
     }
 
     /// Covers the case: switch refuses local change and discard changes overrides.

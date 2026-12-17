@@ -118,7 +118,7 @@ fn place(
         return Ok(TrashPlace::Inactive(reason));
     }
     let change = match registry.lookup(fs, volume)? {
-        Lookup::Current(dir) => return current(fs, registry, volume, dir),
+        Lookup::Current(dir) => return current(fs, config, registry, volume, dir),
         Lookup::Relocated { dir, previous } => {
             let earlier = registry.previous_of(fs, &previous);
             registry.store(fs, record(volume, &dir, earlier))?;
@@ -149,11 +149,12 @@ fn place(
 /// system trash and the old directory is recorded as its predecessor.
 fn current(
     fs: &dyn FsWrite,
+    config: &NurtTrashConfig,
     registry: &Registry,
     volume: &VolumeInfo,
     dir: AbsPath,
 ) -> FsResult<TrashPlace> {
-    if is_system_trash(fs, volume, &dir)? {
+    if !config.anchors.is_empty() || is_system_trash(fs, volume, &dir)? {
         return Ok(TrashPlace::Active { dir, change: None });
     }
     let target = match system_trash(fs, volume)? {
@@ -183,10 +184,20 @@ fn select_trash(
     volume: &VolumeInfo,
     within: &[AbsPath],
 ) -> FsResult<Option<AbsPath>> {
+    let holder = anchor::trash_dir_name(&config.dir_name, anchor::HOST_OS);
+    if !config.anchors.is_empty() {
+        return anchor::select_nested_listed(
+            fs,
+            volume,
+            &listed_anchors(config),
+            &holder,
+            location::TRASH_NAME,
+            anchor::HOST_OS,
+        );
+    }
     if let Some(dir) = system_trash(fs, volume)? {
         return Ok(Some(dir));
     }
-    let holder = anchor::trash_dir_name(&config.dir_name, anchor::HOST_OS);
     anchor::select_nested(
         fs,
         volume,
@@ -195,6 +206,17 @@ fn select_trash(
         location::TRASH_NAME,
         anchor::HOST_OS,
     )
+}
+
+/// Directories of the setting `nurt-trash.anchors`; an entry that is not an
+/// absolute path is skipped, as the loading of the configuration already
+/// refuses it.
+pub(crate) fn listed_anchors(config: &NurtTrashConfig) -> Vec<AbsPath> {
+    config
+        .anchors
+        .iter()
+        .filter_map(|dir| AbsPath::new(std::path::PathBuf::from(dir)).ok())
+        .collect()
 }
 
 /// System trash directory of the account on `volume`, completed with the
@@ -505,6 +527,27 @@ mod tests {
             &from
                 .read("/home/user/.local/state/nurt/volumes.json")
                 .unwrap(),
+        );
+    }
+
+    /// Covers the case: the setting `nurt-trash.anchors` keeps the trash in the
+    /// listed directory of the volume, and a volume without a listed
+    /// directory keeps none.
+    #[test]
+    fn listed_anchors_hold_the_trash_of_their_volume_only() {
+        let (fs, registry) = setup();
+        fs.mkdir_p("/mnt/data/app");
+        let mut config = NurtTrashConfig::default();
+        config.anchors = vec![nurt_testkit::paths::abs("/home/user/project")];
+        let inside = resolve(&fs, &config, &registry, &abs("/home/user/project/a.txt")).unwrap();
+        assert_eq!(
+            trash_dir(&inside),
+            nurt_testkit::paths::abs(&format!("/home/user/project/{}", expected_name()))
+        );
+        let elsewhere = resolve(&fs, &config, &registry, &abs("/mnt/data/app/b.txt")).unwrap();
+        assert_eq!(
+            elsewhere.place,
+            TrashPlace::Inactive(InactiveReason::NoAnchor)
         );
     }
 

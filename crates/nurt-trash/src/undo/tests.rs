@@ -960,6 +960,39 @@ fn undo_paths_undoes_selected_items_until_the_entry_is_undone() {
     assert_eq!(whole.code, ErrorCode::LogNoop);
 }
 
+/// Covers the case: undo of paths whose changes are already undone reports
+/// the paths, and the state of the operation that is only partly undone.
+#[test]
+fn undo_paths_already_undone_reports_the_partial_state_of_the_entry() {
+    let log = TestLog::new();
+    log.op(None)
+        .create("/home/user/a", b"a")
+        .create("/home/user/b", b"b")
+        .commit();
+    let paths = request(
+        UndoSelector::Paths {
+            op: OpId(1),
+            paths: vec![fs_path("/home/user/a")],
+        },
+        OnConflict::Report,
+        None,
+    );
+    undo(&log, &paths).unwrap();
+    let error = undo(&log, &paths).unwrap_err();
+    assert_eq!(error.code, ErrorCode::LogNoop);
+    assert_eq!(error.problem.as_deref(), Some("already_undone"));
+    assert_eq!(
+        error.details.get("state"),
+        Some(&serde_json::json!("partial"))
+    );
+    assert!(
+        !error.message.contains("operation 1 is already undone"),
+        "{}",
+        error.message
+    );
+    assert_eq!(log.entry(OpId(1)).state, EntryState::Partial);
+}
+
 /// Checks that undo paths checks only selected items.
 #[test]
 fn undo_paths_checks_only_selected_items() {

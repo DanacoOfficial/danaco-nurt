@@ -50,6 +50,13 @@ temporary directory with three subdirectories and passes them to the server:
 | `state` | environment variable `NURT_STATE_DIR` | log, trash and other state of the instance |
 | `config` | environment variable `NURT_CONFIG` (path of `config/config.toml`) | configuration of the case with its placeholders replaced (see "Placeholders"); empty when the case has none |
 
+The runner also sets `NURT_TRASH_ANCHORS` to the temporary directory of the
+case and, when the case has one, to its directory on the second volume. The
+command log and the trash of the instance then lie in `.nurt` inside these
+directories and are removed with them: a case that sets small trash limits or
+undoes its changes does not touch the trash of the account that runs the
+suite, nor that of the cases running beside it.
+
 A case that requires fixtures also gets the fixtures described in "Fixtures".
 
 The server starts with a clean environment: besides the variables of this
@@ -451,6 +458,7 @@ against it, adding `format` to a snapshot embedded in a case. The member
 | `entries[].type` | text | `file`, `dir` or `symlink` |
 | `entries[].content_utf8` | text | content of a file as UTF-8 text |
 | `entries[].content_base64` | text | content of a file in standard Base64 with padding; exactly one of the two content members is present for a file |
+| `entries[].repeat` | integer, default `1` | number of copies of the content that form the file; describes a large file without spelling out its content; the whole file is at most 64 MiB; files only |
 | `entries[].mode` | text | permission bits as four octal digits, for example `"0755"`; applied and compared only on Unix |
 | `entries[].mtime` | text | modification time of a file, RFC 3339 in UTC with whole seconds |
 | `entries[].target` | text | target of a symbolic link, written as stored in the link |

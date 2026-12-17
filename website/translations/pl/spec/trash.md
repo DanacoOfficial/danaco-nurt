@@ -286,7 +286,10 @@ wpisy innych kont, więc host uruchamiany często może ustawić odstęp
 przeglądu (`LogBuilder::review_interval`; program `nurt` ustawia 60
 sekund). W odstępie po przeglądzie `recover` pomija przebieg wygaszania, chyba
 że zmienił się rozruch, konto wykonało operację (zmieniła się długość jego
-indeksu operacji) albo zmieniły się ustawienia retencji. Zapis ostatniego
+indeksu operacji) albo zmieniły się ustawienia retencji. `undo` i `redo`
+wykonują przebieg wygaszania według tej samej zasady, zanim odczytają wpisy,
+więc wpis, który późniejsze operacje wyprowadziły poza limit kroków, nigdy nie
+zostaje cofnięty w odstępie przeglądu. Zapis ostatniego
 przeglądu to plik `review-stamp.json` w katalogu stanu. Usługa miejsca,
 `sweep`, `trash.limits`, `trash.pin` i `trash.purge` nie korzystają z
 odstępu. Wpis może więc przeżyć swój limit wieku najwyżej o długość odstępu, a

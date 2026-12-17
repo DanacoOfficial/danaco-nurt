@@ -28,6 +28,202 @@ their own version numbers, described in the specification.
   release) reports a website version that differs from the version of Nurt.
   The site of release 0.1.12 was built with the version 0.1.11 and the release
   host refused to publish it.
+- `write "/dev/null"` and other writes to a special file that does not support
+  synchronization end with `ok`; the synchronization returned `EINVAL` (22),
+  which ended the write with `E_ROLLBACK_FAILED`.
+- `|>` after a construct (`each`, `when`, `repeat`, `steps`) is the syntax
+  error `pipe_after_statement`, which says that a construct passes no records
+  on; the message no longer read "expected … `|>` …, found `|>`".
+- The adversarial correction cases no longer use the typo `srt`, the name of a
+  program installed on some systems: a bare word that names a program of the
+  search path runs it, so the case depended on the machine of the run.
+- `nurt doctor` shows the file named by `NURT_CONFIG` and a check
+  `configuration keys` that fails and names every key the format does not
+  define (for example the typing error `scope.free_dirz`) with its file; the
+  engine ignores such a key, and it was reported nowhere.
+- `README.md` lists the macOS archives of release 0.1.12; it said that macOS is
+  built from source.
+- The documentation of `nurt ast` says that the argument is the program text
+  itself, not a file path as for `check` and `fmt`, and that a file is given
+  with `-` on the standard input.
+- The entry `git.stage`, `git.restore`, `git.commit` and `git.review` of 0.1.12
+  is exact about `base`: without `cd` or `git -C`, a git command with only the
+  call parameter `base` is `E_UNCORRECTABLE` whose `fix` holds the corrected
+  command for the repository of `base`; the repository is offered, never
+  chosen.
+- An append to a special file (`write "/dev/null" "x" mode: append`) ends with
+  `ok` and an irreversible change without a hash of the state after it; the
+  hash read the device back, which `/dev/null` answers with `ENXIO`.
+- A bare word that is the name of a parameter, a function parameter, a loop
+  variable or a `let` (`search pattern "/src"` under `params { pattern: text }`)
+  is `E_UNCORRECTABLE` that offers `@pattern` and `"pattern"`; it was read as
+  the text `pattern`, and `nurt check` did not report it.
+- The help of `repeat` says that a loop whose changes are rolled back ends with
+  `E_ROLLED_BACK` whose cause is `E_LIMIT`.
+- `replace`, `edit` and the other commands that change text through a link
+  change the file the link names, as `write` does; they ended with `E_STALE`
+  every time, because the tag of the link was checked against the file it
+  names, and `fix` repeated the same program.
+- Relative paths resolved against the call parameter `base` (rule `L23`) no
+  longer count against the correction budget; a change with more than four
+  of them ended with `E_AMBIGUOUS`.
+- The help of `each` says that `parallel: N` applies to an atomic loop and that
+  with `atomic: false` the block runs in order.
+- `session.summary` honours the time limit and the cancellation of the call
+  while it reads the files of a long session and while it summarizes them; a
+  session of thousands of changed files ran on past `timeout`.
+- The result of a `run` job delivered with the next answer keeps the `diff`,
+  `diff_context`, `max_chars`, `budget_chars`, `fields` and `limit` of the call
+  that started it.
+- A content shortened by `max_chars` is no longer marked
+  `[no line ending at the end]`: the cut says nothing about the end of the
+  file.
+- A key of a configuration file that the format does not define, and a key
+  ignored at its level, are reported once for each session with the notable
+  effect `unknown_config_key` (warning) or the effect of the ignored key, with
+  the key and its file; `unknown_config_key` is a new code of the report.
+- `jobs` no longer fails as a whole when the lock of one running job cannot
+  be opened (a job that a process with other rights started); that job is
+  read as its file says, and the other jobs are listed.
+- `trash.purge` lists the entries of the volume once for the plan and uses
+  that list when it applies; on a volume with thousands of entries it listed
+  them twice and passed `run.wait`.
+- The note `detection_scope` names the skipped directories as the watch
+  scope, so a list of several directories no longer reads as one directory
+  that "holds" the entries (English and Polish).
+- Conformance cases no longer share the trash and the command log of the
+  account: the new key `nurt-trash.anchors` (variable `NURT_TRASH_ANCHORS`)
+  names the directories that hold them, and the runner sets it to the
+  directory of each case. A case with a 1 KiB limit no longer releases the
+  entries of the cases beside it or of the account, and `undo` no longer
+  waits behind the lock of the account.
+- The size cases of `log/semantics` use budgets of 1 MiB, the smallest the
+  size limit accepts, instead of 1 KiB, which `trash.limits` rejected; a
+  snapshot entry may give `repeat` to form a large file from copies of its
+  content. The step-limit cases make their changes without a session, since
+  the entries of a session that has not ended do not expire by steps, and the
+  history case accepts the `expires` field that `spec/records.md` defines.
+- `undo` and `redo` run the expiry review that the operations since the last
+  review made due before they read the entries, so an entry that later
+  operations put over the step limit fails with `E_TRASH_EXPIRED` at once
+  instead of staying undoable for up to the review interval of 60 seconds.
+  The record of a review now holds the state observed before the review read
+  the entries, and it measures the operation index where the command log
+  keeps it: it read the length of a file in the state directory that does
+  not exist when the command log lies elsewhere, so after one review no
+  operation made the next review due for 60 seconds.
+- `spec/report.md` marks the reason `job_output_removed` as reserved:
+  `remove` on job records deletes internal state of the console and is not
+  marked irreversible, as `docs/commands/jobs.md` and the mandatory case
+  `exec/core/remove/job-irreversible` state; the log case now agrees.
+- `retry` reports the changes of the retried program whose previous content
+  was not kept as `previous_content_not_kept`, as `run` does.
+- Log cases follow the documentation: a pin creates no trash entry, a session
+  scope of `trash.limits` creates none either, an `options` request only
+  reads, an entry partly undone by `paths` stays undoable for its remaining
+  items, and `schedule.run` reports no `op` of its own.
+- `undo` of operations that create a file and later remove or move it, in
+  one operation or across several (`undo to:`, `undo session: true`,
+  `undo file:`), no longer fails with `E_NOT_FOUND` (`preserve failed`); the
+  file is removed again and the other changes are undone. An undo that brings
+  back a removed directory, link or file in place of an entry of another kind
+  that a later operation created at the same path removes the newer entry
+  first: it failed with `E_EXISTS` or `E_IO`, and for a link it wrote the old
+  content of the file through the link into the file the link named. The
+  restores of one path run from the newest change to the oldest, also when
+  removals and creations of the path alternate.
+- `undo N paths: [...]` for paths whose changes are already undone reports
+  `already_undone` with the state of the operation (`partial`) and a message
+  about the paths; it said that the whole operation was already undone.
+- Git commands and `info details: [git]` find the repository of a file given
+  as the path, and of the `.git` file of a linked working tree, instead of
+  reporting `E_GIT_NOT_REPOSITORY`.
+- `git.switch create: true` on a branch without commits points `HEAD` at the
+  new branch and keeps the index and the working tree, as `git switch -c`
+  does, instead of failing with `E_GIT_REVISION`.
+- `git.commit sign_off: true` and `trailers` add their lines to the trailer
+  block as `git` does when the message ends with blank lines or a
+  `(cherry picked from commit …)` line, instead of starting a new paragraph
+  or repeating the sign-off.
+- `git.switch` refuses a branch that another working tree has checked out
+  with `E_GIT_REF` (`checked_out_elsewhere`), as `git switch` does, instead
+  of checking it out twice.
+- `replace`, `edit`, `insert`, `patch` and `remove` of lines accept the etag
+  that `read` and `info` give for a path that is a symbolic link, in
+  `if_match` and in the records of `read |> replace`; since changes are made
+  through links they ended with `E_STALE` every time, and the suggested fix
+  repeated the same program.
+- `search` searches a file named through a symbolic link given as a path or
+  as an input `entry`, as `grep` and `rg` do; such a link was skipped without
+  a match or a notable effect. Links inside a directory are still not
+  followed.
+- `read` with several `lines` ranges keeps the last line of a file without a
+  final line ending apart from the range read after it; the two lines were
+  joined into one in `text`.
+- `lines` and `search` number the lines of a `content` record read with
+  several ranges (`read … lines: [3..4, 8..9]`) as in the file; they numbered
+  them from 1, so `|> lines range:` picked other lines and
+  `|> search |> replace` failed with `E_STALE`.
+- A program started with `run` is no longer stopped with `E_CANCELLED` a few
+  milliseconds after its start once the background job supervisor has been
+  running for two minutes; the supervisor applied its own time limit to every
+  run it hosted.
+- An empty environment variable name given to `run` is reported as an empty
+  name, without the advice to give a name without it.
+- `watch` on Linux reports a rename within the watched directories as one
+  `rename` record with `from`; it also gave a `remove` of the old path and a
+  `create` of the new one, contrary to the documentation.
+- A cron schedule in a time zone whose change to daylight saving time skips
+  less than an hour, such as `Australia/Lord_Howe`, no longer loses a run
+  that falls after the gap on the same day.
+- A loop with `atomic: false` and a failed `try` block no longer list the
+  changes they rolled back; nothing after a failed loop with `atomic: false`
+  runs in the enclosing construct, and `repeat` with `atomic: false` keeps its
+  iterations at its limit and ends with `E_LIMIT` instead of rolling them
+  back.
+- `each` with `parallel: N` no longer loses changes when an iteration holds a
+  `try`, a chain or a loop with `atomic: false`: the iterations shared the
+  savepoints of one transaction, so files reported as created could be
+  missing while the status was `ok`. Such iterations run in order and the
+  `loop` part says so.
+- Numeric functions (`pow`, `shift_left`, `to_int`, `quotient`, `bit_not`,
+  `round`, `sum`) report an integer result outside ±(2^53 − 1) as an
+  overflow (`E_INVALID_VALUE`, problem `overflow`), as the operators do; they
+  returned integers outside the range of an `int`.
+- The help of the syntax describes the connectors `&&` and `||` instead of
+  saying that a program has none.
+- The background job supervisor no longer inherits the 120 s time limit of a
+  call, which cancelled the runs it hosted once it had been up for two
+  minutes.
+- The report of a script with several pipelines counts their targets and no
+  longer says `nothing_matched` when they changed something;
+  `spec/report.md` describes the report of the program as it is: it has no
+  changes and no `op`, which belong to the reports of the pipelines.
+- `nurt doctor` reads an empty `NURT_CONFIG` as no file, as the engine does,
+  and fails the check for a relative path. When the engine cannot be opened
+  (invalid TOML, a missing `NURT_CONFIG` file), the table still lists the
+  version, the configuration files and a failed `engine` check with the
+  error, and the exit code is that of the error; only the error was printed.
+- A key that a `[[programs.catalogs]]` entry does not define (`prioirty`) is
+  reported as an unknown configuration key, for example
+  `programs.catalogs[2].prioirty`, and `nurt doctor` lists it; it was dropped
+  without a note.
+- The adversarial correction cases no longer use the word `port`, the command
+  of MacPorts on macOS; the case depended on the programs installed on the
+  machine of the run.
+- The translation of the bash `read` into a variable written as an expansion
+  (`read -r "$v"`) or not as a name (`read 1x`) ends with `E_UNCORRECTABLE`
+  and a hint, instead of `E_INTERNAL_CORRECTION`.
+- Correction no longer ends with `E_INTERNAL_CORRECTION` for a path with a
+  leading `//` (the root outside Windows), a `.` segment
+  (`/home/user/./app`) or a `~name` relative path, for a count written as a
+  text (`first "5"`), or for a text with an unknown escape in a pattern place
+  that also has a valid escape (`search "\\\d+" …`), which is read as a
+  regular expression. Such a text with a line break ends with `E_ESCAPE` and
+  its raw-text fix, since a regular expression cannot hold a line break.
+- A `while` loop written on one line (`while true { evaluate 1 }`) is read as
+  a loop of the language; it ended with `E_UNCORRECTABLE` "shell syntax has
+  no translation: do".
 
 ## [0.1.12] - 2026-12-16
 

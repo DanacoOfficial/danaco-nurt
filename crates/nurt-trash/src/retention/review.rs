@@ -42,7 +42,6 @@ use serde::{Deserialize, Serialize};
 
 use super::expiry::resolve_config;
 use super::port::{Area, RetentionStore};
-use crate::layout::INDEX_FILE;
 
 /// Name of the file in the state directory of the account that holds the
 /// [`ReviewStamp`].
@@ -95,7 +94,7 @@ impl ReviewStamp {
                 .map_err(|e| internal(&e))?;
         Ok(Self {
             at: store.clock(),
-            index_len: store.file_len(Area::State, INDEX_FILE)?.unwrap_or(0),
+            index_len: store.index_len()?,
             settings: fnv1a(&settings),
         })
     }
@@ -147,15 +146,17 @@ pub(crate) fn is_recent(store: &dyn RetentionStore, interval: Duration) -> bool 
         && (0..i128::try_from(interval.as_nanos()).unwrap_or(i128::MAX)).contains(&elapsed_ns)
 }
 
-/// Records that a review ended now.
+/// Records a review that started at `started`, the state observed before the
+/// review read the first entry. A commit made while the review ran changes
+/// the operation index after that observation, so the record does not cover
+/// it and the next review sees its entry; a state observed at the end would
+/// claim entries that the review never read.
 ///
 /// # Errors
 ///
-/// Returns `E_CONFIG` for an invalid configuration and `E_IO` when the record
-/// cannot be written.
-pub(crate) fn record(store: &dyn RetentionStore) -> Result<()> {
-    let stamp = ReviewStamp::observe(store)?;
-    let content = serde_json::to_vec(&stamp).map_err(|e| internal(&e))?;
+/// Returns `E_IO` when the record cannot be written.
+pub(crate) fn record(store: &dyn RetentionStore, started: &ReviewStamp) -> Result<()> {
+    let content = serde_json::to_vec(started).map_err(|e| internal(&e))?;
     store.write_file(Area::State, REVIEW_FILE, &content)
 }
 

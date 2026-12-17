@@ -943,6 +943,9 @@ const TEXT_COLUMN: &str = "text";
 /// Line written after a content that does not end with a line ending.
 const NO_LINE_ENDING: &str = "[no line ending at the end]";
 
+/// Field that marks a record whose texts `max_chars` shortened.
+const TRUNCATED_COLUMN: &str = "truncated";
+
 /// Line written in place of a content of no characters.
 const EMPTY_CONTENT: &str = "[empty]";
 
@@ -1067,8 +1070,10 @@ fn has_gutter(row: &Record) -> bool {
 /// Writes a content as its lines. With `numbers` the lines are written with
 /// a gutter of their numbers, right-aligned to the widest; the text of the
 /// record is not changed. A content of no characters and a content without a
-/// line ending at its end are marked, because the lines alone show neither.
-fn content_lines(out: &mut Lines, text: &str, numbers: Option<&[u64]>) {
+/// line ending at its end are marked, because the lines alone show neither;
+/// a text cut by `max_chars` (`cut`) ends where it was cut, which says nothing
+/// about the end of the file, so it gets no such mark.
+fn content_lines(out: &mut Lines, text: &str, numbers: Option<&[u64]>, cut: bool) {
     if text.is_empty() {
         out.plain(EMPTY_CONTENT);
         return;
@@ -1084,7 +1089,7 @@ fn content_lines(out: &mut Lines, text: &str, numbers: Option<&[u64]>) {
             None => out.plain(line),
         }
     }
-    if !text.ends_with(['\n', '\r']) {
+    if !cut && !text.ends_with(['\n', '\r']) {
         out.plain(NO_LINE_ENDING);
     }
 }
@@ -1537,7 +1542,8 @@ fn content_block(out: &mut Lines, report: &Report, row: &Record, text: &str, bas
     }
     let numbers = line_numbers(row, text.lines().count());
     let gutter = has_gutter(row) && !carries_numbers(text, numbers.first().copied().unwrap_or(1));
-    content_lines(out, text, gutter.then_some(numbers.as_slice()));
+    let cut = matches!(row.get(TRUNCATED_COLUMN), Some(Value::Bool(true)));
+    content_lines(out, text, gutter.then_some(numbers.as_slice()), cut);
 }
 
 /// Appends the block of changes to the lines.

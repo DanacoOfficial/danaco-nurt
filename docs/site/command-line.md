@@ -24,7 +24,7 @@ nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--answer] [--json
 nurt script <file.nurt> [--preview]
 nurt check <file.nurt | -e '<program>'>
 nurt fmt <file.nurt> [--variant a|b|c]
-nurt ast [--from a|b|c|json] [--to json|cbor|a|b|c] <input>
+nurt ast [--from a|b|c|json] [--to json|cbor|a|b|c] <program text | ->
 nurt schema ast|bound|report|request|config|tool
 nurt schema tool [--format <format>] [--language en|pl] [--groups core|all|<group>,<group>...]
 nurt catalog [command | group]

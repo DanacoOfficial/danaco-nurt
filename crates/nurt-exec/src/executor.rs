@@ -389,6 +389,10 @@ struct RunState {
     handle: Option<nurt_contracts::log::OpHandle>,
     /// Value given by the `return` that ended the running function.
     returned: Option<Value>,
+    /// A part restores its own changes when it fails (`try`, a member of a
+    /// chain, an iteration of a loop with `atomic: false`): it sets, or in a
+    /// preview would set, a savepoint of the transaction.
+    restores: bool,
 }
 
 struct Execution<'e> {

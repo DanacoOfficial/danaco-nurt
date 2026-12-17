@@ -721,6 +721,21 @@ pub(crate) fn noop_error(op: OpId, state: Option<EntryState>) -> Error {
     }
 }
 
+/// `E_LOG_NOOP` for paths of an operation whose changes are already undone,
+/// while the operation itself is committed or partial.
+pub(crate) fn paths_undone_error(op: OpId, state: EntryState) -> Error {
+    Error::new(
+        ErrorCode::LogNoop,
+        format!(
+            "the changes of these paths in operation {op} are already undone; list its items with history {op} details: true",
+            op = op.0
+        ),
+    )
+    .with_problem("already_undone")
+    .with_detail("op", Value::from(op.0))
+    .with_detail("state", state_value(state))
+}
+
 /// `E_LOG_NOOP` for an entry of `erase`: the command removed its targets
 /// on request without keeping their content, so there is nothing to restore.
 pub(crate) fn erased_error(op: OpId) -> Error {

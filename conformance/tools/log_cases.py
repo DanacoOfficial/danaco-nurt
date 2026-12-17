@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import suite
 from parity_model import (
-    REMOVED, UNCHANGED, Collection, changed, entry, gzip_bytes, records, row, tree, zip_bytes,
+    REMOVED, UNCHANGED, Collection, Repeated, changed, entry, gzip_bytes, records, row, tree, zip_bytes,
 )
 
 LOG = "log"
@@ -41,10 +41,10 @@ OP_SIZE_LIMIT = "../exec/config/op-size-limit.toml"
 SIZE_BUDGET = "../exec/config/size-budget.toml"
 SIZE_BUDGET_KEEP = "../exec/config/size-budget-keep.toml"
 VOLUME_MAX_SIZE = "../exec/config/volume-max-size.toml"
-BIG = "x" * 4095 + "\n"
-"""File content above the size limits of 1 KiB set by the configurations of the size cases."""
-HALF_BUDGET = "y" * 699 + "\n"
-"""File content of which one copy fits a size limit of 1 KiB and two copies do not."""
+BIG = Repeated("x" * 1023 + "\n", 2048)
+"""File content of 2 MiB, above the size limits of 1 MiB set by the size cases and above `max_op_size` 1 KiB."""
+HALF_BUDGET = Repeated("y" * 1023 + "\n", 700)
+"""File content of 700 KiB, of which one copy fits a size limit of 1 MiB and two copies do not."""
 FIXTURE = "nurt-conformance-fixture"
 REGISTRY = "registry:/HKCU/Software/NurtConformance"
 OLD_TIME = "2020-01-01T00:00:00Z"
@@ -170,8 +170,8 @@ NO_LOG_MEMBERS = [f"/report/{name}" for name in (
     "irreversible", "expires", "expires_at", "expiry", "undoable", "reversible", "log")]
 """Members the report of a change or an undo never has: it states nothing about the log."""
 NO_EXPIRY_FIELDS = [f"/report/records/rows/*/fields/{name}" for name in (
-    "expires", "expires_at", "expiry", "ttl", "remaining")]
-"""Fields the records of `history` never have: the log state is shown by `state` alone."""
+    "expires_at", "expiry", "ttl", "remaining")]
+"""Fields the records of `history` never have: the log state is shown by `state`, `expires` and `expired_by`."""
 
 
 def call(program: str | None = None, *, report: dict | None = None, after: object = None,
@@ -211,8 +211,9 @@ def call(program: str | None = None, *, report: dict | None = None, after: objec
 def in_session(steps: list[dict]) -> list[dict]:
     """Gives every program step the session of the case.
 
-    The limits that `trash.limits` sets without a scope belong to the session of the request, so the
-    changes that the limits must expire are made in the same session.
+    The size budget applies to the entries of every session, also of a session that has not ended, so a
+    case of the size budget makes its changes in one session. The step and age limits do not expire the
+    entries of a session that has not ended, so their cases make the changes without a session.
     """
     return [{**step, "options": {**SESSION, **step.get("options", {})}} if "program" in step else step
             for step in steps]
@@ -361,10 +362,11 @@ def core_rows(b: Coverage) -> None:
         call(f'remove "{REGISTRY}"', setup_only=True),
     ], requires=windows)
     unix = ("os:unix",)
-    b.steps("remove-job", "Removing a finished job is reported as irreversible.", tree({}), [
+    b.steps("remove-job", "Removing a finished job deletes internal state of the console: it adds no "
+            "trash entry and is not marked irreversible.", tree({}), [
         call('run ["sh", "-c", "sleep 1; echo done"] cwd: "${base}" background: true'),
         call(f'jobs "{job(1)}" wait: 10s'),
-        call(f'jobs "{job(1)}" |> remove', report=irreversible("remove", "job_output_removed")),
+        call(f'jobs "{job(1)}" |> remove', report=ok("remove"), absent=["/report/irreversible"]),
     ], requires=unix)
     b.steps("move-cross-volume", "Undo of a move to another volume restores the file on both volumes.", text, [
         call('move "a.txt" to: "${second_volume}/a.txt"', report=ok("move"), after=changed(TEXT, a_dot_txt=REMOVED),
@@ -547,13 +549,18 @@ def network_rows(b: Coverage) -> None:
         undo(1, text),
     ], requires=http, extra=served)
     for method, body in (("post", ' json: {name: "a"}'), ("put", ' json: {name: "a"}'),
-                         ("patch", ' json: {name: "a"}'), ("delete", ""), ("options", "")):
+                         ("patch", ' json: {name: "a"}'), ("delete", "")):
         b.steps(f"http.request-{method}", f"A {method} request is reported as irreversible and changes no file.",
                 text, [
                     call(f'http.request "${{http_base}}/echo/item" method: {method}{body}',
                          report=irreversible("http.request", "network"), after=UNCHANGED,
                          options=APPROVED),
                 ], requires=http)
+    b.steps("http.request-options", "An options request only reads: it is not reported as irreversible and "
+            "changes no file.", text, [
+                call('http.request "${http_base}/echo/item" method: options', report=ok("http.request"),
+                     after=UNCHANGED, absent=["/report/irreversible"], options=APPROVED),
+            ], requires=http)
 
 
 def schedule_and_tool_rows(b: Coverage) -> None:
@@ -588,40 +595,42 @@ def schedule_and_tool_rows(b: Coverage) -> None:
         call('schedule.list state: paused |> filter label == "js"',
              report={"status": "ok", "records": records("schedule", matched=1)}),
     ])
-    b.steps("schedule.run", "Undo of a run schedule action restores the files the action wrote.", empty, [
+    b.steps("schedule.run", "Undo of a run schedule action restores the files the action wrote; the action "
+            "has its own trash entry, the newest one.", empty, [
         call('schedule.create "jw" every: 1h action: (write "${base}/ran.txt" "ran\\n" mode: overwrite) '
              'enabled: false'),
         call('schedule.list |> filter label == "jw"'),
         call(f'schedule.run "{schedule(2)}"', report=ok("schedule.run"), after=tree({"ran.txt": "ran\n"})),
-        undo(3, empty),
+        call("undo", report=UNDONE, after=empty),
     ])
     text = tree(TEXT)
-    b.steps("trash.pin", "Undo of a pin restores the previous pin state.", text, [
+    b.steps("trash.pin", "A pin creates no trash entry: the next undo undoes the pinned change.", text, [
         call('write "n.txt" "new\\n" mode: create', report=ok("write")),
         call(f"trash.pin [{op(1)}]", report=ok("trash.pin")),
-        call(f"undo {op(2)}", report=UNDONE),
-        call(f"history {op(1)}", report={"status": "ok", "records": operation(pinned={"t": "bool", "v": False})}),
+        call(f"history {op(1)}", report={"status": "ok", "records": operation(pinned={"t": "bool", "v": True})}),
+        call("undo", report=UNDONE, after=text),
     ])
     b.steps("trash.pin-release", "Entries that expire after a released pin are reported and cannot be undone.",
-            text, in_session([
+            text, [
                 call('write "n.txt" "new\\n" mode: create', report=ok("write")),
                 call('write "m.txt" "more\\n" mode: create', report=ok("write")),
                 call(f"trash.pin [{op(1)}]", report=ok("trash.pin")),
-                call("trash.limits steps: 1"),
+                call("trash.limits steps: 1", options=SESSION),
                 call(f"trash.pin [{op(1)}] release: true",
                      report=irreversible("trash.pin", "trash_entries_expired")),
                 call(f"undo {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
                 call(f"history {op(1)}", report={"status": "ok", "records": operation(state=enum("expired"))}),
-            ]))
+            ])
     b.steps("trash.limits-session",
-            "Lowered limits of the session expire entries; undo of the limits does not restore them.", text, in_session([
+            "Lowered limits of the session expire entries made without a session; raising the limits does not "
+            "restore them.", text, [
         call('write "n.txt" "new\\n" mode: create', report=ok("write")),
         call('write "m.txt" "more\\n" mode: create', report=ok("write")),
-        call("trash.limits steps: 1", report=irreversible("trash.limits", "trash_entries_expired")),
+        call("trash.limits steps: 1", report=irreversible("trash.limits", "trash_entries_expired"), options=SESSION),
         call(f"undo {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
-        call(f"undo {op(3)}", report=UNDONE),
+        call("trash.limits steps: 30", report=ok("trash.limits"), options=SESSION),
         call(f"undo {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
-    ]))
+    ])
     b.steps("trash.purge-id", "A purged entry is reported as irreversible and cannot be undone.", text, [
         call('write "n.txt" "new\\n" mode: create', report=ok("write")),
         call(f"trash.purge id: [{op(1)}]", report=irreversible("trash.purge", "purged"), options=APPROVED),
@@ -1039,6 +1048,32 @@ def undo_semantics(c: Collection) -> None:
               call(f"undo to: {op(1)}", report=UNDONE, after=changed(TEXT, x_dot_txt="x\n")),
               call("history limit: 1", report={"status": "ok", "records": operation(undo_scope=enum("to"))}),
           ])
+    c.add("undo-to-created-and-gone", "Undo to an operation removes a file that later operations created and "
+          "then moved or removed, and redo repeats them.", text, feature=LOG, steps=[
+              call(replace, report=ok("replace")),
+              call('write "x.txt" "x\\n" mode: create', report=ok("write")),
+              call('move "x.txt" to: "y.txt"', report=ok("move")),
+              call('write "z.txt" "z\\n" mode: create', report=ok("write")),
+              call('remove "z.txt"', report=ok("remove")),
+              call(f"undo to: {op(1)}", report=UNDONE, after=edited),
+              call(f"redo {op(6)}", report=ok("redo"),
+                   after=changed(TEXT, a_dot_txt="alpha\nBETA\n", y_dot_txt="x\n")),
+          ])
+    c.add("undo-to-recreated-directory", "Undo to an operation brings back a removed directory tree in place of "
+          "the empty directory a later operation created.", tree(DIRS), feature=LOG, steps=[
+              call(replace, report=ok("replace")),
+              call('remove "dir"', report=ok("remove")),
+              call('create "dir" type: directory', report=ok("create")),
+              call(f"undo to: {op(1)}", report=UNDONE, after=changed(DIRS, a_dot_txt="alpha\nBETA\n")),
+          ])
+    c.add("undo-to-file-replaced-by-link", "Undo to an operation brings back a removed file in place of the link "
+          "a later operation created there, and leaves the target of the link unchanged.", text, feature=LOG,
+          requires=("os:unix",), steps=[
+              call('write "x.txt" "x\\n" mode: create', report=ok("write")),
+              call('remove "b.txt"', report=ok("remove")),
+              call('create "b.txt" type: link target: "a.txt"', report=ok("create")),
+              call(f"undo to: {op(1)}", report=UNDONE, after=changed(TEXT, x_dot_txt="x\n")),
+          ])
     c.add("undo-file", "Undo of one file restores only that file.", text, feature=LOG, steps=[
         call('replace "a" "A" in: ["a.txt", "b.txt"]', report=ok("replace")),
         call('undo file: "a.txt"', report=UNDONE, after=changed(TEXT, b_dot_txt="brAvo\n")),
@@ -1133,12 +1168,12 @@ def conflict_semantics(c: Collection) -> None:
         call(later, report=ok("write")),
         call(f"undo {op(1)} on_conflict: abort", after=UNCHANGED),
     ])
-    c.add("conflict-partial", "Undo of a partial entry fails unless partial asks for the remaining items.", text,
+    c.add("conflict-partial", "Undo of an entry partly undone by paths restores the remaining items once.", text,
           feature=LOG, steps=[
               call('remove ["a.txt", "b.txt"]', report=ok("remove")),
               call(f'undo {op(1)} paths: ["b.txt"]', report=UNDONE),
-              call(f"undo {op(1)}", report=failed("E_LOG_PARTIAL"), after=UNCHANGED),
-              call(f"undo {op(1)} on_conflict: partial", report=UNDONE, after=text),
+              call(f"undo {op(1)}", report=UNDONE, after=text),
+              call(f"undo {op(1)}", report=failed("E_LOG_NOOP"), after=UNCHANGED),
           ])
 
 
@@ -1191,7 +1226,8 @@ def history_semantics(c: Collection) -> None:
         call(f"undo {op(1)}", expect={"status": "ok", "kind": "undo"}, expect_at="/report", validate="report",
              after=text, absent=NO_LOG_MEMBERS),
     ])
-    c.add("no-expiry-in-history-report", "The report of a history query has no expiry member.", text,
+    c.add("no-expiry-in-history-report", "The report of a history query has no expiry member other than the "
+          "`expires` field of the operation record.", text,
           feature=LOG, steps=[
               call('remove "b.txt"', report=ok("remove")),
               call(f"history {op(1)} details: true", expect={"status": "ok"}, expect_at="/report",
@@ -1202,23 +1238,25 @@ def history_semantics(c: Collection) -> None:
 def expiry_semantics(c: Collection) -> None:
     """Expiry by the retention limits and an inactive log."""
     text = tree(TEXT)
-    c.add("expiry-steps", "An entry beyond the step limit expires and cannot be undone.", text, feature=LOG,
-          steps=in_session([
-              call("trash.limits steps: 2", report=ok("trash.limits")),
+    c.add("expiry-steps", "An entry without a session beyond the step limit expires and cannot be undone.", text,
+          feature=LOG, steps=[
+              call("trash.limits steps: 2", report=ok("trash.limits"), options=SESSION),
               call('write "x.txt" "x\\n" mode: create', report=ok("write")),
               call('write "y.txt" "y\\n" mode: create', report=ok("write")),
               call('write "z.txt" "z\\n" mode: create', report=ok("write")),
               call(f"undo {op(2)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
               call(f"history {op(2)}", report={"status": "ok", "records": operation(state=enum("expired"))}),
-          ]))
+        ])
     c.add("expiry-in-selection", "Undo to an operation fails and changes nothing when the selection has an "
-          "expired entry.", text, feature=LOG, steps=in_session([
-              call("trash.limits steps: 2", report=ok("trash.limits")),
-              call('write "x.txt" "x\\n" mode: create', report=ok("write")),
-              call('write "y.txt" "y\\n" mode: create', report=ok("write")),
-              call('write "z.txt" "z\\n" mode: create', report=ok("write")),
-              call(f"undo to: {op(1)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
-          ]))
+          "expired entry: the operations newer than `to` include one over the step limit.", text,
+          feature=LOG, steps=[
+            call("trash.limits steps: 2", report=ok("trash.limits"), options=SESSION),
+            call('write "w.txt" "w\\n" mode: create', report=ok("write")),
+            call('write "x.txt" "x\\n" mode: create', report=ok("write")),
+            call('write "y.txt" "y\\n" mode: create', report=ok("write")),
+            call('write "z.txt" "z\\n" mode: create', report=ok("write")),
+            call(f"undo to: {op(2)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
+        ])
     c.add("expiry-age", "An entry older than the age limit expires on the test clock.", text, feature="testkit",
           requires=("feature:log",), steps=[
               call("trash.limits age: 1h", report=ok("trash.limits")),
@@ -1245,20 +1283,22 @@ def expiry_semantics(c: Collection) -> None:
     halves = {"x.txt": HALF_BUDGET, "y.txt": HALF_BUDGET}
     c.add("expiry-size", "The oldest entry expires when the kept content exceeds the size limit.", tree(halves),
           feature=LOG, steps=in_session([
-              call("trash.limits size: 1kib", report=ok("trash.limits")),
+              call("trash.limits size: 1mib", report=ok("trash.limits")),
               call('write "x.txt" "new\\n" mode: overwrite', report=ok("write")),
               call('write "y.txt" "new\\n" mode: overwrite', report=ok("write")),
               call(f"undo {op(2)}", report=failed("E_TRASH_EXPIRED"), after=UNCHANGED),
               undo(3, tree({"x.txt": "new\n", "y.txt": HALF_BUDGET})),
           ]))
     c.add("pin-protects-from-limits", "A pinned entry survives lowered limits and can still be undone.", text,
-          feature=LOG, steps=in_session([
+          feature=LOG, steps=[
               call('write "n.txt" "new\\n" mode: create', report=ok("write")),
               call(f"trash.pin [{op(1)}]", report=ok("trash.pin")),
               call('write "m.txt" "more\\n" mode: create', report=ok("write")),
-              call("trash.limits steps: 1", report=irreversible("trash.limits", "trash_entries_expired")),
-              undo(1, changed(TEXT, m_dot_txt="more\n")),
-          ]))
+            call('write "o.txt" "other\\n" mode: create', report=ok("write")),
+            call("trash.limits steps: 1", report=irreversible("trash.limits", "trash_entries_expired"),
+                 options=SESSION),
+            undo(1, changed(TEXT, o_dot_txt="other\n", m_dot_txt="more\n")),
+        ])
     c.add("pin-release-within-limits", "Releasing a pin within the limits expires nothing; the entry can be undone.",
           text, feature=LOG, steps=[
               call('write "n.txt" "new\\n" mode: create', report=ok("write")),

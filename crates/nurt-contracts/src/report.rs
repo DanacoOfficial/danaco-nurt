@@ -475,6 +475,9 @@ pub enum Notable {
     ProjectConfigIgnored,
     /// Retention settings in an untrusted project configuration file were ignored.
     TrashConfigIgnored,
+    /// A configuration file holds a key that the format does not define (for
+    /// example a typing error); the key is ignored.
+    UnknownConfigKey,
     /// The operation is larger than the trash size limit.
     TrashOversize,
     /// A data source of the operating system was unavailable; results are incomplete.
@@ -661,6 +664,7 @@ impl Notable {
         Self::TrustConfigIgnored,
         Self::ProjectConfigIgnored,
         Self::TrashConfigIgnored,
+        Self::UnknownConfigKey,
         Self::TrashOversize,
         Self::SourceUnavailable,
         Self::SettingsBroadcast,
@@ -778,6 +782,7 @@ impl Notable {
             Self::TrustConfigIgnored => "trust_config_ignored",
             Self::ProjectConfigIgnored => "project_config_ignored",
             Self::TrashConfigIgnored => "trash_config_ignored",
+            Self::UnknownConfigKey => "unknown_config_key",
             Self::TrashOversize => "trash_oversize",
             Self::SourceUnavailable => "source_unavailable",
             Self::SettingsBroadcast => "settings_broadcast",
@@ -866,6 +871,7 @@ impl Notable {
             | Self::SpoolLimit
             | Self::JobLost
             | Self::TrustConfigIgnored
+            | Self::UnknownConfigKey
             | Self::TrashOversize
             | Self::SourceUnavailable
             | Self::HistoryRewritten

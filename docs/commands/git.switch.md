@@ -121,7 +121,7 @@ effect git.switch head_after: 9c03e7a branch: main checkpoint_before: cp-4
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_GIT_DIRTY` | Local changes, untracked files or unresolved conflicts block the switch; the details list the paths by kind (`local_changes`, `untracked_overwritten`, `untracked_removed`, `dir_loses_untracked`, `unmerged`). | `git.stash "/home/user/repo" action: push`, or `discard_changes: true` |
-| `E_GIT_REF` | The branch exists (`create`), the name is invalid, or the name is a commit without `detach` (`expected_branch`). | Drop `create`, or add `detach: true` |
+| `E_GIT_REF` | The branch exists (`create`), the name is invalid, the name is a commit without `detach` (`expected_branch`), or another working tree has the branch checked out (`checked_out_elsewhere`). | Drop `create`, or add `detach: true` |
 | `E_ARG` | `start_point` without `create` (`start_point_without_create`). | Add `create: true` |
 | `E_GIT_REVISION` | The branch or start point does not exist. | `git.branch "/home/user/repo"` to list branches |
 | `E_GIT_IN_PROGRESS` | A merge, rebase, cherry-pick or revert is in progress. | Finish or abort the operation |

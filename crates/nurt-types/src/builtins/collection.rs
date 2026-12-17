@@ -19,6 +19,7 @@ use nurt_contracts::value::Value;
 
 use super::{Args, context};
 use crate::access::single_value;
+use crate::arith::MAX_INT;
 use crate::compare::{comparable, compare};
 use crate::errors::{invalid_argument, overflow, type_error};
 
@@ -68,7 +69,11 @@ fn sum(args: &Args) -> Result<Value> {
             }
         }
     }
-    Ok(fraction.map_or(Value::Int(whole), Value::Number))
+    match fraction {
+        Some(total) => Ok(Value::Number(total)),
+        None if (-MAX_INT..=MAX_INT).contains(&whole) => Ok(Value::Int(whole)),
+        None => Err(overflow("`sum`", "int")),
+    }
 }
 
 /// `sort(list)` and `sort(list, "desc")`: the items in ascending or

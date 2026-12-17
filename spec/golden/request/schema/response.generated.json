@@ -2873,6 +2873,11 @@
           "const": "trash_config_ignored"
         },
         {
+          "description": "A configuration file holds a key that the format does not define (for\nexample a typing error); the key is ignored.",
+          "type": "string",
+          "const": "unknown_config_key"
+        },
+        {
           "description": "The operation is larger than the trash size limit.",
           "type": "string",
           "const": "trash_oversize"

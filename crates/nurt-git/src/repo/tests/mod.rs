@@ -30,6 +30,42 @@ fn discover_finds_the_root_from_a_subdirectory() {
 }
 
 #[test]
+fn discover_finds_the_root_from_a_file_of_the_working_tree() {
+    let fixture = RepoBuilder::new()
+        .file("src/deep/a.txt", "1\n")
+        .commit("one")
+        .build();
+    let repo = GitRepo::discover(&fixture.path().join("src/deep/a.txt"), &test_ctx()).unwrap();
+    assert_eq!(repo.root(), fixture.path());
+    let outside = fixture.temp_dir().join("loose.txt");
+    std::fs::write(&outside, "x\n").unwrap();
+    let error = GitRepo::discover(&outside, &test_ctx()).unwrap_err();
+    assert_eq!(error.code, ErrorCode::GitNotRepository);
+    assert_eq!(error.problem.as_deref(), Some("not_repository"));
+}
+
+#[test]
+fn discover_follows_a_git_file_given_as_the_path() {
+    let fixture = RepoBuilder::new()
+        .file("a.txt", "1\n")
+        .commit("one")
+        .build();
+    let moved = fixture.temp_dir().join("store.git");
+    std::fs::rename(fixture.path().join(".git"), &moved).unwrap();
+    std::fs::write(
+        fixture.path().join(".git"),
+        format!(
+            "gitdir: {}\n",
+            moved.display().to_string().replace('\\', "/")
+        ),
+    )
+    .unwrap();
+    let repo = GitRepo::discover(&fixture.path().join(".git"), &test_ctx()).unwrap();
+    assert_eq!(repo.git_dir(), moved.as_path());
+    assert!(repo.head_id().unwrap().is_some());
+}
+
+#[test]
 fn open_accepts_the_root_and_the_git_directory() {
     let fixture = RepoBuilder::new()
         .file("a.txt", "1\n")

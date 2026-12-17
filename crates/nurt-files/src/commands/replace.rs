@@ -1220,7 +1220,7 @@ impl<'o> Run<'o> {
         if let Some(if_match) = if_match {
             check_expectation(
                 &target.path,
-                &Observed::Present(file.meta.clone(), Some(file.hash)),
+                &Observed::Present(file.entry.clone(), Some(file.hash)),
                 if_match.expected(&target.path),
             )?;
         }

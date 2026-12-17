@@ -856,6 +856,124 @@ fn atomic_false_keeps_the_completed_iterations_and_names_the_failed_one() {
     assert_eq!(world.read("dst/c.log").as_deref(), Some("old"));
 }
 
+/// The paths of the changes of a report, relative to the work directory.
+fn changed(world: &World, response: &Response) -> Vec<String> {
+    let root = world.root.to_string_lossy().replace('\\', "/");
+    response
+        .report
+        .changes
+        .iter()
+        .map(|change| change.path.as_str().trim_start_matches(&root).to_owned())
+        .collect()
+}
+
+#[test]
+fn the_changes_of_a_failed_iteration_that_is_not_atomic_are_not_listed() {
+    let world = world();
+    let response = world.run(&format!(
+        "each [1, 2, 3] as n atomic: false {{\n    write \"{out}/{{@n}}.txt\" \"x\"\n    when @n == 3 {{\n        evaluate 1 / 0\n    }}\n}}\n",
+        out = world.at("out"),
+    ));
+    assert_eq!(
+        response.report.status,
+        ReportStatus::Partial,
+        "{:?}",
+        response.report.error
+    );
+    assert_eq!(world.read("out/2.txt").as_deref(), Some("x"));
+    assert_eq!(world.read("out/3.txt"), None);
+    assert_eq!(
+        changed(&world, &response),
+        ["/out", "/out/1.txt", "/out/2.txt"]
+    );
+    let restored: Vec<&str> = response
+        .report
+        .parts
+        .iter()
+        .filter(|part| part.kind == "step" && part.rolled_back)
+        .map(|part| part.at.as_str())
+        .collect();
+    assert!(
+        restored.contains(&"each.iteration[3].step[1]"),
+        "{:?}",
+        response.report.parts
+    );
+}
+
+#[test]
+fn nothing_runs_after_a_nested_loop_that_is_not_atomic_failed() {
+    let world = world();
+    let response = world.run(&format!(
+        "each [1, 2] as m {{\n    each [1, 2] as n atomic: false {{\n        write \"{out}/{{@m}}{{@n}}.txt\" \"x\"\n        when @n == 2 {{\n            evaluate 1 / 0\n        }}\n    }}\n    write \"{out}/after{{@m}}.txt\" \"y\"\n}}\n",
+        out = world.at("out"),
+    ));
+    assert_eq!(
+        response.report.status,
+        ReportStatus::Partial,
+        "{:?}",
+        response.report.error
+    );
+    assert_eq!(world.read("out/11.txt").as_deref(), Some("x"));
+    assert_eq!(world.read("out/12.txt"), None);
+    for later in ["after1.txt", "21.txt", "after2.txt"] {
+        assert_eq!(world.read(&format!("out/{later}")), None, "{later}");
+    }
+    assert_eq!(changed(&world, &response), ["/out", "/out/11.txt"]);
+    let steps = world.run(&format!(
+        "steps {{\n    each [1, 2] as n atomic: false {{\n        write \"{out}/s{{@n}}.txt\" \"x\"\n        when @n == 2 {{\n            evaluate 1 / 0\n        }}\n    }}\n    write \"{out}/s-after.txt\" \"y\"\n}}\n",
+        out = world.at("out"),
+    ));
+    assert_eq!(steps.report.status, ReportStatus::Partial);
+    assert_eq!(world.read("out/s1.txt").as_deref(), Some("x"));
+    assert_eq!(world.read("out/s-after.txt"), None);
+}
+
+#[test]
+fn a_repeat_that_reaches_its_limit_is_rolled_back_unless_it_is_not_atomic() {
+    let world = world();
+    let program = |options: &str| {
+        format!(
+            "repeat until: false limit: 3{options} {{\n    write \"{a}\" \"x\" mode: append\n}}\n",
+            a = world.at("a.txt"),
+        )
+    };
+    let atomic = world.run(&program(""));
+    assert_eq!(atomic.report.status, ReportStatus::RolledBack);
+    let error = atomic.report.error.as_ref().unwrap();
+    assert_eq!(error.code, ErrorCode::RolledBack);
+    assert_eq!(
+        error.cause.as_ref().map(nurt_contracts::error::Error::code),
+        Some(ErrorCode::Limit)
+    );
+    assert_eq!(world.read("a.txt"), None);
+    let kept = world.run(&program(" atomic: false"));
+    assert_eq!(
+        kept.report.status,
+        ReportStatus::Partial,
+        "{:?}",
+        kept.report.error
+    );
+    assert_eq!(code(&kept), Some(ErrorCode::Limit));
+    assert_eq!(world.read("a.txt").as_deref(), Some("xxx"));
+    assert!(kept.report.op.is_some());
+    assert_ok(&world.run("undo"));
+    assert_eq!(world.read("a.txt"), None);
+}
+
+#[test]
+fn the_changes_of_a_try_block_that_failed_are_not_listed() {
+    let world = world();
+    let response = world.run(&format!(
+        "try {{\n    write \"{a}\" \"x\"\n    evaluate 1 / 0\n}} on_error {{\n    write \"{b}\" \"y\"\n}}\n",
+        a = world.at("a.txt"),
+        b = world.at("b.txt"),
+    ));
+    assert_ok(&response);
+    assert_eq!(world.read("a.txt"), None);
+    assert_eq!(world.read("b.txt").as_deref(), Some("y"));
+    assert_eq!(changed(&world, &response), ["/b.txt"]);
+}
+
 #[test]
 fn a_parallel_each_visits_every_record() {
     let world = world();
@@ -1130,6 +1248,34 @@ fn parallel_falls_back_to_order_when_the_targets_overlap_and_says_so() {
         .and_then(|part| part.note.clone())
         .unwrap_or_default();
     assert!(note.contains("overlap"), "{note}");
+}
+
+#[test]
+fn parallel_runs_in_order_when_an_iteration_restores_its_own_changes() {
+    let world = world();
+    world.put("out/keep", "k");
+    let response = world.run(&format!(
+        "each [1, 2, 3, 4, 5, 6, 7, 8] as n parallel: 8 {{\n    try {{\n        write \"{out}/t{{@n}}.txt\" \"x\"\n        when @n % 2 == 0 {{\n            evaluate 1 / 0\n        }}\n    }} on_error {{\n        write \"{out}/h{{@n}}.txt\" \"y\"\n    }}\n}}\n",
+        out = world.at("out"),
+    ));
+    assert_ok(&response);
+    for number in 1..=8 {
+        let (kept, restored) = if number % 2 == 0 {
+            (format!("out/h{number}.txt"), format!("out/t{number}.txt"))
+        } else {
+            (format!("out/t{number}.txt"), format!("out/h{number}.txt"))
+        };
+        assert!(world.read(&kept).is_some(), "{kept} is missing");
+        assert_eq!(world.read(&restored), None, "{restored} is left");
+    }
+    let note = response
+        .report
+        .parts
+        .iter()
+        .find(|part| part.kind == "loop")
+        .and_then(|part| part.note.clone())
+        .unwrap_or_default();
+    assert!(note.contains("ran in order"), "{note}");
 }
 
 #[test]

@@ -332,7 +332,9 @@ nurt ast [--from a|b|c|json] [--to json|cbor|a|b|c] [--json | --format F] <input
 | `--from` | `a`, `b`, `c`, `json` | `json` | Notation of the input. |
 | `--to` | `json`, `cbor`, `a`, `b`, `c` | `json` | Notation of the output. |
 | `--json`, `--format` | flag, `text`, `json`, `markdown`, `compact` | `text` | With `json`, a language error is a JSON document. |
-| `input` | text or `-` | none | The input text; `-` is the standard input. |
+| `input` | text or `-` | none | The input itself (program text or JSON tree), not a file path; `-` is the standard input. |
+
+Unlike `check`, `fmt` and `run`, which read a file, `ast` takes the text of the program as its argument. A file is converted with the standard input: `nurt ast --from a - < clean.nurt`.
 
 Result: the tree in the requested notation; `cbor` is binary. The format only selects the form of a language error, as described in "Output and colour"; the notation of a successful result is selected by `--to`.
 
@@ -735,7 +737,7 @@ nurt npx prettier --check .
 
 ## `doctor`
 
-Checks the installation and prints a table of checks: version, platform, formats, features, state directory (created and removed probe file), configuration files, services (the shared services that the engine registered, by name), trash, language components and the subcommands that are not available. A part that the build cannot examine is listed as `unavailable`. The exit code is 1 when a check failed, otherwise 0.
+Checks the installation and prints a table of checks: version, platform, formats, features, state directory (created and removed probe file), configuration files (system, user and the file of `NURT_CONFIG`, which fails when the variable names a missing file or a relative path; an empty variable names no file), configuration keys (fails and names every key that the format does not define, with its file, because the engine ignores such a key), services (the shared services that the engine registered, by name), trash, language components and the subcommands that are not available. A part that the build cannot examine is listed as `unavailable`. The exit code is 1 when a check failed, otherwise 0. When the engine cannot be opened, for example because a configuration file is not valid TOML or `NURT_CONFIG` names a missing file, the table holds the version, the checks of the configuration files and the failed check `engine` with the error, the error is written to the standard error output, and the exit code is that of the error.
 
 Syntax:
 

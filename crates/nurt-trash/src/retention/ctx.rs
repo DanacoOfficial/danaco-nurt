@@ -607,6 +607,16 @@ impl RetentionStore for CtxStore<'_> {
         }
     }
 
+    /// Returns the length of the operation index in the command log of the
+    /// account.
+    fn index_len(&self) -> Result<u64> {
+        match self.fs().metadata(&self.0.state.index()?, Follow::NoFollow) {
+            Ok(meta) => Ok(meta.size),
+            Err(error) if error.kind == FsErrorKind::NotFound => Ok(0),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     /// Returns the step marks recorded in the index.
     fn steps(&self) -> Result<Vec<StepMark>> {
         let rows = manifest::read_index(self.fs(), &self.0.state.index()?)?;

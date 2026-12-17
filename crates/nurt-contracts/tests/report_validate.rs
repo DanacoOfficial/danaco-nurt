@@ -135,7 +135,7 @@ fn reports_enumerations_contain_the_documented_values() {
     ] {
         assert!(reasons.contains(reason), "{reason}");
     }
-    assert_eq!(Notable::ALL.len(), 106);
+    assert_eq!(Notable::ALL.len(), 107);
     assert_eq!(Notable::ApprovalNeeded.as_str(), "approval_needed");
     assert_eq!(Notable::NativeFallback.as_str(), "native_fallback");
     assert_eq!(Notable::NativeFallback.default_severity(), Severity::Notice);

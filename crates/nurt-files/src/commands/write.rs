@@ -1304,7 +1304,7 @@ enum Existing {
     None,
     Special,
     Binary(FileMeta),
-    Text(TextFile),
+    Text(Box<TextFile>),
 }
 
 /// Builds the error of a path that already exists.
@@ -1593,7 +1593,7 @@ impl<'c> Planner<'c> {
             self.settings.encoding
         };
         match read_text(self.ctx, &target.path, encoding) {
-            Ok(file) => Ok(Existing::Text(file)),
+            Ok(file) => Ok(Existing::Text(Box::new(file))),
             Err(error)
                 if matches!(
                     error.code(),

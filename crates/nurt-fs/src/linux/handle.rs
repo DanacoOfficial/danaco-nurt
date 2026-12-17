@@ -101,14 +101,19 @@ impl WriteHandle for LinuxWriteHandle {
         &self.path
     }
 
-    /// Synchronizes the file with the durability.
+    /// Synchronizes the file with the durability. A special file that does
+    /// not support synchronization (`EINVAL`, for example `/dev/null`) has no
+    /// data to make durable, so the call succeeds.
     fn sync(&mut self, durability: Durability) -> FsResult<()> {
         let fd = self.file.as_fd();
         let result = match durability {
             Durability::Data => retry(|| rustix::fs::fdatasync(fd)),
             Durability::Full => retry(|| rustix::fs::fsync(fd)),
         };
-        result.map_err(|errno| sys_error(errno, "sync", self.path.as_path()))
+        match result {
+            Err(rustix::io::Errno::INVAL) => Ok(()),
+            result => result.map_err(|errno| sys_error(errno, "sync", self.path.as_path())),
+        }
     }
 
     /// Sets the length of the file.

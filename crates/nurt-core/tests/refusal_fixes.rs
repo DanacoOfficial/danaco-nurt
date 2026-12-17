@@ -290,6 +290,37 @@ fn a_symbolic_link_to_a_missing_target_says_where_it_leads() {
     assert!(error.expected.is_none(), "{error:?}");
 }
 
+#[cfg(unix)]
+#[test]
+fn replace_and_edit_through_a_symbolic_link_change_the_file_it_names() {
+    let temp = tempfile::tempdir().unwrap();
+    let real = temp.path().join("real.txt");
+    std::fs::write(&real, "alpha\nbeta\n").unwrap();
+    let link = temp.path().join("link.txt");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let engine = engine(temp.path(), "");
+    let replaced = run(
+        &engine,
+        &format!("replace \"beta\" \"BETA\" in: {}", quoted(&link)),
+    );
+    assert_eq!(replaced.status, ReportStatus::Ok, "{replaced:?}");
+    let edited = run(
+        &engine,
+        &format!(
+            "edit {} changes: [{{replace: \"alpha\", with: \"ALPHA\"}}]",
+            quoted(&link)
+        ),
+    );
+    assert_eq!(edited.status, ReportStatus::Ok, "{edited:?}");
+    assert_eq!(std::fs::read_to_string(&real).unwrap(), "ALPHA\nBETA\n");
+    assert!(
+        std::fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+}
+
 #[test]
 fn remove_of_a_missing_path_offers_on_missing_skip() {
     let temp = tempfile::tempdir().unwrap();

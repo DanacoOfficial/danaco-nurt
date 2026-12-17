@@ -310,7 +310,7 @@ impl Settings {
         match &original.file {
             Some(file) => check_expectation(
                 &original.path,
-                &Observed::Present(file.meta.clone(), Some(file.hash)),
+                &Observed::Present(file.entry.clone(), Some(file.hash)),
                 expected,
             ),
             None => check_expectation(&original.path, &original.observed, expected),

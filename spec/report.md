@@ -103,16 +103,22 @@ lists the parts in order in `parts`, each with:
 | `irreversible` | the effects of the part cannot be rolled back; they are listed in `irreversible` |
 | `error` | code of the error that ended the part |
 | `iterations` | number of iterations of a `loop` part |
-| `op` | trash entry of an iteration of a loop with `atomic: false` |
+| `op` | trash entry of a part that has an entry of its own; the iterations of a loop with `atomic: false` have none, they stay in the entry of the construct |
 | `note` | remark: the limit ended the loop, a preview plans one iteration |
 
 When a part fails the whole construct is rolled back: the status is
 `rolled_back`, `error.details.restored` lists what was restored and
 `error.details.not_rolled_back` lists the parts the catalog marks irreversible.
-`parallel: N` of `each` reads every iteration twice, once to find its targets and once to run it, and compares paths by components, both separators and without regard to case; only the reading and planning of the iterations run at the same time, their changes are applied one at a time inside the one transaction. It runs iterations at the same time only when their targets are disjoint, found by planning every iteration before the start; otherwise the iterations run in order and the `loop` part says so in `note`. With `preview: true` a `repeat` or a `while` plans one iteration (the number of iterations is known only by running, `note` says so) and an `each` plans every iteration; the status is `planned`, `changes` lists the effects of
+`parallel: N` of `each` reads every iteration twice, once to find its targets and once to run it, and compares paths by components, both separators and without regard to case; only the reading and planning of the iterations run at the same time, their changes are applied one at a time inside the one transaction. It runs iterations at the same time only when their targets are disjoint and no iteration restores its own changes after a failure (a `try`, a chain with `&&` or `||` or a loop with `atomic: false`, also in a function that it calls), since the iterations share the savepoints of the one transaction, found by planning every iteration before the start; otherwise the iterations run in order and the `loop` part says so in `note`. With `preview: true` a `repeat` or a `while` plans one iteration (the number of iterations is known only by running, `note` says so) and an `each` plans every iteration; the status is `planned`, `changes` lists the effects of
 every part and nothing is changed. A loop with `atomic: false` keeps the
-iterations completed before a failure, each in its own entry (`op` of the
-part); the report names the failed iteration.
+iterations completed before a failure in the one entry of the construct: only
+the changes of the failed iteration are restored, `changes` does not list
+them, its `step` parts are `rolled_back`, and the report names the failed
+iteration. Nothing after the loop in the construct runs then. A `repeat` with
+`atomic: false` that reaches its limit keeps its iterations and ends with
+`E_LIMIT`; a `repeat` whose changes are rolled back at its limit ends with
+`E_ROLLED_BACK` whose cause is `E_LIMIT`. A `try` block that fails is restored
+in the same way before its `on_error` block runs.
 
 Records (`exec`, `job`, `test`, `analysis`, `git`, `records.header` and
 `records.rows`) appear in their JSON form defined by the value and record
@@ -495,6 +501,7 @@ command that observed the condition.
 | `trust_config_ignored` | warning | command | trust settings in a project configuration file were ignored; a project cannot make itself trusted |
 | `project_config_ignored` | notice | command | keys of a project configuration file outside the keys allowed for projects were ignored |
 | `trash_config_ignored` | notice | command | trash settings of an untrusted project were ignored |
+| `unknown_config_key` | warning | command | a configuration file holds a key the format does not define (for example a typing error); the key is ignored; `detail` names the key and its file; given once for each session |
 | `trash_oversize` | warning | command | the operation exceeds the trash size limit; shown by the preview before the change |
 | `source_unavailable` | warning | command | a data source of the operating system was unavailable; results are incomplete |
 | `settings_broadcast` | notice | command | a settings change was broadcast to running programs |
@@ -562,7 +569,7 @@ native bytes of `path` when it is not valid Unicode.
 | `special_file` | a device, pipe, socket or pseudo file was written |
 | `too_large_for_trash` | the operation is larger than the limit for one trash entry |
 | `released_for_space` | preserved content of part of a bulk operation was released to free disk space |
-| `job_output_removed` | the kept output of a background job was removed together with the job |
+| `job_output_removed` | reserved: no command of this version gives it; `remove` on job records deletes internal state of the console and is not marked irreversible |
 | `process_state_changed` | the state of a running process was changed: suspended, resumed, signalled or given another priority |
 | `trash_entries_expired` | trash entries of earlier operations expired because of this operation, for example when the trash limits were lowered |
 | `trash_error` | the trash failed while recording the operation; the change was made without preserved previous content |
@@ -683,12 +690,14 @@ with one report per executed pipeline, in program order:
 ```json
 {
   "nurt": "1.0",
-  "report": { "nurt": "1.0", "status": "ok", "kind": "remove", "op": 21 },
+  "report": { "nurt": "1.0", "status": "ok", "kind": "remove",
+              "targets": { "count": 1 } },
   "reports": [
     { "nurt": "1.0", "status": "ok", "kind": "find",
       "records": { "type": "row", "rows": [ { "value": 3 } ] } },
     { "nurt": "1.0", "status": "ok", "kind": "remove", "op": 21,
-      "changes": [] }
+      "targets": { "count": 1 },
+      "changes": [ { "path": "/srv/build/a.tmp", "action": "delete" } ] }
   ]
 }
 ```
@@ -699,13 +708,18 @@ with one report per executed pipeline, in program order:
   effects, `op` and records.
 - `report` is the report of the whole program. Its `kind` is the last effect
   command of the program, else the source command of the first pipeline. It
-  carries the changes, notable and irreversible effects and the error of every
-  operation, but no records, because the records belong to the report of their
+  carries the notable and irreversible effects and the error of every
+  operation, and in `targets.count` the number of their targets, so it says
+  `nothing_matched` only when no operation selected a target; it has no
+  changes, no `op` and no records, because they belong to the report of their
   pipeline.
 - A script stops at the first operation that ends with an error; `reports`
   then ends with the report of that operation.
-- `rendered` holds the text of `report` followed by the text of every report
-  of `reports`, each starting on a new line.
+- `rendered` holds the text of every report of `reports`, each starting on a
+  new line, followed by the lines of `report` that concern the program as a
+  whole (its corrections, the program that ran, the defaulted parameters and
+  the timing); the verdict line and the notable and irreversible effects of
+  `report` are not repeated, since every pipeline gives its own.
 - The reports of `reports` are not paged and carry no `next_cursor`; the
   paging and the result file (`save_to`) apply to `report`.
 - A program with a single operation has no `reports`; its `report` carries the

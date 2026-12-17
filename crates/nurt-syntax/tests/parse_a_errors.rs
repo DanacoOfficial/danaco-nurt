@@ -70,6 +70,17 @@ fn rejects_two_statements_on_one_line_with_a_line_break_fix() {
 }
 
 #[test]
+fn rejects_a_pipe_after_a_construct_without_naming_the_pipe_as_expected() {
+    let error = assert_syntax(
+        "each (find \"/a\") as f { remove f.path } |> count",
+        "pipe_after_statement",
+        1,
+        41,
+    );
+    assert!(!format!("{error:?}").contains("\"`|>`\""), "{error:?}");
+}
+
+#[test]
 fn rejects_a_reference_after_the_pipeline_operator() {
     assert!(
         !format!(

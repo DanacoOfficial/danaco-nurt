@@ -149,7 +149,7 @@ fn scan_stopped(
         Stop::Entries => {
             too_large::remember(&reported, scan_limits.max_entries, Instant::now());
             format!(
-                "automatic change detection skipped: {} holds more than {} entries; name \
+                "automatic change detection skipped: the watch scope {} holds more than {} entries; name \
                  the directories the program changes in `watch` or use `track_changes: scan`",
                 listed(&reported),
                 scan_limits.max_entries
@@ -225,7 +225,7 @@ mod too_large {
             return None;
         }
         Some(format!(
-            "automatic change detection skipped without a scan: {} held more than {limit} \
+            "automatic change detection skipped without a scan: the watch scope {} held more than {limit} \
              entries when it was scanned {} s ago; name the directories the program changes \
              in `watch` or use `track_changes: scan`",
             listed(directories),

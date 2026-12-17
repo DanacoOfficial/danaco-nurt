@@ -84,7 +84,9 @@ struct Script {
     mute: bool,
     /// Delay of every answer.
     delay: Duration,
-    /// Project loading reported after `initialized`.
+    /// Project loading reported after `initialized`. It lasts at least this
+    /// long and until a request was answered during it, so that a slow start
+    /// of the client cannot let the loading end before the client asks.
     loading: Option<Duration>,
     /// Answer requests from the handlers during project loading as well.
     answer_while_loading: bool,
@@ -97,6 +99,8 @@ struct Mock {
     script: Mutex<Script>,
     received: Mutex<Vec<Value>>,
     loading: AtomicBool,
+    /// A request was answered while the project was loading.
+    asked_while_loading: AtomicBool,
 }
 
 impl Mock {
@@ -108,6 +112,7 @@ impl Mock {
             }),
             received: Mutex::new(Vec::new()),
             loading: AtomicBool::new(false),
+            asked_while_loading: AtomicBool::new(false),
         })
     }
 
@@ -253,7 +258,11 @@ fn on_request(
     if script.mute {
         return true;
     }
-    let answer = if mock.loading.load(Ordering::SeqCst) && !script.answer_while_loading {
+    let loading = mock.loading.load(Ordering::SeqCst);
+    if loading {
+        mock.asked_while_loading.store(true, Ordering::SeqCst);
+    }
+    let answer = if loading && !script.answer_while_loading {
         json!({"jsonrpc": "2.0", "id": id, "result": null})
     } else {
         match script.handlers.get(method).map(|handler| handler(params)) {
@@ -311,6 +320,9 @@ fn on_notification(
                 let mock = Arc::clone(mock);
                 thread::spawn(move || {
                     thread::sleep(duration);
+                    while !mock.asked_while_loading.load(Ordering::SeqCst) {
+                        thread::sleep(Duration::from_millis(10));
+                    }
                     mock.loading.store(false, Ordering::SeqCst);
                     send(
                         &out,

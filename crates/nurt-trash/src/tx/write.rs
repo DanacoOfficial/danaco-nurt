@@ -774,6 +774,12 @@ impl Tx<'_> {
             blob::sync_parents(fs, &scope, &[&path]).map_err(as_target)?;
         }
         self.step(FailPoint::ApplySwitched, index)?;
+        // A device, a pipe or a socket keeps no content that could be read
+        // back and hashed (`/dev/null` answers a read with `ENXIO` here); its
+        // append is irreversible, so the state after it has no hash.
+        if table_at(&self.targets, position)?.record.before.kind == Some(FileKind::Special) {
+            return self.finish(position, None);
+        }
         // The hash of the content seen at preserve time extends to the new
         // content only while no earlier append of the transaction grew the
         // file in between.

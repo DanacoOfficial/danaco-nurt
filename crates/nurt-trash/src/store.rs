@@ -703,6 +703,16 @@ impl Log {
         // transaction as `trash_error`; the operation itself proceeds.
         recovery::ensure_recovered(&self.ctx).ok();
     }
+
+    /// Expires the entries over the limits before an undo or a redo reads
+    /// them, unless the last review still covers the present: the review
+    /// after a commit is skipped within the review interval, so an entry that
+    /// later operations put over the step limit would otherwise stay undoable
+    /// for up to the interval. A failed review leaves the entries as they are;
+    /// the undo proceeds and the next review expires them.
+    fn review_before_restore(&self) {
+        retention::expiry::sweep_if_due(&self.ctx).ok();
+    }
 }
 
 impl LogStore for Log {
@@ -795,15 +805,19 @@ impl LogStore for Log {
         history::details(&self.ctx, op)
     }
 
-    /// Undoes the operation selected by the request.
+    /// Undoes the operation selected by the request, after the expiry review
+    /// that the operations since the last review made due.
     fn undo(&self, request: &UndoRequest) -> Result<UndoOutcome> {
         self.ensure_recovered();
+        self.review_before_restore();
         undo::undo(&self.ctx, request)
     }
 
-    /// Redoes the operation selected by the request.
+    /// Redoes the operation selected by the request, after the expiry review
+    /// that the operations since the last review made due.
     fn redo(&self, request: &RedoRequest) -> Result<UndoOutcome> {
         self.ensure_recovered();
+        self.review_before_restore();
         undo::redo(&self.ctx, request)
     }
 
@@ -886,7 +900,17 @@ impl LogStore for Log {
 
     /// Returns the changes of the session that match the query.
     fn session_changes(&self, query: &SessionChangesQuery) -> Result<SessionChanges> {
-        session::session_changes(&self.ctx, query)
+        session::session_changes(&self.ctx, query, &mut || Ok(()))
+    }
+
+    /// Returns the changes of the session that match the query, calling
+    /// `check` before each path.
+    fn session_changes_checked(
+        &self,
+        query: &SessionChangesQuery,
+        check: &mut dyn FnMut() -> Result<()>,
+    ) -> Result<SessionChanges> {
+        session::session_changes(&self.ctx, query, check)
     }
 
     /// Returns the changes of the entry, optionally with the content.

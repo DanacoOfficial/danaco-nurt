@@ -153,7 +153,7 @@ fn switch_effect(
         repo: RecordPath::new(root.display().to_string()),
         state: GitEffectState::Completed,
         head_before: outcome.head_before.map(|id| id.to_string()),
-        head_after: Some(outcome.head_after.to_string()),
+        head_after: outcome.head_after.map(|id| id.to_string()),
         branch: outcome
             .branch
             .as_deref()

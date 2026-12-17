@@ -919,6 +919,26 @@ pub trait LogStore: Send + Sync {
         Err(unsupported("session reports"))
     }
 
+    /// [`session_changes`](Self::session_changes) that calls `check` before
+    /// the files of each path are read, so that the time limit or the
+    /// cancellation of the call ends the reading of a long session.
+    ///
+    /// The default implementation calls `check` once and then
+    /// [`session_changes`](Self::session_changes).
+    ///
+    /// # Errors
+    ///
+    /// Fails with the first error of `check` and as
+    /// [`session_changes`](Self::session_changes).
+    fn session_changes_checked(
+        &self,
+        query: &SessionChangesQuery,
+        check: &mut dyn FnMut() -> Result<()>,
+    ) -> Result<SessionChanges> {
+        check()?;
+        self.session_changes(query)
+    }
+
     /// Net changes of the files of one entry, whatever its session, with the
     /// content before the entry and the content now when `with_content` is
     /// true. `undo` and `redo` use it to show the difference of the content

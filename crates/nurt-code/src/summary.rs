@@ -291,23 +291,44 @@ pub struct SessionFacts<'a> {
 /// Summary of a session from the data of the log.
 #[must_use]
 pub fn summarize(registry: &Registry, facts: &SessionFacts<'_>) -> SessionSummary {
-    SessionSummary {
+    let unchecked: Result<SessionSummary, std::convert::Infallible> =
+        summarize_checked(registry, facts, &mut || Ok(()));
+    match unchecked {
+        Ok(summary) => summary,
+        Err(never) => match never {},
+    }
+}
+
+/// Summary of a session from the data of the log, calling `check` before
+/// each file, so that a time limit or a cancellation of the call ends a
+/// summary of many files.
+///
+/// # Errors
+///
+/// Returns the first error of `check`.
+pub fn summarize_checked<E>(
+    registry: &Registry,
+    facts: &SessionFacts<'_>,
+    check: &mut dyn FnMut() -> Result<(), E>,
+) -> Result<SessionSummary, E> {
+    let mut files = Vec::with_capacity(facts.files.len());
+    for change in facts.files {
+        check()?;
+        files.push(file_summary(registry, change, facts.marks, facts.reasons));
+    }
+    Ok(SessionSummary {
         session: facts.session.to_owned(),
         since: facts.since.map(|op| op.0),
         operations: facts.operations.len(),
         expired: facts.expired.iter().map(|op| op.0).collect(),
-        files: facts
-            .files
-            .iter()
-            .map(|change| file_summary(registry, change, facts.marks, facts.reasons))
-            .collect(),
+        files,
         commits: facts
             .reasons
             .iter()
             .filter(|reason| reason.kind == SessionReasonKind::CommitMessage)
             .map(|reason| (reason.op.0, reason.text.clone()))
             .collect(),
-    }
+    })
 }
 
 /// Directory of a path and its name, as text.

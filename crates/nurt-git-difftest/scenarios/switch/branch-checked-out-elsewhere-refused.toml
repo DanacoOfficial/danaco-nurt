@@ -1,0 +1,21 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+id = "switch/branch-checked-out-elsewhere-refused"
+description = "Switching to a branch checked out in another working tree fails without changes."
+corpus = "empty"
+setup = [
+  { write = "a.txt", content = "a\n" },
+  ["add", "-A"],
+  ["commit", "-q", "-m", "base"],
+  ["worktree", "add", "-q", "-b", "side", "../wt"],
+]
+
+[git]
+args = ["switch", "side"]
+expect_exit = 128
+
+[nurt]
+command = "git.switch"
+params = { branch = "side" }
+expect = "error:E_GIT_REF"

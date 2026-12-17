@@ -13,7 +13,8 @@
 
 use nurt_contracts::error::Result;
 use nurt_contracts::log::MutationTx;
-use nurt_contracts::report::{Notable, NotableEntry};
+use nurt_contracts::record::Change;
+use nurt_contracts::report::{IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
     StageDescriptor, StageImpl, StageInput, StageOutput, StaticInfo,
@@ -147,6 +148,7 @@ impl EffectStage for Retry {
                     }
                     notable.extend(end_notes(&result));
                     notable.extend(result.track.notes.iter().cloned());
+                    irreversible.extend(lost_content(&result.track.changes));
                     records.push(Record::from(exec));
                 }
                 RunWait::Background(job) => {
@@ -167,9 +169,39 @@ impl EffectStage for Retry {
     }
 }
 
+/// Markers of the changes of the retried program whose previous state was
+/// not kept, as the entry of the job records them: the report of `retry`
+/// states them like the report of `run`.
+fn lost_content(changes: &[Change]) -> Vec<IrreversibleEntry> {
+    changes
+        .iter()
+        .filter_map(|change| {
+            change.irreversible.map(|reason| IrreversibleEntry {
+                path: Some(change.path.as_str().to_owned()),
+                ..IrreversibleEntry::new(reason)
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Covers the case: a change without a kept previous state gives a marker
+    /// with its path, a kept one none.
+    #[test]
+    fn lost_content_marks_the_changes_without_a_kept_state() {
+        use nurt_contracts::record::ChangeAction;
+        use nurt_contracts::report::Irreversible;
+        let mut lost = Change::new("/w/log.txt", ChangeAction::Modify);
+        lost.irreversible = Some(Irreversible::PreviousContentNotKept);
+        let kept = Change::new("/w/kept.txt", ChangeAction::Modify);
+        let markers = lost_content(&[lost, kept]);
+        assert_eq!(markers.len(), 1);
+        assert_eq!(markers[0].reason, Irreversible::PreviousContentNotKept);
+        assert_eq!(markers[0].path.as_deref(), Some("/w/log.txt"));
+    }
 
     /// Covers the case: the descriptor accepts only job records and the stage changes state.
     #[test]

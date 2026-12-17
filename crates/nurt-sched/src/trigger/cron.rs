@@ -209,8 +209,16 @@ impl CronSpec {
         month_ok && day_matches
     }
 
-    /// Returns the first instant on the date after the given one, if any.
+    /// Returns the earliest instant on the date after the given one, if any.
+    ///
+    /// A time skipped by a change to daylight saving time is moved forward
+    /// by the length of the gap, so it can come after a later time of the
+    /// date that the change did not skip, as 02:20 moved to 02:50 after 02:40
+    /// when the clock goes from 02:00 to 02:30. The times are therefore
+    /// compared until the first one that no change skipped: every later time
+    /// of the date comes after it.
     fn first_on(&self, zone: &TimeZone, date: Date, after: Instant) -> Option<Instant> {
+        let mut first: Option<Instant> = None;
         for hour in set_bits(u64::from(self.hours)) {
             for minute in set_bits(self.minutes) {
                 let civil = DateTime::new(
@@ -223,29 +231,35 @@ impl CronSpec {
                     0,
                 )
                 .ok()?;
-                let Some(candidate) = resolve(zone, civil) else {
+                let Some((candidate, skipped)) = resolve(zone, civil) else {
                     continue;
                 };
-                if candidate.as_unix_nanos() > after.as_unix_nanos() {
-                    return Some(candidate);
+                if candidate.as_unix_nanos() <= after.as_unix_nanos() {
+                    continue;
+                }
+                if first.is_none_or(|found| candidate.as_unix_nanos() < found.as_unix_nanos()) {
+                    first = Some(candidate);
+                }
+                if !skipped {
+                    return first;
                 }
             }
         }
-        None
+        first
     }
 }
 
-/// Instant of a wall-clock time in `zone`: a skipped time is moved forward by
-/// the length of the gap, a repeated time resolves to its first occurrence.
-fn resolve(zone: &TimeZone, civil: DateTime) -> Option<Instant> {
+/// Instant of a wall-clock time in `zone` and whether a change of the offset
+/// skipped the time: a skipped time is moved forward by the length of the
+/// gap, a repeated time resolves to its first occurrence.
+fn resolve(zone: &TimeZone, civil: DateTime) -> Option<(Instant, bool)> {
     let ambiguous = zone.to_ambiguous_zoned_datetime(civil);
-    let zoned = match ambiguous.offset() {
-        AmbiguousOffset::Unambiguous { .. } | AmbiguousOffset::Gap { .. } => {
-            ambiguous.compatible().ok()?
-        }
-        AmbiguousOffset::Fold { .. } => ambiguous.earlier().ok()?,
+    let (zoned, skipped) = match ambiguous.offset() {
+        AmbiguousOffset::Unambiguous { .. } => (ambiguous.compatible().ok()?, false),
+        AmbiguousOffset::Gap { .. } => (ambiguous.compatible().ok()?, true),
+        AmbiguousOffset::Fold { .. } => (ambiguous.earlier().ok()?, false),
     };
-    Some(time::instant(zoned.timestamp()))
+    Some((time::instant(zoned.timestamp()), skipped))
 }
 
 /// Expands a shortcut such as `@daily` to its five fields.

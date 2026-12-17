@@ -39,7 +39,7 @@ use super::access;
 use super::prepare::Prepared;
 use super::{Selection, render_call};
 use crate::hooks::{self, Hook, HookDir, HookRequest};
-use crate::message::{append_trailers, cleanup, reflog_subject, sign_off};
+use crate::message::{Cleanup, append_trailers, cleanup, reflog_subject, sign_off};
 use crate::refs_tx::{PreviousValue, RefEdit, RefLayout, RefTx};
 use crate::repo::GitRepo;
 use crate::repo::index::{IndexFile, index_to_tree, locked_write, serialize};
@@ -161,11 +161,17 @@ pub(crate) fn apply(
 
 /// Message before the hooks and the cleanup: the given message completed
 /// with a line feed, the sign-off and the trailers, in the order of `git
-/// commit -m … --signoff --trailer …`.
+/// commit -m … --signoff --trailer …`. Unless the cleanup mode is
+/// `verbatim`, white space is cleaned up first, as `git` does before it
+/// signs off, so that trailing blank lines do not separate the sign-off from
+/// the trailer block.
 fn draft_message(prepared: &Prepared) -> String {
     let mut text = prepared.request.message.clone();
     if !text.ends_with('\n') {
         text.push('\n');
+    }
+    if prepared.cleanup != Cleanup::Verbatim {
+        text = cleanup(&text, Cleanup::Whitespace, prepared.comment);
     }
     if prepared.request.sign_off {
         let committer = &prepared.identities.committer;

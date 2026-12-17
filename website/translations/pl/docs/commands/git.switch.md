@@ -122,7 +122,7 @@ effect git.switch head_after: 9c03e7a branch: main checkpoint_before: cp-4
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_GIT_DIRTY` | Zmiany lokalne, pliki nieśledzone lub nierozwiązane konflikty blokują przełączenie; szczegóły wymieniają ścieżki według rodzaju (`local_changes`, `untracked_overwritten`, `untracked_removed`, `dir_loses_untracked`, `unmerged`). | `git.stash "/home/user/repo" action: push` albo `discard_changes: true` |
-| `E_GIT_REF` | Gałąź istnieje (`create`), nazwa jest nieprawidłowa albo nazwa jest rewizją bez `detach` (`expected_branch`). | Pomiń `create` albo dodaj `detach: true` |
+| `E_GIT_REF` | Gałąź istnieje (`create`), nazwa jest nieprawidłowa, nazwa jest rewizją bez `detach` (`expected_branch`) albo gałąź jest wyewidencjonowana w innym drzewie roboczym (`checked_out_elsewhere`). | Pomiń `create` albo dodaj `detach: true` |
 | `E_ARG` | `start_point` bez `create` (`start_point_without_create`). | Dodaj `create: true` |
 | `E_GIT_REVISION` | Gałąź lub punkt początkowy nie istnieje. | `git.branch "/home/user/repo"`, aby wyświetlić gałęzie |
 | `E_GIT_IN_PROGRESS` | Trwa scalanie, przebazowanie, cherry-pick lub revert. | Zakończ lub przerwij operację |

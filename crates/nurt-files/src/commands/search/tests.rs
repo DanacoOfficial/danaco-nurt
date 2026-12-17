@@ -251,6 +251,48 @@ fn content_records_with_an_extreme_range_start_do_not_overflow() {
     assert_eq!(result.scan.hits[0].line, 1);
 }
 
+/// Covers the case: the matches in a content record of several ranges carry
+/// the numbers of the lines in the file, also when the ranges are not in
+/// order.
+#[test]
+fn content_records_of_several_ranges_keep_their_line_numbers() {
+    let test = nurt_testkit::ctx::TestContext::new();
+    let ctx = test.ctx();
+    let args = BoundArgs::new(COMMAND).with(
+        PATTERN,
+        nurt_contracts::stage::ArgValue::Value(Value::Text("x".to_owned())),
+        false,
+    );
+    let params = Params::read(&args, &ctx).unwrap();
+    let matcher = Matcher::new(&params).unwrap();
+    let run = Run::new(params, matcher, &ctx);
+    let path = nurt_testkit::vfs::test_path("/data/a.txt").unwrap();
+    let range = |start, end| nurt_contracts::value::Range::new(Some(start), Some(end)).unwrap();
+    let content = Content {
+        path: path_field(&path),
+        text: "8x
+9
+3
+4x
+"
+        .to_owned(),
+        encoding: "utf-8".to_owned(),
+        ranges: Some(vec![range(8, 9), range(3, 4)]),
+        ..Content::default()
+    };
+    let result = run.scan_content(Record::from(content)).unwrap().unwrap();
+    let lines: Vec<u64> = result.scan.hits.iter().map(|hit| hit.line).collect();
+    assert_eq!(lines, [8, 4]);
+    let offsets: Vec<(u64, u64)> = result
+        .scan
+        .hits
+        .iter()
+        .flat_map(|hit| &hit.matches)
+        .map(|found| (found.start, found.end))
+        .collect();
+    assert_eq!(offsets, [(1, 2), (8, 9)]);
+}
+
 /// Covers the case: legacy encoded files report the byte offsets of every hit.
 #[test]
 fn legacy_encoded_files_report_the_byte_offsets_of_every_hit() {
@@ -286,6 +328,60 @@ fn legacy_encoded_files_report_the_byte_offsets_of_every_hit() {
         .map(|found| (found.no, found.column, found.start, found.end))
         .collect();
     assert_eq!(places, [(2, 1, 32, 38), (3, 1, 40, 46)]);
+}
+
+/// Covers the case: a link to a file given as a root is searched, in the
+/// order of the roots, while a link below a directory is not followed.
+#[test]
+fn a_link_to_a_file_given_as_a_root_is_searched() {
+    let test = nurt_testkit::ctx::TestContext::new();
+    let abs = |text: &str| nurt_testkit::vfs::test_path(text).unwrap();
+    test.fs()
+        .write_file(&abs("/data/real.txt"), b"one\ntwo\n")
+        .unwrap();
+    test.fs()
+        .write_file(&abs("/data/sub/other.txt"), b"two\n")
+        .unwrap();
+    test.fs()
+        .symlink("real.txt", &abs("/data/link.txt"))
+        .unwrap();
+    test.fs()
+        .symlink("../real.txt", &abs("/data/sub/below.txt"))
+        .unwrap();
+    let roots = ["/data/link.txt", "/data/sub", "/data/real.txt"]
+        .into_iter()
+        .map(|root| Value::Path(abs(root).to_language_string()))
+        .collect();
+    let args = BoundArgs::new(COMMAND)
+        .with(
+            PATTERN,
+            nurt_contracts::stage::ArgValue::Value(Value::Text("two".to_owned())),
+            false,
+        )
+        .with(
+            PATH,
+            nurt_contracts::stage::ArgValue::Value(Value::List(roots)),
+            false,
+        );
+    let ctx = test.ctx();
+    let output = Search.execute(&args, StageInput::none(), &ctx).unwrap();
+    let nurt_contracts::stage::StageData::Records(stream) = output.data else {
+        panic!("records expected");
+    };
+    let paths: Vec<String> = stream
+        .map(|item| {
+            Match::try_from(item.unwrap())
+                .unwrap()
+                .path
+                .as_str()
+                .to_owned()
+        })
+        .collect();
+    let expected: Vec<String> = ["/data/link.txt", "/data/sub/other.txt", "/data/real.txt"]
+        .into_iter()
+        .map(|path| abs(path).to_language_string())
+        .collect();
+    assert_eq!(paths, expected);
 }
 
 /// Covers the case: long lines with multibyte characters are shortened by characters.

@@ -47,8 +47,8 @@ program, the Model Context Protocol server, the language server, the C
 interface (with the language front end from 0.1.12) and the interpreters that run batch files, PowerShell scripts,
 Node.js programs and npm packages under the names `cmd`, `pwsh`, `node`, `npm`
 and `npx` are implemented and work together. Release 0.1.12 provides archives
-for Linux (glibc and musl, x86_64 and aarch64) and Windows (MSVC, x86_64 and
-aarch64); macOS is built from source. The
+for Linux (glibc and musl, x86_64 and aarch64), Windows (MSVC, x86_64 and
+aarch64) and macOS (x86_64 and aarch64). The
 release is not stable: the language, the syntax tree, the command catalog, the
 report format and the library interfaces may change between 0.x versions. The
 changes of each release are listed in the [changelog](CHANGELOG.md).
@@ -103,8 +103,9 @@ find "/home/user/project" glob: "**/*.go"
 The commands below are taken from the installation instructions on the website:
 [Installation](https://nurt.danaco-group.pl/docs/guide/installation/) and
 [Platforms and installation](https://nurt.danaco-group.pl/product/platforms/).
-Release 0.1.12 provides archives for Linux and Windows; on macOS, build the
-program from source (see [Building from source](#building-from-source)).
+Release 0.1.12 provides archives for Linux, Windows and macOS (x86_64 and
+aarch64); the program can also be built from source (see
+[Building from source](#building-from-source)).
 
 ### Linux and macOS
 

@@ -66,13 +66,21 @@ pub fn log_dir(
 /// account, otherwise `.nurt/nurt.log` on the volume of the state directory,
 /// otherwise the state directory.
 fn select(fs: &dyn FsWrite, config: &NurtTrashConfig, state_dir: &AbsPath) -> FsResult<AbsPath> {
+    let holder = anchor::trash_dir_name(&config.dir_name, anchor::HOST_OS);
+    if !config.anchors.is_empty() {
+        let volume = fs.volume(state_dir)?;
+        let listed = super::listed_anchors(config);
+        return Ok(
+            anchor::select_plain_listed(fs, &volume, &listed, &holder, location::LOG_NAME)?
+                .unwrap_or_else(|| state_dir.clone()),
+        );
+    }
     if let (Some(owner), Some(root)) = (fs.log_owner(), location::system_log_root(anchor::HOST_OS))
         && let Some(dir) = location::account_dir(fs, &root, owner)?
     {
         return Ok(dir);
     }
     let volume = fs.volume(state_dir)?;
-    let holder = anchor::trash_dir_name(&config.dir_name, anchor::HOST_OS);
     let within = [state_dir.clone()];
     Ok(
         anchor::select_plain(fs, &volume, &within, &holder, location::LOG_NAME)?

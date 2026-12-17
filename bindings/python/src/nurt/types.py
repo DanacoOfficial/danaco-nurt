@@ -408,6 +408,7 @@ NotableCode = Literal[
     "trust_config_ignored",
     "project_config_ignored",
     "trash_config_ignored",
+    "unknown_config_key",
     "trash_oversize",
     "source_unavailable",
     "settings_broadcast",

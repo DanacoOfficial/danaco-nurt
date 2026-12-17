@@ -218,6 +218,26 @@ fn cron_dst_overlap_once() {
     );
 }
 
+/// Lord Howe Island moves its clock from 02:00 to 02:30: 02:20 is skipped and
+/// runs at 02:50, after 02:40, which the change does not skip and which must
+/// not be lost.
+#[test]
+fn cron_dst_gap_shift_after_a_later_time_keeps_both_runs() {
+    assert_eq!(
+        runs(
+            "20,40 2 * * *",
+            "Australia/Lord_Howe",
+            "2027-10-02T12:00:00Z",
+            3
+        ),
+        instants(&[
+            "2027-10-02T15:40:00Z",
+            "2027-10-02T15:50:00Z",
+            "2027-10-03T15:20:00Z"
+        ])
+    );
+}
+
 #[test]
 fn every_min_interval_rejected() {
     let settings = ScheduleSettings::default();
