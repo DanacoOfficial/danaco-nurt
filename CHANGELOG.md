@@ -253,6 +253,10 @@ their own version numbers, described in the specification.
   not have. `paths: ["."]` removed the gitlinks of submodules from the
   index, so the next commit deleted them, and an embedded repository was
   not staged at all.
+- The call option `timeout: "0s"` is rejected with `E_ARG` (`zero_timeout`)
+  before the program runs. It ended every call at once with `E_TIMEOUT`,
+  while the watch of the limit took zero for no limit, and the
+  specification gave zero no meaning.
 
 ## [0.1.12] - 2026-12-16
 

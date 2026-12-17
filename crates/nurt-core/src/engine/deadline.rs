@@ -30,7 +30,8 @@ pub(super) struct Deadline {
 }
 
 impl Deadline {
-    /// Starts the watch of `limit` over `cancel`; a zero limit is no limit.
+    /// Starts the watch of `limit` over `cancel`. A zero limit starts no
+    /// watch; a call never has one, as preparing it refuses `timeout: 0s`.
     pub(super) fn start(cancel: &CancelToken, limit: Duration) -> Self {
         if limit.is_zero() {
             return Self { _done: None };
