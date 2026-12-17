@@ -102,7 +102,7 @@ kolei w `parts`, każdą z:
 | `irreversible` | skutków części nie można wycofać; są wymienione w `irreversible` |
 | `error` | kod błędu, który zakończył część |
 | `iterations` | liczba iteracji części `loop` |
-| `op` | wpis kosza iteracji pętli z `atomic: false` |
+| `op` | wpis kosza części, która ma własny wpis; iteracje pętli z `atomic: false` go nie mają, pozostają we wpisie konstrukcji |
 | `note` | uwaga: limit zakończył pętlę, podgląd planuje jedną iterację |
 
 Gdy część zawodzi, cała konstrukcja jest wycofywana: status to `rolled_back`,
@@ -113,15 +113,24 @@ aby znaleźć jej cele i raz aby ją wykonać, oraz porównuje ścieżki po
 składnikach, z obydwoma separatorami i bez rozróżniania wielkości liter; w tym
 samym czasie działa tylko odczyt i planowanie iteracji, a ich zmiany są
 stosowane pojedynczo wewnątrz jednej transakcji. Iteracje uruchamia
-jednocześnie tylko wtedy, gdy ich cele są rozłączne, co ustala przez
+jednocześnie tylko wtedy, gdy ich cele są rozłączne i żadna iteracja nie
+przywraca własnych zmian po niepowodzeniu (`try`, łańcuch z `&&` lub `||`
+albo pętla z `atomic: false`, także w funkcji, którą wywołuje), ponieważ
+iteracje dzielą punkty zapisu jednej transakcji; ustala to przez
 zaplanowanie każdej iteracji przed startem; w przeciwnym razie iteracje
 wykonują się po kolei, a część `loop` mówi o tym w `note`. Z `preview: true`
 `repeat` lub `while` planuje jedną iterację (liczba iteracji jest znana dopiero
 po wykonaniu, `note` to podaje), a `each` planuje każdą iterację; status to
 `planned`, `changes` wymienia skutki każdej części i nic nie jest zmieniane.
-Pętla z `atomic: false` zachowuje iteracje ukończone przed niepowodzeniem,
-każdą w osobnym wpisie (`op` części); raport wskazuje iterację, która
-zawiodła.
+Pętla z `atomic: false` zachowuje iteracje ukończone przed niepowodzeniem w
+jednym wpisie konstrukcji: przywracane są tylko zmiany iteracji, która
+zawiodła, `changes` ich nie wymienia, jej części `step` mają status
+`rolled_back`, a raport wskazuje iterację, która zawiodła. Nic po pętli w
+konstrukcji się wtedy nie wykonuje. `repeat` z `atomic: false`, który
+osiąga swój limit, zachowuje swoje iteracje i kończy się błędem `E_LIMIT`;
+`repeat`, którego zmiany są wycofywane przy limicie, kończy się błędem
+`E_ROLLED_BACK` z przyczyną `E_LIMIT`. Blok `try`, który zawodzi, jest
+przywracany w ten sam sposób, zanim wykona się jego blok `on_error`.
 
 Rekordy (`exec`, `job`, `test`, `analysis`, `git`, `records.header` i
 `records.rows`) pojawiają się w swojej postaci JSON zdefiniowanej przez formaty

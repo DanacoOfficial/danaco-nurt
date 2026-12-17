@@ -343,7 +343,7 @@ limits.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `loop.max_iterations` | integer | `10000` | largest number of iterations of a `repeat` or `while` without `limit` (an explicit `limit` replaces both loop keys); reaching it ends `repeat` with `E_LIMIT` and `while` normally, and the report says so |
+| `loop.max_iterations` | integer | `10000` | largest number of iterations of a `repeat` or `while` without `limit` (an explicit `limit` replaces both loop keys); reaching it ends `repeat` with `E_LIMIT` (`E_ROLLED_BACK` with the cause `E_LIMIT` when the changes of the loop are rolled back) and `while` normally, and the report says so |
 | `loop.max_time` | duration | `10m` | longest time of a `repeat` or `while` without `limit`, with the same outcome |
 | `function.max_depth` | integer, 1 to 1024 | `64` | deepest nesting of calls of functions defined with `define`; deeper recursion ends with `E_LIMIT` |
 

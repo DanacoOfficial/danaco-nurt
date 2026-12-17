@@ -103,16 +103,22 @@ lists the parts in order in `parts`, each with:
 | `irreversible` | the effects of the part cannot be rolled back; they are listed in `irreversible` |
 | `error` | code of the error that ended the part |
 | `iterations` | number of iterations of a `loop` part |
-| `op` | trash entry of an iteration of a loop with `atomic: false` |
+| `op` | trash entry of a part that has an entry of its own; the iterations of a loop with `atomic: false` have none, they stay in the entry of the construct |
 | `note` | remark: the limit ended the loop, a preview plans one iteration |
 
 When a part fails the whole construct is rolled back: the status is
 `rolled_back`, `error.details.restored` lists what was restored and
 `error.details.not_rolled_back` lists the parts the catalog marks irreversible.
-`parallel: N` of `each` reads every iteration twice, once to find its targets and once to run it, and compares paths by components, both separators and without regard to case; only the reading and planning of the iterations run at the same time, their changes are applied one at a time inside the one transaction. It runs iterations at the same time only when their targets are disjoint, found by planning every iteration before the start; otherwise the iterations run in order and the `loop` part says so in `note`. With `preview: true` a `repeat` or a `while` plans one iteration (the number of iterations is known only by running, `note` says so) and an `each` plans every iteration; the status is `planned`, `changes` lists the effects of
+`parallel: N` of `each` reads every iteration twice, once to find its targets and once to run it, and compares paths by components, both separators and without regard to case; only the reading and planning of the iterations run at the same time, their changes are applied one at a time inside the one transaction. It runs iterations at the same time only when their targets are disjoint and no iteration restores its own changes after a failure (a `try`, a chain with `&&` or `||` or a loop with `atomic: false`, also in a function that it calls), since the iterations share the savepoints of the one transaction, found by planning every iteration before the start; otherwise the iterations run in order and the `loop` part says so in `note`. With `preview: true` a `repeat` or a `while` plans one iteration (the number of iterations is known only by running, `note` says so) and an `each` plans every iteration; the status is `planned`, `changes` lists the effects of
 every part and nothing is changed. A loop with `atomic: false` keeps the
-iterations completed before a failure, each in its own entry (`op` of the
-part); the report names the failed iteration.
+iterations completed before a failure in the one entry of the construct: only
+the changes of the failed iteration are restored, `changes` does not list
+them, its `step` parts are `rolled_back`, and the report names the failed
+iteration. Nothing after the loop in the construct runs then. A `repeat` with
+`atomic: false` that reaches its limit keeps its iterations and ends with
+`E_LIMIT`; a `repeat` whose changes are rolled back at its limit ends with
+`E_ROLLED_BACK` whose cause is `E_LIMIT`. A `try` block that fails is restored
+in the same way before its `on_error` block runs.
 
 Records (`exec`, `job`, `test`, `analysis`, `git`, `records.header` and
 `records.rows`) appear in their JSON form defined by the value and record

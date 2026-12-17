@@ -347,7 +347,7 @@ koszem, i są usuwane na końcu sesji konsoli lub przez te limity.
 
 | Klucz | Typ | Wartość domyślna | Znaczenie |
 |---|---|---|---|
-| `loop.max_iterations` | liczba całkowita | `10000` | największa liczba iteracji `repeat` lub `while` bez `limit` (jawny `limit` zastępuje oba klucze pętli); osiągnięcie jej kończy `repeat` błędem `E_LIMIT`, a `while` normalnie, i raport to podaje |
+| `loop.max_iterations` | liczba całkowita | `10000` | największa liczba iteracji `repeat` lub `while` bez `limit` (jawny `limit` zastępuje oba klucze pętli); osiągnięcie jej kończy `repeat` błędem `E_LIMIT` (`E_ROLLED_BACK` z przyczyną `E_LIMIT`, gdy zmiany pętli są wycofywane), a `while` normalnie, i raport to podaje |
 | `loop.max_time` | czas trwania | `10m` | najdłuższy czas `repeat` lub `while` bez `limit`, z tym samym wynikiem |
 | `function.max_depth` | liczba całkowita, od 1 do 1024 | `64` | najgłębsze zagnieżdżenie wywołań funkcji zdefiniowanych przez `define`; głębsza rekurencja kończy się błędem `E_LIMIT` |
 

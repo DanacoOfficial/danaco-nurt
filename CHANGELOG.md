@@ -176,6 +176,16 @@ their own version numbers, described in the specification.
 - A cron schedule in a time zone whose change to daylight saving time skips
   less than an hour, such as `Australia/Lord_Howe`, no longer loses a run
   that falls after the gap on the same day.
+- A loop with `atomic: false` and a failed `try` block no longer list the
+  changes they rolled back; nothing after a failed loop with `atomic: false`
+  runs in the enclosing construct, and `repeat` with `atomic: false` keeps its
+  iterations at its limit and ends with `E_LIMIT` instead of rolling them
+  back.
+- `each` with `parallel: N` no longer loses changes when an iteration holds a
+  `try`, a chain or a loop with `atomic: false`: the iterations shared the
+  savepoints of one transaction, so files reported as created could be
+  missing while the status was `ok`. Such iterations run in order and the
+  `loop` part says so.
 
 ## [0.1.12] - 2026-12-16
 
