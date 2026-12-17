@@ -31,6 +31,12 @@ $results = New-Object System.Collections.Generic.List[string]
 $failed = 0
 $stamp = [datetime]'2023-11-14T22:13:20Z'
 
+New-Item -ItemType Directory -Force -Path $Work | Out-Null
+foreach ($root in @($Work, $env:LOCALAPPDATA) | ForEach-Object { [System.IO.Path]::GetPathRoot($_) } | Sort-Object -Unique) {
+    $drive = New-Object System.IO.DriveInfo $root
+    Write-Host ('volume {0}: {1:N1} GiB free of {2:N1} GiB' -f $drive.Name, ($drive.AvailableFreeSpace / 1GB), ($drive.TotalSize / 1GB))
+}
+
 function Get-Snapshot([string]$Root) {
     $state = @{}
     foreach ($item in Get-ChildItem -LiteralPath $Root -Recurse -Force) {
@@ -68,6 +74,11 @@ function Compare-Snapshot($Want, $Have) {
 
 function Invoke-Nurt([string[]]$Arguments) {
     $env:NURT_APPROVE = '1'
+    # The scenarios check what undo restores, not the space reserve. With the
+    # default reserve, 15 % of the volume, a runner whose volume has less free
+    # space keeps no previous content, and every undo then finds nothing.
+    $env:NURT_SPACE_RESERVE = '1gib'
+    $env:NURT_SPACE_SOFT = '2gib'
     # Windows PowerShell 5.1 drops the double quotes inside an argument of a native
     # program unless each of them is escaped with a backslash.
     $Arguments = @($Arguments | ForEach-Object { $_ -replace '"', '\"' })
