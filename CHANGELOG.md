@@ -221,6 +221,9 @@ their own version numbers, described in the specification.
   that also has a valid escape (`search "\\\d+" …`), which is read as a
   regular expression. Such a text with a line break ends with `E_ESCAPE` and
   its raw-text fix, since a regular expression cannot hold a line break.
+- A `while` loop written on one line (`while true { evaluate 1 }`) is read as
+  a loop of the language; it ended with `E_UNCORRECTABLE` "shell syntax has
+  no translation: do".
 
 ## [0.1.12] - 2026-12-16
 

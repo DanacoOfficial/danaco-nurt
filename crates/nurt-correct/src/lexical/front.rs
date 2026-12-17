@@ -1608,6 +1608,30 @@ mod tests {
         }
     }
 
+    /// Covers the case: a while loop of the language written on one line is
+    /// not read as a loop of the shell.
+    #[test]
+    fn keeps_a_while_loop_written_on_one_line() {
+        for (text, canonical_text) in [
+            (
+                "while true { evaluate 1 }",
+                "while true {\n    evaluate 1\n}",
+            ),
+            (
+                "while (true) { evaluate 1 }",
+                "while true {\n    evaluate 1\n}",
+            ),
+            (
+                "while not false { break }",
+                "while not false {\n    break\n}",
+            ),
+        ] {
+            let result = run(text);
+            assert!(result.corrections.is_empty(), "{text}");
+            assert_eq!(canonical(&result), canonical_text, "{text}");
+        }
+    }
+
     /// Covers the case: gives no correction to a valid program.
     #[test]
     fn gives_no_correction_to_a_valid_program() {
