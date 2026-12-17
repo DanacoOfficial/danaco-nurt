@@ -538,11 +538,11 @@ mod tests {
         let (fs, registry) = setup();
         fs.mkdir_p("/mnt/data/app");
         let mut config = NurtTrashConfig::default();
-        config.anchors = vec!["/home/user/project".to_owned()];
+        config.anchors = vec![nurt_testkit::paths::abs("/home/user/project")];
         let inside = resolve(&fs, &config, &registry, &abs("/home/user/project/a.txt")).unwrap();
         assert_eq!(
             trash_dir(&inside),
-            format!("/home/user/project/{}", expected_name())
+            nurt_testkit::paths::abs(&format!("/home/user/project/{}", expected_name()))
         );
         let elsewhere = resolve(&fs, &config, &registry, &abs("/mnt/data/app/b.txt")).unwrap();
         assert_eq!(
