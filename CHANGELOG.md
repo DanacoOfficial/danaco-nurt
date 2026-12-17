@@ -271,7 +271,9 @@ their own version numbers, described in the specification.
   lock of a number that the other directory was using, lost it, and chose
   the next number, which the other directory was taking meanwhile; after
   eight such losses it gave up. A number whose lock another process holds
-  now counts as taken at once.
+  now counts as taken at once when the trash names it with a marker or an
+  entry; the lock of a number that the trash does not name is still waited
+  for.
 
 ## [0.1.12] - 2026-12-16
 
