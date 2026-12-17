@@ -233,6 +233,10 @@ their own version numbers, described in the specification.
 - `patch` refuses a path of the diff below a link inside `root` with
   `E_INVALID_VALUE` (`problem: beyond_link`), as `git apply` does; it
   followed the link, so a diff could change a file outside `root`.
+- `trash.pin` changes the pin file of a volume under the maintenance lock of
+  its trash; two pins in separate processes at the same time could read the
+  same file and the later write lost the pin of the other. A pin that waits
+  for the lock longer than the lock timeout fails with `E_IN_USE`.
 
 ## [0.1.12] - 2026-12-16
 

@@ -27,7 +27,7 @@ use nurt_contracts::config::{ConfigLayer, ConfigLevel};
 use nurt_contracts::env::{Host, HostInfo, Os, PathStyle};
 use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::fs::{AbsPath, VolumeInfo};
+use nurt_contracts::fs::{AbsPath, FileLock, FsWrite as _, VolumeInfo};
 use nurt_contracts::log::{
     BeginRequest, FileOp, HistoryQuery, InactiveReason, LogStore, MutationTx, OpId, OpKind,
     SessionId, VolumeSpace, apply_ops,
@@ -409,6 +409,13 @@ impl Env {
             .unwrap()
             .first()
             .is_some_and(|entry| entry.pinned)
+    }
+
+    /// Holds the maintenance lock of the trash, as another process would,
+    /// until the guard is dropped.
+    pub(super) fn hold_maintenance_lock(&self) -> Box<dyn FileLock> {
+        let lock = TrashLayout::new(trash_root()).log_lock().unwrap();
+        self.fs.lock_exclusive(&lock, LOCK_TIMEOUT).unwrap()
     }
 
     /// Context of `command` with the log, the session and the program.

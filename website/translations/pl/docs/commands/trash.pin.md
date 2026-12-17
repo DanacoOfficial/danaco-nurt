@@ -99,6 +99,7 @@ trash.pin 18 release: true
 |---|---|---|
 | `E_LOG_NOOP` | żaden z podanych wpisów nie jest dostępny (`entries_not_available`): nie istnieje, wygasł, został cofnięty albo należy do innego konta | wypisz wpisy poleceniem `history` i podaj numery dostępnych wpisów |
 | `E_IO` | nie można zapisać pliku przypięcia woluminu albo kosz woluminu wpisu jest niedostępny | zamontuj wolumin i sprawdź jego kosz poleceniem `log.status` |
+| `E_IN_USE` | inny proces zmienia kosz woluminu wpisu (przypina albo przenosi kosz) dłużej, niż wynosi limit czasu blokady; plik przypięć jest zmieniany pod tą blokadą, więc równoczesne przypięcia nie gubią się nawzajem | przypnij ponownie |
 
 ## Powiązane {#related}
 
