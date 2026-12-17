@@ -737,7 +737,7 @@ nurt npx prettier --check .
 
 ## `doctor`
 
-Checks the installation and prints a table of checks: version, platform, formats, features, state directory (created and removed probe file), configuration files (system, user and the file of `NURT_CONFIG`, which fails when the variable names a missing file), configuration keys (fails and names every key that the format does not define, with its file, because the engine ignores such a key), services (the shared services that the engine registered, by name), trash, language components and the subcommands that are not available. A part that the build cannot examine is listed as `unavailable`. The exit code is 1 when a check failed, otherwise 0.
+Checks the installation and prints a table of checks: version, platform, formats, features, state directory (created and removed probe file), configuration files (system, user and the file of `NURT_CONFIG`, which fails when the variable names a missing file or a relative path; an empty variable names no file), configuration keys (fails and names every key that the format does not define, with its file, because the engine ignores such a key), services (the shared services that the engine registered, by name), trash, language components and the subcommands that are not available. A part that the build cannot examine is listed as `unavailable`. The exit code is 1 when a check failed, otherwise 0. When the engine cannot be opened, for example because a configuration file is not valid TOML or `NURT_CONFIG` names a missing file, the table holds the version, the checks of the configuration files and the failed check `engine` with the error, the error is written to the standard error output, and the exit code is that of the error.
 
 Syntax:
 

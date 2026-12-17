@@ -199,6 +199,11 @@ their own version numbers, described in the specification.
   longer says `nothing_matched` when they changed something;
   `spec/report.md` describes the report of the program as it is: it has no
   changes and no `op`, which belong to the reports of the pipelines.
+- `nurt doctor` reads an empty `NURT_CONFIG` as no file, as the engine does,
+  and fails the check for a relative path. When the engine cannot be opened
+  (invalid TOML, a missing `NURT_CONFIG` file), the table still lists the
+  version, the configuration files and a failed `engine` check with the
+  error, and the exit code is that of the error; only the error was printed.
 
 ## [0.1.12] - 2026-12-16
 
