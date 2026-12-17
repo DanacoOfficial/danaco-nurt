@@ -31,6 +31,12 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- The website writes the number of commands and of command groups in its
+  sentences from the repository at build time (`website/src/data/facts.ts`):
+  the home page, the product and command landing pages and the documentation
+  hub said 230 commands in 11 groups while the catalog has 231 commands in 22
+  groups. The interface dictionaries use the placeholder `{commands}`, which
+  the documentation pages fill in.
 - `tools/release/bump_version.py` raises the version of `website/package.json`,
   which `website.yml` writes to the file `RELEASE` of the site, and the check of
   the versions of the components (`--components`, part of the preflight of a

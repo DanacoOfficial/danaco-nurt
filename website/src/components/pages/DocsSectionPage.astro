@@ -5,7 +5,7 @@
 //
 // Module:           website.src.components.pages.DocsSectionPage
 // Responsibility:   The landing page of a documentation section that has no index file of its own: the lead of the section and the list of its pages; the command section is grouped by command group.
-// Dependencies:     website.src.layouts.DocsLayout, website.src.lib.docs.model, website.src.components.content.Card
+// Dependencies:     website.src.layouts.DocsLayout, website.src.lib.docs.model, website.src.components.content.Card, website.src.data.facts
 
 import DocsLayout from '../../layouts/DocsLayout.astro';
 import CommandCatalog from '../docs/CommandCatalog.astro';
@@ -14,6 +14,7 @@ import CardGrid from '../content/CardGrid.astro';
 import { entryUrl, getDocs, groupDocs } from '../../lib/docs/model';
 import { useUi } from '../../i18n';
 import { localizedDocs } from '../../lib/docs/localized';
+import { fillFacts } from '../../data/facts';
 import type { Locale } from '../../../config/i18n';
 import { href } from '../../lib/urls';
 
@@ -33,7 +34,7 @@ if (!group) {
 const labels = ui.docs.sectionLabels as Record<string, string>;
 const leads = ui.docs.sectionLeads as Record<string, string>;
 const label = labels[group.labelKey] ?? section;
-const lead = leads[group.labelKey] ?? '';
+const lead = fillFacts(leads[group.labelKey] ?? '');
 const commandGroups = section === 'commands';
 ---
 

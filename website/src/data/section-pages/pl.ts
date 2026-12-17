@@ -4,11 +4,12 @@
 //
 // Module:           website/src/data/section-pages/pl.ts
 // Responsibility:   The Polish content of the landing pages of the sections. Every statement summarises a page of the section; figures that the build counts come from website.src.data.facts.
-// Dependencies:     website.src.data.section-pages.types
+// Dependencies:     website.src.data.facts, website.src.data.section-pages.types
 // Author:           Danaco Official
 // Version:          0.1.12, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
+import { commandCount, commandGroupCount } from '../facts';
 import type { SectionPagesContent } from './types';
 
 export const sectionPagesPl: SectionPagesContent = {
@@ -18,7 +19,7 @@ export const sectionPagesPl: SectionPagesContent = {
     program: {
       eyebrow: 'Produkt',
       title: 'Powłoka poleceń z walidacją programów i wycofywaniem zmian',
-      lead: 'Danaco Nurt łączy w jednym pliku wykonywalnym 230 poleceń do operacji na plikach, tekście, danych strukturalnych, kodzie źródłowym, repozytoriach Git, procesach i konfiguracji systemów Linux, Windows i macOS.',
+      lead: `Danaco Nurt łączy w jednym pliku wykonywalnym ${commandCount} poleceń do operacji na plikach, tekście, danych strukturalnych, kodzie źródłowym, repozytoriach Git, procesach i konfiguracji systemów Linux, Windows i macOS.`,
       points: [
         { title: 'Walidacja przed wykonaniem', text: 'Nurt weryfikuje nazwy poleceń, parametry i typy wartości przed wprowadzeniem jakichkolwiek zmian. Komunikat błędu zawiera kod, lokalizację w programie i proponowaną poprawkę.' },
         { title: 'Wycofywanie zmian', text: 'Każda modyfikacja plików jest rejestrowana w dzienniku zmian. Polecenie history wyświetla wykonane operacje, undo przywraca stan sprzed wybranej operacji, a redo ponownie ją stosuje.' },
@@ -47,7 +48,7 @@ export const sectionPagesPl: SectionPagesContent = {
     map: {
       eyebrow: 'Polecenia',
       title: 'Polecenia według obszarów zastosowań',
-      lead: '230 poleceń w 11 grupach. Każde polecenie ma w dokumentacji stronę z opisem parametrów i przykładami.',
+      lead: `${commandCount} poleceń w ${commandGroupCount} grupach. Każde polecenie ma w dokumentacji stronę z opisem parametrów i przykładami.`,
       action: 'Wszystkie możliwości',
       cells: [
         { icon: 'folder-tree', title: 'Pliki i katalogi', code: 'list find info read lines write copy move remove rename create attributes', note: 'Każda zmiana, łącznie z usunięciem pliku, jest rejestrowana w dzienniku i może zostać wycofana.' },
