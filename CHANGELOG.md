@@ -224,6 +224,56 @@ their own version numbers, described in the specification.
 - A `while` loop written on one line (`while true { evaluate 1 }`) is read as
   a loop of the language; it ended with `E_UNCORRECTABLE` "shell syntax has
   no translation: do".
+- `http.serve` answers a response that cannot be formed (a `status` out of
+  range, a body above `max_response`, a `file` that cannot be opened) with
+  `500` and the plain text `internal server error`, as a failed pipeline; the
+  reason, which could name a local path, was sent to the client. It now goes
+  to a `warn` log event and to `last_error`, and the request counts in
+  `failures`.
+- `patch` refuses a path of the diff below a link inside `root` with
+  `E_INVALID_VALUE` (`problem: beyond_link`), as `git apply` does; it
+  followed the link, so a diff could change a file outside `root`.
+- `trash.pin` changes the pin file of a volume under the maintenance lock of
+  its trash; two pins in separate processes at the same time could read the
+  same file and the later write lost the pin of the other. A pin that waits
+  for the lock longer than the lock timeout fails with `E_IN_USE`.
+- `trash.purge` releases the entries that its plan selected and described;
+  it selected them again at the release, so an entry committed between the
+  plan and the release by another process was released without appearing
+  in the result or in what cannot be undone.
+- `git.status`, `git.diff`, `git.stage list`, `git.blame` and `git.review`
+  note `filter_not_applied` only for the files they compare whose `filter`
+  attribute names a filter driver that is not run, with the first file and
+  the number of them. Any configured driver, such as a global Git LFS
+  configuration, raised the note on every call, even in a repository whose
+  files use no filter.
+- `git.stage` with `action: add` stages a directory that holds another
+  repository as a gitlink to the commit checked out there, as `git add`
+  does, and notes `submodules_not_updated` for a repository the index did
+  not have. `paths: ["."]` removed the gitlinks of submodules from the
+  index, so the next commit deleted them, and an embedded repository was
+  not staged at all.
+- The call option `timeout: "0s"` is rejected with `E_ARG` (`zero_timeout`)
+  before the program runs. It ended every call at once with `E_TIMEOUT`,
+  while the watch of the limit took zero for no limit, and the
+  specification gave zero no meaning.
+- An instance with `nurt-trash.anchors`, such as a test harness or a
+  sandbox that shares the state directory of the account, keeps its trash
+  and its command log in the listed directories only. It used the trash
+  directory that the account had recorded for a volume, recorded its own
+  trash directories in the `volumes.json` of the account, listed the other
+  trash directories of the account, and moved the sequence and the index of
+  the account into the sandbox, so removing the sandbox removed them. The
+  account also no longer keeps a recorded command log directory that is
+  gone.
+- Two state directories that share a trash no longer make an operation of
+  one of them irreversible with `trash_error`. A transaction waited for the
+  lock of a number that the other directory was using, lost it, and chose
+  the next number, which the other directory was taking meanwhile; after
+  eight such losses it gave up. A number whose lock another process holds
+  now counts as taken at once when the trash names it with a marker or an
+  entry; the lock of a number that the trash does not name is still waited
+  for.
 
 ## [0.1.12] - 2026-12-16
 

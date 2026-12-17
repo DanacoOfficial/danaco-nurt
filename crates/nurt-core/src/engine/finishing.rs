@@ -606,13 +606,24 @@ impl Engine {
             session_output(&mut asked, &kept.output);
         }
         let options = effective_options(&asked, config.config(), session.as_ref());
-        let timeout = options
-            .timeout
-            .as_deref()
-            .unwrap_or(DEFAULT_TIMEOUT)
+        let given = options.timeout.as_deref().unwrap_or(DEFAULT_TIMEOUT);
+        let timeout = given
             .parse::<DurationSetting>()
             .map_err(|error| Error::new(ErrorCode::Arg, error.message))?
             .as_std();
+        // A limit of zero would end the call before its first stage, and no
+        // limit at all would let a stuck call hold the engine: every call
+        // has a limit longer than zero.
+        if timeout.is_zero() {
+            return Err(Error::new(
+                ErrorCode::Arg,
+                format!(
+                    "the option `timeout` is \"{given}\": the time limit of a call must be longer than 0, such as \"120s\" or \"1h\"; a call has no unlimited time"
+                ),
+            )
+            .with_problem("zero_timeout")
+            .with_found(given.to_owned()));
+        }
         if let Some(id) = &session {
             self.inner.sessions.touch(id, self.now());
         }

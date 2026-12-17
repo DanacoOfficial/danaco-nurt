@@ -27,7 +27,7 @@ use nurt_contracts::config::{ConfigLayer, ConfigLevel};
 use nurt_contracts::env::{Host, HostInfo, Os, PathStyle};
 use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::fs::{AbsPath, VolumeInfo};
+use nurt_contracts::fs::{AbsPath, FileLock, FsWrite as _, VolumeInfo};
 use nurt_contracts::log::{
     BeginRequest, FileOp, HistoryQuery, InactiveReason, LogStore, MutationTx, OpId, OpKind,
     SessionId, VolumeSpace, apply_ops,
@@ -411,6 +411,13 @@ impl Env {
             .is_some_and(|entry| entry.pinned)
     }
 
+    /// Holds the maintenance lock of the trash, as another process would,
+    /// until the guard is dropped.
+    pub(super) fn hold_maintenance_lock(&self) -> Box<dyn FileLock> {
+        let lock = TrashLayout::new(trash_root()).log_lock().unwrap();
+        self.fs.lock_exclusive(&lock, LOCK_TIMEOUT).unwrap()
+    }
+
     /// Context of `command` with the log, the session and the program.
     pub(super) fn ctx(&self, command: &str) -> ExecCtx {
         self.ctx_with(command, |_| {})
@@ -483,8 +490,20 @@ pub(super) fn apply(
     args: &BoundArgs,
     ctx: &ExecCtx,
 ) -> Result<Done> {
+    let planned = plan(stage, args, ctx)?;
+    apply_planned(env, stage, args, planned, ctx)
+}
+
+/// Applies the plan of an effect stage in a transaction of the executor, then
+/// commits the transaction and checks that it recorded no entry.
+pub(super) fn apply_planned(
+    env: &Env,
+    stage: &dyn StageImpl,
+    args: &BoundArgs,
+    planned: EffectPlan,
+    ctx: &ExecCtx,
+) -> Result<Done> {
     let effect = stage.as_effect().unwrap();
-    let planned = effect.plan(args, StageInput::none(), ctx)?;
     let mut tx: Box<dyn MutationTx + '_> =
         env.log.begin(begin(&ctx.frame().command, Some(SESSION)));
     let outcome = effect.apply(args, planned, tx.as_mut(), ctx)?;

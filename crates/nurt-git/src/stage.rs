@@ -41,6 +41,7 @@ pub(crate) use resolved::{FileEdit, Resolved, plan_resolved};
 
 use crate::branch::quoted_repo;
 use crate::diff::command::glob_match;
+use crate::diff::source::MODE_GITLINK;
 use crate::diff::{HunkId, Reader};
 use crate::hunk_select::{self, Base, Mode};
 use crate::repo::GitRepo;
@@ -105,6 +106,7 @@ pub struct StagePlan {
     changes: Vec<StagedPath>,
     excluded: u64,
     ignored: Vec<BString>,
+    embedded: Vec<(BString, ObjectId)>,
 }
 
 impl StagePlan {
@@ -133,6 +135,17 @@ impl StagePlan {
     #[must_use]
     pub fn ignored(&self) -> &[BString] {
         &self.ignored
+    }
+
+    /// Repositories held in directories of the working tree that the plan
+    /// adds as gitlinks, with the commit checked out in each.
+    ///
+    /// `git add` warns about such an embedded repository: only its commit is
+    /// recorded, and without an entry in `.gitmodules` a clone does not get
+    /// its content. The caller reports them.
+    #[must_use]
+    pub fn embedded(&self) -> &[(BString, ObjectId)] {
+        &self.embedded
     }
 
     /// Number of stage 0 entries of the planned index.
@@ -230,6 +243,7 @@ pub fn plan(repo: &GitRepo, action: Action, request: &StageRequest) -> Result<St
         untracked: None,
         blobs: BTreeMap::new(),
         changes: Vec::new(),
+        embedded: Vec::new(),
     };
     let mut excluded = 0u64;
     let mut ignored = Vec::new();
@@ -269,6 +283,7 @@ pub fn plan(repo: &GitRepo, action: Action, request: &StageRequest) -> Result<St
         changes: builder.changes,
         excluded,
         ignored,
+        embedded: builder.embedded,
     })
 }
 
@@ -284,6 +299,7 @@ struct Builder<'a> {
     untracked: Option<Vec<BString>>,
     blobs: BTreeMap<ObjectId, Vec<u8>>,
     changes: Vec<StagedPath>,
+    embedded: Vec<(BString, ObjectId)>,
 }
 
 impl Builder<'_> {
@@ -335,11 +351,18 @@ impl Builder<'_> {
     }
 
     /// Files `path` stands for: the path itself, or the files below a
-    /// directory, sorted.
+    /// directory, sorted. A gitlink and a directory that holds another
+    /// repository stand for themselves: their files belong to that
+    /// repository.
     fn files_of(&mut self, path: &BStr, action: Action) -> Result<Vec<BString>> {
         let is_dir = self.is_worktree_dir(path)?;
-        let tracked = self.current(path).is_some() || self.conflicted(path);
-        if tracked && !is_dir {
+        let current = self.current(path);
+        let tracked = current.is_some() || self.conflicted(path);
+        let gitlink = current.is_some_and(|(_, mode, _)| mode == MODE_GITLINK);
+        if tracked && (!is_dir || gitlink) {
+            return Ok(vec![path.to_owned()]);
+        }
+        if action == Action::Add && is_dir && self.untracked()?.iter().any(|entry| entry == path) {
             return Ok(vec![path.to_owned()]);
         }
         let mut found = BTreeSet::new();
@@ -400,6 +423,9 @@ impl Builder<'_> {
     fn add_file(&mut self, path: &BStr, intent_to_add: bool) -> Result<()> {
         let current = self.current(path);
         let conflicted = self.conflicted(path);
+        if self.add_repository(path, current, conflicted)? {
+            return Ok(());
+        }
         let index_mode = current.map(|(_, mode, _)| mode);
         match self.reader.worktree(path, index_mode)? {
             Some((_, mode)) if intent_to_add && current.is_none() && !conflicted => {
@@ -426,6 +452,56 @@ impl Builder<'_> {
             None => return Err(self.no_match(path)),
         }
         Ok(())
+    }
+
+    /// Stages `path` as `git add` does when it is a directory of the working
+    /// tree that holds a repository or has a gitlink in the index: the
+    /// gitlink records the commit checked out there, and a directory without
+    /// a checked out commit, such as a submodule that is not initialized,
+    /// keeps the gitlink it has. Returns `false` when `path` is neither, so
+    /// that it is staged as a file.
+    ///
+    /// # Errors
+    ///
+    /// `E_GIT_REF` (`no_commit_checked_out`) for a repository that has no
+    /// commit checked out and no gitlink in the index, as `git add` refuses
+    /// it.
+    fn add_repository(&mut self, path: &BStr, current: Current, conflicted: bool) -> Result<bool> {
+        let relative = gix_path::from_bstr(path).map_err(read_error)?;
+        let full = self.workdir.join(&*relative);
+        if !full.symlink_metadata().is_ok_and(|meta| meta.is_dir()) {
+            return Ok(false);
+        }
+        let gitlink = current.is_some_and(|(_, mode, _)| mode == MODE_GITLINK);
+        let Some(commit) = checked_out_commit(&full) else {
+            if gitlink {
+                return Ok(true);
+            }
+            if full.join(".git").exists() {
+                return Err(Error::new(
+                    ErrorCode::GitRef,
+                    format!(
+                        "{path} holds a repository without a checked out commit; commit in it first, or leave it out with `exclude`"
+                    ),
+                )
+                .with_problem("no_commit_checked_out")
+                .with_found(path.to_str_lossy().into_owned()));
+            }
+            return Ok(false);
+        };
+        if current == Some((commit, MODE_GITLINK, false)) && !conflicted {
+            return Ok(true);
+        }
+        let kind = match current {
+            Some((_, _, false)) => ChangeKind::Modified,
+            _ => ChangeKind::Added,
+        };
+        self.set_entry(path, commit, MODE_GITLINK, Flags::empty())?;
+        self.record(path, kind, Some(commit));
+        if !gitlink {
+            self.embedded.push((path.to_owned(), commit));
+        }
+        Ok(true)
     }
 
     /// Removes the file from the index.
@@ -641,8 +717,17 @@ fn below(dir: &BStr, path: &BStr) -> bool {
     dir.is_empty() || (path.starts_with(dir) && path.get(dir.len()) == Some(&b'/'))
 }
 
-/// Untracked files and links that are not ignored, sorted by path;
-/// directories holding another repository are not entered.
+/// The commit checked out in the repository at `dir`; `None` when `dir`
+/// holds no repository or its branch has no commit yet.
+fn checked_out_commit(dir: &std::path::Path) -> Option<ObjectId> {
+    let repo = gix::open_opts(dir, crate::repo::open_options()).ok()?;
+    let head = repo.head_id().ok()?.detach();
+    Some(head)
+}
+
+/// Untracked files and links that are not ignored, and untracked
+/// directories that hold another repository, sorted by path; such
+/// directories are not entered.
 fn untracked_files(repo: &gix::Repository, index: &gix::index::State) -> Result<Vec<BString>> {
     let options = repo
         .dirwalk_options()
@@ -664,7 +749,11 @@ fn untracked_files(repo: &gix::Repository, index: &gix::index::State) -> Result<
             entry.status == gix::dir::entry::Status::Untracked
                 && matches!(
                     entry.disk_kind,
-                    Some(gix::dir::entry::Kind::File | gix::dir::entry::Kind::Symlink)
+                    Some(
+                        gix::dir::entry::Kind::File
+                            | gix::dir::entry::Kind::Symlink
+                            | gix::dir::entry::Kind::Repository
+                    )
                 )
         })
         .map(|(entry, _)| entry.rela_path)
@@ -804,6 +893,46 @@ mod tests {
             .iter()
             .map(|change| change.path.to_string())
             .collect()
+    }
+
+    /// Covers the case: a directory that holds another repository is staged
+    /// as a gitlink to its commit and named as embedded; a repository without
+    /// a commit is refused, as `git add` refuses it.
+    #[test]
+    fn a_repository_in_a_directory_is_staged_as_a_gitlink() {
+        let fixture = RepoBuilder::new()
+            .file("a.txt", "a\n")
+            .commit("first")
+            .build();
+        let inner = RepoBuilder::new()
+            .file("f.txt", "f\n")
+            .commit("inner")
+            .build();
+        std::fs::rename(inner.path(), fixture.path().join("inner")).unwrap();
+        let commit = crate::testutil::open_isolated(fixture.path().join("inner"))
+            .unwrap()
+            .head_id()
+            .unwrap()
+            .detach();
+        let repo = open(&fixture);
+        let planned = plan(&repo, Action::Add, &request(&["."], &[])).unwrap();
+        assert_eq!(planned.embedded(), [(BString::from("inner"), commit)]);
+        let changes = run(&fixture, Action::Add, &request(&["inner"], &[]));
+        assert_eq!(paths_of(&changes), ["inner"]);
+        assert_eq!(changes[0].kind, ChangeKind::Added);
+        let index = repo.read_index().unwrap();
+        let entry = index
+            .state
+            .entry_by_path_and_stage(BStr::new("inner"), Stage::Unconflicted)
+            .unwrap();
+        assert_eq!((entry.id, entry.mode.bits()), (commit, MODE_GITLINK));
+        let again = plan(&open(&fixture), Action::Add, &request(&["."], &[])).unwrap();
+        assert!(again.is_empty(), "a gitlink of the same commit is kept");
+        assert!(again.embedded().is_empty());
+        crate::testutil::init_isolated(fixture.path().join("empty")).unwrap();
+        let error = plan(&open(&fixture), Action::Add, &request(&["empty"], &[])).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::GitRef);
+        assert_eq!(error.problem.as_deref(), Some("no_commit_checked_out"));
     }
 
     /// Covers the case: adding a modified file stages its content.

@@ -287,6 +287,31 @@ fn envelope_errors_have_the_report_kind_request() {
 }
 
 #[test]
+fn a_zero_call_timeout_is_rejected_before_the_program_runs() {
+    let h = harness();
+    for zero in ["0s", "0ms", "0m"] {
+        let options = RequestOptions {
+            timeout: Some(zero.to_owned()),
+            ..RequestOptions::default()
+        };
+        let response = h.engine.run(&Request::program(FIND).with_options(options));
+        let error = error_of(&response);
+        assert_eq!(error.code, ErrorCode::Arg, "{zero}");
+        assert_eq!(error.problem.as_deref(), Some("zero_timeout"), "{zero}");
+        assert_eq!(response.report.kind, "request");
+    }
+    let shortest = RequestOptions {
+        timeout: Some("1ms".to_owned()),
+        ..RequestOptions::default()
+    };
+    assert!(
+        h.engine
+            .context(&Request::program(FIND).with_options(shortest))
+            .is_ok()
+    );
+}
+
+#[test]
 fn relative_paths_are_rejected() {
     let h = harness();
     for options in [

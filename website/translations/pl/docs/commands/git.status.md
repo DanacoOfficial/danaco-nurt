@@ -57,7 +57,11 @@ roboczym.
 
 Sterowniki filtrów (`filter.<name>.clean`) nie są uruchamiane; pliki są
 porównywane po wbudowanych konwersjach (`core.autocrlf`, `eol`, `text`,
-`ident`, `working-tree-encoding`), a raport zawiera uwagę `filter_not_applied`.
+`ident`, `working-tree-encoding`). Raport zawiera uwagę `filter_not_applied`
+dla każdego takiego sterownika, który wskazuje atrybut `filter` zmienionego
+pliku, z pierwszym plikiem i ich liczbą; skonfigurowany sterownik, którego
+nie używa żaden zmieniony plik, na przykład globalna konfiguracja Git LFS w
+repozytorium bez plików LFS, nie jest odnotowywany.
 `core.fsmonitor` nie jest używany i jest odnotowany jako `fsmonitor_ignored`.
 
 ## Parametry {#parameters}

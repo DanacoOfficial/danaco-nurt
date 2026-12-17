@@ -42,6 +42,15 @@ of `exclude` are left out and counted. An ignored file named explicitly in
 `paths` is staged, which `git add` refuses without `-f`; the report carries an
 `ignored` note that lists such files.
 
+A directory that holds another repository, a submodule or an embedded
+repository, stands for itself and not for its files, as in `git add`: it is
+staged as a gitlink to the commit checked out there, a gitlink whose commit
+did not change stays as it is, and a submodule directory without a checked out
+commit keeps its gitlink. A repository that the index does not have yet is
+named in a `submodules_not_updated` note, because `.gitmodules` does not
+change and a clone does not get its content, and one without any commit is
+refused with `E_GIT_REF`.
+
 `action: unstage` copies the `HEAD` state of the selection into the index, as
 `git restore --staged` does: an entry returns to its content and mode in
 `HEAD`, an entry missing from `HEAD` is removed, and the working tree does not
@@ -130,6 +139,7 @@ git.stage "/home/user/repo" action: unstage hunks: ["README.md#1"]
 | `E_NOT_FOUND` | A file is neither in the working tree, the index nor `HEAD` (`pathspec_no_match`), or a hunk does not exist (`not_found`). | List the hunks again |
 | `E_STALE` | The fingerprint of a hunk no longer matches (`changed`), or the index changed between planning and writing. | List the hunks again |
 | `E_GIT_LOCKED` | `index.lock` exists. | Wait for the other process or remove the stale lock |
+| `E_GIT_REF` | A directory to add holds a repository without a checked out commit (`no_commit_checked_out`). | Commit in that repository first, or leave it out with `exclude` |
 | `E_GIT_UNSUPPORTED` | The repository has no working tree (`bare`). | Run the command in a working tree |
 
 ## Related

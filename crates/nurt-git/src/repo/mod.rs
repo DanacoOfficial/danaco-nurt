@@ -53,6 +53,9 @@ pub struct GitRepo {
     env: GitEnv,
     ctx: ExecCtx,
     outer: gix::config::File,
+    /// Filter drivers removed from the in-memory configuration so that no
+    /// filter program runs; see [`crate::diff::open_repository`].
+    unrun_filters: Vec<String>,
     /// Shadow view of a repository with the reftable storage; it is dropped
     /// after `repo`, which writes the changes of the references back.
     _shadow: Option<Shadow>,
@@ -156,6 +159,7 @@ impl GitRepo {
             env,
             ctx: ctx.clone(),
             outer,
+            unrun_filters: Vec::new(),
             _shadow: shadow,
         })
     }
@@ -170,6 +174,18 @@ impl GitRepo {
     /// object writes and in-memory configuration changes.
     pub fn gix_mut(&mut self) -> &mut gix::Repository {
         &mut self.repo
+    }
+
+    /// Filter drivers removed from the configuration, whose programs do not
+    /// run for the files of this repository.
+    #[must_use]
+    pub fn unrun_filters(&self) -> &[String] {
+        &self.unrun_filters
+    }
+
+    /// Records the filter drivers removed from the configuration.
+    pub(crate) fn set_unrun_filters(&mut self, drivers: Vec<String>) {
+        self.unrun_filters = drivers;
     }
 
     /// Execution context the repository was opened in.

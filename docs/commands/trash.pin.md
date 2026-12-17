@@ -99,6 +99,7 @@ trash.pin 18 release: true
 |---|---|---|
 | `E_LOG_NOOP` | no given entry is available (`entries_not_available`): none exists, expired, was undone or belongs to another account | list the entries with `history` and give numbers of entries that are available |
 | `E_IO` | the pin file of a volume cannot be written, or the trash of a volume of the entry is not available | mount the volume and check its trash with `log.status` |
+| `E_IN_USE` | another process changes the trash of a volume of the entry (a pin or a move of the trash) for longer than the lock timeout; the pin file is changed under that lock, so concurrent pins keep each other | pin again |
 
 ## Related
 

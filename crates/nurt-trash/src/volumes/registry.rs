@@ -18,12 +18,18 @@
 //! resolution. Writers serialise on `volumes.json.lock` and replace the file
 //! atomically (temporary file, flush, rename, directory flush); readers need
 //! no lock.
+//!
+//! An instance under the setting `nurt-trash.anchors`, such as a test harness
+//! or a sandbox, shares the state directory of the account but neither its
+//! registry nor its trash: its registry is read from the directories that the
+//! setting lists, where the trash of each volume lies in the first listed
+//! directory on it, and nothing is recorded in `volumes.json`.
 
 use std::io::Read;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use nurt_contracts::config::StateConfig;
+use nurt_contracts::config::{NurtTrashConfig, StateConfig};
 use nurt_contracts::env::{Host, Os};
 use nurt_contracts::fs::{
     AbsPath, FileKind, Follow, Fs, FsError, FsErrorKind, FsResult, FsWrite, RenameMode, TxScope,
@@ -32,7 +38,7 @@ use nurt_contracts::fs::{
 use serde::{Deserialize, Serialize};
 
 use super::anchor::{discard, io_failure, write_temp};
-use super::maintenance_scope;
+use super::{anchor, location, maintenance_scope};
 use crate::layout::{LOCK_SUFFIX, StateLayout, VOLUMES_FILE};
 
 /// Version of the registry format.
@@ -128,13 +134,44 @@ pub(crate) enum Lookup {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Registry {
     dir: AbsPath,
+    /// The directories of the setting `nurt-trash.anchors`, when it lists
+    /// any: the registry is then read from them, not from `volumes.json`.
+    anchored: Option<Anchored>,
+}
+
+/// The trash directories that the setting `nurt-trash.anchors` allows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Anchored {
+    /// Listed directories, in the order of the setting.
+    anchors: Vec<AbsPath>,
+    /// Name of the hidden directory that holds the trash in an anchor.
+    holder: String,
 }
 
 impl Registry {
     /// Registry kept in `state_dir`; nothing is read or created until used.
     #[must_use]
     pub fn new(state_dir: AbsPath) -> Self {
-        Self { dir: state_dir }
+        Self {
+            dir: state_dir,
+            anchored: None,
+        }
+    }
+
+    /// Registry of an instance with the `[nurt-trash]` settings `config`:
+    /// the one of the account in `state_dir`, or, when the setting
+    /// `nurt-trash.anchors` lists directories, the one read from them, so that
+    /// the instance neither uses nor records a trash directory of the account.
+    #[must_use]
+    pub fn for_trash(state_dir: AbsPath, config: &NurtTrashConfig) -> Self {
+        let anchored = (!config.anchors.is_empty()).then(|| Anchored {
+            anchors: super::listed_anchors(config),
+            holder: anchor::trash_dir_name(&config.dir_name, anchor::HOST_OS),
+        });
+        Self {
+            dir: state_dir,
+            anchored,
+        }
     }
 
     /// Returns the path of the registry file.
@@ -152,18 +189,29 @@ impl Registry {
     /// Fails with the error of opening or reading the registry file, other
     /// than [`FsErrorKind::NotFound`].
     pub fn load(&self, fs: &dyn Fs) -> FsResult<Vec<VolumeRecord>> {
-        self.load_file(fs).map(|registry| registry.volumes)
+        match &self.anchored {
+            Some(anchored) => anchored.records(fs),
+            None => self.load_file(fs).map(|registry| registry.volumes),
+        }
     }
 
     /// Recorded directory of the command log; `None` when the registry names
-    /// none or cannot be read.
+    /// none or cannot be read, and under the setting `nurt-trash.anchors`,
+    /// which records no command log.
     pub fn log(&self, fs: &dyn Fs) -> Option<AbsPath> {
+        if self.anchored.is_some() {
+            return None;
+        }
         self.load_file(fs).ok().and_then(|registry| registry.log)
     }
 
     /// Records the directory of the command log and keeps the volumes. The call
-    /// fails as [`Registry::store`] does.
+    /// fails as [`Registry::store`] does; under the setting
+    /// `nurt-trash.anchors` it records nothing.
     pub(crate) fn store_log(&self, fs: &dyn FsWrite, dir: &AbsPath) -> FsResult<()> {
+        if self.anchored.is_some() {
+            return Ok(());
+        }
         self.update(fs, |registry| registry.log = Some(dir.clone()))
     }
 
@@ -187,6 +235,9 @@ impl Registry {
 
     /// Looks up the trash directory of a mounted volume.
     pub(crate) fn lookup(&self, fs: &dyn Fs, volume: &VolumeInfo) -> FsResult<Lookup> {
+        if let Some(anchored) = &self.anchored {
+            return anchored.lookup(fs, volume);
+        }
         let records = self.load(fs)?;
         if let Some(record) = records.iter().find(|record| record.mount == volume.mount) {
             if !same_identity(&record.id, &volume.id) {
@@ -249,7 +300,13 @@ impl Registry {
     /// Records of other mount points are kept, also when they name the same
     /// volume: a volume may be mounted at several places at once (bind
     /// mounts), and renames do not cross mounts.
+    ///
+    /// Under the setting `nurt-trash.anchors` nothing is recorded: the trash
+    /// directory in the anchor is the record.
     pub(crate) fn store(&self, fs: &dyn FsWrite, record: VolumeRecord) -> FsResult<()> {
+        if self.anchored.is_some() {
+            return Ok(());
+        }
         self.update(fs, |registry| {
             registry
                 .volumes
@@ -281,6 +338,64 @@ impl Registry {
             return Err(error);
         }
         fs.sync_dir(&scope, &self.dir)
+    }
+}
+
+impl Anchored {
+    /// Trash directory that `anchor` holds or would hold.
+    fn trash_dir(&self, anchor: &AbsPath) -> FsResult<AbsPath> {
+        anchor
+            .join_name(&self.holder)?
+            .join_name(location::TRASH_NAME)
+    }
+
+    /// Trash directory of `volume`: the one in the first listed directory on
+    /// the volume, the only place where the trash of the volume may lie; the
+    /// volume is unknown while that directory holds no trash.
+    fn lookup(&self, fs: &dyn Fs, volume: &VolumeInfo) -> FsResult<Lookup> {
+        for listed in &self.anchors {
+            if !anchor::is_candidate(fs, listed, volume)? {
+                continue;
+            }
+            let dir = self.trash_dir(listed)?;
+            return Ok(if is_own_dir(fs, &dir)? {
+                Lookup::Current(dir)
+            } else {
+                Lookup::Unknown
+            });
+        }
+        Ok(Lookup::Unknown)
+    }
+
+    /// Trash directories that the listed directories hold, one per volume:
+    /// that of the first listed directory on it, as [`Anchored::lookup`]
+    /// finds it. A listed directory that does not exist is left out.
+    fn records(&self, fs: &dyn Fs) -> FsResult<Vec<VolumeRecord>> {
+        let mut seen: Vec<AbsPath> = Vec::new();
+        let mut records = Vec::new();
+        for listed in &self.anchors {
+            let volume = match fs.volume(listed) {
+                Ok(volume) => volume,
+                Err(error) if anchor::is_absent(error.kind) => continue,
+                Err(error) => return Err(error),
+            };
+            if seen.contains(&volume.mount) || !anchor::is_candidate(fs, listed, &volume)? {
+                continue;
+            }
+            seen.push(volume.mount.clone());
+            let dir = self.trash_dir(listed)?;
+            if is_own_dir(fs, &dir)? {
+                records.push(VolumeRecord {
+                    id: volume.id,
+                    mount: volume.mount,
+                    fs_type: volume.fs_type,
+                    log: dir,
+                    previous: Vec::new(),
+                });
+            }
+        }
+        records.sort_by(|left, right| left.mount.cmp(&right.mount));
+        Ok(records)
     }
 }
 

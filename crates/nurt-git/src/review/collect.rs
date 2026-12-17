@@ -126,7 +126,7 @@ pub(crate) fn collect(
     notes: &mut Vec<NotableEntry>,
 ) -> Result<Collected> {
     let gix = repo.gix();
-    let mut reader = Reader::new(gix)?;
+    let mut reader = Reader::for_repo(repo)?;
     let select = PathFilter::new(repo.root(), &request.paths, &[])?;
     let exclude = PathFilter::new(repo.root(), &[], &request.exclude)?;
     let (mut pairs, tracked) = match &request.base {
@@ -167,6 +167,7 @@ pub(crate) fn collect(
             changes.push(changed);
         }
     }
+    notes.extend(reader.filter_notes());
     Ok(Collected { changes, tracked })
 }
 
