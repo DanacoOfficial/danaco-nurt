@@ -277,7 +277,10 @@ entries of other accounts, so a host that starts often may set a review
 interval (`LogBuilder::review_interval`; the program `nurt` sets 60
 seconds). Within the interval after a review `recover` skips the expiry pass,
 unless the boot changed, the account made an operation (the length of its
-operation index changed) or the retention settings changed. The record of the
+operation index changed) or the retention settings changed. `undo` and `redo`
+run the expiry pass under the same rule before they read the entries, so an
+entry that later operations put over the step limit is never undone within
+the interval. The record of the
 last review is the file `review-stamp.json` in the state directory. The space
 service, `sweep`, `trash.limits`, `trash.pin` and `trash.purge` do not
 consult the interval. An entry can therefore outlive its age limit by at most

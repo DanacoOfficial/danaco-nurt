@@ -563,7 +563,7 @@ native bytes of `path` when it is not valid Unicode.
 | `special_file` | a device, pipe, socket or pseudo file was written |
 | `too_large_for_trash` | the operation is larger than the limit for one trash entry |
 | `released_for_space` | preserved content of part of a bulk operation was released to free disk space |
-| `job_output_removed` | the kept output of a background job was removed together with the job |
+| `job_output_removed` | reserved: no command of this version gives it; `remove` on job records deletes internal state of the console and is not marked irreversible |
 | `process_state_changed` | the state of a running process was changed: suspended, resumed, signalled or given another priority |
 | `trash_entries_expired` | trash entries of earlier operations expired because of this operation, for example when the trash limits were lowered |
 | `trash_error` | the trash failed while recording the operation; the change was made without preserved previous content |

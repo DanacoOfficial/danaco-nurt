@@ -97,6 +97,31 @@ their own version numbers, described in the specification.
   directory of each case. A case with a 1 KiB limit no longer releases the
   entries of the cases beside it or of the account, and `undo` no longer
   waits behind the lock of the account.
+- The size cases of `log/semantics` use budgets of 1 MiB, the smallest the
+  size limit accepts, instead of 1 KiB, which `trash.limits` rejected; a
+  snapshot entry may give `repeat` to form a large file from copies of its
+  content. The step-limit cases make their changes without a session, since
+  the entries of a session that has not ended do not expire by steps, and the
+  history case accepts the `expires` field that `spec/records.md` defines.
+- `undo` and `redo` run the expiry review that the operations since the last
+  review made due before they read the entries, so an entry that later
+  operations put over the step limit fails with `E_TRASH_EXPIRED` at once
+  instead of staying undoable for up to the review interval of 60 seconds.
+  The record of a review now holds the state observed before the review read
+  the entries, and it measures the operation index where the command log
+  keeps it: it read the length of a file in the state directory that does
+  not exist when the command log lies elsewhere, so after one review no
+  operation made the next review due for 60 seconds.
+- `spec/report.md` marks the reason `job_output_removed` as reserved:
+  `remove` on job records deletes internal state of the console and is not
+  marked irreversible, as `docs/commands/jobs.md` and the mandatory case
+  `exec/core/remove/job-irreversible` state; the log case now agrees.
+- `retry` reports the changes of the retried program whose previous content
+  was not kept as `previous_content_not_kept`, as `run` does.
+- Log cases follow the documentation: a pin creates no trash entry, a session
+  scope of `trash.limits` creates none either, an `options` request only
+  reads, an entry partly undone by `paths` stays undoable for its remaining
+  items, and `schedule.run` reports no `op` of its own.
 
 ## [0.1.12] - 2026-12-16
 

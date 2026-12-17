@@ -52,6 +52,9 @@ const MODE_DIGITS: usize = 4;
 /// Permission bits that a mode may hold.
 const MODE_MASK: u32 = 0o7777;
 
+/// Largest file a repeated content may form, in bytes.
+const MAX_REPEATED_BYTES: u64 = 64 * 1024 * 1024;
+
 /// Snapshot of a directory tree.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -114,6 +117,10 @@ pub struct Entry {
     /// Content of a file in standard Base64.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_base64: Option<String>,
+    /// Number of copies of the content that form the file, at least 1; lets a
+    /// case describe a large file without spelling out its content.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<u64>,
     /// Permission bits in octal, for example `"0644"`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mode: Option<String>,
@@ -139,6 +146,7 @@ impl Entry {
             kind: EntryType::File,
             content_utf8,
             content_base64,
+            repeat: None,
             mode: None,
             mtime: None,
             target: None,
@@ -153,6 +161,7 @@ impl Entry {
             kind: EntryType::Dir,
             content_utf8: None,
             content_base64: None,
+            repeat: None,
             mode: None,
             mtime: None,
             target: None,
@@ -175,12 +184,28 @@ impl Entry {
     ///
     /// Returns an error when the Base64 content does not decode.
     pub fn content(&self) -> Result<Vec<u8>, SnapshotError> {
-        match (&self.content_utf8, &self.content_base64) {
-            (Some(text), _) => Ok(text.as_bytes().to_vec()),
-            (None, Some(encoded)) => BASE64
-                .decode(encoded)
-                .map_err(|error| self.invalid(format!("content_base64 does not decode: {error}"))),
-            (None, None) => Ok(Vec::new()),
+        let piece = match (&self.content_utf8, &self.content_base64) {
+            (Some(text), _) => text.as_bytes().to_vec(),
+            (None, Some(encoded)) => BASE64.decode(encoded).map_err(|error| {
+                self.invalid(format!("content_base64 does not decode: {error}"))
+            })?,
+            (None, None) => Vec::new(),
+        };
+        let Some(repeat) = self.repeat else {
+            return Ok(piece);
+        };
+        let total = u64::try_from(piece.len())
+            .ok()
+            .and_then(|len| len.checked_mul(repeat));
+        match (repeat, total) {
+            (0, _) => Err(self.invalid("repeat must be at least 1".to_owned())),
+            (_, Some(total)) if total <= MAX_REPEATED_BYTES => {
+                let count = usize::try_from(repeat).unwrap_or(usize::MAX);
+                Ok(piece.repeat(count))
+            }
+            _ => Err(self.invalid(format!(
+                "repeat {repeat} makes a file larger than {MAX_REPEATED_BYTES} bytes"
+            ))),
         }
     }
 
@@ -237,6 +262,9 @@ impl Entry {
             }
             EntryType::File | EntryType::Dir if self.target.is_some() => {
                 Err(self.invalid("only a symbolic link has a target".to_owned()))
+            }
+            EntryType::Dir | EntryType::Symlink if self.repeat.is_some() => {
+                Err(self.invalid(format!("a {} has no content to repeat", self.kind.name())))
             }
             _ => {
                 self.content()?;
@@ -967,10 +995,25 @@ mod tests {
             json!({"entries": [{"path": "a", "type": "dir"}, {"path": "a", "type": "dir"}]}),
             json!({"format": "other/1", "entries": []}),
             json!({"entries": [], "unknown": 1}),
+            json!({"entries": [{"path": "a", "type": "file", "content_utf8": "x", "repeat": 0}]}),
+            json!({"entries": [{"path": "a", "type": "dir", "repeat": 2}]}),
+            json!({"entries": [{"path": "a", "type": "file", "content_utf8": "xy", "repeat": 33_554_433}]}),
         ];
         for case in cases {
             assert!(Snapshot::from_json(&case).is_err(), "{case}");
         }
+    }
+
+    /// Covers the case: a repeated content forms the file from its copies.
+    #[test]
+    fn repeated_content_forms_the_file() {
+        let snapshot = Snapshot::from_json(&json!({"entries": [
+            {"path": "a", "type": "file", "content_utf8": "ab", "repeat": 3},
+            {"path": "b", "type": "file", "content_base64": "AAE=", "repeat": 2}
+        ]}))
+        .unwrap();
+        assert_eq!(snapshot.entries[0].content().unwrap(), b"ababab");
+        assert_eq!(snapshot.entries[1].content().unwrap(), [0, 1, 0, 1]);
     }
 
     /// Covers the case: load reads files and reports errors.

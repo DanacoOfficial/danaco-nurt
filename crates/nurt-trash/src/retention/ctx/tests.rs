@@ -399,6 +399,26 @@ fn a_review_expires_only_own_entries_and_counts_the_bytes_of_the_others() {
     assert_eq!(env.live(HOME), [1, 2, 3, 6]);
 }
 
+/// Covers the case: the review stamp measures the operation index in the
+/// command log of the account, which need not be the state directory, so a
+/// commit makes the next review due.
+#[test]
+fn the_review_stamp_measures_the_index_in_the_command_log() {
+    let env = Env::new(json!({}));
+    let log_dir = mount(HOME).join_name("command-log").unwrap();
+    env.fs.seed_dir(&log_dir).unwrap();
+    let mut ctx = env.ctx();
+    ctx.state = StateLayout::new(state_dir()).with_log(log_dir);
+    let store = CtxStore(&ctx);
+    assert_eq!(store.index_len().unwrap(), 0);
+    env.fs
+        .seed_file(&ctx.state.index().unwrap(), b"{}\n")
+        .unwrap();
+    assert_eq!(store.index_len().unwrap(), 3);
+    let stamp = super::super::review::ReviewStamp::observe(&store).unwrap();
+    assert_eq!(stamp.index_len, 3);
+}
+
 /// Checks that sweep expires the entry over the step limit.
 #[test]
 fn sweep_expires_the_entry_over_the_step_limit() {

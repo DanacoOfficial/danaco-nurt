@@ -24,6 +24,7 @@ use nurt_contracts::report::Irreversible;
 use nurt_fs::failpoint::FailPoint;
 
 use super::age::EntryTimeBasis;
+use crate::layout::INDEX_FILE;
 
 /// A volume that has, or could have, a log.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -253,6 +254,19 @@ pub(crate) trait RetentionStore {
         Ok(self
             .read_file(area, name)?
             .map(|content| u64::try_from(content.len()).unwrap_or(u64::MAX)))
+    }
+
+    /// Length in bytes of the operation index of the account, which every
+    /// commit extends; zero when the index does not exist yet. The index is
+    /// kept in the command log of the account, which need not be the state
+    /// directory; the default implementation reads the file of that name in
+    /// the state directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns `E_IO` when the index exists and cannot be inspected.
+    fn index_len(&self) -> Result<u64> {
+        Ok(self.file_len(Area::State, INDEX_FILE)?.unwrap_or(0))
     }
 
     /// Replaces a file atomically and durably, creating its directory.

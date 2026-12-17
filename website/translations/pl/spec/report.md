@@ -555,7 +555,7 @@ zawiera natywne bajty `path`, gdy nie jest ono poprawnym Unicode.
 | `special_file` | zapisano urządzenie, potok, gniazdo lub plik pseudo |
 | `too_large_for_trash` | operacja jest większa niż limit dla jednego wpisu kosza |
 | `released_for_space` | zachowana zawartość części operacji zbiorczej została zwolniona dla miejsca na dysku |
-| `job_output_removed` | zachowane wyjście zadania w tle zostało usunięte wraz z zadaniem |
+| `job_output_removed` | zarezerwowana: żadne polecenie tej wersji jej nie podaje; `remove` na rekordach zadań usuwa wewnętrzny stan konsoli i nie jest oznaczane jako nieodwracalne |
 | `process_state_changed` | zmieniono stan działającego procesu: wstrzymany, wznowiony, zasygnalizowany lub z innym priorytetem |
 | `trash_entries_expired` | wpisy kosza wcześniejszych operacji wygasły z powodu tej operacji, na przykład gdy obniżono limity kosza |
 | `trash_error` | kosz zawiódł podczas zapisu operacji; zmianę wykonano bez zachowanej poprzedniej zawartości |
