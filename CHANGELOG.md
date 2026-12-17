@@ -157,6 +157,9 @@ their own version numbers, described in the specification.
   as an input `entry`, as `grep` and `rg` do; such a link was skipped without
   a match or a notable effect. Links inside a directory are still not
   followed.
+- `read` with several `lines` ranges keeps the last line of a file without a
+  final line ending apart from the range read after it; the two lines were
+  joined into one in `text`.
 
 ## [0.1.12] - 2026-12-16
 
