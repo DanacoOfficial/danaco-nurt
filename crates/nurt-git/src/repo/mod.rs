@@ -89,6 +89,9 @@ impl GitRepo {
 
     /// Opens the repository containing `path`, searching `path` and its
     /// parents up to the directories listed in `GIT_CEILING_DIRECTORIES`.
+    /// A `path` that is not a directory, such as a file of the working tree
+    /// or the `.git` file of a linked working tree, is searched from the
+    /// directory that holds it.
     ///
     /// # Errors
     ///
@@ -97,6 +100,11 @@ impl GitRepo {
         if !path.exists() {
             return Err(error::path_not_found(path));
         }
+        // The search of the repository library starts only at a directory.
+        let start = match path.parent() {
+            Some(parent) if !path.is_dir() => parent,
+            _ => path,
+        };
         let env = GitEnv::from_host(ctx.host());
         let upwards = gix::discover::upwards::Options {
             trust: gix::discover::upwards::TrustPolicy::Assume(gix::sec::Trust::Full),
@@ -104,10 +112,10 @@ impl GitRepo {
             match_ceiling_dir_or_error: false,
             ..Default::default()
         };
-        let repo = gix::ThreadSafeRepository::discover_opts(path, upwards, |_, _| open_options())
+        let repo = gix::ThreadSafeRepository::discover_opts(start, upwards, |_, _| open_options())
             .map_err(|_| error::not_repository(path, &nearby_repositories(path), command(ctx)))?
             .to_thread_local();
-        if crosses_ceiling(path, root_of(&repo), env.ceiling_dirs()) {
+        if crosses_ceiling(start, root_of(&repo), env.ceiling_dirs()) {
             return Err(error::not_repository(
                 path,
                 &nearby_repositories(path),

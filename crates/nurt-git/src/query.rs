@@ -793,6 +793,18 @@ mod tests {
         assert_eq!(service.repo_root(fixture.temp_dir()).unwrap(), None);
     }
 
+    /// Covers the case: repo root is found from a file of the working tree.
+    #[test]
+    fn repo_root_is_found_from_a_file_of_the_working_tree() {
+        let fixture = fixture();
+        assert_eq!(
+            queries()
+                .repo_root(&fixture.path().join("src/b.txt"))
+                .unwrap(),
+            Some(fixture.path().to_path_buf())
+        );
+    }
+
     /// Covers the case: clean repository has no changes.
     #[test]
     fn clean_repository_has_no_changes() {

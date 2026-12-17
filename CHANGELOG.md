@@ -135,6 +135,9 @@ their own version numbers, described in the specification.
 - `undo N paths: [...]` for paths whose changes are already undone reports
   `already_undone` with the state of the operation (`partial`) and a message
   about the paths; it said that the whole operation was already undone.
+- Git commands and `info details: [git]` find the repository of a file given
+  as the path, and of the `.git` file of a linked working tree, instead of
+  reporting `E_GIT_NOT_REPOSITORY`.
 
 ## [0.1.12] - 2026-12-16
 
