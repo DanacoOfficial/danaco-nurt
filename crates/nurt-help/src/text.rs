@@ -166,8 +166,8 @@ const CONSTRUCTS: Block = Block {
         },
         Line {
             priority: 1,
-            en: "repeat until: COND every: 5s limit: 2m { … } runs, then tests (E_LIMIT if never met); while COND limit: 20 { … } tests first and ends normally at the limit; default loop.max_iterations 10000, loop.max_time 10m; break, continue.",
-            pl: "repeat until: COND every: 5s limit: 2m { … } wykonuje, potem sprawdza (E_LIMIT, gdy nigdy); while COND limit: 20 { … } sprawdza najpierw i kończy normalnie na limicie; domyślnie loop.max_iterations 10000, loop.max_time 10m; break, continue.",
+            en: "repeat until: COND every: 5s limit: 2m { … } runs, then tests (E_LIMIT if never met; when its changes are rolled back, E_ROLLED_BACK with cause E_LIMIT); while COND limit: 20 { … } tests first and ends normally at the limit; default loop.max_iterations 10000, loop.max_time 10m; break, continue.",
+            pl: "repeat until: COND every: 5s limit: 2m { … } wykonuje, potem sprawdza (E_LIMIT, gdy nigdy; gdy jego zmiany są wycofane, E_ROLLED_BACK z przyczyną E_LIMIT); while COND limit: 20 { … } sprawdza najpierw i kończy normalnie na limicie; domyślnie loop.max_iterations 10000, loop.max_time 10m; break, continue.",
         },
         Line {
             priority: 1,

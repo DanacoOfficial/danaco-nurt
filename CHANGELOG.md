@@ -51,6 +51,15 @@ their own version numbers, described in the specification.
   call parameter `base` is `E_UNCORRECTABLE` whose `fix` holds the corrected
   command for the repository of `base`; the repository is offered, never
   chosen.
+- An append to a special file (`write "/dev/null" "x" mode: append`) ends with
+  `ok` and an irreversible change without a hash of the state after it; the
+  hash read the device back, which `/dev/null` answers with `ENXIO`.
+- A bare word that is the name of a parameter, a function parameter, a loop
+  variable or a `let` (`search pattern "/src"` under `params { pattern: text }`)
+  is `E_UNCORRECTABLE` that offers `@pattern` and `"pattern"`; it was read as
+  the text `pattern`, and `nurt check` did not report it.
+- The help of `repeat` says that a loop whose changes are rolled back ends with
+  `E_ROLLED_BACK` whose cause is `E_LIMIT`.
 
 ## [0.1.12] - 2026-12-16
 

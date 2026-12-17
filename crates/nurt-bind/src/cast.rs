@@ -322,6 +322,29 @@ impl Binder<'_> {
         failure.map_or(Err(Cast::Mismatch), |error| Err(Cast::Failed(error)))
     }
 
+    /// The error of a bare word in a text place that is the name of a
+    /// parameter, a `let` result or a loop variable of the program: the word
+    /// is not read as text, because the value `@name` was most likely meant.
+    fn bare_word_of_a_name(&self, expr: &Expr) -> Option<BindError> {
+        let Expr::Ident { v, span } = expr else {
+            return None;
+        };
+        if !self.lets.iter().any(|(name, _)| name == v) {
+            return None;
+        }
+        Some(
+            BindError::new(
+                ErrorCode::Uncorrectable,
+                format!(
+                    "the bare word `{v}` is the name of `@{v}`; write `@{v}` for its value or `\"{v}\"` for the text"
+                ),
+            )
+            .at(*span)
+            .found(v.clone())
+            .expected(&[format!("@{v}"), format!("\"{v}\"")]),
+        )
+    }
+
     /// Casts an expression to a scalar type of a parameter; the result is a
     /// typed value, or the mismatch or the failure of the cast, which the
     /// caller turns into the error of the place.
@@ -334,6 +357,9 @@ impl Binder<'_> {
             Err(Cast::Mismatch) => match self.typed_literal(expr, scalar, place) {
                 Some(corrected) => Ok(corrected?),
                 None if scalar == ScalarType::Text => {
+                    if let Some(error) = self.bare_word_of_a_name(expr) {
+                        return Err(Cast::Failed(error));
+                    }
                     self.bare_word_as_text(expr).ok_or(Cast::Mismatch)
                 }
                 None => Err(Cast::Mismatch),

@@ -78,3 +78,13 @@ fn an_integer_in_a_place_of_text_is_offered_as_a_text() {
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl
+
+/// Covers the case: a bare word that is the name of a parameter of the
+/// program is not read as text; the error names `@name` and the text.
+#[test]
+fn a_bare_word_that_names_a_parameter_is_not_read_as_text() {
+    let error =
+        corrected("params { pattern: text }\nsearch pattern \"/home/user/app\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Uncorrectable, "{error:?}");
+    assert!(error.message.contains("write `@pattern`"), "{error:?}");
+}
