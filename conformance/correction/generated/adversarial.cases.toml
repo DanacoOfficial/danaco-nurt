@@ -8481,18 +8481,6 @@ absent = ['/ran', '/report', '/corrections/*']
 
 
 [[case]]
-id = 'correction/generated/adversarial/tie/ports-port'
-kind = "correction"
-class = "mandatory"
-language = "1.0"
-summary = 'The name port is equally close to ports and sort; no command is chosen.'
-method = "correct"
-program = 'port'
-
-[case.expect.report.error]
-code = 'E_UNKNOWN_COMMAND'
-
-[[case]]
 id = 'correction/generated/adversarial/first-character/ports'
 kind = "correction"
 class = "mandatory"

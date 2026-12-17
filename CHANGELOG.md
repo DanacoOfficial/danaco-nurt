@@ -208,6 +208,9 @@ their own version numbers, described in the specification.
   reported as an unknown configuration key, for example
   `programs.catalogs[2].prioirty`, and `nurt doctor` lists it; it was dropped
   without a note.
+- The adversarial correction cases no longer use the word `port`, the command
+  of MacPorts on macOS; the case depended on the programs installed on the
+  machine of the run.
 
 ## [0.1.12] - 2026-12-16
 

@@ -779,7 +779,8 @@ def value_typos(catalog: dict[str, suite.Command]) -> Writer:
 # the start of a program that names a program of the search path runs that
 # program, so a case that expects E_UNKNOWN_COMMAND must not use such a name:
 # its result would depend on the programs installed on the machine of the run.
-INSTALLED_PROGRAM_NAMES = frozenset({"srt"})
+# `port` is the command of MacPorts on macOS.
+INSTALLED_PROGRAM_NAMES = frozenset({"port", "srt"})
 
 
 def adversarial(catalog: dict[str, suite.Command]) -> Writer:
