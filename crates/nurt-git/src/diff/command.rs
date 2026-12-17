@@ -582,7 +582,7 @@ pub fn run_diff(request: &DiffRequest, ctx: &ExecCtx) -> Result<DiffOutput, Erro
     let mut notes = opened.notes;
     let (old_side, new_side) = sides(repo, request)?;
     let filter = PathFilter::new(repo.workdir(), &request.paths, &request.exclude)?;
-    let mut reader = Reader::new(repo)?;
+    let mut reader = Reader::for_repo(&opened.repo)?;
     let sides_data = collect_sides(
         &mut reader,
         old_side,
@@ -684,6 +684,7 @@ pub fn run_diff(request: &DiffRequest, ctx: &ExecCtx) -> Result<DiffOutput, Erro
     } else {
         hunk_records(&files, &words, request, canonical, new_side)?
     };
+    notes.extend(reader.filter_notes());
     Ok(DiffOutput { records, notes })
 }
 
@@ -1025,6 +1026,36 @@ mod tests {
         );
         assert_eq!(text(record, "id").as_deref(), Some("src/a.ts#1"));
         assert!(text(record, "fingerprint").is_some_and(|value| value.len() == 6));
+    }
+
+    /// Covers the case: `filter_not_applied` names the files read whose
+    /// `filter` attribute names a driver that does not run, and only those.
+    #[test]
+    fn filter_not_applied_names_only_the_files_read_without_their_filter() {
+        let fixture = Fixture::new();
+        fixture.commit(&[("a.txt", "one\n"), ("big.bin", "pointer\n")]);
+        let config = fixture.root().join(".git").join("config");
+        let mut text = std::fs::read_to_string(&config).unwrap();
+        text.push_str("[filter \"lfs\"]\n\tclean = git-lfs clean -- %f\n");
+        std::fs::write(&config, text).unwrap();
+        let unfiltered = |output: &DiffOutput| -> Vec<NotableEntry> {
+            output
+                .notes
+                .iter()
+                .filter(|note| note.code == Notable::FilterNotApplied)
+                .cloned()
+                .collect()
+        };
+        fixture.write("a.txt", "two\n");
+        let output = run_diff(&request(&fixture), &ctx()).unwrap();
+        assert_eq!(output.records.len(), 1);
+        assert!(unfiltered(&output).is_empty(), "{:?}", output.notes);
+        fixture.write(".gitattributes", "*.bin filter=lfs\n");
+        fixture.write("big.bin", "content\n");
+        let notes = unfiltered(&run_diff(&request(&fixture), &ctx()).unwrap());
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert_eq!(notes[0].path.as_deref(), Some("big.bin"));
+        assert_eq!(notes[0].count, Some(1));
     }
 
     /// Covers the case: staged and revision sides.

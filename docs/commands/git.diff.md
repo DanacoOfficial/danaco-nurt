@@ -64,7 +64,9 @@ lines. A missing line feed at the end of a file is written as the line
 
 Text conversion programs (`diff.<driver>.textconv`) and filter drivers are not
 run: the stored content is compared and the report notes
-`filter_not_applied`.
+`filter_not_applied` for the files read whose `diff` or `filter` attribute
+names such a program; a configured filter driver that no file read uses is
+not noted.
 
 ### Hunk identifiers
 

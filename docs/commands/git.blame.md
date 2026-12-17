@@ -35,7 +35,8 @@ boundaries.
 
 Without `revision`, the file of the working tree is annotated after the
 built-in conversions (`core.autocrlf`, `eol`, `text`); filter programs are
-not run. Lines that differ from `HEAD` belong to no commit: their commit is
+not run, and `filter_not_applied` is noted when the `filter` attribute of the
+file names one. Lines that differ from `HEAD` belong to no commit: their commit is
 the null identifier and their author `Not Committed Yet`. A file that is
 staged but not in `HEAD` has only such lines. With `revision`, the file of
 that commit is annotated.

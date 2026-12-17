@@ -241,6 +241,12 @@ their own version numbers, described in the specification.
   it selected them again at the release, so an entry committed between the
   plan and the release by another process was released without appearing
   in the result or in what cannot be undone.
+- `git.status`, `git.diff`, `git.stage list`, `git.blame` and `git.review`
+  note `filter_not_applied` only for the files they compare whose `filter`
+  attribute names a filter driver that is not run, with the first file and
+  the number of them. Any configured driver, such as a global Git LFS
+  configuration, raised the note on every call, even in a repository whose
+  files use no filter.
 
 ## [0.1.12] - 2026-12-16
 
