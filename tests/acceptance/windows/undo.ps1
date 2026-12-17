@@ -82,10 +82,12 @@ function Test-Scenario([string]$Id, [string]$Title, [scriptblock]$Setup, [script
     $env:NURT_SESSION = "undo-win-$Id-$PID"
     $detail = ''
     $ok = $true
+    $report = ''
     try {
         & $Setup $root
         $before = Get-Snapshot $root
         $run = Invoke-Nurt @('exec', (& $Program $root))
+        $report = $run.Output
         if ($run.Code -ne 0) { throw "program failed ($($run.Code)): $($run.Output.Trim())" }
         $after = Get-Snapshot $root
         foreach ($step in @(@('undo', $before), @('redo', $after), @('undo', $before))) {
@@ -98,6 +100,11 @@ function Test-Scenario([string]$Id, [string]$Title, [scriptblock]$Setup, [script
     catch {
         $ok = $false
         $detail = $_.Exception.Message
+        # The summary of the program and its irreversible changes tell why an
+        # undo found nothing to restore.
+        $lines = @($report -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        $notes = @($lines | Select-Object -First 1) + @($lines | Select-Object -Skip 1 | Where-Object { $_ -like 'irreversible*' } | Select-Object -First 3)
+        if ($notes.Count -gt 0) { $detail += " | program: $($notes -join ' | ')" }
     }
     $status = if ($ok) { 'PASS' } else { 'FAIL' }
     if (-not $ok) { $script:failed++ }
