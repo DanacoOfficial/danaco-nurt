@@ -138,6 +138,9 @@ their own version numbers, described in the specification.
 - Git commands and `info details: [git]` find the repository of a file given
   as the path, and of the `.git` file of a linked working tree, instead of
   reporting `E_GIT_NOT_REPOSITORY`.
+- `git.switch create: true` on a branch without commits points `HEAD` at the
+  new branch and keeps the index and the working tree, as `git switch -c`
+  does, instead of failing with `E_GIT_REVISION`.
 
 ## [0.1.12] - 2026-12-16
 

@@ -1,0 +1,18 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+id = "switch/create-on-unborn-branch"
+description = "Creating a branch on an unborn branch points HEAD at the new unborn branch and keeps the index and the working tree."
+corpus = "empty"
+setup = [
+  { write = "a.txt", content = "a\n" },
+  ["add", "a.txt"],
+  { write = "b.txt", content = "b\n" },
+]
+
+[git]
+args = ["switch", "-c", "topic"]
+
+[nurt]
+command = "git.switch"
+params = { branch = "topic", create = true }
