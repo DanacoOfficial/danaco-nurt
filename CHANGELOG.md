@@ -28,6 +28,29 @@ their own version numbers, described in the specification.
   release) reports a website version that differs from the version of Nurt.
   The site of release 0.1.12 was built with the version 0.1.11 and the release
   host refused to publish it.
+- `write "/dev/null"` and other writes to a special file that does not support
+  synchronization end with `ok`; the synchronization returned `EINVAL` (22),
+  which ended the write with `E_ROLLBACK_FAILED`.
+- `|>` after a construct (`each`, `when`, `repeat`, `steps`) is the syntax
+  error `pipe_after_statement`, which says that a construct passes no records
+  on; the message no longer read "expected … `|>` …, found `|>`".
+- The adversarial correction cases no longer use the typo `srt`, the name of a
+  program installed on some systems: a bare word that names a program of the
+  search path runs it, so the case depended on the machine of the run.
+- `nurt doctor` shows the file named by `NURT_CONFIG` and a check
+  `configuration keys` that fails and names every key the format does not
+  define (for example the typing error `scope.free_dirz`) with its file; the
+  engine ignores such a key, and it was reported nowhere.
+- `README.md` lists the macOS archives of release 0.1.12; it said that macOS is
+  built from source.
+- The documentation of `nurt ast` says that the argument is the program text
+  itself, not a file path as for `check` and `fmt`, and that a file is given
+  with `-` on the standard input.
+- The entry `git.stage`, `git.restore`, `git.commit` and `git.review` of 0.1.12
+  is exact about `base`: without `cd` or `git -C`, a git command with only the
+  call parameter `base` is `E_UNCORRECTABLE` whose `fix` holds the corrected
+  command for the repository of `base`; the repository is offered, never
+  chosen.
 
 ## [0.1.12] - 2026-12-16
 

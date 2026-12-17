@@ -327,6 +327,17 @@ pub(crate) fn statement_end(p: &Parser<'_>) -> SyntaxError {
         )
         .with_fix(remove_separator(text, &token.range)),
         TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace => unmatched_bracket(p, token),
+        // A pipeline takes `|>` itself, so `|>` here follows a construct or
+        // another statement that passes no records on.
+        TokenKind::PipeGt => at_token(
+            p,
+            token,
+            "pipe_after_statement",
+            "a construct such as `each`, `when`, `repeat` or `steps` passes no records to `|>`; \
+             end the line after the construct and start the next pipeline on a new line"
+                .to_owned(),
+        )
+        .with_expected(["end of line"]),
         TokenKind::Eq if p.variant == Variant::A && !token.space_before => at_token(
             p,
             token,

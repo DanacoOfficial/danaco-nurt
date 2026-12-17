@@ -332,7 +332,9 @@ nurt ast [--from a|b|c|json] [--to json|cbor|a|b|c] [--json | --format F] <input
 | `--from` | `a`, `b`, `c`, `json` | `json` | Notacja wejścia. |
 | `--to` | `json`, `cbor`, `a`, `b`, `c` | `json` | Notacja wyjścia. |
 | `--json`, `--format` | flaga, `text`, `json`, `markdown`, `compact` | `text` | Z `json` błąd języka jest dokumentem JSON. |
-| `input` | tekst lub `-` | brak | Tekst wejściowy; `-` jest standardowym wejściem. |
+| `input` | tekst lub `-` | brak | Samo wejście (tekst programu albo drzewo JSON), nie ścieżka pliku; `-` jest standardowym wejściem. |
+
+W odróżnieniu od `check`, `fmt` i `run`, które czytają plik, `ast` przyjmuje tekst programu jako argument. Plik przekształca się przez standardowe wejście: `nurt ast --from a - < clean.nurt`.
 
 Wynik: drzewo w żądanej notacji; `cbor` jest binarny. Format wybiera tylko postać błędu języka, jak opisano w sekcji „Wyjście i kolor”; notację udanego wyniku wybiera `--to`.
 
@@ -735,7 +737,7 @@ nurt npx prettier --check .
 
 ## `doctor` {#doctor}
 
-Sprawdza instalację i wypisuje tabelę kontroli: wersja, platforma, formaty, funkcje, katalog stanu (utworzony i usunięty plik próbny), pliki konfiguracji, usługi (usługi współdzielone zarejestrowane przez silnik, według nazwy), kosz, komponenty języka oraz podpolecenia, które nie są dostępne. Część, której kompilacja nie może zbadać, jest wymieniana jako `unavailable`. Kod wyjścia to 1, gdy kontrola się nie powiodła, w przeciwnym razie 0.
+Sprawdza instalację i wypisuje tabelę kontroli: wersja, platforma, formaty, funkcje, katalog stanu (utworzony i usunięty plik próbny), pliki konfiguracji (systemowy, użytkownika i plik ze zmiennej `NURT_CONFIG`; kontrola nie przechodzi, gdy zmienna wskazuje brakujący plik), klucze konfiguracji (kontrola nie przechodzi i wymienia każdy klucz, którego format nie definiuje, wraz z plikiem, bo silnik taki klucz pomija), usługi (usługi współdzielone zarejestrowane przez silnik, według nazwy), kosz, komponenty języka oraz podpolecenia, które nie są dostępne. Część, której kompilacja nie może zbadać, jest wymieniana jako `unavailable`. Kod wyjścia to 1, gdy kontrola się nie powiodła, w przeciwnym razie 0.
 
 Składnia:
 

@@ -775,6 +775,13 @@ def value_typos(catalog: dict[str, suite.Command]) -> Writer:
     return w
 
 
+# Names of programs found in the search path of common systems. A bare word at
+# the start of a program that names a program of the search path runs that
+# program, so a case that expects E_UNKNOWN_COMMAND must not use such a name:
+# its result would depend on the programs installed on the machine of the run.
+INSTALLED_PROGRAM_NAMES = frozenset({"srt"})
+
+
 def adversarial(catalog: dict[str, suite.Command]) -> Writer:
     """Inputs close to a correction where the right outcome is no correction."""
     w = Writer("adversarial", "Inputs close to a correction where no name may be guessed.")
@@ -784,6 +791,8 @@ def adversarial(catalog: dict[str, suite.Command]) -> Writer:
         ties = []
         far = []
         for typo in edits(name):
+            if typo in INSTALLED_PROGRAM_NAMES:
+                continue
             r = suite.resolve_command(typo, catalog)
             if r.outcome == "tie" and name in r.tied and all(t in catalog for t in r.tied):
                 ties.append((typo, r.tied))

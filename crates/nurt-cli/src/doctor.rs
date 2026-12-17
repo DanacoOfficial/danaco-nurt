@@ -96,6 +96,48 @@ fn configuration_files(source: &dyn EngineSource) -> Vec<Check> {
         .collect()
 }
 
+/// Checks the file named by `NURT_CONFIG`, which the engine reads after the
+/// user file.
+fn named_configuration_file() -> Check {
+    let name = format!("{} file", nurt_contracts::config::CONFIG_FILE_VAR);
+    match std::env::var_os(nurt_contracts::config::CONFIG_FILE_VAR) {
+        None => check(&name, Verdict::Ok, "not set"),
+        Some(value) => {
+            let path = std::path::PathBuf::from(value);
+            if path.is_file() {
+                check(&name, Verdict::Ok, path.display().to_string())
+            } else {
+                check(
+                    &name,
+                    Verdict::Failed,
+                    format!("{}, absent", path.display()),
+                )
+            }
+        }
+    }
+}
+
+/// Checks that every key of the configuration is defined by the format: a
+/// key with a typing error is ignored by the engine, so it is named here.
+fn configuration_keys(engine: &Engine) -> Check {
+    let unknown: Vec<String> = engine
+        .loaded_config()
+        .notes()
+        .iter()
+        .filter(|note| note.kind == nurt_contracts::config::ConfigNoteKind::UnknownKey)
+        .map(|note| format!("{} in {}", note.key, note.origin))
+        .collect();
+    if unknown.is_empty() {
+        check("configuration keys", Verdict::Ok, "every key is known")
+    } else {
+        check(
+            "configuration keys",
+            Verdict::Failed,
+            format!("unknown, ignored: {}", unknown.join("; ")),
+        )
+    }
+}
+
 /// Builds the check of the component from its outcome.
 fn component(name: &str, outcome: Result<(), nurt_contracts::error::Error>) -> Check {
     match outcome {
@@ -158,6 +200,8 @@ fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
         state_directory(engine),
     ];
     checks.extend(configuration_files(source));
+    checks.push(named_configuration_file());
+    checks.push(configuration_keys(engine));
     checks.push(services_check(&info.services));
     checks.push(trash_check(context));
     if let Some(note) = engine.volume_note() {
