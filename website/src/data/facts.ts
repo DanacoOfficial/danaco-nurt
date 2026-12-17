@@ -182,6 +182,15 @@ export const facts: Record<FactId, Fact> = {
   },
 };
 
+// The figures that the prose of the data modules quotes, so that a number written in a sentence follows the repository at every build.
+export const commandCount = facts.commands.value;
+export const commandGroupCount = String(catalogFiles);
+
+// Replaces the placeholders {commands} and {commandGroups} of a text of the interface dictionaries, which have no access to the repository.
+export function fillFacts(text: string): string {
+  return text.replaceAll('{commands}', commandCount).replaceAll('{commandGroups}', commandGroupCount);
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

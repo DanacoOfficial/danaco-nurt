@@ -5,7 +5,7 @@
 //
 // Module:           website.src.components.pages.DocsHubPage
 // Responsibility:   The documentation hub in one language: the start panel with the first steps and the installation, then four bands (learn, reference, build on Nurt, the project), each a list of rows for the documentation sections with their page counts.
-// Dependencies:     website.src.layouts.BaseLayout, website.src.components.sections.PageHeader, website.src.components.sections.InstallTabs, website.src.lib.docs.model, website.src.styles.components.docs-hub
+// Dependencies:     website.src.layouts.BaseLayout, website.src.components.sections.PageHeader, website.src.components.sections.InstallTabs, website.src.lib.docs.model, website.src.styles.components.docs-hub, website.src.data.facts
 
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageHeader from '../sections/PageHeader.astro';
@@ -17,6 +17,7 @@ import { getDocs, groupDocs, entryUrl } from '../../lib/docs/model';
 import { href } from '../../lib/urls';
 import { pageCountLabel, useUi } from '../../i18n';
 import { localizedDocs } from '../../lib/docs/localized';
+import { fillFacts } from '../../data/facts';
 import type { IconName } from '../../../config/icons';
 import '../../styles/components/docs-hub.css';
 
@@ -108,7 +109,7 @@ const hub = ui.docs.hub;
                 <Icon name={icons[group.labelKey] ?? 'book-open'} size={20} />
                 <span class="docs-hub__row-text">
                   <strong>{labels[group.labelKey] ?? group.section}</strong>
-                  <span>{leads[group.labelKey]}</span>
+                  <span>{fillFacts(leads[group.labelKey] ?? '')}</span>
                 </span>
                 <span class="docs-hub__row-count">{group.entries.length} {pageCountLabel(group.entries.length, locale)}</span>
                 <Icon name="arrow-right" size={16} />
