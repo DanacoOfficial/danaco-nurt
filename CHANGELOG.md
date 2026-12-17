@@ -122,6 +122,16 @@ their own version numbers, described in the specification.
   scope of `trash.limits` creates none either, an `options` request only
   reads, an entry partly undone by `paths` stays undoable for its remaining
   items, and `schedule.run` reports no `op` of its own.
+- `undo` of operations that create a file and later remove or move it, in
+  one operation or across several (`undo to:`, `undo session: true`,
+  `undo file:`), no longer fails with `E_NOT_FOUND` (`preserve failed`); the
+  file is removed again and the other changes are undone. An undo that brings
+  back a removed directory, link or file in place of an entry of another kind
+  that a later operation created at the same path removes the newer entry
+  first: it failed with `E_EXISTS` or `E_IO`, and for a link it wrote the old
+  content of the file through the link into the file the link named. The
+  restores of one path run from the newest change to the oldest, also when
+  removals and creations of the path alternate.
 
 ## [0.1.12] - 2026-12-16
 

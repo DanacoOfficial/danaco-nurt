@@ -441,6 +441,296 @@
       ]
     },
     {
+      "id": "log/semantics/undo-to-created-and-gone",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "Undo to an operation removes a file that later operations created and then moved or removed, and redo repeats them.",
+      "fs_before": {
+        "entries": [
+          {
+            "path": "a.txt",
+            "type": "file",
+            "content_utf8": "alpha\nbeta\n"
+          },
+          {
+            "path": "b.txt",
+            "type": "file",
+            "content_utf8": "bravo\n"
+          }
+        ]
+      },
+      "step": [
+        {
+          "program": "replace \"beta\" \"BETA\" in: [\"a.txt\"]",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "replace"
+            }
+          }
+        },
+        {
+          "program": "write \"x.txt\" \"x\\n\" mode: create",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "write"
+            }
+          }
+        },
+        {
+          "program": "move \"x.txt\" to: \"y.txt\"",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "move"
+            }
+          }
+        },
+        {
+          "program": "write \"z.txt\" \"z\\n\" mode: create",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "write"
+            }
+          }
+        },
+        {
+          "program": "remove \"z.txt\"",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "remove"
+            }
+          }
+        },
+        {
+          "program": "undo to: ${step1/report/op}",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "undo"
+            }
+          },
+          "fs_after": {
+            "entries": [
+              {
+                "path": "a.txt",
+                "type": "file",
+                "content_utf8": "alpha\nBETA\n"
+              },
+              {
+                "path": "b.txt",
+                "type": "file",
+                "content_utf8": "bravo\n"
+              }
+            ]
+          }
+        },
+        {
+          "program": "redo ${step6/report/op}",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "redo"
+            }
+          },
+          "fs_after": {
+            "entries": [
+              {
+                "path": "a.txt",
+                "type": "file",
+                "content_utf8": "alpha\nBETA\n"
+              },
+              {
+                "path": "b.txt",
+                "type": "file",
+                "content_utf8": "bravo\n"
+              },
+              {
+                "path": "y.txt",
+                "type": "file",
+                "content_utf8": "x\n"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "log/semantics/undo-to-recreated-directory",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "Undo to an operation brings back a removed directory tree in place of the empty directory a later operation created.",
+      "fs_before": {
+        "entries": [
+          {
+            "path": "a.txt",
+            "type": "file",
+            "content_utf8": "alpha\nbeta\n"
+          },
+          {
+            "path": "e.txt",
+            "type": "file",
+            "content_utf8": "echo\n"
+          },
+          {
+            "path": "dir/c.txt",
+            "type": "file",
+            "content_utf8": "charlie\n"
+          },
+          {
+            "path": "dir/sub/d.txt",
+            "type": "file",
+            "content_utf8": "delta\n"
+          }
+        ]
+      },
+      "step": [
+        {
+          "program": "replace \"beta\" \"BETA\" in: [\"a.txt\"]",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "replace"
+            }
+          }
+        },
+        {
+          "program": "remove \"dir\"",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "remove"
+            }
+          }
+        },
+        {
+          "program": "create \"dir\" type: directory",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "create"
+            }
+          }
+        },
+        {
+          "program": "undo to: ${step1/report/op}",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "undo"
+            }
+          },
+          "fs_after": {
+            "entries": [
+              {
+                "path": "a.txt",
+                "type": "file",
+                "content_utf8": "alpha\nBETA\n"
+              },
+              {
+                "path": "e.txt",
+                "type": "file",
+                "content_utf8": "echo\n"
+              },
+              {
+                "path": "dir/c.txt",
+                "type": "file",
+                "content_utf8": "charlie\n"
+              },
+              {
+                "path": "dir/sub/d.txt",
+                "type": "file",
+                "content_utf8": "delta\n"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "log/semantics/undo-to-file-replaced-by-link",
+      "kind": "log",
+      "class": "optional:log",
+      "requires": [
+        "os:unix"
+      ],
+      "summary": "Undo to an operation brings back a removed file in place of the link a later operation created there, and leaves the target of the link unchanged.",
+      "fs_before": {
+        "entries": [
+          {
+            "path": "a.txt",
+            "type": "file",
+            "content_utf8": "alpha\nbeta\n"
+          },
+          {
+            "path": "b.txt",
+            "type": "file",
+            "content_utf8": "bravo\n"
+          }
+        ]
+      },
+      "step": [
+        {
+          "program": "write \"x.txt\" \"x\\n\" mode: create",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "write"
+            }
+          }
+        },
+        {
+          "program": "remove \"b.txt\"",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "remove"
+            }
+          }
+        },
+        {
+          "program": "create \"b.txt\" type: link target: \"a.txt\"",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "create"
+            }
+          }
+        },
+        {
+          "program": "undo to: ${step1/report/op}",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "undo"
+            }
+          },
+          "fs_after": {
+            "entries": [
+              {
+                "path": "a.txt",
+                "type": "file",
+                "content_utf8": "alpha\nbeta\n"
+              },
+              {
+                "path": "b.txt",
+                "type": "file",
+                "content_utf8": "bravo\n"
+              },
+              {
+                "path": "x.txt",
+                "type": "file",
+                "content_utf8": "x\n"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "log/semantics/undo-file",
       "kind": "log",
       "class": "optional:log",

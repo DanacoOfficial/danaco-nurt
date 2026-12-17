@@ -1048,6 +1048,32 @@ def undo_semantics(c: Collection) -> None:
               call(f"undo to: {op(1)}", report=UNDONE, after=changed(TEXT, x_dot_txt="x\n")),
               call("history limit: 1", report={"status": "ok", "records": operation(undo_scope=enum("to"))}),
           ])
+    c.add("undo-to-created-and-gone", "Undo to an operation removes a file that later operations created and "
+          "then moved or removed, and redo repeats them.", text, feature=LOG, steps=[
+              call(replace, report=ok("replace")),
+              call('write "x.txt" "x\\n" mode: create', report=ok("write")),
+              call('move "x.txt" to: "y.txt"', report=ok("move")),
+              call('write "z.txt" "z\\n" mode: create', report=ok("write")),
+              call('remove "z.txt"', report=ok("remove")),
+              call(f"undo to: {op(1)}", report=UNDONE, after=edited),
+              call(f"redo {op(6)}", report=ok("redo"),
+                   after=changed(TEXT, a_dot_txt="alpha\nBETA\n", y_dot_txt="x\n")),
+          ])
+    c.add("undo-to-recreated-directory", "Undo to an operation brings back a removed directory tree in place of "
+          "the empty directory a later operation created.", tree(DIRS), feature=LOG, steps=[
+              call(replace, report=ok("replace")),
+              call('remove "dir"', report=ok("remove")),
+              call('create "dir" type: directory', report=ok("create")),
+              call(f"undo to: {op(1)}", report=UNDONE, after=changed(DIRS, a_dot_txt="alpha\nBETA\n")),
+          ])
+    c.add("undo-to-file-replaced-by-link", "Undo to an operation brings back a removed file in place of the link "
+          "a later operation created there, and leaves the target of the link unchanged.", text, feature=LOG,
+          requires=("os:unix",), steps=[
+              call('write "x.txt" "x\\n" mode: create', report=ok("write")),
+              call('remove "b.txt"', report=ok("remove")),
+              call('create "b.txt" type: link target: "a.txt"', report=ok("create")),
+              call(f"undo to: {op(1)}", report=UNDONE, after=changed(TEXT, x_dot_txt="x\n")),
+          ])
     c.add("undo-file", "Undo of one file restores only that file.", text, feature=LOG, steps=[
         call('replace "a" "A" in: ["a.txt", "b.txt"]', report=ok("replace")),
         call('undo file: "a.txt"', report=UNDONE, after=changed(TEXT, b_dot_txt="brAvo\n")),
