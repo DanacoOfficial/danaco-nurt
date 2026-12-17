@@ -132,6 +132,9 @@ their own version numbers, described in the specification.
   content of the file through the link into the file the link named. The
   restores of one path run from the newest change to the oldest, also when
   removals and creations of the path alternate.
+- `undo N paths: [...]` for paths whose changes are already undone reports
+  `already_undone` with the state of the operation (`partial`) and a message
+  about the paths; it said that the whole operation was already undone.
 
 ## [0.1.12] - 2026-12-16
 

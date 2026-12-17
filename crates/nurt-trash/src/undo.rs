@@ -984,9 +984,17 @@ where
     let mut plan = Plan::new(UndoScope::Paths);
     plan.add_entry(entry, |item| matched.contains(&item.target.index));
     if plan.is_empty() {
-        return Err(
-            conflict::noop_error(op, Some(EntryState::Undone)).with_problem("already_undone")
-        );
+        // The entry itself is committed or partial here: only the items of
+        // the paths are undone, or they kept nothing to restore.
+        let undone = entry
+            .items
+            .iter()
+            .filter(|item| matched.contains(&item.target.index))
+            .all(|item| !item.is_in_effect());
+        if undone {
+            return Err(conflict::paths_undone_error(op, entry.state));
+        }
+        return Err(conflict::noop_error(op, Some(entry.state)).with_problem("nothing_restorable"));
     }
     Ok(plan)
 }
