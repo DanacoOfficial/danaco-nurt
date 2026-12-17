@@ -266,6 +266,12 @@ their own version numbers, described in the specification.
   the account into the sandbox, so removing the sandbox removed them. The
   account also no longer keeps a recorded command log directory that is
   gone.
+- Two state directories that share a trash no longer make an operation of
+  one of them irreversible with `trash_error`. A transaction waited for the
+  lock of a number that the other directory was using, lost it, and chose
+  the next number, which the other directory was taking meanwhile; after
+  eight such losses it gave up. A number whose lock another process holds
+  now counts as taken at once.
 
 ## [0.1.12] - 2026-12-16
 

@@ -1141,6 +1141,37 @@ pub(super) fn a_number_whose_entry_lock_another_process_holds_is_replaced() {
     assert_eq!(env.read(&a), b"two");
 }
 
+/// Checks that a number whose entry lock another process holds is replaced
+/// at once: the holder uses it, and waiting for the lock only let the holder
+/// take the next number too, so a second state directory of a shared trash
+/// could lose every number in turn.
+#[test]
+pub(super) fn a_held_number_is_replaced_without_waiting_for_its_lock() {
+    let mut env = Env::new();
+    env.ctx.settings.lock_timeout = std::time::Duration::from_secs(60);
+    let a = env.file("vol-a/a.txt", b"old");
+    let first = env.overwrite(&a, b"one").op.unwrap();
+    let taken = OpId(first.0 + 1);
+    let held = env
+        .ctx
+        .fs
+        .lock_exclusive(
+            &env.layout(0).entry_lock(taken).unwrap(),
+            std::time::Duration::ZERO,
+        )
+        .unwrap();
+    let started = std::time::Instant::now();
+    let handle = env.overwrite(&a, b"two");
+    let waited = started.elapsed();
+    drop(held);
+    assert!(handle.irreversible.is_empty(), "{handle:?}");
+    assert_ne!(handle.op, Some(taken));
+    assert!(
+        waited < std::time::Duration::from_secs(30),
+        "the operation waited {waited:?} for the lock of a taken number"
+    );
+}
+
 /// Checks that failed move of a removed file into the trash keeps the file.
 #[test]
 pub(super) fn failed_move_of_a_removed_file_into_the_log_keeps_the_file() {

@@ -1112,7 +1112,12 @@ impl<'a> Tx<'a> {
         if created {
             fs.sync_dir(&scope, layout.root())?;
         }
-        let lock = fs.lock_exclusive(&layout.entry_lock(op)?, ctx.settings.lock_timeout)?;
+        // The lock of a number that another process holds is not waited for.
+        // The holder uses the number, and while this process waited for it to
+        // finish, the holder took the next number as well, so a second state
+        // directory of a shared trash could lose every number in turn. A held
+        // lock counts as a taken number, and the operation takes a new one.
+        let lock = fs.lock_exclusive(&layout.entry_lock(op)?, std::time::Duration::ZERO)?;
         // A holder of the lock that finished meanwhile has left its entry but
         // no marker, so the marker alone does not show that the number is gone.
         if self.named_in(&layout, op) {
