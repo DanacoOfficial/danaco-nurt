@@ -908,7 +908,7 @@ fn record_changes(
     result: &mut RunResult,
 ) -> Result<()> {
     if let Some(marker) = marker {
-        marker.wait_for_users(ctx).ok();
+        marker.wait_for_users(ctx, true).ok();
     }
     match prepared.finish(ctx, tx) {
         Ok(track) => result.track = track,

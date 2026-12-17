@@ -164,6 +164,10 @@ their own version numbers, described in the specification.
   several ranges (`read … lines: [3..4, 8..9]`) as in the file; they numbered
   them from 1, so `|> lines range:` picked other lines and
   `|> search |> replace` failed with `E_STALE`.
+- A program started with `run` is no longer stopped with `E_CANCELLED` a few
+  milliseconds after its start once the background job supervisor has been
+  running for two minutes; the supervisor applied its own time limit to every
+  run it hosted.
 
 ## [0.1.12] - 2026-12-16
 

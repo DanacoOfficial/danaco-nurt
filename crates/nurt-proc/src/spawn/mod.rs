@@ -202,19 +202,24 @@ impl WatchMarker {
     }
 
     /// Waits until no interpreter that left its changes to the run works,
-    /// up to [`USERS_WAIT`] and within the deadline of `ctx`, and keeps them
-    /// out until the marker is dropped. When the lock of the users cannot be
-    /// taken (the longest wait passed, the wait was cancelled, the file
-    /// cannot be locked) the marker file is removed at once, so that an
-    /// interpreter that starts from then on records its changes itself; after
-    /// the longest wait `ctx` carries the note `detection_scope`, as the
-    /// changes that the interpreter still at work makes later are in no entry.
+    /// up to [`USERS_WAIT`] and, with `within_deadline`, within the deadline
+    /// of `ctx`, and keeps them out until the marker is dropped. When the lock
+    /// of the users cannot be taken (the longest wait passed, the wait was
+    /// cancelled, the file cannot be locked) the marker file is removed at
+    /// once, so that an interpreter that starts from then on records its
+    /// changes itself; after the longest wait `ctx` carries the note
+    /// `detection_scope`, as the changes that the interpreter still at work
+    /// makes later are in no entry.
     ///
     /// # Errors
     ///
     /// As [`ExecCtx::sleep`] when the call is cancelled while waiting.
-    pub(crate) fn wait_for_users(&mut self, ctx: &nurt_contracts::stage::ExecCtx) -> Result<()> {
-        self.wait_for_users_up_to(ctx, USERS_WAIT)
+    pub(crate) fn wait_for_users(
+        &mut self,
+        ctx: &nurt_contracts::stage::ExecCtx,
+        within_deadline: bool,
+    ) -> Result<()> {
+        self.wait_for_users_up_to(ctx, USERS_WAIT, within_deadline)
     }
 
     /// Removes the marker file: the run no longer takes the changes of an
@@ -228,6 +233,7 @@ impl WatchMarker {
         &mut self,
         ctx: &nurt_contracts::stage::ExecCtx,
         limit: std::time::Duration,
+        within_deadline: bool,
     ) -> Result<()> {
         if self.closed.is_some() {
             return Ok(());
@@ -248,7 +254,14 @@ impl WatchMarker {
                     return Ok(());
                 }
                 Err(std::fs::TryLockError::WouldBlock) if started.elapsed() < limit => {
-                    if let Err(error) = ctx.sleep(USERS_RETRY) {
+                    let paused = if within_deadline {
+                        ctx.sleep(USERS_RETRY)
+                    } else {
+                        ctx.clock()
+                            .sleep(USERS_RETRY, ctx.cancel())
+                            .map_err(nurt_contracts::stage::CancelReason::to_error)
+                    };
+                    if let Err(error) = paused {
                         self.retire();
                         return Err(error);
                     }

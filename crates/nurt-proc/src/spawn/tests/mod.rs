@@ -925,7 +925,7 @@ mod markers {
         let started = std::time::Instant::now();
         let ctx = ctx();
         marker
-            .wait_for_users_up_to(&ctx, std::time::Duration::from_secs(30))
+            .wait_for_users_up_to(&ctx, std::time::Duration::from_secs(30), true)
             .unwrap();
         assert!(started.elapsed() >= std::time::Duration::from_millis(250));
         released.join().unwrap();
@@ -954,7 +954,7 @@ mod markers {
         users.lock_shared().unwrap();
         let ctx = ctx();
         marker
-            .wait_for_users_up_to(&ctx, std::time::Duration::ZERO)
+            .wait_for_users_up_to(&ctx, std::time::Duration::ZERO, true)
             .unwrap();
         let notes = ctx.take_notes();
         assert_eq!(notes.len(), 1, "{notes:?}");
@@ -969,6 +969,48 @@ mod markers {
         let users_path = marker.users_path().to_path_buf();
         drop(marker);
         assert!(!users_path.exists());
+    }
+
+    /// Covers the case: the deadline of a context that is not the time limit
+    /// of the call (that of the detached supervisor) does not end the wait,
+    /// and does not cancel the run; within the deadline the wait ends at it.
+    #[test]
+    fn a_wait_outside_the_deadline_of_the_context_goes_past_it() {
+        let state = tempfile::tempdir().unwrap();
+        let passed = || {
+            nurt_contracts::stage::ExecCtx::builder(
+                std::sync::Arc::new(crate::spawn::testing::TestClock::new()),
+                std::sync::Arc::new(crate::spawn::testing::TestHost::current(&[])),
+            )
+            .timeout(std::time::Duration::ZERO)
+            .build()
+        };
+        let mut bounded = make_marker(&state.path().join(MARKER_DIR)).unwrap();
+        let users = std::fs::File::open(bounded.users_path()).unwrap();
+        users.lock_shared().unwrap();
+        let ctx = passed();
+        assert!(
+            bounded
+                .wait_for_users_up_to(&ctx, std::time::Duration::from_secs(30), true)
+                .is_err()
+        );
+        drop(users);
+        let mut marker = make_marker(&state.path().join(MARKER_DIR)).unwrap();
+        let users = std::fs::File::open(marker.users_path()).unwrap();
+        users.lock_shared().unwrap();
+        let released = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            drop(users);
+        });
+        let started = std::time::Instant::now();
+        let ctx = passed();
+        marker
+            .wait_for_users_up_to(&ctx, std::time::Duration::from_secs(30), false)
+            .unwrap();
+        assert!(started.elapsed() >= std::time::Duration::from_millis(250));
+        released.join().unwrap();
+        assert!(!ctx.cancel().is_cancelled());
+        assert!(marker.path().exists());
     }
 }
 
