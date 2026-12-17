@@ -237,6 +237,10 @@ their own version numbers, described in the specification.
   its trash; two pins in separate processes at the same time could read the
   same file and the later write lost the pin of the other. A pin that waits
   for the lock longer than the lock timeout fails with `E_IN_USE`.
+- `trash.purge` releases the entries that its plan selected and described;
+  it selected them again at the release, so an entry committed between the
+  plan and the release by another process was released without appearing
+  in the result or in what cannot be undone.
 
 ## [0.1.12] - 2026-12-16
 

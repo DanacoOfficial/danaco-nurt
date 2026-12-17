@@ -394,9 +394,19 @@ impl EffectStage for Purge {
         let parsed = parse(args)?;
         let request = request(&parsed, ctx)?;
         let store = super::store(ctx)?;
-        let mut candidates = match plan.take_state::<PurgePlan>() {
-            Some(planned) => planned.candidates,
-            None => store.purge_plan(&request)?.candidates,
+        // The release takes the entries that the plan described, so an entry
+        // committed between the plan and the release, which the preview did
+        // not show, is not released without being described.
+        let (mut candidates, request) = match plan.take_state::<PurgePlan>() {
+            Some(planned) => {
+                let ids = planned.candidates.iter().map(|entry| entry.op).collect();
+                let planned_request = PurgeRequest {
+                    selector: PurgeSelector::Ids(ids),
+                    ..request
+                };
+                (planned.candidates, planned_request)
+            }
+            None => (store.purge_plan(&request)?.candidates, request),
         };
         let result = store.purge(&request)?;
         candidates.retain(|entry| result.released.contains(&entry.op));
@@ -432,8 +442,31 @@ mod tests {
     use nurt_contracts::log::OpId;
     use nurt_contracts::value::Value;
 
-    use super::super::testing::{Env, apply, call, plan};
+    use super::super::testing::{Env, apply, apply_planned, call, plan};
     use super::*;
+
+    /// Covers the case: the release takes the entries of the plan; an entry
+    /// committed between the plan and the release, which the preview did not
+    /// describe, stays available.
+    #[test]
+    fn the_release_takes_the_entries_of_the_plan_only() {
+        let env = Env::new();
+        env.three_operations();
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[]);
+        let planned = plan(&Purge, &args, &ctx).unwrap();
+        let late_file = env.seed("late.txt", b"one");
+        let late = env.write(&late_file, b"two");
+        let done = apply_planned(&env, &Purge, &args, planned, &ctx).unwrap();
+        let after = done.records[0].get("after").unwrap();
+        let Some(Value::List(released)) = after.get("released") else {
+            panic!("the result lists the released entries: {after:?}");
+        };
+        assert_eq!(released.len(), 3);
+        let late_number = i64::try_from(late.0).unwrap();
+        assert!(!released.contains(&Value::Int(late_number)));
+        assert_eq!(env.available(), 1);
+    }
 
     /// Covers the case: releases the selected entries.
     #[test]

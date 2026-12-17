@@ -490,8 +490,20 @@ pub(super) fn apply(
     args: &BoundArgs,
     ctx: &ExecCtx,
 ) -> Result<Done> {
+    let planned = plan(stage, args, ctx)?;
+    apply_planned(env, stage, args, planned, ctx)
+}
+
+/// Applies the plan of an effect stage in a transaction of the executor, then
+/// commits the transaction and checks that it recorded no entry.
+pub(super) fn apply_planned(
+    env: &Env,
+    stage: &dyn StageImpl,
+    args: &BoundArgs,
+    planned: EffectPlan,
+    ctx: &ExecCtx,
+) -> Result<Done> {
     let effect = stage.as_effect().unwrap();
-    let planned = effect.plan(args, StageInput::none(), ctx)?;
     let mut tx: Box<dyn MutationTx + '_> =
         env.log.begin(begin(&ctx.frame().command, Some(SESSION)));
     let outcome = effect.apply(args, planned, tx.as_mut(), ctx)?;
