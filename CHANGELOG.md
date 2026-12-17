@@ -192,6 +192,9 @@ their own version numbers, described in the specification.
   returned integers outside the range of an `int`.
 - The help of the syntax describes the connectors `&&` and `||` instead of
   saying that a program has none.
+- The background job supervisor no longer inherits the 120 s time limit of a
+  call, which cancelled the runs it hosted once it had been up for two
+  minutes.
 
 ## [0.1.12] - 2026-12-16
 

@@ -1361,8 +1361,21 @@ impl Engine {
     /// Returns the error of the configuration, or `E_CONFIG` without a state
     /// directory.
     pub fn run_job_supervisor(&self) -> Result<(), Error> {
-        let ctx = self.context(&Request::program(""))?;
-        nurt_proc::run_supervisor(&ctx)
+        nurt_proc::run_supervisor(&self.supervisor_context()?)
+    }
+
+    /// The context of the supervisor of runs: that of an empty call, without
+    /// the time limit of a call, since the supervisor serves until it is idle
+    /// and every run keeps the time limit of the call that started it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the configuration.
+    fn supervisor_context(&self) -> Result<ExecCtx, Error> {
+        let prepared = self.prepare(&Request::program(""))?;
+        Ok(self
+            .untimed_context_builder(&prepared, CancelToken::new())
+            .build())
     }
 
     /// Executes the prepared request.

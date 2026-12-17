@@ -684,6 +684,17 @@ impl Engine {
         prepared: &Prepared,
         cancel: CancelToken,
     ) -> nurt_contracts::stage::ExecCtxBuilder {
+        self.untimed_context_builder(prepared, cancel)
+            .timeout(prepared.timeout)
+    }
+
+    /// The builder of [`Engine::context_builder`] without the time limit of
+    /// the call, for a context that outlives the calls it serves.
+    pub(super) fn untimed_context_builder(
+        &self,
+        prepared: &Prepared,
+        cancel: CancelToken,
+    ) -> nurt_contracts::stage::ExecCtxBuilder {
         let config = prepared.config.config();
         let mut limits = Limits::default();
         limits.max_records = config.limits.max_records;
@@ -718,7 +729,6 @@ impl Engine {
                 .config(Arc::new(config.clone()))
                 .options(Arc::new(prepared.options.clone()))
                 .cancel(cancel)
-                .timeout(prepared.timeout)
                 .limits(limits)
                 .services(Arc::clone(&self.inner.services))
                 .extensions(extensions);
