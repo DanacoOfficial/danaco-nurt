@@ -632,7 +632,9 @@ mod tests {
                 ]),
                 "/missing" => Ok(vec![Record::new(RecordKind::Map).with(
                     "file",
-                    Value::Text("/secret-dir-of-the-test/missing.txt".to_owned()),
+                    Value::Text(nurt_testkit::paths::abs(
+                        "/secret-dir-of-the-test/missing.txt",
+                    )),
                 )]),
                 _ => Err(Error::new(ErrorCode::StageFailed, "secret failure detail")),
             }
@@ -761,9 +763,8 @@ mod tests {
         assert!(!answers[5].contains("secret-dir-of-the-test"));
         let last_error = report.get("last_error").and_then(Value::as_str).unwrap();
         assert!(
-            last_error.starts_with(
-                "GET /missing: E_INVALID_VALUE cannot open `/secret-dir-of-the-test/missing.txt`"
-            ),
+            last_error.starts_with("GET /missing: E_INVALID_VALUE cannot open `")
+                && last_error.contains("secret-dir-of-the-test"),
             "{last_error}"
         );
         assert!(context.events().events().iter().any(|event| matches!(
