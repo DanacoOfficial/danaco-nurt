@@ -98,6 +98,12 @@ function Test-Scenario([string]$Id, [string]$Title, [scriptblock]$Setup, [script
     catch {
         $ok = $false
         $detail = $_.Exception.Message
+        # The state of the log after the failure names the cause: the entries
+        # with their state and the effective limits and space of the volumes.
+        foreach ($probe in @('history limit: 5', 'log.status', 'trash.space')) {
+            $seen = Invoke-Nurt @('exec', '--format', 'json', $probe)
+            Write-Output "  diagnostics ${probe}: $($seen.Output.Trim())"
+        }
     }
     $status = if ($ok) { 'PASS' } else { 'FAIL' }
     if (-not $ok) { $script:failed++ }
