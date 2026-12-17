@@ -20,7 +20,7 @@
 use std::io::Read;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::fs::{AbsPath, ContentHash, Etag, FileMeta, Follow, Fs};
+use nurt_contracts::fs::{AbsPath, ContentHash, Etag, FileKind, FileMeta, Follow, Fs};
 use nurt_contracts::log::{
     Applied, Expect, Mutation, MutationTx, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
@@ -103,6 +103,7 @@ pub fn text_codec(ctx: &ExecCtx) -> TextCodec {
 /// the content is not valid in the encoding.
 pub fn read_text(ctx: &ExecCtx, path: &AbsPath, encoding: EncodingParam) -> Result<TextFile> {
     let fs = ctx.require_fs()?;
+    let path = &through_link(fs, path)?;
     let meta = fs.metadata(path, Follow::NoFollow)?;
     let bytes = read_limited(fs, path, ctx.limits().max_file_bytes_text)?;
     let encoding = match encoding {
@@ -127,6 +128,18 @@ pub fn read_text(ctx: &ExecCtx, path: &AbsPath, encoding: EncodingParam) -> Resu
     })
 }
 
+/// The file a path names: the path itself, or for a link the file the link
+/// names. A change through a link is made at that file and the log checks
+/// that file, so the content, its tag and its target all describe it.
+fn through_link(fs: &dyn Fs, path: &AbsPath) -> Result<AbsPath> {
+    let meta = fs.metadata(path, Follow::NoFollow)?;
+    if matches!(meta.kind, FileKind::Symlink | FileKind::Junction) {
+        Ok(fs.real_path(path)?)
+    } else {
+        Ok(path.clone())
+    }
+}
+
 /// Bytes read at a time from the start of a file by [`read_text_head`].
 const HEAD_CHUNK: usize = 64 * 1024;
 
@@ -147,6 +160,7 @@ const UTF8_LABEL: &str = "utf-8";
 /// Fails as [`read_text`].
 pub fn read_text_head(ctx: &ExecCtx, path: &AbsPath, lines: u64) -> Result<TextFile> {
     let fs = ctx.require_fs()?;
+    let path = &through_link(fs, path)?;
     let meta = fs.metadata(path, Follow::NoFollow)?;
     let limit = ctx.limits().max_file_bytes_text;
     let mut handle = fs.open_read(path)?;

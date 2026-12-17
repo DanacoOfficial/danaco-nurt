@@ -161,8 +161,8 @@ const CONSTRUCTS: Block = Block {
         },
         Line {
             priority: 1,
-            en: r#"each (find "/d" glob: "*.log") as f { remove f.path } — the block runs per record in order (f.path, f.name); options parallel: N, atomic: false."#,
-            pl: r#"each (find "/d" glob: "*.log") as f { remove f.path } — blok wykonuje się dla każdego rekordu po kolei (f.path, f.name); opcje parallel: N, atomic: false."#,
+            en: r#"each (find "/d" glob: "*.log") as f { remove f.path } — the block runs per record in order (f.path, f.name); options parallel: N (atomic loops only; with atomic: false the block runs in order), atomic: false."#,
+            pl: r#"each (find "/d" glob: "*.log") as f { remove f.path } — blok wykonuje się dla każdego rekordu po kolei (f.path, f.name); opcje parallel: N (tylko pętla atomowa; z atomic: false blok wykonuje się po kolei), atomic: false."#,
         },
         Line {
             priority: 1,

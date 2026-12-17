@@ -60,6 +60,15 @@ their own version numbers, described in the specification.
   the text `pattern`, and `nurt check` did not report it.
 - The help of `repeat` says that a loop whose changes are rolled back ends with
   `E_ROLLED_BACK` whose cause is `E_LIMIT`.
+- `replace`, `edit` and the other commands that change text through a link
+  change the file the link names, as `write` does; they ended with `E_STALE`
+  every time, because the tag of the link was checked against the file it
+  names, and `fix` repeated the same program.
+- Relative paths resolved against the call parameter `base` (rule `L23`) no
+  longer count against the correction budget; a change with more than four
+  of them ended with `E_AMBIGUOUS`.
+- The help of `each` says that `parallel: N` applies to an atomic loop and that
+  with `atomic: false` the block runs in order.
 
 ## [0.1.12] - 2026-12-16
 

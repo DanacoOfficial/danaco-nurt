@@ -484,7 +484,15 @@ impl Request<'_> {
     fn check_policy(&self, canonical: &str) -> Result<(), Error> {
         let kind = ProgramKind::of_bound(self.bound);
         let budget = Budget::from(&self.config.correction);
-        if over_budget(self.corrections.len(), kind, &budget) {
+        // A relative path resolved against the call parameter `base` (`L23`) is
+        // the documented use of `base`, not a repair of the program, so it
+        // does not count against the budget.
+        let counted = self
+            .corrections
+            .iter()
+            .filter(|correction| correction.rule.to_string() != "L23")
+            .count();
+        if over_budget(counted, kind, &budget) {
             return Err(self.over_budget(kind, budget.limit(kind), canonical));
         }
         let general =

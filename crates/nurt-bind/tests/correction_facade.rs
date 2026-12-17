@@ -704,3 +704,23 @@ fn gives_whole_programs_as_alternatives_of_a_probable_correction() {
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl
+
+/// Covers the case: relative paths resolved against `base` are the
+/// documented use of `base` and do not exhaust the budget of a change.
+#[test]
+fn relative_paths_under_base_do_not_count_against_the_budget() {
+    let mut context = linux();
+    context.base = Some("/srv/app".to_owned());
+    let outcome = corrected_with(
+        "copy \"a.txt\" \"b.txt\" \"c.txt\" \"d.txt\" \"e.txt\" \"out\"",
+        &Config::default(),
+        &context,
+    )
+    .unwrap();
+    assert!(
+        rules(&outcome).iter().all(|rule| rule == "L23"),
+        "{:?}",
+        rules(&outcome)
+    );
+    assert_eq!(rules(&outcome).len(), 6);
+}
