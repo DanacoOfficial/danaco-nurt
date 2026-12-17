@@ -186,6 +186,10 @@ their own version numbers, described in the specification.
   savepoints of one transaction, so files reported as created could be
   missing while the status was `ok`. Such iterations run in order and the
   `loop` part says so.
+- Numeric functions (`pow`, `shift_left`, `to_int`, `quotient`, `bit_not`,
+  `round`, `sum`) report an integer result outside ±(2^53 − 1) as an
+  overflow (`E_INVALID_VALUE`, problem `overflow`), as the operators do; they
+  returned integers outside the range of an `int`.
 
 ## [0.1.12] - 2026-12-16
 

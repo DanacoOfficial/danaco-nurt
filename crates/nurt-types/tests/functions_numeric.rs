@@ -100,6 +100,33 @@ fn a_power_that_does_not_fit_is_an_overflow() {
 }
 
 #[test]
+fn an_integer_result_outside_the_range_of_int_is_an_overflow() {
+    const MAX_INT: i64 = 9_007_199_254_740_991;
+    assert_eq!(value("pow", vec![int(2), int(52)]), Value::Int(1 << 52));
+    assert_eq!(
+        value("to_int", vec![text("9007199254740991")]),
+        Value::Int(MAX_INT)
+    );
+    let list = |items: Vec<BoundExpr>| BoundExpr::List { items };
+    let cases = [
+        ("pow", vec![int(2), int(53)]),
+        ("pow", vec![int(3), int(35)]),
+        ("shift_left", vec![int(1), int(60)]),
+        ("to_int", vec![text("9007199254740992")]),
+        ("to_int", vec![number(1e17)]),
+        ("quotient", vec![number(1e17), int(1)]),
+        ("bit_not", vec![int(MAX_INT)]),
+        ("round", vec![number(1e17)]),
+        ("sum", vec![list(vec![int(MAX_INT), int(1)])]),
+    ];
+    for (function, args) in cases {
+        let error = failure(function, args);
+        assert_eq!(error.code, ErrorCode::InvalidValue, "{function}");
+        assert_eq!(error.problem.as_deref(), Some("overflow"), "{function}");
+    }
+}
+
+#[test]
 fn the_quotient_truncates_towards_zero() {
     assert_eq!(value("quotient", vec![int(7), int(2)]), Value::Int(3));
     assert_eq!(value("quotient", vec![int(-7), int(2)]), Value::Int(-3));

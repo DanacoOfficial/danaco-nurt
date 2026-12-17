@@ -22,6 +22,7 @@ use nurt_contracts::error::Result;
 use nurt_contracts::value::Value;
 
 use super::{Args, context};
+use crate::arith::MAX_INT;
 use crate::errors::{division_by_zero, invalid_argument, overflow, type_error};
 
 /// 2^63 as a float, the first float above every `i64`.
@@ -50,6 +51,9 @@ impl Num {
 
 /// Calls the numeric function `name`; `None` when `name` is not one of them.
 pub(super) fn call(name: &str, args: &Args) -> Option<Result<Value>> {
+    if name == "choose" {
+        return Some(choose(args));
+    }
     let result = match name {
         "mod" => remainder(args),
         "pow" => power(args),
@@ -60,12 +64,23 @@ pub(super) fn call(name: &str, args: &Args) -> Option<Result<Value>> {
         "bit_not" => bit_not(args),
         "shift_left" => shift("shift_left", args, true),
         "shift_right" => shift("shift_right", args, false),
-        "choose" => choose(args),
         "to_int" => to_int(args),
         "to_number" => to_number(args),
         _ => return None,
     };
-    Some(result)
+    Some(result.and_then(|value| within_range(name, value)))
+}
+
+/// The integer result of a numeric function, which lies within
+/// ±(2^53 - 1), the range of an `int` of the language, as the result of an
+/// arithmetic operator does; outside it the result is an overflow.
+fn within_range(function: &str, value: Value) -> Result<Value> {
+    match value {
+        Value::Int(int) if !(-MAX_INT..=MAX_INT).contains(&int) => {
+            Err(overflow(&context(function), "int"))
+        }
+        other => Ok(other),
+    }
 }
 
 /// Converts the value into a number operand of the function.

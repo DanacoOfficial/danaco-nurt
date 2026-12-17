@@ -104,7 +104,7 @@ Argumenty pozycyjne występują w kolejności pozycji w katalogu. Argumenty nazw
 | `to_int(value)`, `to_int(text, base)` | liczba całkowita z tekstu cyfr, z liczby (obciętej w stronę zera) lub z `bool`; podstawa jest od 2 do 36 |
 | `to_number(value)` | liczba z tekstu lub z liczby całkowitej |
 
-Argument `null` daje `null`, z wyjątkiem `choose`.
+Argument `null` daje `null`, z wyjątkiem `choose`. Wynik całkowity mieści się w zakresie ±(2^53 - 1), zakresie literału całkowitego, tak jak wynik operatora: `pow(2, 53)`, `shift_left(1, 60)`, `to_int("9007199254740992")`, a także `round` i `sum` większej liczby całkowitej, kończą się błędem `E_INVALID_VALUE` z problemem `overflow`.
 
 ```nurt example
 let n = 17

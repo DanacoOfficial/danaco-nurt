@@ -104,7 +104,7 @@ Positional arguments follow the order of the positions in the catalog. Named arg
 | `to_int(value)`, `to_int(text, base)` | an integer from a text of digits, from a number (truncated towards zero) or from a `bool`; the base is from 2 to 36 |
 | `to_number(value)` | a number from a text or an integer |
 
-A `null` argument gives `null`, except in `choose`.
+A `null` argument gives `null`, except in `choose`. An integer result lies within ±(2^53 - 1), the range of an integer literal, as the result of an operator does: `pow(2, 53)`, `shift_left(1, 60)`, `to_int("9007199254740992")`, and also `round` and `sum` of a larger integer, are `E_INVALID_VALUE` with the problem `overflow`.
 
 ```nurt example
 let n = 17
