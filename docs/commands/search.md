@@ -155,9 +155,10 @@ the order of the result does not depend on the number of threads.
 `etag`, and when they apply `groups` (group 0 is the whole match), `named`,
 `before`, `after`, `count`, `pattern`, `container`, `regex_engine`,
 `end_line`, `end_column`, `summarized`. In the stage form the offsets of a
-`content` record with a range of lines, and of a `line` record without
-`start`, count from the start of the record text; consecutive `line` records
-of one file are counted together.
+`content` record with one or more ranges of lines, and of a `line` record
+without `start`, count from the start of the record text; consecutive `line`
+records of one file are counted together. The lines of a `content` record
+keep their numbers in the file, also for several ranges.
 
 The text form of the result shows the columns `path`, `no`, `column`, `text`
 and, when it applies, `count`. All fields stay in the JSON form and appear in

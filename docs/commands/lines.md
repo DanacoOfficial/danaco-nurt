@@ -52,7 +52,9 @@ ending does not start another line, so an empty file has no lines.
 
 `range` selects lines by number from 1; lines past the end of the file are
 not produced. Lines of a `content` record keep the numbers of the file, so
-`read … lines: 10..20 |> lines` numbers them from 10.
+`read … lines: 10..20 |> lines` numbers them from 10, and
+`read … lines: [10..20, 1..2] |> lines` numbers the lines of every range from
+its first line.
 
 When the rest of the program uses only the first records of `lines` (`first 5`,
 or the page limit of the call) and needs no entity tag, `lines` of a UTF-8 file
@@ -64,7 +66,7 @@ bytes read are read whole.
 
 `start` and `end` are byte offsets of the line in the file as stored,
 without the line ending, also for files that are not UTF-8. They are left
-out for `content` records that hold a range of lines.
+out for `content` records that hold one or more ranges of lines.
 
 ## Parameters
 

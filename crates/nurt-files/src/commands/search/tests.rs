@@ -251,6 +251,48 @@ fn content_records_with_an_extreme_range_start_do_not_overflow() {
     assert_eq!(result.scan.hits[0].line, 1);
 }
 
+/// Covers the case: the matches in a content record of several ranges carry
+/// the numbers of the lines in the file, also when the ranges are not in
+/// order.
+#[test]
+fn content_records_of_several_ranges_keep_their_line_numbers() {
+    let test = nurt_testkit::ctx::TestContext::new();
+    let ctx = test.ctx();
+    let args = BoundArgs::new(COMMAND).with(
+        PATTERN,
+        nurt_contracts::stage::ArgValue::Value(Value::Text("x".to_owned())),
+        false,
+    );
+    let params = Params::read(&args, &ctx).unwrap();
+    let matcher = Matcher::new(&params).unwrap();
+    let run = Run::new(params, matcher, &ctx);
+    let path = nurt_testkit::vfs::test_path("/data/a.txt").unwrap();
+    let range = |start, end| nurt_contracts::value::Range::new(Some(start), Some(end)).unwrap();
+    let content = Content {
+        path: path_field(&path),
+        text: "8x
+9
+3
+4x
+"
+        .to_owned(),
+        encoding: "utf-8".to_owned(),
+        ranges: Some(vec![range(8, 9), range(3, 4)]),
+        ..Content::default()
+    };
+    let result = run.scan_content(Record::from(content)).unwrap().unwrap();
+    let lines: Vec<u64> = result.scan.hits.iter().map(|hit| hit.line).collect();
+    assert_eq!(lines, [8, 4]);
+    let offsets: Vec<(u64, u64)> = result
+        .scan
+        .hits
+        .iter()
+        .flat_map(|hit| &hit.matches)
+        .map(|found| (found.start, found.end))
+        .collect();
+    assert_eq!(offsets, [(1, 2), (8, 9)]);
+}
+
 /// Covers the case: legacy encoded files report the byte offsets of every hit.
 #[test]
 fn legacy_encoded_files_report_the_byte_offsets_of_every_hit() {

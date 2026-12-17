@@ -174,10 +174,14 @@ impl<'a> Run<'a> {
         });
         let scan = match &decoded {
             Some((text, mapper)) => {
-                let mut place = Placement::decoded(text, mapper.clone(), 0);
+                let mut place = Placement::decoded(text, mapper.clone(), LineNumbers::from_line(1));
                 self.scan(path, text.as_bytes(), &mut place)?
             }
-            None => self.scan(path, bytes, &mut Placement::shifted(0, 0))?,
+            None => self.scan(
+                path,
+                bytes,
+                &mut Placement::shifted(0, LineNumbers::from_line(1)),
+            )?,
         };
         Ok(Some(scan))
     }
@@ -210,7 +214,7 @@ impl<'a> Run<'a> {
             return Ok(FileOutcome::Binary);
         }
         let mut scan = Scan::new(self.pattern_count());
-        let mut place = Placement::shifted(0, 0);
+        let mut place = Placement::shifted(0, LineNumbers::from_line(1));
         let mut view = None;
         let summary = searcher
             .search_reader(io::Cursor::new(prefix).chain(handle), |hit| {
@@ -332,11 +336,10 @@ impl<'a> Run<'a> {
         }
         let end = place.offset(hit.end());
         if hit.is_truncated() {
-            scan.cut
-                .push((hit.line() + place.line_base, hit.full_text()));
+            scan.cut.push((place.line(hit.line()), hit.full_text()));
         }
         scan.push(Found {
-            line: hit.line() + place.line_base,
+            line: place.line(hit.line()),
             start,
             end,
             text: hit.text().into_owned(),
@@ -389,9 +392,9 @@ impl<'a> Run<'a> {
             pattern: found.pattern,
             start: place.offset(found.start),
             end: place.offset(found.end),
-            line: found.line + place.line_base,
+            line: place.line(found.line),
             column: found.column,
-            end_line: found.end_line + place.line_base,
+            end_line: place.line(found.end_line),
             end_column: found.end_column,
             text: hit
                 .matched(found)
@@ -400,7 +403,7 @@ impl<'a> Run<'a> {
             engine: regex,
             groups,
             named,
-            container: view.and_then(|view| view.container(found.start, place.line_base)),
+            container: view.and_then(|view| view.container(found.start, &place.numbers)),
         }
     }
 
@@ -493,9 +496,9 @@ impl<'a> Run<'a> {
             pattern,
             start,
             end,
-            line: line + place.line_base,
+            line: place.line(line),
             column: u64::from(found.span.start.column),
-            end_line: end_line + place.line_base,
+            end_line: place.line(end_line),
             end_column: u64::from(found.span.end.column),
             text: found.text.clone(),
             named: Some(
@@ -506,12 +509,11 @@ impl<'a> Run<'a> {
                     .collect(),
             )
             .filter(|named: &Vec<_>| !named.is_empty()),
-            container: view
-                .and_then(|view| view.container(found.span.bytes.start, place.line_base)),
+            container: view.and_then(|view| view.container(found.span.bytes.start, &place.numbers)),
             ..FoundMatch::default()
         };
         Found {
-            line: line + place.line_base,
+            line: place.line(line),
             start,
             end,
             text,
@@ -529,21 +531,16 @@ impl<'a> Run<'a> {
             return Ok(None);
         }
         let path = resolve(self.ctx, content.path.as_str())?;
-        let line_base = content
-            .range
-            .and_then(|range| range.start())
-            .map_or(0, |start| {
-                u64::try_from(start.saturating_sub(1)).unwrap_or(0)
-            });
-        let mapper = match content.range {
-            None => OffsetMapper::for_file(&TextEncoding {
+        let numbers = LineNumbers::of_content(&content);
+        let mapper = match (&content.range, &content.ranges) {
+            (None, None) => OffsetMapper::for_file(&TextEncoding {
                 label: content.encoding.clone(),
                 bom: content.bom,
             }),
-            Some(_) => None,
+            _ => None,
         }
         .unwrap_or_else(|| OffsetMapper::shifted(0));
-        let mut place = Placement::decoded(&content.text, mapper, line_base);
+        let mut place = Placement::decoded(&content.text, mapper, numbers);
         let scan = self.scan(&path, content.text.as_bytes(), &mut place)?;
         Ok(Some(FileResult {
             path,
@@ -564,7 +561,7 @@ impl<'a> Run<'a> {
             || OffsetMapper::shifted(start),
             |label| OffsetMapper::from_start(label, start),
         );
-        let mut place = Placement::decoded(&line.text, mapper, line.no.saturating_sub(1));
+        let mut place = Placement::decoded(&line.text, mapper, LineNumbers::from_line(line.no));
         let scan = self.scan(&path, line.text.as_bytes(), &mut place)?;
         Ok(FileResult {
             path,

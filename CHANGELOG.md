@@ -160,6 +160,10 @@ their own version numbers, described in the specification.
 - `read` with several `lines` ranges keeps the last line of a file without a
   final line ending apart from the range read after it; the two lines were
   joined into one in `text`.
+- `lines` and `search` number the lines of a `content` record read with
+  several ranges (`read … lines: [3..4, 8..9]`) as in the file; they numbered
+  them from 1, so `|> lines range:` picked other lines and
+  `|> search |> replace` failed with `E_STALE`.
 
 ## [0.1.12] - 2026-12-16
 

@@ -90,7 +90,7 @@ Pliki są przeszukiwane równolegle w granicach limitu wątków wykonania; kolej
 | `source` | `none` | `match`, `entry` |
 | `stage` | `entry`, `content`, `line` | `match`, `entry` |
 
-Pola `match`: `path`, `no`, `column`, `start`, `end`, `text`, `line`, `etag` oraz, gdy mają zastosowanie, `groups` (grupa 0 to całe dopasowanie), `named`, `before`, `after`, `count`, `pattern`, `container`, `regex_engine`, `end_line`, `end_column`, `summarized`. W postaci etapu przesunięcia rekordu `content` z zakresem wierszy oraz rekordu `line` bez `start` są liczone od początku tekstu rekordu; kolejne rekordy `line` jednego pliku są liczone łącznie.
+Pola `match`: `path`, `no`, `column`, `start`, `end`, `text`, `line`, `etag` oraz, gdy mają zastosowanie, `groups` (grupa 0 to całe dopasowanie), `named`, `before`, `after`, `count`, `pattern`, `container`, `regex_engine`, `end_line`, `end_column`, `summarized`. W postaci etapu przesunięcia rekordu `content` z jednym lub kilkoma zakresami wierszy oraz rekordu `line` bez `start` są liczone od początku tekstu rekordu; kolejne rekordy `line` jednego pliku są liczone łącznie. Wiersze rekordu `content` zachowują numery z pliku, także przy kilku zakresach.
 
 Postać tekstowa wyniku pokazuje kolumny `path`, `no`, `column`, `text` oraz, gdy ma zastosowanie, `count`. Wszystkie pola pozostają w postaci JSON i pojawiają się w tekście przy szczegółowości `detailed` lub gdy żądanie wymienia je w `fields`.
 
