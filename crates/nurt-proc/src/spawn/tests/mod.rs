@@ -448,6 +448,22 @@ mod environment {
             assert_eq!(problem(&error), Some(expected));
         }
     }
+
+    #[test]
+    fn an_empty_name_asks_for_a_name() {
+        let error = ChildEnv::build(
+            Platform::Unix,
+            Vec::new(),
+            InheritEnv::All,
+            [],
+            &[set("", "x")],
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.data().message,
+            "the name of an environment variable is empty; give the variable a name"
+        );
+    }
 }
 
 mod arguments {

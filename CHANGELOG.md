@@ -168,6 +168,8 @@ their own version numbers, described in the specification.
   milliseconds after its start once the background job supervisor has been
   running for two minutes; the supervisor applied its own time limit to every
   run it hosted.
+- An empty environment variable name given to `run` is reported as an empty
+  name, without the advice to give a name without it.
 
 ## [0.1.12] - 2026-12-16
 
