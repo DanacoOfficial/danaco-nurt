@@ -247,6 +247,12 @@ their own version numbers, described in the specification.
   the number of them. Any configured driver, such as a global Git LFS
   configuration, raised the note on every call, even in a repository whose
   files use no filter.
+- `git.stage` with `action: add` stages a directory that holds another
+  repository as a gitlink to the commit checked out there, as `git add`
+  does, and notes `submodules_not_updated` for a repository the index did
+  not have. `paths: ["."]` removed the gitlinks of submodules from the
+  index, so the next commit deleted them, and an embedded repository was
+  not staged at all.
 
 ## [0.1.12] - 2026-12-16
 

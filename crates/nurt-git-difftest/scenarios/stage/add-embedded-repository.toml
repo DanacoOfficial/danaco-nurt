@@ -1,0 +1,22 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+id = "stage/add-embedded-repository"
+description = "Staging a directory that holds another repository adds a gitlink to the commit checked out in it, as git add does."
+corpus = "empty"
+setup = [
+  { write = "top.txt", content = "t\n" },
+  ["add", "-A"],
+  ["commit", "-q", "-m", "first"],
+  ["init", "-q", "inner"],
+  { write = "inner/f.txt", content = "f\n" },
+  { git = ["add", "f.txt"], cwd = "inner" },
+  { git = ["commit", "-q", "-m", "inner"], cwd = "inner" },
+]
+
+[git]
+args = ["add", "inner"]
+
+[nurt]
+command = "git.stage"
+params = { action = "add", paths = ["inner"] }
