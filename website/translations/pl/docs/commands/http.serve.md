@@ -79,8 +79,10 @@ Co najwyżej jedno z `body`, `json` i `file` jest podane. Rekordy bez żadnego z
 tych pól są odpowiedzią w postaci tablicy JSON. Potok, który nie zwraca rekordu,
 odpowiada `404`, więc `filter` po ścieżce wyznacza trasę: żądanie, którego nie
 przejmuje żaden potok, nie zostaje znalezione. Odpowiedź, której nie da się
-utworzyć, na przykład `status` równy 99 albo treść większa niż `max_response`,
-kończy się odpowiedzią `500`.
+utworzyć, na przykład `status` równy 99, treść większa niż `max_response` albo
+`file`, którego nie da się otworzyć, kończy się odpowiedzią `500` z tekstem
+`internal server error`; przyczyna, która może zawierać ścieżkę lokalną,
+trafia do zdarzenia dziennika i do `last_error`, nigdy do klienta.
 
 **Potok `websocket`.** Działa dla każdego zdarzenia połączenia WebSocket na
 `ws_path`, z polami `type`, `data`, `path`, `remote` i `connection` (numer
@@ -199,8 +201,8 @@ Wynikiem jest jeden rekord `map`:
 | `requests` | Odczytane żądania, razem z uzgadnianiem WebSocket. |
 | `static_files` | Żądania obsłużone plikiem z `root`. |
 | `handled` | Żądania obsłużone potokiem `handler`. |
-| `failures` | Uruchomienia potoku zakończone błędem. |
-| `last_error` | Żądanie lub zdarzenie, kod i komunikat ostatniego potoku, który zawiódł, albo `null`; klient dostaje tylko `500`, więc przyczynę czyta się tutaj. |
+| `failures` | Uruchomienia potoku zakończone błędem albo odpowiedzią, której nie da się utworzyć. |
+| `last_error` | Żądanie lub zdarzenie, kod i komunikat ostatniego takiego błędu albo `null`; klient dostaje tylko `500`, więc przyczynę czyta się tutaj. |
 | `rejected` | Połączenia i żądania odrzucone przez `max_connections` i `rate_limit`. |
 | `websocket_connections`, `websocket_messages` | Otwarte połączenia WebSocket i odebrane wiadomości. |
 | `on_listen` | Rekordy zwrócone przez potok `on_listen`; jest obecne, gdy wywołanie ma ten potok i skończył się on przed serwerem. |

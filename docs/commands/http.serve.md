@@ -80,7 +80,10 @@ At most one of `body`, `json` and `file` is given. Records without any of these
 fields are the answer as a JSON array. A pipeline that returns no record
 answers `404`, so `filter` on the path routes a request: a request that no
 pipeline claims is not found. A response that cannot be formed, for example a
-`status` of 99 or a body above `max_response`, is answered with `500`.
+`status` of 99, a body above `max_response` or a `file` that cannot be opened,
+is answered with `500` and the plain text `internal server error`; the reason,
+which may name a local path, goes to a log event and to `last_error`, never to
+the client.
 
 **The pipeline `websocket`.** It runs for each event of a WebSocket
 connection on `ws_path`, with the fields `type`, `data`, `path`, `remote` and
@@ -200,8 +203,8 @@ The result is one `map` record:
 | `requests` | Requests read, including WebSocket handshakes. |
 | `static_files` | Requests answered with a file below `root`. |
 | `handled` | Requests answered by the pipeline `handler`. |
-| `failures` | Runs of a pipeline that failed. |
-| `last_error` | Request or event, code and message of the last pipeline that failed, or `null`; the client only gets `500`, so the cause is read here. |
+| `failures` | Runs of a pipeline that failed or returned a response that cannot be formed. |
+| `last_error` | Request or event, code and message of the last such failure, or `null`; the client only gets `500`, so the cause is read here. |
 | `rejected` | Connections and requests refused by `max_connections` and `rate_limit`. |
 | `websocket_connections`, `websocket_messages` | WebSocket connections opened and messages received. |
 | `on_listen` | Records that the pipeline `on_listen` returned; present when the call has the pipeline and it ended before the server. |

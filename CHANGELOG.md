@@ -224,6 +224,12 @@ their own version numbers, described in the specification.
 - A `while` loop written on one line (`while true { evaluate 1 }`) is read as
   a loop of the language; it ended with `E_UNCORRECTABLE` "shell syntax has
   no translation: do".
+- `http.serve` answers a response that cannot be formed (a `status` out of
+  range, a body above `max_response`, a `file` that cannot be opened) with
+  `500` and the plain text `internal server error`, as a failed pipeline; the
+  reason, which could name a local path, was sent to the client. It now goes
+  to a `warn` log event and to `last_error`, and the request counts in
+  `failures`.
 
 ## [0.1.12] - 2026-12-16
 

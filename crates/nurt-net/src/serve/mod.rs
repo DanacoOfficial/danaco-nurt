@@ -168,13 +168,27 @@ impl Engine<'_> {
         let target = describe(&record);
         match self.run_pipeline(PARAM_HANDLER, record) {
             Ok(records) => {
-                Counters::bump(&self.shared.counters.handled);
-                let response = response_from_records(&records, self.shared.spec.max_response);
-                self.log(
-                    LogLevel::Debug,
-                    format!("{target} answered {}", response.status),
-                );
-                response
+                match response_from_records(&records, self.shared.spec.max_response) {
+                    Ok(response) => {
+                        Counters::bump(&self.shared.counters.handled);
+                        self.log(
+                            LogLevel::Debug,
+                            format!("{target} answered {}", response.status),
+                        );
+                        response
+                    }
+                    Err(reason) => {
+                        // The reason may name a local path: it goes to the log
+                        // and the report, the client gets the plain text only.
+                        Counters::bump(&self.shared.counters.failures);
+                        self.remember(&format!("{target}: {} {reason}", ErrorCode::InvalidValue));
+                        self.log(
+                        LogLevel::Warn,
+                        format!("the response of the handler for {target} cannot be formed: {reason}"),
+                    );
+                        Response::text(500, "internal server error")
+                    }
+                }
             }
             Err(error) => {
                 Counters::bump(&self.shared.counters.failures);
@@ -616,6 +630,10 @@ mod tests {
                     Record::new(RecordKind::Map).with("n", Value::Int(1)),
                     Record::new(RecordKind::Map).with("n", Value::Int(2)),
                 ]),
+                "/missing" => Ok(vec![Record::new(RecordKind::Map).with(
+                    "file",
+                    Value::Text("/secret-dir-of-the-test/missing.txt".to_owned()),
+                )]),
                 _ => Err(Error::new(ErrorCode::StageFailed, "secret failure detail")),
             }
         }
@@ -678,7 +696,7 @@ mod tests {
         let router = Arc::new(Router::default());
         let context = TestContext::new();
         let ctx = context.builder().pipelines(router.clone()).build();
-        let args = call(dir.path(), &[("max_requests", Value::Int(5))]);
+        let args = call(dir.path(), &[("max_requests", Value::Int(6))]);
         let spec = Spec::from_args(&args).unwrap();
         let client = {
             let router = Arc::clone(&router);
@@ -718,6 +736,7 @@ mod tests {
                     "POST /echo HTTP/1.1\r\nContent-Length: 3\r\n\r\nabc",
                     "GET /list HTTP/1.1\r\nHost: x\r\n\r\n",
                     "GET /fail HTTP/1.1\r\nHost: x\r\n\r\n",
+                    "GET /missing HTTP/1.1\r\nHost: x\r\n\r\n",
                 ] {
                     answers.push(fetch(address, request));
                 }
@@ -735,15 +754,31 @@ mod tests {
         assert!(answers[3].ends_with("[{\"n\":1},{\"n\":2}]"));
         assert!(answers[4].starts_with("HTTP/1.1 500 Internal Server Error"));
         assert!(!answers[4].contains("secret failure detail"));
+        // A response that cannot be formed names no local path to the client;
+        // the reason goes to the report and the log.
+        assert!(answers[5].starts_with("HTTP/1.1 500 Internal Server Error"));
+        assert!(answers[5].ends_with("internal server error"));
+        assert!(!answers[5].contains("secret-dir-of-the-test"));
+        let last_error = report.get("last_error").and_then(Value::as_str).unwrap();
+        assert!(
+            last_error.starts_with(
+                "GET /missing: E_INVALID_VALUE cannot open `/secret-dir-of-the-test/missing.txt`"
+            ),
+            "{last_error}"
+        );
+        assert!(context.events().events().iter().any(|event| matches!(
+            event,
+            Event::Log(log) if log.level == LogLevel::Warn && log.message.contains("secret-dir-of-the-test")
+        )));
         let int = |name: &str| report.get(name).and_then(Value::as_int).unwrap();
         assert_eq!(
             report.get("stopped"),
             Some(&Value::Text("max_requests".to_owned()))
         );
-        assert_eq!(int("requests"), 6);
+        assert_eq!(int("requests"), 7);
         assert_eq!(int("static_files"), 1);
         assert_eq!(int("handled"), 3);
-        assert_eq!(int("failures"), 1);
+        assert_eq!(int("failures"), 2);
         assert_eq!(int("websocket_connections"), 1);
         assert_eq!(int("websocket_messages"), 1);
         assert!(context
