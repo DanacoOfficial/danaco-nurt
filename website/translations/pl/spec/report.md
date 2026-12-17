@@ -697,12 +697,14 @@ tablicę z jednym raportem na wykonany potok, w kolejności programu:
 ```json
 {
   "nurt": "1.0",
-  "report": { "nurt": "1.0", "status": "ok", "kind": "remove", "op": 21 },
+  "report": { "nurt": "1.0", "status": "ok", "kind": "remove",
+              "targets": { "count": 1 } },
   "reports": [
     { "nurt": "1.0", "status": "ok", "kind": "find",
       "records": { "type": "row", "rows": [ { "value": 3 } ] } },
     { "nurt": "1.0", "status": "ok", "kind": "remove", "op": 21,
-      "changes": [] }
+      "targets": { "count": 1 },
+      "changes": [ { "path": "/srv/build/a.tmp", "action": "delete" } ] }
   ]
 }
 ```
@@ -713,13 +715,17 @@ tablicę z jednym raportem na wykonany potok, w kolejności programu:
   rekordy.
 - `report` jest raportem całego programu. Jego `kind` to ostatnie polecenie
   skutkujące programu, w przeciwnym razie polecenie źródłowe pierwszego
-  potoku. Niesie zmiany, skutki nietypowe i nieodwracalne oraz błąd każdej
-  operacji, ale nie niesie rekordów, ponieważ rekordy należą do raportu ich
-  potoku.
+  potoku. Niesie skutki nietypowe i nieodwracalne oraz błąd każdej operacji,
+  a w `targets.count` liczbę ich celów, więc podaje `nothing_matched` tylko
+  wtedy, gdy żadna operacja nie wybrała celu; nie ma zmian, `op` ani
+  rekordów, ponieważ należą one do raportu ich potoku.
 - Skrypt zatrzymuje się na pierwszej operacji, która kończy się błędem;
   `reports` kończy się wtedy raportem tej operacji.
-- `rendered` zawiera tekst `report`, a po nim tekst każdego raportu z
-  `reports`, każdy zaczynający się w nowym wierszu.
+- `rendered` zawiera tekst każdego raportu z `reports`, każdy zaczynający się
+  w nowym wierszu, a po nich wiersze `report` dotyczące programu jako całości
+  (jego poprawki, wykonany program, parametry z wartościami domyślnymi i
+  czas); wiersz werdyktu oraz skutki nietypowe i nieodwracalne `report` nie są
+  powtarzane, ponieważ każdy potok podaje własne.
 - Raporty z `reports` nie są stronicowane i nie niosą `next_cursor`;
   stronicowanie i plik wyniku (`save_to`) dotyczą `report`.
 - Program z jedną operacją nie ma `reports`; jego `report` niesie rekordy jak

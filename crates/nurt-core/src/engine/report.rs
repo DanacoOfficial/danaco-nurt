@@ -704,12 +704,27 @@ pub(super) fn background_job(operation: &OperationOutcome, status: ReportStatus)
 
 /// Adds to the report of a script with several pipelines what belongs to the
 /// program as a whole: the notable and irreversible effects of the
-/// operations. The changes, the operation number and the records belong to
-/// the report of their own pipeline and are not repeated here.
+/// operations and the number of their targets. The changes, the operation
+/// number and the records belong to the report of their own pipeline and are
+/// not repeated here; the number of targets is, so that the report of the
+/// program says `nothing_matched` only when no operation selected a target.
 pub(super) fn add_shared_operation<'c>(
     builder: ReportBuilder<'c>,
     operation: OperationOutcome,
 ) -> ReportBuilder<'c> {
+    let builder = if lists_targets(&operation) {
+        let paths: BTreeSet<String> = operation
+            .effect
+            .iter()
+            .flat_map(|effect| &effect.changes)
+            .map(|facts| facts.change.path.to_string())
+            .collect();
+        builder.stated_targets(paths.len() as u64)
+    } else {
+        builder
+            .lists_targets(false)
+            .stated_targets(stated_targets(&operation))
+    };
     let OperationOutcome {
         effect, notable, ..
     } = operation;

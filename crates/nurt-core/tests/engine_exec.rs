@@ -24,7 +24,7 @@ use nurt_contracts::bound::BoundDocument;
 use nurt_contracts::envelope::{Request, RequestOptions};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::record::ChangeAction;
-use nurt_contracts::report::ReportStatus;
+use nurt_contracts::report::{Notable, ReportStatus};
 use nurt_contracts::value::{RecordKind, Value};
 use nurt_core::config::ConfigSources;
 use nurt_core::events::{DeliveredEvent, EventListener};
@@ -206,6 +206,69 @@ fn script_with_changing_pipelines_keeps_source_order_and_operations_apart() {
         "every pipeline has one result and the program has none of its own: {text}"
     );
     assert!(!text.contains("nothing matched"), "{text}");
+}
+
+/// Runs a script with one pipeline that removes the files of `size` for each
+/// size.
+fn run_removal_script(sizes: &[i64]) -> nurt_contracts::envelope::Response {
+    const SCRIPT: &str = "removes by size in a script";
+    let pipelines: Vec<_> = sizes
+        .iter()
+        .map(|size| {
+            json!({"t": "pipeline", "head": find_stage(),
+                   "stages": [size_filter_stage(*size), remove_stage()]})
+        })
+        .collect();
+    let bound: BoundDocument = serde_json::from_value(json!({
+        "nurt": "1.0", "bound": "1.0", "catalog_rev": "cat-1", "corr_rev": "corr-1",
+        "program": {"statements": pipelines}
+    }))
+    .unwrap();
+    let world = world_with(Programs::default().with(SCRIPT, bound));
+    let options = RequestOptions {
+        script: Some(true),
+        ..RequestOptions::default()
+    };
+    world
+        .engine
+        .run(&Request::program(SCRIPT).with_options(options))
+}
+
+#[test]
+fn script_report_counts_the_targets_of_its_pipelines() {
+    let sizes: Vec<i64> = FILES.iter().map(|(_, size)| *size).collect();
+    let response = run_removal_script(&sizes);
+    response.validate().unwrap();
+    let report = &response.report;
+    assert_eq!(report.status, ReportStatus::Ok, "{:?}", report.error);
+    assert_eq!(
+        report.targets.as_ref().map(|targets| targets.count),
+        Some(FILES.len() as u64)
+    );
+    assert!(
+        !report
+            .notable
+            .iter()
+            .any(|entry| entry.code == Notable::NothingMatched),
+        "{:?}",
+        report.notable
+    );
+
+    let response = run_removal_script(&[1, 2]);
+    let report = &response.report;
+    assert_eq!(response.reports.len(), 2);
+    assert_eq!(
+        report.targets.as_ref().map(|targets| targets.count),
+        Some(0)
+    );
+    assert!(
+        report
+            .notable
+            .iter()
+            .any(|entry| entry.code == Notable::NothingMatched),
+        "{:?}",
+        report.notable
+    );
 }
 
 #[test]

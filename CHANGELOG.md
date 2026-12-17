@@ -195,6 +195,10 @@ their own version numbers, described in the specification.
 - The background job supervisor no longer inherits the 120 s time limit of a
   call, which cancelled the runs it hosted once it had been up for two
   minutes.
+- The report of a script with several pipelines counts their targets and no
+  longer says `nothing_matched` when they changed something;
+  `spec/report.md` describes the report of the program as it is: it has no
+  changes and no `op`, which belong to the reports of the pipelines.
 
 ## [0.1.12] - 2026-12-16
 

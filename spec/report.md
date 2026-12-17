@@ -690,12 +690,14 @@ with one report per executed pipeline, in program order:
 ```json
 {
   "nurt": "1.0",
-  "report": { "nurt": "1.0", "status": "ok", "kind": "remove", "op": 21 },
+  "report": { "nurt": "1.0", "status": "ok", "kind": "remove",
+              "targets": { "count": 1 } },
   "reports": [
     { "nurt": "1.0", "status": "ok", "kind": "find",
       "records": { "type": "row", "rows": [ { "value": 3 } ] } },
     { "nurt": "1.0", "status": "ok", "kind": "remove", "op": 21,
-      "changes": [] }
+      "targets": { "count": 1 },
+      "changes": [ { "path": "/srv/build/a.tmp", "action": "delete" } ] }
   ]
 }
 ```
@@ -706,13 +708,18 @@ with one report per executed pipeline, in program order:
   effects, `op` and records.
 - `report` is the report of the whole program. Its `kind` is the last effect
   command of the program, else the source command of the first pipeline. It
-  carries the changes, notable and irreversible effects and the error of every
-  operation, but no records, because the records belong to the report of their
+  carries the notable and irreversible effects and the error of every
+  operation, and in `targets.count` the number of their targets, so it says
+  `nothing_matched` only when no operation selected a target; it has no
+  changes, no `op` and no records, because they belong to the report of their
   pipeline.
 - A script stops at the first operation that ends with an error; `reports`
   then ends with the report of that operation.
-- `rendered` holds the text of `report` followed by the text of every report
-  of `reports`, each starting on a new line.
+- `rendered` holds the text of every report of `reports`, each starting on a
+  new line, followed by the lines of `report` that concern the program as a
+  whole (its corrections, the program that ran, the defaulted parameters and
+  the timing); the verdict line and the notable and irreversible effects of
+  `report` are not repeated, since every pipeline gives its own.
 - The reports of `reports` are not paged and carry no `next_cursor`; the
   paging and the result file (`save_to`) apply to `report`.
 - A program with a single operation has no `reports`; its `report` carries the
