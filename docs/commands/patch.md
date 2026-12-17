@@ -49,7 +49,8 @@ components, as `patch -p n` (`rename` and `copy` lines lose one component
 less). Without `strip`, a diff whose old paths all start with `a/` and new
 paths with `b/`, as `git diff` writes them, is applied with `strip: 1`, as
 `git apply` does; any other diff with `strip: 0`. Absolute paths and paths
-with `..` are rejected.
+with `..` are rejected, and so is a path below a link inside `root`, which
+could lead out of it, as `git apply` refuses a path beyond a symbolic link.
 
 A hunk is placed at the line of its header or, when its lines are not there,
 at the nearest place where they are, without `fuzz`. As in `git apply`, a
@@ -205,7 +206,7 @@ patch from: "/srv/patches/bump.diff" root: "/srv/app" strip: 1 validate: warn
 | `E_STALE` | A file does not have the etag of `if_match`, or changed after the plan. | Read the file again and repeat the call. |
 | `E_MISSING_PARAM` | Neither `diff` nor `from`, or no `root`. | Give the diff and the root directory. |
 | `E_PARAM_CONFLICT` | Both `diff` and `from`. | Give one of them. |
-| `E_INVALID_VALUE` | `strip` or `fuzz` is negative, `root` is not a directory (`problem: not_a_directory`), or a path of the diff is a directory or a link (`problem: not_a_file`). | Correct the value. |
+| `E_INVALID_VALUE` | `strip` or `fuzz` is negative, `root` is not a directory (`problem: not_a_directory`), a path of the diff is a directory or a link (`problem: not_a_file`), or a path of the diff lies below a link inside `root` (`problem: beyond_link`, with `link` in the details). | Correct the value, or give the directory the link points to as `root`. |
 | `E_UNKNOWN_VALUE` | `validate` is not `off`, `warn` or `reject`. | Use one of the listed values. |
 | `E_ROLLED_BACK` | The patch adds a syntax error to a file and `validate` is `reject` (`problem: validate_failed`, one `sample` line per new error). | Correct the diff or pass `validate: warn`. |
 | `E_BINARY` | A file to change has binary content. | Patch text files only. |

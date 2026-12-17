@@ -4,7 +4,7 @@
 //
 // Module:           website/scripts/check-links.mjs
 // Responsibility:   Checks every internal link and resource of the built site: each href and src that points into the site must name a file of dist, and each fragment must name an id of the target page, and a link of a Polish page must lead to the Polish version of a page that has one. External addresses are not fetched. The exit code is 1 when a link is broken.
-// Dependencies:     node:fs, node:path, website.config.site (through the environment SITE_BASE)
+// Dependencies:     node:fs, node:path, website.config.site (through the environment SITE_BASE), website.config.analytics (the path /_stats/ served by the web server)
 // Author:           Danaco Official
 // Version:          0.1.12, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -16,6 +16,9 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 const base = (process.env.SITE_BASE ?? '/').replace(/\/?$/, '/');
+
+// The counting script of the traffic statistics is not a file of dist: the web server hands the path /_stats/ to the statistics program (see config/analytics.ts).
+const servedByServer = `${base}_stats/`;
 
 // Returns the HTML files of the directory tree.
 function htmlFiles(directory) {
@@ -69,8 +72,11 @@ for (const file of htmlFiles(dist)) {
     if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(value)) {
       continue;
     }
-    checked += 1;
     const url = new URL(value, `https://site.invalid${page}`);
+    if (url.pathname.startsWith(servedByServer)) {
+      continue;
+    }
+    checked += 1;
     if (url.pathname === page && url.hash) {
       if (!idsOf(file).has(decodeURIComponent(url.hash.slice(1)))) {
         broken.push(`${page}: missing fragment ${url.hash}`);

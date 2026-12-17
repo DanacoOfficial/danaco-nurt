@@ -146,6 +146,15 @@ impl EffectStage for GitStageCommand {
             ));
             effect.notable.push(note);
         }
+        for (path, commit) in planned.embedded() {
+            let mut note = NotableEntry::new(Notable::SubmodulesNotUpdated);
+            note.path = Some(path.to_string());
+            note.detail = Some(format!(
+                "{path} holds another repository: it is staged as a gitlink to its commit {}, not as its files, and `.gitmodules` is not changed, so a clone does not get its content; register it with `git submodule add` when it is meant as a submodule",
+                commit.to_hex_with_len(7)
+            ));
+            effect.notable.push(note);
+        }
         Ok(effect.with_state(Planned { plan: planned }))
     }
 

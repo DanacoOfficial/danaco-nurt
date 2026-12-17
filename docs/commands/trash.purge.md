@@ -39,7 +39,8 @@ that shares the trash of the volume, and it needs the privilege `elevated`.
 The selection is decided by the scope first and by `up_to` or `id` after it, so
 a number that another account or session holds never matches. The preview and
 the release use the same selection: the preview shows what the release takes,
-and no more. A call with `scope: all_accounts` and without the privilege fails
+and no more. The release takes the entries that its plan selected, so an entry
+committed between the plan and the release is not released. A call with `scope: all_accounts` and without the privilege fails
 with `E_PRIVILEGE`, in the preview as well, and shows nothing about the entries
 of others.
 

@@ -35,7 +35,8 @@ ustawiono `find_moves` lub `find_copies`. Tożsamości są mapowane przez
 
 Bez `revision` adnotacją obejmowany jest plik drzewa roboczego po zastosowaniu
 wbudowanych konwersji (`core.autocrlf`, `eol`, `text`); programy filtrujące nie
-są uruchamiane. Wiersze, które różnią się od `HEAD`, nie należą do żadnej
+są uruchamiane, a gdy atrybut `filter` pliku wskazuje jeden z nich, raport
+odnotowuje `filter_not_applied`. Wiersze, które różnią się od `HEAD`, nie należą do żadnej
 rewizji: ich rewizją jest identyfikator pusty (null), a ich autorem
 `Not Committed Yet`. Plik, który jest w poczekalni, ale nie ma go w `HEAD`, ma
 tylko takie wiersze. Z `revision` adnotacją obejmowany jest plik z tej rewizji.

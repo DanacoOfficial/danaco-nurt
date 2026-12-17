@@ -1112,7 +1112,7 @@ impl<'a> Tx<'a> {
         if created {
             fs.sync_dir(&scope, layout.root())?;
         }
-        let lock = fs.lock_exclusive(&layout.entry_lock(op)?, ctx.settings.lock_timeout)?;
+        let lock = self.lock_number(&layout, op)?;
         // A holder of the lock that finished meanwhile has left its entry but
         // no marker, so the marker alone does not show that the number is gone.
         if self.named_in(&layout, op) {
@@ -1133,6 +1133,51 @@ impl<'a> Tx<'a> {
             broken: false,
             digest: None,
         })
+    }
+
+    /// Takes the lock of the entry `op` in `layout` for a new part.
+    ///
+    /// A transaction names its number with the marker right after it takes the
+    /// lock, and it holds the lock for its whole operation. The held lock of a
+    /// number that the log names is a lost race and is not waited for: while
+    /// this process waited for the holder to finish, the holder took the next
+    /// number as well, so a second state directory of a shared trash could lose
+    /// every number in turn. The held lock of a number that the log does not
+    /// name belongs to a transaction that has not written its marker yet, or to
+    /// a holder that does not use the number, such as another program that
+    /// keeps a file open for a moment, which the Windows back end retries for.
+    /// It is waited for in short waits, with a look for the name after each,
+    /// until the lock timeout is spent.
+    ///
+    /// # Errors
+    ///
+    /// Returns `InUse` when the lock stays held, at once for a named number, and
+    /// the error of the lock file otherwise.
+    fn lock_number(
+        &self,
+        layout: &TrashLayout,
+        op: OpId,
+    ) -> std::result::Result<Box<dyn FileLock>, Fault> {
+        let fs = self.ctx.fs.as_ref();
+        let path = layout.entry_lock(op)?;
+        let mut remaining = self.ctx.settings.lock_timeout;
+        let mut wait = std::time::Duration::ZERO;
+        loop {
+            match fs.lock_exclusive_without_holders(&path, wait) {
+                Err(error)
+                    if error.kind == FsErrorKind::InUse
+                        && !remaining.is_zero()
+                        && !self.named_in(layout, op) =>
+                {
+                    remaining = remaining.saturating_sub(wait);
+                    wait = wait
+                        .saturating_mul(2)
+                        .clamp(UNNAMED_LOCK_FIRST_WAIT, UNNAMED_LOCK_LONGEST_WAIT)
+                        .min(remaining);
+                }
+                result => return result.map_err(Fault::from),
+            }
+        }
     }
 
     /// The volumes and the directories of the parts of the operation, ordered by volume.
@@ -1440,9 +1485,18 @@ enum Placement {
     Done(std::result::Result<usize, Located>),
 }
 
+/// First of the short waits for the held lock of a number that the log does
+/// not name.
+const UNNAMED_LOCK_FIRST_WAIT: std::time::Duration = std::time::Duration::from_millis(1);
+
+/// Longest of the short waits for the held lock of a number that the log does
+/// not name.
+const UNNAMED_LOCK_LONGEST_WAIT: std::time::Duration = std::time::Duration::from_millis(50);
+
 /// Whether opening a part failed because another process already claimed the
 /// number in a shared log: the marker of the number exists, or the lock of
-/// its entry stays held longer than the lock timeout.
+/// its entry is held while the log names the number or longer than the lock
+/// timeout.
 fn lost_number_race(error: &FsError) -> bool {
     error.kind == FsErrorKind::Exists
         || (error.kind == FsErrorKind::InUse && error.op == "lock_exclusive")

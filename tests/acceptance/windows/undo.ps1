@@ -26,17 +26,16 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-
-# The log keeps copies only while the volume has free space above the reserve
-# (15 % of the capacity by default). A runner with a large, nearly full disk
-# sits below it and every scenario would turn irreversible, so the run fixes
-# small thresholds as the Linux acceptance tests do.
-$env:NURT_SPACE_RESERVE = '1mib'
-$env:NURT_SPACE_SOFT = '2mib'
 New-Item -ItemType Directory -Force -Path $ResultsDirectory | Out-Null
 $results = New-Object System.Collections.Generic.List[string]
 $failed = 0
 $stamp = [datetime]'2023-11-14T22:13:20Z'
+
+New-Item -ItemType Directory -Force -Path $Work | Out-Null
+foreach ($root in @($Work, $env:LOCALAPPDATA) | ForEach-Object { [System.IO.Path]::GetPathRoot($_) } | Sort-Object -Unique) {
+    $drive = New-Object System.IO.DriveInfo $root
+    Write-Host ('volume {0}: {1:N1} GiB free of {2:N1} GiB' -f $drive.Name, ($drive.AvailableFreeSpace / 1GB), ($drive.TotalSize / 1GB))
+}
 
 function Get-Snapshot([string]$Root) {
     $state = @{}
@@ -75,6 +74,11 @@ function Compare-Snapshot($Want, $Have) {
 
 function Invoke-Nurt([string[]]$Arguments) {
     $env:NURT_APPROVE = '1'
+    # The scenarios check what undo restores, not the space reserve. With the
+    # default reserve, 15 % of the volume, a runner whose volume has less free
+    # space keeps no previous content, and every undo then finds nothing.
+    $env:NURT_SPACE_RESERVE = '1gib'
+    $env:NURT_SPACE_SOFT = '2gib'
     # Windows PowerShell 5.1 drops the double quotes inside an argument of a native
     # program unless each of them is escaped with a backslash.
     $Arguments = @($Arguments | ForEach-Object { $_ -replace '"', '\"' })
@@ -89,10 +93,12 @@ function Test-Scenario([string]$Id, [string]$Title, [scriptblock]$Setup, [script
     $env:NURT_SESSION = "undo-win-$Id-$PID"
     $detail = ''
     $ok = $true
+    $report = ''
     try {
         & $Setup $root
         $before = Get-Snapshot $root
         $run = Invoke-Nurt @('exec', (& $Program $root))
+        $report = $run.Output
         if ($run.Code -ne 0) { throw "program failed ($($run.Code)): $($run.Output.Trim())" }
         $after = Get-Snapshot $root
         foreach ($step in @(@('undo', $before), @('redo', $after), @('undo', $before))) {
@@ -105,12 +111,11 @@ function Test-Scenario([string]$Id, [string]$Title, [scriptblock]$Setup, [script
     catch {
         $ok = $false
         $detail = $_.Exception.Message
-        # The state of the log after the failure names the cause: the entries
-        # with their state and the effective limits and space of the volumes.
-        foreach ($probe in @('history limit: 5', 'log.status', 'trash.space')) {
-            $seen = Invoke-Nurt @('exec', '--format', 'json', $probe)
-            Write-Output "  diagnostics ${probe}: $($seen.Output.Trim())"
-        }
+        # The summary of the program and its irreversible changes tell why an
+        # undo found nothing to restore.
+        $lines = @($report -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        $notes = @($lines | Select-Object -First 1) + @($lines | Select-Object -Skip 1 | Where-Object { $_ -like 'irreversible*' } | Select-Object -First 3)
+        if ($notes.Count -gt 0) { $detail += " | program: $($notes -join ' | ')" }
     }
     $status = if ($ok) { 'PASS' } else { 'FAIL' }
     if (-not $ok) { $script:failed++ }

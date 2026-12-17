@@ -62,6 +62,14 @@ function readJson(file: string): Record<string, unknown> {
   return JSON.parse(readFileSync(location, 'utf8')) as Record<string, unknown>;
 }
 
+// The catalog index lists one file for the core commands and one for each optional group.
+const catalogIndex = readFileSync(path.join(repositoryRoot, 'catalog/_index.toml'), 'utf8');
+const coreCommandCount = Number(/\[\[file\]\]\s*name = "core"[\s\S]*?commands = (\d+)/.exec(catalogIndex)?.[1]);
+const catalogFiles = (catalogIndex.match(/^\[\[file\]\]/gm) ?? []).length;
+if (!Number.isFinite(coreCommandCount) || catalogFiles < 2) {
+  throw new Error('facts: catalog/_index.toml has no core entry or no optional group');
+}
+
 const taskDomains = readdirSync(path.join(repositoryRoot, 'bench/tasks')).filter((name) => /^\d\d-/.test(name));
 const publicTasks = taskDomains.reduce((sum, domain) => sum + countEntries(`bench/tasks/${domain}`, (name) => name.endsWith('.json')), 0);
 const heldOutTasks = (readJson('bench/tasks/holdout.json').tasks as unknown[]).length;
@@ -82,17 +90,17 @@ export const facts: Record<FactId, Fact> = {
     href: '/docs/commands/',
   },
   coreCommands: {
-    value: '37',
-    kind: 'stated',
+    value: String(coreCommandCount),
+    kind: 'counted',
     label: { en: 'core commands', pl: 'poleceń rdzenia' },
-    source: { en: 'documentation index, docs/site/index.md', pl: 'indeks dokumentacji, docs/site/index.md' },
+    source: { en: 'the core entry of catalog/_index.toml', pl: 'wpis core w catalog/_index.toml' },
     href: '/docs/guide/',
   },
   optionalGroups: {
-    value: '21',
-    kind: 'stated',
+    value: String(catalogFiles - 1),
+    kind: 'counted',
     label: { en: 'optional command groups', pl: 'opcjonalnych grup poleceń' },
-    source: { en: 'documentation index, docs/site/index.md', pl: 'indeks dokumentacji, docs/site/index.md' },
+    source: { en: 'the other entries of catalog/_index.toml', pl: 'pozostałe wpisy w catalog/_index.toml' },
     href: '/docs/guide/',
   },
   crates: {

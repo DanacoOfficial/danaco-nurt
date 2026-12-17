@@ -1,0 +1,209 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* */
+/* Module:           website/src/styles/components/chart.css */
+/* Responsibility:   The chart: a framed figure with an inline SVG drawn from the data of the repository, its caption and the table of its data. The series take the colours of the tokens of the active theme (each series also carries a pattern, so no series is told apart by colour alone), and the bars grow in when the chart enters the view, only under the class motion of the document. */
+/* Dependencies:     website.src.styles.tokens */
+/* Author:           Danaco Official */
+/* Version:          0.1.12, 2026-12-17 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
+
+.chart {
+  margin-block: var(--space-6);
+  padding: var(--space-4);
+  max-width: 32rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2);
+  background: var(--bg-soft);
+}
+
+@media (max-width: 30rem) {
+  .chart {
+    padding: var(--space-3);
+  }
+}
+
+.chart__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chart__caption {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.chart__title {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.chart__source code {
+  overflow-wrap: anywhere;
+}
+
+.chart__data {
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+}
+
+.chart__data > summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.chart__data[open] > summary {
+  margin-bottom: var(--space-2);
+}
+
+.chart__table-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The first cell of a row names the row; it reads as a name and not as a column heading. */
+.chart__data tbody th {
+  font-family: inherit;
+  font-size: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* The text of the drawing. */
+.ch-t,
+.ch-m,
+.ch-h,
+.ch-v {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  fill: var(--text);
+}
+
+.ch-m {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+
+.ch-h {
+  font-weight: 600;
+}
+
+.ch-v {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* The series: a colour from the theme and, for the second and the third, a pattern laid over it. */
+.ch-s1 {
+  fill: var(--accent-strong);
+}
+
+.ch-s2 {
+  fill: var(--pipe);
+}
+
+.ch-s3 {
+  fill: var(--text-muted);
+}
+
+.ch-s4 {
+  fill: var(--success);
+}
+
+.ch-s5 {
+  fill: var(--danger);
+}
+
+.ch-track {
+  fill: var(--line);
+}
+
+.ch-hatch {
+  stroke: var(--bg-soft);
+  stroke-width: 2;
+  opacity: 0.6;
+}
+
+.ch-dot {
+  fill: var(--bg-soft);
+  opacity: 0.75;
+}
+
+.ch-box {
+  fill: var(--bg-raised);
+  stroke: var(--line-strong);
+  stroke-width: 1.2;
+}
+
+.ch-box--accent {
+  fill: var(--accent-soft);
+  stroke: var(--accent-strong);
+}
+
+.ch-tick {
+  fill: none;
+  stroke: var(--success);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ch-line {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.4;
+}
+
+.ch-line--dash {
+  stroke-dasharray: 4 4;
+}
+
+.ch-headmark {
+  fill: var(--text-muted);
+}
+
+/* The bars grow from the left when the chart enters the view; the delay grows with the position of the bar and stops growing at the 24th. */
+.ch-grow {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+}
+
+.motion .chart.is-visible .ch-grow {
+  animation: chart-grow 640ms var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 24) * 40ms + 120ms);
+}
+
+@keyframes chart-grow {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion .chart.is-visible .ch-grow {
+    animation: none;
+  }
+}
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */

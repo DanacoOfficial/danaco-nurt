@@ -42,16 +42,18 @@ Zmiany wprowadzane przez polecenie są rejestrowane w [koszu](/pl/product/trash-
 
 ## Polecenia podstawowe i grupy opcjonalne
 
-37 poleceń podstawowych jest zawsze udostępnianych modelowi. Obejmują one operacje na plikach (`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `erase`, `rename`, `create`, `attributes`), tekście (`search`, `replace`, `insert`, `edit`) i rekordach (`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`), weryfikację (`assert`, `verify`), uruchamianie programów (`run`, `jobs`, `stop`, `retry`, `recipe`), kosz (`history`, `undo`, `redo`), stan sesji (`session`), stronicowanie skróconych odpowiedzi (`next`) oraz pomoc (`help`). Pozostałe polecenia należą do grup opcjonalnych, których definicje są udostępniane na żądanie.
+38 poleceń podstawowych jest zawsze udostępnianych modelowi. Obejmują one operacje na plikach (`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `erase`, `rename`, `create`, `attributes`), tekście (`search`, `replace`, `insert`, `edit`) i rekordach (`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`), weryfikację (`assert`, `verify`), uruchamianie programów (`run`, `jobs`, `stop`, `retry`, `recipe`), kosz (`history`, `undo`, `redo`), stan sesji (`session`, `context`), stronicowanie skróconych odpowiedzi (`next`) oraz pomoc (`help`). Pozostałe polecenia należą do grup opcjonalnych, których definicje są udostępniane na żądanie.
+
+<Chart name="command-groups" locale="pl" />
 
 | Grupa | Polecenia | Zakres | Dokumentacja |
 |---|---|---|---|
-| core | 37 | pliki, tekst, rekordy, programy, kosz i pomoc | [strony poleceń](/pl/docs/commands/) |
+| core | 38 | pliki, tekst, rekordy, programy, kosz i pomoc | [strony poleceń](/pl/docs/commands/) |
 | documents | 3 | dane strukturalne według ścieżki klucza i bazy SQLite | [`set`](/pl/docs/commands/set/) |
-| text | 13 | różnice, poprawki, skróty, kodowanie znaków, wyrażenia i operacje na rekordach | [`diff`](/pl/docs/commands/diff/) |
+| text | 14 | różnice, poprawki, skróty, kodowanie znaków, wyrażenia i operacje na rekordach | [`diff`](/pl/docs/commands/diff/) |
 | code | 15 | symbole, definicje, odwołania, diagnostyka, zmiana nazw, profil repozytorium | [`code.symbols`](/pl/docs/commands/code.symbols/) |
 | notebook | 10 | komórki notatników Jupyter | [`notebook.cells`](/pl/docs/commands/notebook.cells/) |
-| git | 23 | repozytoria Git | [grupa git](/pl/docs/groups/git/) |
+| git | 24 | repozytoria Git | [grupa git](/pl/docs/groups/git/) |
 | archive | 5 | archiwa i kompresja | [`archive.list`](/pl/docs/commands/archive.list/) |
 | system | 21 | procesy, porty, dyski, host, zmienne środowiskowe, dzienniki systemowe, sygnały, priorytety, limity, wstrzymywanie procesów | [grupa system](/pl/docs/groups/system/) |
 | administration | 34 | usługi, konta, grupy, montowania, parametry jądra, zasilanie, dyski, rejestr Windows, CIM, zapora sieciowa, trasy, DNS i czas systemowy | [grupa administration](/pl/docs/groups/administration/) |

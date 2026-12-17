@@ -114,6 +114,26 @@
   font-weight: 600;
 }
 
+/* A diagram of steps lights its boxes one after another when it enters the view, so the eye follows the order of the flow. The whole sequence lasts less than five seconds and runs once; the rules apply only under the class motion of the document, which is not set when the reader asks for reduced motion. */
+.motion .diagram.is-visible .dg-box:not(.dg-box--key) {
+  animation: diagram-step 700ms var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 14) * 260ms + 300ms);
+}
+
+@keyframes diagram-step {
+  40% {
+    stroke: var(--accent-strong);
+    stroke-width: 2.8;
+    fill: var(--accent-soft);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion .diagram.is-visible .dg-box:not(.dg-box--key) {
+    animation: none;
+  }
+}
+
 /* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* Support: support@danaco-group.pl */

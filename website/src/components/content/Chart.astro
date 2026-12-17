@@ -1,0 +1,60 @@
+---
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           website.src.components.content.Chart
+// Responsibility:   A chart of the site: the SVG that scripts/build-charts.mjs drew from the data of the repository (src/generated/charts), placed inline so that it takes the colours of the theme of the page, with its title and caption, the source files, and the table of its data in a section that opens on request, so that no value is told by the drawing alone.
+// Dependencies:     website.src.generated.charts, website.src.styles.components.chart
+
+import '../../styles/components/chart.css';
+import type { Locale } from '../../../config/i18n';
+
+interface Props {
+  name: string;
+  locale?: Locale;
+}
+
+interface ChartMeta {
+  title: string;
+  caption: string;
+  hash: string;
+  sources: string[];
+  labels: { data: string; source: string };
+  table: { columns: string[]; rows: string[][] };
+}
+
+const svgFiles = import.meta.glob<string>('../../generated/charts/*.svg', { query: '?raw', import: 'default', eager: true });
+const metaFiles = import.meta.glob<ChartMeta>('../../generated/charts/*.json', { import: 'default', eager: true });
+const { name, locale = 'en' } = Astro.props;
+const svg = svgFiles[`../../generated/charts/${name}.${locale}.svg`];
+const meta = metaFiles[`../../generated/charts/${name}.${locale}.json`];
+if (!svg || !meta) {
+  throw new Error(`unknown chart: ${name} (${locale}); run "node scripts/build-charts.mjs" and check the name`);
+}
+---
+
+<figure class="chart" data-chart={name} data-chart-hash={meta.hash}>
+  <Fragment set:html={svg} />
+  <figcaption class="chart__caption">
+    <strong class="chart__title">{meta.title}</strong>
+    <span>{meta.caption}</span>
+    <span class="chart__source">{meta.labels.source}: {meta.sources.map((source, index) => (<>{index > 0 ? ', ' : ''}<code>{source}</code></>))}</span>
+  </figcaption>
+  <details class="chart__data">
+    <summary>{meta.labels.data}</summary>
+    <table>
+      <caption class="chart__table-caption">{meta.title}</caption>
+      <thead>
+        <tr>{meta.table.columns.map((column) => <th scope="col">{column}</th>)}</tr>
+      </thead>
+      <tbody>
+        {meta.table.rows.map((row) => (
+          <tr>
+            {row.map((cell, index) => (index === 0 ? <th scope="row">{cell}</th> : <td>{cell}</td>))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </details>
+</figure>

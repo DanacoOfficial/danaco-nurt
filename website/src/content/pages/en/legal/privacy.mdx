@@ -5,7 +5,7 @@ section: legal
 order: 1
 eyebrow: Legal
 lead: "The website consists of static files only and stores two values in the browser: the selected colour theme and the selected language."
-updated: 2026-11-28
+updated: 2026-12-17
 related: [legal/accessibility, project/support, quality/security]
 keywords: [privacy, cookies, analytics, local storage, telemetry]
 ---
@@ -22,9 +22,9 @@ The website of Danaco Nurt is a static site. Its pages are generated when the si
 |---|---|
 | Pages | served as static files generated at build time |
 | Fonts, icons and images | served by the site itself as part of its files |
-| Scripts | the scripts of the site itself: theme, search, copy buttons, menu and motion |
+| Scripts | the scripts of the site itself: theme, search, copy buttons, menu and motion, and the counting script of the traffic statistics (served from the site's own domain) |
 | Stored in the browser | two values: the colour theme under the key `nurt-theme` and a mark that the language was chosen under the key `nurt-locale` |
-| Sent to the site | the requests of the browser for pages and files |
+| Sent to the site | the requests of the browser for pages and files, and one anonymous record of each page view for the traffic statistics |
 
 ## The colour theme
 
@@ -37,6 +37,12 @@ The site has an English and a Polish version. On the first visit a small script 
 ## Search
 
 The search runs in your browser. The site serves a search index (built with Pagefind) as files, like any other page, and the browser looks up your query in that index locally. The text of the query stays in the browser; the browser requests the files of the index from the site, and those requests appear in the server logs like any other request. Search is one of the functions that use JavaScript; the pages themselves are read without it.
+
+## Traffic statistics
+
+The site counts visits with its own installation of Umami, an open-source statistics program that runs on the servers of Danaco Official. The counting script and the collection point are served from the domain of the site itself (`nurt.danaco-group.pl/_stats/`); the site loads nothing from another domain and sends nothing to a third party. The statistics use no cookies and store nothing in your browser: the counting script writes no cookie and no local storage value, so no consent banner is needed.
+
+For each page view the script sends the address of the page, the page title, the referring page, the language and the screen size of the browser. The server derives the browser, the operating system and the country from the request and does not keep your IP address; a visit is recognised by a value that is calculated from the IP address and the browser data together with a salt that changes regularly, so it cannot be traced back to you and cannot link visits over a longer period. The script counts only the host `nurt.danaco-group.pl` and does nothing when your browser sends the Do Not Track signal. The data serves only to see which pages are read; it is not sold or passed on. The panel of the statistics is open to the administrators of Danaco Official only.
 
 ## Server logs
 

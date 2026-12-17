@@ -655,7 +655,7 @@ domyślnej. Opcje wywołania mają pierwszeństwo przed konfiguracją.
 | `max_chars` | int, `0` | największa liczba znaków jednego pola tekstowego; `0` oznacza brak limitu; skrócone pola są oznaczane `truncated: true` |
 | `budget_chars` | int, `0` | największa liczba znaków wyrenderowanego tekstu odpowiedzi; `0` oznacza brak limitu. Dłuższy tekst jest obcinany po ostatnim mieszczącym się wierszu i kończy się wierszem `[cut to N of M chars; full: <file>; more: next]`, który wskazuje plik z pełnym wynikiem (`result_file` albo plik wyjścia uruchomienia lub zadania) albo, gdy go nie ma, radzi podnieść budżet; format `json` nigdy nie jest obcinany |
 | `save_to` | ścieżka bezwzględna | plik, który otrzymuje pełny wynik; raport podaje `result_file` |
-| `timeout` | czas trwania, `120s` | limit czasu całego programu, na przykład `250ms`, `30s`, `5m`, `1h30m` lub `7d` |
+| `timeout` | czas trwania, `120s` | limit czasu całego programu, na przykład `250ms`, `30s`, `5m`, `1h30m` lub `7d`; jest dłuższy niż 0, a `0s` jest odrzucane z `E_ARG` (`zero_timeout`), bo wywołanie zawsze ma limit |
 | `session` | tekst | identyfikator sesji zapisywany w koszu |
 | `language` | `en` lub `pl`, `en` | język komunikatów i pomocy; kody, pola i słowa kluczowe są zawsze angielskie |
 | `script` | bool, `false` | kilka potoków, każdy jako osobna operacja |

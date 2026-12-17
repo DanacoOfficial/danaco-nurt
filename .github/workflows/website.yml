@@ -13,9 +13,12 @@ name: website
 
 # The workflow runs on request (workflow_dispatch) from the tag of a release
 # ("Use workflow from: v<version>"); tools/release/after-publish.sh starts it
-# after the publication. It builds website/ on the tree of the tag, runs every
-# check of the package (npm run check: languages, content, links, markup and
-# the search engine rules with the sitemap; the search index needs the program
+# after the publication. It builds website/ on the tree of the tag (npm run
+# build first draws the diagrams and the charts from the data of that tree, so
+# a new release gets new charts without a step of its own), runs every
+# check of the package (npm run check: languages, content, links, markup, the
+# agreement of the charts and the diagrams with their data, and the search
+# engine rules with the sitemap; the search index needs the program
 # pagefind, installed from npm in the version of the machine of the release), writes the file RELEASE and keeps
 # website/dist as the artifact website. Nothing is deployed here: the machine
 # of the release deploys the artifact.

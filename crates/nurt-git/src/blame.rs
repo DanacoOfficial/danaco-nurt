@@ -247,10 +247,14 @@ fn worktree_file(
     for note in opened.notes {
         ctx.note(note);
     }
-    let mut reader = Reader::new(opened.repo.gix())?;
-    Ok(reader
+    let mut reader = Reader::for_repo(&opened.repo)?;
+    let content = reader
         .worktree(relative.as_ref(), None)?
-        .map(|(content, _)| content))
+        .map(|(content, _)| content);
+    for note in reader.filter_notes() {
+        ctx.note(note);
+    }
+    Ok(content)
 }
 
 /// Returns whether the relative path is tracked in the index.

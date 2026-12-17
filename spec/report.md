@@ -649,7 +649,7 @@ below. Options of the call override the configuration.
 | `max_chars` | int, `0` | largest number of characters of one text field; `0` means no limit; shortened fields are marked `truncated: true` |
 | `budget_chars` | int, `0` | largest number of characters of the rendered text of the response; `0` means no limit. A longer text is cut after the last line that fits and ends with a line `[cut to N of M chars; full: <file>; more: next]`, which names the file with the full result (`result_file`, or the output file of the run or job) or, without one, tells to raise the budget; the format `json` is never cut |
 | `save_to` | absolute path | file that receives the full result; the report gives `result_file` |
-| `timeout` | duration, `120s` | time limit of the whole program, for example `250ms`, `30s`, `5m`, `1h30m` or `7d` |
+| `timeout` | duration, `120s` | time limit of the whole program, for example `250ms`, `30s`, `5m`, `1h30m` or `7d`; it is longer than 0, and `0s` is rejected with `E_ARG` (`zero_timeout`), because a call always has a limit |
 | `session` | text | session identifier recorded in the trash |
 | `language` | `en` or `pl`, `en` | language of messages and help; codes, fields and keywords are always English |
 | `script` | bool, `false` | several pipelines, each its own operation |

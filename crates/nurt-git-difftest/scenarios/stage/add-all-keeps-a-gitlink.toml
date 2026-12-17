@@ -1,0 +1,29 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+id = "stage/add-all-keeps-a-gitlink"
+description = "Staging the whole tree keeps the gitlink of a repository whose checked out commit did not change, and updates one whose commit moved."
+corpus = "empty"
+setup = [
+  { write = "top.txt", content = "t\n" },
+  ["init", "-q", "same"],
+  { write = "same/f.txt", content = "f\n" },
+  { git = ["add", "f.txt"], cwd = "same" },
+  { git = ["commit", "-q", "-m", "same"], cwd = "same" },
+  ["init", "-q", "moved"],
+  { write = "moved/g.txt", content = "g\n" },
+  { git = ["add", "g.txt"], cwd = "moved" },
+  { git = ["commit", "-q", "-m", "moved"], cwd = "moved" },
+  ["add", "-A"],
+  ["commit", "-q", "-m", "first"],
+  { write = "moved/g.txt", content = "g2\n" },
+  { git = ["commit", "-q", "-a", "-m", "again"], cwd = "moved" },
+]
+files = { "top.txt" = "T\n" }
+
+[git]
+args = ["add", "."]
+
+[nurt]
+command = "git.stage"
+params = { action = "add", paths = ["."] }

@@ -128,6 +128,7 @@ pub(crate) fn plan_resolved(repo: &GitRepo, items: &[(BString, Resolved)]) -> Re
         untracked: None,
         blobs: BTreeMap::new(),
         changes: Vec::new(),
+        embedded: Vec::new(),
     };
     for (path, resolved) in items {
         match resolved {
@@ -149,6 +150,7 @@ pub(crate) fn plan_resolved(repo: &GitRepo, items: &[(BString, Resolved)]) -> Re
         changes: builder.changes,
         excluded: 0,
         ignored: Vec::new(),
+        embedded: Vec::new(),
     })
 }
 

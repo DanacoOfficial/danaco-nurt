@@ -5,7 +5,7 @@
 //
 // Module:           website.src.layouts.BaseLayout
 // Responsibility:   The document of every page: the head with the metadata, fonts and icons, the skip link, the header, the main region and the footer.
-// Dependencies:     website.src.components.layout.*, website.src.styles.global, website.src.scripts.theme-init, website.src.scripts.motion-init, website.src.scripts.motion, website.config.theme
+// Dependencies:     website.src.components.layout.*, website.src.styles.global, website.src.scripts.theme-init, website.src.scripts.motion-init, website.src.scripts.motion, website.config.theme, website.config.analytics
 
 import '../styles/global.css';
 import themeInit from '../scripts/theme-init.ts?raw';
@@ -15,6 +15,7 @@ import geistFont from '../assets/fonts/geist-variable.woff2?url';
 import geistMonoFont from '../assets/fonts/geist-mono-variable.woff2?url';
 import { localeSettings, locales, type Locale } from '../../config/i18n';
 import { seo } from '../../config/seo';
+import { analytics } from '../../config/analytics';
 import Seo from '../components/layout/Seo.astro';
 import SkipLink from '../components/layout/SkipLink.astro';
 import Header from '../components/layout/Header.astro';
@@ -70,6 +71,7 @@ const polishHref = locale === 'en' && available.includes('pl') ? href(path, 'pl'
     {polishHref && <script is:inline set:html={inline(localeInit)}></script>}
     <script is:inline set:html={inline(themeInit)}></script>
     <script is:inline set:html={inline(motionInit)}></script>
+    {analytics.enabled && <script is:inline {...analytics.script}></script>}
     <noscript>
       <style is:inline>
         @media (max-width: 65.9375rem) {

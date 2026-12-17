@@ -5,7 +5,7 @@ section: legal
 order: 1
 eyebrow: Informacje prawne
 lead: "Witryna składa się wyłącznie z plików statycznych i zapisuje w przeglądarce dwie wartości: wybrany motyw kolorystyczny i wybrany język."
-updated: 2026-11-28
+updated: 2026-12-17
 related: [legal/accessibility, project/support, quality/security]
 keywords: [prywatność, pliki cookie, analityka, pamięć lokalna, telemetria]
 ---
@@ -22,9 +22,9 @@ Witryna Danaco Nurt jest witryną statyczną. Jej strony są generowane podczas 
 |---|---|
 | Strony | serwowane jako pliki statyczne generowane podczas budowania |
 | Fonty, ikony i obrazy | serwowane przez samą witrynę jako część jej plików |
-| Skrypty | skrypty samej witryny: motyw, wyszukiwanie, przyciski kopiowania, menu i ruch |
+| Skrypty | skrypty samej witryny: motyw, wyszukiwanie, przyciski kopiowania, menu i ruch oraz skrypt zliczający statystyk ruchu (serwowany z własnej domeny witryny) |
 | Zapisywane w przeglądarce | dwie wartości: motyw kolorystyczny pod kluczem `nurt-theme` i znacznik wyboru języka pod kluczem `nurt-locale` |
-| Wysyłane do witryny | żądania przeglądarki o strony i pliki |
+| Wysyłane do witryny | żądania przeglądarki o strony i pliki oraz jeden anonimowy zapis każdego wyświetlenia strony do statystyk ruchu |
 
 ## Motyw kolorystyczny
 
@@ -37,6 +37,12 @@ Witryna ma wersję angielską i polską. Przy pierwszej wizycie mały skrypt wit
 ## Wyszukiwanie
 
 Wyszukiwanie działa w przeglądarce. Witryna serwuje indeks wyszukiwania (zbudowany przez Pagefind) jako pliki, tak jak każdą inną stronę, a przeglądarka wyszukuje Twoje zapytanie w tym indeksie lokalnie. Tekst zapytania pozostaje w przeglądarce; przeglądarka pobiera z witryny pliki indeksu, a te żądania pojawiają się w koszach serwera tak jak każde inne żądanie. Wyszukiwanie jest jedną z funkcji używających JavaScriptu; same strony czyta się bez niego.
+
+## Statystyki ruchu
+
+Witryna zlicza wizyty własną instalacją Umami, programu statystyk o otwartym kodzie, który działa na serwerach Danaco Official. Skrypt zliczający i punkt zbierania są serwowane z domeny samej witryny (`nurt.danaco-group.pl/_stats/`); witryna nie ładuje niczego z innej domeny i niczego nie wysyła stronom trzecim. Statystyki nie używają plików cookie i nie zapisują niczego w przeglądarce: skrypt zliczający nie zapisuje ani pliku cookie, ani wartości w pamięci lokalnej, więc nie potrzeba okna zgody.
+
+Przy każdym wyświetleniu strony skrypt wysyła adres strony, tytuł strony, stronę odsyłającą, język i rozmiar ekranu przeglądarki. Serwer ustala z żądania przeglądarkę, system operacyjny i kraj, a Twojego adresu IP nie przechowuje; wizytę rozpoznaje po wartości liczonej z adresu IP i danych przeglądarki wraz z solą, która zmienia się regularnie, więc nie da się jej odtworzyć do Twojej osoby ani łączyć wizyt w dłuższym okresie. Skrypt zlicza tylko host `nurt.danaco-group.pl` i nie działa, gdy przeglądarka wysyła sygnał Do Not Track. Dane służą wyłącznie do sprawdzenia, które strony są czytane; nie są sprzedawane ani przekazywane. Panel statystyk jest dostępny wyłącznie dla administratorów Danaco Official.
 
 ## Kosze serwera
 

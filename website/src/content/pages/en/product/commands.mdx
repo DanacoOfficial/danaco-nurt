@@ -42,16 +42,18 @@ Changes made by a command are recorded in the [trash](/product/trash-and-undo/) 
 
 ## Core commands and optional groups
 
-The 37 core commands are always made available to the model. They cover operations on files (`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `erase`, `rename`, `create`, `attributes`), text (`search`, `replace`, `insert`, `edit`) and records (`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`), verification (`assert`, `verify`), program execution (`run`, `jobs`, `stop`, `retry`, `recipe`), the trash (`history`, `undo`, `redo`), session state (`session`), paging of shortened responses (`next`) and help (`help`). The remaining commands belong to optional groups whose definitions are provided on request.
+The 38 core commands are always made available to the model. They cover operations on files (`list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `erase`, `rename`, `create`, `attributes`), text (`search`, `replace`, `insert`, `edit`) and records (`filter`, `select`, `sort`, `first`, `last`, `skip`, `count`), verification (`assert`, `verify`), program execution (`run`, `jobs`, `stop`, `retry`, `recipe`), the trash (`history`, `undo`, `redo`), session state (`session`, `context`), paging of shortened responses (`next`) and help (`help`). The remaining commands belong to optional groups whose definitions are provided on request.
+
+<Chart name="command-groups" />
 
 | Group | Commands | Scope | Documentation |
 |---|---|---|---|
-| core | 37 | files, text, records, programs, the log, the trash and help | [command pages](/docs/commands/) |
+| core | 38 | files, text, records, programs, the log, the trash and help | [command pages](/docs/commands/) |
 | documents | 3 | structured data by key path and SQLite databases | [`set`](/docs/commands/set/) |
-| text | 13 | differences, patches, hashes, character encodings, expressions and record operations | [`diff`](/docs/commands/diff/) |
+| text | 14 | differences, patches, hashes, character encodings, expressions and record operations | [`diff`](/docs/commands/diff/) |
 | code | 15 | symbols, definitions, references, diagnostics, renaming, repository profile | [`code.symbols`](/docs/commands/code.symbols/) |
 | notebook | 10 | Jupyter notebook cells | [`notebook.cells`](/docs/commands/notebook.cells/) |
-| git | 23 | Git repositories | [git group](/docs/groups/git/) |
+| git | 24 | Git repositories | [git group](/docs/groups/git/) |
 | archive | 5 | archives and compression | [`archive.list`](/docs/commands/archive.list/) |
 | system | 21 | processes, ports, disks, the host, environment variables, system logs, signals, priorities, limits, process suspension | [system group](/docs/groups/system/) |
 | administration | 34 | services, accounts, groups, mounts, kernel parameters, power, disks, the Windows registry, CIM, the firewall, routes, DNS and system time | [administration group](/docs/groups/administration/) |

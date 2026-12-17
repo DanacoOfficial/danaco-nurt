@@ -139,7 +139,7 @@ pub fn execute(args: &[String], out: &mut dyn Write) -> Result<u8, CliError> {
         ConfigLoader::new(&ConfigSources::new(), &host).map_err(|error| error.to_error())?;
     let loaded = loader.load(None).map_err(|error| error.to_error())?;
     let state = state_dir(&host, &loaded.config().state).map_err(Error::from)?;
-    let record = Registry::new(state.clone())
+    let record = Registry::for_trash(state.clone(), &loaded.config().nurt_trash)
         .load(reader)
         .map_err(Error::from)?
         .into_iter()
