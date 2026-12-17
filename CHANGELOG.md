@@ -20,6 +20,15 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- The website counts visits with a self-hosted, cookie-free Umami installation
+  (`website/config/analytics.ts`): the counting script and the collection point
+  are served from the own domain of the site under `/_stats/`, the script is
+  present only in the production build for `nurt.danaco-group.pl`, honours Do
+  Not Track and needs no consent banner. The privacy page describes it in both
+  languages, and `check-links` leaves the path `/_stats/` to the web server.
+
 ### Fixed
 
 - `tools/release/bump_version.py` raises the version of `website/package.json`,
