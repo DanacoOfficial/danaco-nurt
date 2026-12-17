@@ -3,7 +3,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           website/.gitignore
-# Responsibility:   Paths of the website that Git does not track: installed packages, build outputs, the downloads and the published repository files made by the build and the cache of the build.
+# Responsibility:   Paths of the website that Git does not track: installed packages, build outputs, the downloads, the published repository files and the charts made by the build, and the cache of the build.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          0.1.12, 2026-12-08
@@ -16,6 +16,7 @@ public/downloads/
 public/install.sh
 public/install.ps1
 public/schema/
+src/generated/
 .astro/
 .DS_Store
 *.log

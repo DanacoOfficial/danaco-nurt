@@ -29,42 +29,42 @@
 .dg-a{fill:var(--accent-text,#8a5e1f);font-weight:600}
 </style>
 <defs><marker id="dg-pipeline-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="dg-head" d="M0 0 10 5 0 10z"/></marker></defs>
-<rect class="dg-box" x="12" y="8" width="376" height="51" rx="6"/>
+<rect class="dg-box" x="12" y="8" width="376" height="51" rx="6" style="--i:0"/>
 <text class="dg-c" x="200" y="28.5" text-anchor="middle">find "/home/user/project" glob: "**/*.go"</text>
 <text class="dg-m" x="200" y="46.5" text-anchor="middle">source: reads and produces records</text>
 <line class="dg-line" x1="48" y1="59" x2="48" y2="87" marker-end="url(#dg-pipeline-head)"/>
 <text class="dg-m" x="60" y="77">entry: path, name, size, modified, …</text>
-<rect class="dg-box" x="12" y="87" width="376" height="51" rx="6"/>
+<rect class="dg-box" x="12" y="87" width="376" height="51" rx="6" style="--i:1"/>
 <text class="dg-c" x="200" y="107.5" text-anchor="middle">filter size &gt; 1mb and modified &gt; ago(24h)</text>
 <text class="dg-m" x="200" y="125.5" text-anchor="middle">transform: keeps the matching records</text>
 <line class="dg-line" x1="48" y1="138" x2="48" y2="166" marker-end="url(#dg-pipeline-head)"/>
 <text class="dg-m" x="60" y="156">entry</text>
-<rect class="dg-box" x="12" y="166" width="376" height="51" rx="6"/>
+<rect class="dg-box" x="12" y="166" width="376" height="51" rx="6" style="--i:2"/>
 <text class="dg-c" x="200" y="186.5" text-anchor="middle">sort size order: desc</text>
 <text class="dg-m" x="200" y="204.5" text-anchor="middle">transform: orders by a field</text>
 <line class="dg-line" x1="48" y1="217" x2="48" y2="245" marker-end="url(#dg-pipeline-head)"/>
 <text class="dg-m" x="60" y="235">entry</text>
-<rect class="dg-box" x="12" y="245" width="376" height="51" rx="6"/>
+<rect class="dg-box" x="12" y="245" width="376" height="51" rx="6" style="--i:3"/>
 <text class="dg-c" x="200" y="265.5" text-anchor="middle">first 20</text>
 <text class="dg-m" x="200" y="283.5" text-anchor="middle">transform: keeps the first records</text>
 <line class="dg-line" x1="48" y1="296" x2="48" y2="324" marker-end="url(#dg-pipeline-head)"/>
 <text class="dg-m" x="60" y="314">records of the result</text>
-<rect class="dg-box dg-box--dash" x="12" y="324" width="376" height="51" rx="6"/>
+<rect class="dg-box dg-box--dash" x="12" y="324" width="376" height="51" rx="6" style="--i:4"/>
 <text class="dg-h" x="200" y="344.5" text-anchor="middle">One modifying stage (optional)</text>
 <text class="dg-c" x="200" y="362.5" text-anchor="middle">remove, replace, move, run, …</text>
 <line class="dg-line dg-line--dash" x1="48" y1="375" x2="48" y2="403" marker-end="url(#dg-pipeline-head)"/>
 <text class="dg-m" x="60" y="393">records of the effect</text>
-<rect class="dg-box dg-box--dash" x="12" y="403" width="376" height="69" rx="6"/>
+<rect class="dg-box dg-box--dash" x="12" y="403" width="376" height="69" rx="6" style="--i:5"/>
 <text class="dg-h" x="200" y="423.5" text-anchor="middle">Stages after the effect (optional)</text>
 <text class="dg-m" x="200" y="441.5" text-anchor="middle">assert, filter, select, first, last, skip,</text>
 <text class="dg-m" x="200" y="459.5" text-anchor="middle">count, sort, group, lines, parse, split</text>
 <line class="dg-line dg-line--dash" x1="48" y1="472" x2="48" y2="500" marker-end="url(#dg-pipeline-head)"/>
-<rect class="dg-box dg-box--dash" x="12" y="500" width="376" height="51" rx="6"/>
+<rect class="dg-box dg-box--dash" x="12" y="500" width="376" height="51" rx="6" style="--i:6"/>
 <text class="dg-h" x="200" y="520.5" text-anchor="middle">verify (optional, the last stage)</text>
 <text class="dg-m" x="200" y="538.5" text-anchor="middle">a failure rolls the effect back</text>
 <line class="dg-line" x1="48" y1="551" x2="48" y2="579" marker-end="url(#dg-pipeline-head)"/>
 <text class="dg-m" x="60" y="569">effect and result</text>
-<rect class="dg-box dg-box--accent" x="12" y="579" width="376" height="51" rx="6"/>
+<rect class="dg-box dg-box--accent" x="12" y="579" width="376" height="51" rx="6" style="--i:7"/>
 <text class="dg-h" x="200" y="599.5" text-anchor="middle">Report</text>
 <text class="dg-m" x="200" y="617.5" text-anchor="middle">nurt-report/1: text, JSON, Markdown</text>
 </svg>

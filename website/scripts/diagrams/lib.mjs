@@ -41,6 +41,7 @@ export class Diagram {
     this.width = width;
     this.parts = [];
     this.id = `dg-${name}`;
+    this.boxCount = 0;
   }
 
   /** The labels that do not fit their boxes; the generator reports them all at the end. */
@@ -63,7 +64,9 @@ export class Diagram {
   /** A box with lines of text; returns its bounds. `lines` is a list of [text, kind]. */
   box({ x, y, w, lines, tone = '', h, align = 'middle', pad = 9 }) {
     const height = h ?? pad * 2 + lines.length * lineHeight - 3;
-    this.parts.push(`<rect class="dg-box${tone ? ` dg-box--${tone}` : ''}" x="${x}" y="${y}" width="${w}" height="${height}" rx="6"/>`);
+    // A box with text takes its place in the order of the flow (the style variable --i, which the style layer uses to light the boxes one after another); a box without text is a colour key and stays still.
+    const key = lines.length === 0;
+    this.parts.push(`<rect class="dg-box${tone ? ` dg-box--${tone}` : ''}${key ? ' dg-box--key' : ''}" x="${x}" y="${y}" width="${w}" height="${height}" rx="6"${key ? '' : ` style="--i:${this.boxCount++}"`}/>`);
     const startY = y + (height - lines.length * lineHeight) / 2 + 13;
     lines.forEach(([content, kind = 't'], index) => {
       const tx = align === 'middle' ? x + w / 2 : x + 12;

@@ -39,6 +39,8 @@ Linux, macOS and Windows are supported on the x86_64 and aarch64 architectures (
 | `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` | `.tar.gz` |
 | `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | `.zip` and the installer `nurt-<version>-<target>-setup.exe` |
 
+<Chart name="release-targets" />
+
 Release 0.1.12 includes archives for Linux, Windows and macOS; macOS archives are released since 0.1.11 ([installation](/docs/guide/installation/)).
 
 Each release contains the file `checksums.txt` with SHA-256 checksums and the detached signature `checksums.txt.asc`. The Linux program archive contains the `nurt` file, the links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx`, the licence texts, manual pages, completion scripts for bash, Zsh, Fish, PowerShell and Elvish, and the documentation as a site available without a network connection; the Windows archive contains `nurt.exe`, the licence texts, the completion scripts and the documentation, and the installer creates the interpreter files next to `nurt.exe`.
