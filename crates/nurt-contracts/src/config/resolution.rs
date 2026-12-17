@@ -335,6 +335,17 @@ pub fn resolve(layers: &[ConfigLayer], project_trusted: bool) -> Result<Resolved
                 None => {
                     probe(&defaults, &segments, value.clone())
                         .map_err(|message| ConfigError::at(layer, &key, message))?;
+                    notes.extend(
+                        known
+                            .unknown_entry_keys(&key, &value)
+                            .into_iter()
+                            .map(|key| ConfigNote {
+                                kind: ConfigNoteKind::UnknownKey,
+                                key,
+                                level: layer.level,
+                                origin: layer.origin.clone(),
+                            }),
+                    );
                     if lowers_floor(&merged, &segments, &value) {
                         continue;
                     }
@@ -539,7 +550,12 @@ pub(super) struct KnownKeys {
     pub(super) tables: HashSet<String>,
     pub(super) volume_fields: HashSet<String>,
     pub(super) server_fields: HashSet<String>,
+    pub(super) catalog_fields: HashSet<String>,
 }
+
+/// Key whose value is a list of paths and tables: an entry `[[programs.catalogs]]`
+/// has the fields of [`CatalogEntry`].
+pub(super) const CATALOGS_KEY: &str = "programs.catalogs";
 
 /// Names of the fields of a table entry, from its serialized default.
 pub(super) fn field_names<T: Serialize + Default>() -> HashSet<String> {
@@ -557,9 +573,39 @@ impl KnownKeys {
             tables: HashSet::new(),
             volume_fields: field_names::<VolumeOverride>(),
             server_fields: field_names::<LanguageServerConfig>(),
+            catalog_fields: match serde_json::to_value(CatalogEntry {
+                path: String::new(),
+                priority: 0,
+                enabled: true,
+            }) {
+                Ok(Json::Object(fields)) => fields.into_iter().map(|(name, _)| name).collect(),
+                _ => HashSet::new(),
+            },
         };
         known.walk(&mut Vec::new(), defaults);
         known
+    }
+
+    /// Keys of the tables in the list `value` of `key` that the entry does not
+    /// define, as `programs.catalogs[0].prioirty`: deserialization ignores
+    /// them, so they are reported as unknown keys.
+    pub(super) fn unknown_entry_keys(&self, key: &str, value: &Json) -> Vec<String> {
+        let (CATALOGS_KEY, Json::Array(entries)) = (key, value) else {
+            return Vec::new();
+        };
+        entries
+            .iter()
+            .enumerate()
+            .filter_map(|(index, entry)| Some((index, entry.as_object()?)))
+            .flat_map(|(index, entry)| {
+                entry
+                    .keys()
+                    .filter(|name| !self.catalog_fields.contains(*name))
+                    .map(move |name| {
+                        format!("{key}[{index}].{}", display_key(std::slice::from_ref(name)))
+                    })
+            })
+            .collect()
     }
 
     /// Collects the known keys below the prefix.

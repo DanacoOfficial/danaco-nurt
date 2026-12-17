@@ -204,6 +204,10 @@ their own version numbers, described in the specification.
   (invalid TOML, a missing `NURT_CONFIG` file), the table still lists the
   version, the configuration files and a failed `engine` check with the
   error, and the exit code is that of the error; only the error was printed.
+- A key that a `[[programs.catalogs]]` entry does not define (`prioirty`) is
+  reported as an unknown configuration key, for example
+  `programs.catalogs[2].prioirty`, and `nurt doctor` lists it; it was dropped
+  without a note.
 
 ## [0.1.12] - 2026-12-16
 
