@@ -153,6 +153,10 @@ their own version numbers, described in the specification.
   `if_match` and in the records of `read |> replace`; since changes are made
   through links they ended with `E_STALE` every time, and the suggested fix
   repeated the same program.
+- `search` searches a file named through a symbolic link given as a path or
+  as an input `entry`, as `grep` and `rg` do; such a link was skipped without
+  a match or a notable effect. Links inside a directory are still not
+  followed.
 
 ## [0.1.12] - 2026-12-16
 

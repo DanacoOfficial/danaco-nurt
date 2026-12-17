@@ -9,6 +9,8 @@
 // Version:          0.1.12, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
+use nurt_contracts::fs::{FileKind, Fs};
+
 use super::*;
 
 impl<'a> Run<'a> {
@@ -33,6 +35,10 @@ impl<'a> Run<'a> {
     }
 
     /// Files below the roots selected by the filters, in walk order.
+    ///
+    /// A root that is a link to a file is a file given to the search, as for
+    /// `grep` and `rg`, and is searched; links below a directory are not
+    /// followed.
     pub(super) fn collect_jobs(&self, roots: &[AbsPath]) -> Result<Vec<FileJob>> {
         let fs = self.ctx.require_fs()?;
         let mut options = WalkOptions {
@@ -42,21 +48,34 @@ impl<'a> Run<'a> {
             ..WalkOptions::default()
         };
         self.params.filters.apply(&mut options);
-        let walker = Walker::new(options)?;
-        let mut jobs = Vec::new();
-        let summary = walker.run(fs, roots, &|| self.ctx.checkpoint(), |item| {
-            if let WalkItem::Entry(entry) = item
-                && (self.params.types.is_empty()
-                    || self.params.types.accepts(&entry.name.to_string_lossy()))
-            {
-                jobs.push(FileJob {
-                    modified_ns: entry.meta.as_ref().map_or(0, |meta| meta.modified_ns),
-                    path: entry.path,
-                });
-            }
-            ControlFlow::Continue(())
+        let through_link = Walker::new(WalkOptions {
+            follow_links: true,
+            ..options.clone()
         })?;
-        Self::add(&self.totals.denied, summary.permission_denied);
+        let walker = Walker::new(options)?;
+        let marked: Vec<(bool, AbsPath)> = roots
+            .iter()
+            .map(|root| (is_link_to_file(fs, root), root.clone()))
+            .collect();
+        let mut jobs = Vec::new();
+        for group in marked.chunk_by(|left, right| left.0 == right.0) {
+            let linked = group.first().is_some_and(|(linked, _)| *linked);
+            let paths: Vec<AbsPath> = group.iter().map(|(_, path)| path.clone()).collect();
+            let chosen = if linked { &through_link } else { &walker };
+            let summary = chosen.run(fs, &paths, &|| self.ctx.checkpoint(), |item| {
+                if let WalkItem::Entry(entry) = item
+                    && (self.params.types.is_empty()
+                        || self.params.types.accepts(&entry.name.to_string_lossy()))
+                {
+                    jobs.push(FileJob {
+                        modified_ns: entry.meta.as_ref().map_or(0, |meta| meta.modified_ns),
+                        path: entry.path,
+                    });
+                }
+                ControlFlow::Continue(())
+            })?;
+            Self::add(&self.totals.denied, summary.permission_denied);
+        }
         Ok(jobs)
     }
 
@@ -115,7 +134,9 @@ impl<'a> Run<'a> {
         };
         let mut owned = Vec::new();
         if handle.as_bytes().is_none() {
-            if meta.size > self.ctx.limits().max_file_bytes_text {
+            // The size of the file opened, not of a link given as a root.
+            let size = handle.meta().map_or(meta.size, |opened| opened.size);
+            if size > self.ctx.limits().max_file_bytes_text {
                 return self.scan_stream(job, meta.etag(), handle);
             }
             handle
@@ -883,6 +904,16 @@ pub(super) fn captures(
         })
         .collect();
     (Some(groups), (!named.is_empty()).then_some(named))
+}
+
+/// Whether the path is a symbolic link or a junction that names a regular
+/// file.
+fn is_link_to_file(fs: &dyn Fs, path: &AbsPath) -> bool {
+    fs.metadata(path, Follow::NoFollow)
+        .is_ok_and(|meta| matches!(meta.kind, FileKind::Symlink | FileKind::Junction))
+        && fs
+            .metadata(path, Follow::Follow)
+            .is_ok_and(|meta| meta.kind == FileKind::File)
 }
 
 /// Converts a file system error into a skipped file or an error.

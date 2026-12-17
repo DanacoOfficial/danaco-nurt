@@ -26,7 +26,7 @@ entry|content|line |> search <pattern> [name: value]...
 
 ## Opis {#description}
 
-`search` znajduje wzorzec w zawartości plików. Postać źródłowa przechodzi przez podane pliki i katalogi: katalog jest przeszukiwany rekurencyjnie, z filtrami `glob`, `exclude`, `exclude_preset`, `hidden` i `gitignore` oraz z typami plików z `file_type` i `exclude_file_type`. Postać etapu przeszukuje pliki wejściowych rekordów `entry` (wpis katalogu jest przeglądany jak w postaci źródłowej), tekst wejściowych rekordów `content` i tekst wejściowych rekordów `line`. Bez dopasowań wynik jest pusty.
+`search` znajduje wzorzec w zawartości plików. Postać źródłowa przechodzi przez podane pliki i katalogi: katalog jest przeszukiwany rekurencyjnie, z filtrami `glob`, `exclude`, `exclude_preset`, `hidden` i `gitignore` oraz z typami plików z `file_type` i `exclude_file_type`. Dowiązanie podane jako ścieżka jest podążane do pliku lub katalogu, który wskazuje; dowiązania wewnątrz katalogu nie są śledzone. Postać etapu przeszukuje pliki wejściowych rekordów `entry` (wpis katalogu jest przeglądany jak w postaci źródłowej), tekst wejściowych rekordów `content` i tekst wejściowych rekordów `line`. Bez dopasowań wynik jest pusty.
 
 `glob` i `exclude` porównują wzorce i ścieżki w postaci normalizacji Unicode C (NFC). Nazwa zapisana w postaci zdekomponowanej, jak na woluminach macOS, pasuje do wzorca zapisanego w postaci złożonej, a wzorzec zdekomponowany pasuje do nazwy złożonej.
 

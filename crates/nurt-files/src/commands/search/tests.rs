@@ -288,6 +288,60 @@ fn legacy_encoded_files_report_the_byte_offsets_of_every_hit() {
     assert_eq!(places, [(2, 1, 32, 38), (3, 1, 40, 46)]);
 }
 
+/// Covers the case: a link to a file given as a root is searched, in the
+/// order of the roots, while a link below a directory is not followed.
+#[test]
+fn a_link_to_a_file_given_as_a_root_is_searched() {
+    let test = nurt_testkit::ctx::TestContext::new();
+    let abs = |text: &str| nurt_testkit::vfs::test_path(text).unwrap();
+    test.fs()
+        .write_file(&abs("/data/real.txt"), b"one\ntwo\n")
+        .unwrap();
+    test.fs()
+        .write_file(&abs("/data/sub/other.txt"), b"two\n")
+        .unwrap();
+    test.fs()
+        .symlink("real.txt", &abs("/data/link.txt"))
+        .unwrap();
+    test.fs()
+        .symlink("../real.txt", &abs("/data/sub/below.txt"))
+        .unwrap();
+    let roots = ["/data/link.txt", "/data/sub", "/data/real.txt"]
+        .into_iter()
+        .map(|root| Value::Path(abs(root).to_language_string()))
+        .collect();
+    let args = BoundArgs::new(COMMAND)
+        .with(
+            PATTERN,
+            nurt_contracts::stage::ArgValue::Value(Value::Text("two".to_owned())),
+            false,
+        )
+        .with(
+            PATH,
+            nurt_contracts::stage::ArgValue::Value(Value::List(roots)),
+            false,
+        );
+    let ctx = test.ctx();
+    let output = Search.execute(&args, StageInput::none(), &ctx).unwrap();
+    let nurt_contracts::stage::StageData::Records(stream) = output.data else {
+        panic!("records expected");
+    };
+    let paths: Vec<String> = stream
+        .map(|item| {
+            Match::try_from(item.unwrap())
+                .unwrap()
+                .path
+                .as_str()
+                .to_owned()
+        })
+        .collect();
+    let expected: Vec<String> = ["/data/link.txt", "/data/sub/other.txt", "/data/real.txt"]
+        .into_iter()
+        .map(|path| abs(path).to_language_string())
+        .collect();
+    assert_eq!(paths, expected);
+}
+
 /// Covers the case: long lines with multibyte characters are shortened by characters.
 #[test]
 fn long_lines_with_multibyte_characters_are_shortened_by_characters() {

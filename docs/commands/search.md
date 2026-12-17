@@ -29,10 +29,12 @@ entry|content|line |> search <pattern> [name: value]...
 `search` finds a pattern in the content of files. The source form walks the
 given files and directories: a directory is searched recursively, with the
 filters `glob`, `exclude`, `exclude_preset`, `hidden` and `gitignore`, and
-with the file types of `file_type` and `exclude_file_type`. The stage form
-searches the files of input `entry` records (a directory entry is walked as
-in the source form), the text of input `content` records and the text of
-input `line` records. Without matches the result is empty.
+with the file types of `file_type` and `exclude_file_type`. A link given as a
+path is followed to the file or directory it names; links inside a directory
+are not followed. The stage form searches the files of input `entry` records
+(a directory entry is walked as in the source form), the text of input
+`content` records and the text of input `line` records. Without matches the
+result is empty.
 
 `glob` and `exclude` compare patterns and paths in Unicode normalization
 form C (NFC). A name stored decomposed, as on macOS volumes, matches a
