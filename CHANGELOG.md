@@ -257,6 +257,15 @@ their own version numbers, described in the specification.
   before the program runs. It ended every call at once with `E_TIMEOUT`,
   while the watch of the limit took zero for no limit, and the
   specification gave zero no meaning.
+- An instance with `nurt-trash.anchors`, such as a test harness or a
+  sandbox that shares the state directory of the account, keeps its trash
+  and its command log in the listed directories only. It used the trash
+  directory that the account had recorded for a volume, recorded its own
+  trash directories in the `volumes.json` of the account, listed the other
+  trash directories of the account, and moved the sequence and the index of
+  the account into the sandbox, so removing the sandbox removed them. The
+  account also no longer keeps a recorded command log directory that is
+  gone.
 
 ## [0.1.12] - 2026-12-16
 

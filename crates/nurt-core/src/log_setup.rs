@@ -438,7 +438,7 @@ fn space_admission(
         clock.clone(),
         catalog.clone(),
         worker.clone(),
-        Registry::new(state_dir.clone()),
+        Registry::for_trash(state_dir.clone(), trash),
         settings.space.clone(),
     )));
     let starting = Arc::new(AtomicBool::new(false));
@@ -449,7 +449,7 @@ fn space_admission(
             clock.clone(),
             trash.clone(),
             settings.space.clone(),
-            Registry::new(state_dir.clone()),
+            Registry::for_trash(state_dir.clone(), trash),
             Arc::new(ProcessProbe {
                 module: module.clone(),
                 starting: starting.clone(),
@@ -509,13 +509,9 @@ fn build(
         starting,
     } = admission;
     let limits = ConfiguredLimits::new(layers, project_trusted, reader, &state_dir)?;
-    let logs = TrashDirectories::new(
-        fs.clone(),
-        trash,
-        Registry::new(state_dir.clone()),
-        vec![state_dir.clone()],
-    )
-    .with_availability(volumes.clone());
+    let trash_registry = Registry::for_trash(state_dir.clone(), &trash);
+    let logs = TrashDirectories::new(fs.clone(), trash, trash_registry, vec![state_dir.clone()])
+        .with_availability(volumes.clone());
     let user_limits = state_dir.join_name(USER_LIMITS_FILE).map_err(Error::from)?;
     // The command log (`nurt.log`) lies in the system directory of the account
     // or next to the trash; a failure to select it keeps the state directory.
@@ -577,7 +573,7 @@ fn select_command_log_dir(
     log_dir(
         fs.as_ref(),
         &settings.nurt_trash,
-        &Registry::new(state_dir.clone()),
+        &Registry::for_trash(state_dir.clone(), &settings.nurt_trash),
         state_dir,
     )
     .unwrap_or_else(|_| state_dir.clone())

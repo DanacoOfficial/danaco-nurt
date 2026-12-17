@@ -324,7 +324,7 @@ fn rejects_anchor(kind: FsErrorKind) -> bool {
 }
 
 /// Returns whether the directory is a candidate for the anchor of the volume.
-fn is_candidate(fs: &dyn Fs, dir: &AbsPath, volume: &VolumeInfo) -> FsResult<bool> {
+pub(crate) fn is_candidate(fs: &dyn Fs, dir: &AbsPath, volume: &VolumeInfo) -> FsResult<bool> {
     let meta = match fs.metadata(dir, Follow::NoFollow) {
         Ok(meta) => meta,
         Err(error) if is_absent(error.kind) => return Ok(false),
@@ -341,7 +341,7 @@ fn is_candidate(fs: &dyn Fs, dir: &AbsPath, volume: &VolumeInfo) -> FsResult<boo
 }
 
 /// Returns whether the error kind means that the path is absent.
-fn is_absent(kind: FsErrorKind) -> bool {
+pub(crate) fn is_absent(kind: FsErrorKind) -> bool {
     matches!(
         kind,
         FsErrorKind::NotFound | FsErrorKind::NotADirectory | FsErrorKind::PermissionDenied
