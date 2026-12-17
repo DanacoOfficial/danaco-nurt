@@ -4,11 +4,12 @@
 //
 // Module:           website/src/data/section-pages/en.ts
 // Responsibility:   The English content of the landing pages of the sections. Every statement summarises a page of the section; figures that the build counts come from website.src.data.facts.
-// Dependencies:     website.src.data.section-pages.types
+// Dependencies:     website.src.data.facts, website.src.data.section-pages.types
 // Author:           Danaco Official
 // Version:          0.1.12, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
+import { commandCount, commandGroupCount } from '../facts';
 import type { SectionPagesContent } from './types';
 
 export const sectionPagesEn: SectionPagesContent = {
@@ -18,7 +19,7 @@ export const sectionPagesEn: SectionPagesContent = {
     program: {
       eyebrow: 'The product',
       title: 'A command shell with program validation and change rollback',
-      lead: 'Danaco Nurt combines in a single executable 230 commands for files, text, structured data, source code, Git repositories, processes and the configuration of Linux, Windows and macOS.',
+      lead: `Danaco Nurt combines in a single executable ${commandCount} commands for files, text, structured data, source code, Git repositories, processes and the configuration of Linux, Windows and macOS.`,
       points: [
         { title: 'Validation before execution', text: 'Nurt verifies command names, parameters and value types before making any change. An error message includes a code, the location in the program and a proposed fix.' },
         { title: 'Rollback of changes', text: 'Every file modification is recorded in a change log. The history command lists completed operations, undo restores the state before a selected operation, and redo applies it again.' },
@@ -47,7 +48,7 @@ export const sectionPagesEn: SectionPagesContent = {
     map: {
       eyebrow: 'Commands',
       title: 'Commands by area of application',
-      lead: '230 commands in 11 groups. Each command has a documentation page describing its parameters, with examples.',
+      lead: `${commandCount} commands in ${commandGroupCount} groups. Each command has a documentation page describing its parameters, with examples.`,
       action: 'All capabilities',
       cells: [
         { icon: 'folder-tree', title: 'Files and directories', code: 'list find info read lines write copy move remove rename create attributes', note: 'Every change, including the deletion of a file, is recorded in the log and can be rolled back.' },
