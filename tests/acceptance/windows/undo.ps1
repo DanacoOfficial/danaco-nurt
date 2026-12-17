@@ -26,6 +26,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+# The log keeps copies only while the volume has free space above the reserve
+# (15 % of the capacity by default). A runner with a large, nearly full disk
+# sits below it and every scenario would turn irreversible, so the run fixes
+# small thresholds as the Linux acceptance tests do.
+$env:NURT_SPACE_RESERVE = '1mib'
+$env:NURT_SPACE_SOFT = '2mib'
 New-Item -ItemType Directory -Force -Path $ResultsDirectory | Out-Null
 $results = New-Object System.Collections.Generic.List[string]
 $failed = 0
