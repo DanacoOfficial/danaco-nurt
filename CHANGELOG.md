@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `undo … on_conflict: force` of a removed directory tree, or of a rename whose
+  old name another program used again, keeps the entry found at the address in
+  the undo entry and restores the operation; the undo failed with `E_EXISTS`
+  (`preserve failed` or `rename failed`) and changed nothing. A redo of the
+  undo brings the entry of the other program back.
 - `tools/release/bump_version.py` raises the version of `website/package.json`,
   which `website.yml` writes to the file `RELEASE` of the site, and the check of
   the versions of the components (`--components`, part of the preflight of a
