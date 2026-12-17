@@ -40,11 +40,15 @@ use super::path::path_field;
 /// Text file read for a change.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextFile {
-    /// File.
+    /// File: the path given, or for a link the file the link names.
     pub path: AbsPath,
-    /// Metadata of the entry itself, a link in the last component not
-    /// followed; the source of the entity tag.
+    /// Metadata of the file at `path`; the source of the entity tag that the
+    /// log checks.
     pub meta: FileMeta,
+    /// Metadata of the path as given, a link in the last component not
+    /// followed, as `read`, `info` and [`observe`](super::etag::observe)
+    /// report it; the same as `meta` unless the path is a link.
+    pub entry: FileMeta,
     /// Size of the content in bytes.
     pub size: u64,
     /// SHA-256 hash of the bytes read.
@@ -64,6 +68,17 @@ impl TextFile {
         Etag {
             hash: Some(self.hash),
             ..self.meta.etag()
+        }
+    }
+
+    /// Entity tag of the path as given, with the hash of the content read:
+    /// the tag that `read` reports for the path, and so the tag that
+    /// `if_match` and the tags of input records are checked against.
+    #[must_use]
+    pub fn entry_etag(&self) -> Etag {
+        Etag {
+            hash: Some(self.hash),
+            ..self.entry.etag()
         }
     }
 
@@ -103,7 +118,7 @@ pub fn text_codec(ctx: &ExecCtx) -> TextCodec {
 /// the content is not valid in the encoding.
 pub fn read_text(ctx: &ExecCtx, path: &AbsPath, encoding: EncodingParam) -> Result<TextFile> {
     let fs = ctx.require_fs()?;
-    let path = &through_link(fs, path)?;
+    let (path, entry) = &through_link(fs, path)?;
     let meta = fs.metadata(path, Follow::NoFollow)?;
     let bytes = read_limited(fs, path, ctx.limits().max_file_bytes_text)?;
     let encoding = match encoding {
@@ -120,6 +135,7 @@ pub fn read_text(ctx: &ExecCtx, path: &AbsPath, encoding: EncodingParam) -> Resu
     Ok(TextFile {
         path: path.clone(),
         meta,
+        entry: entry.clone(),
         size: byte_count(bytes.len()),
         hash: content_hash(&bytes),
         line_ending: line_ending(&bytes, &encoding),
@@ -129,14 +145,16 @@ pub fn read_text(ctx: &ExecCtx, path: &AbsPath, encoding: EncodingParam) -> Resu
 }
 
 /// The file a path names: the path itself, or for a link the file the link
-/// names. A change through a link is made at that file and the log checks
-/// that file, so the content, its tag and its target all describe it.
-fn through_link(fs: &dyn Fs, path: &AbsPath) -> Result<AbsPath> {
+/// names, with the metadata of the path as given. A change through a link is
+/// made at that file and the log checks that file, so the content, its tag
+/// and its target all describe it; the tag given by the caller names the
+/// path as given.
+fn through_link(fs: &dyn Fs, path: &AbsPath) -> Result<(AbsPath, FileMeta)> {
     let meta = fs.metadata(path, Follow::NoFollow)?;
     if matches!(meta.kind, FileKind::Symlink | FileKind::Junction) {
-        Ok(fs.real_path(path)?)
+        Ok((fs.real_path(path)?, meta))
     } else {
-        Ok(path.clone())
+        Ok((path.clone(), meta))
     }
 }
 
@@ -160,7 +178,7 @@ const UTF8_LABEL: &str = "utf-8";
 /// Fails as [`read_text`].
 pub fn read_text_head(ctx: &ExecCtx, path: &AbsPath, lines: u64) -> Result<TextFile> {
     let fs = ctx.require_fs()?;
-    let path = &through_link(fs, path)?;
+    let (path, entry) = &through_link(fs, path)?;
     let meta = fs.metadata(path, Follow::NoFollow)?;
     let limit = ctx.limits().max_file_bytes_text;
     let mut handle = fs.open_read(path)?;
@@ -202,6 +220,7 @@ pub fn read_text_head(ctx: &ExecCtx, path: &AbsPath, lines: u64) -> Result<TextF
     Ok(TextFile {
         path: path.clone(),
         meta,
+        entry: entry.clone(),
         size,
         hash: content_hash(&bytes),
         line_ending: line_ending(&bytes, &encoding),

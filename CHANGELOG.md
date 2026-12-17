@@ -148,6 +148,11 @@ their own version numbers, described in the specification.
 - `git.switch` refuses a branch that another working tree has checked out
   with `E_GIT_REF` (`checked_out_elsewhere`), as `git switch` does, instead
   of checking it out twice.
+- `replace`, `edit`, `insert`, `patch` and `remove` of lines accept the etag
+  that `read` and `info` give for a path that is a symbolic link, in
+  `if_match` and in the records of `read |> replace`; since changes are made
+  through links they ended with `E_STALE` every time, and the suggested fix
+  repeated the same program.
 
 ## [0.1.12] - 2026-12-16
 

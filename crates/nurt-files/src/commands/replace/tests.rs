@@ -1097,6 +1097,60 @@ fn if_match_with_another_tag_fails_with_stale_before_any_change() {
     assert_eq!(test.fs().read_file(&path).unwrap(), b"old\n");
 }
 
+/// Content record that `read` gives for the path, with the tag of the path
+/// as `read` reports it.
+fn read_record(ctx: &ExecCtx, path: &AbsPath) -> Record {
+    use nurt_contracts::stage::{ReadStage, StageData};
+    let given = BoundArgs::new("read").with(
+        "path",
+        ArgValue::Value(Value::Path(path.to_language_string())),
+        false,
+    );
+    let read = crate::commands::read::Read::default();
+    let output = read.execute(&given, StageInput::none(), ctx).unwrap();
+    let StageData::Records(stream) = output.data else {
+        panic!("read gives records");
+    };
+    let mut records: Vec<Record> = stream.collect::<Result<_>>().unwrap();
+    assert_eq!(records.len(), 1);
+    records.remove(0)
+}
+
+/// Checks that the tag `read` gives for a link is accepted by `if_match`
+/// and as the tag of an input record: the file the link names is changed
+/// and the link stays a link.
+#[test]
+fn the_tag_read_gives_for_a_link_is_accepted() {
+    let (test, real) = with_file("/data/real.txt", b"old\n");
+    let link = abs("/data/link.txt");
+    test.fs().symlink("real.txt", &link).unwrap();
+    let ctx = test.ctx();
+    let record = read_record(&ctx, &link);
+    let tag = record::Content::try_from(record.clone()).unwrap().etag;
+    let given = args(
+        text("old"),
+        "mid",
+        &[in_paths(&[&link]), (params::IF_MATCH, Value::Text(tag))],
+    );
+    run(&test, &given).unwrap();
+    assert_eq!(test.fs().read_file(&real).unwrap(), b"mid\n");
+
+    let record = read_record(&ctx, &link);
+    let piped = args(text("mid"), "new", &[]);
+    let plan = plan(
+        &test,
+        &piped,
+        StageInput::records(RecordStream::once(record)),
+    )
+    .unwrap();
+    let mut tx = test.log().begin(begin_request(COMMAND));
+    apply_edits(plan, tx.as_mut(), &ctx).unwrap();
+    tx.commit().unwrap();
+    assert_eq!(test.fs().read_file(&real).unwrap(), b"new\n");
+    let entry = nurt_contracts::fs::Fs::metadata(test.fs().as_ref(), &link, Follow::NoFollow);
+    assert_eq!(entry.unwrap().kind, FileKind::Symlink);
+}
+
 /// Covers the case: replacement keeps the byte order mark and a missing final line break.
 #[test]
 fn replacement_keeps_the_byte_order_mark_and_a_missing_final_line_break() {

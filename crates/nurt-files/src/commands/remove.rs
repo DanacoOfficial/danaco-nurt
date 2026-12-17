@@ -369,7 +369,7 @@ impl Planner<'_> {
             let file = read_text(self.ctx, &edit.path, EncodingParam::Auto)?;
             check_if_match(
                 &edit.path,
-                &Observed::Present(file.meta.clone(), Some(file.hash)),
+                &Observed::Present(file.entry.clone(), Some(file.hash)),
                 edit.etag.as_ref(),
             )?;
             edit.etag = Some(file.etag());
