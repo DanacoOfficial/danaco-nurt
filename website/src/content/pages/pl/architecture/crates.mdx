@@ -28,6 +28,8 @@ Moduły przestrzeni roboczej przejmują z manifestu przestrzeni roboczej wersję
 
 Warstwy mają następujące role. Warstwa kontraktu, `nurt-contracts`, zawiera typy, cechy i schematy wspólne dla każdego modułu. Warstwa fundamentu zawiera wartości języka i rejestr poleceń. Warstwa bazy zawiera warstwę systemu plików, składnię i wsparcie testów. Warstwa biblioteczna zawiera usługi wielokrotnego użytku, takie jak rejestr operacji i kosz, raport, planista oraz biblioteki tekstu, dokumentów, kodu i procesów. Warstwa komponentów zawiera polecenia, powiązanie, wykonanie i punkty rozszerzeń. Warstwa hosta łączy wszystkie komponenty w fasadę silnika i usługę w tle. Warstwa interfejsu zawiera punkty wejścia: interfejs C, wiersz poleceń i serwer Model Context Protocol. Warstwa narzędzi zawiera zestaw zgodności i test wydajności. Moduł wsparcia testów `nurt-testkit` jest też zależnością deweloperską każdego modułu warstwy bazy i wyższych.
 
+<Chart name="crate-layers" locale="pl" />
+
 Każdy moduł udostępnia elementy re-eksportowane przez jego plik `lib.rs`, a jego moduły wewnętrzne są prywatne. Wyjątkiem jest `nurt-contracts`, którego moduły publiczne są przestrzeniami nazw kontraktów: `nurt_contracts::config`, `nurt_contracts::log`, `nurt_contracts::stage`, `nurt_contracts::services` i `nurt_contracts::fs`. Możliwość wspólna dla dwóch obszarów jest cechą w `nurt-contracts`, implementowaną we własnym obszarze i przekazywaną przez warstwę hosta.
 
 ## Kontrakty i moduły bazowe
