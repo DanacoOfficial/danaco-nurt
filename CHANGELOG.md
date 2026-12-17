@@ -214,6 +214,13 @@ their own version numbers, described in the specification.
 - The translation of the bash `read` into a variable written as an expansion
   (`read -r "$v"`) or not as a name (`read 1x`) ends with `E_UNCORRECTABLE`
   and a hint, instead of `E_INTERNAL_CORRECTION`.
+- Correction no longer ends with `E_INTERNAL_CORRECTION` for a path with a
+  leading `//` (the root outside Windows), a `.` segment
+  (`/home/user/./app`) or a `~name` relative path, for a count written as a
+  text (`first "5"`), or for a text with an unknown escape in a pattern place
+  that also has a valid escape (`search "\\\d+" …`), which is read as a
+  regular expression. Such a text with a line break ends with `E_ESCAPE` and
+  its raw-text fix, since a regular expression cannot hold a line break.
 
 ## [0.1.12] - 2026-12-16
 

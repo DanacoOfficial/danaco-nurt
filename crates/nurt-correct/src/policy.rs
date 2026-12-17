@@ -39,6 +39,8 @@ use nurt_contracts::spec::StageSpec;
 pub use nurt_contracts::report::CorrectionClass as Class;
 
 use crate::distance::fold;
+use crate::lexical::Rule;
+use crate::lexical::paths::written_pattern;
 use crate::record::{Correction, CorrectionKind, RuleId};
 use crate::tables::Tables;
 use crate::types::{self, Outcome, Written};
@@ -433,11 +435,12 @@ pub enum PathCheck {
 /// correction.
 ///
 /// The allowed rewrites are `\` to `/`, repeated `/` to one (except the `//`
-/// of a UNC path), removal of a trailing `/` (except of a root), an
-/// upper-case drive letter, removal of a `..` segment together with the
-/// segment it leaves (as binding does), resolution of a relative path against
-/// an explicit `base`, and resolution of `~` to a home directory. The case of
-/// path segments is never changed.
+/// of a UNC path, which binding keeps only on Windows: elsewhere a leading
+/// `//` names the root), removal of a trailing `/` (except of a root), an
+/// upper-case drive letter, removal of a `.` segment and of a `..` segment
+/// together with the segment it leaves (as binding does), resolution of a
+/// relative path against an explicit `base`, and resolution of `~` to a home
+/// directory. The case of path segments is never changed.
 ///
 /// # Examples
 ///
@@ -451,6 +454,7 @@ pub enum PathCheck {
 /// assert_eq!(path_check("f.txt", "g.txt", None), PathCheck::Changed);
 /// assert_eq!(path_check("/srv/app/../app/src", "/srv/app/src", None), PathCheck::Preserved);
 /// assert_eq!(path_check("/Srv/App", "/srv/app", None), PathCheck::Changed);
+/// assert_eq!(path_check("//srv/app", "/srv/app", None), PathCheck::Preserved);
 /// ```
 /// The example shows the use of `path_check`.
 #[must_use]
@@ -463,7 +467,12 @@ pub fn path_check(written: &str, bound: &str, base: Option<&str>) -> PathCheck {
             PathCheck::Changed
         };
     }
-    if let Some(home) = normalized.strip_prefix('~') {
+    // Only `~` and `~/…` name the home directory; binding reads `~name` as a
+    // relative path (a file such as `~$report.docx`).
+    if let Some(home) = normalized
+        .strip_prefix('~')
+        .filter(|home| home.is_empty() || home.starts_with('/'))
+    {
         let tail = home.trim_start_matches('/');
         let preserved =
             is_absolute(bound) && (tail.is_empty() || bound.ends_with(&format!("/{tail}")));
@@ -498,16 +507,28 @@ pub fn path_check(written: &str, bound: &str, base: Option<&str>) -> PathCheck {
 }
 
 /// Whether the written path names the bound path, as written or with its
-/// `..` segments removed.
+/// `..` segments removed. A written path that starts with `//` is a share on
+/// Windows and the root on other systems, where binding writes it with one
+/// `/`, so both readings name it.
 fn same_path(written: &str, bound: &str) -> bool {
-    written == bound || collapse_parent_segments(written) == bound
+    let rooted = written
+        .strip_prefix('/')
+        .filter(|rest| rest.starts_with('/'));
+    [Some(written), rooted]
+        .into_iter()
+        .flatten()
+        .any(|written| written == bound || collapse_parent_segments(written) == bound)
 }
 
-/// Removes the `..` segments of a path together with the segment each one
-/// leaves, so that a relative path resolved against a base compares equal to
-/// the bound path; `..` above the root stays at the root.
+/// Removes the `.` segments of a path and the `..` segments together with the
+/// segment each one leaves, as binding does, so that a relative path resolved
+/// against a base compares equal to the bound path; `..` above the root stays
+/// at the root.
 fn collapse_parent_segments(path: &str) -> String {
-    if !path.split('/').any(|segment| segment == "..") {
+    if !path
+        .split('/')
+        .any(|segment| segment == ".." || segment == ".")
+    {
         return path.to_owned();
     }
     let rooted = path.starts_with('/');
@@ -630,6 +651,19 @@ impl SurfaceFacts {
                 })
                 .map(|correction| correction.from.clone()),
         );
+        // A text read as a regular expression (`L24`) becomes the characters
+        // between its quotes; the tree holds the text decoded, which differs
+        // when the text also has an escape of the language (`"\\\d+"`).
+        let escapes = Rule::L24.rule_id();
+        facts.texts.extend(
+            input
+                .corrections
+                .iter()
+                .filter(|correction| {
+                    correction.kind == CorrectionKind::Regex && correction.rule == escapes
+                })
+                .filter_map(|correction| written_pattern(&correction.from)),
+        );
         facts.add_text_numbers(input.tables);
         facts
     }
@@ -676,11 +710,12 @@ impl SurfaceFacts {
         }
     }
 
-    /// Adds the numbers that the texts contain.
+    /// Adds the numbers that the texts contain. An integer is read as from a
+    /// quoted text, so that a plain one (`"5"`, which `T05` converts) counts.
     fn add_text_numbers(&mut self, tables: &Tables) {
         for text in &self.texts {
             for outcome in [
-                types::integer(Written::bare(text)),
+                types::integer(Written::quoted(text)),
                 types::range(Written::bare(text)),
                 types::duration(Written::quoted(text), tables),
             ] {
