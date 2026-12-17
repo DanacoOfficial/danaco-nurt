@@ -190,6 +190,8 @@ their own version numbers, described in the specification.
   `round`, `sum`) report an integer result outside ±(2^53 − 1) as an
   overflow (`E_INVALID_VALUE`, problem `overflow`), as the operators do; they
   returned integers outside the range of an `int`.
+- The help of the syntax describes the connectors `&&` and `||` instead of
+  saying that a program has none.
 
 ## [0.1.12] - 2026-12-16
 

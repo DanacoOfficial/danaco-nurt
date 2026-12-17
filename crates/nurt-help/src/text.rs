@@ -117,8 +117,8 @@ const PROGRAM: Block = Block {
         },
         Line {
             priority: 0,
-            en: "Data between stages are typed records (entry, line, match…), not text. `@name` = result of let; `...@name.path` = list spread. There is no $, cd, ;, &&, ||, -flags, text substitution or current directory.",
-            pl: "Dane między etapami to typowane rekordy (entry, line, match…), nie tekst. `@name` = wynik `let`; `...@name.path` = rozwinięcie listy. Nie ma $, cd, ;, &&, ||, flag z myślnikiem, podstawiania tekstu ani bieżącego katalogu.",
+            en: "Data between stages are typed records (entry, line, match…), not text. `@name` = result of let; `...@name.path` = list spread. There is no $, cd, ;, -flags, text substitution or current directory; `A && B` runs B after a success of A, `A || B` after a failure.",
+            pl: "Dane między etapami to typowane rekordy (entry, line, match…), nie tekst. `@name` = wynik `let`; `...@name.path` = rozwinięcie listy. Nie ma $, cd, ;, flag z myślnikiem, podstawiania tekstu ani bieżącego katalogu; `A && B` uruchamia B po powodzeniu A, `A || B` po niepowodzeniu.",
         },
         Line {
             priority: 0,

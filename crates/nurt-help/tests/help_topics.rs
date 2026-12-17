@@ -147,6 +147,16 @@ fn syntax_topic_includes_the_rule_on_stages_after_the_effect() {
 }
 
 #[test]
+fn syntax_topic_names_the_connectors_of_statements() {
+    for language in [Language::En, Language::Pl] {
+        let body = text(&HelpQuery::topic("syntax").with_language(language));
+        assert!(body.contains("`A && B`"), "{language:?}: {body}");
+        assert!(body.contains("`A || B`"), "{language:?}: {body}");
+        assert!(!body.contains(";, &&, ||"), "{language:?}: {body}");
+    }
+}
+
+#[test]
 fn corrections_topic_describes_classes_and_policy() {
     let body = text(&HelpQuery::topic("corrections"));
     assert!(body.contains("classes: C certain"));
