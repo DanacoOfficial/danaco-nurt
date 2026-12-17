@@ -230,6 +230,9 @@ their own version numbers, described in the specification.
   reason, which could name a local path, was sent to the client. It now goes
   to a `warn` log event and to `last_error`, and the request counts in
   `failures`.
+- `patch` refuses a path of the diff below a link inside `root` with
+  `E_INVALID_VALUE` (`problem: beyond_link`), as `git apply` does; it
+  followed the link, so a diff could change a file outside `root`.
 
 ## [0.1.12] - 2026-12-16
 

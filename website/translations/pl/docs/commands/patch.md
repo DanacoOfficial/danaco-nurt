@@ -45,7 +45,9 @@ składowych, jak `patch -p n` (wiersze `rename` i `copy` tracą o jedną
 składową mniej). Bez `strip` różnica, której wszystkie stare ścieżki zaczynają
 się od `a/`, a nowe od `b/`, tak jak zapisuje je `git diff`, jest stosowana ze
 `strip: 1`, jak robi to `git apply`; każda inna różnica ze `strip: 0`. Ścieżki
-bezwzględne i ścieżki z `..` są odrzucane.
+bezwzględne i ścieżki z `..` są odrzucane, podobnie jak ścieżka poniżej
+dowiązania wewnątrz `root`, które mogłoby z niego wyprowadzić, tak jak
+`git apply` odrzuca ścieżkę za dowiązaniem symbolicznym.
 
 Fragment jest umieszczany w wierszu z nagłówka, a gdy jego wierszy tam nie ma,
 w najbliższym miejscu, w którym są, bez `fuzz`. Jak w `git apply`, fragment,
@@ -203,7 +205,7 @@ patch from: "/srv/patches/bump.diff" root: "/srv/app" strip: 1 validate: warn
 | `E_STALE` | Plik nie ma etagu z `if_match` albo zmienił się po zaplanowaniu. | Odczytaj plik ponownie i powtórz wywołanie. |
 | `E_MISSING_PARAM` | Brak zarówno `diff`, jak i `from`, albo brak `root`. | Podaj różnicę i katalog główny. |
 | `E_PARAM_CONFLICT` | Podano jednocześnie `diff` i `from`. | Podaj jedno z nich. |
-| `E_INVALID_VALUE` | `strip` lub `fuzz` jest ujemne, `root` nie jest katalogiem (`problem: not_a_directory`) albo ścieżka różnicy jest katalogiem lub dowiązaniem (`problem: not_a_file`). | Popraw wartość. |
+| `E_INVALID_VALUE` | `strip` lub `fuzz` jest ujemne, `root` nie jest katalogiem (`problem: not_a_directory`), ścieżka różnicy jest katalogiem lub dowiązaniem (`problem: not_a_file`) albo ścieżka różnicy leży poniżej dowiązania wewnątrz `root` (`problem: beyond_link`, z `link` w szczegółach). | Popraw wartość albo podaj jako `root` katalog, na który wskazuje dowiązanie. |
 | `E_UNKNOWN_VALUE` | `validate` nie jest `off`, `warn` ani `reject`. | Użyj jednej z wymienionych wartości. |
 | `E_ROLLED_BACK` | Łatka dodaje błąd składni do pliku, a `validate` ma wartość `reject` (`problem: validate_failed`, jeden wiersz `sample` na każdy nowy błąd). | Popraw różnicę albo przekaż `validate: warn`. |
 | `E_BINARY` | Plik do zmiany ma zawartość binarną. | Łataj tylko pliki tekstowe. |
