@@ -1144,10 +1144,10 @@ impl<'a> Tx<'a> {
     /// number as well, so a second state directory of a shared trash could lose
     /// every number in turn. The held lock of a number that the log does not
     /// name belongs to a transaction that has not written its marker yet, or to
-    /// a holder that does not use the number: on Windows another program can
-    /// hold a new lock file for a moment, so that a single try fails for every
-    /// new number. It is waited for in short waits, with a look for the name
-    /// after each, until the lock timeout is spent.
+    /// a holder that does not use the number, such as another program that
+    /// keeps a file open for a moment, which the Windows back end retries for.
+    /// It is waited for in short waits, with a look for the name after each,
+    /// until the lock timeout is spent.
     ///
     /// # Errors
     ///

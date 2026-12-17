@@ -1183,8 +1183,7 @@ pub(super) fn a_held_number_is_replaced_without_waiting_for_its_lock() {
 
 /// Checks that the held lock of a number that the log does not name is
 /// waited for, and the operation keeps its number: the holder does not use
-/// the number, as another program that holds a new lock file on Windows for
-/// a moment, and gives the lock up a moment later.
+/// the number and gives the lock up a moment later.
 #[test]
 pub(super) fn a_held_lock_of_a_number_the_log_does_not_name_is_waited_for() {
     let mut env = Env::new();
