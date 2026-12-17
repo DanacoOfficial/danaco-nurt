@@ -84,6 +84,7 @@ The components below are available in every page without an import.
 | `<Timeline items={[{ label, title, text, href, current }]} />` | a sequence of releases or events |
 | `<Badge tone="neutral|accent|success|warning|danger">` | a short status label |
 | `<Diagram name="..." />` (with `locale="pl"` on a Polish page) | a diagram: the static SVG file `src/assets/diagrams/<name>.<locale>.svg`, written by `npm run diagrams` from `scripts/build-diagrams.mjs`, placed inline with its title as the caption |
+| `<Chart name="..." />` (with `locale="pl"` on a Polish page) | a chart of numbers drawn from files of the repository: the SVG file `src/generated/charts/<name>.<locale>.svg`, written by `npm run charts` (every build runs it) from `scripts/charts/definitions.mjs`, placed inline with its caption, its source files and the table of its data; the names are listed in the README, section 9 |
 | `<BrandImage name alt width caption />` | a render or a mockup of the identity; `name` is a file in `src/assets/brand` without the extension |
 
 Markdown tables, lists, fences and block quotes are styled by the site. Use a table for data with more than two columns and a list otherwise.
