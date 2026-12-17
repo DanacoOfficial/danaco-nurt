@@ -211,6 +211,9 @@ their own version numbers, described in the specification.
 - The adversarial correction cases no longer use the word `port`, the command
   of MacPorts on macOS; the case depended on the programs installed on the
   machine of the run.
+- The translation of the bash `read` into a variable written as an expansion
+  (`read -r "$v"`) or not as a name (`read 1x`) ends with `E_UNCORRECTABLE`
+  and a hint, instead of `E_INTERNAL_CORRECTION`.
 
 ## [0.1.12] - 2026-12-16
 
