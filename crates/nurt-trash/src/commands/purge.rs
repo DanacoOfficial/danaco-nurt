@@ -14,7 +14,7 @@
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::log::{
-    LogScope, MutationTx, OpId, PurgeCandidate, PurgeRequest, PurgeSelector, SessionId,
+    LogScope, MutationTx, OpId, PurgeCandidate, PurgePlan, PurgeRequest, PurgeSelector, SessionId,
 };
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
@@ -367,7 +367,11 @@ impl EffectStage for Purge {
         let request = request(&parsed, ctx)?;
         let candidates = super::store(ctx)?.purge_plan(&request)?.candidates;
         let described = describe(&candidates, super::session(ctx).as_ref());
-        let mut plan = EffectPlan::new();
+        // `apply` describes the entries from this plan rather than listing
+        // the entries of the volume a second time.
+        let mut plan = EffectPlan::new().with_state(PurgePlan {
+            candidates: candidates.clone(),
+        });
         plan.irreversible.extend(purged(&described));
         let effect = Effect {
             targets: Some(records::count(candidates.len())),
@@ -382,7 +386,7 @@ impl EffectStage for Purge {
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
-        _plan: EffectPlan,
+        mut plan: EffectPlan,
         _tx: &mut dyn MutationTx,
         ctx: &'a ExecCtx,
     ) -> Result<EffectOutcome<'a>> {
@@ -390,7 +394,10 @@ impl EffectStage for Purge {
         let parsed = parse(args)?;
         let request = request(&parsed, ctx)?;
         let store = super::store(ctx)?;
-        let mut candidates = store.purge_plan(&request)?.candidates;
+        let mut candidates = match plan.take_state::<PurgePlan>() {
+            Some(planned) => planned.candidates,
+            None => store.purge_plan(&request)?.candidates,
+        };
         let result = store.purge(&request)?;
         candidates.retain(|entry| result.released.contains(&entry.op));
         let described = describe(&candidates, super::session(ctx).as_ref());

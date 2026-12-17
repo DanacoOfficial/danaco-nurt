@@ -82,6 +82,12 @@ their own version numbers, described in the specification.
   ignored at its level, are reported once for each session with the notable
   effect `unknown_config_key` (warning) or the effect of the ignored key, with
   the key and its file; `unknown_config_key` is a new code of the report.
+- `jobs` no longer fails as a whole when the lock of one running job cannot
+  be opened (a job that a process with other rights started); that job is
+  read as its file says, and the other jobs are listed.
+- `trash.purge` lists the entries of the volume once for the plan and uses
+  that list when it applies; on a volume with thousands of entries it listed
+  them twice and passed `run.wait`.
 
 ## [0.1.12] - 2026-12-16
 

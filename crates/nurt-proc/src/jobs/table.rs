@@ -219,7 +219,18 @@ impl JobTable {
         if !is_live(file.record.state) {
             return Ok(Some(file));
         }
-        let lock = open_lock(&self.lock_path(id))?;
+        let path = self.lock_path(id);
+        let lock = match lock_file(&path) {
+            Ok(lock) => lock,
+            // The lock of a job that a process with other rights started (an
+            // elevated job before its files are handed to the account) cannot
+            // be opened here; its supervisor holds it, so the job is not
+            // lost, and the other jobs are still listed.
+            Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
+                return Ok(Some(file));
+            }
+            Err(error) => return Err(io_error(&format!("open {}", path.display()), &error)),
+        };
         match lock.try_lock() {
             Err(TryLockError::WouldBlock) => Ok(Some(file)),
             Err(TryLockError::Error(error)) => Err(io_error("check the job supervisor", &error)),
@@ -538,13 +549,18 @@ fn write_new(path: &Path, bytes: &[u8], private: bool) -> io::Result<()> {
 
 /// Opens the lock file and creates it when it is missing.
 fn open_lock(path: &Path) -> Result<File> {
+    lock_file(path).map_err(|error| io_error(&format!("open {}", path.display()), &error))
+}
+
+/// Opens the lock file and creates it when it is missing, with the error of
+/// the system.
+fn lock_file(path: &Path) -> std::io::Result<File> {
     OpenOptions::new()
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
         .open(path)
-        .map_err(|error| io_error(&format!("open {}", path.display()), &error))
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -133,6 +133,28 @@ fn lost_jobs_never_expire() {
     assert!(table.expired(far, ttl).unwrap().is_empty());
 }
 
+/// Covers the case: a running job whose lock this process may not open is
+/// read as its file says, so one such job does not fail the whole list.
+#[cfg(unix)]
+#[test]
+fn a_job_whose_lock_cannot_be_opened_is_read_as_its_file_says() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let table = JobTable::at(dir.path().join("jobs")).unwrap();
+    table
+        .write(&sample_file(dir.path(), "j1", JobState::Running))
+        .unwrap();
+    let lock = dir.path().join("jobs").join("j1.lock");
+    std::fs::write(&lock, b"").unwrap();
+    std::fs::set_permissions(&lock, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::OpenOptions::new().write(true).open(&lock).is_ok() {
+        // The administrator opens any file; the case does not arise.
+        return;
+    }
+    let file = table.read("j1").unwrap().unwrap();
+    assert_eq!(file.record.state, JobState::Running);
+}
+
 /// Output store double that counts the reads and fails them on request.
 struct CountingStore {
     reads: AtomicUsize,
