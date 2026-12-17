@@ -173,6 +173,9 @@ their own version numbers, described in the specification.
 - `watch` on Linux reports a rename within the watched directories as one
   `rename` record with `from`; it also gave a `remove` of the old path and a
   `create` of the new one, contrary to the documentation.
+- A cron schedule in a time zone whose change to daylight saving time skips
+  less than an hour, such as `Australia/Lord_Howe`, no longer loses a run
+  that falls after the gap on the same day.
 
 ## [0.1.12] - 2026-12-16
 
