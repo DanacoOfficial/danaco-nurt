@@ -1,0 +1,67 @@
+{
+  "format": "nurt-site-runs/1",
+  "version": "0.1.8",
+  "date": "2026-12-06",
+  "note": {
+    "en": "Tests and scenarios passed, failed and skipped in the runs of version 0.1.8 recorded on 6 December 2026; the numbers are those of the pages Testing, Conformance and Platforms.",
+    "pl": "Testy i scenariusze zaliczone, niezaliczone i pominięte w przebiegach wersji 0.1.8 zapisanych 6 grudnia 2026; liczby są takie jak na stronach Testy, Zgodność i Platformy."
+  },
+  "runs": [
+    {
+      "id": "workspace-tests",
+      "label": { "en": "Workspace tests", "pl": "Testy przestrzeni roboczej" },
+      "platform": { "en": "Linux x86_64", "pl": "Linux x86_64" },
+      "passed": 19274,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "git-comparisons",
+      "label": { "en": "Comparisons with git", "pl": "Porównania z gitem" },
+      "platform": { "en": "Linux, git 2.53.0", "pl": "Linux, git 2.53.0" },
+      "passed": 778,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "packaging-tests",
+      "label": { "en": "Packaging tests", "pl": "Testy pakietów" },
+      "platform": { "en": "scripts of the release", "pl": "skrypty wydania" },
+      "passed": 275,
+      "failed": 0,
+      "skipped": 1
+    },
+    {
+      "id": "git-transport-windows",
+      "label": { "en": "nurt-git-transport tests", "pl": "Testy nurt-git-transport" },
+      "platform": { "en": "Windows 11", "pl": "Windows 11" },
+      "passed": 312,
+      "failed": 0,
+      "skipped": 6
+    },
+    {
+      "id": "linux-scenarios",
+      "label": { "en": "Linux scenarios (glibc)", "pl": "Scenariusze Linuksa (glibc)" },
+      "platform": { "en": "clean Debian 13", "pl": "czysty Debian 13" },
+      "passed": 18,
+      "failed": 1,
+      "skipped": 0
+    },
+    {
+      "id": "pwsh-acceptance",
+      "label": { "en": "Acceptance of pwsh", "pl": "Odbiór pwsh" },
+      "platform": { "en": "clean Debian 13", "pl": "czysty Debian 13" },
+      "passed": 12,
+      "failed": 0,
+      "skipped": 1
+    },
+    {
+      "id": "node-acceptance",
+      "label": { "en": "Acceptance of node", "pl": "Odbiór node" },
+      "platform": { "en": "clean Debian 13", "pl": "czysty Debian 13" },
+      "passed": 8,
+      "failed": 8,
+      "skipped": 0
+    }
+  ]
+}
