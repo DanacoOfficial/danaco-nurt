@@ -288,14 +288,18 @@ fn find_block(lines: &[&str]) -> Option<Block> {
             trailer_lines += 1;
             continue;
         }
-        recognized |= RECOGNIZED_PREFIXES
+        let prefixed = RECOGNIZED_PREFIXES
             .iter()
             .any(|prefix| line.starts_with(prefix));
+        recognized |= prefixed;
         match trailer_of_line(line) {
             Some(trailer) => {
                 trailer_lines += 1;
                 trailers.push(trailer);
             }
+            // `(cherry picked from commit …)` is a trailer line for `git`,
+            // though it has no token.
+            None if prefixed => trailer_lines += 1,
             None => other_lines += 1,
         }
     }
@@ -312,6 +316,24 @@ fn content_lines(message: &str) -> Vec<&str> {
         Vec::new()
     } else {
         body.split('\n').collect()
+    }
+}
+
+/// Splits the content lines before the empty lines at their end: `git`
+/// writes a sign-off or a trailer after the last line of text and keeps the
+/// empty lines after it.
+fn split_trailing_empty<'l, 'm>(lines: &'l [&'m str]) -> (&'l [&'m str], &'l [&'m str]) {
+    let end = lines
+        .iter()
+        .rposition(|line| !line.is_empty())
+        .map_or(0, |last| last + 1);
+    lines.split_at_checked(end).unwrap_or((lines, &[]))
+}
+
+/// Appends a line feed for each of the empty lines of `tail`.
+fn push_empty_lines(out: &mut String, tail: &[&str]) {
+    for _ in tail {
+        out.push('\n');
     }
 }
 
@@ -337,7 +359,8 @@ pub fn trailers(message: &str) -> IndexMap<String, String> {
 }
 
 /// Appends trailers to the trailer block of a message, or to a new block
-/// after a blank line when the message has none.
+/// after a blank line when the message has none; empty lines at the end of
+/// the message stay after the trailers.
 ///
 /// A trailer equal to the last trailer of the block (token and value compared
 /// without regard to case) is not added again.
@@ -346,15 +369,16 @@ pub fn append_trailers(message: &str, trailers: &[Trailer]) -> String {
     if trailers.is_empty() {
         return message.to_owned();
     }
-    let lines = content_lines(message);
-    let block = find_block(&lines);
+    let all = content_lines(message);
+    let (lines, tail) = split_trailing_empty(&all);
+    let block = find_block(lines);
     let mut out = String::with_capacity(message.len() + trailers.len() * 32);
-    for line in &lines {
+    for line in lines {
         out.push_str(line);
         out.push('\n');
     }
+    let mut separated = block.is_some() || lines.is_empty();
     let mut last = block.and_then(|block| block.trailers.last().cloned());
-    let mut separated = last.is_some() || lines.is_empty();
     for trailer in trailers {
         if last
             .as_ref()
@@ -370,23 +394,26 @@ pub fn append_trailers(message: &str, trailers: &[Trailer]) -> String {
         out.push('\n');
         last = Some(trailer.clone());
     }
+    push_empty_lines(&mut out, tail);
     out
 }
 
 /// Adds `Signed-off-by: <identity>` as `git commit --signoff` does; the line
-/// is not added when it is already the last line of the trailer block.
+/// is not added when it is already the last line of the trailer block, and
+/// empty lines at the end of the message stay after it.
 ///
 /// The identity is `Name <email>` of the committer.
 #[must_use]
 pub fn sign_off(message: &str, identity: &str) -> String {
     let line = format!("{SIGN_OFF_TOKEN}: {identity}");
-    let lines = content_lines(message);
-    let block = find_block(&lines);
+    let all = content_lines(message);
+    let (lines, tail) = split_trailing_empty(&all);
+    let block = find_block(lines);
     if block.is_some() && lines.last().is_some_and(|last| *last == line) {
         return message.to_owned();
     }
     let mut out = String::with_capacity(message.len() + line.len() + 2);
-    for existing in &lines {
+    for existing in lines {
         out.push_str(existing);
         out.push('\n');
     }
@@ -395,6 +422,7 @@ pub fn sign_off(message: &str, identity: &str) -> String {
     }
     out.push_str(&line);
     out.push('\n');
+    push_empty_lines(&mut out, tail);
     out
 }
 
@@ -602,6 +630,52 @@ mod tests {
             format!("{other}Signed-off-by: {ada}\n")
         );
         assert_eq!(sign_off("s\n", ada), format!("s\n\nSigned-off-by: {ada}\n"));
+    }
+
+    /// Covers the case: empty lines at the end stay after the sign-off and
+    /// the trailers, and a sign-off before them is not repeated.
+    #[test]
+    fn empty_lines_at_the_end_stay_after_the_sign_off_and_the_trailers() {
+        let ada = "Tester <t@example.com>";
+        let signed = "x\n\nSigned-off-by: Tester <t@example.com>\n\n";
+        assert_eq!(sign_off(signed, ada), signed);
+        assert_eq!(
+            sign_off("x\n\nCo-Authored-By: A <a@x>\n\n\n", ada),
+            format!("x\n\nCo-Authored-By: A <a@x>\nSigned-off-by: {ada}\n\n\n")
+        );
+        assert_eq!(
+            sign_off("x\n\nbody\n\n", ada),
+            format!("x\n\nbody\n\nSigned-off-by: {ada}\n\n")
+        );
+        assert_eq!(
+            append_trailers("x\n\nRefs: 1\n\n", &[trailer("Refs: 2")]),
+            "x\n\nRefs: 1\nRefs: 2\n\n"
+        );
+        assert_eq!(
+            append_trailers("x\n\nRefs: 1\n\n", &[trailer("Refs: 1")]),
+            "x\n\nRefs: 1\n\n"
+        );
+    }
+
+    /// Covers the case: a `(cherry picked from commit …)` line is a trailer
+    /// line, so the sign-off and the trailers join its paragraph.
+    #[test]
+    fn cherry_picked_line_belongs_to_the_trailer_block() {
+        let picked = "x\n\n(cherry picked from commit 0123abc)\n";
+        assert_eq!(
+            sign_off(picked, "Tester <t@example.com>"),
+            format!("{picked}Signed-off-by: Tester <t@example.com>\n")
+        );
+        assert_eq!(
+            append_trailers(picked, &[trailer("Refs: 1")]),
+            format!("{picked}Refs: 1\n")
+        );
+        let prose = "x\n\nbody\n(cherry picked from commit 0123abc)\n";
+        assert_eq!(
+            append_trailers(prose, &[trailer("Refs: 1")]),
+            format!("{prose}Refs: 1\n")
+        );
+        assert!(trailers(picked).is_empty());
     }
 
     /// Covers the case: sign off precedes trailers given with the call.

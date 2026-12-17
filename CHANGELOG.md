@@ -141,6 +141,10 @@ their own version numbers, described in the specification.
 - `git.switch create: true` on a branch without commits points `HEAD` at the
   new branch and keeps the index and the working tree, as `git switch -c`
   does, instead of failing with `E_GIT_REVISION`.
+- `git.commit sign_off: true` and `trailers` add their lines to the trailer
+  block as `git` does when the message ends with blank lines or a
+  `(cherry picked from commit …)` line, instead of starting a new paragraph
+  or repeating the sign-off.
 
 ## [0.1.12] - 2026-12-16
 

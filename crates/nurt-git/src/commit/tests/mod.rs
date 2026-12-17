@@ -488,6 +488,34 @@ fn sign_off_and_trailers_produce_the_commit_object_of_git() {
 }
 
 #[test]
+fn sign_off_joins_the_trailer_block_of_a_message_with_trailing_white_space() {
+    let fixture = with_identity(RepoBuilder::new())
+        .file("a.txt", "1\n")
+        .commit("one")
+        .build();
+    let sob = format!(
+        "Signed-off-by: {} <{}>",
+        RepoBuilder::AUTHOR_NAME,
+        RepoBuilder::AUTHOR_EMAIL
+    );
+    let message_of = |message: &str| {
+        let mut request = CommitRequest::new(message, Selection::Staged);
+        request.allow_empty = true;
+        request.sign_off = true;
+        let outcome = commit(&fixture, &request).unwrap();
+        let repo = fixture.open();
+        let commit = repo.find_commit(outcome.id).unwrap();
+        commit.message_raw().unwrap().to_str().unwrap().to_owned()
+    };
+    assert_eq!(
+        message_of("feat: x\n\nRefs: 1\n  \n\n"),
+        format!("feat: x\n\nRefs: 1\n{sob}\n")
+    );
+    let signed = format!("feat: y\n\n{sob}  \n\n");
+    assert_eq!(message_of(&signed), format!("feat: y\n\n{sob}\n"));
+}
+
+#[test]
 fn commit_encoding_is_recorded_in_the_header() {
     let fixture = with_identity(RepoBuilder::new())
         .config("i18n.commitEncoding", "ISO-8859-2")
