@@ -97,7 +97,7 @@ impl ConfigNoteKind {
             Self::TrustConfigIgnored => Some("trust_config_ignored"),
             Self::TrashConfigIgnored => Some("trash_config_ignored"),
             Self::ProjectConfigIgnored => Some("project_config_ignored"),
-            Self::UnknownKey => None,
+            Self::UnknownKey => Some("unknown_config_key"),
         }
     }
 }

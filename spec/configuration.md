@@ -60,7 +60,8 @@ The level that set each key is recorded. It is reported, for example, by
 `log.status` for the effective trash limits.
 
 A key that the format does not define is ignored and reported to the
-caller; a value that does not match the type of its key is an error that
+caller as the notable effect `unknown_config_key` with the key and its file,
+once for each session; a value that does not match the type of its key is an error that
 names the key, the level and the file.
 
 ## 3. Project files and trust

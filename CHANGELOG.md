@@ -69,6 +69,19 @@ their own version numbers, described in the specification.
   of them ended with `E_AMBIGUOUS`.
 - The help of `each` says that `parallel: N` applies to an atomic loop and that
   with `atomic: false` the block runs in order.
+- `session.summary` honours the time limit and the cancellation of the call
+  while it reads the files of a long session and while it summarizes them; a
+  session of thousands of changed files ran on past `timeout`.
+- The result of a `run` job delivered with the next answer keeps the `diff`,
+  `diff_context`, `max_chars`, `budget_chars`, `fields` and `limit` of the call
+  that started it.
+- A content shortened by `max_chars` is no longer marked
+  `[no line ending at the end]`: the cut says nothing about the end of the
+  file.
+- A key of a configuration file that the format does not define, and a key
+  ignored at its level, are reported once for each session with the notable
+  effect `unknown_config_key` (warning) or the effect of the ignored key, with
+  the key and its file; `unknown_config_key` is a new code of the report.
 
 ## [0.1.12] - 2026-12-16
 

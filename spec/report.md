@@ -495,6 +495,7 @@ command that observed the condition.
 | `trust_config_ignored` | warning | command | trust settings in a project configuration file were ignored; a project cannot make itself trusted |
 | `project_config_ignored` | notice | command | keys of a project configuration file outside the keys allowed for projects were ignored |
 | `trash_config_ignored` | notice | command | trash settings of an untrusted project were ignored |
+| `unknown_config_key` | warning | command | a configuration file holds a key the format does not define (for example a typing error); the key is ignored; `detail` names the key and its file; given once for each session |
 | `trash_oversize` | warning | command | the operation exceeds the trash size limit; shown by the preview before the change |
 | `source_unavailable` | warning | command | a data source of the operating system was unavailable; results are incomplete |
 | `settings_broadcast` | notice | command | a settings change was broadcast to running programs |

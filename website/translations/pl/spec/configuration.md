@@ -62,7 +62,8 @@ Poziom, który ustawił każdy klucz, jest zapisywany. Raportuje go na przykład
 `log.status` dla obowiązujących limitów kosza.
 
 Klucz, którego format nie definiuje, jest ignorowany i zgłaszany
-wywołującemu; wartość niezgodna z typem swojego klucza jest błędem, który
+wywołującemu jako skutek `unknown_config_key` z kluczem i plikiem, raz na
+sesję; wartość niezgodna z typem swojego klucza jest błędem, który
 wskazuje klucz, poziom i plik.
 
 ## 3. Pliki projektu i zaufanie {#3-project-files-and-trust}

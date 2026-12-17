@@ -886,7 +886,17 @@ impl LogStore for Log {
 
     /// Returns the changes of the session that match the query.
     fn session_changes(&self, query: &SessionChangesQuery) -> Result<SessionChanges> {
-        session::session_changes(&self.ctx, query)
+        session::session_changes(&self.ctx, query, &mut || Ok(()))
+    }
+
+    /// Returns the changes of the session that match the query, calling
+    /// `check` before each path.
+    fn session_changes_checked(
+        &self,
+        query: &SessionChangesQuery,
+        check: &mut dyn FnMut() -> Result<()>,
+    ) -> Result<SessionChanges> {
+        session::session_changes(&self.ctx, query, check)
     }
 
     /// Returns the changes of the entry, optionally with the content.

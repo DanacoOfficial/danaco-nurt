@@ -567,6 +567,9 @@ pub(crate) struct Inner {
     /// Notes `detection_scope` of the severity `notice` that a session already
     /// received, by session and detail; a repeated one is given as `info`.
     pub(crate) scope_noticed: Mutex<BTreeSet<(Option<String>, String)>>,
+    /// Notes of the configuration (an ignored or unknown key) already given
+    /// to a session, by session and detail.
+    pub(crate) config_noticed: Mutex<BTreeSet<(Option<String>, String)>>,
     /// Results of the calls and jobs that ended in the background, kept for
     /// the next answer of their session.
     pub(crate) background: background::Background,
@@ -906,6 +909,7 @@ impl Engine {
             console: Mutex::new(None),
             shell_noticed: Mutex::new(BTreeSet::new()),
             scope_noticed: Mutex::new(BTreeSet::new()),
+            config_noticed: Mutex::new(BTreeSet::new()),
             background: background::Background::default(),
             requests: AtomicU64::new(0),
             results: AtomicU64::new(0),
@@ -1701,6 +1705,7 @@ impl Engine {
             report.notable.extend(shell_notes);
         }
         self.repeated_scope_notes(prepared, &mut report);
+        self.config_notes(prepared, &mut report);
         crate::scope_notice::note_removed_base(prepared.options.base.as_deref(), &mut report);
         report.sort_notable();
         Ok((report, stages))
@@ -1719,6 +1724,29 @@ impl Engine {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         crate::scope_notice::demote_repeated(&mut noticed, session.as_ref(), &mut report.notable);
+    }
+
+    /// Adds the notes of the configuration of the request (a key ignored at
+    /// its level, a key the format does not define) that the session has not
+    /// received yet: a typing error in a configuration file is reported once
+    /// for each session, not in every report and not nowhere.
+    fn config_notes(&self, prepared: &Prepared, report: &mut Report) {
+        let notes = prepared.config.notable();
+        if notes.is_empty() {
+            return;
+        }
+        let session = self.continuation_session(prepared);
+        let mut noticed = self
+            .inner
+            .config_noticed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        for note in notes {
+            let key = (session.clone(), note.detail.clone().unwrap_or_default());
+            if noticed.insert(key) {
+                report.notable.push(note);
+            }
+        }
     }
 
     /// Whether this is the first note `deprecated_shell` of the session of the

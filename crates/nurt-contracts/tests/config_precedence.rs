@@ -293,7 +293,10 @@ fn unknown_keys_are_noted_and_skipped() {
             .iter()
             .all(|note| note.kind == ConfigNoteKind::UnknownKey)
     );
-    assert_eq!(ConfigNoteKind::UnknownKey.notable(), None);
+    assert_eq!(
+        ConfigNoteKind::UnknownKey.notable(),
+        Some("unknown_config_key")
+    );
 }
 
 #[test]

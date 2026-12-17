@@ -487,6 +487,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `trust_config_ignored` | warning | command | ustawienia zaufania w pliku konfiguracji projektu zostały zignorowane; projekt nie może sam uczynić się zaufanym |
 | `project_config_ignored` | notice | command | klucze pliku konfiguracji projektu spoza kluczy dozwolonych dla projektów zostały zignorowane |
 | `trash_config_ignored` | notice | command | ustawienia kosza niezaufanego projektu zostały zignorowane |
+| `unknown_config_key` | warning | command | plik konfiguracji zawiera klucz, którego format nie definiuje (na przykład literówka); klucz jest pomijany; `detail` podaje klucz i plik; podawane raz na sesję |
 | `trash_oversize` | warning | command | operacja przekracza limit rozmiaru kosza; pokazywane przez podgląd przed zmianą |
 | `source_unavailable` | warning | command | źródło danych systemu operacyjnego było niedostępne; wyniki są niekompletne |
 | `settings_broadcast` | notice | command | zmiana ustawień została rozesłana do działających programów |
