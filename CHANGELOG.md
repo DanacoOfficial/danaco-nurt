@@ -170,6 +170,9 @@ their own version numbers, described in the specification.
   run it hosted.
 - An empty environment variable name given to `run` is reported as an empty
   name, without the advice to give a name without it.
+- `watch` on Linux reports a rename within the watched directories as one
+  `rename` record with `from`; it also gave a `remove` of the old path and a
+  `create` of the new one, contrary to the documentation.
 
 ## [0.1.12] - 2026-12-16
 
