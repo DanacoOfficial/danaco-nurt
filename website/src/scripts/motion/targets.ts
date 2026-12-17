@@ -23,6 +23,8 @@ export const revealSelectors: readonly string[] = [
   '.callout',
   '.downloads__item',
   '.figure',
+  '.diagram',
+  '.chart',
   '.cta-band__inner',
   '.prose > h2',
   '.prose > table',
