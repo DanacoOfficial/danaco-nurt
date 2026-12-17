@@ -659,6 +659,20 @@ fn head_branch(repo: &gix::Repository) -> Result<Option<FullName>> {
     Ok(head.referent_name().map(ToOwned::to_owned))
 }
 
+/// Directory of another working tree that has the branch `full` checked out.
+///
+/// `git` refuses to check out such a branch a second time.
+///
+/// # Errors
+///
+/// `E_IO` when the working trees of the repository cannot be read.
+pub fn checked_out_elsewhere(repo: &gix::Repository, full: &FullName) -> Result<Option<AbsPath>> {
+    Ok(worktree_heads(repo)?
+        .into_iter()
+        .find(|(branch, _)| branch == full)
+        .map(|(_, path)| path))
+}
+
 /// Branches checked out in the other working trees, with their directories.
 ///
 /// The `HEAD` of a bare main repository checks nothing out, as in `git`.

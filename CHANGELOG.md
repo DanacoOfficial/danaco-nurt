@@ -145,6 +145,9 @@ their own version numbers, described in the specification.
   block as `git` does when the message ends with blank lines or a
   `(cherry picked from commit …)` line, instead of starting a new paragraph
   or repeating the sign-off.
+- `git.switch` refuses a branch that another working tree has checked out
+  with `E_GIT_REF` (`checked_out_elsewhere`), as `git switch` does, instead
+  of checking it out twice.
 
 ## [0.1.12] - 2026-12-16
 

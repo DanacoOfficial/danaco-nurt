@@ -109,9 +109,10 @@ struct Target {
 ///
 /// `E_GIT_IN_PROGRESS` during a merge, rebase, cherry-pick, revert or
 /// `am`; `E_GIT_REF` when the branch exists for `create`, does not exist,
-/// or names a commit without `detach`; `E_GIT_REVISION` for an unknown
-/// revision; `E_GIT_DIRTY` when local changes or untracked files block the
-/// update; `E_IO` when the repository cannot be read.
+/// names a commit without `detach`, or is checked out in another working
+/// tree; `E_GIT_REVISION` for an unknown revision; `E_GIT_DIRTY` when local
+/// changes or untracked files block the update; `E_IO` when the repository
+/// cannot be read.
 pub fn plan_switch(ctx: &ApplyContext<'_>, request: &SwitchRequest) -> Result<SwitchPlan> {
     let repo = ctx.repo();
     refuse_in_progress(repo)?;
@@ -358,6 +359,7 @@ fn resolve(repo: &gix::Repository, request: &SwitchRequest) -> Result<Target> {
         return create_target(repo, request, name, full);
     }
     if branch_exists(repo, &full)? {
+        refuse_checked_out_elsewhere(repo, &full, &name)?;
         let commit = commit_of(repo, &full)?;
         return Ok(Target {
             commit: Some(commit),
@@ -380,6 +382,27 @@ fn resolve(repo: &gix::Repository, request: &SwitchRequest) -> Result<Target> {
         });
     }
     Err(not_a_branch(repo, &name))
+}
+
+/// Refuses the branch `full` when another working tree has it checked out,
+/// as `git` does.
+fn refuse_checked_out_elsewhere(repo: &gix::Repository, full: &str, name: &str) -> Result<()> {
+    // The caller has checked that the name is valid.
+    let Ok(full) = gix::refs::FullName::try_from(full) else {
+        return Ok(());
+    };
+    let Some(path) = nurt_git::branch::checked_out_elsewhere(repo, &full)? else {
+        return Ok(());
+    };
+    Err(Error::new(
+        ErrorCode::GitRef,
+        format!(
+            "'{name}' is already checked out in the working tree {}; switch that working tree to another branch first, or switch with detach: true",
+            path.to_language_string()
+        ),
+    )
+    .with_problem("checked_out_elsewhere")
+    .with_found(name.to_owned()))
 }
 
 /// Builds the target that creates the branch.
@@ -767,6 +790,35 @@ mod tests {
         assert_eq!(error.data().problem.as_deref(), Some("expected_branch"));
         let error = switch(&fixture, &request("nope")).expect_err("unknown");
         assert_eq!(error.code(), ErrorCode::GitRevision);
+    }
+
+    /// Covers the case: switch refuses a branch checked out in another
+    /// working tree and detach still checks out its commit.
+    #[test]
+    fn switch_refuses_a_branch_checked_out_in_another_worktree() {
+        let fixture = fixture();
+        let elsewhere = fixture._dir.path().join("wt");
+        write_ref(&fixture.repo, "worktrees/wt/HEAD", "ref: refs/heads/side\n");
+        write_ref(
+            &fixture.repo,
+            "worktrees/wt/gitdir",
+            &format!("{}\n", elsewhere.join(".git").display()),
+        );
+        let error = switch(&fixture, &request("side")).expect_err("checked out");
+        assert_eq!(error.code(), ErrorCode::GitRef);
+        assert_eq!(
+            error.data().problem.as_deref(),
+            Some("checked_out_elsewhere")
+        );
+        let message = &error.data().message;
+        assert!(message.contains("/wt"), "{message}");
+        assert_eq!(git_file(&fixture, "HEAD"), "ref: refs/heads/main\n");
+        let detach = SwitchRequest {
+            detach: true,
+            ..request("side")
+        };
+        let outcome = switch(&fixture, &detach).expect("detach");
+        assert_eq!(outcome.head_after, Some(fixture.side));
     }
 
     /// Covers the case: switch refuses local change and discard changes overrides.
