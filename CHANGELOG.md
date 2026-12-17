@@ -91,6 +91,12 @@ their own version numbers, described in the specification.
 - The note `detection_scope` names the skipped directories as the watch
   scope, so a list of several directories no longer reads as one directory
   that "holds" the entries (English and Polish).
+- Conformance cases no longer share the trash and the command log of the
+  account: the new key `nurt-trash.anchors` (variable `NURT_TRASH_ANCHORS`)
+  names the directories that hold them, and the runner sets it to the
+  directory of each case. A case with a 1 KiB limit no longer releases the
+  entries of the cases beside it or of the account, and `undo` no longer
+  waits behind the lock of the account.
 
 ## [0.1.12] - 2026-12-16
 

@@ -737,6 +737,7 @@ pub const ENV_VARS: &[EnvVar] = &[
         EnvKind::List,
     ),
     env("NURT_TRASH", "nurt-trash.enabled", EnvKind::Bool),
+    env("NURT_TRASH_ANCHORS", "nurt-trash.anchors", EnvKind::List),
     env("NURT_LOG_MAX_OPS", "nurt-log.max_ops", EnvKind::Text),
     env("NURT_TRASH_MAX_AGE", "nurt-trash.max_age", EnvKind::Text),
     env("NURT_TRASH_MAX_SIZE", "nurt-trash.max_size", EnvKind::Text),

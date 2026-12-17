@@ -140,6 +140,7 @@ rozmiary używają największej jednostki, która dokładnie reprezentuje warto�
 | `NURT_PROJECT_ROOTS` | `scope.project_roots` | lista |
 | `NURT_TRUSTED_PROJECTS` | `scope.trusted_projects` | lista |
 | `NURT_TRASH` | `nurt-trash.enabled` | wartość logiczna |
+| `NURT_TRASH_ANCHORS` | `nurt-trash.anchors` | lista |
 | `NURT_LOG_MAX_OPS` | `nurt-log.max_ops` | tekst |
 | `NURT_TRASH_MAX_AGE` | `nurt-trash.max_age` | tekst |
 | `NURT_TRASH_MAX_SIZE` | `nurt-trash.max_size` | tekst |
@@ -244,6 +245,7 @@ Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, pla
 | `nurt-log.count_undo_as_op` | wartość logiczna | `true` | cofnięcie liczy się jako krok |
 | `nurt-log.history_keep` | liczba całkowita | `1000` | wygasłe wpisy, których metryki są zachowywane dla `history` |
 | `nurt-trash.dir_name` | tekst | `.nurt` | katalog z `nurt.log` i `nurt.trash` na woluminie bez katalogów systemowych `nurt setup` |
+| `nurt-trash.anchors` | lista ścieżek | `[]` | katalogi, w których leżą `nurt.log` i `nurt.trash` zamiast katalogów systemowych i najwyższego zapisywalnego katalogu woluminu: kosz woluminu leży w pierwszym podanym katalogu na tym woluminie, wolumin bez takiego katalogu nie ma kosza, dziennik poleceń leży w pierwszym podanym katalogu na woluminie katalogu stanu, inaczej w katalogu stanu; środowiska testowe i piaskownice oddzielają tak swoje zmiany od kosza konta |
 | `nurt-trash.volumes.network` | wartość logiczna | `false` | prowadzenie kosza na woluminach sieciowych |
 | `nurt-trash.volumes.removable` | wartość logiczna | `false` | prowadzenie kosza na woluminach wymiennych |
 | `nurt-trash.volume` | tabela według punktu montowania | pusta | ustawienia jednego woluminu: `enabled`, `reserve`, `soft`, `max_ops`, `max_age`, `max_size`; nieobecne klucze są dziedziczone |

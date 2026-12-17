@@ -50,6 +50,13 @@ temporary directory with three subdirectories and passes them to the server:
 | `state` | environment variable `NURT_STATE_DIR` | log, trash and other state of the instance |
 | `config` | environment variable `NURT_CONFIG` (path of `config/config.toml`) | configuration of the case with its placeholders replaced (see "Placeholders"); empty when the case has none |
 
+The runner also sets `NURT_TRASH_ANCHORS` to the temporary directory of the
+case and, when the case has one, to its directory on the second volume. The
+command log and the trash of the instance then lie in `.nurt` inside these
+directories and are removed with them: a case that sets small trash limits or
+undoes its changes does not touch the trash of the account that runs the
+suite, nor that of the cases running beside it.
+
 A case that requires fixtures also gets the fixtures described in "Fixtures".
 
 The server starts with a clean environment: besides the variables of this

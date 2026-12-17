@@ -135,6 +135,7 @@ unit that represents the value exactly: `"120s"` is written as `"2m"`,
 | `NURT_PROJECT_ROOTS` | `scope.project_roots` | list |
 | `NURT_TRUSTED_PROJECTS` | `scope.trusted_projects` | list |
 | `NURT_TRASH` | `nurt-trash.enabled` | boolean |
+| `NURT_TRASH_ANCHORS` | `nurt-trash.anchors` | list |
 | `NURT_LOG_MAX_OPS` | `nurt-log.max_ops` | text |
 | `NURT_TRASH_MAX_AGE` | `nurt-trash.max_age` | text |
 | `NURT_TRASH_MAX_SIZE` | `nurt-trash.max_size` | text |
@@ -239,6 +240,7 @@ Without the approval the answer is the same as for a threshold: the status `plan
 | `nurt-log.count_undo_as_op` | boolean | `true` | an undo counts as a step |
 | `nurt-log.history_keep` | integer | `1000` | expired entries whose metrics are kept for `history` |
 | `nurt-trash.dir_name` | text | `.nurt` | directory that holds `nurt.log` and `nurt.trash` on a volume without the system directories of `nurt setup` |
+| `nurt-trash.anchors` | list of paths | `[]` | directories that hold `nurt.log` and `nurt.trash` instead of the system directories and the highest writable directory of a volume: the trash of a volume lies in the first listed directory on it, a volume without one keeps no trash, the command log lies in the first listed directory on the volume of the state directory, otherwise in the state directory; test harnesses and sandboxes keep their changes apart from the trash of the account with it |
 | `nurt-trash.volumes.network` | boolean | `false` | keep a trash on network volumes |
 | `nurt-trash.volumes.removable` | boolean | `false` | keep a trash on removable volumes |
 | `nurt-trash.volume` | table by mount point | empty | settings of one volume: `enabled`, `reserve`, `soft`, `max_ops`, `max_age`, `max_size`; absent keys are inherited |
