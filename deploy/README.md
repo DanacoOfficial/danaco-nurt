@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the release recipe of the Danaco Nurt website. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.13, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-18 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Deployment
@@ -42,7 +42,13 @@ release older than 7 days.
 
 The reports of the search index are written by
 `tools/website/search-console-report.py` to
-`data/production/website/search-console/` of the project directory.
+`data/production/website/search-console/` of the project directory. With
+`--coverage` the report inspects every address of the sitemap (no more than
+1900 a day, the URL Inspection API allows 2000) and adds the coverage by state
+and by section, the addresses with a problem and the file
+`coverage-<date>.tsv` with the state of every address. `--pagespeed-key FILE`
+gives the key of PageSpeed Insights for the Core Web Vitals; an anonymous call
+is often refused with HTTP 429.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

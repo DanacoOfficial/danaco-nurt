@@ -34,6 +34,14 @@ their own version numbers, described in the specification.
   after a hotfix, Branch policy and `tools/ci/check-branches.sh` accept the
   hotfix branches, and the preflight of `release.sh` refuses a release branch
   that does not contain `main`.
+- `tools/website/search-console-report.py --coverage` inspects every address
+  of the sitemap with the URL Inspection API (no more than 1900 a day, four
+  threads) and adds to the report the index coverage by state and by section
+  (language and first part of the path), the addresses with a problem (a
+  state other than indexed or waiting for a crawl, a robots or fetch failure,
+  a canonical that Google chose against the page) and the file
+  `coverage-<date>.tsv`. `--pagespeed-key FILE` gives the key of PageSpeed
+  Insights; the report names the anonymous call when Google refuses it.
 
 ### Fixed
 
