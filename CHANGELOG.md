@@ -297,6 +297,15 @@ their own version numbers, described in the specification.
   entry; the lock of a number that the trash does not name is still waited
   for.
 
+### Security
+
+- Wasmtime, which runs the extensions and the Node bindings, is raised from
+  51.0.1 to 51.0.2 together with Cranelift 0.138.2. The new version fixes
+  RUSTSEC-2026-0691 (a nested Wasm entry on an async fiber got a fresh stack
+  limit), RUSTSEC-2026-0692 (Winch `table.copy`, `table.fill` and
+  `table.init` desynchronised the native stack pointer) and RUSTSEC-2026-0693
+  (a garbage collection on another thread missed the Wasm stack roots).
+
 ## [0.1.12] - 2026-12-16
 
 ### Changed
