@@ -1,11 +1,11 @@
 ---
 title: Releases
-description: "Danaco Nurt release history from 0.1.0 of 22 November 2026 to 0.1.12 of 16 December 2026, with changes and download verification."
+description: "Danaco Nurt release history from 0.1.0 of 22 November 2026 to 0.1.13 of 18 December 2026, with changes and download verification."
 section: project
 order: 1
 eyebrow: Project
-lead: "Eleven versions from 22 November to 16 December 2026, each with its new features, changes and fixes."
-updated: 2026-12-16
+lead: "Twelve versions from 22 November to 18 December 2026, each with its new features, changes and fixes."
+updated: 2026-12-18
 related: [project/status, project/versioning, quality/supply-chain]
 keywords: [releases, changelog, archives, checksums, signature]
 ---
@@ -21,65 +21,71 @@ keywords: [releases, changelog, archives, checksums, signature]
 <Timeline
   items={[
     {
+      label: '2026-12-18',
+      title: 'Version 0.1.13',
+      text: 'Fixes of undo, of writes and of the trash: undo with on_conflict: force restores a removed tree or a name that another program used again, a write or an append to a special file such as /dev/null ends with ok, and trash.purge and trash.pin keep to their plan and to the maintenance lock. nurt doctor reports every unknown configuration key, each with parallel: N no longer loses changes, git commands find the repository of a file given as the path, and Wasmtime 51.0.2 fixes three RUSTSEC advisories. The website counts visits with a cookie-free Umami of its own, and the release check runs once per release.',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CHANGELOG.md',
+      current: true,
+    },
+    {
       label: '2026-12-16',
       title: 'Version 0.1.12',
       text: 'The Linux and Windows archives and the setup wizards are built and signed on the machine of the release, which also signs checksums.txt; release.yml builds only the macOS archives and reads no secret. The Windows setup puts nurt in place of cmd, PowerShell, bash and Node.js only when asked (the switch --interpreters), and its configuration and licence screens are clearer; website.yml installs Pagefind 1.5.2.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CHANGELOG.md',
-      current: true,
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CHANGELOG.md',
     },
     {
       label: '2026-12-15',
       title: 'Version 0.1.11',
       text: 'erase needs the approval of the call, and archive.extract refuses to overwrite a file by default and can refuse an archive whose members leave the target directory; a form error offers at most three candidates, each returns the record of every program that its iterations ran, and validate: warn reports the syntax errors a change added. PowerShell remoting, desired state configuration and workflows, the TLS, IPC and permission layers of Node.js, and Git repositories in the reftable format. The release contains the changes of 0.1.10.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CHANGELOG.md',
     },
     {
       label: '2026-12-09',
       title: 'Version 0.1.9',
       text: 'The paths that run names outside watch are recorded for undo, and an irreversible effect of run needs an approval; accounts.*, groups.*, mount, unmount, modules.* and sysctl.set write journal entries on Linux; undo and redo keep more of the file metadata and undo a tree of 3000 files in seconds; the sh and bash interpreter follows bash 5 and dash in the cases of a conformance corpus. The release contains the changes of 0.1.8.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CHANGELOG.md',
     },
     {
       label: '2026-12-06',
       title: 'Version 0.1.8 (released with 0.1.9)',
       text: 'The store of changes becomes two stores, the operation log nurt.log and the trash nurt.trash, which nurt setup places in system directories. git.init, signed commits of git.merge, git.rebase and git.pull, named arguments in the calls of functions inside expressions, the params argument of the nurt tool and one text budget for every response.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CHANGELOG.md',
     },
     {
       label: '2026-12-04',
       title: 'Version 0.1.7',
       text: 'The executable runs batch files, PowerShell scripts, Node.js programs and npm packages without cmd.exe, PowerShell, .NET or Node.js on the machine, and stands in for sh and bash. New groups for TCP and UDP, remote hosts, Active Directory, IIS, Hyper-V and Microsoft Defender; programs connected by pipes and redirections without a shell.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CHANGELOG.md',
     },
     {
       label: '2026-12-03',
       title: 'Version 0.1.6',
       text: 'A release of fixes to 0.1.5: protected paths refused through links and with elevated rights, no effect in a pipeline argument that bypasses the approval, an approval for connections to local addresses, a type error for comparisons of values of different types, an undo with force that keeps the later changes of other lines, and help in Polish.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CHANGELOG.md',
     },
     {
       label: '2026-11-30',
       title: 'Version 0.1.5',
       text: 'Permanent removal with erase, sessions with a base directory, marks, a summary and undo of a whole session, recipes, project.check, a verify over several steps, approval of large changes and of changes outside the project, a check of free space, and a first line with the verdict in every result.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CHANGELOG.md',
     },
     {
       label: '2026-11-29',
       title: 'Version 0.1.3',
       text: 'Responses given in parts that next reads further, a base directory of the interactive session, the signature of a command in the errors about its call, and shorter results of read, lines and info.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CHANGELOG.md',
     },
     {
       label: '2026-11-28',
       title: 'Version 0.1.2',
       text: 'A setup wizard for Windows, search and replace with a regular expression in time proportional to the matches, a static check that accepts every valid literal, a trash that is active on the data volume of macOS, and a library archive for musl about four times smaller. The release has archives for Linux and Windows; macOS is built from source.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CHANGELOG.md',
     },
     {
       label: '2026-11-27',
       title: 'Version 0.1.1',
       text: 'Control constructs, administration commands, privilege elevation, the command next, a short response of run, a faster trash for many small files, updated dependencies and static linking of liblzma on Linux.',
-      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CHANGELOG.md',
+      href: 'https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CHANGELOG.md',
     },
     {
       label: '2026-11-22',
@@ -90,7 +96,35 @@ keywords: [releases, changelog, archives, checksums, signature]
   ]}
 />
 
-The [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CHANGELOG.md) follows Keep a Changelog 1.1.0 and Semantic Versioning 2.0.0.
+The [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CHANGELOG.md) follows Keep a Changelog 1.1.0 and Semantic Versioning 2.0.0.
+
+## Version 0.1.13
+
+Release 0.1.13 is dated 2026-12-18.
+
+**Added.**
+
+- The website counts visits with a self-hosted, cookie-free Umami installation: the counting script and the collection point are served from the own domain of the site under `/_stats/`, the script is present only in the production build for `nurt.danaco-group.pl`, honours Do Not Track and needs no consent banner. The privacy page describes it.
+
+**Changed.**
+
+- The full check of a release (`release-check.yml`) runs once per release, only on request on a branch `release-X.Y.Z`: the pull request into `main`, a change of the release branch and a merge of a fix into it start nothing. Its first job stops the run within minutes when a pull request into the release branch is open or `tools/release/release_ready.py` finds the versions, the changelog or the website of the release not updated; the release command runs the same checks before it opens the pull request into `main` and then starts the check.
+
+**Fixed.**
+
+- `undo … on_conflict: force` of a removed directory tree, or of a rename whose old name another program used again, keeps the entry found at the address and restores the operation; it failed with `E_EXISTS`. An undo of operations that create a file and later remove or move it no longer fails with `E_NOT_FOUND`.
+- A write or an append to a special file that does not support synchronization, such as `/dev/null`, ends with `ok`; it ended with `E_ROLLBACK_FAILED`.
+- `nurt doctor` shows the file named by `NURT_CONFIG` and a check `configuration keys` that names every key the format does not define, also inside `[[programs.catalogs]]`.
+- `each` with `parallel: N` no longer loses changes when an iteration holds a `try`, a chain or a loop with `atomic: false`; such iterations run in order.
+- Git commands and `info details: [git]` find the repository of a file given as the path and of a linked working tree; `git.switch create: true` works on a branch without commits, and `git.switch` refuses a branch that another working tree has checked out.
+- `replace`, `edit`, `insert`, `patch` and `remove` accept the etag of a path that is a symbolic link, and `search` searches a file named through such a link.
+- A program started with `run` is no longer cancelled by the background job supervisor after two minutes of its uptime.
+- `http.serve` no longer sends the reason of an internal failure, which could name a local path, to the client.
+- The website writes the number of commands and of command groups from the repository at build time: 231 commands in 22 groups.
+
+**Security.**
+
+- Wasmtime, which runs the extensions and the Node bindings, is raised to 51.0.2 with Cranelift 0.138.2, which fixes RUSTSEC-2026-0691, RUSTSEC-2026-0692 and RUSTSEC-2026-0693.
 
 ## Version 0.1.12
 
@@ -335,7 +369,7 @@ The first release, dated 2026-11-22. Added:
 
 ## Archives
 
-The packaging definitions in [packaging/](https://github.com/DanacoOfficial/danaco-nurt/tree/v0.1.12/packaging) name a program archive `nurt-<version>-<target>` and a library archive `nurt-lib-<version>-<target>`. The archives of release 0.1.12 are `.tar.gz` for Linux and macOS and `.zip` for Windows.
+The packaging definitions in [packaging/](https://github.com/DanacoOfficial/danaco-nurt/tree/v0.1.13/packaging) name a program archive `nurt-<version>-<target>` and a library archive `nurt-lib-<version>-<target>`. The archives of release 0.1.13 are `.tar.gz` for Linux and macOS and `.zip` for Windows.
 
 | Target | Form |
 |---|---|
@@ -357,7 +391,7 @@ gpg --verify checksums.txt.asc checksums.txt
 sha256sum --check checksums.txt
 ```
 
-The tags `v0.1.5` to `v0.1.7` are signed with the key `5BEC…` (`git tag -v`); the tags `v0.1.0` to `v0.1.3` carry the signature of the commit key of Danaco Official. `nurt.exe` and the setup wizard carry an Authenticode signature. `install.sh` and `install.ps1` check the SHA-256 digest before they install; `install.sh` also checks the signature of `checksums.txt` when it receives a public key with `--public-key`. The full procedure is in [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/SECURITY.md) and on [supply chain](/quality/supply-chain/).
+The tags `v0.1.5` to `v0.1.7` are signed with the key `5BEC…` (`git tag -v`); the tags `v0.1.0` to `v0.1.3` carry the signature of the commit key of Danaco Official. `nurt.exe` and the setup wizard carry an Authenticode signature. `install.sh` and `install.ps1` check the SHA-256 digest before they install; `install.sh` also checks the signature of `checksums.txt` when it receives a public key with `--public-key`. The full procedure is in [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/SECURITY.md) and on [supply chain](/quality/supply-chain/).
 
 ## Distribution channels
 

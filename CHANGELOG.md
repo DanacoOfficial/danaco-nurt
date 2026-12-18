@@ -45,6 +45,14 @@ their own version numbers, described in the specification.
   first entry of its release pages. The release command runs the same checks
   as its new step `readiness` before it opens the pull request into `main`,
   and then starts the check itself.
+- The website describes release 0.1.13: the version, the date and the
+  revision of `website/config/site.ts`, the releases page with the entry and
+  the section of the release, the status page, the product overview and the
+  pages that name the current release, in English and in Polish. The pages
+  of quality, testing, engineering standards, supply chain and contributing
+  describe the release check that runs once per release, which the tag and
+  the merge into `main` wait for; they said that the full run is started by
+  hand and does not hold the release.
 
 ### Fixed
 

@@ -304,18 +304,18 @@ export const sectionPagesPl: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Bieżące wydanie',
-      title: 'Wersja 0.1.12',
-      version: '0.1.12',
-      date: '16 grudnia 2026',
-      text: 'Archiwa dla systemów Linux i Windows oraz kreatory instalacji są budowane i podpisywane na maszynie wydania, która podpisuje też checksums.txt. Instalator dla Windows zastępuje cmd, PowerShell, bash i Node.js programem nurt tylko na życzenie, a jego ekrany konfiguracji i licencji są czytelniejsze.',
+      title: 'Wersja 0.1.13',
+      version: '0.1.13',
+      date: '18 grudnia 2026',
+      text: 'Poprawki cofania, zapisu do plików specjalnych i kosza, każdy nieznany klucz konfiguracji zgłaszany przez nurt doctor, brak utraconych zmian w each z parallel: N oraz Wasmtime 51.0.2 z poprawkami trzech podatności RUSTSEC. Pełna kontrola wydania działa raz na wydanie.',
       actions: [
         { label: 'Wydania', path: '/project/releases/' },
         { label: 'Stan bieżący', path: '/project/status/' },
       ],
       timeline: [
+        { label: '2026-12-18', title: 'Wersja 0.1.13', text: 'Poprawki cofania, zapisu do plików specjalnych i kosza, nieznane klucze konfiguracji w nurt doctor, each z parallel: N bez utraconych zmian oraz Wasmtime 51.0.2.' },
         { label: '2026-12-16', title: 'Wersja 0.1.12', text: 'Budowa i podpis archiwów dla systemów Linux i Windows na maszynie wydania, interpretery zastępowane przez instalator dla Windows tylko na życzenie oraz czytelniejsze ekrany instalatora.' },
         { label: '2026-12-15', title: 'Wersja 0.1.11', text: 'Zatwierdzenie erase, bezpieczne rozpakowywanie archiwów, rekord każdego programu w each, błędy składni przy validate: warn oraz pierwsze archiwa dla macOS; razem ze zmianami wersji 0.1.10.' },
-        { label: '2026-12-09', title: 'Wersja 0.1.9', text: 'Zapis ścieżek, które run wskazuje poza watch, zatwierdzenie nieodwracalnego skutku, wpisy w dzienniku dla poleceń administracji systemem w Linuksie oraz zgodność interpretera sh i bash.' },
       ],
     },
     numbers: { eyebrow: 'Repozytorium', title: 'Projekt w liczbach' },
@@ -324,7 +324,7 @@ export const sectionPagesPl: SectionPagesContent = {
       title: 'Linux, Windows i macOS',
       lead: 'nurt w systemach Linux i macOS, nurt.exe w Windows. Plik wykonywalny nie wymaga żadnych bibliotek ani środowisk uruchomieniowych poza systemem operacyjnym.',
       table: {
-        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.12'],
+        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.13'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc i statyczne musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, jako archiwum i jako kreator instalacji'],

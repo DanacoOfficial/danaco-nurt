@@ -4,21 +4,28 @@ description: "Stan projektu Danaco Nurt: bieżąca wersja, obsługiwane systemy 
 section: project
 order: 2
 eyebrow: Projekt
-lead: "Bieżąca wersja Danaco Nurt to 0.1.12 z datą 16 grudnia 2026."
-updated: 2026-12-16
+lead: "Bieżąca wersja Danaco Nurt to 0.1.13 z datą 18 grudnia 2026."
+updated: 2026-12-18
 related: [project/releases, project/versioning, quality/testing, product/platforms]
-keywords: [stan bieżący, wersja 0.1.12, systemy, architektury, interfejsy, katalog poleceń]
+keywords: [stan bieżący, wersja 0.1.13, systemy, architektury, interfejsy, katalog poleceń]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Wersja 0.1.12
+## Wersja 0.1.13
 
-Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, zbudowane dla ludzi i agentów AI. Bieżąca wersja to 0.1.12 z datą 16 grudnia 2026. Front-end języka, silnik, katalog poleceń, kosz cofania, program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C są zaimplementowane i działają razem.
+Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, zbudowane dla ludzi i agentów AI. Bieżąca wersja to 0.1.13 z datą 18 grudnia 2026. Front-end języka, silnik, katalog poleceń, kosz cofania, program wiersza poleceń, serwer Model Context Protocol, serwer języka i interfejs C są zaimplementowane i działają razem.
 
-Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji; zmianę między wersjami 0.x zapisuje [dziennik zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CHANGELOG.md) oraz strona [wydania](/pl/project/releases/). Zasady wersjonowania opisuje strona [wersjonowanie](/pl/project/versioning/).
+Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają własne numery wersji; zmianę między wersjami 0.x zapisuje [dziennik zmian](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CHANGELOG.md) oraz strona [wydania](/pl/project/releases/). Zasady wersjonowania opisuje strona [wersjonowanie](/pl/project/versioning/).
+
+Wersja 0.1.13 zmieniła:
+
+- `undo … on_conflict: force` przywraca usunięte drzewo katalogów albo zmianę nazwy, której starej nazwy ponownie użył inny program, a cofnięcie operacji, które tworzą plik, a później go usuwają lub przenoszą, nie kończy się już błędem;
+- zapis i dopisanie do pliku specjalnego, takiego jak `/dev/null`, kończą się wynikiem `ok`, a `nurt doctor` zgłasza każdy klucz konfiguracji nieokreślony przez format;
+- `each` z `parallel: N` nie gubi już zmian, polecenia git znajdują repozytorium pliku podanego jako ścieżka, a program uruchomiony przez `run` nie jest już anulowany po dwóch minutach działania nadzorcy zadań;
+- Wasmtime 51.0.2 usuwa trzy podatności RUSTSEC, witryna liczy odwiedziny własną instalacją Umami bez ciasteczek, a pełna kontrola wydania działa raz na wydanie.
 
 Wersja 0.1.12 zmieniła:
 
@@ -93,7 +100,7 @@ Liczby testów zmierzono dla wersji 0.1.9; zakres testów opisuje strona [testow
 
 Danaco Nurt to jeden plik wykonywalny dla każdego systemu operacyjnego: `nurt` w Linuksie i macOS, `nurt.exe` w Windows. Plik wykonywalny nie ma zależności uruchomieniowych poza samym systemem.
 
-| System | Architektury | Archiwa wydania 0.1.12 |
+| System | Architektury | Archiwa wydania 0.1.13 |
 |---|---|---|
 | Linux | x86-64, aarch64 | glibc i statyczne musl |
 | Windows | x86-64, aarch64 | MSVC, jako archiwum i jako kreator instalacji |
@@ -105,7 +112,7 @@ W Linuksie plik wykonywalny łączy liblzma statycznie i działa w systemie bez 
 
 | Interfejs | Identyfikator | Wersja |
 |---|---|---|
-| Program | `nurt` | 0.1.12, Semantic Versioning 2.0.0 |
+| Program | `nurt` | 0.1.13, Semantic Versioning 2.0.0 |
 | Drzewo składni | `nurt-ast/1` | 1.2; dokumenty wersji 1.1 są czytane bez zmian |
 | Drzewo powiązane | `nurt-bound/1` | 1 |
 | Katalog poleceń | `nurt-catalog/1` | 1 |

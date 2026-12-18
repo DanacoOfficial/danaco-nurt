@@ -18,7 +18,7 @@ Danaco Nurt to jeden plik wykonywalny dla każdego systemu operacyjnego: `nurt` 
 
 ## Systemy i archiwa {#systems-and-archives}
 
-Kod jest budowany i testowany w systemach z pierwszej tabeli. Druga tabela wymienia archiwa wydania 0.1.12.
+Kod jest budowany i testowany w systemach z pierwszej tabeli. Druga tabela wymienia archiwa wydania 0.1.13.
 
 | System | Architektury kodu | Archiwum wydania | Testy |
 |---|---|---|---|
@@ -90,10 +90,10 @@ Każda zmiana jest zapisywana w dzienniku `setup-log.jsonl` w folderze instalacj
 Tryb cichy instaluje bez okna:
 
 ```text
-nurt-0.1.12-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.12-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.12-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
-nurt-0.1.12-x86_64-pc-windows-msvc-setup.exe /S --undo
+nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
+nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S --undo
 ```
 
 | Przełącznik | Skutek |
