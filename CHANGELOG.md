@@ -42,6 +42,11 @@ their own version numbers, described in the specification.
   a canonical that Google chose against the page) and the file
   `coverage-<date>.tsv`. `--pagespeed-key FILE` gives the key of PageSpeed
   Insights; the report names the anonymous call when Google refuses it.
+- `tools/website/request-indexing.py` asks Google through the Indexing API
+  (URL_UPDATED) to crawl the not indexed addresses of the coverage file: the
+  unknown ones first, then the discovered and the crawled ones, the shallow
+  paths before the deep ones, no more than 200 a day, an address again after
+  14 days at the earliest; `indexing-requests.tsv` records every request.
 
 ### Fixed
 

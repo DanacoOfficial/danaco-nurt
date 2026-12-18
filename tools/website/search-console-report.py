@@ -148,7 +148,8 @@ def coverage_report(rows, total):
     lines += table([[name, sum(counts.values()), counts['indexed'], counts['waiting'], counts['other']] for name, counts in sorted(sections.items())],
                    ['Section', 'Addresses', 'Indexed', 'Waiting for Google', 'Other state'])
     problems = [row for row in rows if row['coverage'] not in (INDEXED, *WAITING)
-                or row['robots'] not in ('ALLOWED', '-') or row['fetch'] not in ('SUCCESSFUL', '-')
+                or row['robots'] not in ('ALLOWED', 'ROBOTS_TXT_STATE_UNSPECIFIED', '-')
+                or row['fetch'] not in ('SUCCESSFUL', 'PAGE_FETCH_STATE_UNSPECIFIED', '-')
                 or (row['google_canonical'] not in ('-', row['url']) and row['user_canonical'] == row['url'])]
     lines += ['', '### Addresses with a problem', '', 'A state other than indexed or waiting, a robots or fetch failure, or a canonical that Google chose against the page.', '']
     lines += table([[row['url'].replace(SITE, ''), row['coverage'], row['robots'], row['fetch'], row['google_canonical'].replace(SITE, '')] for row in problems[:PROBLEM_LIMIT]],

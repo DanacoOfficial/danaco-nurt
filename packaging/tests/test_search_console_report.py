@@ -24,6 +24,7 @@ from pathlib import Path
 import packaging_support as support
 
 SCRIPT = support.PACKAGING.parent / "tools" / "website" / "search-console-report.py"
+REQUEST = support.PACKAGING.parent / "tools" / "website" / "request-indexing.py"
 SITE = "https://nurt.danaco-group.pl"
 INDEX = '<?xml version="1.0"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>{child}</loc></sitemap></sitemapindex>'
 URLSET = (
@@ -33,17 +34,18 @@ URLSET = (
 )
 
 
-def load():
-    """Returns the module of the report, or None without the client of the Google API."""
+def load(name, path):
+    """Returns the module of a tool, or None without the client of the Google API."""
     if importlib.util.find_spec("googleapiclient") is None or importlib.util.find_spec("google.oauth2") is None:
         return None
-    specification = importlib.util.spec_from_file_location("search_console_report", SCRIPT)
+    specification = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(specification)
     specification.loader.exec_module(module)
     return module
 
 
-report = load()
+report = load("search_console_report", SCRIPT)
+request = load("request_indexing", REQUEST)
 
 
 def row(path, coverage, **fields):
@@ -96,6 +98,38 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(target.name, "coverage-2026-01-02.tsv")
         self.assertEqual(lines[0].split("\t"), report.COVERAGE_FIELDS)
         self.assertEqual(lines[1].split("\t")[:3], [f"{SITE}/", "PASS", "Submitted and indexed"])
+
+
+@unittest.skipIf(request is None, "the environment web/searchconsole is not installed")
+class RequestIndexingTest(unittest.TestCase):
+    def test_the_unknown_and_shallow_addresses_go_first_and_the_indexed_stay_out(self):
+        rows = [
+            row("/docs/commands/find/", "Crawled - currently not indexed"),
+            row("/docs/commands/", "URL is unknown to Google"),
+            row("/", "Submitted and indexed"),
+            row("/docs/", "URL is unknown to Google"),
+            row("/pl/", "Discovered - currently not indexed"),
+        ]
+        now = datetime.datetime(2026, 1, 2, tzinfo=datetime.timezone.utc)
+        order = [entry["url"].replace(SITE, "") for entry in request.candidates(rows, [], now, 14)]
+        self.assertEqual(order, ["/docs/", "/docs/commands/", "/pl/", "/docs/commands/find/"])
+
+    def test_an_address_asked_for_recently_waits(self):
+        rows = [row("/docs/", "URL is unknown to Google"), row("/legal/", "URL is unknown to Google")]
+        state = [{"time": "2026-01-01T00:00:00+00:00", "url": f"{SITE}/docs/", "coverage": "-", "result": "sent"},
+                 {"time": "2025-12-01T00:00:00+00:00", "url": f"{SITE}/legal/", "coverage": "-", "result": "sent"}]
+        now = datetime.datetime(2026, 1, 2, tzinfo=datetime.timezone.utc)
+        self.assertEqual([entry["url"] for entry in request.candidates(rows, state, now, 14)], [f"{SITE}/legal/"])
+
+    def test_the_state_file_gets_a_header_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "requests.tsv"
+            entry = {"time": "2026-01-02T00:00:00+00:00", "url": f"{SITE}/", "coverage": "-", "result": "sent"}
+            request.append_state(path, [entry])
+            request.append_state(path, [entry])
+            lines = path.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(lines[0].split("\t"), request.STATE_FIELDS)
+        self.assertEqual(len(lines), 3)
 
 
 if __name__ == "__main__":

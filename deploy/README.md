@@ -50,6 +50,15 @@ and by section, the addresses with a problem and the file
 gives the key of PageSpeed Insights for the Core Web Vitals; an anonymous call
 is often refused with HTTP 429.
 
+`tools/website/request-indexing.py --coverage coverage-<date>.tsv --state
+indexing-requests.tsv` asks Google, through the Indexing API, to crawl the
+addresses that are not indexed: the unknown ones first, then the discovered
+and the crawled ones, no more than 200 a day (the quota of the API), an
+address again after 14 days at the earliest. The state file records every
+request, so a daily run goes on where the last one stopped. Google documents
+the Indexing API for pages of job postings and live streams; for other pages
+a request speeds up the crawl and does not guarantee the indexing.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
