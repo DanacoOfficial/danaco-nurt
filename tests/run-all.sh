@@ -23,9 +23,10 @@ set -euo pipefail
 # standard, rules) are areas of the program and are not repeated here. The scope of the
 # program reaches the script in NURT_CHECK_SCOPE (changed or full).
 #
-# The workflow ci.yml and the workflows of the bindings, of the integrations and
-# of the benchmark oracles run only on request (workflow_dispatch), once, on the
-# head of the release branch, before the release is merged into main. This
+# The workflow ci.yml and the workflows of the bindings run only inside the
+# release check (release-check.yml), and the workflows of the integrations and of
+# the benchmark oracles only on request; the release check runs once, on the head
+# of the release branch, before the release is merged into main. This
 # script repeats their checks on that head, adds the refresh of the patterns and
 # the checks of every binding, and records one result for one commit. The
 # release branch is merged into main only after this script has passed on its

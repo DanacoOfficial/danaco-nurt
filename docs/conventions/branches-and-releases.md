@@ -104,11 +104,12 @@ are allowed on it without checks, for as long as its pull request into
    the file headers of the changed files, and the section `[X.Y.Z]` of
    [CHANGELOG.md](../../CHANGELOG.md) made from `[Unreleased]`.
 4. The release command `tools/release/release.sh X.Y.Z --publish` opens the
-   pull request `release-X.Y.Z` → `main`. Its opening starts the full check on
-   GitHub Actions (see [The full check](#the-full-check)), which posts the
-   commit status `nurt/release-check` of the head of `release-X.Y.Z`. A failed
-   check is fixed by a pull request into `release-X.Y.Z`; the change of the
-   branch runs the check again.
+   pull request `release-X.Y.Z` → `main` and starts the full check on GitHub
+   Actions once (see [The full check](#the-full-check)), which posts the
+   commit status `nurt/release-check` of the head of `release-X.Y.Z`. The
+   opening of the pull request and a change of the branch start no check. A
+   failed check is fixed by a pull request into `release-X.Y.Z`, and the
+   release command is run again, which starts the check of the new head.
 5. When the head has the status `nurt/release-check` with the state `success`,
    the signed annotated tag `vX.Y.Z` is created on that head and pushed. The
    workflow [release.yml](../../.github/workflows/release.yml) builds the two
@@ -153,16 +154,17 @@ entry point, the configuration is `.github/verify.json` and the accepted
 exceptions are in `.github/verify-exceptions.tsv`.
 
 The full check runs only for a release, on GitHub Actions. It is the workflow
-[release-check.yml](../../.github/workflows/release-check.yml), which starts
-when the pull request `release-X.Y.Z` → `main` is opened or its branch
-changes, and on request on a release branch:
+[release-check.yml](../../.github/workflows/release-check.yml), which runs
+only on request on a release branch, once the work of the release is
+complete; the pull request `release-X.Y.Z` → `main`, a change of the branch
+and a merge of a fix into it start nothing:
 
 ```sh
 tools/release/full-check.sh release-X.Y.Z
 ```
 
-The script follows the run of the open pull request of the branch (a failed
-run is run again) or starts the workflow on request, and ends with exit code
+The script takes a passed check of the head as it is, follows a run of the
+head in progress or starts the workflow on request, and ends with exit code
 0 only when the head has the status `nurt/release-check` with the state
 `success`. The workflow calls the whole workflow
 [ci.yml](../../.github/workflows/ci.yml) (the hygiene scan, ShellCheck,

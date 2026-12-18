@@ -250,17 +250,51 @@ class ReleaseFunctionsTest(unittest.TestCase):
         done = self.with_stub("if github_dispatch release.yml v0.1.10 abc123 -f version=0.1.10; then echo returned=0; else echo returned=1; fi")
         self.assertIn("returned=1", done.stdout)
 
-    def test_the_release_check_runs_a_failed_run_of_the_pull_request_again(self):
-        (self.dir / "started").touch()
-        (self.dir / "polls").write_text("5\n", encoding="utf-8")
-        (self.dir / "conclusion").write_text("failure\n", encoding="utf-8")
+    def test_the_release_check_is_started_on_request_once_for_the_head(self):
+        """An open pull request into main does not matter: the check is started on request on the branch."""
         override = (
             'github_release_pull_request() { echo 42; }; '
-            f'github_status_state() {{ if [ -e "{self.dir}/rerun" ]; then echo success; else echo failure; fi; }}; '
+            f'github_status_state() {{ if [ -e "{self.dir}/started" ]; then echo success; else echo failure; fi; }}; '
         )
         done = self.with_stub(f"{override} github_release_check release-0.1.10 abc123; echo returned=$?")
         self.assertIn("returned=0", done.stdout, done.stderr)
-        self.assertEqual((self.dir / "rerun").read_text().strip(), "101")
+        self.assertTrue((self.dir / "started").exists())
+        self.assertEqual((self.dir / "watched").read_text().strip(), "101")
+        self.assertFalse((self.dir / "rerun").exists())
+
+    def test_a_release_check_of_the_head_in_progress_is_followed_and_not_started_again(self):
+        body = (
+            'github_latest_run() { echo 77; }; '
+            'gh() { case "$*" in *"workflow run"*) touch "$DIR/started" ;; *status*) echo in_progress ;; esac; }; '
+            'github_follow() { echo "$1" > "$DIR/followed"; }; '
+            'github_status_state() { echo pending; }; '
+            'if github_release_check release-0.1.10 abc123; then echo returned=0; else echo returned=1; fi'
+        )
+        done = self.call(f'DIR="{self.dir}"; {body}')
+        self.assertIn("returned=1", done.stdout, done.stderr)
+        self.assertEqual((self.dir / "followed").read_text().strip(), "77")
+        self.assertFalse((self.dir / "started").exists())
+
+    def test_the_release_command_checks_the_readiness_before_the_pull_request_and_the_check(self):
+        text = SCRIPT.read_text(encoding="utf-8")
+        main = text[text.index("release_main() {"):]
+        order = [
+            main.index('release_prepare_version "$old"'),
+            main.index('release_ready "$version"'),
+            main.index('release_open_pull_request "$version"'),
+            main.index('release_check "$version"'),
+        ]
+        self.assertEqual(order, sorted(order))
+
+    def test_an_open_pull_request_into_the_release_branch_stops_the_readiness(self):
+        body = (
+            'gh() { echo "#7"; }; '
+            'release_ready 0.1.10; echo returned=$?'
+        )
+        done = self.call(f'root="{self.dir}"; {body}')
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("the pull requests #7 into release-0.1.10 are open", done.stderr)
+        self.assertNotIn("returned=", done.stdout)
 
     def test_a_passed_check_is_not_run_again(self):
         override = 'github_status_state() { echo success; }; '

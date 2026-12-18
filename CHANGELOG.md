@@ -31,6 +31,21 @@ their own version numbers, described in the specification.
   Not Track and needs no consent banner. The privacy page describes it in both
   languages, and `check-links` leaves the path `/_stats/` to the web server.
 
+### Changed
+
+- The full check of a release (`release-check.yml`) runs once per release,
+  only on request on a branch `release-X.Y.Z`: the pull request
+  `release-X.Y.Z` → `main`, a change of the release branch and a merge of a
+  fix into it start nothing, and `ci.yml` and the workflows of the Go, Python
+  and Java bindings run only inside it. Its first job stops the run within
+  minutes when a pull request into the release branch is open or the new
+  script `tools/release/release_ready.py` finds the work of the release
+  incomplete: the versions of the components, the dated section of the
+  changelog, the version, the date and the revision of the website and the
+  first entry of its release pages. The release command runs the same checks
+  as its new step `readiness` before it opens the pull request into `main`,
+  and then starts the check itself.
+
 ### Fixed
 
 - `undo … on_conflict: force` of a removed directory tree, or of a rename whose
