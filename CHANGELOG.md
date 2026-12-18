@@ -6,7 +6,7 @@
 <!-- Responsibility:   Release notes of Danaco Nurt: the notable changes of every version in the Keep a Changelog format. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.13, 2026-12-14 -->
+<!-- Version:          0.1.13, 2026-12-18 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -19,6 +19,16 @@ The language, the syntax tree, the command catalog and the C interface carry
 their own version numbers, described in the specification.
 
 ## [Unreleased]
+
+### Fixed
+
+- A sentence about the current release in a file that keeps the versions of
+  earlier releases (`HISTORICAL_FILES` of `tools/release/bump_version.py`)
+  carries the mark `<!-- current-version -->X.Y.Z<!-- /current-version -->`:
+  the version step raises every mark outside the test data, and
+  `bump_version.py --components --expect X.Y.Z` of the release readiness names
+  every mark that names another version. `docs/integrators/README.md` named
+  release 0.1.12 in the 0.1.13 documentation.
 
 ## [0.1.13] - 2026-12-18
 
