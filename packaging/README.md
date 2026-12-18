@@ -81,7 +81,8 @@ The program archive of Linux and macOS contains the directory `nurt-<version>-<t
 |---|---|---|
 | `nurt` | executable | yes |
 | `sh`, `bash`, `pwsh`, `node`, `npm`, `npx` | symbolic links to `nurt`, the names of the compatibility interpreters | yes |
-| `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md` | texts | yes |
+| `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md`, `SECURITY.md` | texts | yes |
+| `THIRD-PARTY-NOTICES` | the third-party crates of the program with their license texts, written by `tools/release/third_party_notices.py` (`--third-party` of `pack.py`) | yes in a release |
 | `branding/` | the images that `README.md` shows, under the paths of the repository | yes |
 | `man/man1/*.1` | manual pages | no |
 | `completions/nurt.bash`, `completions/_nurt`, `completions/nurt.fish` | shell completions | no |
@@ -95,6 +96,7 @@ The library archive contains the directory `nurt-lib-<version>-<target>/` with:
 | `libnurt.so.1` | shared library (glibc Linux); `libnurt.1.dylib` on macOS | yes |
 | `nurt.h`, `nurt.pc` | C header and pkg-config file; `nurt.pc` defines `prefix`, `libdir` and `includedir` on separate lines | yes |
 | `LICENSE`, `NOTICE` | license texts | yes |
+| `THIRD-PARTY-NOTICES` | the third-party crates of the library with their license texts (`--library-third-party` of `pack.py`) | yes in a release |
 
 On musl targets (`x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`) the library archive holds the static library instead: `--library` points to `libnurt_ffi.a`, which `pack.py` packs as `libnurt.a` next to `nurt.h`, `nurt.pc`, `LICENSE` and `NOTICE`. In `nurt.pc` of a musl archive `Libs:` is `-L${libdir} -lnurt` and `Libs.private:` lists the system libraries of a static link, so that `pkg-config --static --libs nurt` is enough to link a C program (`examples/c/hello.c` is the example; `tools/release/build-release.sh` builds and runs it). On musl the library is static (`libnurt.a`) and must not be linked into one program with another static library written in Rust.
 
@@ -113,7 +115,9 @@ The linker stays the default `cc`: `zig cc` as the linker adds a second C runtim
 
 `build-deb.sh` takes the library archive with `--lib-artifact`; `nurt.spec.in` lists it as `Source1`.
 
-Windows archives hold their files at the top level: the program archive `nurt.exe`, `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md`, `completions/` and `doc/`; the library archive `nurt.dll`, `nurt.h`, `LICENSE` and `NOTICE`. The packages only deliver the service files; `nurt service install` installs the service.
+Windows archives hold their files at the top level: the program archive `nurt.exe`, `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES`, `README.md`, `CHANGELOG.md`, `SECURITY.md`, `completions/` and `doc/`; the library archive `nurt.dll`, `nurt.h`, `LICENSE`, `NOTICE` and `THIRD-PARTY-NOTICES`.
+
+`tools/release/third_party_notices.py --root <repository> --target <target> --output <file> [--package nurt-ffi]` writes `THIRD-PARTY-NOTICES`: the crates that `cargo metadata --filter-platform <target>` resolves as normal dependencies of `nurt-cli` (or of `nurt-ffi`), without procedural macros, build and development dependencies and the packages of the repository, except the copies under `crates/third_party/`. Each crate is listed with its version, license expression and repository, and with the license files that it distributes (`LICENSE*`, `LICENCE*`, `COPYING*`, `COPYRIGHT*`, `NOTICE*`); a text shared by several crates is written once. A crate of the registry without a license file gets the standard text of its license from `packaging/release/license-texts/` (MIT, BSD-3-Clause, Zlib, the LLVM exception; Apache-2.0 is the file `LICENSE`) with the authors of its manifest; a copy under `crates/third_party/` without a license file points to `NOTICE`. A crate with neither a license expression nor a license file stops the release (exit code 1). `tools/release/build-release.sh` and the job of macOS of `release.yml` run it for every target before `pack.py`. The packages only deliver the service files; `nurt service install` installs the service.
 
 ### Windows setup wizard
 

@@ -42,6 +42,12 @@ LEGACY_CERTIFICATE = CERTIFICATE_DIRECTORY / "danaco-nurt-codesign-0.1.1-0.1.5.p
 PASSWORD = "stand-in-password-4c1f"
 
 CARGO = r"""#!/bin/bash
+# cargo metadata of tools/release/third_party_notices.py: the two packages of the
+# workspace without dependencies, so the notices list no crate.
+if [ "$1" = metadata ]; then
+  printf '{"packages":[{"id":"cli","name":"nurt-cli","version":"0.0.0","manifest_path":"%s/crates/nurt/Cargo.toml","targets":[]},{"id":"ffi","name":"nurt-ffi","version":"0.0.0","manifest_path":"%s/crates/nurt-ffi/Cargo.toml","targets":[]}],"workspace_members":["cli","ffi"],"resolve":{"nodes":[{"id":"cli","deps":[]},{"id":"ffi","deps":[]}]}}\n' "$PWD" "$PWD"
+  exit 0
+fi
 echo "cargo $*" >> "$STUB_LOG"
 target_dir="${CARGO_TARGET_DIR:?}"
 words=" $* "

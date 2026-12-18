@@ -6,7 +6,7 @@
 // Responsibility:   Texts of the installation plan and of the entries of the setup log, as the review screen and the log of the undo show them.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Texts of the plan and of the entries of the setup log.
@@ -24,15 +24,14 @@ pub(crate) fn plan(options: &Options, user: &UserPaths) -> Vec<String> {
         format!("create folder {}", layout.bin.display()),
         format!("copy nurt.exe to {}", layout.bin.display()),
     ];
+    items.push(texts_text(
+        &layout.root.display().to_string(),
+        layout.dedicated,
+    ));
     if layout.docs {
         items.push(format!(
             "copy the documentation to {}",
             layout.doc().display()
-        ));
-    } else {
-        items.push(format!(
-            "copy LICENSE and NOTICE to {}",
-            layout.root.display()
         ));
     }
     if options.interpreters {
@@ -144,7 +143,21 @@ fn describe_files(dir: &str, files: &[FileRecord]) -> String {
     } else if dir.to_ascii_lowercase().ends_with("\\completions") {
         format!("copy the tab completion scripts to {dir}")
     } else {
-        format!("copy LICENSE and NOTICE to {dir}")
+        texts_text(
+            dir,
+            files
+                .iter()
+                .any(|file| file.path.eq_ignore_ascii_case("README.md")),
+        )
+    }
+}
+
+/// Text of the entry of the license texts and, in a root of Nurt alone, of the product texts.
+fn texts_text(dir: &str, product: bool) -> String {
+    if product {
+        format!("copy README.md, CHANGELOG.md, SECURITY.md and the license texts to {dir}")
+    } else {
+        format!("copy LICENSE, NOTICE and THIRD-PARTY-NOTICES to {dir}")
     }
 }
 

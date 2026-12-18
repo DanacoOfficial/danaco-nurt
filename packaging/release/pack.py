@@ -7,7 +7,7 @@
 # Responsibility:   Script pack.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.13, 2026-12-04
+# Version:          0.1.13, 2026-12-18
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Assemble the release archives of one target.
@@ -29,7 +29,11 @@ The program archive nurt-<version>-<target> contains:
   nurt-compat or          script of the packages that registers the names of the
   nurt-compat.ps1         compatibility interpreters (shell; PowerShell on Windows)
   LICENSE, NOTICE,        texts of the repository
-  README.md, CHANGELOG.md
+  README.md, CHANGELOG.md,
+  SECURITY.md
+  THIRD-PARTY-NOTICES     the third-party crates of the program with their
+                          license texts (--third-party, written by
+                          tools/release/third_party_notices.py)
   branding/               images that README.md shows
   man/man<N>/*            manual pages (--man; not in Windows archives)
   completions/*           shell completions (--completions)
@@ -47,12 +51,14 @@ when --library is given:
                           it lists the libraries of a static link in
                           Libs.private
   LICENSE, NOTICE         texts of the repository
+  THIRD-PARTY-NOTICES     the third-party crates of the library (--library-third-party)
 
 Usage:
 
   pack.py --root REPO --version VERSION --target TARGET --binary FILE
           --output DIR [--library FILE] [--man DIR] [--completions DIR]
-          [--site DIR] [--epoch SECONDS]
+          [--site DIR] [--epoch SECONDS] [--third-party FILE]
+          [--library-third-party FILE]
 """
 
 import argparse
@@ -66,7 +72,8 @@ import time
 import zipfile
 from pathlib import Path
 
-ROOT_TEXTS = ("LICENSE", "NOTICE", "README.md", "CHANGELOG.md")
+ROOT_TEXTS = ("LICENSE", "NOTICE", "README.md", "CHANGELOG.md", "SECURITY.md")
+THIRD_PARTY = "THIRD-PARTY-NOTICES"
 # Images that README.md shows from the directory `branding`; the archive holds
 # them under the same paths, so that the packed README.md displays them.
 README_IMAGE = re.compile(r'(?:src|srcset)="(branding/[^"]+)"')
@@ -127,6 +134,8 @@ def parse_arguments(argv):
     parser.add_argument("--completions", type=Path, help="directory with the completion scripts")
     parser.add_argument("--site", type=Path, help="directory of the documentation site")
     parser.add_argument("--epoch", type=int, default=None, help="time of the entries, seconds")
+    parser.add_argument("--third-party", type=Path, help="THIRD-PARTY-NOTICES of the program")
+    parser.add_argument("--library-third-party", type=Path, help="THIRD-PARTY-NOTICES of the library")
     return parser.parse_args(argv)
 
 
@@ -175,6 +184,8 @@ def collect(arguments):
                 entries[f"doc/{path.relative_to(arguments.site).as_posix()}"] = path
     script = COMPAT_SCRIPT_WINDOWS if windows else COMPAT_SCRIPT_UNIX
     entries[script.name] = arguments.root / script
+    if arguments.third_party is not None:
+        entries[THIRD_PARTY] = arguments.third_party
     for path, source in entries.items():
         if isinstance(source, Path) and not source.is_file():
             raise PackError(f"{source} does not exist (needed for {path})")
@@ -198,6 +209,10 @@ def collect_library(arguments):
         if not source.is_file():
             raise PackError(f"{source} does not exist")
         entries[text] = source
+    if arguments.library_third_party is not None:
+        if not arguments.library_third_party.is_file():
+            raise PackError(f"{arguments.library_third_party} does not exist (needed for {THIRD_PARTY})")
+        entries[THIRD_PARTY] = arguments.library_third_party
     if not arguments.library.is_file():
         raise PackError(f"{arguments.library} does not exist (needed for {library})")
     return entries

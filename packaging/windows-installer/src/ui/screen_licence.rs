@@ -159,7 +159,7 @@ impl App {
             note_y,
             W,
             &[Run::sans(
-                "The files LICENSE and NOTICE are also copied to the installation folder.",
+                "The files LICENSE, NOTICE and THIRD-PARTY-NOTICES are also copied to the installation folder.",
                 13.0,
                 400.0,
                 pal.text_soft,

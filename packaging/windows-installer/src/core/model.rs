@@ -175,6 +175,9 @@ pub(crate) struct Layout {
     pub(crate) root: PathBuf,
     /// The documentation goes to `root\doc`.
     pub(crate) docs: bool,
+    /// The root belongs to Nurt alone: `nurt.exe` is in a folder named `bin` below it. Only such
+    /// a root gets the product texts and keeps the previous version on an update.
+    pub(crate) dedicated: bool,
 }
 
 impl Layout {
@@ -193,6 +196,7 @@ impl Layout {
             bin: bin.to_path_buf(),
             root,
             docs: docs && named_bin,
+            dedicated: named_bin,
         }
     }
 

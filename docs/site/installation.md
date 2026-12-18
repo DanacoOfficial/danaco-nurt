@@ -87,6 +87,8 @@ Every release carries a setup wizard for each Windows architecture, `nurt-<versi
 
 Every change is recorded in the log `setup-log.jsonl` in the installation folder (format `nurt-setup-log/1`). The program is listed in "Installed apps"; its entry, the shortcut "Uninstall Danaco Nurt" and `uninstall.exe` in the installation folder reverse the installation log and remove the program, its shortcuts, its `PATH` entry and its Windows Terminal profile. `nurt.toml` stays unless `--remove-config` is given. Starting the setup again on an installed computer offers Repair (or Update, when the setup carries another version) and Undo.
 
+The installation folder holds `bin\nurt.exe` with the interpreter names, the texts of the product `README.md`, `CHANGELOG.md` and `SECURITY.md`, the license texts `LICENSE`, `NOTICE` and `THIRD-PARTY-NOTICES` (the third-party crates of the program with their licenses), `uninstall.exe`, `nurt.ico`, `setup-log.jsonl` and, when the documentation was chosen, `doc\` with this documentation. A folder not named `bin` that the program shares with other programs gets `nurt.exe` and the license texts only.
+
 The silent mode installs without a window:
 
 ```text
@@ -136,12 +138,12 @@ The folder is at the end of `PATH` on Windows, so `cmd.exe` of the system and an
 
 | Archive | Files |
 |---|---|
-| Program, Linux and macOS, directory `nurt-<version>-<target>/` | `nurt`, the symbolic links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx` to it, `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md`, `man/`, `completions/`, `doc/` |
-| Program, Windows, files at the top level | `nurt.exe`, `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md`, `completions/`, `doc/` |
+| Program, Linux and macOS, directory `nurt-<version>-<target>/` | `nurt`, the symbolic links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx` to it, `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES`, `README.md`, `CHANGELOG.md`, `SECURITY.md`, `man/`, `completions/`, `doc/` |
+| Program, Windows, files at the top level | `nurt.exe`, `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES`, `README.md`, `CHANGELOG.md`, `SECURITY.md`, `completions/`, `doc/` |
 | Setup wizard, Windows, one file `nurt-<version>-<target>-setup.exe` | the Windows program archive and the wizard that installs it |
-| C library, Linux and macOS, directory `nurt-lib-<version>-<target>/` | `libnurt.so.1` or `libnurt.1.dylib`, `nurt.h`, `nurt.pc`, `LICENSE`, `NOTICE` |
-| C library, Linux musl, directory `nurt-lib-<version>-<target>/` | `libnurt.a` (static), `nurt.h`, `nurt.pc`, `LICENSE`, `NOTICE` |
-| C library, Windows, files at the top level | `nurt.dll`, `nurt.h`, `LICENSE`, `NOTICE` |
+| C library, Linux and macOS, directory `nurt-lib-<version>-<target>/` | `libnurt.so.1` or `libnurt.1.dylib`, `nurt.h`, `nurt.pc`, `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES` |
+| C library, Linux musl, directory `nurt-lib-<version>-<target>/` | `libnurt.a` (static), `nurt.h`, `nurt.pc`, `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES` |
+| C library, Windows, files at the top level | `nurt.dll`, `nurt.h`, `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES` |
 
 The C library archives are published for the targets that have a library; the installers `install.sh` and `install.ps1` install the program archive only.
 

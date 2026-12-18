@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (payload).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-08
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -24,7 +24,15 @@ fn destinations_follow_the_layout() {
     );
     assert_eq!(
         destination("README.md", &layout, false),
-        Some(PathBuf::from("C:\\N\\doc\\README.md"))
+        Some(PathBuf::from("C:\\N\\README.md"))
+    );
+    assert_eq!(
+        destination("THIRD-PARTY-NOTICES", &layout, false),
+        Some(PathBuf::from("C:\\N\\THIRD-PARTY-NOTICES"))
+    );
+    assert_eq!(
+        destination("branding/svg/mark.svg", &layout, false),
+        Some(PathBuf::from("C:\\N\\branding\\svg\\mark.svg"))
     );
     assert_eq!(
         destination("completions/_nurt.ps1", &layout, false),
@@ -32,6 +40,11 @@ fn destinations_follow_the_layout() {
     );
     let bare = Layout::of(Path::new("C:\\Tools\\Nurt"), true);
     assert_eq!(destination("README.md", &bare, false), None);
+    assert_eq!(destination("branding/svg/mark.svg", &bare, false), None);
+    assert_eq!(
+        destination("THIRD-PARTY-NOTICES", &bare, false),
+        Some(PathBuf::from("C:\\Tools\\Nurt\\THIRD-PARTY-NOTICES"))
+    );
     assert_eq!(
         destination("LICENSE", &bare, false),
         Some(PathBuf::from("C:\\Tools\\Nurt\\LICENSE"))
@@ -54,12 +67,9 @@ fn the_documentation_follows_the_archive_as_install_ps1_places_it() {
     );
     assert_eq!(
         place("CHANGELOG.md"),
-        Some(PathBuf::from("D:\\Nurt\\doc\\CHANGELOG.md"))
+        Some(PathBuf::from("D:\\Nurt\\CHANGELOG.md"))
     );
-    assert_eq!(
-        place("NOTICE"),
-        Some(PathBuf::from("D:\\Nurt\\doc\\NOTICE"))
-    );
+    assert_eq!(place("NOTICE"), Some(PathBuf::from("D:\\Nurt\\NOTICE")));
     assert_eq!(
         place("completions/nurt.bash"),
         Some(PathBuf::from("D:\\Nurt\\doc\\completions\\nurt.bash"))
@@ -87,14 +97,24 @@ fn a_folder_not_named_bin_takes_the_program_and_the_notices_only() {
 }
 
 #[test]
-fn the_documentation_can_be_left_out() {
+fn the_documentation_can_be_left_out_and_the_product_texts_stay() {
     let layout = Layout::of(Path::new("D:\\Nurt\\bin"), false);
     assert_eq!(
         destination("nurt.exe", &layout, false),
         Some(PathBuf::from("D:\\Nurt\\bin\\nurt.exe"))
     );
     assert_eq!(destination("doc/index.html", &layout, false), None);
-    assert_eq!(destination("README.md", &layout, false), None);
+    for text in [
+        "README.md",
+        "CHANGELOG.md",
+        "SECURITY.md",
+        "THIRD-PARTY-NOTICES",
+    ] {
+        assert_eq!(
+            destination(text, &layout, false),
+            Some(PathBuf::from(format!("D:\\Nurt\\{text}")))
+        );
+    }
     assert_eq!(
         destination("LICENSE", &layout, false),
         Some(PathBuf::from("D:\\Nurt\\LICENSE"))

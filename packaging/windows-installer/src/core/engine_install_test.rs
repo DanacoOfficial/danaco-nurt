@@ -58,10 +58,12 @@ fn assert_installed(fixture: &Fixture, summary: &Summary) {
     let root = fixture.root();
     for file in [
         "bin\\nurt.exe",
-        "doc\\README.md",
-        "doc\\CHANGELOG.md",
-        "doc\\LICENSE",
-        "doc\\NOTICE",
+        "README.md",
+        "CHANGELOG.md",
+        "SECURITY.md",
+        "LICENSE",
+        "NOTICE",
+        "THIRD-PARTY-NOTICES",
         "doc\\index.html",
         "doc\\spec\\catalog.html",
         "doc\\completions\\_nurt.ps1",

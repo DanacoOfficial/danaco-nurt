@@ -34,6 +34,7 @@ BeforeAll {
         New-Item -ItemType Directory -Force -Path (Join-Path $top 'doc') | Out-Null
         if (-not $WithoutExecutable) { Set-Content -LiteralPath (Join-Path $top 'nurt.exe') -Value "nurt $Version" }
         Set-Content -LiteralPath (Join-Path $top 'NOTICE') -Value 'notice'
+        Set-Content -LiteralPath (Join-Path $top 'README.md') -Value 'readme'
         Set-Content -LiteralPath (Join-Path $top 'doc' 'guide.md') -Value 'guide'
         $directory = Join-Path $Root "download/v$Version"
         New-Item -ItemType Directory -Force -Path $directory | Out-Null
@@ -91,9 +92,21 @@ Describe 'install.ps1' {
             $result = Invoke-Installer @{ NURT_VERSION = 'v1.2.3'; NURT_RELEASES_URL = $script:Releases; NURT_INSTALL_DIR = $script:Bin; NURT_NO_PATH_UPDATE = '1' }
             $result.ExitCode | Should -Be 0 -Because $result.Output
             Get-Content -LiteralPath (Join-Path $script:Bin 'nurt.exe') | Should -Be 'nurt 1.2.3'
-            Join-Path (Split-Path -Parent $script:Bin) 'doc' 'NOTICE' | Should -Exist
+            Join-Path (Split-Path -Parent $script:Bin) 'NOTICE' | Should -Exist
+            Join-Path (Split-Path -Parent $script:Bin) 'README.md' | Should -Exist
             Join-Path (Split-Path -Parent $script:Bin) 'doc' 'guide.md' | Should -Exist
+            Join-Path (Split-Path -Parent $script:Bin) 'doc' 'NOTICE' | Should -Not -Exist
             $result.Output | Should -Match 'installed nurt 1\.2\.3'
+        }
+
+        It 'puts the license texts next to a program outside a folder bin and no documentation' {
+            New-Release -Root $script:Releases -Version '1.2.3'
+            $tools = Join-Path $script:Work 'tools'
+            $result = Invoke-Installer @{ NURT_VERSION = 'v1.2.3'; NURT_RELEASES_URL = $script:Releases; NURT_INSTALL_DIR = $tools; NURT_NO_PATH_UPDATE = '1' }
+            $result.ExitCode | Should -Be 0 -Because $result.Output
+            Join-Path $tools 'NOTICE' | Should -Exist
+            Join-Path $tools 'README.md' | Should -Not -Exist
+            Join-Path $script:Work 'doc' | Should -Not -Exist
         }
 
         It 'resolves the latest release from its checksum list' {

@@ -6,7 +6,7 @@
 # Responsibility:   Script test_pack.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.13, 2026-12-04
+# Version:          0.1.13, 2026-12-18
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of packaging/release/pack.py."""
@@ -33,8 +33,13 @@ class PackTest(unittest.TestCase):
         self.repository = self.root / "repository"
         (self.repository / "crates" / "nurt-ffi" / "include").mkdir(parents=True)
         (self.repository / "crates" / "nurt-ffi" / "include" / "nurt.h").write_text("/* header */\n")
-        for name in ("LICENSE", "NOTICE", "README.md", "CHANGELOG.md"):
+        for name in ("LICENSE", "NOTICE", "README.md", "CHANGELOG.md", "SECURITY.md"):
             (self.repository / name).write_text(f"{name}\n")
+        self.third_party = self.root / "third-party" / "THIRD-PARTY-NOTICES"
+        self.third_party.parent.mkdir()
+        self.third_party.write_text("crates of the program\n")
+        self.library_third_party = self.root / "third-party" / "LIBRARY-NOTICES"
+        self.library_third_party.write_text("crates of the library\n")
         (self.repository / "packaging" / "common").mkdir(parents=True)
         for name in ("nurt-compat", "nurt-compat.ps1"):
             (self.repository / "packaging" / "common" / name).write_text(f"{name}\n")
@@ -101,7 +106,7 @@ class PackTest(unittest.TestCase):
             self.assertEqual(archive.getmember(f"{top}/nurt").uid, 0)
         expected = {
             "nurt", "nurt-compat", "LICENSE", "NOTICE", "README.md",
-            "CHANGELOG.md", "man/man1/nurt.1", "man/man1/nurt-trash.1",
+            "CHANGELOG.md", "SECURITY.md", "man/man1/nurt.1", "man/man1/nurt-trash.1",
             "completions/nurt.bash", "completions/_nurt.ps1", "doc/index.html",
             "doc/commands/find.html",
         }
@@ -166,17 +171,33 @@ class PackTest(unittest.TestCase):
 
     def test_windows_program_archive_has_the_files_at_the_top_level(self):
         target = "x86_64-pc-windows-msvc"
-        result = self.pack(target, self.root / "out", "--library", str(self.library), "--man", str(self.man))
+        result = self.pack(
+            target, self.root / "out", "--library", str(self.library), "--man", str(self.man),
+            "--third-party", str(self.third_party), "--library-third-party", str(self.library_third_party),
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             self.names(self.root / "out" / f"nurt-0.1.0-{target}.zip"),
-            {"nurt.exe", "nurt-compat.ps1", "LICENSE", "NOTICE", "README.md", "CHANGELOG.md", "completions/nurt.bash",
-             "completions/_nurt.ps1", "doc/index.html", "doc/commands/find.html"},
+            {"nurt.exe", "nurt-compat.ps1", "LICENSE", "NOTICE", "README.md", "CHANGELOG.md", "SECURITY.md",
+             "THIRD-PARTY-NOTICES", "completions/nurt.bash", "completions/_nurt.ps1", "doc/index.html",
+             "doc/commands/find.html"},
         )
         self.assertEqual(
             self.names(self.root / "out" / f"nurt-lib-0.1.0-{target}.zip"),
-            {"nurt.dll", "nurt.h", "LICENSE", "NOTICE"},
+            {"nurt.dll", "nurt.h", "LICENSE", "NOTICE", "THIRD-PARTY-NOTICES"},
         )
+        with zipfile.ZipFile(self.root / "out" / f"nurt-0.1.0-{target}.zip") as archive:
+            self.assertEqual(archive.read("THIRD-PARTY-NOTICES"), b"crates of the program\n")
+        with zipfile.ZipFile(self.root / "out" / f"nurt-lib-0.1.0-{target}.zip") as archive:
+            self.assertEqual(archive.read("THIRD-PARTY-NOTICES"), b"crates of the library\n")
+
+    def test_a_missing_third_party_file_of_the_library_stops_the_packing(self):
+        result = self.pack(
+            "x86_64-unknown-linux-gnu", self.root / "out", "--library", str(self.library),
+            "--library-third-party", str(self.root / "absent"),
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("THIRD-PARTY-NOTICES", result.stderr)
 
     def test_archives_are_reproducible(self):
         for target, suffix in (("x86_64-unknown-linux-gnu", "tar.gz"), ("x86_64-pc-windows-msvc", "zip")):

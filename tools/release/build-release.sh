@@ -814,10 +814,17 @@ for target in "${targets[@]}"; do
   library_args=(--library "$library")
   man_args=(--man "$work/man")
   case "$target" in *-windows-*) man_args=() ;; esac
+  log "third-party notices $target"
+  python3 -I "$root/tools/release/third_party_notices.py" --root "$root" --target "$target" \
+    --output "$work/third-party/$target/program/THIRD-PARTY-NOTICES"
+  python3 -I "$root/tools/release/third_party_notices.py" --root "$root" --target "$target" \
+    --package nurt-ffi --output "$work/third-party/$target/library/THIRD-PARTY-NOTICES"
   log "pack $target"
   python3 -I "$root/packaging/release/pack.py" --root "$root" --version "$version" \
     --target "$target" --binary "$binary" "${library_args[@]}" "${man_args[@]}" \
-    --completions "$work/completions" --site "$work/site" --output "$output"
+    --completions "$work/completions" --site "$work/site" --output "$output" \
+    --third-party "$work/third-party/$target/program/THIRD-PARTY-NOTICES" \
+    --library-third-party "$work/third-party/$target/library/THIRD-PARTY-NOTICES"
   case "$target" in
     *-windows-*) if [ "$setup" -eq 1 ]; then build_setup "$target"; fi ;;
   esac

@@ -243,7 +243,7 @@ impl Install<'_> {
             placed.insert(destination.display().to_string().to_ascii_lowercase());
             let folder = if file.name.eq_ignore_ascii_case("nurt.exe") {
                 self.layout.bin.clone()
-            } else if self.layout.docs {
+            } else if self.layout.docs && destination.starts_with(self.layout.doc()) {
                 self.layout.doc()
             } else {
                 self.layout.root.clone()

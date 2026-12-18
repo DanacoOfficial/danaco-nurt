@@ -119,7 +119,9 @@ For the default folder of the scope `user` (`<root>` is `%LOCALAPPDATA%\Programs
 | Place | Content |
 |---|---|
 | `<root>\bin\nurt.exe` | the program |
-| `<root>\doc\` | the documentation site, completion scripts, `README.md`, `CHANGELOG.md`, `LICENSE`, `NOTICE` |
+| `<root>\README.md`, `<root>\CHANGELOG.md`, `<root>\SECURITY.md`, `<root>\branding\` | the texts of the product and the images that `README.md` shows, with or without the documentation |
+| `<root>\LICENSE`, `<root>\NOTICE`, `<root>\THIRD-PARTY-NOTICES` | the license of the product, its notice and the third-party crates of the program with their licenses; a folder of `nurt.exe` not named `bin` gets these three texts and the program only |
+| `<root>\doc\` | the documentation site and the completion scripts (option) |
 | `<root>\uninstall.exe` | a copy of the setup; started under this name it undoes the installation |
 | `<root>\nurt.ico` | the icon of the shortcuts and of the entry in "Installed apps" |
 | `<root>\setup-log.jsonl` | the setup log |

@@ -6,7 +6,7 @@
 // Responsibility:   The embedded program archive: verification of its SHA-256 sum, listing, reading of texts and extraction with the sum of every file.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-11-28
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The embedded program archive.
@@ -122,12 +122,26 @@ pub(crate) fn list() -> SetupResult<Vec<Item>> {
     Ok(items)
 }
 
+/// Texts that every installation gets next to the program, because the licenses ask for them to
+/// travel with every copy: the license of the product, its notice and the licenses of the
+/// third-party crates of the program.
+pub(crate) const LICENSE_TEXTS: [&str; 3] = ["LICENSE", "NOTICE", "THIRD-PARTY-NOTICES"];
+
+/// Texts of the product that a root of Nurt alone gets as well, with or without the
+/// documentation: what the program is, what changed and how to report a vulnerability.
+pub(crate) const PRODUCT_TEXTS: [&str; 3] = ["README.md", "CHANGELOG.md", "SECURITY.md"];
+
+/// Folder of the images that `README.md` shows.
+const README_IMAGES: &str = "branding/";
+
 /// Whether the archive file is installed also without the documentation: the
-/// program, the licence files and the completions of PowerShell.
+/// program, the license and product texts, the images of the README and the
+/// completions of PowerShell.
 fn is_program_file(name: &str) -> bool {
     name.eq_ignore_ascii_case("nurt.exe")
-        || name == "LICENSE"
-        || name == "NOTICE"
+        || LICENSE_TEXTS.contains(&name)
+        || PRODUCT_TEXTS.contains(&name)
+        || name.starts_with(README_IMAGES)
         || name == "completions/_nurt.ps1"
 }
 
@@ -272,14 +286,23 @@ pub(crate) fn extract(
 
 /// Where a file of the archive goes in an installation; `None` when it is not installed.
 ///
-/// `nurt.exe` goes to the folder of the program. With the documentation the other files go to
-/// `doc` as `install.ps1` places them (the files of the archive folder `doc` at the top of
-/// `doc`). `LICENSE` and `NOTICE` are always installed, because the license asks for the notice
-/// to travel with every distribution; the completions only when `completions` is set.
+/// `nurt.exe` goes to the folder of the program. `LICENSE`, `NOTICE` and `THIRD-PARTY-NOTICES`
+/// always go to the root, because the licenses ask for them to travel with every copy. A root of
+/// Nurt alone (the program in a folder `bin`) gets `README.md`, `CHANGELOG.md`, `SECURITY.md` and
+/// the images of the README in its root too, with or without the documentation; a folder shared
+/// with other programs gets no file that another program could also name. With the documentation
+/// the other files go to `doc` as `install.ps1` places them (the files of the archive folder `doc`
+/// at the top of `doc`); the completions without it only when `completions` is set.
 pub(crate) fn destination(name: &str, layout: &Layout, completions: bool) -> Option<PathBuf> {
     let relative = name.replace('/', "\\");
     if name.eq_ignore_ascii_case("nurt.exe") {
         return Some(layout.exe());
+    }
+    if LICENSE_TEXTS.contains(&name) {
+        return Some(layout.root.join(&relative));
+    }
+    if PRODUCT_TEXTS.contains(&name) || name.starts_with(README_IMAGES) {
+        return layout.dedicated.then(|| layout.root.join(&relative));
     }
     let base = if layout.docs {
         layout.doc()
@@ -292,9 +315,6 @@ pub(crate) fn destination(name: &str, layout: &Layout, completions: bool) -> Opt
         } else {
             (completions && name == "completions/_nurt.ps1").then(|| base.join(&relative))
         };
-    }
-    if name == "LICENSE" || name == "NOTICE" {
-        return Some(base.join(&relative));
     }
     if !layout.docs {
         return None;

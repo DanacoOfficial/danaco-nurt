@@ -141,9 +141,9 @@ fn a_locked_file_leaves_the_earlier_installation_intact() {
 fn a_failure_in_the_middle_of_the_copy_removes_the_files_placed_before() {
     let _guard = serial();
     let fixture = Fixture::new();
-    fs::create_dir_all(fixture.root().join("doc")).unwrap();
-    fs::write(fixture.root().join("doc\\README.md"), b"mine").unwrap();
-    let held = lock(&fixture.root().join("doc\\README.md"));
+    fs::create_dir_all(fixture.root()).unwrap();
+    fs::write(fixture.root().join("README.md"), b"mine").unwrap();
+    let held = lock(&fixture.root().join("README.md"));
     let (registry_before, path_before) = (registry_state(), user_path());
 
     let failure = failure(install_plain(&fixture.basic(), &fixture.user));
@@ -153,13 +153,10 @@ fn a_failure_in_the_middle_of_the_copy_removes_the_files_placed_before() {
     assert!(failure.rolled_back);
     assert_eq!(
         tree(&fixture.root()),
-        vec!["doc\\".to_string(), "doc\\README.md".to_string()],
+        vec!["README.md".to_string()],
         "only what was there before"
     );
-    assert_eq!(
-        fs::read(fixture.root().join("doc\\README.md")).unwrap(),
-        b"mine"
-    );
+    assert_eq!(fs::read(fixture.root().join("README.md")).unwrap(), b"mine");
     assert_eq!(registry_state(), registry_before);
     assert_eq!(user_path(), path_before);
 }

@@ -22,6 +22,20 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Every release archive carries `THIRD-PARTY-NOTICES`: the third-party
+  crates compiled into the program (or the library) of the target, with
+  version, license expression, repository and the license texts, each text
+  written once. `tools/release/third_party_notices.py` writes it from
+  `cargo metadata`; a crate without a license file gets the standard text of
+  its license from `packaging/release/license-texts/`. The archives also
+  carry `SECURITY.md`.
+- The Windows setup and `install.ps1` put `README.md`, `CHANGELOG.md`,
+  `SECURITY.md`, `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES` and the images of
+  the README into the root of the installation, with or without the
+  documentation; until now `README.md` and `CHANGELOG.md` came only with the
+  optional documentation, inside `doc\`. A folder not named `bin` that the
+  program shares with other programs gets `nurt.exe` and the three license
+  texts only (`install.ps1` gave it no license text at all).
 - A hotfix lane into `main`: a pull request from a branch `hotfix/<topic>`
   into `main` that changes only comments, file headers and the prose of
   Markdown files is merged without a release. The workflow `Hotfix`
