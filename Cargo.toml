@@ -363,7 +363,7 @@ getrandom = "0.4.3"
 fastrand = "2.5.0"
 
 # Extensions.
-wasmtime = "51.0.1"
+wasmtime = "51.0.2"
 libloading = "0.9.1"
 
 # Concurrency and core utilities.
