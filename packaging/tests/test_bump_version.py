@@ -6,7 +6,7 @@
 # Responsibility:   Tests of tools/release/bump_version.py: the rule of every kind of file that carries the version.
 # Dependencies:     git
 # Author:           Danaco Official
-# Version:          0.1.13, 2026-12-10
+# Version:          0.1.13, 2026-12-18
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of tools/release/bump_version.py on a repository of its own."""
@@ -139,6 +139,28 @@ class BumpVersionTest(unittest.TestCase):
         text = self.read("docs/integrators/README.md")
         self.assertIn("Version:          0.1.10, 2026-12-05", text)
         self.assertIn("Up to 0.1.9 the library", text)
+
+    def test_the_mark_of_the_current_version_follows_the_release_outside_the_test_data(self):
+        """A sentence about the current release carries the mark, also in a historical file."""
+        mark = "<!-- current-version -->{}<!-- /current-version -->"
+        (self.root / "docs/integrators").mkdir(parents=True)
+        (self.root / "docs/integrators/README.md").write_text(f"Up to 0.1.9 the library had no front end; the build of release {mark.format('0.1.9')} has one.\n", encoding="utf-8")
+        (self.root / "tests/corpus/mark.md").write_text(f"recorded {mark.format('0.1.9')}\n", encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
+        self.assertEqual(self.run_script().returncode, 0)
+        text = self.read("docs/integrators/README.md")
+        self.assertIn("Up to 0.1.9 the library", text)
+        self.assertIn(mark.format("0.1.10"), text)
+        self.assertIn(mark.format("0.1.9"), self.read("tests/corpus/mark.md"))
+        self.assertEqual(bump.mark_problems(self.root, "0.1.10"), [])
+
+    def test_a_mark_of_the_current_version_that_names_another_version_is_a_problem(self):
+        (self.root / "docs/note.md").write_text("release <!-- current-version -->0.1.9<!-- /current-version -->\n", encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
+        self.assertEqual(
+            bump.mark_problems(self.root, "0.1.10"),
+            ["docs/note.md:1: the mark of the current version names 0.1.9, expected 0.1.10"],
+        )
 
     def test_the_changelog_opens_the_section_of_the_new_version(self):
         self.run_script()

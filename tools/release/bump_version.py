@@ -7,7 +7,7 @@
 # Responsibility:   Raises the version of Nurt in the workspace, the lock files, the bindings, the installer, the file headers, the documentation and the changelog.
 # Dependencies:     git
 # Author:           Danaco Official
-# Version:          0.1.13, 2026-12-10
+# Version:          0.1.13, 2026-12-18
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Raise the version of Nurt in every place that carries it.
@@ -32,6 +32,10 @@ one by the rule of the kind of the file:
     the files of test data (directories tests, corpus, golden and fixtures), the
     directories third_party and node_modules, the lock files of other ecosystems
     and the translations of the website are left out of this rule;
+  - the mark of the current version (`<!-- current-version -->X.Y.Z<!-- /current-version -->`)
+    in every file except the files of test data, also in the files of
+    HISTORICAL_FILES: a sentence there that names the current release carries the
+    mark, and the rest of its text keeps the versions of earlier releases;
   - CHANGELOG.md: the section [Unreleased] becomes the section of the new version
     with the date, a new empty section [Unreleased] precedes it, and the link of
     the comparison with the old version is added.
@@ -54,7 +58,8 @@ Usage:
   --components  check the versions of the components instead of changing them: every
            component that follows the version of Nurt (the workspace, the
            bindings, the installer package) has the same version, which is VERSION
-           with --expect, and every component with a numbering of its own (the
+           with --expect, every mark of the current version names that version,
+           and every component with a numbering of its own (the
            extension of VS Code, the grammar of tree-sitter, the manifest of the
            setup wizard) has the version that the table "Versions of the
            components" of CONTRIBUTING.md names; the problems are printed
@@ -176,6 +181,22 @@ def bump_words(text, old, new):
     return whole_word(old).sub(new, text)
 
 
+CURRENT_VERSION_MARK = re.compile(r"(<!-- current-version -->)([0-9]+\.[0-9]+\.[0-9]+)(<!-- /current-version -->)")
+
+
+def bump_marks(text, new):
+    """Change the version of every mark of the current version that names a release before NEW."""
+    target = version_key(new)
+
+    def raise_mark(match):
+        """Return the mark with NEW when its version is older than NEW."""
+        if version_key(match.group(2)) < target:
+            return match.group(1) + new + match.group(3)
+        return match.group(0)
+
+    return CURRENT_VERSION_MARK.sub(raise_mark, text)
+
+
 def is_test_data(name):
     """Tell whether a path is a file of test data, which holds recorded values that tests regenerate."""
     padded = "/" + name
@@ -196,7 +217,10 @@ def new_text(name, text, old, new):
         return bump_cargo_lock(result, old, new)
     if base == "package-lock.json" or name == "website/package.json":
         return bump_package_lock(result, old, new)
-    if is_test_data(name) or name.startswith("website/") or name in HISTORICAL_FILES:
+    if is_test_data(name):
+        return result
+    result = bump_marks(result, new)
+    if name.startswith("website/") or name in HISTORICAL_FILES:
         return result
     return bump_words(result, old, new)
 
@@ -280,6 +304,7 @@ def component_problems(root, expected=None):
             problems.append(f"{name}: no version found")
         elif version != target:
             problems.append(f"{name}: version {version}, expected {target}")
+    problems.extend(mark_problems(root, target))
     table = dict(COMPONENT_TABLE.findall(read_text(root / "CONTRIBUTING.md") or ""))
     for name, pattern in OWN_COMPONENTS:
         version = found_version(root, name, pattern)
@@ -287,6 +312,31 @@ def component_problems(root, expected=None):
             problems.append(f"{name}: no version found")
         elif table.get(name) != version:
             problems.append(f"{name}: version {version}, but the table of CONTRIBUTING.md names {table.get(name)}")
+    return problems
+
+
+def mark_problems(root, expected):
+    """Return a problem for every mark of the current version that does not name EXPECTED, outside the test data.
+
+    A directory that git does not track has no marks to check.
+    """
+    problems = []
+    if expected is None:
+        return problems
+    try:
+        names = tracked_files(root)
+    except subprocess.CalledProcessError:
+        return problems
+    for name in names:
+        if is_test_data(name) or any(part in "/" + name for part in SKIPPED_PARTS):
+            continue
+        text = read_text(root / name)
+        if text is None:
+            continue
+        for match in CURRENT_VERSION_MARK.finditer(text):
+            if match.group(2) != expected:
+                line = text.count("\n", 0, match.start()) + 1
+                problems.append(f"{name}:{line}: the mark of the current version names {match.group(2)}, expected {expected}")
     return problems
 
 
