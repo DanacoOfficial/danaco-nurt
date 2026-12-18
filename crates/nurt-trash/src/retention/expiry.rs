@@ -6,7 +6,7 @@
 // Responsibility:   Expiry passes and removal order.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-05
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expiry passes and removal order.
@@ -757,8 +757,38 @@ fn discard_orphan_locks<'a>(
         .sum()
 }
 
+/// Number of temporary files of atomic writes per directory that an expiry
+/// pass examines for removal.
+pub(crate) const TEMPORARIES_PER_PASS: usize = 512;
+
+/// Removes the temporary files of atomic writes that a stopped process left in
+/// the state directory and in the logs of `volumes`, examining at most `limit`
+/// files in each directory. The removal is housekeeping: a directory that
+/// cannot be listed is left for a later pass and never fails the call. Returns
+/// the number of files removed.
+fn discard_stale_temporaries<'a>(
+    store: &dyn RetentionStore,
+    volumes: impl IntoIterator<Item = &'a VolumeFacts>,
+    limit: usize,
+) -> usize {
+    let state = store
+        .discard_stale_temporaries(Area::State, limit)
+        .unwrap_or(0);
+    let logs: usize = volumes
+        .into_iter()
+        .filter_map(|volume| {
+            store
+                .discard_stale_temporaries(Area::Log(&volume.mount), limit)
+                .ok()
+        })
+        .sum();
+    state + logs
+}
+
 /// Expires entries over any limit (steps, age, size) and removes the lock
-/// files that belong to no entry, at most [`ORPHAN_LOCKS_PER_PASS`] per volume.
+/// files that belong to no entry, at most [`ORPHAN_LOCKS_PER_PASS`] per volume,
+/// and the stale temporary files of atomic writes, at most
+/// [`TEMPORARIES_PER_PASS`] per directory.
 ///
 /// # Errors
 ///
@@ -800,6 +830,7 @@ pub(crate) fn sweep_store_within(
     let mut expired = snapshot.plan(&limits);
     let reclaimed = snapshot.execute_free(store, &expired, budget)?;
     discard_orphan_locks(store, &snapshot.volumes, ORPHAN_LOCKS_PER_PASS);
+    discard_stale_temporaries(store, &snapshot.volumes, TEMPORARIES_PER_PASS);
     expired.retain(|entry| {
         !reclaimed.skipped.contains(&entry.op) && !reclaimed.deferred.contains(&entry.op)
     });
@@ -927,7 +958,8 @@ pub(crate) fn purge_store(
         .collect();
     let bytes = snapshot.execute(store, &plan)?;
     let selected = select_volumes(&snapshot.volumes, request.volume.as_ref())?;
-    discard_orphan_locks(store, selected, usize::MAX);
+    discard_orphan_locks(store, selected.iter().copied(), usize::MAX);
+    discard_stale_temporaries(store, selected, usize::MAX);
     store.audit(&serde_json::json!({
         "event": "trash.purge",
         "time": snapshot.now.wall,
