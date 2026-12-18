@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the engine on Windows: install, undo, repair and the rollback of failed runs with injected faults.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the engine.
@@ -319,6 +319,8 @@ mod engine_install_test;
 mod engine_interpreters_test;
 #[path = "engine_plan_test.rs"]
 mod engine_plan_test;
+#[path = "engine_previous_version_test.rs"]
+mod engine_previous_version_test;
 #[path = "engine_repair_test.rs"]
 mod engine_repair_test;
 #[path = "engine_rollback_test.rs"]

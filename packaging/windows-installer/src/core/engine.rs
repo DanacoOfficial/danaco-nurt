@@ -6,13 +6,15 @@
 // Responsibility:   Installation engine: runs an installation or an undo as stages, writes the setup log of every change and rolls back when a stage fails.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Installation engine.
 //!
 //! An installation is six stages: `verify`, `extract`, `copy`, `path`, `shortcuts` and
-//! `setup_log`. Every change is written to the setup log before the next change
+//! `setup_log`. An update of a root of Nurt alone to another version first moves the earlier
+//! installation to `<root>\backup`, so that the root holds exactly the new version and the
+//! earlier one can be restored. Every change is written to the setup log before the next change
 //! is made; when a stage fails or the user cancels, the entries written so far are undone
 //! in the reverse order. The undo of a finished installation uses the same function with
 //! the entries read from the setup log file.
@@ -42,6 +44,8 @@ mod engine_integration;
 mod engine_plan;
 #[path = "engine_previous_installation.rs"]
 mod engine_previous_installation;
+#[path = "engine_previous_version.rs"]
+mod engine_previous_version;
 #[path = "engine_registry.rs"]
 mod engine_registry;
 #[path = "engine_undo.rs"]
@@ -50,8 +54,13 @@ mod engine_undo;
 mod engine_undo_entry;
 
 pub(crate) use engine_plan::{describe, plan};
-pub(crate) use engine_previous_installation::{damaged_files, inspect, recorded_options};
+pub(crate) use engine_previous_installation::{
+    damaged_files, inspect, installed_options, recorded_options,
+};
 use engine_previous_installation::{earlier_folders, inheritable, inherited_dirs};
+pub(crate) use engine_previous_version::{
+    PREVIOUS_DIR, RestoreEnv, previous_version, restore_previous,
+};
 pub(crate) use engine_undo::{UndoEnv, undo};
 
 /// Stages of an installation with their share of the progress.
@@ -182,6 +191,8 @@ struct Install<'a> {
     backups: Vec<PathBuf>,
     /// Files of an earlier installation that the new archive no longer has.
     obsolete: Vec<PathBuf>,
+    /// Backup of an even earlier version, set aside until the commit removes it.
+    discarded: Option<PathBuf>,
     /// Files placed so far, with whether each replaced a file.
     placed: Vec<(PathBuf, bool)>,
     /// Entries of the setup log of an earlier installation that the run keeps.
@@ -256,6 +267,7 @@ impl<'a> Install<'a> {
             extracted: Vec::new(),
             backups: Vec::new(),
             obsolete: Vec::new(),
+            discarded: None,
             placed: Vec::new(),
             inherited: Vec::new(),
             inherited_dirs: 0,

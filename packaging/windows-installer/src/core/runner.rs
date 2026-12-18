@@ -6,7 +6,7 @@
 // Responsibility:   Runs of the setup in the background: a thread of this process or the elevated worker, and the events they report.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runs of the setup in the background.
@@ -26,7 +26,7 @@ use std::thread;
 use std::time::Duration;
 
 use crate::app::{VERSION, relaunch_elevated};
-use crate::engine::{self, Env, UndoEnv};
+use crate::engine::{self, Env, RestoreEnv, UndoEnv};
 use crate::error::SetupError;
 use crate::model::{
     Existing, FinishEvent, Job, JobKind, Options, ProgressEvent, Scope, Summary, UserPaths,
@@ -119,6 +119,20 @@ pub(crate) fn execute(
                 Err(error) => FinishEvent {
                     stage: "read".to_string(),
                     rolled_back: false,
+                    ..failure(error.code, error.detail)
+                },
+            }
+        }
+        JobKind::Restore => {
+            let env = RestoreEnv {
+                root: &job.root,
+                scope: job.scope,
+                emit,
+            };
+            match engine::restore_previous(&env) {
+                Ok(summary) => success(summary, 0),
+                Err(error) => FinishEvent {
+                    stage: "swap".to_string(),
                     ..failure(error.code, error.detail)
                 },
             }
@@ -300,6 +314,25 @@ pub(crate) fn start_undo(
         ..Options::default()
     };
     start(JobKind::Undo, options, user, existing.root.clone(), repaint)
+}
+
+/// Starts Restore of the previous version of an installation in the background.
+pub(crate) fn start_restore(
+    existing: &Existing,
+    user: UserPaths,
+    repaint: impl Fn() + Send + 'static,
+) -> Runner {
+    let options = Options {
+        scope: existing.scope,
+        ..Options::default()
+    };
+    start(
+        JobKind::Restore,
+        options,
+        user,
+        existing.root.clone(),
+        repaint,
+    )
 }
 
 /// Starts a job of `kind` in the background: in the elevated worker for the

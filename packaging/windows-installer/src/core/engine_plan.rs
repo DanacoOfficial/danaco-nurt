@@ -113,6 +113,12 @@ pub(crate) fn describe(entry: &Entry) -> String {
             "add the tab completion to the PowerShell profiles".to_string()
         }
         Entry::ConfigFile { path, .. } => format!("write the first configuration {path}"),
+        Entry::KeepPrevious { dir, version, .. } if version.is_empty() => {
+            format!("keep the earlier installation in {dir}")
+        }
+        Entry::KeepPrevious { dir, version, .. } => {
+            format!("keep Danaco Nurt {version} in {dir}")
+        }
         Entry::End { .. } => "close the setup log".to_string(),
     }
 }

@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the engine on Windows: a full installation, its undo and the optional parts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -140,6 +140,7 @@ fn entry_kinds(records: &[Record]) -> Vec<&'static str> {
             Entry::TerminalDefault { .. } => "terminal_default",
             Entry::PowershellProfile { .. } => "powershell_profile",
             Entry::ConfigFile { .. } => "config_file",
+            Entry::KeepPrevious { .. } => "keep_previous",
             Entry::End { .. } => "end",
         })
         .collect()

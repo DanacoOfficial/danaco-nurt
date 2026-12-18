@@ -6,7 +6,7 @@
 // Responsibility:   Actions of the wizard: the buttons of the footer of each screen, the presses, the dialogs and the exit.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Actions of the wizard.
@@ -130,7 +130,7 @@ impl App {
         }
     }
 
-    /// The buttons of the maintenance screen: Undo setup, Update or Repair.
+    /// The buttons of the maintenance screen: Undo setup, Restore, Update or Repair.
     fn maintenance_footer(&self) -> Footer {
         let primary = match (
             self.maintenance,
@@ -139,6 +139,7 @@ impl App {
                 .map(|existing| existing.version.as_str()),
         ) {
             (Maintenance::Undo, _) => "Undo setup",
+            (Maintenance::Restore, _) => "Restore",
             (_, Some(version)) if version != app::VERSION => "Update",
             _ => "Repair",
         };
@@ -215,6 +216,8 @@ impl App {
         let kind = match (self.screen, self.run.mode) {
             (Screen::Install, RunMode::Install) => DialogKind::CancelInstall,
             (Screen::Install, RunMode::Undo) => DialogKind::CancelUndo,
+            // Restore swaps two folders in a moment and cannot stop halfway.
+            (Screen::Install, RunMode::Restore) => return,
             _ => DialogKind::Close,
         };
         self.dialog = Some(Dialog {
@@ -236,6 +239,12 @@ impl App {
         }
         match self.screen {
             Screen::Finish | Screen::Removed => self.finish_and_exit(context),
+            Screen::Error if self.run.mode == RunMode::Restore => {
+                self.flow = Flow::Maintenance;
+                self.index = 1;
+                self.enter(Screen::Install);
+                self.begin_run();
+            }
             Screen::Error => {
                 self.flow = Flow::Install;
                 self.index = 5;
@@ -246,6 +255,11 @@ impl App {
                 if self.maintenance == Maintenance::Undo {
                     self.index = 0;
                     self.go(1);
+                } else if self.maintenance == Maintenance::Restore {
+                    self.flow = Flow::Maintenance;
+                    self.index = 1;
+                    self.enter(Screen::Install);
+                    self.begin_run();
                 } else {
                     if let Some(recorded) = self
                         .existing

@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Installation of Danaco Nurt: the executable for each operating system, the supported systems and the ways to install it. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.13, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-18 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Installation
 
@@ -85,7 +85,9 @@ Every release carries a setup wizard for each Windows architecture, `nurt-<versi
 7. Review, then Install: the wizard verifies the SHA-256 sum of the embedded archive, copies the files and makes the changes. An error or Cancel undoes every change made so far.
 8. Finish: choose whether to open a terminal and start `nurt` and whether to show the documentation, then close the wizard.
 
-Every change is recorded in the log `setup-log.jsonl` in the installation folder (format `nurt-setup-log/1`). The program is listed in "Installed apps"; its entry, the shortcut "Uninstall Danaco Nurt" and `uninstall.exe` in the installation folder reverse the installation log and remove the program, its shortcuts, its `PATH` entry and its Windows Terminal profile. `nurt.toml` stays unless `--remove-config` is given. Starting the setup again on an installed computer offers Repair (or Update, when the setup carries another version) and Undo.
+Every change is recorded in the log `setup-log.jsonl` in the installation folder (format `nurt-setup-log/1`). The program is listed in "Installed apps"; its entry, the shortcut "Uninstall Danaco Nurt" and `uninstall.exe` in the installation folder reverse the installation log and remove the program, its shortcuts, its `PATH` entry and its Windows Terminal profile. `nurt.toml` stays unless `--remove-config` is given. Starting the setup again on an installed computer offers Repair (or Update, when the setup carries another version), Restore (when an earlier update kept the previous version) and Undo.
+
+An update to another version moves the whole earlier installation to `backup\` in the installation folder before the new version is placed, so that the folder then holds exactly the files of the new version and nothing of the earlier one stays behind. One previous version is kept. Restore in the wizard, or `--restore-previous`, swaps the two versions: the previous one comes back and the newer one waits in `backup\`, so that a second Restore returns to it. Undo removes `backup\` together with the program. A folder that the program shares with other programs keeps no previous version; there the update replaces the files one by one.
 
 The installation folder holds `bin\nurt.exe` with the interpreter names, the texts of the product `README.md`, `CHANGELOG.md` and `SECURITY.md`, the license texts `LICENSE`, `NOTICE` and `THIRD-PARTY-NOTICES` (the third-party crates of the program with their licenses), `uninstall.exe`, `nurt.ico`, `setup-log.jsonl` and, when the documentation was chosen, `doc\` with this documentation. A folder not named `bin` that the program shares with other programs gets `nurt.exe` and the license texts only.
 
@@ -108,7 +110,7 @@ nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S --undo
 | `--interpreters`, `--no-interpreters`, `--replace-cmd` | Use Nurt in place of cmd, PowerShell, bash and Node.js (the interpreter names, `ComSpec` and the file types; off by default); leave them out; replace `cmd.exe` everywhere through Image File Execution Options (all users only; implies `--interpreters`). |
 | `--terminal-profile`, `--terminal-default`, `--completions` | Add the Windows Terminal profile, make it the default profile, add tab completion to PowerShell. |
 | `--version <X.Y.Z>` | Fail unless the setup carries this version. |
-| `--repair`, `--undo`, `--remove-config` | Install again over an installation, reverse the log, also remove `nurt.toml`. |
+| `--repair`, `--restore-previous`, `--undo`, `--remove-config` | Install again over an installation, put back the previous version kept in `backup\`, reverse the log, also remove `nurt.toml`. |
 | `--no-animation`, `--log <file>`, `-h` | Open the window without the animation, name the log file, print the usage. |
 
 Exit codes: 0 done, 1 failed and rolled back, 2 invalid arguments, 3 requirements not met, 4 administrator approval declined.

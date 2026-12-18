@@ -6,7 +6,7 @@
 // Responsibility:   Command line of the setup program: parsing of the arguments of the silent mode and of the internal switches.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-04
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command line of the setup program.
@@ -28,6 +28,8 @@ pub(crate) struct Cli {
     pub(crate) undo: bool,
     /// Installs the same version again over an installation (Repair).
     pub(crate) repair: bool,
+    /// Puts back the previous version that the last update kept in `<root>\backup`.
+    pub(crate) restore: bool,
     /// Scope of the installation.
     pub(crate) scope: Option<Scope>,
     /// Folder of `nurt.exe`.
@@ -101,6 +103,7 @@ Usage: setup [/S] [options]\n\
   --version <X.Y.Z>         version to install; the setup carries exactly one\n\
   --no-animation            open the wizard without the splash\n\
   --repair                  install the same version again over an installation\n\
+  --restore-previous        put back the version that the last update kept in backup\n\
   --undo                    reverse the setup log\n\
   --remove-config           remove nurt.toml too when undoing\n\
   --log <file>              log file\n\
@@ -117,7 +120,7 @@ type Flag = (&'static [&'static str], fn(&mut Cli) -> &mut bool);
 type Valued = (&'static str, fn(&mut Cli, String) -> Result<(), String>);
 
 /// The switches without a value.
-const FLAGS: [Flag; 19] = [
+const FLAGS: [Flag; 20] = [
     (&["/s", "--silent", "--quiet"], |cli| &mut cli.silent),
     (&["--no-path"], |cli| &mut cli.no_path),
     (&["--no-docs"], |cli| &mut cli.no_docs),
@@ -134,6 +137,7 @@ const FLAGS: [Flag; 19] = [
     (&["--remove-config"], |cli| &mut cli.remove_config),
     (&["--no-animation", "--noanim"], |cli| &mut cli.no_animation),
     (&["--repair"], |cli| &mut cli.repair),
+    (&["--restore-previous"], |cli| &mut cli.restore),
     (&["--undo", "--uninstall", "/uninstall"], |cli| {
         &mut cli.undo
     }),

@@ -6,7 +6,7 @@
 // Responsibility:   Setup log: a JSON Lines file with one entry for every change of an installation, read in reverse by Repair and Undo.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-05
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Setup log.
@@ -165,6 +165,18 @@ pub(crate) enum Entry {
         /// The folder was created by the run.
         dir_created: Option<String>,
     },
+    /// The earlier installation of another version was moved to the folder of the previous
+    /// version, so that the root holds exactly the files of the new version.
+    KeepPrevious {
+        /// The folder of the previous version, `<root>\backup`.
+        dir: String,
+        /// Version of the earlier installation; empty when its setup log was unreadable.
+        version: String,
+        /// Names of the files and folders of the root that were moved.
+        moved: Vec<String>,
+        /// Folder that holds the backup of an even earlier version until the run is committed.
+        discarded: Option<String>,
+    },
     /// End of a run.
     End {
         /// Number of the entries written before this one.
@@ -241,6 +253,11 @@ impl SetupLog {
         self.file = Some(file);
         self.path = Some(path.to_path_buf());
         Ok(())
+    }
+
+    /// Tells whether the entries are written to a file.
+    pub(crate) fn is_attached(&self) -> bool {
+        self.file.is_some()
     }
 
     /// Closes the file and returns its path.

@@ -24,7 +24,9 @@ use crate::cli::{self, Cli};
 use crate::engine;
 use crate::error::{SetupError, SetupResult};
 use crate::model::{Existing, Options, UserPaths};
-pub(crate) use crate::runner::{Runner, log_finish, start_install, start_undo, worker};
+pub(crate) use crate::runner::{
+    Runner, log_finish, start_install, start_restore, start_undo, worker,
+};
 use crate::shortcuts::CREATE_NO_WINDOW;
 use crate::{paths, payload, registry, sys};
 
@@ -79,12 +81,14 @@ pub(crate) fn startup(cli: Cli) -> Startup {
 pub(crate) fn find_existing() -> Option<Existing> {
     let (scope, root, version) = registry::find_installation()?;
     let (entries, complete) = engine::inspect(&root);
+    let previous = engine::previous_version(&root).unwrap_or_default();
     Some(Existing {
         version,
         root,
         scope,
         entries,
         setup_log_ok: entries > 0 && complete,
+        previous,
     })
 }
 

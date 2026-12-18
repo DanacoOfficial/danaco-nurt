@@ -6,7 +6,7 @@
 // Responsibility:   Events, results and jobs of a run of the setup, shared by the interface, the engine and the elevated worker.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-04
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Events, results and jobs of a run of the setup.
@@ -168,6 +168,8 @@ pub(crate) enum JobKind {
     Install,
     /// Undoes the setup.
     Undo,
+    /// Puts the previous version back.
+    Restore,
 }
 
 /// Job handed to the elevated worker.

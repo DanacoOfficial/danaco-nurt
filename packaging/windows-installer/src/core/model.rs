@@ -6,7 +6,7 @@
 // Responsibility:   Data model shared by the interface and the engine: scope, options, layout and checks; events and results in events.rs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-04
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Data model of the setup program.
@@ -248,6 +248,10 @@ pub(crate) struct Existing {
     pub(crate) entries: usize,
     /// The setup log exists and can be read.
     pub(crate) setup_log_ok: bool,
+    /// Version kept in `<root>\backup` by the last update, which Restore can put back; empty when
+    /// there is none.
+    #[serde(default)]
+    pub(crate) previous: String,
 }
 
 /// Result of one check of the requirements.

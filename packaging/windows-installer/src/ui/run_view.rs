@@ -6,7 +6,7 @@
 // Responsibility:   Run of the wizard: starts the installation or the undo in the background and follows its events on the screen of progress.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Run of the wizard.
@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 
-use super::{App, Flow, Screen, screens};
+use super::{App, Flow, Maintenance, Screen, screens};
 use crate::app;
 use crate::model::{Existing, FinishEvent, LogLine, Scope, StageState, WorkerEvent};
 
@@ -27,6 +27,8 @@ pub(crate) enum RunMode {
     Install,
     /// Removes.
     Undo,
+    /// Puts the previous version back.
+    Restore,
 }
 
 /// The view of a run.
@@ -77,10 +79,10 @@ impl RunView {
 impl App {
     /// Starts the run that the current flow asks for.
     pub(super) fn begin_run(&mut self) {
-        let mode = if self.flow == Flow::Maintenance {
-            RunMode::Undo
-        } else {
-            RunMode::Install
+        let mode = match (self.flow, self.maintenance) {
+            (Flow::Maintenance, Maintenance::Restore) => RunMode::Restore,
+            (Flow::Maintenance, _) => RunMode::Undo,
+            _ => RunMode::Install,
         };
         self.run = RunView::new(mode);
         self.failure = None;
@@ -101,12 +103,24 @@ impl App {
                         scope: Scope::User,
                         entries: 0,
                         setup_log_ok: false,
+                        previous: String::new(),
                     },
                     false,
                     user,
                     repaint,
                 ),
             },
+            RunMode::Restore => {
+                let existing = self.existing.clone().unwrap_or_else(|| Existing {
+                    version: String::new(),
+                    root: Default::default(),
+                    scope: Scope::User,
+                    entries: 0,
+                    setup_log_ok: false,
+                    previous: String::new(),
+                });
+                app::start_restore(&existing, user, repaint)
+            }
         });
     }
 
@@ -165,7 +179,11 @@ impl App {
         self.run.ended = None;
         if end.ok {
             self.summary = end.summary.clone();
-            if self.run.mode == RunMode::Install {
+            if self.run.mode == RunMode::Restore {
+                self.existing = app::find_existing();
+                self.index = Self::order(Flow::Maintenance).len() - 1;
+                self.enter(Screen::Removed);
+            } else if self.run.mode == RunMode::Install {
                 self.existing = Some(Existing {
                     version: app::VERSION.to_string(),
                     root: end
@@ -179,6 +197,13 @@ impl App {
                         .as_ref()
                         .map_or(0, |summary| summary.entries as usize),
                     setup_log_ok: true,
+                    previous: end
+                        .summary
+                        .as_ref()
+                        .and_then(|summary| {
+                            crate::engine::previous_version(std::path::Path::new(&summary.root))
+                        })
+                        .unwrap_or_default(),
                 });
                 self.index = Self::order(Flow::Install).len() - 1;
                 self.enter(Screen::Finish);

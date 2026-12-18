@@ -19,7 +19,7 @@ use std::fs::File;
 use std::io::Write;
 
 use crate::app::{self, Startup, VERSION};
-use crate::engine::{self, Env, UndoEnv};
+use crate::engine::{self, Env, RestoreEnv, UndoEnv};
 use crate::model::{LogLine, Options, ProgressEvent, Scope, StageState};
 use crate::{location, logfile, paths, requirements, sys};
 
@@ -68,7 +68,9 @@ pub(crate) fn run(startup: &Startup, arguments: &[String]) -> i32 {
         output.say(&format!("this setup installs {VERSION}, not {version}"));
         return 2;
     }
-    if startup.cli.undo {
+    if startup.cli.restore {
+        restore(startup, arguments, &mut output)
+    } else if startup.cli.undo {
         undo(startup, arguments, &mut output)
     } else {
         install(startup, arguments, &mut output)
@@ -235,6 +237,51 @@ fn undo(startup: &Startup, arguments: &[String], output: &mut Output) -> i32 {
         }
         Err(error) => {
             output.say(&format!("the setup log cannot be read: {error}"));
+            1
+        }
+    }
+}
+
+/// Puts back the previous version of the installation found on this machine and returns the exit
+/// code: 0 restored, 1 not installed, no previous version or a failure that left both versions in
+/// place, or the code of the elevated run for the scope of all users.
+fn restore(startup: &Startup, arguments: &[String], output: &mut Output) -> i32 {
+    let Some(existing) = startup.existing.clone() else {
+        output.say("Danaco Nurt is not installed");
+        return 1;
+    };
+    if existing.scope == Scope::Machine && !startup.elevated {
+        return elevate(arguments, output);
+    }
+    let lines = RefCell::new(Vec::<String>::new());
+    let emit = |event: ProgressEvent| lines.borrow_mut().extend(lines_of(&event));
+    let env = RestoreEnv {
+        root: &existing.root,
+        scope: existing.scope,
+        emit: &emit,
+    };
+    let result = engine::restore_previous(&env);
+    for line in lines.borrow().iter() {
+        output.say(line);
+    }
+    if let Some(copy) = &startup.cli.from_temp {
+        app::delete_after_exit(std::slice::from_ref(copy));
+    }
+    match result {
+        Ok(summary) => {
+            for warning in &summary.warnings {
+                output.say(&format!("warning: {warning}"));
+            }
+            output.say(&format!(
+                "restored Danaco Nurt {} in {}",
+                summary.version, summary.root
+            ));
+            0
+        }
+        Err(error) => {
+            output.say(&format!(
+                "restore failed, both versions stay in place: {error}"
+            ));
             1
         }
     }

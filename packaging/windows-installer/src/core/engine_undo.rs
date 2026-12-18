@@ -6,7 +6,7 @@
 // Responsibility:   Undo of a finished installation: the entries of its setup log in the reverse order, then the setup log files and the folder.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Undo of a finished installation.
@@ -19,8 +19,9 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use super::engine_undo_entry::undo_entry;
-use super::{Mode, UNDO_STAGES, describe, sleep_to};
+use super::engine_previous_version::holds_installation;
+use super::engine_undo_entry::{remove_tree, undo_entry};
+use super::{Mode, PREVIOUS_DIR, UNDO_STAGES, describe, sleep_to};
 use crate::error::SetupError;
 use crate::model::{LogLine, ProgressEvent, StageState, Summary, Tone, Undone, UserPaths};
 use crate::setup_log::{self, Entry, Record};
@@ -297,8 +298,15 @@ fn close_undo(env: &UndoEnv<'_>) {
     );
 }
 
-/// Removes the setup log files, the uninstaller and the empty root of the installation.
+/// Removes the setup log files, the previous version (a folder `backup` that holds Nurt), the
+/// uninstaller and the empty root of the installation.
 fn delete_setup_log_files(root: &Path) {
+    let previous = root.join(PREVIOUS_DIR);
+    if holds_installation(&previous)
+        && let Err(error) = remove_tree(&previous)
+    {
+        logfile::line(&format!("the previous version stays: {error}"));
+    }
     let _ = fs::remove_file(root.join(setup_log::FILE_NAME));
     let _ = fs::remove_file(setup_log::writing_path(root));
     // The uninstaller that runs from the root cannot delete itself; the caller removes it after the exit.

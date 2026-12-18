@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the setup wizard of Danaco Nurt for Windows: steps, files, switches, setup log, build, signing and limits. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.13, 2026-12-05 -->
+<!-- Version:          0.1.13, 2026-12-18 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Setup wizard for Windows
@@ -57,7 +57,7 @@ Screens, the log of the installation and the dialogs are operated by keyboard (T
 | Install | Six stages with progress: verify the SHA-256 sum of the embedded archive, extract, copy files, register and update `PATH`, create shortcuts and profiles, write the setup log. Details are shown on request as a log in the form of a `nurt` session. An error or Cancel undoes every change made so far. |
 | Finish | Two checkboxes: open a terminal and start nurt; show the documentation (available when the documentation was installed). Close applies them. |
 
-When an installation made by this setup is found (through its entry in "Installed apps" and its setup log), the wizard opens the maintenance flow instead: Repair (Update when the version differs) or Undo, then Done.
+When an installation made by this setup is found (through its entry in "Installed apps" and its setup log), the wizard opens the maintenance flow instead: Repair (Update when the version differs), Restore (when the last update kept the previous version in `<root>\backup`) or Undo, then Done.
 
 The root folder of an installation is the parent of the folder `bin` of `nurt.exe`; when the chosen folder is not named `bin`, the folder itself is the root, the documentation is not installed there, and only `LICENSE` and `NOTICE` are copied next to the executable.
 
@@ -85,6 +85,7 @@ Both `--name value` and `--name=value` are accepted. Switch names are not case s
 | `--version <X.Y.Z>` | Version that the caller expects. The setup carries exactly one version; another value ends with exit code 2. |
 | `--no-animation` | Open the wizard without the splash. |
 | `--repair` | Install the same version again over an installation, with the choices recorded in the log. |
+| `--restore-previous` | Put back the previous version that the last update kept in `<root>\backup`; the current version takes its place there. Without a previous version the setup ends with exit code 1 and changes nothing. |
 | `--undo` | Reverse the setup log. `uninstall.exe` does this without the switch. |
 | `--remove-config` | Remove `nurt.toml` of the user too when undoing. |
 | `--log <file>` | Log file; by default `nurt-setup.log` in the temporary folder. |
@@ -97,7 +98,7 @@ The switches `--elevated`, `--resume <file>`, `--worker <file> --job-sha256 <sum
 | Exit code | Meaning |
 |---|---|
 | 0 | Done. |
-| 1 | Failed; every change was rolled back. Also: no installation to undo, an unreadable setup log, or an undo that ended with warnings. |
+| 1 | Failed; every change was rolled back. Also: no installation to undo, an unreadable setup log, an undo that ended with warnings, or no previous version to restore. |
 | 2 | Invalid arguments, an invalid folder, or a version that this setup does not carry. |
 | 3 | Requirements not met. |
 | 4 | Administrator approval declined. |
@@ -109,6 +110,7 @@ nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S
 nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
 nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path --version 0.1.13
 nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S --repair
+nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S --restore-previous
 nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S --undo --remove-config
 ```
 
@@ -124,7 +126,8 @@ For the default folder of the scope `user` (`<root>` is `%LOCALAPPDATA%\Programs
 | `<root>\doc\` | the documentation site and the completion scripts (option) |
 | `<root>\uninstall.exe` | a copy of the setup; started under this name it undoes the installation |
 | `<root>\nurt.ico` | the icon of the shortcuts and of the entry in "Installed apps" |
-| `<root>\setup-log.jsonl` | the setup log |
+| `<root>\setup-log.jsonl` | the setup log; it stays in the root, next to the program it describes |
+| `<root>\backup\` | the previous version that the last update kept, with its own setup log (only in a root of Nurt alone) |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\DanacoNurt` | the entry in "Installed apps": name, publisher, version, icon, size, date, `UninstallString` (`"<root>\uninstall.exe" --undo`) and `QuietUninstallString` (`... --undo /S`); `NoModify` and `NoRepair` are set |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths\nurt.exe` | registration for the Run dialog |
 | `HKCU\Environment`, value `Path` | the folder of `nurt.exe` is added (option) |
@@ -161,6 +164,7 @@ Every line has the fields `n` (number of the entry, 0 for `begin`), `t` (UTC tim
 | `terminal_default` | `files` | The profile became the default profile. Each file has `path` of `settings.json` and `previous` (the default profile before, or `null`). | puts the previous default profile back |
 | `powershell_profile` | `files` | The completion block was added to PowerShell profiles. Each file has `path` and `existed`. | removes the block; deletes a profile that the run created and that holds nothing else |
 | `config_file` | `path`, `dir_created` | `nurt.toml` was written. | removes the file when `--remove-config` is given or when the run is rolled back |
+| `keep_previous` | `dir`, `version`, `moved`, `discarded` | The earlier installation of another version was moved to `dir` (`<root>\backup`): `moved` lists the names of the root that were moved, `version` is the version of the earlier setup log (empty when it was unreadable), and `discarded` is the folder `.setup-discard-<pid>` that holds the backup of an even earlier version until the run ends, or `null`. | a rollback moves the names back to the root and puts the even earlier backup back in `dir`; Undo removes `dir` |
 | `end` | `entries`, `result` | End of a run: the number of entries before it and `complete`. | none |
 
 Example (paths shortened by line breaks only in this document; each entry is one line in the file):
@@ -178,7 +182,9 @@ Example (paths shortened by line breaks only in this document; each entry is one
 
 - **The file `.new`.** A run writes `setup-log.jsonl.new` in the root. Only a run that ends with `end` replaces `setup-log.jsonl` with it (rename). A failed or cancelled run is rolled back from its own entries and leaves the setup log of an earlier installation untouched.
 - **Repair.** The wizard (Maintenance) and `--repair` install the same version again. The choices come from the `options` of the `begin` entry, so the same integration is restored; switches given on the command line are applied on top of them. Every file listed in `write_files` is compared with its recorded `sha256`; the silent mode prints each file that differs or is missing (`repair: <path> differs from the setup log`). The run then writes every file again from the embedded archive, which is verified against its sum before anything is extracted. Changes that the run finds already in place (the `PATH` entry, the default profile of Windows Terminal, the PowerShell profile blocks) are not repeated; their entries are carried over from the earlier setup log into the new one, directly before `end`, so that Undo still reverses them. When the version in the setup differs from the installed one, the same flow is called Update. A file that is replaced keeps a `.setup-bak` copy until the run is complete; a failed run puts it back.
-- **Undo.** The entries are read from the last to the first and each is reversed by its kind, so the state before the installation returns: files and folders removed, registry keys deleted, `PATH` restored, shortcuts, the Windows Terminal fragment and default profile and the PowerShell block removed. `nurt.toml` stays unless `--remove-config` is given. A step that fails becomes a warning and the remaining entries are still reversed. At the end the setup log and `uninstall.exe` are deleted (the copy that runs from the root first moves itself to the temporary folder and is deleted after its exit) and the root folder is removed when it is empty.
+- **Update and the previous version.** An update to another version in a root of Nurt alone first moves every file and folder of the earlier installation, its setup log included, to `<root>\backup` (entry `keep_previous`), so that the root then holds exactly the files of the new version: files that the new version no longer has, a documentation folder of the earlier version and files written outside any setup log do not stay behind. This does not depend on the setup log of the earlier installation; an installation whose setup log is missing or has an older format is moved as well. One previous version is kept: the backup of an even earlier version is set aside as `.setup-discard-<pid>` and removed when the run ends. A root of Nurt alone is the parent of a folder `bin` in which every name is one that an installation puts there (`bin`, `doc`, `completions`, `branding`, `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES`, `README.md`, `CHANGELOG.md`, `SECURITY.md`, `uninstall.exe`, `nurt.ico`, `setup-log.jsonl`, `setup-journal.jsonl`, and the `.setup-bak` copies of these), and whose `bin` holds only `nurt.exe` and the interpreter names. A root shared with other programs, a repair of the same version and a first installation keep no previous version and replace the files one by one.
+- **Restore.** The wizard (Maintenance, choice Restore) and `--restore-previous` swap the two versions through the folder `.setup-swap-<pid>`: the current version goes to `<root>\backup` and the previous one comes back to the root, so that a second Restore returns to the newer version. The entry in "Installed apps" gets the version that came back. A failure moves everything back and changes nothing. The previous version is offered only when `<root>\backup\setup-log.jsonl` is readable.
+- **Undo.** The entries are read from the last to the first and each is reversed by its kind, so the state before the installation returns: files and folders removed, registry keys deleted, `PATH` restored, shortcuts, the Windows Terminal fragment and default profile and the PowerShell block removed. `nurt.toml` stays unless `--remove-config` is given. A step that fails becomes a warning and the remaining entries are still reversed. At the end the previous version in `<root>\backup` (when it holds Nurt), the setup log and `uninstall.exe` are deleted (the copy that runs from the root first moves itself to the temporary folder and is deleted after its exit) and the root folder is removed when it is empty.
 - **Unreadable setup log.** A line that is not valid JSON, an empty file or a first entry that is not `begin` of the format `nurt-setup-log/1` makes the setup log unreadable; Undo ends with the error `setup-log-unreadable` and changes nothing.
 
 The setup also writes a plain text log (`nurt-setup.log` in the temporary folder, or the file of `--log`). It is meant for diagnosis and is not read by the setup.

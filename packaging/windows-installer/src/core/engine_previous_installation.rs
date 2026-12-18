@@ -6,14 +6,14 @@
 // Responsibility:   Reads the setup log of an earlier installation: its state, its options, damaged files and the entries that a new run keeps.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The setup log of an earlier installation.
 
 use std::path::{Path, PathBuf};
 
-use crate::model::{Layout, Options};
+use crate::model::{Layout, Options, Scope};
 use crate::payload;
 use crate::setup_log::{self, Entry, Record};
 
@@ -68,6 +68,29 @@ pub(crate) fn recorded_options(root: &Path) -> Option<Options> {
         Entry::Begin { options, .. } => Some(options),
         _ => None,
     }
+}
+
+/// Options of an installation as the setup log recorded them, or, without a readable setup log,
+/// as the files on disk show them: the folder of `nurt.exe` and the scope of the installation,
+/// the documentation when `<root>\doc` exists and the interpreter names when
+/// `<root>\bin\cmd.exe` exists. An update of an installation whose setup log is missing or has
+/// an older format then keeps its choices instead of the defaults of the wizard.
+pub(crate) fn installed_options(root: &Path, scope: Scope) -> Options {
+    recorded_options(root).unwrap_or_else(|| {
+        let named_bin = root.join("bin");
+        let bin = if named_bin.join("nurt.exe").is_file() {
+            named_bin
+        } else {
+            root.to_path_buf()
+        };
+        Options {
+            scope,
+            dir: bin.display().to_string(),
+            docs: root.join("doc").is_dir(),
+            interpreters: bin.join("cmd.exe").is_file(),
+            ..Options::default()
+        }
+    })
 }
 
 /// Files of an installation whose content differs from the sum in the setup log.

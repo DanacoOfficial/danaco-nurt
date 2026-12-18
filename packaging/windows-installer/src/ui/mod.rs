@@ -84,9 +84,9 @@ pub(crate) enum Screen {
     Finish,
     /// The setup stopped.
     Error,
-    /// Repair, Update or Undo.
+    /// Repair, Update, Restore or Undo.
     Maintenance,
-    /// The program was removed.
+    /// The program was removed, or the previous version was put back.
     Removed,
 }
 
@@ -106,6 +106,8 @@ pub(crate) enum Maintenance {
     Repair,
     /// Undo the setup.
     Undo,
+    /// Put back the previous version that the last update kept.
+    Restore,
 }
 
 /// The transition between two screens.
@@ -186,7 +188,12 @@ impl App {
             options.docs,
         );
         let location = location::check(&options, &startup.user, startup.elevated, required_space);
-        let maintenance = if startup.cli.undo {
+        let can_restore = existing
+            .as_ref()
+            .is_some_and(|existing| !existing.previous.is_empty());
+        let maintenance = if startup.cli.restore && can_restore {
+            Maintenance::Restore
+        } else if startup.cli.undo {
             Maintenance::Undo
         } else {
             Maintenance::Repair
@@ -236,6 +243,9 @@ impl App {
             Flow::Install => &[
                 "Welcome", "Licence", "Location", "Options", "Review", "Install", "Finish",
             ],
+            Flow::Maintenance if self.maintenance == Maintenance::Restore => {
+                &["Maintenance", "Restore", "Done"]
+            }
             Flow::Maintenance => &["Maintenance", "Undo", "Done"],
         };
         names.iter().map(|name| (*name).to_string()).collect()
@@ -303,18 +313,21 @@ impl App {
     }
 }
 
-/// The options of a new window: those of the command line, or those that a restarted setup
-/// recorded.
+/// The options of a new window: those of the command line over the choices of an installation on
+/// disk, or those that a restarted setup recorded.
 fn initial_options(startup: &Startup) -> Options {
     // The documentation of the archive is offline HTML of some 200 files: the wizard offers it
     // as an option that the user switches on; the silent mode installs it unless `--no-docs`.
-    let mut options = crate::cli::options_of(
-        &startup.cli,
-        Options {
+    // An installation on disk keeps its choices: those of its setup log, or those that its files
+    // show when the setup log is missing or has an older format.
+    let base = match &startup.existing {
+        Some(existing) => crate::engine::installed_options(&existing.root, existing.scope),
+        None => Options {
             docs: false,
             ..Options::default()
         },
-    );
+    };
+    let mut options = crate::cli::options_of(&startup.cli, base);
     if let Some(recorded) = startup.resume.clone() {
         options = recorded;
     }
