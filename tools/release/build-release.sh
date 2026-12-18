@@ -7,7 +7,7 @@
 # Responsibility:   Builds the archives of the executable and of nurt-lib for every target and writes their checksums.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.13, 2026-12-08
+# Version:          0.1.13, 2026-12-18
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -euo pipefail
@@ -706,17 +706,32 @@ sign_file() {
 }
 
 # Builds the setup wizard of a Windows target around the program archive of the
-# target and copies it to the output directory. Argument: target.
+# target and copies it to the output directory. The wizard is built twice: first
+# without the archive, as the uninstaller that the setup writes as
+# uninstall.exe (signed before it is embedded), then with the archive and that
+# uninstaller. The root of an installation then holds a small uninstaller
+# instead of a second copy of the archive. Argument: target.
 build_setup() {
-  local target="$1" archive="$output/nurt-$version-$1.zip" sum built
+  local target="$1" archive="$output/nurt-$version-$1.zip" sum built uninstaller
   [ -f "$archive" ] || die "missing $archive"
   sum="$(sha256sum "$archive" | cut -d ' ' -f 1)"
   resource_compiler_environment
-  log "build the setup wizard of $target"
+  log "build the uninstaller of $target"
   # The wizard has its own Cargo.lock and is not a member of the workspace, so
-  # the build directory is named here.
+  # the build directory is named here; the uninstaller has a directory of its own,
+  # so that the two builds do not rebuild each other.
+  env -u NURT_SETUP_PAYLOAD -u NURT_SETUP_PAYLOAD_SHA256 -u NURT_SETUP_UNINSTALLER \
+    CARGO_TARGET_DIR="$target_dir/uninstaller" PATH="$root/packaging/release/msvc-clang:$PATH" \
+    cargo xwin build --release --locked --manifest-path "$setup_manifest" --target "$target"
+  built="$target_dir/uninstaller/$target/release/nurt-setup.exe"
+  [ -f "$built" ] || die "missing $built"
+  uninstaller="$work/uninstaller-$target.exe"
+  cp "$built" "$uninstaller"
+  if [ "$codesign" -eq 1 ]; then sign_file "$uninstaller"; fi
+  log "build the setup wizard of $target"
   CARGO_TARGET_DIR="$target_dir" PATH="$root/packaging/release/msvc-clang:$PATH" \
     NURT_SETUP_PAYLOAD="$archive" NURT_SETUP_PAYLOAD_SHA256="$sum" \
+    NURT_SETUP_UNINSTALLER="$uninstaller" \
     cargo xwin build --release --locked --manifest-path "$setup_manifest" --target "$target"
   built="$target_dir/$target/release/nurt-setup.exe"
   [ -f "$built" ] || die "missing $built"

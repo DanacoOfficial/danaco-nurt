@@ -18,9 +18,9 @@
 use super::super::draw::{Canvas, Run};
 use super::super::widgets;
 use super::{TOP, W, X, arrow_step, log_block};
-use crate::app;
 use crate::model::{Existing, LogLine, Scope, Tone};
 use crate::ui::{App, Maintenance, RunMode};
+use crate::{app, payload};
 
 impl App {
     /// The Maintenance screen. Returns the y of the bottom of the content.
@@ -198,8 +198,9 @@ impl App {
     }
 }
 
-/// The choices of Maintenance: repair, or update when the versions differ; restore of the previous
-/// version when the last update kept one; and undo.
+/// The choices of Maintenance: repair, or update when the versions differ (not in the uninstaller,
+/// which carries no program archive); restore of the previous version when the last update kept
+/// one; and undo.
 fn maintenance_entries(existing: &Existing) -> Vec<(Maintenance, String, String)> {
     let differs = existing.version != app::VERSION;
     let repair_title = if differs { "Update" } else { "Repair" };
@@ -221,7 +222,11 @@ fn maintenance_entries(existing: &Existing) -> Vec<(Maintenance, String, String)
             "this account"
         }
     );
-    let mut entries = vec![(Maintenance::Repair, repair_title.to_string(), repair_text)];
+    // The uninstaller carries no program archive, so it offers no repair and no update.
+    let mut entries = Vec::new();
+    if payload::present() {
+        entries.push((Maintenance::Repair, repair_title.to_string(), repair_text));
+    }
     if !existing.previous.is_empty() {
         entries.push((
             Maintenance::Restore,

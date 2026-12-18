@@ -6,7 +6,7 @@
 # Responsibility:   Tests of the setup wizard step of tools/release/build-release.sh: arguments, modes, version check, signing order and checksums.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.13, 2026-12-04
+# Version:          0.1.13, 2026-12-18
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the Windows setup wizard step of tools/release/build-release.sh.
@@ -74,9 +74,15 @@ mkdir -p "$target_dir/$target/release" "$library_dir"
 if [ "$1" = xwin ]; then
   case "$words" in
     *" --manifest-path "*)
-      echo "setup target=$target payload=$NURT_SETUP_PAYLOAD sha=$NURT_SETUP_PAYLOAD_SHA256 path0=${PATH%%:*} dir=$CARGO_TARGET_DIR" >> "$STUB_LOG"
+      if [ -z "${NURT_SETUP_PAYLOAD:-}" ]; then
+        echo "uninstaller target=$target dir=$CARGO_TARGET_DIR" >> "$STUB_LOG"
+        printf 'uninstaller %s\n' "$target" > "$target_dir/$target/release/nurt-setup.exe"
+        exit 0
+      fi
+      echo "setup target=$target payload=$NURT_SETUP_PAYLOAD sha=$NURT_SETUP_PAYLOAD_SHA256 uninstaller=${NURT_SETUP_UNINSTALLER:-} path0=${PATH%%:*} dir=$CARGO_TARGET_DIR" >> "$STUB_LOG"
       actual="$(sha256sum "$NURT_SETUP_PAYLOAD" | cut -d ' ' -f 1)"
       if [ "$actual" != "$NURT_SETUP_PAYLOAD_SHA256" ]; then echo "payload sum differs" >&2; exit 1; fi
+      if ! grep -q '^uninstaller ' "${NURT_SETUP_UNINSTALLER:-/nonexistent}" 2>/dev/null; then echo "no uninstaller" >&2; exit 1; fi
       printf 'setup-wizard %s\n' "$target" > "$target_dir/$target/release/nurt-setup.exe"
       exit 0 ;;
   esac
@@ -534,19 +540,28 @@ class PipelineTest(unittest.TestCase):
         for target, line in zip(WINDOWS_TARGETS, setups, strict=False):
             self.assertIn(f"sha={sums[self.archive_name(target)]} ", line + " ")
             self.assertEqual(sums[self.setup_name(target)], sha256_of(self.out / self.setup_name(target)))
-        # Order for every target: sign nurt.exe, build the wizard, sign the wizard.
+        # Order for every target: sign nurt.exe, build and sign the uninstaller, build the wizard
+        # around the signed uninstaller, sign the wizard.
         log = self.lines()
         for target in WINDOWS_TARGETS:
             program = next(i for i, line in enumerate(log) if line.startswith("osslsigncode sign") and f"signed/{target}/nurt.exe" in line)
+            remover = next(i for i, line in enumerate(log) if line.startswith(f"uninstaller target={target} "))
+            remover_signed = next(
+                i for i, line in enumerate(log) if line.startswith("osslsigncode sign") and f"uninstaller-{target}.exe" in line
+            )
             build = next(i for i, line in enumerate(log) if line.startswith(f"setup target={target} "))
             wizard = next(i for i, line in enumerate(log) if line.startswith("osslsigncode sign") and self.setup_name(target) in line)
-            self.assertLess(program, build)
+            self.assertLess(program, remover)
+            self.assertLess(remover, remover_signed)
+            self.assertLess(remover_signed, build)
+            self.assertIn(f"uninstaller-{target}.exe ", log[build])
             self.assertLess(build, wizard)
 
     def test_the_signature_command_has_the_documented_arguments(self):
         self.assertEqual(self.build("--codesign", str(self.key), str(self.password)).returncode, 0)
         commands = [line for line in self.lines() if line.startswith("osslsigncode sign")]
-        self.assertEqual(len(commands), 2 * len(WINDOWS_TARGETS))
+        # nurt.exe, the uninstaller and the setup wizard of every Windows target.
+        self.assertEqual(len(commands), 3 * len(WINDOWS_TARGETS))
         for command in commands:
             self.assertIn(f"-pkcs12 {self.key}", command)
             self.assertIn(f"-readpass {self.password}", command)
@@ -601,7 +616,8 @@ class PipelineTest(unittest.TestCase):
     def test_the_verification_names_the_danaco_authority(self):
         self.assertEqual(self.build("--codesign", str(self.key), str(self.password)).returncode, 0)
         verifications = [line for line in self.lines() if line.startswith("osslsigncode verify")]
-        self.assertEqual(len(verifications), 2 * len(WINDOWS_TARGETS))
+        # nurt.exe, the uninstaller and the setup wizard of every Windows target.
+        self.assertEqual(len(verifications), 3 * len(WINDOWS_TARGETS))
         for line in verifications:
             self.assertIn(f"-CAfile {CERTIFICATE_AUTHORITY}", line)
 

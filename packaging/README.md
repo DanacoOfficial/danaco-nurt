@@ -6,7 +6,7 @@
 <!-- Responsibility:   Overview of the package definitions and installers of Danaco Nurt and how to build and install each of them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.13, 2026-12-15 -->
+<!-- Version:          0.1.13, 2026-12-18 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Packaging
@@ -121,7 +121,7 @@ Windows archives hold their files at the top level: the program archive `nurt.ex
 
 ### Windows setup wizard
 
-`nurt-<version>-<target>-setup.exe` is built by `tools/release/build-release.sh` after the Windows program archive of the same target is packed. The wizard (`windows-installer/`) embeds that archive and its SHA-256 sum: the script passes the archive in `NURT_SETUP_PAYLOAD` and the sum computed by `sha256sum` in `NURT_SETUP_PAYLOAD_SHA256`, and the build stops when the file and the sum differ. The version of the package `nurt-setup` in `windows-installer/Cargo.toml` must equal the version of the release.
+`nurt-<version>-<target>-setup.exe` is built by `tools/release/build-release.sh` after the Windows program archive of the same target is packed. The wizard (`windows-installer/`) embeds that archive and its SHA-256 sum: the script passes the archive in `NURT_SETUP_PAYLOAD` and the sum computed by `sha256sum` in `NURT_SETUP_PAYLOAD_SHA256`, and the build stops when the file and the sum differ. A first build of the wizard without the archive is the uninstaller; the script signs it and passes it in `NURT_SETUP_UNINSTALLER`, and the setup writes it as `uninstall.exe` instead of a copy of itself. The version of the package `nurt-setup` in `windows-installer/Cargo.toml` must equal the version of the release.
 
 The release directory then holds, for each Windows target:
 

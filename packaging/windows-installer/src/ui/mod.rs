@@ -193,7 +193,7 @@ impl App {
             .is_some_and(|existing| !existing.previous.is_empty());
         let maintenance = if startup.cli.restore && can_restore {
             Maintenance::Restore
-        } else if startup.cli.undo {
+        } else if startup.cli.undo || !payload::present() {
             Maintenance::Undo
         } else {
             Maintenance::Repair

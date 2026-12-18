@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Release scripts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.13, 2026-12-14 -->
+<!-- Version:          0.1.13, 2026-12-18 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Release scripts
@@ -246,16 +246,19 @@ A pair is used when both of its keys are given; a pair with one key is an error,
 
 ### Setup wizard and Authenticode signature
 
-For each Windows target the script builds the setup wizard `packaging/windows-installer` right after the program archive of that target is packed, and copies it to the output directory as `nurt-<version>-<target>-setup.exe`:
+For each Windows target the script builds the setup wizard `packaging/windows-installer` right after the program archive of that target is packed, and copies it to the output directory as `nurt-<version>-<target>-setup.exe`. The wizard is built twice. The first build, without the archive and in `<target-dir>/uninstaller`, is the uninstaller; with `--codesign` it is signed at once. The second build embeds the archive and that uninstaller, which the setup writes as `uninstall.exe`, so that the root of an installation holds no second copy of the archive:
 
 ```sh
+CARGO_TARGET_DIR=<target-dir>/uninstaller cargo xwin build --release --locked \
+    --manifest-path packaging/windows-installer/Cargo.toml --target <target>
 NURT_SETUP_PAYLOAD=<output-dir>/nurt-<version>-<target>.zip \
 NURT_SETUP_PAYLOAD_SHA256=<sum of the archive from sha256sum> \
+NURT_SETUP_UNINSTALLER=<work-dir>/uninstaller-<target>.exe \
 cargo xwin build --release --locked \
     --manifest-path packaging/windows-installer/Cargo.toml --target <target>
 ```
 
-The build runs with the directory `packaging/release/msvc-clang` first in `PATH` like the other Windows targets and with the same `CARGO_TARGET_DIR`; the wizard has its own `Cargo.lock` and is excluded from the workspace. `build.rs` embeds the archive and stops when its SHA-256 sum differs from `NURT_SETUP_PAYLOAD_SHA256`, so the archive listed in `checksums.txt` and the archive inside the wizard are the same file. The resource compiler is `NURT_RC`, or `llvm-rc` or `rc` from `PATH`; when none is set, the script uses the `llvm-rc` next to the clang of `NURT_MSVC_CLANG`.
+Both builds run with the directory `packaging/release/msvc-clang` first in `PATH` like the other Windows targets; the second uses the same `CARGO_TARGET_DIR`; the wizard has its own `Cargo.lock` and is excluded from the workspace. `build.rs` embeds the archive and stops when its SHA-256 sum differs from `NURT_SETUP_PAYLOAD_SHA256`, so the archive listed in `checksums.txt` and the archive inside the wizard are the same file. The resource compiler is `NURT_RC`, or `llvm-rc` or `rc` from `PATH`; when none is set, the script uses the `llvm-rc` next to the clang of `NURT_MSVC_CLANG`.
 
 The version of the package `nurt-setup` in `packaging/windows-installer/Cargo.toml` must equal `<version>`; the script stops before the build when it does not. When the version of a release is raised, these files change together: `Cargo.toml` of the workspace (and its `Cargo.lock`), `packaging/windows-installer/Cargo.toml` and `packaging/windows-installer/Cargo.lock`, and the attribute `version` of `assemblyIdentity` in `packaging/windows-installer/setup.manifest`, which is written as four numbers (`0.1.3.0`). The version information of `setup.rc.in` is filled from the version of the package by `build.rs`.
 

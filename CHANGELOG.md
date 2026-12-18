@@ -74,6 +74,14 @@ their own version numbers, described in the specification.
   records every request. `--coverage` also takes the directory of the
   reports and reads its newest `coverage-*.tsv`.
 
+### Changed
+
+- `uninstall.exe` of the Windows setup is the wizard built without the
+  program archive (7.1 MiB) instead of a copy of the whole setup (about
+  67 MB), so that the installation folder no longer keeps a second copy of the
+  archive. `build-release.sh` builds and signs it first and embeds it in the
+  setup (`NURT_SETUP_UNINSTALLER`); its Maintenance offers Restore and Undo.
+
 ### Fixed
 
 - An update of the Windows setup left the files of the earlier version that

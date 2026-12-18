@@ -124,7 +124,7 @@ For the default folder of the scope `user` (`<root>` is `%LOCALAPPDATA%\Programs
 | `<root>\README.md`, `<root>\CHANGELOG.md`, `<root>\SECURITY.md`, `<root>\branding\` | the texts of the product and the images that `README.md` shows, with or without the documentation |
 | `<root>\LICENSE`, `<root>\NOTICE`, `<root>\THIRD-PARTY-NOTICES` | the license of the product, its notice and the third-party crates of the program with their licenses; a folder of `nurt.exe` not named `bin` gets these three texts and the program only |
 | `<root>\doc\` | the documentation site and the completion scripts (option) |
-| `<root>\uninstall.exe` | a copy of the setup; started under this name it undoes the installation |
+| `<root>\uninstall.exe` | the uninstaller: this wizard built without the program archive (about 7 MiB instead of the size of the setup, which carries the archive); started under this name it undoes the installation, and its Maintenance offers Restore and Undo but no Repair or Update |
 | `<root>\nurt.ico` | the icon of the shortcuts and of the entry in "Installed apps" |
 | `<root>\setup-log.jsonl` | the setup log; it stays in the root, next to the program it describes |
 | `<root>\backup\` | the previous version that the last update kept, with its own setup log (only in a root of Nurt alone) |
@@ -194,16 +194,24 @@ The setup also writes a plain text log (`nurt-setup.log` in the temporary folder
 The wizard is cross-built on Linux with `cargo-xwin`, like the other Windows targets of the release. `tools/release/build-release.sh` does it after it has packed the archive of a Windows target (see `tools/release/README.md`):
 
 ```text
+CARGO_TARGET_DIR=<target-dir>/uninstaller \
+cargo xwin build --release --locked \
+  --manifest-path packaging/windows-installer/Cargo.toml --target <target>
+# copy <target-dir>/uninstaller/<target>/release/nurt-setup.exe to <uninstaller> and sign it
 NURT_SETUP_PAYLOAD=<output-dir>/nurt-<version>-<target>.zip \
 NURT_SETUP_PAYLOAD_SHA256=<sum from sha256sum> \
+NURT_SETUP_UNINSTALLER=<uninstaller> \
 cargo xwin build --release --locked \
   --manifest-path packaging/windows-installer/Cargo.toml --target <target>
 ```
+
+The first build, without the archive, is the uninstaller; `build-release.sh` signs it before the second build embeds it, so that `uninstall.exe` in the root of an installation carries a valid signature and no second copy of the archive.
 
 | Variable | Meaning |
 |---|---|
 | `NURT_SETUP_PAYLOAD` | Path of the program archive that `build.rs` embeds. Without it an empty archive is embedded: the wizard builds and starts, and the requirements step reports the missing archive. |
 | `NURT_SETUP_PAYLOAD_SHA256` | The sum of that archive from `checksums.txt`. `build.rs` computes the sum of the file and stops the build when the two differ, so that the archive in the release and the archive in the wizard are the same file. The sum is written next to the archive and is checked again at run time by the stage `verify`. |
+| `NURT_SETUP_UNINSTALLER` | Path of the uninstaller that the setup writes as `uninstall.exe`: the wizard built without `NURT_SETUP_PAYLOAD`. Without it the setup writes a copy of itself, archive included. |
 | `NURT_RC` | The resource compiler. When unset, `build.rs` uses the first of `llvm-rc` and `rc` that it finds in `PATH`. |
 
 The resources (`setup.rc.in`: icon `branding/icons/windows/nurt.ico`, version information filled from the version of the package, and `setup.manifest`) are compiled with `llvm-rc` and linked into the executable. The version of the package in `Cargo.toml` must equal the version of the release.

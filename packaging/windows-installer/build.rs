@@ -6,7 +6,7 @@
 // Responsibility:   Build script of the setup wizard: embeds the release archive with its SHA-256 sum and compiles the Windows resources.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-11-28
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Build script of the setup wizard.
@@ -18,6 +18,11 @@
 //! so that the sum recorded in `checksums.txt` and the embedded archive cannot
 //! differ. Without `NURT_SETUP_PAYLOAD` an empty archive is embedded: the wizard
 //! builds and starts, and the requirements step reports the missing archive.
+//!
+//! The uninstaller named by `NURT_SETUP_UNINSTALLER` (this wizard built
+//! without the archive) is copied next to it and embedded as well; without the
+//! variable an empty file is embedded and the setup copies itself as the
+//! uninstaller.
 //!
 //! On a Windows target the script compiles `setup.rc` (icon, manifest, version
 //! information) with `llvm-rc` or `rc` and links the result into the executable.
@@ -59,7 +64,12 @@ fn read_env(name: &str) -> Option<String> {
 /// MSVC target of Windows, compiles and links the Windows resources; any
 /// failure ends the build through `fail`.
 fn main() {
-    for name in ["NURT_SETUP_PAYLOAD", "NURT_SETUP_PAYLOAD_SHA256", "NURT_RC"] {
+    for name in [
+        "NURT_SETUP_PAYLOAD",
+        "NURT_SETUP_PAYLOAD_SHA256",
+        "NURT_SETUP_UNINSTALLER",
+        "NURT_RC",
+    ] {
         println!("cargo::rerun-if-env-changed={name}");
     }
     for name in [
@@ -74,6 +84,7 @@ fn main() {
         fail("OUT_DIR is not set");
     };
     embed_payload(&out_dir);
+    embed_uninstaller(&out_dir);
     if read_env("CARGO_CFG_TARGET_OS").as_deref() == Some("windows")
         && read_env("CARGO_CFG_TARGET_ENV").as_deref() == Some("msvc")
     {
@@ -116,6 +127,34 @@ fn embed_payload(out_dir: &Path) {
     if let Err(error) = fs::write(out_dir.join("payload.sha256"), &sum) {
         fail(&format!(
             "cannot write the sum to the build directory: {error}"
+        ));
+    }
+}
+
+/// Copies the uninstaller named by `NURT_SETUP_UNINSTALLER` (an empty file
+/// without it) to `out_dir`. The uninstaller is this wizard built without the
+/// program archive and signed; the setup writes it as `uninstall.exe`, so that
+/// the root of an installation does not keep a second copy of the archive. A
+/// build without it writes a copy of the running setup instead. Fails when the
+/// file cannot be read or written.
+fn embed_uninstaller(out_dir: &Path) {
+    let uninstaller = match env::var_os("NURT_SETUP_UNINSTALLER") {
+        Some(path) => {
+            let path = PathBuf::from(path);
+            println!("cargo::rerun-if-changed={}", path.display());
+            match fs::read(&path) {
+                Ok(bytes) => bytes,
+                Err(error) => fail(&format!(
+                    "cannot read the uninstaller {}: {error}",
+                    path.display()
+                )),
+            }
+        }
+        None => Vec::new(),
+    };
+    if let Err(error) = fs::write(out_dir.join("uninstaller.exe"), &uninstaller) {
+        fail(&format!(
+            "cannot write the uninstaller to the build directory: {error}"
         ));
     }
 }

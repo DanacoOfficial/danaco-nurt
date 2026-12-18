@@ -295,7 +295,8 @@ impl Install<'_> {
         Ok(())
     }
 
-    /// Writes the icon and copies the running setup as the uninstaller, with their entry.
+    /// Writes the icon and the uninstaller (the wizard without the program archive), with their
+    /// entry.
     fn copy_uninstaller(&mut self) -> SetupResult<()> {
         let icon = self.layout.icon();
         let icon_replaced = self.write_bytes(&icon, payload::ICON)?;
@@ -303,7 +304,7 @@ impl Install<'_> {
         let uninstaller_replaced = self.keep_backup(&uninstaller)?;
         self.placed
             .push((uninstaller.clone(), uninstaller_replaced));
-        let copied = payload::copy_self(&uninstaller)
+        let copied = payload::write_uninstaller(&uninstaller)
             .map_err(|error| SetupError::io(&uninstaller, &error))?;
         self.size += copied + payload::ICON.len() as u64;
         let uninstaller_sum = payload::sha256_of_file(&uninstaller)
