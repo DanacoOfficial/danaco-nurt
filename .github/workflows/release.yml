@@ -120,6 +120,12 @@ jobs:
           cp "target/$MACOS_TARGET/library/libnurt_ffi.dylib" work/lib/libnurt_ffi.dylib
           install_name_tool -id @rpath/libnurt.1.dylib work/lib/libnurt_ffi.dylib
           codesign --force --sign - work/lib/libnurt_ffi.dylib
+      - name: Write the third-party notices
+        run: |
+          python3 -I tools/release/third_party_notices.py --root . --target "$MACOS_TARGET" \
+            --output work/third-party/program/THIRD-PARTY-NOTICES
+          python3 -I tools/release/third_party_notices.py --root . --target "$MACOS_TARGET" \
+            --package nurt-ffi --output work/third-party/library/THIRD-PARTY-NOTICES
       - name: Pack the archives
         run: |
           SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
@@ -127,7 +133,9 @@ jobs:
           python3 -I packaging/release/pack.py --root . --version "$VERSION" \
             --target "$MACOS_TARGET" --binary "target/$MACOS_TARGET/release/nurt" \
             --library work/lib/libnurt_ffi.dylib \
-            --man work/man --completions work/completions --site work/site --output archives
+            --man work/man --completions work/completions --site work/site --output archives \
+            --third-party work/third-party/program/THIRD-PARTY-NOTICES \
+            --library-third-party work/third-party/library/THIRD-PARTY-NOTICES
       - name: Check the archives
         run: |
           mkdir -p checked checked-lib

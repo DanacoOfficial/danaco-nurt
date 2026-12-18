@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the engine on Windows: the plan, the texts of the entries and the installation for all users.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -49,9 +49,13 @@ fn the_plan_lists_the_entries_of_the_options() {
         &fixture.user,
     );
     assert_eq!(bare.len(), 6, "{bare:?}");
+    assert!(bare.iter().any(|item| {
+        item.starts_with("copy README.md, CHANGELOG.md, SECURITY.md and the license texts")
+    }));
     assert!(
-        bare.iter()
-            .any(|item| item.starts_with("copy LICENSE and NOTICE"))
+        !bare
+            .iter()
+            .any(|item| item.starts_with("copy the documentation"))
     );
     assert!(!bare.iter().any(|item| item.contains("PATH")));
 }
@@ -100,6 +104,20 @@ fn describe_names_every_kind_of_entry() {
             files: vec![file("README.md")]
         }),
         "copy the documentation to C:\\N\\doc"
+    );
+    assert_eq!(
+        describe(&Entry::WriteFiles {
+            dir: "C:\\N".into(),
+            files: vec![file("CHANGELOG.md"), file("LICENSE"), file("README.md")]
+        }),
+        "copy README.md, CHANGELOG.md, SECURITY.md and the license texts to C:\\N"
+    );
+    assert_eq!(
+        describe(&Entry::WriteFiles {
+            dir: "D:\\Tools".into(),
+            files: vec![file("LICENSE"), file("NOTICE"), file("THIRD-PARTY-NOTICES")]
+        }),
+        "copy LICENSE, NOTICE and THIRD-PARTY-NOTICES to D:\\Tools"
     );
     assert_eq!(
         describe(&Entry::SetPath {

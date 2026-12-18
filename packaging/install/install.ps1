@@ -145,15 +145,32 @@ function Install-Nurt {
             Copy-Item -LiteralPath $compatScript -Destination (Join-Path $installDir 'nurt-compat.ps1') -Force
         }
 
+        # The license texts travel with every copy; a root of Nurt alone (the program in a folder
+        # bin) also gets the product texts and the images of the README in its root, and the
+        # documentation in doc, as the setup wizard places them.
+        $licenseTexts = @('LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES')
+        $rootTexts = $licenseTexts + @('README.md', 'CHANGELOG.md', 'SECURITY.md', 'branding')
         if ((Split-Path -Leaf $installDir) -eq 'bin') {
-            $docDir = Join-Path (Split-Path -Parent $installDir) 'doc'
+            $rootDir = Split-Path -Parent $installDir
+            $docDir = Join-Path $rootDir 'doc'
             New-Item -ItemType Directory -Force -Path $docDir | Out-Null
             foreach ($item in Get-ChildItem -LiteralPath $binary.Directory.FullName -Force | Where-Object { $_.Name -ne 'nurt.exe' -and $_.Name -ne 'nurt-compat.ps1' }) {
                 if ($item.PSIsContainer -and $item.Name -eq 'doc') {
                     Copy-Item -Path (Join-Path $item.FullName '*') -Destination $docDir -Recurse -Force
                 }
+                elseif ($rootTexts -contains $item.Name) {
+                    Copy-Item -LiteralPath $item.FullName -Destination $rootDir -Recurse -Force
+                }
                 else {
                     Copy-Item -LiteralPath $item.FullName -Destination $docDir -Recurse -Force
+                }
+            }
+        }
+        else {
+            foreach ($name in $licenseTexts) {
+                $text = Join-Path $binary.Directory.FullName $name
+                if (Test-Path -LiteralPath $text) {
+                    Copy-Item -LiteralPath $text -Destination (Join-Path $installDir $name) -Force
                 }
             }
         }

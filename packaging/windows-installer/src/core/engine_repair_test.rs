@@ -75,7 +75,7 @@ fn damaged_files_lists_changed_and_missing_files() {
     success(install_plain(&fixture.basic(), &fixture.user));
     assert!(damaged_files(&fixture.root()).is_empty());
     fs::write(fixture.bin().join("nurt.exe"), b"changed").unwrap();
-    fs::remove_file(fixture.root().join("doc\\README.md")).unwrap();
+    fs::remove_file(fixture.root().join("README.md")).unwrap();
     let damaged = damaged_files(&fixture.root());
     assert_eq!(damaged.len(), 2, "{damaged:?}");
     assert!(damaged.iter().any(|path| path.ends_with("nurt.exe")));
@@ -86,7 +86,7 @@ fn damaged_files_lists_changed_and_missing_files() {
         &fixture.user,
     ));
     assert!(damaged_files(&fixture.root()).is_empty());
-    assert!(fixture.root().join("doc\\README.md").is_file());
+    assert!(fixture.root().join("README.md").is_file());
     undo_run(&fixture.root(), &fixture.user, false).unwrap();
 }
 

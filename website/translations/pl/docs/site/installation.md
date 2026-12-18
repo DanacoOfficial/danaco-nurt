@@ -87,6 +87,8 @@ Każde wydanie zawiera kreator instalacji dla każdej architektury Windows, `nur
 
 Każda zmiana jest zapisywana w dzienniku `setup-log.jsonl` w folderze instalacji (format `nurt-setup-log/1`). Program jest wymieniony w „Zainstalowane aplikacje”; jego wpis, skrót „Uninstall Danaco Nurt” i `uninstall.exe` w folderze instalacji odwracają dziennik i usuwają program, jego skróty, jego wpis w `PATH` i jego profil Windows Terminal. `nurt.toml` pozostaje, chyba że podano `--remove-config`. Ponowne uruchomienie instalatora na komputerze z zainstalowanym programem oferuje Repair (lub Update, gdy instalator zawiera inną wersję) i Undo.
 
+Folder instalacji zawiera `bin\nurt.exe` z nazwami interpreterów, teksty produktu `README.md`, `CHANGELOG.md` i `SECURITY.md`, teksty licencji `LICENSE`, `NOTICE` i `THIRD-PARTY-NOTICES` (biblioteki zewnętrzne programu z ich licencjami), `uninstall.exe`, `nurt.ico`, `setup-log.jsonl` oraz, gdy wybrano dokumentację, `doc\` z tą dokumentacją. Folder o nazwie innej niż `bin`, który program dzieli z innymi programami, dostaje tylko `nurt.exe` i teksty licencji.
+
 Tryb cichy instaluje bez okna:
 
 ```text
@@ -136,12 +138,12 @@ W systemie Windows folder jest na końcu `PATH`, więc `cmd.exe` systemu i zains
 
 | Archiwum | Pliki |
 |---|---|
-| Program, Linux i macOS, katalog `nurt-<version>-<target>/` | `nurt`, dowiązania symboliczne `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` i `npx` do niego, `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md`, `man/`, `completions/`, `doc/` |
-| Program, Windows, pliki na najwyższym poziomie | `nurt.exe`, `LICENSE`, `NOTICE`, `README.md`, `CHANGELOG.md`, `completions/`, `doc/` |
+| Program, Linux i macOS, katalog `nurt-<version>-<target>/` | `nurt`, dowiązania symboliczne `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` i `npx` do niego, `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES`, `README.md`, `CHANGELOG.md`, `SECURITY.md`, `man/`, `completions/`, `doc/` |
+| Program, Windows, pliki na najwyższym poziomie | `nurt.exe`, `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES`, `README.md`, `CHANGELOG.md`, `SECURITY.md`, `completions/`, `doc/` |
 | Kreator instalacji, Windows, jeden plik `nurt-<version>-<target>-setup.exe` | archiwum programu dla Windows i kreator, który je instaluje |
-| Biblioteka C, Linux i macOS, katalog `nurt-lib-<version>-<target>/` | `libnurt.so.1` lub `libnurt.1.dylib`, `nurt.h`, `nurt.pc`, `LICENSE`, `NOTICE` |
-| Biblioteka C, Linux musl, katalog `nurt-lib-<version>-<target>/` | `libnurt.a` (statyczna), `nurt.h`, `nurt.pc`, `LICENSE`, `NOTICE` |
-| Biblioteka C, Windows, pliki na najwyższym poziomie | `nurt.dll`, `nurt.h`, `LICENSE`, `NOTICE` |
+| Biblioteka C, Linux i macOS, katalog `nurt-lib-<version>-<target>/` | `libnurt.so.1` lub `libnurt.1.dylib`, `nurt.h`, `nurt.pc`, `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES` |
+| Biblioteka C, Linux musl, katalog `nurt-lib-<version>-<target>/` | `libnurt.a` (statyczna), `nurt.h`, `nurt.pc`, `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES` |
+| Biblioteka C, Windows, pliki na najwyższym poziomie | `nurt.dll`, `nurt.h`, `LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES` |
 
 Archiwa biblioteki C są publikowane dla celów, które mają bibliotekę; instalatory `install.sh` i `install.ps1` instalują wyłącznie archiwum programu.
 
