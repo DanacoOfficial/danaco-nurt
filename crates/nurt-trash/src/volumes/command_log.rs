@@ -6,7 +6,7 @@
 // Responsibility:   Selection of the directory of the command log of an account and moving its files there.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of the directory of the command log of an account and moving
@@ -23,7 +23,14 @@
 //! When the selected directory differs from the one recorded in the registry,
 //! the sequence and the index move there under the lock of the account: by
 //! renaming on the same volume, by copying and removing across volumes. A
-//! directory that already holds a sequence keeps it.
+//! directory that already holds a sequence keeps it, and a recorded directory
+//! that no longer exists has nothing to move.
+//!
+//! An instance under the setting `nurt-trash.anchors` keeps its command log
+//! in the first listed directory on the volume of the state directory,
+//! otherwise in the state directory, and never moves the files of the account
+//! nor records its directory: the sequence and the index of the account stay
+//! where the account keeps them, also when the listed directories are removed.
 
 use std::time::Duration;
 
@@ -50,8 +57,15 @@ pub fn log_dir(
     state_dir: &AbsPath,
 ) -> FsResult<AbsPath> {
     let selected = select(fs, config, state_dir)?;
+    if !config.anchors.is_empty() {
+        return Ok(selected);
+    }
     let recorded = registry.log(fs).unwrap_or_else(|| state_dir.clone());
     if recorded == selected {
+        return Ok(selected);
+    }
+    if !exists(fs, &recorded)? {
+        registry.store_log(fs, &selected)?;
         return Ok(selected);
     }
     if move_files(fs, &recorded, &selected)? {
@@ -66,13 +80,21 @@ pub fn log_dir(
 /// account, otherwise `.nurt/nurt.log` on the volume of the state directory,
 /// otherwise the state directory.
 fn select(fs: &dyn FsWrite, config: &NurtTrashConfig, state_dir: &AbsPath) -> FsResult<AbsPath> {
+    let holder = anchor::trash_dir_name(&config.dir_name, anchor::HOST_OS);
+    if !config.anchors.is_empty() {
+        let volume = fs.volume(state_dir)?;
+        let listed = super::listed_anchors(config);
+        return Ok(
+            anchor::select_plain_listed(fs, &volume, &listed, &holder, location::LOG_NAME)?
+                .unwrap_or_else(|| state_dir.clone()),
+        );
+    }
     if let (Some(owner), Some(root)) = (fs.log_owner(), location::system_log_root(anchor::HOST_OS))
         && let Some(dir) = location::account_dir(fs, &root, owner)?
     {
         return Ok(dir);
     }
     let volume = fs.volume(state_dir)?;
-    let holder = anchor::trash_dir_name(&config.dir_name, anchor::HOST_OS);
     let within = [state_dir.clone()];
     Ok(
         anchor::select_plain(fs, &volume, &within, &holder, location::LOG_NAME)?
@@ -130,7 +152,7 @@ fn exists(fs: &dyn FsWrite, path: &AbsPath) -> FsResult<bool> {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::config::NurtTrashConfig;
-    use nurt_contracts::fs::{SpaceInfo, VolumeKind};
+    use nurt_contracts::fs::{FsErrorKind, SpaceInfo, VolumeKind};
 
     use super::log_dir;
     use crate::volumes::anchor;
@@ -181,6 +203,65 @@ mod tests {
         assert!(!fs.exists("/home/user/.local/state/nurt/seq"));
         assert_eq!(registry.log(&fs), Some(dir.clone()));
         assert_eq!(log_dir(&fs, &config, &registry, &state).unwrap(), dir);
+    }
+
+    /// Checks that an instance with anchors keeps its own command log and
+    /// moves no file of the account, wherever the account keeps them.
+    #[test]
+    fn an_instance_with_anchors_leaves_the_command_log_of_the_account_alone() {
+        let fs = home();
+        fs.mkdir_p("/home/user/sandbox");
+        let state = abs("/home/user/.local/state/nurt");
+        let registry = Registry::new(state.clone());
+        let plain = NurtTrashConfig::default();
+        let mut anchored = NurtTrashConfig::default();
+        anchored.anchors = vec![nurt_testkit::paths::abs("/home/user/sandbox")];
+        let holder = anchor::trash_dir_name(&plain.dir_name, anchor::HOST_OS);
+        let sandbox = format!("/home/user/sandbox/{holder}/nurt.log");
+
+        fs.write_file("/home/user/.local/state/nurt/seq", b"state");
+        let dir = log_dir(&fs, &anchored, &registry, &state).unwrap();
+        assert_eq!(dir.to_string(), nurt_testkit::paths::abs(&sandbox));
+        assert_eq!(
+            fs.read("/home/user/.local/state/nurt/seq"),
+            Some(b"state".to_vec())
+        );
+        assert_eq!(registry.log(&fs), None);
+        fs.remove_all("/home/user/.local/state/nurt/seq");
+
+        let account = log_dir(&fs, &plain, &registry, &state).unwrap();
+        fs.write_file(&log_in_home("/seq"), b"sequence");
+        fs.write_file(&log_in_home("/ops.jsonl"), b"{}\n");
+        let sandboxed = Registry::for_trash(state.clone(), &anchored);
+        assert_eq!(log_dir(&fs, &anchored, &sandboxed, &state).unwrap(), dir);
+        assert_eq!(log_dir(&fs, &anchored, &registry, &state).unwrap(), dir);
+        assert_eq!(fs.read(&log_in_home("/seq")), Some(b"sequence".to_vec()));
+        assert_eq!(fs.read(&log_in_home("/ops.jsonl")), Some(b"{}\n".to_vec()));
+        assert!(!fs.exists(&format!("{sandbox}/seq")));
+        assert_eq!(registry.log(&fs), Some(account.clone()));
+        assert_eq!(log_dir(&fs, &plain, &registry, &state).unwrap(), account);
+    }
+
+    /// Checks that a recorded directory that no longer exists, such as one
+    /// in a removed sandbox, gives way to the selected one.
+    #[test]
+    fn a_recorded_directory_that_is_gone_gives_way_to_the_selected_one() {
+        let fs = home();
+        let state = abs("/home/user/.local/state/nurt");
+        let registry = Registry::new(state.clone());
+        registry
+            .store_log(&fs, &abs("/home/user/sandbox/.nurt/nurt.log"))
+            .unwrap();
+        // As on a real file system, no lock can be taken in a directory that
+        // does not exist.
+        fs.fail(
+            "lock_exclusive",
+            "/home/user/sandbox",
+            FsErrorKind::NotFound,
+        );
+        let dir = log_dir(&fs, &NurtTrashConfig::default(), &registry, &state).unwrap();
+        assert_eq!(dir, abs(&log_in_home("")));
+        assert_eq!(registry.log(&fs), Some(dir));
     }
 
     /// Checks that a prepared system directory is not used without user comparison.

@@ -6,7 +6,7 @@
 // Responsibility:   Executor implementation of `git.stage`.
 // Dependencies:     bstr, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-30
+// Version:          0.1.13, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Executor implementation of `git.stage`.
@@ -143,6 +143,15 @@ impl EffectStage for GitStageCommand {
             note.detail = Some(format!(
                 "ignored files named explicitly were staged (git add needs -f): {}",
                 names.join(", ")
+            ));
+            effect.notable.push(note);
+        }
+        for (path, commit) in planned.embedded() {
+            let mut note = NotableEntry::new(Notable::SubmodulesNotUpdated);
+            note.path = Some(path.to_string());
+            note.detail = Some(format!(
+                "{path} holds another repository: it is staged as a gitlink to its commit {}, not as its files, and `.gitmodules` is not changed, so a clone does not get its content; register it with `git submodule add` when it is meant as a submodule",
+                commit.to_hex_with_len(7)
             ));
             effect.notable.push(note);
         }

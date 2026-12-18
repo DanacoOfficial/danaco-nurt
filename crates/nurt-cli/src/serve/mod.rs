@@ -6,7 +6,7 @@
 // Responsibility:   Protocol server started by `nurt serve`.
 // Dependencies:     framing, protocol, server
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Protocol server started by `nurt serve`.

@@ -6,7 +6,7 @@
 // Responsibility:   Tests of undo.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::collections::HashMap;
@@ -17,10 +17,10 @@ use std::time::Duration;
 use nurt_contracts::config::OverwriteStrategy;
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{
-    AbsPath, ContentHash, DirEntry, ExtendedMeta, FileLock, FileMeta, Follow, Fs, FsFeatures,
-    FsResult, FsWrite, Holder, LinkKind, MetaChange, MetaTransferReport, PathKey, ProviderKey,
-    ProviderScheme, ProviderValue, ReadHandle, RemoveStats, RenameMode, ScopePurpose, SpaceInfo,
-    TxScope, VolumeId, VolumeInfo, WriteHandle,
+    AbsPath, ContentHash, DirEntry, ExtendedMeta, FileKind, FileLock, FileMeta, Follow, Fs,
+    FsFeatures, FsResult, FsWrite, Holder, LinkKind, MetaChange, MetaTransferReport, PathKey,
+    ProviderKey, ProviderScheme, ProviderValue, ReadHandle, RemoveStats, RenameMode, ScopePurpose,
+    SpaceInfo, TxScope, VolumeId, VolumeInfo, WriteHandle,
 };
 use nurt_contracts::log::{
     BeginRequest, EntryState, Expect, ExpiryReason, ExternalChange, ExternalChangeKind, FileOp,
@@ -135,6 +135,18 @@ impl World {
     fn run(&self, ops: Vec<FileOp>) -> OpId {
         let mut tx = crate::tx::begin(&self.ctx, begin("write"));
         apply_ops(tx.as_mut(), ops).unwrap();
+        tx.commit().unwrap().op.unwrap()
+    }
+
+    /// Runs one recorded operation that declares each target directly
+    /// before its change, as a control construct does.
+    fn run_declaring_each(&self, ops: Vec<FileOp>) -> OpId {
+        let mut tx = crate::tx::begin(&self.ctx, begin("write"));
+        tx.allow_incremental();
+        for op in ops {
+            let preserved = tx.preserve(std::slice::from_ref(&op.target)).unwrap();
+            tx.apply(preserved[0].index, op.mutation).unwrap();
+        }
         tx.commit().unwrap().op.unwrap()
     }
 
@@ -564,6 +576,55 @@ fn undo_of_a_created_directory_is_refused_while_another_program_keeps_an_entry_i
     );
 }
 
+/// Checks that a forced undo of a removed tree keeps the entry that another program put at its address.
+#[test]
+fn forced_undo_of_a_removed_tree_keeps_what_another_program_put_in_its_place() {
+    let world = World::new();
+    world.fs.seed_file(&abs("/a/tree/a.txt"), b"alpha").unwrap();
+    world
+        .fs
+        .seed_file(&abs("/a/tree/sub/b.txt"), b"beta")
+        .unwrap();
+    let op = world.run(vec![FileOp::remove(abs("/a/tree"))]);
+    world.fs.seed_file(&abs("/a/tree/a.txt"), b"later").unwrap();
+    let error = undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap_err();
+    assert_eq!(error.code, ErrorCode::LogConflict);
+    let forced = UndoRequest {
+        on_conflict: OnConflict::Force,
+        ..select(UndoSelector::Op(op))
+    };
+    undo(&world.ctx, &forced).unwrap();
+    assert_eq!(world.read("/a/tree/a.txt").as_deref(), Some(&b"alpha"[..]));
+    assert_eq!(
+        world.read("/a/tree/sub/b.txt").as_deref(),
+        Some(&b"beta"[..])
+    );
+    redo(&world.ctx, &redo_latest()).unwrap();
+    assert_eq!(world.read("/a/tree/a.txt").as_deref(), Some(&b"later"[..]));
+    assert_eq!(world.read("/a/tree/sub/b.txt"), None);
+}
+
+/// Checks that a forced undo of a rename keeps the file that another program created under the old name.
+#[test]
+fn forced_undo_of_a_rename_keeps_the_file_created_under_the_old_name() {
+    let world = World::new();
+    world.fs.seed_file(&abs("/a/f"), b"mine").unwrap();
+    let op = world.run(vec![FileOp::rename(abs("/a/f"), abs("/a/g"), false)]);
+    world.fs.seed_file(&abs("/a/f"), b"later").unwrap();
+    let error = undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap_err();
+    assert_eq!(error.code, ErrorCode::LogConflict);
+    let forced = UndoRequest {
+        on_conflict: OnConflict::Force,
+        ..select(UndoSelector::Op(op))
+    };
+    undo(&world.ctx, &forced).unwrap();
+    assert_eq!(world.read("/a/f").as_deref(), Some(&b"mine"[..]));
+    assert_eq!(world.read("/a/g"), None);
+    redo(&world.ctx, &redo_latest()).unwrap();
+    assert_eq!(world.read("/a/f").as_deref(), Some(&b"later"[..]));
+    assert_eq!(world.read("/a/g").as_deref(), Some(&b"mine"[..]));
+}
+
 /// Covers the case: undo of a created directory removes it when it holds only what the operation created.
 #[test]
 fn undo_of_a_created_directory_removes_it_when_it_holds_only_what_the_operation_created() {
@@ -666,6 +727,179 @@ fn undo_of_several_entries_that_change_one_file_restores_the_oldest_content() {
     .unwrap();
     assert_eq!(world.read("/a/f").as_deref(), Some(&b"old"[..]));
     assert_eq!(world.state(first).state, EntryState::Undone);
+}
+
+/// Covers the case: undo of entries that create a file and later remove it
+/// leaves the file absent, as it was before them, restores the other files
+/// and marks every entry undone; redo repeats them and undoes the undo.
+#[test]
+fn undo_of_entries_that_create_and_then_remove_a_file_leaves_it_absent() {
+    let world = World::new();
+    world.fs.seed_file(&abs("/a/f"), b"old").unwrap();
+    let first = world.run(vec![FileOp::write(abs("/a/f"), b"new".to_vec())]);
+    let created = world.run(vec![FileOp::create(abs("/a/tmp"), b"scratch".to_vec())]);
+    let removed = world.run(vec![FileOp::remove(abs("/a/tmp"))]);
+    let undone = undo(
+        &world.ctx,
+        &select(UndoSelector::To {
+            after: OpId(first.0 - 1),
+            all_sessions: false,
+        }),
+    )
+    .unwrap();
+    assert_eq!(world.read("/a/f").as_deref(), Some(&b"old"[..]));
+    assert_eq!(world.read("/a/tmp"), None);
+    for op in [first, created, removed] {
+        assert_eq!(world.state(op).state, EntryState::Undone, "entry {}", op.0);
+    }
+    redo(&world.ctx, &redo_latest()).unwrap();
+    assert_eq!(world.read("/a/f").as_deref(), Some(&b"new"[..]));
+    assert_eq!(world.read("/a/tmp"), None);
+    assert_eq!(world.state(undone.entry).state, EntryState::Undone);
+}
+
+/// Covers the case: undo of one entry that creates a scratch file, changes
+/// another file and removes the scratch file again restores the other file
+/// and leaves the scratch file absent.
+#[test]
+fn undo_of_an_entry_that_creates_and_then_removes_a_file_leaves_it_absent() {
+    let world = World::new();
+    world.fs.seed_file(&abs("/a/f"), b"old").unwrap();
+    let op = world.run_declaring_each(vec![
+        FileOp::create(abs("/a/tmp"), b"scratch".to_vec()),
+        FileOp::write(abs("/a/f"), b"new".to_vec()),
+        FileOp::remove(abs("/a/tmp")),
+    ]);
+    undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap();
+    assert_eq!(world.read("/a/f").as_deref(), Some(&b"old"[..]));
+    assert_eq!(world.read("/a/tmp"), None);
+    assert_eq!(world.state(op).state, EntryState::Undone);
+}
+
+/// Covers the case: undo of a file that was created and then removed again
+/// brings nothing back; the entries become undone and the file stays absent.
+#[test]
+fn undo_of_a_creation_and_a_removal_of_one_file_leaves_it_absent() {
+    let world = World::new();
+    let created = world.run(vec![FileOp::create(abs("/a/tmp"), b"scratch".to_vec())]);
+    let removed = world.run(vec![FileOp::remove(abs("/a/tmp"))]);
+    undo(
+        &world.ctx,
+        &select(UndoSelector::File {
+            path: abs("/a/tmp"),
+            since: None,
+        }),
+    )
+    .unwrap();
+    assert_eq!(world.read("/a/tmp"), None);
+    for op in [created, removed] {
+        assert_eq!(world.state(op).state, EntryState::Undone, "entry {}", op.0);
+    }
+}
+
+/// Covers the case: undo of entries that create a file and later move it,
+/// over an existing file or to a new name, removes the moved file and brings
+/// back the file it replaced; redo repeats both moves.
+#[test]
+fn undo_of_entries_that_create_and_then_move_a_file_leaves_it_absent() {
+    let world = World::new();
+    world.fs.seed_file(&abs("/a/f"), b"old").unwrap();
+    let first = world.run(vec![FileOp::create(abs("/a/tmp"), b"draft".to_vec())]);
+    world.run(vec![FileOp::rename(abs("/a/tmp"), abs("/a/f"), true)]);
+    world.run(vec![FileOp::create(abs("/a/tmp"), b"other".to_vec())]);
+    world.run(vec![FileOp::rename(abs("/a/tmp"), abs("/a/g"), false)]);
+    undo(
+        &world.ctx,
+        &select(UndoSelector::To {
+            after: OpId(first.0 - 1),
+            all_sessions: false,
+        }),
+    )
+    .unwrap();
+    assert_eq!(world.read("/a/f").as_deref(), Some(&b"old"[..]));
+    assert_eq!(world.read("/a/g"), None);
+    assert_eq!(world.read("/a/tmp"), None);
+    redo(&world.ctx, &redo_latest()).unwrap();
+    assert_eq!(world.read("/a/f").as_deref(), Some(&b"draft"[..]));
+    assert_eq!(world.read("/a/g").as_deref(), Some(&b"other"[..]));
+    assert_eq!(world.read("/a/tmp"), None);
+}
+
+/// Covers the case: undo of entries that remove a directory and then create
+/// an empty directory of the same name removes the new directory and brings
+/// back the removed tree; redo repeats both.
+#[test]
+fn undo_of_entries_that_remove_a_directory_and_create_it_again_restores_the_tree() {
+    let world = World::new();
+    world.fs.seed_file(&abs("/a/d/x"), b"x").unwrap();
+    world.fs.seed_file(&abs("/a/d/sub/y"), b"y").unwrap();
+    let removed = world.run(vec![FileOp::remove(abs("/a/d"))]);
+    let created = world.run(vec![FileOp::create_dir(abs("/a/d"), 0o755)]);
+    undo(
+        &world.ctx,
+        &select(UndoSelector::To {
+            after: OpId(removed.0 - 1),
+            all_sessions: false,
+        }),
+    )
+    .unwrap();
+    assert_eq!(world.read("/a/d/x").as_deref(), Some(&b"x"[..]));
+    assert_eq!(world.read("/a/d/sub/y").as_deref(), Some(&b"y"[..]));
+    for op in [removed, created] {
+        assert_eq!(world.state(op).state, EntryState::Undone, "entry {}", op.0);
+    }
+    redo(&world.ctx, &redo_latest()).unwrap();
+    assert_eq!(world.read("/a/d/x"), None);
+    assert!(world.fs.metadata(&abs("/a/d"), Follow::NoFollow).is_ok());
+}
+
+/// Covers the case: undo of entries that remove a file, create it again and
+/// remove it again restores the content from before the first removal: the
+/// restores of one address run from the newest change to the oldest.
+#[test]
+fn undo_of_entries_that_remove_create_and_remove_a_file_restores_the_oldest_content() {
+    let world = World::new();
+    world.fs.seed_file(&abs("/a/f"), b"first").unwrap();
+    let first = world.run(vec![FileOp::remove(abs("/a/f"))]);
+    world.run(vec![FileOp::create(abs("/a/f"), b"second".to_vec())]);
+    world.run(vec![FileOp::remove(abs("/a/f"))]);
+    undo(
+        &world.ctx,
+        &select(UndoSelector::To {
+            after: OpId(first.0 - 1),
+            all_sessions: false,
+        }),
+    )
+    .unwrap();
+    assert_eq!(world.read("/a/f").as_deref(), Some(&b"first"[..]));
+}
+
+/// Covers the case: undo of entries that remove a file and create a link of
+/// the same name restores the file in place of the link and leaves the file
+/// the link pointed to unchanged.
+#[test]
+fn undo_of_entries_that_replace_a_file_by_a_link_does_not_write_through_the_link() {
+    let world = World::new();
+    world.fs.seed_file(&abs("/a/f"), b"file").unwrap();
+    world.fs.seed_file(&abs("/a/other"), b"other").unwrap();
+    let removed = world.run(vec![FileOp::remove(abs("/a/f"))]);
+    world.run(vec![FileOp::create_link(
+        abs("/a/f"),
+        PathBuf::from("/a/other"),
+        LinkKind::SymlinkFile,
+    )]);
+    undo(
+        &world.ctx,
+        &select(UndoSelector::To {
+            after: OpId(removed.0 - 1),
+            all_sessions: false,
+        }),
+    )
+    .unwrap();
+    assert_eq!(world.read("/a/other").as_deref(), Some(&b"other"[..]));
+    assert_eq!(world.read("/a/f").as_deref(), Some(&b"file"[..]));
+    let meta = world.fs.metadata(&abs("/a/f"), Follow::NoFollow).unwrap();
+    assert_eq!(meta.kind, FileKind::File);
 }
 
 /// Checks that undo of a rename over a file reports a changed destination and force restores both.

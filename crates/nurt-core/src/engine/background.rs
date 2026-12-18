@@ -6,7 +6,7 @@
 // Responsibility:   Calls that continue in the background after the wait of the host, and the delivery of their results with the next answer of the session.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-15
+// Version:          0.1.13, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Calls that continue in the background.
@@ -173,11 +173,19 @@ impl Engine {
         let Some(id) = running_job(&response.report) else {
             return response;
         };
+        // The result is shaped as the call asked: its diff, its lengths of
+        // text, its fields and its limit apply to the result of the job too.
         let options = RequestOptions {
             session: request.options.session.clone(),
             language: request.options.language,
             verbosity: request.options.verbosity,
             base: request.options.base.clone(),
+            limit: request.options.limit,
+            fields: request.options.fields.clone(),
+            diff: request.options.diff,
+            diff_context: request.options.diff_context,
+            max_chars: request.options.max_chars,
+            budget_chars: request.options.budget_chars,
             timeout: Some(FOLLOW_TIMEOUT.to_owned()),
             ..RequestOptions::default()
         };

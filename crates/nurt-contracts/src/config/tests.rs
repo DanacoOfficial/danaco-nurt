@@ -6,12 +6,12 @@
 // Responsibility:   Tests of config.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
 
-/// A variable of release 0.1.12 and earlier is refused with its new name
+/// A variable of release 0.1.13 and earlier is refused with its new name
 /// instead of being ignored.
 #[test]
 fn a_former_variable_names_its_new_name() {
@@ -140,6 +140,35 @@ fn unknown_keys_are_reported_and_the_other_keys_are_applied() {
     assert_eq!(resolved.notes[0].key, "nosuch.x");
 }
 
+/// Covers the case: a key of a table in the list `programs.catalogs` that the
+/// entry does not define is reported with the index of the entry, and the
+/// entry is applied.
+#[test]
+fn unknown_keys_of_a_catalog_entry_are_reported() {
+    let values: Map<String, Json> = serde_json::from_str(
+        r#"{"programs": {"catalogs": ["/home/user/a.json",
+            {"path": "/home/user/b.json", "priority": 2, "enabled": true},
+            {"path": "/home/user/c.json", "prioirty": 3, "enabeld": false}]}}"#,
+    )
+    .unwrap();
+    let layers = [ConfigLayer::new(ConfigLevel::User, "nurt.toml", values)];
+    let resolved = resolve(&layers, false).unwrap();
+    assert_eq!(resolved.config.programs.catalogs.len(), 3);
+    let keys: Vec<(&str, ConfigNoteKind)> = resolved
+        .notes
+        .iter()
+        .map(|note| (note.key.as_str(), note.kind))
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            ("programs.catalogs[2].prioirty", ConfigNoteKind::UnknownKey),
+            ("programs.catalogs[2].enabeld", ConfigNoteKind::UnknownKey),
+        ]
+    );
+    assert!(resolved.notes.iter().all(|note| note.origin == "nurt.toml"));
+}
+
 /// Checks that a value given for a table names the key level and origin.
 #[test]
 fn a_value_given_for_a_table_names_the_key_level_and_origin() {
@@ -151,7 +180,7 @@ fn a_value_given_for_a_table_names_the_key_level_and_origin() {
     assert_eq!(error.origin.as_deref(), Some("nurt.toml"));
 }
 
-/// Checks that a key of the former section of release 0.1.12 names its new key in
+/// Checks that a key of the former section of release 0.1.13 names its new key in
 /// `nurt-log` or `nurt-trash`.
 #[test]
 fn a_key_of_the_former_section_names_the_new_key() {

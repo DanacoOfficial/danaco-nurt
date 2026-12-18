@@ -6,7 +6,7 @@
 // Responsibility:   The `edit` command, and the planning and writing of text changes shared with `replace` and `insert`.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `edit` command, and the planning and writing of text changes shared
@@ -531,7 +531,7 @@ pub(crate) fn read_checked(
     if let Some(if_match) = if_match {
         check_expectation(
             path,
-            &Observed::Present(file.meta.clone(), Some(file.hash)),
+            &Observed::Present(file.entry.clone(), Some(file.hash)),
             if_match.expected(path),
         )?;
     }
@@ -550,7 +550,7 @@ pub(crate) fn check_record_etag(file: &TextFile, etag: &str) -> Result<()> {
         return Ok(());
     }
     let expected = parse_etag(etag)?;
-    let actual = file.etag();
+    let actual = file.entry_etag();
     if actual.matches(&expected) {
         Ok(())
     } else {
@@ -1475,6 +1475,33 @@ mod tests {
         );
         run(&test, &current).unwrap();
         assert_eq!(test.fs().read_file(&path).unwrap(), b"new\n");
+    }
+
+    /// Covers the case: `if_match` of a link names the tag of the link, as
+    /// `read` and `info` report it, and the file the link names is edited.
+    #[test]
+    fn if_match_of_a_link_names_the_tag_of_the_link() {
+        use nurt_contracts::fs::{Etag, FileKind, Follow, Fs};
+        let (test, real) = with_file("/data/real.txt", b"old\n");
+        let link = crate::commands::edit::fixture::abs("/data/link.txt");
+        test.fs().symlink("real.txt", &link).unwrap();
+        let tag = Etag {
+            hash: Some(nurt_text::hash::content_hash(b"old\n")),
+            ..test.fs().metadata(&link, Follow::NoFollow).unwrap().etag()
+        };
+        let given = args(
+            &link,
+            vec![map(&[(REPLACE, text("old")), (WITH, text("new"))])],
+        )
+        .with(
+            params::IF_MATCH,
+            ArgValue::Value(text(&etag_text(&tag))),
+            false,
+        );
+        run(&test, &given).unwrap();
+        assert_eq!(test.fs().read_file(&real).unwrap(), b"new\n");
+        let entry = test.fs().metadata(&link, Follow::NoFollow).unwrap();
+        assert_eq!(entry.kind, FileKind::Symlink);
     }
 
     /// Covers the case: record etags are checked against the file.

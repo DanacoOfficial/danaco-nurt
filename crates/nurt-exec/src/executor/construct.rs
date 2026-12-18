@@ -6,7 +6,7 @@
 // Responsibility:   Execution of the control constructs: conditions, loops, `steps` and functions.
 // Dependencies:     nurt_contracts, nurt_plan, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of the control constructs: conditions, loops, `steps` and
@@ -78,6 +78,14 @@ const CALL_PREFIX: &str = "~call";
 /// another.
 static NEXT_CALL: AtomicU64 = AtomicU64::new(0);
 const POLL: Duration = Duration::from_millis(50);
+
+/// The number of changes and of parts that the state of the run held when a
+/// savepoint of the transaction was set.
+#[derive(Debug, Clone, Copy)]
+struct SavepointMark {
+    changes: usize,
+    parts: usize,
+}
 
 /// How the transaction of an entry ended: the handle of a commit, the failure that is left, and the targets that a rollback restored and did not restore.
 struct TxEnd {
@@ -894,7 +902,7 @@ impl<'e> Execution<'e> {
                 }
                 None => {
                     note = Some(
-                        "parallel: ran in order, because an iteration runs a program or changes something irreversible, or the targets of the iterations overlap"
+                        "parallel: ran in order, because an iteration runs a program, changes something irreversible or restores its own changes after a failure, or the targets of the iterations overlap"
                             .to_owned(),
                     );
                 }
@@ -1000,7 +1008,7 @@ impl<'e> Execution<'e> {
         self.merge_iterations(started, results, gather)
     }
 
-    /// Plans every iteration without applying it and tells whether their targets are disjoint and known: false when an iteration fails to plan, changes something irreversible, sets an exit code or claims a target that another one claims.
+    /// Plans every iteration without applying it and tells whether their targets are disjoint and known: false when an iteration fails to plan, changes something irreversible, sets an exit code, restores its own changes after a failure, since the iterations that run at the same time share the savepoints of the one transaction, or claims a target that another one claims.
     ///
     /// # Errors
     ///
@@ -1019,7 +1027,7 @@ impl<'e> Execution<'e> {
                 return Ok(false);
             }
             let state = probe.take_state();
-            if !state.irreversible.is_empty() || state.exit_code.is_some() {
+            if !state.irreversible.is_empty() || state.exit_code.is_some() || state.restores {
                 return Ok(false);
             }
             for change in &state.changes {
@@ -1148,22 +1156,25 @@ impl<'e> Execution<'e> {
     /// failure.
     fn iteration(&self, atomic: bool, number: u64, body: &'e [PlanStatement]) -> Result<Control> {
         self.trace.note(format!("iteration {number}"));
-        let kept = !atomic && !self.preview && self.with_tx(|tx| tx.savepoint()).is_some();
+        let kept = !atomic && self.savepoint();
         if !kept {
             return self.run_block(body);
         }
+        let mark = self.savepoint_mark();
+        let failed_before = self.loop_failed();
         match self.run_block(body) {
             Ok(control) => {
                 self.with_tx(|tx| tx.release_savepoint());
                 self.with_state(|state| state.completed = Some(number));
                 // A nested loop that failed has ended the whole construct.
-                let failed = self.with_state(|state| state.deferred.is_some());
+                let failed = !failed_before && self.loop_failed();
                 Ok(if failed { Control::Break } else { control })
             }
             Err(error) => {
                 if let Some(Err(failure)) = self.with_tx(|tx| tx.rollback_to_savepoint()) {
                     return Err(failure.with_cause(error));
                 }
+                self.rolled_back_to(mark);
                 let mut part = ReportPart::done(self.at(""), "iteration");
                 part.ok = false;
                 part.rolled_back = true;
@@ -1176,6 +1187,40 @@ impl<'e> Execution<'e> {
                 Ok(Control::Break)
             }
         }
+    }
+
+    /// Sets a savepoint of the transaction for a part that restores its own
+    /// changes when it fails, and tells whether it was set: a preview and a
+    /// construct without a transaction have none. The state remembers the
+    /// part even then, so that the probe of `parallel: N` runs such
+    /// iterations in order.
+    fn savepoint(&self) -> bool {
+        self.with_state(|state| state.restores = true);
+        !self.preview && self.with_tx(|tx| tx.savepoint()).is_some()
+    }
+
+    /// The place in the state of the run that a savepoint marks: the number
+    /// of changes and of parts recorded before it.
+    fn savepoint_mark(&self) -> SavepointMark {
+        self.with_state(|state| SavepointMark {
+            changes: state.changes.len(),
+            parts: state.parts.len(),
+        })
+    }
+
+    /// Forgets what the parts after `mark` changed, once the transaction was
+    /// rolled back to the savepoint of `mark`: their changes are no longer
+    /// listed, since they were restored, and their steps are marked rolled
+    /// back unless they were irreversible, which the report keeps listing.
+    fn rolled_back_to(&self, mark: SavepointMark) {
+        self.with_state(|state| {
+            state.changes.truncate(mark.changes);
+            for part in state.parts.iter_mut().skip(mark.parts) {
+                if part.kind == "step" {
+                    part.rolled_back = !part.irreversible;
+                }
+            }
+        });
     }
 
     /// Runs `change` on the transaction of the construct, when there is one.
@@ -1227,7 +1272,8 @@ impl<'e> Execution<'e> {
         loop {
             self.checkpoint()?;
             if count >= max_iterations || self.elapsed(started) >= max_time {
-                return Err(limit_error("repeat", count, "the condition was never met"));
+                self.repeat_at_limit(atomic, count)?;
+                break;
             }
             count += 1;
             self.enter_path(format!("repeat.iteration[{count}]"));
@@ -1261,6 +1307,23 @@ impl<'e> Execution<'e> {
         }
         self.push_part(part);
         Ok(ended)
+    }
+
+    /// Ends a `repeat` whose condition was never met within its limit with
+    /// `E_LIMIT`. A loop with `atomic: false` that changes the world keeps
+    /// the iterations it completed, as after a failed iteration: the error is
+    /// left for the entry to report and the loop ends.
+    ///
+    /// # Errors
+    ///
+    /// Returns `E_LIMIT` when the iterations are not kept.
+    fn repeat_at_limit(&self, atomic: bool, count: u64) -> Result<()> {
+        let error = limit_error("repeat", count, "the condition was never met");
+        if atomic || self.preview || !self.transaction_is_open() {
+            return Err(error);
+        }
+        self.with_state(|state| state.deferred = Some(error));
+        Ok(())
     }
 
     /// Runs the while loop while its condition holds.
@@ -1390,6 +1453,7 @@ impl<'e> Execution<'e> {
         for (index, statement) in body.iter().enumerate() {
             self.checkpoint()?;
             self.trace_statement(statement);
+            let failed_before = self.loop_failed();
             match statement {
                 PlanStatement::Let(binding) if binding.pipeline.effect_stage().is_some() => {
                     let outcome = self.operation_of(0, &binding.pipeline);
@@ -1413,8 +1477,20 @@ impl<'e> Execution<'e> {
             if self.ended_by_stage() {
                 return Ok(Control::Exit);
             }
+            // A loop with `atomic: false` that failed in the statement has
+            // ended the whole construct: nothing after it runs, as after a
+            // failure at the top of the program.
+            if !failed_before && self.loop_failed() {
+                return Ok(Control::Break);
+            }
         }
         Ok(Control::Next)
+    }
+
+    /// Whether an iteration of a loop with `atomic: false` failed in the
+    /// running entry, leaving its failure for the entry to report.
+    fn loop_failed(&self) -> bool {
+        self.with_state(|state| state.deferred.is_some())
     }
 
     /// Whether a stage ended the program, as `exec` does when it replaces the
@@ -1501,7 +1577,8 @@ impl<'e> Execution<'e> {
     /// success and rolls back to it after a failure. Without a transaction
     /// (a construct that only reads, or a preview) nothing needs restoring.
     fn guarded(&self, run: impl FnOnce() -> Result<Control>) -> Result<Control> {
-        let kept = !self.preview && self.with_tx(|tx| tx.savepoint()).is_some();
+        let kept = self.savepoint();
+        let mark = self.savepoint_mark();
         let result = run();
         if !kept {
             return result;
@@ -1513,7 +1590,10 @@ impl<'e> Execution<'e> {
             }
             Err(error) => match self.with_tx(|tx| tx.rollback_to_savepoint()) {
                 Some(Err(failure)) => Err(failure.with_cause(error)),
-                _ => Err(error),
+                _ => {
+                    self.rolled_back_to(mark);
+                    Err(error)
+                }
             },
         }
     }

@@ -6,7 +6,7 @@
 // Responsibility:   Undo check: comparison of the current state of items with the log.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Undo check: comparison of the current state of items with the log.
@@ -719,6 +719,21 @@ pub(crate) fn noop_error(op: OpId, state: Option<EntryState>) -> Error {
         Some(state) => error.with_detail("state", state_value(state)),
         None => error,
     }
+}
+
+/// `E_LOG_NOOP` for paths of an operation whose changes are already undone,
+/// while the operation itself is committed or partial.
+pub(crate) fn paths_undone_error(op: OpId, state: EntryState) -> Error {
+    Error::new(
+        ErrorCode::LogNoop,
+        format!(
+            "the changes of these paths in operation {op} are already undone; list its items with history {op} details: true",
+            op = op.0
+        ),
+    )
+    .with_problem("already_undone")
+    .with_detail("op", Value::from(op.0))
+    .with_detail("state", state_value(state))
 }
 
 /// `E_LOG_NOOP` for an entry of `erase`: the command removed its targets

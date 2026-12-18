@@ -6,7 +6,7 @@
 // Responsibility:   Configuration of an engine, assembled from its seven levels.
 // Dependencies:     nurt_contracts, nurt_testkit, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Configuration of an engine, assembled from its seven levels.
@@ -72,7 +72,11 @@ const PATH_KEYS: &[&str] = &[
 ];
 
 /// Keys whose value is a list of paths that must be absolute.
-const PATH_LIST_KEYS: &[&str] = &["scope.project_roots", "scope.trusted_projects"];
+const PATH_LIST_KEYS: &[&str] = &[
+    "scope.project_roots",
+    "scope.trusted_projects",
+    "nurt-trash.anchors",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum FileSet {
@@ -401,8 +405,8 @@ impl LoadedConfig {
     }
 
     /// Notable effects reporting keys that were not applied, for example
-    /// `trust_config_ignored`; keys unknown to the format are not reported
-    /// here.
+    /// `trust_config_ignored`, and keys unknown to the format
+    /// (`unknown_config_key`), each with the key and its file.
     #[must_use]
     pub fn notable(&self) -> Vec<NotableEntry> {
         self.notes()
@@ -909,12 +913,18 @@ mod tests {
         );
     }
 
-    /// Checks that unknown keys are noted but not notable.
+    /// Covers the case: an unknown key is noted and reported as
+    /// `unknown_config_key` with the key and its level.
     #[test]
-    fn unknown_keys_are_noted_but_not_notable() {
+    fn unknown_keys_are_reported_with_their_file() {
         let loaded = load(&overrides("[nurt-trash]\nmax_opz = 3\n")).unwrap();
         assert_eq!(loaded.notes()[0].kind, ConfigNoteKind::UnknownKey);
-        assert!(loaded.notable().is_empty());
+        let notable = loaded.notable();
+        assert_eq!(notable[0].code, Notable::UnknownConfigKey);
+        assert_eq!(
+            notable[0].detail.as_deref(),
+            Some("nurt-trash.max_opz in runtime")
+        );
     }
 
     /// Covers the case: the account directory is the directory of the user file.

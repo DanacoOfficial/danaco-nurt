@@ -6,7 +6,7 @@
 // Responsibility:   Undo, redo and the rollback of committed entries.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Undo, redo and the rollback of committed entries.
@@ -984,9 +984,17 @@ where
     let mut plan = Plan::new(UndoScope::Paths);
     plan.add_entry(entry, |item| matched.contains(&item.target.index));
     if plan.is_empty() {
-        return Err(
-            conflict::noop_error(op, Some(EntryState::Undone)).with_problem("already_undone")
-        );
+        // The entry itself is committed or partial here: only the items of
+        // the paths are undone, or they kept nothing to restore.
+        let undone = entry
+            .items
+            .iter()
+            .filter(|item| matched.contains(&item.target.index))
+            .all(|item| !item.is_in_effect());
+        if undone {
+            return Err(conflict::paths_undone_error(op, entry.state));
+        }
+        return Err(conflict::noop_error(op, Some(entry.state)).with_problem("nothing_restorable"));
     }
     Ok(plan)
 }
@@ -1471,8 +1479,13 @@ where
     // items. Plain items of one address are older and older changes of it:
     // the oldest of them that brings the address back completely takes the
     // place of the newer ones, so that one undo restores an address once and
-    // checks it once against the state after the newest change.
+    // checks it once against the state after the newest change. An older
+    // item takes the place of the newest item of the address that precedes
+    // it, so that the restores of one address keep their order.
     let mut plain_at: HashMap<ItemKey, usize> = HashMap::new();
+    // Positions in `items` whose address holds a regular file when their
+    // restore runs.
+    let mut file_at: HashSet<usize> = HashSet::new();
     let mut restored_otherwise: HashSet<ItemKey> = HashSet::new();
     for planned in &plan.items {
         let target = &planned.item.target;
@@ -1489,6 +1502,8 @@ where
             && let Some(older) = items.get(position)
             && supersedes(target.mode, older.target.mode)
             && !(target.mode == PreserveMode::Created && older.expect == Expect::Absent)
+            && !(older.expect != Expect::Absent
+                && recreates_entry(target, file_at.contains(&position)))
             && let Some(newest) = items.get_mut(position)
         {
             let replaced = std::mem::replace(
@@ -1513,13 +1528,26 @@ where
                 current_expect(planned, &primary, forced_here)
             }
         };
-        for (address, state) in state_after_restore(target, role) {
-            restored.insert(store.item_key(&address)?, state);
-        }
+        let after = state_after_restore(target, role);
         if plain {
-            plain_at.entry(key).or_insert(items.len());
+            if target
+                .after
+                .as_ref()
+                .is_some_and(|after| after.exists && after.kind == Some(FileKind::File))
+            {
+                file_at.insert(items.len());
+            }
+            plain_at.insert(key, items.len());
         } else {
+            // A rename restores its source too: a plain item of that address
+            // that follows must not take the place of one that precedes it.
             restored_otherwise.insert(key);
+            for (address, _) in &after {
+                restored_otherwise.insert(store.item_key(address)?);
+            }
+        }
+        for (address, state) in after {
+            restored.insert(store.item_key(&address)?, state);
         }
         items.push(RestoreItem {
             source: ItemSource {
@@ -1552,6 +1580,26 @@ fn supersedes(older: PreserveMode, newer: PreserveMode) -> bool {
         PreserveMode::Meta | PreserveMode::Append => older == newer,
         _ => false,
     }
+}
+
+/// Whether restoring the item creates its entry anew, which needs a free
+/// address: a directory, a link or a special node is recreated, and a file is
+/// written in place only over a regular file (`over_file`), never through a
+/// link or into a directory. Such an item does not take the place of a newer
+/// item that leaves the address occupied; the newer item is restored first.
+fn recreates_entry(target: &TargetOutcome, over_file: bool) -> bool {
+    let file = target.before.kind == Some(FileKind::File);
+    target.before.exists
+        && !(file && over_file)
+        && matches!(
+            target.mode,
+            PreserveMode::Moved
+                | PreserveMode::Exchange
+                | PreserveMode::ReplaceBackup
+                | PreserveMode::Hardlink
+                | PreserveMode::Clone
+                | PreserveMode::Copy
+        )
 }
 
 /// Expected state of the newest item of an address: the state after the

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents search.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # search
@@ -26,7 +26,7 @@ entry|content|line |> search <pattern> [name: value]...
 
 ## Opis {#description}
 
-`search` znajduje wzorzec w zawartości plików. Postać źródłowa przechodzi przez podane pliki i katalogi: katalog jest przeszukiwany rekurencyjnie, z filtrami `glob`, `exclude`, `exclude_preset`, `hidden` i `gitignore` oraz z typami plików z `file_type` i `exclude_file_type`. Postać etapu przeszukuje pliki wejściowych rekordów `entry` (wpis katalogu jest przeglądany jak w postaci źródłowej), tekst wejściowych rekordów `content` i tekst wejściowych rekordów `line`. Bez dopasowań wynik jest pusty.
+`search` znajduje wzorzec w zawartości plików. Postać źródłowa przechodzi przez podane pliki i katalogi: katalog jest przeszukiwany rekurencyjnie, z filtrami `glob`, `exclude`, `exclude_preset`, `hidden` i `gitignore` oraz z typami plików z `file_type` i `exclude_file_type`. Dowiązanie podane jako ścieżka jest podążane do pliku lub katalogu, który wskazuje; dowiązania wewnątrz katalogu nie są śledzone. Postać etapu przeszukuje pliki wejściowych rekordów `entry` (wpis katalogu jest przeglądany jak w postaci źródłowej), tekst wejściowych rekordów `content` i tekst wejściowych rekordów `line`. Bez dopasowań wynik jest pusty.
 
 `glob` i `exclude` porównują wzorce i ścieżki w postaci normalizacji Unicode C (NFC). Nazwa zapisana w postaci zdekomponowanej, jak na woluminach macOS, pasuje do wzorca zapisanego w postaci złożonej, a wzorzec zdekomponowany pasuje do nazwy złożonej.
 
@@ -90,7 +90,7 @@ Pliki są przeszukiwane równolegle w granicach limitu wątków wykonania; kolej
 | `source` | `none` | `match`, `entry` |
 | `stage` | `entry`, `content`, `line` | `match`, `entry` |
 
-Pola `match`: `path`, `no`, `column`, `start`, `end`, `text`, `line`, `etag` oraz, gdy mają zastosowanie, `groups` (grupa 0 to całe dopasowanie), `named`, `before`, `after`, `count`, `pattern`, `container`, `regex_engine`, `end_line`, `end_column`, `summarized`. W postaci etapu przesunięcia rekordu `content` z zakresem wierszy oraz rekordu `line` bez `start` są liczone od początku tekstu rekordu; kolejne rekordy `line` jednego pliku są liczone łącznie.
+Pola `match`: `path`, `no`, `column`, `start`, `end`, `text`, `line`, `etag` oraz, gdy mają zastosowanie, `groups` (grupa 0 to całe dopasowanie), `named`, `before`, `after`, `count`, `pattern`, `container`, `regex_engine`, `end_line`, `end_column`, `summarized`. W postaci etapu przesunięcia rekordu `content` z jednym lub kilkoma zakresami wierszy oraz rekordu `line` bez `start` są liczone od początku tekstu rekordu; kolejne rekordy `line` jednego pliku są liczone łącznie. Wiersze rekordu `content` zachowują numery z pliku, także przy kilku zakresach.
 
 Postać tekstowa wyniku pokazuje kolumny `path`, `no`, `column`, `text` oraz, gdy ma zastosowanie, `count`. Wszystkie pola pozostają w postaci JSON i pojawiają się w tekście przy szczegółowości `detailed` lub gdy żądanie wymienia je w `fields`.
 

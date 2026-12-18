@@ -6,7 +6,7 @@
 // Responsibility:   Tests that the product texts outside the code use the canonical sentence of `nurt_contracts::product`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests that the product texts outside the code use the canonical sentence

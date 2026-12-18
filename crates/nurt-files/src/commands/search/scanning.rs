@@ -6,8 +6,10 @@
 // Responsibility:   Scanning of files and streams for the pattern, collection of hits and emission of the result records.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
+
+use nurt_contracts::fs::{FileKind, Fs};
 
 use super::*;
 
@@ -33,6 +35,10 @@ impl<'a> Run<'a> {
     }
 
     /// Files below the roots selected by the filters, in walk order.
+    ///
+    /// A root that is a link to a file is a file given to the search, as for
+    /// `grep` and `rg`, and is searched; links below a directory are not
+    /// followed.
     pub(super) fn collect_jobs(&self, roots: &[AbsPath]) -> Result<Vec<FileJob>> {
         let fs = self.ctx.require_fs()?;
         let mut options = WalkOptions {
@@ -42,21 +48,34 @@ impl<'a> Run<'a> {
             ..WalkOptions::default()
         };
         self.params.filters.apply(&mut options);
-        let walker = Walker::new(options)?;
-        let mut jobs = Vec::new();
-        let summary = walker.run(fs, roots, &|| self.ctx.checkpoint(), |item| {
-            if let WalkItem::Entry(entry) = item
-                && (self.params.types.is_empty()
-                    || self.params.types.accepts(&entry.name.to_string_lossy()))
-            {
-                jobs.push(FileJob {
-                    modified_ns: entry.meta.as_ref().map_or(0, |meta| meta.modified_ns),
-                    path: entry.path,
-                });
-            }
-            ControlFlow::Continue(())
+        let through_link = Walker::new(WalkOptions {
+            follow_links: true,
+            ..options.clone()
         })?;
-        Self::add(&self.totals.denied, summary.permission_denied);
+        let walker = Walker::new(options)?;
+        let marked: Vec<(bool, AbsPath)> = roots
+            .iter()
+            .map(|root| (is_link_to_file(fs, root), root.clone()))
+            .collect();
+        let mut jobs = Vec::new();
+        for group in marked.chunk_by(|left, right| left.0 == right.0) {
+            let linked = group.first().is_some_and(|(linked, _)| *linked);
+            let paths: Vec<AbsPath> = group.iter().map(|(_, path)| path.clone()).collect();
+            let chosen = if linked { &through_link } else { &walker };
+            let summary = chosen.run(fs, &paths, &|| self.ctx.checkpoint(), |item| {
+                if let WalkItem::Entry(entry) = item
+                    && (self.params.types.is_empty()
+                        || self.params.types.accepts(&entry.name.to_string_lossy()))
+                {
+                    jobs.push(FileJob {
+                        modified_ns: entry.meta.as_ref().map_or(0, |meta| meta.modified_ns),
+                        path: entry.path,
+                    });
+                }
+                ControlFlow::Continue(())
+            })?;
+            Self::add(&self.totals.denied, summary.permission_denied);
+        }
         Ok(jobs)
     }
 
@@ -115,7 +134,9 @@ impl<'a> Run<'a> {
         };
         let mut owned = Vec::new();
         if handle.as_bytes().is_none() {
-            if meta.size > self.ctx.limits().max_file_bytes_text {
+            // The size of the file opened, not of a link given as a root.
+            let size = handle.meta().map_or(meta.size, |opened| opened.size);
+            if size > self.ctx.limits().max_file_bytes_text {
                 return self.scan_stream(job, meta.etag(), handle);
             }
             handle
@@ -153,10 +174,14 @@ impl<'a> Run<'a> {
         });
         let scan = match &decoded {
             Some((text, mapper)) => {
-                let mut place = Placement::decoded(text, mapper.clone(), 0);
+                let mut place = Placement::decoded(text, mapper.clone(), LineNumbers::from_line(1));
                 self.scan(path, text.as_bytes(), &mut place)?
             }
-            None => self.scan(path, bytes, &mut Placement::shifted(0, 0))?,
+            None => self.scan(
+                path,
+                bytes,
+                &mut Placement::shifted(0, LineNumbers::from_line(1)),
+            )?,
         };
         Ok(Some(scan))
     }
@@ -189,7 +214,7 @@ impl<'a> Run<'a> {
             return Ok(FileOutcome::Binary);
         }
         let mut scan = Scan::new(self.pattern_count());
-        let mut place = Placement::shifted(0, 0);
+        let mut place = Placement::shifted(0, LineNumbers::from_line(1));
         let mut view = None;
         let summary = searcher
             .search_reader(io::Cursor::new(prefix).chain(handle), |hit| {
@@ -311,11 +336,10 @@ impl<'a> Run<'a> {
         }
         let end = place.offset(hit.end());
         if hit.is_truncated() {
-            scan.cut
-                .push((hit.line() + place.line_base, hit.full_text()));
+            scan.cut.push((place.line(hit.line()), hit.full_text()));
         }
         scan.push(Found {
-            line: hit.line() + place.line_base,
+            line: place.line(hit.line()),
             start,
             end,
             text: hit.text().into_owned(),
@@ -368,9 +392,9 @@ impl<'a> Run<'a> {
             pattern: found.pattern,
             start: place.offset(found.start),
             end: place.offset(found.end),
-            line: found.line + place.line_base,
+            line: place.line(found.line),
             column: found.column,
-            end_line: found.end_line + place.line_base,
+            end_line: place.line(found.end_line),
             end_column: found.end_column,
             text: hit
                 .matched(found)
@@ -379,7 +403,7 @@ impl<'a> Run<'a> {
             engine: regex,
             groups,
             named,
-            container: view.and_then(|view| view.container(found.start, place.line_base)),
+            container: view.and_then(|view| view.container(found.start, &place.numbers)),
         }
     }
 
@@ -472,9 +496,9 @@ impl<'a> Run<'a> {
             pattern,
             start,
             end,
-            line: line + place.line_base,
+            line: place.line(line),
             column: u64::from(found.span.start.column),
-            end_line: end_line + place.line_base,
+            end_line: place.line(end_line),
             end_column: u64::from(found.span.end.column),
             text: found.text.clone(),
             named: Some(
@@ -485,12 +509,11 @@ impl<'a> Run<'a> {
                     .collect(),
             )
             .filter(|named: &Vec<_>| !named.is_empty()),
-            container: view
-                .and_then(|view| view.container(found.span.bytes.start, place.line_base)),
+            container: view.and_then(|view| view.container(found.span.bytes.start, &place.numbers)),
             ..FoundMatch::default()
         };
         Found {
-            line: line + place.line_base,
+            line: place.line(line),
             start,
             end,
             text,
@@ -508,21 +531,16 @@ impl<'a> Run<'a> {
             return Ok(None);
         }
         let path = resolve(self.ctx, content.path.as_str())?;
-        let line_base = content
-            .range
-            .and_then(|range| range.start())
-            .map_or(0, |start| {
-                u64::try_from(start.saturating_sub(1)).unwrap_or(0)
-            });
-        let mapper = match content.range {
-            None => OffsetMapper::for_file(&TextEncoding {
+        let numbers = LineNumbers::of_content(&content);
+        let mapper = match (&content.range, &content.ranges) {
+            (None, None) => OffsetMapper::for_file(&TextEncoding {
                 label: content.encoding.clone(),
                 bom: content.bom,
             }),
-            Some(_) => None,
+            _ => None,
         }
         .unwrap_or_else(|| OffsetMapper::shifted(0));
-        let mut place = Placement::decoded(&content.text, mapper, line_base);
+        let mut place = Placement::decoded(&content.text, mapper, numbers);
         let scan = self.scan(&path, content.text.as_bytes(), &mut place)?;
         Ok(Some(FileResult {
             path,
@@ -543,7 +561,7 @@ impl<'a> Run<'a> {
             || OffsetMapper::shifted(start),
             |label| OffsetMapper::from_start(label, start),
         );
-        let mut place = Placement::decoded(&line.text, mapper, line.no.saturating_sub(1));
+        let mut place = Placement::decoded(&line.text, mapper, LineNumbers::from_line(line.no));
         let scan = self.scan(&path, line.text.as_bytes(), &mut place)?;
         Ok(FileResult {
             path,
@@ -883,6 +901,16 @@ pub(super) fn captures(
         })
         .collect();
     (Some(groups), (!named.is_empty()).then_some(named))
+}
+
+/// Whether the path is a symbolic link or a junction that names a regular
+/// file.
+fn is_link_to_file(fs: &dyn Fs, path: &AbsPath) -> bool {
+    fs.metadata(path, Follow::NoFollow)
+        .is_ok_and(|meta| matches!(meta.kind, FileKind::Symlink | FileKind::Junction))
+        && fs
+            .metadata(path, Follow::Follow)
+            .is_ok_and(|meta| meta.kind == FileKind::File)
 }
 
 /// Converts a file system error into a skipped file or an error.

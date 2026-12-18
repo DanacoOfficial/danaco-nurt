@@ -6,7 +6,7 @@
 // Responsibility:   Tests of engine.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::sync::atomic::AtomicUsize;
@@ -46,6 +46,19 @@ fn prepared(engine: &Engine, options: RequestOptions) -> Prepared {
     engine
         .prepare(&Request::program("remove").with_options(options))
         .unwrap()
+}
+
+/// Covers the case: the supervisor of runs has no time limit of a call, so
+/// that it does not cancel the runs it serves after the default limit.
+#[test]
+fn the_supervisor_of_runs_has_no_time_limit_of_a_call() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    let call = engine.context(&Request::program("")).unwrap();
+    assert!(call.deadline().is_some());
+    let supervisor = engine.supervisor_context().unwrap();
+    assert_eq!(supervisor.deadline(), None);
+    assert_eq!(supervisor.remaining(), None);
 }
 
 /// Covers the case: reading pages never runs the program again.

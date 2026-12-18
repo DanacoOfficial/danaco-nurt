@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents README.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # The website of Danaco Nurt
@@ -23,19 +23,21 @@ All commands run in the directory `website/`. Node.js 22.12 or later is required
 |---|---|
 | `npm ci` | installs the dependencies recorded in `package-lock.json` |
 | `npm run dev` | serves the site with reloading at `http://localhost:4321/` |
-| `npm run build` | packs the downloads, builds the site into `dist/` and writes the search index into `dist/pagefind/` |
-| `npm run build:site` | packs the downloads and builds the site without the search index |
+| `npm run build` | packs the downloads, writes the diagrams and the charts, builds the site into `dist/` and writes the search index into `dist/pagefind/` |
+| `npm run build:site` | packs the downloads, writes the diagrams and the charts and builds the site without the search index |
 | `npm run sync` | copies the installers and the JSON schemas of the repository into `public/` (`/install.sh`, `/install.ps1`, `/schema/`) |
 | `npm run downloads` | packs the downloads into `public/downloads/` and writes their manifest |
-| `npm run diagrams` | writes the diagrams of the pages as SVG files, one English and one Polish file for each, into `src/assets/diagrams/` |
+| `npm run diagrams` | writes the diagrams of the pages as SVG files, one English and one Polish file for each, into `src/assets/diagrams/`; with `-- --check` it writes nothing and fails when a file differs from the drawing of the script |
+| `npm run charts` | draws the charts of the pages from the data of the repository (the command catalog, the benchmark tasks, the crate graph, the error codes, the changelog, the release targets and the recorded runs) into `src/generated/charts/`, an SVG file and a file of the table of the data for each chart and language; `build`, `build:site` and `dev` run it first, and the directory is not tracked by git |
 | `npm run training -- --nurt <nurt> --nurt-bench <nurt-bench>` | rebuilds the training packages in `training/` from the repository |
 | `npm run build:search` | writes the search index of an existing `dist/` |
 | `npm run preview` | serves `dist/` as built |
-| `npm run check` | runs the five checks below, in order |
+| `npm run check` | runs the checks below, in order, and checks that the committed diagrams agree with their script |
 | `npm run check:i18n` | every English page has a Polish page with the same structure |
 | `npm run check:content` | every page of `config/sections.ts` exists in both languages and keeps the page contract |
 | `npm run check:links` | every internal link and resource of `dist/` resolves, including fragments |
 | `npm run check:markup` | no page of `dist/` has an element that is not an element of HTML or SVG (text in angle brackets read as a tag) , content after the end of the document or a backtick left in its text (Markdown that was not read) |
+| `npm run check:charts` | the generated charts equal a fresh drawing from the present data of the repository, every chart of a page of `dist/` carries the hash of that data, has a title, a description and a table of its data, and each chart stands on the same pages in both languages; it also checks that the diagrams of `src/assets/diagrams/` agree with `scripts/build-diagrams.mjs` |
 | `npm run check:seo` | every page of `dist/` has one title of at most 60 characters and one description of 70 to 160 characters, no two pages of one language share a title, and the sitemap lists exactly the pages open to indexing |
 | `npm run indexnow -- <release directory> [--dry-run]` | after a release is live, sends the addresses of its sitemap to IndexNow (Bing and the other engines that take part); the key is `indexNowKey` in `config/seo.ts` and its file is in `public/` |
 
@@ -102,7 +104,7 @@ The corporate site `www.danaco-group.pl` introduces the product on the page `dan
 | `src/i18n/` | the interface strings of both languages |
 | `src/data/facts.ts` | every number the site quotes, with its source; pages use `<Fact id="…" />` |
 | `src/data/home-page/`, `src/data/session.ts` | the content of the home page and the recorded terminal session |
-| `src/components/base`, `brand`, `layout`, `content`, `sections`, `docs`, `motion`, `pages` | the components, one file each, grouped by role |
+| `src/components/base`, `brand`, `layout`, `content`, `sections`, `docs`, `motion`, `pages` | the components, one file each, grouped by role; `content/Chart.astro` and `content/Diagram.astro` place the charts and the diagrams |
 | `src/layouts/` | the document, the page and the documentation layouts |
 | `src/styles/` | the foundation: tokens, fonts, reset, base, typography, layout, utilities, motion, print |
 | `src/styles/components/` | one style file for each component |
@@ -111,7 +113,9 @@ The corporate site `www.danaco-group.pl` introduces the product on the page `dan
 | `src/pages/` | the routes; each file only selects a page component |
 | `training/` | the training packages: pairs, chat conversations, tool calls, tool definitions and the documentation corpus, with `manifest.json` |
 | `src/assets/diagrams/` | the diagrams as static SVG files, `<name>.en.svg` and `<name>.pl.svg`; generated by `npm run diagrams` |
-| `scripts/` | build and check tools; `build-diagrams.mjs` and `diagrams/` draw the diagrams |
+| `src/generated/charts/` | the charts drawn from the data of the repository, an SVG and a JSON file for each chart and language; written by `npm run charts`, not tracked |
+| `src/data/measured-runs.json` | the runs recorded for a release (passed, failed and skipped), which the chart on the page Testing shows |
+| `scripts/` | build and check tools; `build-diagrams.mjs` and `diagrams/` draw the diagrams, `build-charts.mjs` and `charts/` draw the charts, `check-charts.mjs` checks them |
 | `public/` | files published as they are: icons, the social card, the downloads of the brand |
 
 ## 5. Documentation import
@@ -130,7 +134,7 @@ The training packages in `training/` are committed. `scripts/build_training_pack
 
 ## 7. Numbers
 
-`src/data/facts.ts` holds three kinds of numbers. Counted numbers (commands, crates, specification documents, benchmark tasks, training pairs, tool definition formats, integration examples) are read from the repository by every build. Stated numbers quote a document of the repository. Measured numbers quote a recorded run and carry its release, platform and date in their source line; they change only when a new run is recorded.
+`src/data/facts.ts` holds three kinds of numbers. Counted numbers (commands, core commands, optional groups, crates, specification documents, benchmark tasks, training pairs, tool definition formats, integration examples) are read from the repository by every build. Stated numbers quote a document of the repository. Measured numbers quote a recorded run and carry its release, platform and date in their source line; they change only when a new run is recorded.
 
 ## 8. Motion
 
@@ -138,7 +142,47 @@ The motion layer is optional for the reader. A script in the head sets the class
 
 The three-dimensional mark (`src/scripts/motion/mark-scene.ts`) is built from the path data of the identity, loads only on pages that contain it, and renders only while it is in view and the tab is visible.
 
-## 9. Regenerating derived files
+## 9. Charts and diagrams
+
+Data that a reader grasps faster as a picture is drawn as SVG at build time: no chart library, no script, no request to another host. Two generators write the pictures, and both run at the start of `npm run build`, `npm run build:site` and `npm run dev`, so a site built from the tree of a new release is drawn from the data of that tree.
+
+| Generator | Writes | Content |
+|---|---|---|
+| `scripts/build-diagrams.mjs`, `scripts/diagrams/lib.mjs` | `src/assets/diagrams/<name>.<language>.svg` (committed) | the diagrams of flows and structures that follow the documentation: the pipeline, the steps of an execution, recording a change with undo and redo, the protocol of `nurt serve`, the installation, the release verification, the interfaces and the precedence of the configuration |
+| `scripts/build-charts.mjs`, `scripts/charts/` | `src/generated/charts/<name>.<language>.svg` and `.json` (not tracked) | the charts of numbers, drawn from files of the repository |
+
+The charts hold no number of their own. Each reader in `scripts/charts/sources.mjs` stops the build with a message when a file does not have the expected form (a count that disagrees with its index, an unknown step, a missing table), so a chart is never drawn from a misread file.
+
+| Chart (`<Chart name="…" />`) | Page | Data read at build time |
+|---|---|---|
+| `command-groups` | Command catalog | `catalog/_index.toml` and the commands defined in each `catalog/*.toml` |
+| `benchmark-tasks` | Benchmark of tasks | the tasks of `bench/tasks/<domain>/` and `bench/tasks/holdout.json`, by domain, platform and split |
+| `crate-layers` | Modules | the layers and the crates of `tables/crate-graph.toml` |
+| `error-steps` | Engine | the steps and the error codes of `spec/errors.md` |
+| `release-changes` | Releases | `CHANGELOG.md` up to the version of `config/site.ts` |
+| `release-targets` | Platforms and installation | the table of release archives in `packaging/README.md` |
+| `measured-runs` | Testing | the recorded runs in `src/data/measured-runs.json` |
+
+Every chart is a figure with the SVG inline (so it takes the colours of the active theme from the tokens, with a pattern on the second and third series so that colour is not the only difference), a caption with its source files, and the table of its data in a section that opens on request. The SVG has `role="img"`, a title and a description that states the values, and its `viewBox`, `width` and `height` fix its proportions before the styles load. The bars grow in when the figure enters the view, and the diagrams of steps light their boxes one after another, once, in under five seconds; both only under the class `motion` of the document, which is not set when the reader asks for reduced motion. The language pages use the same charts: `<Chart name="…" />` on the English page and `<Chart name="…" locale="pl" />` on the Polish page.
+
+Each chart file carries the hash of its data. `npm run check:charts` (part of `npm run check`) draws every chart again from the present files of the repository and compares: a generated file or a built page that holds a chart drawn from older data fails the check, as does a chart that is not used on a page in both languages and a diagram that differs from its script.
+
+### Updating the site for a release
+
+A release changes the files that the charts read (the changelog, the catalog, the tasks, the crate graph, the error codes, the archive table), so the build of the site of the release draws the new charts without a step of its own: `npm run build` of the workflow `website.yml`, of `deploy/steps/build-website` and of `scripts/build-at-tag.sh` runs both generators. The update of the site for a release (the pull request that raises `version`, `releaseDate` and `sourceRef` in `config/site.ts`, the version of `package.json` and the authored pages) has two steps that touch the charts:
+
+1. Raise the version in `config/site.ts`: `release-changes` lists the releases of `CHANGELOG.md` up to that version.
+2. Record the runs of the release in `src/data/measured-runs.json` (version, date, and for each run the label, the platform and the counts passed, failed and skipped), together with the numbers of the page Testing and the measured numbers in `src/data/facts.ts`.
+
+Run `npm run build` and `npm run check` before the commit.
+
+### Adding a chart
+
+1. Add a reader to `scripts/charts/sources.mjs` that returns plain data from a file of the repository and fails on an unexpected form.
+2. Add an entry to `scripts/charts/definitions.mjs` with `sources`, `load` and `draw`. `draw` receives the canvas, the data, the function `t` that picks the English or the Polish string of a pair, and the language; it returns the height, the title, the caption, the description for screen readers and the table of the data. A label wider than its room stops the build. The viewBox is 360 units wide, which keeps the text readable on a telephone.
+3. Place `<Chart name="…" />` on the English page and `<Chart name="…" locale="pl" />` on the Polish page; `npm run check:i18n` compares the components of the two pages.
+
+## 10. Regenerating derived files
 
 | File | Command | Source |
 |---|---|---|
@@ -147,7 +191,7 @@ The three-dimensional mark (`src/scripts/motion/mark-scene.ts`) is built from th
 | `src/components/brand/brand-data.ts` | `python3 scripts/build_brand_data.py <identity pack>` | the mark and lockups of the production identity 1.0.0 |
 | `public/brand/`, `src/assets/brand/` | `python3 scripts/sync_brand_assets.py <identity pack> public src/assets` | the downloads, renders and mockups of the identity |
 
-## 10. Licences of third-party parts
+## 11. Licences of third-party parts
 
 | Part | Licence |
 |---|---|

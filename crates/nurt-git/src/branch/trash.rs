@@ -6,7 +6,7 @@
 // Responsibility:   Preserved copies of deleted branches under `refs/nurt/trash/`.
 // Dependencies:     bstr, gix_hash, gix_ref, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Preserved copies of deleted branches under `refs/nurt/trash/`.

@@ -6,7 +6,7 @@
 // Responsibility:   Grammar errors of the parsers with positions and ready corrections.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Grammar errors of the parsers with positions and ready corrections.
@@ -327,6 +327,17 @@ pub(crate) fn statement_end(p: &Parser<'_>) -> SyntaxError {
         )
         .with_fix(remove_separator(text, &token.range)),
         TokenKind::RParen | TokenKind::RBracket | TokenKind::RBrace => unmatched_bracket(p, token),
+        // A pipeline takes `|>` itself, so `|>` here follows a construct or
+        // another statement that passes no records on.
+        TokenKind::PipeGt => at_token(
+            p,
+            token,
+            "pipe_after_statement",
+            "a construct such as `each`, `when`, `repeat` or `steps` passes no records to `|>`; \
+             end the line after the construct and start the next pipeline on a new line"
+                .to_owned(),
+        )
+        .with_expected(["end of line"]),
         TokenKind::Eq if p.variant == Variant::A && !token.space_before => at_token(
             p,
             token,

@@ -6,7 +6,7 @@
 // Responsibility:   Log directories of volumes: eligibility, anchor selection and the registry of the account.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log directories of volumes: eligibility, anchor selection and the
@@ -118,7 +118,7 @@ fn place(
         return Ok(TrashPlace::Inactive(reason));
     }
     let change = match registry.lookup(fs, volume)? {
-        Lookup::Current(dir) => return current(fs, registry, volume, dir),
+        Lookup::Current(dir) => return current(fs, config, registry, volume, dir),
         Lookup::Relocated { dir, previous } => {
             let earlier = registry.previous_of(fs, &previous);
             registry.store(fs, record(volume, &dir, earlier))?;
@@ -149,11 +149,12 @@ fn place(
 /// system trash and the old directory is recorded as its predecessor.
 fn current(
     fs: &dyn FsWrite,
+    config: &NurtTrashConfig,
     registry: &Registry,
     volume: &VolumeInfo,
     dir: AbsPath,
 ) -> FsResult<TrashPlace> {
-    if is_system_trash(fs, volume, &dir)? {
+    if !config.anchors.is_empty() || is_system_trash(fs, volume, &dir)? {
         return Ok(TrashPlace::Active { dir, change: None });
     }
     let target = match system_trash(fs, volume)? {
@@ -183,10 +184,20 @@ fn select_trash(
     volume: &VolumeInfo,
     within: &[AbsPath],
 ) -> FsResult<Option<AbsPath>> {
+    let holder = anchor::trash_dir_name(&config.dir_name, anchor::HOST_OS);
+    if !config.anchors.is_empty() {
+        return anchor::select_nested_listed(
+            fs,
+            volume,
+            &listed_anchors(config),
+            &holder,
+            location::TRASH_NAME,
+            anchor::HOST_OS,
+        );
+    }
     if let Some(dir) = system_trash(fs, volume)? {
         return Ok(Some(dir));
     }
-    let holder = anchor::trash_dir_name(&config.dir_name, anchor::HOST_OS);
     anchor::select_nested(
         fs,
         volume,
@@ -195,6 +206,17 @@ fn select_trash(
         location::TRASH_NAME,
         anchor::HOST_OS,
     )
+}
+
+/// Directories of the setting `nurt-trash.anchors`; an entry that is not an
+/// absolute path is skipped, as the loading of the configuration already
+/// refuses it.
+pub(crate) fn listed_anchors(config: &NurtTrashConfig) -> Vec<AbsPath> {
+    config
+        .anchors
+        .iter()
+        .filter_map(|dir| AbsPath::new(std::path::PathBuf::from(dir)).ok())
+        .collect()
 }
 
 /// System trash directory of the account on `volume`, completed with the
@@ -506,6 +528,126 @@ mod tests {
                 .read("/home/user/.local/state/nurt/volumes.json")
                 .unwrap(),
         );
+    }
+
+    /// Covers the case: the setting `nurt-trash.anchors` keeps the trash in the
+    /// listed directory of the volume, and a volume without a listed
+    /// directory keeps none.
+    #[test]
+    fn listed_anchors_hold_the_trash_of_their_volume_only() {
+        let (fs, registry) = setup();
+        fs.mkdir_p("/mnt/data/app");
+        let mut config = NurtTrashConfig::default();
+        config.anchors = vec![nurt_testkit::paths::abs("/home/user/project")];
+        let inside = resolve(&fs, &config, &registry, &abs("/home/user/project/a.txt")).unwrap();
+        assert_eq!(
+            trash_dir(&inside),
+            nurt_testkit::paths::abs(&format!("/home/user/project/{}", expected_name()))
+        );
+        let elsewhere = resolve(&fs, &config, &registry, &abs("/mnt/data/app/b.txt")).unwrap();
+        assert_eq!(
+            elsewhere.place,
+            TrashPlace::Inactive(InactiveReason::NoAnchor)
+        );
+    }
+
+    /// The trash directories of `logs` as text, in their listing order.
+    fn listed(logs: &TrashDirectories) -> Vec<String> {
+        logs.active().iter().map(ToString::to_string).collect()
+    }
+
+    /// Covers the case: an instance with `nurt-trash.anchors` that shares the
+    /// state directory of the account neither uses nor records the trash of
+    /// the account, and lists only the trash in its anchors.
+    #[test]
+    fn an_instance_with_anchors_keeps_apart_from_the_trash_of_the_account() {
+        let (fs, registry) = setup();
+        let fs = Arc::new(fs);
+        fs.mkdir_p("/mnt/data/app");
+        let plain = NurtTrashConfig::default();
+        let target = abs("/home/user/project/notes.txt");
+        resolve(&*fs, &plain, &registry, &target).unwrap();
+        resolve(&*fs, &plain, &registry, &abs("/mnt/data/app/b.txt")).unwrap();
+        let volumes = "/home/user/.local/state/nurt/volumes.json";
+        let recorded = fs.read(volumes);
+        assert_eq!(registry.load(&*fs).unwrap().len(), 2);
+
+        let mut config = NurtTrashConfig::default();
+        config.anchors = vec![nurt_testkit::paths::abs("/home/user/project")];
+        let sandbox = Registry::for_trash(abs("/home/user/.local/state/nurt"), &config);
+        let anchored = nurt_testkit::paths::abs(&format!("/home/user/project/{}", expected_name()));
+        let first = resolve(&*fs, &config, &sandbox, &target).unwrap();
+        assert_eq!(trash_dir(&first), anchored);
+        assert!(matches!(
+            first.place,
+            TrashPlace::Active {
+                change: Some(RegistryChange::Created),
+                ..
+            }
+        ));
+        let again = resolve(&*fs, &config, &sandbox, &target).unwrap();
+        assert!(matches!(
+            again.place,
+            TrashPlace::Active { change: None, .. }
+        ));
+        assert_eq!(fs.read(volumes), recorded, "volumes.json is the account's");
+
+        let logs = TrashDirectories::new(
+            fs.clone(),
+            config,
+            sandbox,
+            vec![abs("/home/user/.local/state/nurt")],
+        );
+        assert_eq!(listed(&logs), vec![anchored]);
+        let data = volume_info(2, "/mnt/data", "xfs", VolumeKind::Fixed);
+        assert_eq!(
+            logs.locate(&data),
+            TrashLocation::Inactive(InactiveReason::NoAnchor)
+        );
+        assert_eq!(
+            resolve(&*fs, &plain, &registry, &target).unwrap().place,
+            TrashPlace::Active {
+                dir: abs(&format!("/home/user/{}", expected_name())),
+                change: None,
+            }
+        );
+    }
+
+    /// Covers the case: the trash of a volume lies in the first listed
+    /// directory on it, also when a later listed one holds a trash already.
+    #[test]
+    fn the_first_listed_directory_of_a_volume_holds_its_trash() {
+        let (fs, _) = setup();
+        fs.mkdir_p("/home/user/other");
+        let state = abs("/home/user/.local/state/nurt");
+        let target = abs("/home/user/project/notes.txt");
+        let mut later = NurtTrashConfig::default();
+        later.anchors = vec![nurt_testkit::paths::abs("/home/user/other")];
+        let earlier = resolve(
+            &fs,
+            &later,
+            &Registry::for_trash(state.clone(), &later),
+            &target,
+        )
+        .unwrap();
+        assert_eq!(
+            trash_dir(&earlier),
+            nurt_testkit::paths::abs(&format!("/home/user/other/{}", expected_name()))
+        );
+        let mut both = NurtTrashConfig::default();
+        both.anchors = vec![
+            nurt_testkit::paths::abs("/home/user/project"),
+            nurt_testkit::paths::abs("/home/user/other"),
+        ];
+        let registry = Registry::for_trash(state, &both);
+        let first = nurt_testkit::paths::abs(&format!("/home/user/project/{}", expected_name()));
+        assert_eq!(
+            trash_dir(&resolve(&fs, &both, &registry, &target).unwrap()),
+            first
+        );
+        let records = registry.load(&fs).unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].log.to_string(), first);
     }
 
     /// Checks that volume resolution creates and records trash directory once.

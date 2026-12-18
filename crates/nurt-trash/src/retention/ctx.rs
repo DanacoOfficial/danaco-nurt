@@ -6,7 +6,7 @@
 // Responsibility:   Retention over the shared context of the log store.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Retention over the shared context of the log store.
@@ -603,6 +603,16 @@ impl RetentionStore for CtxStore<'_> {
         {
             Ok(meta) => Ok(Some(meta.size)),
             Err(error) if error.kind == FsErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Returns the length of the operation index in the command log of the
+    /// account.
+    fn index_len(&self) -> Result<u64> {
+        match self.fs().metadata(&self.0.state.index()?, Follow::NoFollow) {
+            Ok(meta) => Ok(meta.size),
+            Err(error) if error.kind == FsErrorKind::NotFound => Ok(0),
             Err(error) => Err(error.into()),
         }
     }

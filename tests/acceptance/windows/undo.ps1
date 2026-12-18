@@ -6,7 +6,7 @@
 # Responsibility:   Checks undo and redo of NTFS metadata, streams, links and junctions on Windows.
 # Dependencies:     Windows PowerShell 5.1, nurt.exe under test
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-08
+# Version:          0.1.13, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 #
 # Usage: powershell -NoProfile -File undo.ps1 -Nurt <nurt.exe> -ResultsDirectory <dir> [-Work <dir>]
@@ -30,6 +30,12 @@ New-Item -ItemType Directory -Force -Path $ResultsDirectory | Out-Null
 $results = New-Object System.Collections.Generic.List[string]
 $failed = 0
 $stamp = [datetime]'2023-11-14T22:13:20Z'
+
+New-Item -ItemType Directory -Force -Path $Work | Out-Null
+foreach ($root in @($Work, $env:LOCALAPPDATA) | ForEach-Object { [System.IO.Path]::GetPathRoot($_) } | Sort-Object -Unique) {
+    $drive = New-Object System.IO.DriveInfo $root
+    Write-Host ('volume {0}: {1:N1} GiB free of {2:N1} GiB' -f $drive.Name, ($drive.AvailableFreeSpace / 1GB), ($drive.TotalSize / 1GB))
+}
 
 function Get-Snapshot([string]$Root) {
     $state = @{}
@@ -68,6 +74,11 @@ function Compare-Snapshot($Want, $Have) {
 
 function Invoke-Nurt([string[]]$Arguments) {
     $env:NURT_APPROVE = '1'
+    # The scenarios check what undo restores, not the space reserve. With the
+    # default reserve, 15 % of the volume, a runner whose volume has less free
+    # space keeps no previous content, and every undo then finds nothing.
+    $env:NURT_SPACE_RESERVE = '1gib'
+    $env:NURT_SPACE_SOFT = '2gib'
     # Windows PowerShell 5.1 drops the double quotes inside an argument of a native
     # program unless each of them is escaped with a backslash.
     $Arguments = @($Arguments | ForEach-Object { $_ -replace '"', '\"' })
@@ -82,10 +93,12 @@ function Test-Scenario([string]$Id, [string]$Title, [scriptblock]$Setup, [script
     $env:NURT_SESSION = "undo-win-$Id-$PID"
     $detail = ''
     $ok = $true
+    $report = ''
     try {
         & $Setup $root
         $before = Get-Snapshot $root
         $run = Invoke-Nurt @('exec', (& $Program $root))
+        $report = $run.Output
         if ($run.Code -ne 0) { throw "program failed ($($run.Code)): $($run.Output.Trim())" }
         $after = Get-Snapshot $root
         foreach ($step in @(@('undo', $before), @('redo', $after), @('undo', $before))) {
@@ -98,6 +111,11 @@ function Test-Scenario([string]$Id, [string]$Title, [scriptblock]$Setup, [script
     catch {
         $ok = $false
         $detail = $_.Exception.Message
+        # The summary of the program and its irreversible changes tell why an
+        # undo found nothing to restore.
+        $lines = @($report -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        $notes = @($lines | Select-Object -First 1) + @($lines | Select-Object -Skip 1 | Where-Object { $_ -like 'irreversible*' } | Select-Object -First 3)
+        if ($notes.Count -gt 0) { $detail += " | program: $($notes -join ' | ')" }
     }
     $status = if ($ok) { 'PASS' } else { 'FAIL' }
     if (-not $ok) { $script:failed++ }

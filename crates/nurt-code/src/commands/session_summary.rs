@@ -6,7 +6,7 @@
 // Responsibility:   The `session.summary` stage: a markdown summary of the changes of a session, composed from data only, and its structured form.
 // Dependencies:     nurt_contracts, globset
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `session.summary` stage: a markdown summary of the changes of a
@@ -32,7 +32,7 @@ use nurt_contracts::value::{Instant, Record, Value};
 use crate::commands::definition::shared;
 use crate::registry::Registry;
 use crate::summary::{
-    SessionFacts, commit_values, directory_values, render_markdown_in, summarize,
+    SessionFacts, commit_values, directory_values, render_markdown_in, summarize_checked,
 };
 
 const COMMAND: &str = "session.summary";
@@ -280,12 +280,16 @@ impl ReadStage for SessionSummary {
         };
         let filter = parsed.glob.as_deref().map(matcher).transpose()?;
         ctx.checkpoint()?;
-        let found = store.session_changes(&SessionChangesQuery {
-            session: session.clone(),
-            after,
-            path,
-            with_content: true,
-        })?;
+        let found = store.session_changes_checked(
+            &SessionChangesQuery {
+                session: session.clone(),
+                after,
+                path,
+                with_content: true,
+            },
+            &mut || ctx.checkpoint(),
+        )?;
+        ctx.checkpoint()?;
         let reasons = store.session_reasons(&session, after)?;
         let marks = store.session_marks(&session)?;
         let files: Vec<_> = found
@@ -302,7 +306,7 @@ impl ReadStage for SessionSummary {
             })
             .cloned()
             .collect();
-        let summary = summarize(
+        let summary = summarize_checked(
             self.registry,
             &SessionFacts {
                 session: &session.0,
@@ -313,7 +317,8 @@ impl ReadStage for SessionSummary {
                 reasons: &reasons,
                 marks: &marks,
             },
-        );
+            &mut || ctx.checkpoint(),
+        )?;
         match parsed.form {
             Form::Markdown => Ok(StageOutput::value(Value::Text(render_markdown_in(
                 &summary,

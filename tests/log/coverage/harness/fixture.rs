@@ -6,7 +6,7 @@
 // Responsibility:   Fixture of the log under test: volumes, the log bound to them, a read view of the file system and a virtual clock.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixture of the log under test: volumes, the log bound to them, a

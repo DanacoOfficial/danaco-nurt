@@ -6,7 +6,7 @@
 // Responsibility:   The `search` command: search file content for literal text, regular expressions or syntax patterns.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `search` command: search file content for literal text, regular
@@ -72,7 +72,7 @@ use nurt_text::search::{
 };
 
 use super::file_types::TypeFilter;
-use super::lines::{OffsetMapper, record_etag};
+use super::lines::{LineNumbers, OffsetMapper, record_etag};
 use crate::common::entry::entry_record;
 use crate::common::notable::counted;
 use crate::common::params::{WalkFilters, walk_filters};
@@ -890,26 +890,31 @@ enum FileOutcome {
 struct Placement<'t> {
     text: &'t str,
     mapper: OffsetMapper,
-    line_base: u64,
+    numbers: LineNumbers,
 }
 
 impl<'t> Placement<'t> {
     /// Creates the view of the text shifted by the offset.
-    fn shifted(shift: u64, line_base: u64) -> Self {
+    fn shifted(shift: u64, numbers: LineNumbers) -> Self {
         Self {
             text: "",
             mapper: OffsetMapper::shifted(shift),
-            line_base,
+            numbers,
         }
     }
 
     /// Creates the view of the decoded text.
-    fn decoded(text: &'t str, mapper: OffsetMapper, line_base: u64) -> Self {
+    fn decoded(text: &'t str, mapper: OffsetMapper, numbers: LineNumbers) -> Self {
         Self {
             text,
             mapper,
-            line_base,
+            numbers,
         }
+    }
+
+    /// Maps the line of the searched text, from 1, to the line of the file.
+    fn line(&self, line: u64) -> u64 {
+        self.numbers.file_line(line)
     }
 
     /// Maps the offset to the offset in the original bytes.
@@ -946,7 +951,7 @@ impl CodeView<'_> {
     }
 
     /// Returns the symbol that contains the offset.
-    fn container(&self, offset: u64, line_base: u64) -> Option<MatchContainer> {
+    fn container(&self, offset: u64, numbers: &LineNumbers) -> Option<MatchContainer> {
         if !self.enclosing {
             return None;
         }
@@ -963,8 +968,8 @@ impl CodeView<'_> {
         Some(MatchContainer {
             name,
             kind: symbol_kind(symbol.kind),
-            line: u64::from(symbol.span.start.line) + line_base,
-            end_line: Some(u64::from(symbol.span.end.line) + line_base),
+            line: numbers.file_line(u64::from(symbol.span.start.line)),
+            end_line: Some(numbers.file_line(u64::from(symbol.span.end.line))),
         })
     }
 }

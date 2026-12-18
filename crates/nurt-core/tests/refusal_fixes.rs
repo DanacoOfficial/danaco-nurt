@@ -6,7 +6,7 @@
 // Responsibility:   Refusals of the engine that carry a program to send again.
 // Dependencies:     nurt_contracts, nurt_core, nurt_fs, tempfile
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
@@ -288,6 +288,37 @@ fn a_symbolic_link_to_a_missing_target_says_where_it_leads() {
     );
     assert!(error.fix.is_empty(), "{error:?}");
     assert!(error.expected.is_none(), "{error:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn replace_and_edit_through_a_symbolic_link_change_the_file_it_names() {
+    let temp = tempfile::tempdir().unwrap();
+    let real = temp.path().join("real.txt");
+    std::fs::write(&real, "alpha\nbeta\n").unwrap();
+    let link = temp.path().join("link.txt");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let engine = engine(temp.path(), "");
+    let replaced = run(
+        &engine,
+        &format!("replace \"beta\" \"BETA\" in: {}", quoted(&link)),
+    );
+    assert_eq!(replaced.status, ReportStatus::Ok, "{replaced:?}");
+    let edited = run(
+        &engine,
+        &format!(
+            "edit {} changes: [{{replace: \"alpha\", with: \"ALPHA\"}}]",
+            quoted(&link)
+        ),
+    );
+    assert_eq!(edited.status, ReportStatus::Ok, "{edited:?}");
+    assert_eq!(std::fs::read_to_string(&real).unwrap(), "ALPHA\nBETA\n");
+    assert!(
+        std::fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
 }
 
 #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   Tests of text.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::path::Path;
@@ -199,6 +199,39 @@ fn several_ranges_are_reported_as_ranges() {
         ])
     );
     assert_eq!(content.range, None);
+}
+
+/// Covers the case: the last line of a file without a final line feed, read
+/// before another range, stays a line of its own.
+#[test]
+fn the_last_line_read_before_another_range_stays_a_line() {
+    let (test, path) = with_file("/data/a.txt", b"one\r\ntwo\r\nthree");
+    let selector = lines_selector(&[(3, 3), (1, 1)]);
+    let plain = one(read_with(
+        &test,
+        &test.ctx(),
+        &path,
+        &selector,
+        &ReadOptions::default(),
+    )
+    .unwrap());
+    assert_eq!(plain.text, "three\r\none\r\n");
+    assert_eq!(plain.lines, 2);
+    let numbered = one(read_with(
+        &test,
+        &test.ctx(),
+        &path,
+        &selector,
+        &ReadOptions {
+            line_numbers: true,
+            ..ReadOptions::default()
+        },
+    )
+    .unwrap());
+    assert_eq!(
+        numbered.text,
+        format!("3{NUMBER_SEPARATOR}three\r\n1{NUMBER_SEPARATOR}one\r\n")
+    );
 }
 
 /// Covers the case: line numbers are aligned and crlf is kept.

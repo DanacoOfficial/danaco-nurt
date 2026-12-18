@@ -7,7 +7,7 @@
 # Responsibility:   The command of the release: preflight, version, pull request into main, release check, build, signing, tag, GitHub Release, merge into main and the steps after the publication; the Linux and Windows archives are built on the machine of the release, the release check and the macOS archives on GitHub Actions.
 # Dependencies:     tools/release/cycle-lib.sh, tools/release/github-runs.sh, tools/release/build-release.sh, tools/release/after-publish.sh, .github/workflows/release-prepare.yml, .github/workflows/release-check.yml, .github/workflows/release.yml, git, gh, gpg, sha256sum
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-14
+# Version:          0.1.13, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -euo pipefail
@@ -29,12 +29,15 @@ set -euo pipefail
 #   2. version          when the version changes: the workflow release-prepare.yml raises
 #                       it and regenerates the patterns, the command commits its patch
 #                       (signed) and merges it into the release branch by a pull request
-#   3. pull request     the pull request release-<version> -> main is opened; it starts
-#                       the release check
-#   4. release check    the workflow release-check.yml checks the head of the branch and
-#                       posts the commit status nurt/release-check; a failed run is run
-#                       again once the fault is fixed
-#   5. publish          only with --publish: the signed tag v<version> is pushed; the
+#   3. readiness        no pull request into the release branch is open and the work of
+#                       the release is complete (tools/release/release_ready.py: versions,
+#                       changelog, website); otherwise the command stops here
+#   4. pull request     the pull request release-<version> -> main is opened; it starts
+#                       no check
+#   5. release check    the command starts the workflow release-check.yml once on the
+#                       head of the branch, which posts the commit status
+#                       nurt/release-check; after a fix the command is run again
+#   6. publish          only with --publish: the signed tag v<version> is pushed; the
 #                       workflow release.yml builds the macOS archives on GitHub while
 #                       build-release.sh builds and signs the Linux and Windows archives
 #                       here; the macOS archives are downloaded and added, checksums.txt
@@ -43,7 +46,7 @@ set -euo pipefail
 #                       and published (which starts the workflows that publish the
 #                       packages), the pull request is merged into main and the sums of
 #                       the published files are verified
-#   6. after            only with --publish: tools/release/after-publish.sh checks the
+#   7. after            only with --publish: tools/release/after-publish.sh checks the
 #                       published files and their signatures, follows winget, sets the
 #                       repository on GitHub, announces the release, builds the website,
 #                       runs the program of the host (deployment of the website, search
@@ -52,10 +55,10 @@ set -euo pipefail
 #                       a failed step there leaves the publication in place and is
 #                       repeated with tools/release/after-publish.sh <version>
 #
-# Without --publish the command stops after the step 4 and publishes nothing. A failed
+# Without --publish the command stops after the step 5 and publishes nothing. A failed
 # check leaves everything in place: fix the fault by a pull request into the release
-# branch and run the command again; the pull request of the release runs the check of
-# the new head.
+# branch and run the command again, which starts the check of the new head; a change
+# of the branch and the pull request of the release start no check.
 #
 # Usage:
 #
@@ -264,8 +267,19 @@ EOF
   git -C "$root" branch -q -D "$topic" 2>/dev/null || true
 }
 
-# Step 3: opens the pull request of the release into main unless it is open; its opening
-# starts the release check. Argument: version.
+# Step 3: stops unless the work of the release is complete: no pull request into the
+# release branch is open, and tools/release/release_ready.py finds the version of every
+# component, the section of the changelog and the website of the version. The pull
+# request into main and the full check never start before. Argument: version.
+release_ready() {
+  local version="$1" open
+  open="$(gh pr list --base "release-$version" --state open --json number --jq 'map("#\(.number)") | join(" ")')"
+  [ -z "$open" ] || release_die "the pull requests $open into release-$version are open; merge or close them before the full check"
+  python3 -I "$root/tools/release/release_ready.py" "$version" --root "$root" || release_die "the work of the release $version is not complete; finish the updates by a pull request into release-$version and run the command again"
+}
+
+# Step 4: opens the pull request of the release into main unless it is open; the
+# release check is started by step 5, not by the pull request. Argument: version.
 release_open_pull_request() {
   local version="$1" branch title body open
   branch="release-$version"
@@ -275,11 +289,11 @@ release_open_pull_request() {
     return 0
   fi
   printf -v title 'chore(release): release %s' "$version"
-  printf -v body 'Merges the release %s into main. The workflow release-check.yml checks the head of the branch and posts the commit status nurt/release-check.\n\nGenerated in Danaco Code CLI by Danaco Agent [danaco-agent-5-0]' "$version"
+  printf -v body 'Merges the release %s into main. The release command starts the workflow release-check.yml once on the head of the branch, and the workflow posts the commit status nurt/release-check.\n\nGenerated in Danaco Code CLI by Danaco Agent [danaco-agent-5-0]' "$version"
   gh pr create --base main --head "$branch" --title "$title" --body "$body" >/dev/null
 }
 
-# Step 4: the release check of the head of the release branch on GitHub Actions.
+# Step 5: the release check of the head of the release branch on GitHub Actions.
 # Argument: version.
 release_check() {
   local version="$1"
@@ -474,6 +488,7 @@ release_main() {
   fi
   release_step "preflight" release_preflight "$version"
   release_step "version $old -> $version" release_prepare_version "$old" "$version" "$work"
+  release_step "readiness of the release" release_ready "$version"
   release_step "pull request into main" release_open_pull_request "$version"
   release_step "release check on GitHub" release_check "$version"
   if [ "$publish" -eq 1 ]; then

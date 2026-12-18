@@ -6,7 +6,7 @@
 // Responsibility:   Repository access: opening without external programs, configuration, path specifications, attributes, content filters, error mapping and record conversion.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repository access: opening without external programs, configuration, path specifications, attributes, content filters, error mapping and record conversion.
@@ -53,6 +53,9 @@ pub struct GitRepo {
     env: GitEnv,
     ctx: ExecCtx,
     outer: gix::config::File,
+    /// Filter drivers removed from the in-memory configuration so that no
+    /// filter program runs; see [`crate::diff::open_repository`].
+    unrun_filters: Vec<String>,
     /// Shadow view of a repository with the reftable storage; it is dropped
     /// after `repo`, which writes the changes of the references back.
     _shadow: Option<Shadow>,
@@ -89,6 +92,9 @@ impl GitRepo {
 
     /// Opens the repository containing `path`, searching `path` and its
     /// parents up to the directories listed in `GIT_CEILING_DIRECTORIES`.
+    /// A `path` that is not a directory, such as a file of the working tree
+    /// or the `.git` file of a linked working tree, is searched from the
+    /// directory that holds it.
     ///
     /// # Errors
     ///
@@ -97,6 +103,11 @@ impl GitRepo {
         if !path.exists() {
             return Err(error::path_not_found(path));
         }
+        // The search of the repository library starts only at a directory.
+        let start = match path.parent() {
+            Some(parent) if !path.is_dir() => parent,
+            _ => path,
+        };
         let env = GitEnv::from_host(ctx.host());
         let upwards = gix::discover::upwards::Options {
             trust: gix::discover::upwards::TrustPolicy::Assume(gix::sec::Trust::Full),
@@ -104,10 +115,10 @@ impl GitRepo {
             match_ceiling_dir_or_error: false,
             ..Default::default()
         };
-        let repo = gix::ThreadSafeRepository::discover_opts(path, upwards, |_, _| open_options())
+        let repo = gix::ThreadSafeRepository::discover_opts(start, upwards, |_, _| open_options())
             .map_err(|_| error::not_repository(path, &nearby_repositories(path), command(ctx)))?
             .to_thread_local();
-        if crosses_ceiling(path, root_of(&repo), env.ceiling_dirs()) {
+        if crosses_ceiling(start, root_of(&repo), env.ceiling_dirs()) {
             return Err(error::not_repository(
                 path,
                 &nearby_repositories(path),
@@ -148,6 +159,7 @@ impl GitRepo {
             env,
             ctx: ctx.clone(),
             outer,
+            unrun_filters: Vec::new(),
             _shadow: shadow,
         })
     }
@@ -162,6 +174,18 @@ impl GitRepo {
     /// object writes and in-memory configuration changes.
     pub fn gix_mut(&mut self) -> &mut gix::Repository {
         &mut self.repo
+    }
+
+    /// Filter drivers removed from the configuration, whose programs do not
+    /// run for the files of this repository.
+    #[must_use]
+    pub fn unrun_filters(&self) -> &[String] {
+        &self.unrun_filters
+    }
+
+    /// Records the filter drivers removed from the configuration.
+    pub(crate) fn set_unrun_filters(&mut self, drivers: Vec<String>) {
+        self.unrun_filters = drivers;
     }
 
     /// Execution context the repository was opened in.

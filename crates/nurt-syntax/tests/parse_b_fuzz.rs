@@ -6,7 +6,7 @@
 // Responsibility:   Deterministic mutation test of the call notation parser (variant B).
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic mutation test of the call notation parser (variant B).

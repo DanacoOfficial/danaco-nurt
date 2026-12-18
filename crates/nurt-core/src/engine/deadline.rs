@@ -6,7 +6,7 @@
 // Responsibility:   Stops the execution of a call when its time limit passes, also inside a stage that blocks
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-14
+// Version:          0.1.13, 2026-12-14
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The time limit of a call.
@@ -30,7 +30,8 @@ pub(super) struct Deadline {
 }
 
 impl Deadline {
-    /// Starts the watch of `limit` over `cancel`; a zero limit is no limit.
+    /// Starts the watch of `limit` over `cancel`. A zero limit starts no
+    /// watch; a call never has one, as preparing it refuses `timeout: 0s`.
     pub(super) fn start(cancel: &CancelToken, limit: Duration) -> Self {
         if limit.is_zero() {
             return Self { _done: None };

@@ -7,7 +7,7 @@
 # Responsibility:   Counts what agents do in the transcripts of sessions: the tool calls, the programs of the shell commands and the commands of Nurt, with the characters of their results.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-10
+# Version:          0.1.13, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Count the actions of agents in the transcripts of sessions.
@@ -62,11 +62,11 @@ NURT_SHELL = re.compile(r'run\s*\[\s*"(?:ba|z|da)?sh"\s*,\s*"-c"\s*,\s*("(?:\\.|
 NURT_RUN = re.compile(r'(?:^|\n)\s*run\s*\[\s*"([^"]+)"')
 NURT_WORD = re.compile(r"(?:^|\n)\s*(?:\|>\s*)?([a-z][a-z0-9_.]*)")
 
-# The command of Nurt that takes the place of the programs whose output `run` summarises (item 18.3 of 0.1.12).
+# The command of Nurt that takes the place of the programs whose output `run` summarises (item 18.3 of 0.1.13).
 RUN_SUMMARY = "run with show: summary"
 
 # The programs that shell commands use, the command of Nurt that takes the place of each and
-# whether that command exists in 0.1.12 ("exists") or the replacement is missing ("gap").
+# whether that command exists in 0.1.13 ("exists") or the replacement is missing ("gap").
 NURT_EQUIVALENT = {
     "grep": ("search", "exists"), "rg": ("search", "exists"), "sed": ("lines, replace, edit", "exists"),
     "awk": ("split, select, summarize", "gap"), "jq": ("query", "exists"), "find": ("find", "exists"),

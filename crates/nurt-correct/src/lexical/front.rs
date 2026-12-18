@@ -6,7 +6,7 @@
 // Responsibility:   Front part of correction: from program text to a surface tree.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Front part of correction: from program text to a surface tree.
@@ -1605,6 +1605,30 @@ mod tests {
             "remove \"/srv/app/build\"",
         ] {
             assert!(run(text).corrections.is_empty(), "{text}");
+        }
+    }
+
+    /// Covers the case: a while loop of the language written on one line is
+    /// not read as a loop of the shell.
+    #[test]
+    fn keeps_a_while_loop_written_on_one_line() {
+        for (text, canonical_text) in [
+            (
+                "while true { evaluate 1 }",
+                "while true {\n    evaluate 1\n}",
+            ),
+            (
+                "while (true) { evaluate 1 }",
+                "while true {\n    evaluate 1\n}",
+            ),
+            (
+                "while not false { break }",
+                "while not false {\n    break\n}",
+            ),
+        ] {
+            let result = run(text);
+            assert!(result.corrections.is_empty(), "{text}");
+            assert_eq!(canonical(&result), canonical_text, "{text}");
         }
     }
 

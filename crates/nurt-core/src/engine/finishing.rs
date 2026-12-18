@@ -6,7 +6,7 @@
 // Responsibility:   Finishing of the response of a request: the fit of the text, the cut of long lines and the pages of the result
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -606,13 +606,24 @@ impl Engine {
             session_output(&mut asked, &kept.output);
         }
         let options = effective_options(&asked, config.config(), session.as_ref());
-        let timeout = options
-            .timeout
-            .as_deref()
-            .unwrap_or(DEFAULT_TIMEOUT)
+        let given = options.timeout.as_deref().unwrap_or(DEFAULT_TIMEOUT);
+        let timeout = given
             .parse::<DurationSetting>()
             .map_err(|error| Error::new(ErrorCode::Arg, error.message))?
             .as_std();
+        // A limit of zero would end the call before its first stage, and no
+        // limit at all would let a stuck call hold the engine: every call
+        // has a limit longer than zero.
+        if timeout.is_zero() {
+            return Err(Error::new(
+                ErrorCode::Arg,
+                format!(
+                    "the option `timeout` is \"{given}\": the time limit of a call must be longer than 0, such as \"120s\" or \"1h\"; a call has no unlimited time"
+                ),
+            )
+            .with_problem("zero_timeout")
+            .with_found(given.to_owned()));
+        }
         if let Some(id) = &session {
             self.inner.sessions.touch(id, self.now());
         }
@@ -684,6 +695,17 @@ impl Engine {
         prepared: &Prepared,
         cancel: CancelToken,
     ) -> nurt_contracts::stage::ExecCtxBuilder {
+        self.untimed_context_builder(prepared, cancel)
+            .timeout(prepared.timeout)
+    }
+
+    /// The builder of [`Engine::context_builder`] without the time limit of
+    /// the call, for a context that outlives the calls it serves.
+    pub(super) fn untimed_context_builder(
+        &self,
+        prepared: &Prepared,
+        cancel: CancelToken,
+    ) -> nurt_contracts::stage::ExecCtxBuilder {
         let config = prepared.config.config();
         let mut limits = Limits::default();
         limits.max_records = config.limits.max_records;
@@ -718,7 +740,6 @@ impl Engine {
                 .config(Arc::new(config.clone()))
                 .options(Arc::new(prepared.options.clone()))
                 .cancel(cancel)
-                .timeout(prepared.timeout)
                 .limits(limits)
                 .services(Arc::clone(&self.inner.services))
                 .extensions(extensions);

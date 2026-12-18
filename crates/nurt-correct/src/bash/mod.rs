@@ -6,7 +6,7 @@
 // Responsibility:   Translation of commands written in bash notation into Nurt programs.
 // Dependencies:     lex, nurt_contracts, params, table
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of commands written in bash notation into Nurt programs.

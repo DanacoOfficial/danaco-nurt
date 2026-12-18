@@ -10,7 +10,7 @@ order: 5
 <!-- Responsibility:   Documents Command line. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-05 -->
+<!-- Version:          0.1.13, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Command line
 
@@ -24,7 +24,7 @@ nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--answer] [--json
 nurt script <file.nurt> [--preview]
 nurt check <file.nurt | -e '<program>'>
 nurt fmt <file.nurt> [--variant a|b|c]
-nurt ast [--from a|b|c|json] [--to json|cbor|a|b|c] <input>
+nurt ast [--from a|b|c|json] [--to json|cbor|a|b|c] <program text | ->
 nurt schema ast|bound|report|request|config|tool
 nurt schema tool [--format <format>] [--language en|pl] [--groups core|all|<group>,<group>...]
 nurt catalog [command | group]

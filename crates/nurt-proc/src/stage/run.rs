@@ -6,7 +6,7 @@
 // Responsibility:   The `run` command and tool runs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-15
+// Version:          0.1.13, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `run` command and tool runs.
@@ -908,7 +908,7 @@ fn record_changes(
     result: &mut RunResult,
 ) -> Result<()> {
     if let Some(marker) = marker {
-        marker.wait_for_users(ctx).ok();
+        marker.wait_for_users(ctx, true).ok();
     }
     match prepared.finish(ctx, tx) {
         Ok(track) => result.track = track,

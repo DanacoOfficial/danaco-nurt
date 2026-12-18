@@ -6,7 +6,7 @@
 // Responsibility:   Runs a workflow with parallel, sequence, InlineScript and foreach -Parallel.
 // Dependencies:     nurt_ps, nurt_ps_syntax, nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A `workflow` runs its statements, the branches of `parallel` and

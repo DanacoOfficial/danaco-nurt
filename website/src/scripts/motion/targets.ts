@@ -6,7 +6,7 @@
 // Responsibility:   The elements that enter with motion. The same list is written in the style layer (motion.css), which hides these elements before their entrance; both lists must stay equal.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 export const revealSelectors: readonly string[] = [
@@ -23,6 +23,8 @@ export const revealSelectors: readonly string[] = [
   '.callout',
   '.downloads__item',
   '.figure',
+  '.diagram',
+  '.chart',
   '.cta-band__inner',
   '.prose > h2',
   '.prose > table',

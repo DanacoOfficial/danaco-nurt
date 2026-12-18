@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.diff. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-05 -->
+<!-- Version:          0.1.13, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.diff
@@ -64,7 +64,9 @@ lines. A missing line feed at the end of a file is written as the line
 
 Text conversion programs (`diff.<driver>.textconv`) and filter drivers are not
 run: the stored content is compared and the report notes
-`filter_not_applied`.
+`filter_not_applied` for the files read whose `diff` or `filter` attribute
+names such a program; a configured filter driver that no file read uses is
+not noted.
 
 ### Hunk identifiers
 

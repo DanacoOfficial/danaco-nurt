@@ -6,7 +6,7 @@
 // Responsibility:   Repositories with exact histories for tests, written object by object without an external program, and an execution context of test doubles.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repositories with exact histories for tests, written object by object

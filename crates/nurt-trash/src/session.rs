@@ -6,7 +6,7 @@
 // Responsibility:   Marks of a session and the net changes of its files, computed from the log entries.
 // Dependencies:     nurt_contracts, serde, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Marks of a session and the net changes of its files.
@@ -715,7 +715,11 @@ pub(crate) fn session_reasons(
 ///
 /// Fails with `E_IO` when an entry, a preserved content or a file cannot be
 /// read.
-pub(crate) fn session_changes(ctx: &LogCtx, query: &SessionChangesQuery) -> Result<SessionChanges> {
+pub(crate) fn session_changes(
+    ctx: &LogCtx,
+    query: &SessionChangesQuery,
+    check: &mut dyn FnMut() -> Result<()>,
+) -> Result<SessionChanges> {
     let (entries, expired) = session_entries(ctx, &query.session, query.after)?;
     summarize(
         ctx,
@@ -723,6 +727,7 @@ pub(crate) fn session_changes(ctx: &LogCtx, query: &SessionChangesQuery) -> Resu
         expired,
         query.path.as_ref(),
         query.with_content,
+        check,
     )
 }
 
@@ -744,7 +749,7 @@ pub(crate) fn entry_changes(ctx: &LogCtx, op: OpId, with_content: bool) -> Resul
             entries.push(entry);
         }
     }
-    summarize(ctx, entries, expired, None, with_content)
+    summarize(ctx, entries, expired, None, with_content, &mut || Ok(()))
 }
 
 /// Joins a delete and a create of the same content into a rename: for every
@@ -800,10 +805,12 @@ fn summarize(
     expired: Vec<OpId>,
     scope: Option<&AbsPath>,
     with_content: bool,
+    check: &mut dyn FnMut() -> Result<()>,
 ) -> Result<SessionChanges> {
     let (tracks, moves) = track_entries(&entries);
     let mut nets: BTreeMap<AbsPath, (Net, Content)> = BTreeMap::new();
     for (path, track) in &tracks {
+        check()?;
         if let Some(net) = net_of(ctx, path, track, with_content)? {
             nets.insert(path.clone(), net);
         }

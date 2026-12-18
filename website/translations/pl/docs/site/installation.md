@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Installation of Danaco Nurt: the executable for each operating system, the supported systems and the ways to install it. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-07 -->
+<!-- Version:          0.1.13, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Instalacja {#installation}
 
@@ -18,7 +18,7 @@ Danaco Nurt to jeden plik wykonywalny dla każdego systemu operacyjnego: `nurt` 
 
 ## Systemy i archiwa {#systems-and-archives}
 
-Kod jest budowany i testowany w systemach z pierwszej tabeli. Druga tabela wymienia archiwa wydania 0.1.11.
+Kod jest budowany i testowany w systemach z pierwszej tabeli. Druga tabela wymienia archiwa wydania 0.1.13.
 
 | System | Architektury kodu | Archiwum wydania | Testy |
 |---|---|---|---|
@@ -90,10 +90,10 @@ Każda zmiana jest zapisywana w dzienniku `setup-log.jsonl` w folderze instalacj
 Tryb cichy instaluje bez okna:
 
 ```text
-nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
-nurt-0.1.11-x86_64-pc-windows-msvc-setup.exe /S --undo
+nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
+nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S --undo
 ```
 
 | Przełącznik | Skutek |

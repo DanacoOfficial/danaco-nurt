@@ -6,7 +6,7 @@
 // Responsibility:   Stage implementation of `git.switch`, and the parts of the effect report shared with `git.restore`.
 // Dependencies:     bstr, gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage implementation of `git.switch`, and the parts of the effect report
@@ -153,7 +153,7 @@ fn switch_effect(
         repo: RecordPath::new(root.display().to_string()),
         state: GitEffectState::Completed,
         head_before: outcome.head_before.map(|id| id.to_string()),
-        head_after: Some(outcome.head_after.to_string()),
+        head_after: outcome.head_after.map(|id| id.to_string()),
         branch: outcome
             .branch
             .as_deref()

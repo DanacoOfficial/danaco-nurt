@@ -6,7 +6,7 @@
 // Responsibility:   Fixed texts of the help and of the description layers, in English and Polish.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixed texts of the help and of the description layers, in English and
@@ -117,8 +117,8 @@ const PROGRAM: Block = Block {
         },
         Line {
             priority: 0,
-            en: "Data between stages are typed records (entry, line, match…), not text. `@name` = result of let; `...@name.path` = list spread. There is no $, cd, ;, &&, ||, -flags, text substitution or current directory.",
-            pl: "Dane między etapami to typowane rekordy (entry, line, match…), nie tekst. `@name` = wynik `let`; `...@name.path` = rozwinięcie listy. Nie ma $, cd, ;, &&, ||, flag z myślnikiem, podstawiania tekstu ani bieżącego katalogu.",
+            en: "Data between stages are typed records (entry, line, match…), not text. `@name` = result of let; `...@name.path` = list spread. There is no $, cd, ;, -flags, text substitution or current directory; `A && B` runs B after a success of A, `A || B` after a failure.",
+            pl: "Dane między etapami to typowane rekordy (entry, line, match…), nie tekst. `@name` = wynik `let`; `...@name.path` = rozwinięcie listy. Nie ma $, cd, ;, flag z myślnikiem, podstawiania tekstu ani bieżącego katalogu; `A && B` uruchamia B po powodzeniu A, `A || B` po niepowodzeniu.",
         },
         Line {
             priority: 0,
@@ -161,13 +161,13 @@ const CONSTRUCTS: Block = Block {
         },
         Line {
             priority: 1,
-            en: r#"each (find "/d" glob: "*.log") as f { remove f.path } — the block runs per record in order (f.path, f.name); options parallel: N, atomic: false."#,
-            pl: r#"each (find "/d" glob: "*.log") as f { remove f.path } — blok wykonuje się dla każdego rekordu po kolei (f.path, f.name); opcje parallel: N, atomic: false."#,
+            en: r#"each (find "/d" glob: "*.log") as f { remove f.path } — the block runs per record in order (f.path, f.name); options parallel: N (atomic loops only; with atomic: false the block runs in order), atomic: false."#,
+            pl: r#"each (find "/d" glob: "*.log") as f { remove f.path } — blok wykonuje się dla każdego rekordu po kolei (f.path, f.name); opcje parallel: N (tylko pętla atomowa; z atomic: false blok wykonuje się po kolei), atomic: false."#,
         },
         Line {
             priority: 1,
-            en: "repeat until: COND every: 5s limit: 2m { … } runs, then tests (E_LIMIT if never met); while COND limit: 20 { … } tests first and ends normally at the limit; default loop.max_iterations 10000, loop.max_time 10m; break, continue.",
-            pl: "repeat until: COND every: 5s limit: 2m { … } wykonuje, potem sprawdza (E_LIMIT, gdy nigdy); while COND limit: 20 { … } sprawdza najpierw i kończy normalnie na limicie; domyślnie loop.max_iterations 10000, loop.max_time 10m; break, continue.",
+            en: "repeat until: COND every: 5s limit: 2m { … } runs, then tests (E_LIMIT if never met; when its changes are rolled back, E_ROLLED_BACK with cause E_LIMIT); while COND limit: 20 { … } tests first and ends normally at the limit; default loop.max_iterations 10000, loop.max_time 10m; break, continue.",
+            pl: "repeat until: COND every: 5s limit: 2m { … } wykonuje, potem sprawdza (E_LIMIT, gdy nigdy; gdy jego zmiany są wycofane, E_ROLLED_BACK z przyczyną E_LIMIT); while COND limit: 20 { … } sprawdza najpierw i kończy normalnie na limicie; domyślnie loop.max_iterations 10000, loop.max_time 10m; break, continue.",
         },
         Line {
             priority: 1,

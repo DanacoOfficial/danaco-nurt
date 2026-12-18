@@ -6,7 +6,7 @@
 // Responsibility:   Correction invariants checked on surface and bound trees, and a property test of path literals.
 // Dependencies:     nurt_contracts, proptest, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction invariants checked on surface and bound trees, and a property
@@ -181,6 +181,53 @@ fn rejects_changed_path_bytes() {
 }
 
 #[test]
+fn a_text_read_as_a_regular_expression_keeps_the_characters_between_its_quotes() {
+    // `search "a\\\y" "/srv"`: the tree holds the decoded text `a\\y`, rule
+    // `L24` reads the characters between the quotes, `a\\\y`.
+    let tables = load_embedded().unwrap();
+    let before = surface(json!([pipeline(&[written(
+        "search",
+        &[("", text(r"a\\y")), ("", text("/srv"))]
+    )])]));
+    let program = |pattern: &str| {
+        bound(json!([pipeline(&[resolved(
+            "search",
+            "read",
+            "source",
+            &[
+                (
+                    "pattern",
+                    json!({ "t": "regex", "v": pattern, "flags": "" }),
+                    false
+                ),
+                ("path", path("/srv"), false)
+            ]
+        )])]))
+    };
+    let corrections = [Correction::new(
+        "L24".parse::<RuleId>().unwrap(),
+        Class::Probable,
+        r#""a\\\y""#,
+        r"/a\\\y/",
+        CorrectionKind::Regex,
+    )];
+    assert_eq!(
+        check(&before, &program(r"a\\\y"), &corrections, None, &tables),
+        Ok(())
+    );
+    assert_eq!(
+        violated(check(
+            &before,
+            &program(r"a\\\z"),
+            &corrections,
+            None,
+            &tables
+        )),
+        Invariant::LiteralBytes
+    );
+}
+
+#[test]
 fn resolves_relative_paths_only_against_an_explicit_base() {
     let tables = load_embedded().unwrap();
     let (before, after) = remove_program("./build", "/srv/app/build");
@@ -195,6 +242,16 @@ fn resolves_relative_paths_only_against_an_explicit_base() {
     assert_eq!(
         violated(check(&before, &after, &[], Some("/srv/other"), &tables)),
         Invariant::LiteralBytes
+    );
+    // `~name` is a relative path, not the home directory of an account.
+    let (before, after) = remove_program("~$report.docx", "/srv/app/~$report.docx");
+    assert_eq!(
+        check(&before, &after, &[], Some("/srv/app"), &tables),
+        Ok(())
+    );
+    assert_eq!(
+        path_check("~x/y", "/home/user/x/y", None),
+        PathCheck::Changed
     );
 }
 
@@ -227,6 +284,20 @@ fn keeps_counts_of_counting_stages() {
     );
     let (before, after) = first_program(text("1,000"), 1_000);
     assert_eq!(check(&before, &after, &[], None, &tables), Ok(()));
+    // `first "5"`: the text of a plain integer is the number it converts to.
+    for (written, bound) in [("5", 5), ("-5", -5)] {
+        let (before, after) = first_program(text(written), bound);
+        assert_eq!(
+            check(&before, &after, &[], None, &tables),
+            Ok(()),
+            "{written}"
+        );
+    }
+    let (before, after) = first_program(text("5"), 6);
+    assert_eq!(
+        violated(check(&before, &after, &[], None, &tables)),
+        Invariant::Numbers
+    );
     let (before, after) = first_program(json!({ "t": "num", "v": 40.0 }), 40);
     assert_eq!(check(&before, &after, &[], None, &tables), Ok(()));
 }
@@ -481,6 +552,38 @@ fn compares_paths_with_the_allowed_rewrites() {
         PathCheck::Changed
     );
     assert_eq!(path_check("src", "/srv/app/lib", None), PathCheck::Changed);
+}
+
+#[test]
+fn compares_paths_as_binding_normalizes_them() {
+    // Outside Windows a leading `//` names the root and binds with one `/`.
+    for (written, bound) in [
+        ("//server/share/", "/server/share"),
+        ("///srv/app", "/srv/app"),
+        ("//", "/"),
+    ] {
+        assert_eq!(
+            path_check(written, bound, None),
+            PathCheck::Preserved,
+            "{written}"
+        );
+    }
+    assert_eq!(
+        path_check("//server/share", "/server/other", None),
+        PathCheck::Changed
+    );
+    // Binding removes a `.` segment.
+    for written in ["/srv/./work", "/./srv/work", "/srv/work/.", "/srv/./work/"] {
+        assert_eq!(
+            path_check(written, "/srv/work", None),
+            PathCheck::Preserved,
+            "{written}"
+        );
+    }
+    assert_eq!(
+        path_check("/srv/./work", "/srv/other", None),
+        PathCheck::Changed
+    );
 }
 
 /// Allowed rewrite of a canonical path.

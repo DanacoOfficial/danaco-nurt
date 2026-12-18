@@ -6,7 +6,7 @@
 // Responsibility:   The components that authors of MDX pages can use without importing them; the page templates pass this map to the MDX content.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import Badge from './Badge.astro';
@@ -14,6 +14,7 @@ import BrandImage from './BrandImage.astro';
 import Callout from './Callout.astro';
 import Card from './Card.astro';
 import CardGrid from './CardGrid.astro';
+import Chart from './Chart.astro';
 import Diagram from './Diagram.astro';
 import Fact from './Fact.astro';
 import Facts from './Facts.astro';
@@ -35,6 +36,7 @@ export const mdxComponents = {
   Callout,
   Card,
   CardGrid,
+  Chart,
   Diagram,
   Fact,
   Facts,

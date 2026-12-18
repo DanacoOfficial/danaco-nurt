@@ -6,7 +6,7 @@
 // Responsibility:   Mapping between the requests, messages and responses of the server and the records of the language.
 // Dependencies:     base64, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mapping between the requests, messages and responses of the server and the
@@ -262,26 +262,31 @@ pub(super) fn response_from_fields(fields: &Fields, max_body: usize) -> Result<R
 /// The response for the records that a handler returned: none is a 404, the
 /// first record that describes a response is that response, and other records
 /// are a JSON array.
-pub(super) fn response_from_records(records: &[Record], max_body: usize) -> Response {
+///
+/// # Errors
+///
+/// Returns the text of the reason when the records describe a response that
+/// cannot be formed. The reason may name a local path, so it is for the log
+/// and the report of the command, not for the client.
+pub(super) fn response_from_records(
+    records: &[Record],
+    max_body: usize,
+) -> Result<Response, String> {
     let Some(first) = records.first() else {
-        return Response::text(404, "not found");
+        return Ok(Response::text(404, "not found"));
     };
     if RESPONSE_FIELDS.iter().any(|name| first.get(name).is_some()) {
-        return response_from_fields(&first.fields, max_body)
-            .unwrap_or_else(|reason| Response::text(500, reason));
+        return response_from_fields(&first.fields, max_body);
     }
     let array = Json::Array(records.iter().map(Record::to_plain_json).collect());
     let bytes = serde_json::to_vec(&array).unwrap_or_else(|_| b"[]".to_vec());
     if bytes.len() > max_body {
-        return Response::text(
-            500,
-            format!("the response body is larger than {max_body} bytes"),
-        );
+        return Err(format!("the response body is larger than {max_body} bytes"));
     }
     let mut response = Response::empty(200);
     response.body = Body::Bytes(bytes);
     response.set_header("Content-Type", "application/json");
-    response
+    Ok(response)
 }
 
 /// Code of a close frame that a record asks for; 1000 when it is not one that

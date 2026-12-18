@@ -6,7 +6,7 @@
 // Responsibility:   The `trash` subcommand: maintenance of the trash of a volume.
 // Dependencies:     nurt_contracts, nurt_core, nurt_fs, nurt_trash, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `trash` subcommand: maintenance of the trash of a volume.
@@ -139,7 +139,7 @@ pub fn execute(args: &[String], out: &mut dyn Write) -> Result<u8, CliError> {
         ConfigLoader::new(&ConfigSources::new(), &host).map_err(|error| error.to_error())?;
     let loaded = loader.load(None).map_err(|error| error.to_error())?;
     let state = state_dir(&host, &loaded.config().state).map_err(Error::from)?;
-    let record = Registry::new(state.clone())
+    let record = Registry::for_trash(state.clone(), &loaded.config().nurt_trash)
         .load(reader)
         .map_err(Error::from)?
         .into_iter()

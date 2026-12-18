@@ -6,49 +6,68 @@
 # Responsibility:   Full check of a release branch on GitHub Actions: the workflows of CI and of the bindings, the steps of tests/run-all.sh outside them, the scan of secrets, and the commit status nurt/release-check.
 # Dependencies:     .github/workflows/ci.yml, .github/workflows/bindings-*.yml, tests/run-all.sh, .gitleaks.toml
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-14
+# Version:          0.1.13, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 
 name: Release check
 
-# The full check of the head of a release branch, once per release. It starts when
-# the pull request release-X.Y.Z -> main is opened or its branch changes (the release
-# command tools/release/release.sh opens that pull request when the work of the
-# release is complete), and on request (workflow_dispatch) on a release branch. The
-# job Gate posts the commit status nurt/release-check of the head of the release
-# branch: success when every job passed, failure otherwise. The release workflow and
-# the merge of the release into main require that status with the state success.
-# Nothing of the check runs on the server of the project.
+# The full check of the head of a release branch, once per release. It runs only on
+# request (workflow_dispatch) on a branch release-X.Y.Z: the release command
+# tools/release/release.sh and tools/release/full-check.sh start it when the work of
+# the release is complete. A change of the release branch, a merge of a fix into it
+# and the pull request release-X.Y.Z -> main start nothing. The job Gate posts the
+# commit status nurt/release-check of the head of the release branch: success when
+# every job passed, failure otherwise. The release workflow and the merge of the
+# release into main require that status with the state success. Nothing of the
+# check runs on the server of the project.
 
 on:
   workflow_dispatch:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened]
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-check-${{ github.head_ref || github.ref }}
+  group: release-check-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   # The commit whose status the check posts: the head of the release branch.
-  CHECKED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  CHECKED_SHA: ${{ github.sha }}
 
 jobs:
-  # Takes only the pull requests of a release branch and marks the head of the
-  # branch as checked, so that a release does not start while the check runs.
+  # Takes only a release branch whose work is complete and marks the head of the
+  # branch as checked, so that a release does not start while the check runs. The
+  # job stops the run, before any other job, when a pull request into the release
+  # branch is open or tools/release/release_ready.py finds the work of the release
+  # incomplete (versions, changelog, website): the full check runs once, after the
+  # fixes and the updates of the release.
   start:
     name: Pending status
-    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-') }}
+    if: ${{ startsWith(github.ref_name, 'release-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
+      pull-requests: read
       statuses: write
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require no open pull request into the release branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open="$(gh pr list --repo "$GITHUB_REPOSITORY" --base "$GITHUB_REF_NAME" --state open --json number --jq 'map("#\(.number)") | join(" ")')"
+          if [ -n "$open" ]; then
+            echo "::error::the pull requests $open into $GITHUB_REF_NAME are open; merge or close them before the full check"
+            exit 1
+          fi
+      - name: Require the complete work of the release
+        run: python3 -I tools/release/release_ready.py "${GITHUB_REF_NAME#release-}"
       - name: Post the pending status
         env:
           GH_TOKEN: ${{ github.token }}
@@ -110,7 +129,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Install the toolchain and cargo-machete
@@ -154,7 +173,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Install gitleaks
@@ -181,7 +200,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Install the toolchain
         run: tools/ci/install-toolchain.sh

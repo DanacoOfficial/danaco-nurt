@@ -4,11 +4,12 @@
 //
 // Module:           website/src/data/section-pages/pl.ts
 // Responsibility:   The Polish content of the landing pages of the sections. Every statement summarises a page of the section; figures that the build counts come from website.src.data.facts.
-// Dependencies:     website.src.data.section-pages.types
+// Dependencies:     website.src.data.facts, website.src.data.section-pages.types
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
+import { commandCount, commandGroupCount } from '../facts';
 import type { SectionPagesContent } from './types';
 
 export const sectionPagesPl: SectionPagesContent = {
@@ -18,7 +19,7 @@ export const sectionPagesPl: SectionPagesContent = {
     program: {
       eyebrow: 'Produkt',
       title: 'Powłoka poleceń z walidacją programów i wycofywaniem zmian',
-      lead: 'Danaco Nurt łączy w jednym pliku wykonywalnym 230 poleceń do operacji na plikach, tekście, danych strukturalnych, kodzie źródłowym, repozytoriach Git, procesach i konfiguracji systemów Linux, Windows i macOS.',
+      lead: `Danaco Nurt łączy w jednym pliku wykonywalnym ${commandCount} poleceń do operacji na plikach, tekście, danych strukturalnych, kodzie źródłowym, repozytoriach Git, procesach i konfiguracji systemów Linux, Windows i macOS.`,
       points: [
         { title: 'Walidacja przed wykonaniem', text: 'Nurt weryfikuje nazwy poleceń, parametry i typy wartości przed wprowadzeniem jakichkolwiek zmian. Komunikat błędu zawiera kod, lokalizację w programie i proponowaną poprawkę.' },
         { title: 'Wycofywanie zmian', text: 'Każda modyfikacja plików jest rejestrowana w dzienniku zmian. Polecenie history wyświetla wykonane operacje, undo przywraca stan sprzed wybranej operacji, a redo ponownie ją stosuje.' },
@@ -47,7 +48,7 @@ export const sectionPagesPl: SectionPagesContent = {
     map: {
       eyebrow: 'Polecenia',
       title: 'Polecenia według obszarów zastosowań',
-      lead: '230 poleceń w 11 grupach. Każde polecenie ma w dokumentacji stronę z opisem parametrów i przykładami.',
+      lead: `${commandCount} poleceń w ${commandGroupCount} grupach. Każde polecenie ma w dokumentacji stronę z opisem parametrów i przykładami.`,
       action: 'Wszystkie możliwości',
       cells: [
         { icon: 'folder-tree', title: 'Pliki i katalogi', code: 'list find info read lines write copy move remove rename create attributes', note: 'Każda zmiana, łącznie z usunięciem pliku, jest rejestrowana w dzienniku i może zostać wycofana.' },
@@ -303,18 +304,18 @@ export const sectionPagesPl: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Bieżące wydanie',
-      title: 'Wersja 0.1.11',
-      version: '0.1.11',
-      date: '15 grudnia 2026',
-      text: 'erase wymaga zatwierdzenia wywołania, archive.extract domyślnie nie nadpisuje pliku, each zwraca rekord każdego programu uruchomionego w iteracjach, a validate: warn zgłasza błędy składni dodane przez zmianę. Wydanie zawiera zmiany wersji 0.1.10: zdalne sesje PowerShell, warstwy TLS, IPC i uprawnień Node.js oraz repozytoria Git w formacie reftable. To pierwsze wydanie z archiwami dla macOS.',
+      title: 'Wersja 0.1.13',
+      version: '0.1.13',
+      date: '18 grudnia 2026',
+      text: 'Poprawki cofania, zapisu do plików specjalnych i kosza, każdy nieznany klucz konfiguracji zgłaszany przez nurt doctor, brak utraconych zmian w each z parallel: N oraz Wasmtime 51.0.2 z poprawkami trzech podatności RUSTSEC. Pełna kontrola wydania działa raz na wydanie.',
       actions: [
         { label: 'Wydania', path: '/project/releases/' },
         { label: 'Stan bieżący', path: '/project/status/' },
       ],
-              timeline: [
-                { label: '2026-12-15', title: 'Wersja 0.1.11', text: 'Zatwierdzenie erase, bezpieczne rozpakowywanie archiwów, rekord każdego programu w each, błędy składni przy validate: warn oraz pierwsze archiwa dla macOS; razem ze zmianami wersji 0.1.10.' },
-                { label: '2026-12-09', title: 'Wersja 0.1.9', text: 'Zapis ścieżek, które run wskazuje poza watch, zatwierdzenie nieodwracalnego skutku, wpisy w dzienniku dla poleceń administracji systemem w Linuksie oraz zgodność interpretera sh i bash.' },
-        { label: '2026-12-06', title: 'Wersja 0.1.8 (wydana razem z 0.1.9)', text: 'Log operacji i kosz jako dwa magazyny, nurt setup, git.init, argumenty nazwane w wyrażeniach, argument params narzędzia nurt oraz podpisane scalanie, przebazowanie i pobieranie.' },
+      timeline: [
+        { label: '2026-12-18', title: 'Wersja 0.1.13', text: 'Poprawki cofania, zapisu do plików specjalnych i kosza, nieznane klucze konfiguracji w nurt doctor, each z parallel: N bez utraconych zmian oraz Wasmtime 51.0.2.' },
+        { label: '2026-12-16', title: 'Wersja 0.1.12', text: 'Budowa i podpis archiwów dla systemów Linux i Windows na maszynie wydania, interpretery zastępowane przez instalator dla Windows tylko na życzenie oraz czytelniejsze ekrany instalatora.' },
+        { label: '2026-12-15', title: 'Wersja 0.1.11', text: 'Zatwierdzenie erase, bezpieczne rozpakowywanie archiwów, rekord każdego programu w each, błędy składni przy validate: warn oraz pierwsze archiwa dla macOS; razem ze zmianami wersji 0.1.10.' },
       ],
     },
     numbers: { eyebrow: 'Repozytorium', title: 'Projekt w liczbach' },
@@ -323,7 +324,7 @@ export const sectionPagesPl: SectionPagesContent = {
       title: 'Linux, Windows i macOS',
       lead: 'nurt w systemach Linux i macOS, nurt.exe w Windows. Plik wykonywalny nie wymaga żadnych bibliotek ani środowisk uruchomieniowych poza systemem operacyjnym.',
       table: {
-        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.11'],
+        columns: ['System', 'Architektury', 'Archiwa wydania 0.1.13'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc i statyczne musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, jako archiwum i jako kreator instalacji'],

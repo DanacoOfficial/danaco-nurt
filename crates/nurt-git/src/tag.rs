@@ -6,7 +6,7 @@
 // Responsibility:   The `git.tag` command.
 // Dependencies:     bstr, command, gix_hash, gix_object, gix_ref, nurt_contracts, nurt_git_transport
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.tag` command.

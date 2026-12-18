@@ -6,7 +6,7 @@
 // Responsibility:   `patch`: application of a unified or git diff to the files under a root directory, in one transaction.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `patch`: application of a unified or git diff to the files under a root
@@ -310,7 +310,7 @@ impl Settings {
         match &original.file {
             Some(file) => check_expectation(
                 &original.path,
-                &Observed::Present(file.meta.clone(), Some(file.hash)),
+                &Observed::Present(file.entry.clone(), Some(file.hash)),
                 expected,
             ),
             None => check_expectation(&original.path, &original.observed, expected),
@@ -466,6 +466,7 @@ fn read_originals(
     for relative in relative_paths {
         ctx.checkpoint()?;
         let path = join_relative(&settings.root, &relative)?;
+        refuse_link_parents(fs, &settings.root, &path)?;
         let observed = observe(fs, &path)?;
         let file = match observed.meta().map(|meta| meta.kind) {
             None => None,
@@ -482,6 +483,37 @@ fn read_originals(
         );
     }
     Ok(originals)
+}
+
+/// Refuses a path of the diff that lies below a link inside `root`.
+///
+/// A link in a directory of the path may lead out of `root`, so the change
+/// would land in a file that the diff does not name; `git apply` refuses such
+/// a path too. Directories that do not exist yet are passed over, so a link
+/// above a directory that the patch creates is found as well.
+fn refuse_link_parents(fs: &dyn Fs, root: &AbsPath, path: &AbsPath) -> Result<()> {
+    let mut current = path.parent();
+    while let Some(dir) = current {
+        if dir == *root || !dir.starts_with(root) {
+            break;
+        }
+        if let Observed::Present(meta, _) = observe(fs, &dir)?
+            && matches!(meta.kind, FileKind::Symlink | FileKind::Junction)
+        {
+            return Err(Error::new(
+                ErrorCode::InvalidValue,
+                format!(
+                    "`{path}` is beyond the link `{dir}`: patch the files below the directory it points to with that directory as `{ROOT}`"
+                ),
+            )
+            .with_problem("beyond_link")
+            .with_found(path.to_language_string())
+            .with_detail("path", serde_json::Value::from(path.to_language_string()))
+            .with_detail("link", serde_json::Value::from(dir.to_language_string())));
+        }
+        current = dir.parent();
+    }
+    Ok(())
 }
 
 /// Builds the error of a path that is not a file.
@@ -1796,6 +1828,46 @@ mod tests {
         let error = run(&test, &args(&existing, &[strip_one()])).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Exists);
         assert_eq!(read(&test, "/work/new.txt"), b"here\n");
+    }
+
+    /// Covers the case: a path below a link inside the root is refused and
+    /// changes nothing, also when the patch creates the directory below it.
+    #[test]
+    fn paths_beyond_a_link_inside_the_root_are_refused() {
+        let test = with_files(&[("/other/a.txt", b"old\n")]);
+        test.fs().symlink("/other", &abs("/work/link")).unwrap();
+        let modify = diff_text(&[
+            "--- a/link/a.txt",
+            "+++ b/link/a.txt",
+            "@@ -1 +1 @@",
+            "-old",
+            "+new",
+        ]);
+        let error = run(&test, &args(&modify, &[strip_one()])).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::InvalidValue);
+        assert_eq!(error.problem.as_deref(), Some("beyond_link"));
+        assert_eq!(
+            error.details.get("link"),
+            Some(&serde_json::Value::from(
+                abs("/work/link").to_language_string()
+            ))
+        );
+        assert_eq!(read(&test, "/other/a.txt"), b"old\n");
+        let create = diff_text(&[
+            "diff --git a/link/new/b.txt b/link/new/b.txt",
+            "new file mode 100644",
+            "--- /dev/null",
+            "+++ b/link/new/b.txt",
+            "@@ -0,0 +1 @@",
+            "+x",
+        ]);
+        let error = run(&test, &args(&create, &[strip_one()])).unwrap_err();
+        assert_eq!(error.problem.as_deref(), Some("beyond_link"));
+        assert!(
+            test.fs()
+                .metadata(&abs("/other/new"), Follow::NoFollow)
+                .is_err()
+        );
     }
 
     /// Covers the case: mode equal to the file is unchanged.

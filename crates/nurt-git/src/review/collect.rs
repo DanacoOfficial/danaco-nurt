@@ -6,7 +6,7 @@
 // Responsibility:   Changed files of a review: the two sides of the scope or the range, the untracked files, and the canonical hunks of each text file.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Changed files of a review: the two sides of the scope or the range, the
@@ -126,7 +126,7 @@ pub(crate) fn collect(
     notes: &mut Vec<NotableEntry>,
 ) -> Result<Collected> {
     let gix = repo.gix();
-    let mut reader = Reader::new(gix)?;
+    let mut reader = Reader::for_repo(repo)?;
     let select = PathFilter::new(repo.root(), &request.paths, &[])?;
     let exclude = PathFilter::new(repo.root(), &[], &request.exclude)?;
     let (mut pairs, tracked) = match &request.base {
@@ -167,6 +167,7 @@ pub(crate) fn collect(
             changes.push(changed);
         }
     }
+    notes.extend(reader.filter_notes());
     Ok(Collected { changes, tracked })
 }
 

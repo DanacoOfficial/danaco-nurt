@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `trash.pin` command: protects log entries from expiry by steps, age and size, or releases that protection.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `trash.pin` command: protects log entries from expiry
@@ -231,6 +231,27 @@ mod tests {
             Some(&Value::Text("release".to_owned()))
         );
         assert!(!env.pinned(1));
+    }
+
+    /// Covers the case: a pin changes the pin file under the maintenance lock
+    /// of the trash, so it never writes over the pins of a process that holds
+    /// the lock, and fails with `E_IN_USE` when the lock stays held.
+    #[test]
+    fn a_pin_changes_the_pin_file_under_the_maintenance_lock() {
+        let env = Env::new();
+        let notes = env.seed("notes.txt", b"draft");
+        env.write(&notes, b"final");
+        env.write(&notes, b"later");
+        let ctx = env.ctx(NAME);
+        let held = env.hold_maintenance_lock();
+        let error = apply(&env, &Pin, &call(NAME, &[("id", ids(&[1]))]), &ctx).unwrap_err();
+        assert_eq!(error.code, ErrorCode::InUse);
+        assert!(!env.pinned(1));
+        drop(held);
+        apply(&env, &Pin, &call(NAME, &[("id", ids(&[1]))]), &ctx).unwrap();
+        apply(&env, &Pin, &call(NAME, &[("id", ids(&[2]))]), &ctx).unwrap();
+        assert!(env.pinned(1));
+        assert!(env.pinned(2));
     }
 
     /// Checks that the tested code refuses a call whose entries are all unavailable.

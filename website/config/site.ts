@@ -6,7 +6,7 @@
 // Responsibility:   Identity of the site: names, product facts, repository addresses and the deployment address.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 export const deploymentModes = {
@@ -38,15 +38,15 @@ export const site = {
 } as const;
 
 export const product = {
-  version: '0.1.11',
-  releaseDate: '2026-12-15',
+  version: '0.1.13',
+  releaseDate: '2026-12-18',
   stability: 'pre-stable',
   platforms: ['Linux', 'Windows', 'macOS'],
 } as const;
 
 // The address of the repository is the one of Cargo.toml. Links into files point at sourceRef, the revision the documentation of the site is imported from.
 const repositoryUrl = 'https://github.com/DanacoOfficial/danaco-nurt';
-const sourceRef = 'v0.1.11';
+const sourceRef = 'v0.1.13';
 
 export const repository = {
   owner: 'DanacoOfficial',

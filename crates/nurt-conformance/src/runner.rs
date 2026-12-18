@@ -6,7 +6,7 @@
 // Responsibility:   Execution of a suite and the conformance report.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of a suite and the conformance report.
@@ -47,6 +47,20 @@ pub const STATE_ENV: &str = "NURT_STATE_DIR";
 
 /// Environment variable naming the configuration file of an instance.
 pub const CONFIG_ENV: &str = "NURT_CONFIG";
+
+/// Environment variable naming the directories that hold the trash and the
+/// command log of an instance.
+pub const TRASH_ANCHORS_ENV: &str = "NURT_TRASH_ANCHORS";
+
+/// Canonical form of a directory of the sandbox, or the path itself when it
+/// cannot be resolved. On Windows the path is kept: its canonical form has
+/// the verbatim prefix `\\?\`.
+fn canonical(dir: &Path) -> PathBuf {
+    if cfg!(windows) {
+        return dir.to_path_buf();
+    }
+    dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf())
+}
 
 /// Name of the client in `initialize`.
 const CLIENT: &str = "nurt-conformance";
@@ -207,9 +221,20 @@ impl Sandbox {
         {
             snapshot.materialize(dir).map_err(|e| e.to_string())?;
         }
+        // The trash and the command log of the instance stay in its own
+        // directories: a case that sets small limits or undoes its changes
+        // touches neither the trash of the account nor that of other cases
+        // running at the same time.
+        let mut anchors = vec![canonical(root.path())];
+        if let Some(dir) = &second {
+            anchors.push(canonical(dir));
+        }
+        let anchors = std::env::join_paths(anchors)
+            .map_err(|e| format!("cannot list the trash directories: {e}"))?;
         let mut env = vec![
             (STATE_ENV.to_owned(), state.into_os_string()),
             (CONFIG_ENV.to_owned(), config.into_os_string()),
+            (TRASH_ANCHORS_ENV.to_owned(), anchors),
         ];
         if let Some(case) = case {
             env.push((CASE_ENV.to_owned(), OsString::from(&case.id)));
@@ -615,7 +640,10 @@ mod tests {
         let sandbox = Sandbox::new(Some(&case), None).unwrap();
         assert!(sandbox.work.is_dir());
         let names: Vec<&str> = sandbox.env.iter().map(|(name, _)| name.as_str()).collect();
-        assert_eq!(names, [STATE_ENV, CONFIG_ENV, CASE_ENV]);
+        assert_eq!(names, [STATE_ENV, CONFIG_ENV, TRASH_ANCHORS_ENV, CASE_ENV]);
+        let anchors: Vec<PathBuf> = std::env::split_paths(&sandbox.env[2].1).collect();
+        assert_eq!(anchors.len(), 1);
+        assert!(canonical(&sandbox.work).starts_with(&anchors[0]));
         let config = std::fs::read_to_string(&sandbox.env[1].1).unwrap();
         assert_eq!(config, "[output]\n");
         assert!(sandbox.workspace().http_base.is_none());
@@ -657,11 +685,15 @@ mod tests {
             [
                 STATE_ENV,
                 CONFIG_ENV,
+                TRASH_ANCHORS_ENV,
                 CASE_ENV,
                 HTTP_BASE_ENV,
                 SECOND_VOLUME_ENV
             ]
         );
+        let anchors: Vec<PathBuf> = std::env::split_paths(&sandbox.env[2].1).collect();
+        assert_eq!(anchors.len(), 2);
+        assert!(canonical(second).starts_with(&anchors[1]));
         let config = std::fs::read_to_string(&sandbox.env[1].1).unwrap();
         let parsed: toml::Value = toml::from_str(&config).unwrap();
         let mount = fixture::mount_point(&sandbox.work).unwrap();

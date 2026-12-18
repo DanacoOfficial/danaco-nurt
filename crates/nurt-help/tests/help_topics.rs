@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the help topics.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the help topics.
@@ -144,6 +144,16 @@ fn syntax_topic_includes_the_rule_on_stages_after_the_effect() {
         )
     );
     assert!(body.contains("only verify rolls back"));
+}
+
+#[test]
+fn syntax_topic_names_the_connectors_of_statements() {
+    for language in [Language::En, Language::Pl] {
+        let body = text(&HelpQuery::topic("syntax").with_language(language));
+        assert!(body.contains("`A && B`"), "{language:?}: {body}");
+        assert!(body.contains("`A || B`"), "{language:?}: {body}");
+        assert!(!body.contains(";, &&, ||"), "{language:?}: {body}");
+    }
 }
 
 #[test]

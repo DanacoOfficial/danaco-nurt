@@ -3,13 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-proc::jobs::tests::start
-// Responsibility:   Cancellation of a call while the detached supervisor starts its run.
+// Responsibility:   Cancellation of a call while the detached supervisor starts its run, and runs that the time limit of the supervisor context does not cancel.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Cancellation of a call while the detached supervisor starts its run.
+//! Cancellation of a call while the detached supervisor starts its run, and
+//! runs that the time limit of the context of the supervisor does not cancel.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -91,6 +92,42 @@ fn a_cancelled_call_stops_a_run_the_supervisor_already_took() {
     assert_eq!(result.end.killed_by, Some(KilledBy::Cancel));
     let id = table.ids().unwrap().pop().unwrap();
     assert_eq!(job_file(&path, &id).record.state, JobState::Stopped);
+}
+
+/// The context of the supervisor carries the time limit of the call that
+/// built it, which passes while the supervisor serves; the runs that calls
+/// wait for go on all the same.
+#[test]
+fn the_time_limit_of_the_supervisor_context_does_not_cancel_its_runs() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().to_path_buf();
+    let (builder, _) = builder_with(&path, Config::default(), None);
+    let server = builder.timeout(Duration::ZERO).build();
+    let _serving = std::thread::spawn(move || supervisor::serve(&server, &components()));
+    let table = JobTable::at(path.join("jobs")).unwrap();
+    wait_until(|| table.host_running().unwrap());
+    let command = SupervisorCommand {
+        program: path.join("nurt"),
+        args: Vec::new(),
+    };
+    let (client, _) = context_with(
+        &path,
+        Config::default(),
+        Some(Supervision::Detached(command)),
+    );
+    let host = run_host(&client, components());
+    let RunWait::Finished(result) = host
+        .run(
+            &client,
+            request(&path, 200, 0, 1),
+            Some(Duration::from_secs(30)),
+        )
+        .unwrap()
+    else {
+        panic!("the run moved to the background");
+    };
+    assert_eq!(result.end.killed_by, None);
+    assert_eq!(result.end.exit_code, Some(0));
 }
 
 /// Change detection double whose preparation lasts until the execution is

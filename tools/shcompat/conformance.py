@@ -7,7 +7,7 @@
 # Responsibility:   Builds the conformance corpus of nurt-shcompat from real bash and dash and compares the Nurt interpreter with it.
 # Dependencies:     python3 (standard library only), /usr/bin/bash, /usr/bin/dash (optional)
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-08
+# Version:          0.1.13, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Builds and checks the conformance corpus of the bash and sh interpreter.

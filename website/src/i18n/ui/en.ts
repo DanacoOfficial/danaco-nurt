@@ -6,7 +6,7 @@
 // Responsibility:   Interface dictionary of the site in English, the source language. The Polish dictionary has the same structure.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 export const en = {
@@ -182,7 +182,7 @@ export const en = {
       guide: 'Installation, first steps, the language, the command line, the change report, the log, configuration and integration.',
       guides: 'Topic guides: administration, documents, character encodings, Git, migration from bash and PowerShell, refactoring and scheduling.',
       cookbook: 'Ready-made programs for common tasks, organised by topic.',
-      commands: 'A description of each of the 230 commands: parameters, default values and examples.',
+      commands: 'A description of each of the {commands} commands: parameters, default values and examples.',
       groups: 'The optional groups of commands: administration, Git, network, packages, programs, scheduling and system.',
       cheatsheets: 'Tables of bash and PowerShell commands with their Nurt equivalents, for users moving to Nurt.',
       reference: 'The C interface, extensions, the format of report output and the protocol of the serve command.',

@@ -7,7 +7,7 @@
 # Responsibility:   Runs the full check of a release branch: the workflow release-check.yml on GitHub Actions, or with --local the program danaco-git-test with the scope release.
 # Dependencies:     tools/release/github-runs.sh, .github/workflows/release-check.yml, gh, git; with --local tools/verify/verify.py, danaco-git-test, tests/run-all.sh
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-14
+# Version:          0.1.13, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -euo pipefail
@@ -15,10 +15,10 @@ set -euo pipefail
 #
 # Full check of a release branch.
 #
-# By default the check runs on GitHub Actions: the script follows the run of the
-# workflow release-check.yml of the open pull request of the branch into main
-# (a failed run is run again), or starts the workflow on request when there is no
-# such pull request, waits for the run and prints its result. The
+# By default the check runs on GitHub Actions: the script takes a passed check of
+# the head as it is, follows a run of the workflow release-check.yml of the head in
+# progress, or starts the workflow on request on the branch, waits for the run and
+# prints its result. The workflow runs only on request, once per release. The
 # workflow runs the workflows of CI and of the bindings, the steps of
 # tests/run-all.sh that they do not run and the scan of secrets, and posts the
 # commit status nurt/release-check of the head of the branch, which the release

@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of the configuration: levels and layers, the known keys, the errors and the layer of the environment variables.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -97,7 +97,7 @@ impl ConfigNoteKind {
             Self::TrustConfigIgnored => Some("trust_config_ignored"),
             Self::TrashConfigIgnored => Some("trash_config_ignored"),
             Self::ProjectConfigIgnored => Some("project_config_ignored"),
-            Self::UnknownKey => None,
+            Self::UnknownKey => Some("unknown_config_key"),
         }
     }
 }
@@ -335,6 +335,17 @@ pub fn resolve(layers: &[ConfigLayer], project_trusted: bool) -> Result<Resolved
                 None => {
                     probe(&defaults, &segments, value.clone())
                         .map_err(|message| ConfigError::at(layer, &key, message))?;
+                    notes.extend(
+                        known
+                            .unknown_entry_keys(&key, &value)
+                            .into_iter()
+                            .map(|key| ConfigNote {
+                                kind: ConfigNoteKind::UnknownKey,
+                                key,
+                                level: layer.level,
+                                origin: layer.origin.clone(),
+                            }),
+                    );
                     if lowers_floor(&merged, &segments, &value) {
                         continue;
                     }
@@ -404,7 +415,7 @@ pub fn known_keys() -> Result<Vec<String>, ConfigError> {
     Ok(keys)
 }
 
-/// Section that release 0.1.12 and earlier used for the keys of
+/// Section that release 0.1.13 and earlier used for the keys of
 /// `[nurt-trash]` and `[nurt-log]`.
 pub(super) const FORMER_SECTION: &str = "journal";
 
@@ -444,7 +455,7 @@ pub(super) fn default_values() -> Result<Map<String, Json>, ConfigError> {
 /// # Errors
 ///
 /// Returns a [`ConfigError`] naming the key and the layer for a key of the
-/// former section of release 0.1.12 and earlier and for a value given for a
+/// former section of release 0.1.13 and earlier and for a value given for a
 /// table.
 pub(super) fn gate(
     known: &KnownKeys,
@@ -539,7 +550,12 @@ pub(super) struct KnownKeys {
     pub(super) tables: HashSet<String>,
     pub(super) volume_fields: HashSet<String>,
     pub(super) server_fields: HashSet<String>,
+    pub(super) catalog_fields: HashSet<String>,
 }
+
+/// Key whose value is a list of paths and tables: an entry `[[programs.catalogs]]`
+/// has the fields of [`CatalogEntry`].
+pub(super) const CATALOGS_KEY: &str = "programs.catalogs";
 
 /// Names of the fields of a table entry, from its serialized default.
 pub(super) fn field_names<T: Serialize + Default>() -> HashSet<String> {
@@ -557,9 +573,39 @@ impl KnownKeys {
             tables: HashSet::new(),
             volume_fields: field_names::<VolumeOverride>(),
             server_fields: field_names::<LanguageServerConfig>(),
+            catalog_fields: match serde_json::to_value(CatalogEntry {
+                path: String::new(),
+                priority: 0,
+                enabled: true,
+            }) {
+                Ok(Json::Object(fields)) => fields.into_iter().map(|(name, _)| name).collect(),
+                _ => HashSet::new(),
+            },
         };
         known.walk(&mut Vec::new(), defaults);
         known
+    }
+
+    /// Keys of the tables in the list `value` of `key` that the entry does not
+    /// define, as `programs.catalogs[0].prioirty`: deserialization ignores
+    /// them, so they are reported as unknown keys.
+    pub(super) fn unknown_entry_keys(&self, key: &str, value: &Json) -> Vec<String> {
+        let (CATALOGS_KEY, Json::Array(entries)) = (key, value) else {
+            return Vec::new();
+        };
+        entries
+            .iter()
+            .enumerate()
+            .filter_map(|(index, entry)| Some((index, entry.as_object()?)))
+            .flat_map(|(index, entry)| {
+                entry
+                    .keys()
+                    .filter(|name| !self.catalog_fields.contains(*name))
+                    .map(move |name| {
+                        format!("{key}[{index}].{}", display_key(std::slice::from_ref(name)))
+                    })
+            })
+            .collect()
     }
 
     /// Collects the known keys below the prefix.
@@ -737,6 +783,7 @@ pub const ENV_VARS: &[EnvVar] = &[
         EnvKind::List,
     ),
     env("NURT_TRASH", "nurt-trash.enabled", EnvKind::Bool),
+    env("NURT_TRASH_ANCHORS", "nurt-trash.anchors", EnvKind::List),
     env("NURT_LOG_MAX_OPS", "nurt-log.max_ops", EnvKind::Text),
     env("NURT_TRASH_MAX_AGE", "nurt-trash.max_age", EnvKind::Text),
     env("NURT_TRASH_MAX_SIZE", "nurt-trash.max_size", EnvKind::Text),
@@ -788,7 +835,7 @@ pub const ENV_VARS: &[EnvVar] = &[
 /// # Errors
 ///
 /// Returns [`ConfigError`] when a boolean variable has another value, and
-/// for a variable of release 0.1.12 and earlier, naming its new name.
+/// for a variable of release 0.1.13 and earlier, naming its new name.
 ///
 /// # Examples
 ///
@@ -827,11 +874,11 @@ where
     Ok(layer)
 }
 
-/// Prefix of the variables that release 0.1.12 and earlier used for the keys
+/// Prefix of the variables that release 0.1.13 and earlier used for the keys
 /// of `[nurt-trash]` and `[nurt-log]`.
 pub(super) const FORMER_VARIABLE: &str = "NURT_JOURNAL";
 
-/// New name of a variable of release 0.1.12 and earlier: the step limit moved
+/// New name of a variable of release 0.1.13 and earlier: the step limit moved
 /// to `NURT_LOG_MAX_OPS`, the switch and every other limit to `NURT_TRASH*`.
 pub(super) fn renamed_variable(name: &str) -> Option<String> {
     let rest = name.strip_prefix(FORMER_VARIABLE)?;

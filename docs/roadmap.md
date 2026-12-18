@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the public development plan of Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-15 -->
+<!-- Version:          0.1.13, 2026-12-15 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Danaco Nurt roadmap
@@ -32,7 +32,7 @@ branch and recorded in the [changelog](../CHANGELOG.md).
 
 | Stage | Version | State |
 |---|---|---|
-| Release quality and distribution | 0.1.12 | in progress on `release-0.1.12` |
+| Release quality and distribution | 0.1.13 | in progress on `release-0.1.13` |
 | Platform coverage and packages | 0.2 | planned |
 | Integrations and ecosystem | 0.3 | planned |
 | Stabilisation | 0.9 | planned |
@@ -42,7 +42,7 @@ A stage starts when the previous one is released. Items move between stages
 when the discussion of an item shows a different order to be necessary; such a
 move is recorded in this file by a pull request.
 
-## 0.1.12: release quality and distribution
+## 0.1.13: release quality and distribution
 
 - The full release check passes on Linux, Windows and macOS runners: the golden
   hashes of the language tests are regenerated and the remaining failures of
@@ -56,7 +56,7 @@ move is recorded in this file by a pull request.
 ## 0.2: platform coverage and packages
 
 - Release archives for macOS (`x86_64-apple-darwin` and
-  `aarch64-apple-darwin`), signed and notarised. Up to 0.1.12 macOS is built
+  `aarch64-apple-darwin`), signed and notarised. Up to 0.1.13 macOS is built
   from source.
 - The package channels documented in
   [packaging/README.md](../packaging/README.md) are published and updated by the

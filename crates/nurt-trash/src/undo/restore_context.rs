@@ -6,10 +6,12 @@
 // Responsibility:   Restoration of the targets of an undo through the log context: the steps that bring each item back
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
+
+mod vacate;
 
 /// Undo services of the log store: restoring transactions are linked
 /// transactions of the store, and source updates write the state and item
@@ -23,6 +25,7 @@ impl UndoBackend for LogCtx {
             tx: None,
             steps: Vec::new(),
             spans: Vec::new(),
+            batches: Vec::new(),
             preserved: Vec::new(),
             failed: false,
         })
@@ -119,6 +122,9 @@ pub(super) struct CtxRestore<'a> {
     steps: Vec<Step>,
     /// Range of `steps` that restores each plan item.
     spans: Vec<std::ops::Range<usize>>,
+    /// End of each batch of `steps` that is declared at once.
+    batches: Vec<usize>,
+    /// Facts of the declared steps, in the order of `steps`.
     preserved: Vec<Preserved>,
     /// A call failed and the log already rolled the transaction back.
     failed: bool,
@@ -177,7 +183,9 @@ impl<'a> RestoreTx for CtxRestore<'a> {
                         .copied()
                 });
             let first = steps.len();
-            steps.extend(restore_steps(self.ctx, found, item)?);
+            let mut own = restore_steps(self.ctx, found, item)?;
+            vacate::vacate_occupied(self.ctx, &steps, &mut own)?;
+            steps.extend(own);
             spans.push(first..steps.len());
         }
         declare_vacated_destinations(&mut steps);
@@ -199,7 +207,17 @@ impl<'a> RestoreTx for CtxRestore<'a> {
             request,
             link_of(self.plan, &spans, &steps),
         ));
-        let specs: Vec<TargetSpec> = steps.iter().map(|step| step.spec.clone()).collect();
+        let batches = batch_ends(&steps);
+        if batches.len() > 1 {
+            tx.allow_incremental();
+        }
+        let first = batches.first().copied().unwrap_or(steps.len());
+        let specs: Vec<TargetSpec> = steps
+            .get(..first)
+            .unwrap_or_default()
+            .iter()
+            .map(|step| step.spec.clone())
+            .collect();
         match tx.preserve(&specs) {
             // Without an entry the restoration would be applied and the sources
             // would keep their state, so a later undo would restore them again.
@@ -215,6 +233,7 @@ impl<'a> RestoreTx for CtxRestore<'a> {
                 self.preserved = preserved;
                 self.steps = steps;
                 self.spans = spans;
+                self.batches = batches;
                 self.tx = Some(tx);
                 Ok(())
             }
@@ -265,6 +284,9 @@ impl CtxRestore<'_> {
     /// Applies the mutation of step `at` and copies the entries of a
     /// recreated directory.
     fn apply_step(&mut self, at: usize) -> Result<TargetOutcome> {
+        if at >= self.preserved.len() {
+            self.preserve_batch()?;
+        }
         let (Some(tx), Some(step), Some(preserved)) =
             (self.tx.as_mut(), self.steps.get(at), self.preserved.get(at))
         else {
@@ -294,6 +316,59 @@ impl CtxRestore<'_> {
             notable: preserved.notable.clone(),
         })
     }
+
+    /// Declares the next batch of steps, once the steps before it are
+    /// applied.
+    fn preserve_batch(&mut self) -> Result<()> {
+        let start = self.preserved.len();
+        let end = self
+            .batches
+            .iter()
+            .copied()
+            .find(|&end| end > start)
+            .ok_or_else(undeclared)?;
+        let specs: Vec<TargetSpec> = self
+            .steps
+            .get(start..end)
+            .unwrap_or_default()
+            .iter()
+            .map(|step| step.spec.clone())
+            .collect();
+        let tx = self.tx.as_mut().ok_or_else(undeclared)?;
+        match tx.preserve(&specs) {
+            Ok(preserved) => {
+                self.preserved.extend(preserved);
+                Ok(())
+            }
+            Err(error) => {
+                self.failed = true;
+                Err(error)
+            }
+        }
+    }
+}
+
+/// Ends of the batches in which the steps are declared. The transaction
+/// inspects a target when it is declared, so a step whose address an earlier
+/// step of the batch changes, by its own change or as the destination of a
+/// rename, starts a new batch that is declared after the earlier steps are
+/// applied: the undo of changes that create a file and later remove or move
+/// it brings the file back and then removes it again.
+pub(super) fn batch_ends(steps: &[Step]) -> Vec<usize> {
+    let mut ends = Vec::new();
+    let mut changed: HashSet<TargetPath> = HashSet::new();
+    for (at, step) in steps.iter().enumerate() {
+        if changed.contains(&step.spec.path) {
+            ends.push(at);
+            changed.clear();
+        }
+        changed.insert(step.spec.path.clone());
+        if let TargetAction::Rename { to, .. } = &step.spec.action {
+            changed.insert(TargetPath::Fs(to.clone()));
+        }
+    }
+    ends.push(steps.len());
+    ends
 }
 
 /// Relation of the new entry to its sources; the source updates run inside

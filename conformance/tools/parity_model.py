@@ -6,7 +6,7 @@
 # Responsibility:   Script parity_model.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-11-27
+# Version:          0.1.13, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Building blocks of the parity scenarios: snapshots, typed record values and cases.
@@ -160,7 +160,15 @@ def records(kind: str, rows: list[dict] | None = None, matched: int | None = Non
     return out
 
 
-def entry(path: str, content: str | bytes | None = None, *, kind: str | None = None,
+@dataclass(frozen=True)
+class Repeated:
+    """Content of a file made of `count` copies of `text`, written as `repeat`."""
+
+    text: str
+    count: int
+
+
+def entry(path: str, content: str | bytes | Repeated | None = None, *, kind: str | None = None,
           mode: str | None = None, target: str | None = None) -> dict:
     """Returns a snapshot entry: a file with text or bytes, a directory or a link."""
     if target is not None:
@@ -168,7 +176,10 @@ def entry(path: str, content: str | bytes | None = None, *, kind: str | None = N
     if content is None and kind in (None, "dir"):
         return {"path": path, "type": "dir"}
     out: dict = {"path": path, "type": "file"}
-    if isinstance(content, bytes):
+    if isinstance(content, Repeated):
+        out["content_utf8"] = content.text
+        out["repeat"] = content.count
+    elif isinstance(content, bytes):
         out["content_base64"] = base64.b64encode(content).decode("ascii")
     else:
         out["content_utf8"] = content

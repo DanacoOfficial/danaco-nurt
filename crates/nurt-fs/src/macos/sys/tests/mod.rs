@@ -6,7 +6,7 @@
 // Responsibility:   ACL text with one deny entry for the `everyone` group (gid 12), whose UUID is fixed on every macOS installation.
 // Dependencies:     nurt_contracts, tempfile
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::ffi::{CString, OsString};

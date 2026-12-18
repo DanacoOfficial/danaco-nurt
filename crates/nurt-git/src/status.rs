@@ -6,7 +6,7 @@
 // Responsibility:   The `git.status` command.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-28
+// Version:          0.1.13, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.status` command.
@@ -300,7 +300,7 @@ pub fn repo_status(
     };
     let root = Path::from(path_text(workdir));
     let filter = PathFilter::new(Some(workdir), &[], &options.exclude)?;
-    let mut reader = Reader::new(repo.gix())?;
+    let mut reader = Reader::for_repo(repo)?;
     let mut tracked = tracked_changes(repo, &mut reader)?;
     let mut scan = scan_worktree(repo.gix(), options)?;
     let in_index = |path: &BString| {
@@ -311,6 +311,9 @@ pub fn repo_status(
     scan.untracked.retain(|path| !in_index(path));
     scan.ignored.retain(|path| !in_index(path));
     for (path, change) in scan.changes {
+        if change.state != GitFileState::Deleted {
+            reader.note_unfiltered(path.as_bstr());
+        }
         let item = tracked.entry(path).or_insert_with(Tracked::unchanged);
         item.worktree = change.state;
         item.worktree_mode = change.mode;
@@ -364,6 +367,7 @@ pub fn repo_status(
         );
     }
     repository_notes(repo, &root, notes)?;
+    notes.extend(reader.filter_notes());
     Ok(entries)
 }
 
@@ -917,6 +921,40 @@ mod tests {
         let mut notes = Vec::new();
         let entries = repo_status(&opened.repo, options, &mut notes).unwrap();
         (entries, notes)
+    }
+
+    /// Covers the case: a filter driver that the configuration names but no
+    /// file read uses gives no `filter_not_applied`; a file read whose
+    /// `filter` attribute names the driver gives one note with that file.
+    #[test]
+    fn filter_not_applied_names_only_the_files_read_without_their_filter() {
+        let fixture = Fixture::new();
+        fixture.commit(&[("a.txt", "one\n"), ("big.bin", "pointer\n")]);
+        let config = fixture.root().join(".git").join("config");
+        let mut text = std::fs::read_to_string(&config).unwrap();
+        text.push_str(
+            "[filter \"lfs\"]\n\tclean = git-lfs clean -- %f\n\tsmudge = git-lfs smudge -- %f\n",
+        );
+        std::fs::write(&config, text).unwrap();
+        let unfiltered = |notes: &[NotableEntry]| -> Vec<NotableEntry> {
+            notes
+                .iter()
+                .filter(|note| note.code == Notable::FilterNotApplied)
+                .cloned()
+                .collect()
+        };
+        fixture.write("a.txt", "two\n");
+        let (entries, notes) = status_with(&fixture, &StatusOptions::default());
+        assert!(!entries.is_empty());
+        assert!(unfiltered(&notes).is_empty(), "{notes:?}");
+        fixture.write(".gitattributes", "*.bin filter=lfs\n");
+        fixture.write("big.bin", "content\n");
+        let (_, notes) = status_with(&fixture, &StatusOptions::default());
+        let notes = unfiltered(&notes);
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert_eq!(notes[0].path.as_deref(), Some("big.bin"));
+        assert_eq!(notes[0].count, Some(1));
+        assert!(notes[0].detail.as_deref().unwrap().contains("`lfs`"));
     }
 
     /// Returns the status entries of the fixture for the default options.

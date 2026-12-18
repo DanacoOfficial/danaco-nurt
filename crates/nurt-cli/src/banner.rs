@@ -6,7 +6,7 @@
 // Responsibility:   The start banner of an interactive session.
 // Dependencies:     nurt_contracts, nurt_core
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-28
+// Version:          0.1.13, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The start banner of an interactive session.

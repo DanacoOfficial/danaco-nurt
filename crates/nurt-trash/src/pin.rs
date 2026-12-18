@@ -6,7 +6,7 @@
 // Responsibility:   Pinned entries (`trash.pin`).
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pinned entries (`trash.pin`).
@@ -28,7 +28,7 @@ use std::time::Duration;
 
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::fs::{FsErrorKind, ScopePurpose, VolumeId};
+use nurt_contracts::fs::{FileLock, FsErrorKind, ScopePurpose, VolumeId};
 use nurt_contracts::log::{OpId, PinOutcome, PinRequest};
 use serde::{Deserialize, Serialize};
 
@@ -153,8 +153,15 @@ fn damaged() -> Error {
     )
 }
 
+/// Guard of the lock of a pin file; `None` when the backend needs no lock.
+pub(crate) type PinGuard = Option<Box<dyn FileLock>>;
+
 /// Storage of pins and the log services `trash.pin` relies on.
 pub(crate) trait PinBackend: EntrySource {
+    /// Takes the lock that serialises the changes of the pin file of
+    /// `volume` across processes; it is held until the guard is dropped.
+    fn lock_pins(&self, volume: &VolumeId) -> Result<PinGuard>;
+
     /// Pins of one volume; an absent pin file yields an empty set.
     fn read_pins(&self, volume: &VolumeId) -> Result<PinSet>;
 
@@ -195,6 +202,32 @@ fn volume_trash(ctx: &LogCtx, volume: &VolumeId) -> Result<Option<TrashLayout>> 
 /// pin duration is `nurt-trash.pin_max_age`, or [`DEFAULT_PIN_MAX_AGE`] when the
 /// configuration is invalid; releasing runs an expiry pass.
 impl PinBackend for LogCtx {
+    /// Takes the maintenance lock of the trash of `volume`, so that a pin in
+    /// another process does not write the file between this read and write,
+    /// and a relocation of the trash does not move it meanwhile. A volume
+    /// without a trash needs no lock: writing its pins fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns `E_IN_USE` when another process holds the lock longer than
+    /// the lock timeout, or the error of resolving the volume or of taking the lock.
+    fn lock_pins(&self, volume: &VolumeId) -> Result<PinGuard> {
+        let Some(log) = volume_trash(self, volume)? else {
+            return Ok(None);
+        };
+        match self
+            .fs
+            .lock_exclusive(&log.log_lock()?, self.settings.lock_timeout)
+        {
+            Ok(guard) => Ok(Some(guard)),
+            Err(error) if error.kind == FsErrorKind::InUse => Err(Error::new(
+                ErrorCode::InUse,
+                "another process is changing the trash of a volume of the entry; pin again",
+            )),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     /// Reads the pin file of the trash of `volume`, and returns no pins when the volume has no trash.
     ///
     /// # Errors
@@ -261,7 +294,11 @@ pub(crate) fn pin(ctx: &LogCtx, request: &PinRequest) -> Result<PinOutcome> {
 /// pass expires without a released pin are not reported, because the release
 /// did not change their limits.
 ///
-/// Fails with `E_IO` when a pin file cannot be read or written.
+/// The pin file of each volume is read, changed and written under its lock,
+/// so concurrent pins in several processes keep each other's changes.
+///
+/// Fails with `E_IO` when a pin file cannot be read or written, and with
+/// `E_IN_USE` when another process holds the lock of a pin file too long.
 pub(crate) fn pin_with<S>(store: &S, request: &PinRequest) -> Result<PinOutcome>
 where
     S: PinBackend + ?Sized,
@@ -286,6 +323,7 @@ where
         }
     }
     for (volume, ops) in &by_volume {
+        let _guard = store.lock_pins(volume)?;
         let mut pins = store.read_pins(volume)?;
         pins.prune(now);
         for &op in ops {

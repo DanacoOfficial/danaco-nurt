@@ -6,7 +6,7 @@
 // Responsibility:   `write`: text, bytes or records written to one file, or a batch of files written in one transaction.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-07
+// Version:          0.1.13, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `write`: text, bytes or records written to one file, or a batch of files
@@ -1304,7 +1304,7 @@ enum Existing {
     None,
     Special,
     Binary(FileMeta),
-    Text(TextFile),
+    Text(Box<TextFile>),
 }
 
 /// Builds the error of a path that already exists.
@@ -1593,7 +1593,7 @@ impl<'c> Planner<'c> {
             self.settings.encoding
         };
         match read_text(self.ctx, &target.path, encoding) {
-            Ok(file) => Ok(Existing::Text(file)),
+            Ok(file) => Ok(Existing::Text(Box::new(file))),
             Err(error)
                 if matches!(
                     error.code(),

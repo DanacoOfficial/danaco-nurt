@@ -6,7 +6,7 @@
 # Responsibility:   Clean-machine acceptance of the cmd interpreter on Windows 11 (A1-A9).
 # Dependencies:     Windows PowerShell 5.1, prepare.ps1, Python (A3, A4), Visual Studio Build Tools (A5, A6)
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-04
+# Version:          0.1.13, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 <#

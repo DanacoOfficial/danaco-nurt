@@ -4,12 +4,12 @@
 //
 // Module:           website/scripts/build-diagrams.mjs
 // Responsibility:   Writes the diagrams of the site as static SVG files, one English and one Polish file for each diagram, into src/assets/diagrams/. The content of each diagram follows the documentation in docs/ and spec/; the labels of both languages stand next to each other so that the two files keep one drawing.
-// Dependencies:     node:fs, node:path, website.scripts.diagrams.lib
+// Dependencies:     node:fs, node:path, website.scripts.diagrams.lib (run with --check, it writes nothing and fails when a file differs from the drawing)
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-09
+// Version:          0.1.13, 2026-12-09
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Diagram, flow } from './diagrams/lib.mjs';
@@ -280,20 +280,37 @@ const diagrams = {
   },
 };
 
-mkdirSync(outputDirectory, { recursive: true });
+// With --check the files are not written: the script reports every file that differs from the drawing of the present script and ends with exit code 1.
+const checkOnly = process.argv.includes('--check');
+const stale = [];
+if (!checkOnly) mkdirSync(outputDirectory, { recursive: true });
 let written = 0;
 for (const [name, draw] of Object.entries(diagrams)) {
   for (const locale of ['en', 'pl']) {
     const diagram = new Diagram(name);
     const { height, title, description } = draw(pick(locale), diagram);
-    writeFileSync(path.join(outputDirectory, `${name}.${locale}.svg`), diagram.render({ title, description, height, locale }));
+    const file = path.join(outputDirectory, `${name}.${locale}.svg`);
+    const text = diagram.render({ title, description, height, locale });
+    if (checkOnly) {
+      if (!existsSync(file) || readFileSync(file, 'utf8') !== text) stale.push(`src/assets/diagrams/${name}.${locale}.svg`);
+    } else {
+      writeFileSync(file, text);
+    }
     written += 1;
   }
 }
-console.log(`build-diagrams: ${written} files in src/assets/diagrams`);
 if (Diagram.problems.length > 0) {
   console.error([...new Set(Diagram.problems)].join('\n'));
   process.exit(1);
+}
+if (checkOnly) {
+  if (stale.length > 0) {
+    console.error(`check-diagrams: ${stale.length} of ${written} diagrams differ from the script; run "npm run diagrams":\n${stale.join('\n')}`);
+    process.exit(1);
+  }
+  console.log(`check-diagrams: ${written} diagrams agree with the script`);
+} else {
+  console.log(`build-diagrams: ${written} files in src/assets/diagrams`);
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -6,7 +6,7 @@
 // Responsibility:   The command watch: events of the file system as records.
 // Dependencies:     nurt_contracts, notify, globset
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The command `watch`: events of the file system as records.
@@ -57,6 +57,12 @@ const PARAM_DEBOUNCE: &str = "debounce";
 const POLL: Duration = Duration::from_millis(25);
 /// Debounce time when the call gives none.
 const DEFAULT_DEBOUNCE: Duration = Duration::from_millis(100);
+/// Time a half of a rename that the system marks with a tracker is held
+/// back. The system reports the source and the destination of a rename
+/// before the pair, so the halves of a pair give no records of their own; a
+/// half that no pair follows within this time is a move out of the watched
+/// directories, or into them, and is reported as `remove` or `create`.
+const RENAME_HOLD: Duration = Duration::from_millis(100);
 
 /// What happened to a path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -226,6 +232,21 @@ struct Observed {
     path: PathBuf,
     from: Option<PathBuf>,
     at: SystemTime,
+    /// The directory flag that the event of the change states, if any.
+    hint: Option<bool>,
+}
+
+/// One half of a rename, the source or the destination, held back until the
+/// system reports the pair or [`RENAME_HOLD`] passes.
+#[derive(Debug, Clone)]
+struct Half {
+    /// The tracker that the system gives both halves and the pair.
+    tracker: usize,
+    /// `remove` for the source, `create` for the destination.
+    change: Change,
+    path: PathBuf,
+    arrived: Instant,
+    at: SystemTime,
 }
 
 /// The changes that an event of the watcher stands for.
@@ -299,6 +320,8 @@ struct Collector {
     /// canonical paths, such as `/private/var` for `/var` on macOS.
     roots: Vec<PathBuf>,
     pending: HashMap<PathBuf, Instant>,
+    /// Halves of renames held back until their pair, in order of arrival.
+    halves: Vec<Half>,
 }
 
 impl Collector {
@@ -313,41 +336,50 @@ impl Collector {
             spec,
             roots,
             pending: HashMap::new(),
+            halves: Vec::new(),
         }
     }
 
-    /// The observations that an event adds, after the filters of the call.
+    /// The observations that an event adds, after the filters of the call,
+    /// preceded by the halves of renames whose time to wait for a pair passed.
+    ///
+    /// inotify reports a rename within the watched directories as its source,
+    /// its destination and then the pair, all with the tracker of the rename.
+    /// The source is held back, and so is a destination whose source is held;
+    /// the pair discards both, so the rename gives one `rename` record.
     fn accept(&mut self, event: &notify::Event, now: Instant) -> Vec<Observed> {
-        let mut accepted = Vec::new();
-        for (change, path, from) in changes_of(event) {
-            if !self.spec.events.contains(&change) {
-                continue;
-            }
-            // A watched path exists when the watch starts; FSEvents may still
-            // report its creation shortly before the start, which is no change.
-            if change == Change::Create && self.roots.contains(&path) {
-                continue;
-            }
-            if let Some(matcher) = &self.spec.matcher {
-                let name = path.file_name().map(Path::new).unwrap_or(path.as_path());
-                if !matcher.is_match(&path) && !matcher.is_match(name) {
-                    continue;
+        let mut accepted = self.release(now, false);
+        if let (EventKind::Modify(ModifyKind::Name(mode)), Some(tracker)) =
+            (&event.kind, event.tracker())
+        {
+            let held = self.halves.iter().any(|half| half.tracker == tracker);
+            let change = match mode {
+                RenameMode::Both => {
+                    self.halves.retain(|half| half.tracker != tracker);
+                    None
                 }
+                RenameMode::From => Some(Change::Remove),
+                RenameMode::To if held => Some(Change::Create),
+                _ => None,
+            };
+            if let Some(change) = change {
+                let at = SystemTime::now();
+                self.halves.extend(event.paths.iter().map(|path| Half {
+                    tracker,
+                    change,
+                    path: path.clone(),
+                    arrived: now,
+                    at,
+                }));
+                return accepted;
             }
-            let repeated = self
-                .pending
-                .get(&path)
-                .is_some_and(|last| now.duration_since(*last) < self.spec.debounce);
-            self.pending.insert(path.clone(), now);
-            if repeated && change == Change::Modify {
-                continue;
+        }
+        let hint = directory_hint(&event.kind);
+        let at = SystemTime::now();
+        for (change, path, from) in changes_of(event) {
+            if let Some(observed) = self.admit(change, path, from, hint, at, now) {
+                accepted.push(observed);
             }
-            accepted.push(Observed {
-                change,
-                path,
-                from,
-                at: SystemTime::now(),
-            });
         }
         if self.pending.len() > 4096 {
             let debounce = self.spec.debounce;
@@ -356,10 +388,65 @@ impl Collector {
         }
         accepted
     }
+
+    /// The held halves of renames that waited [`RENAME_HOLD`] for their pair,
+    /// or all of them when `all` is set, as moves out of the watched
+    /// directories (`remove`) or into them (`create`).
+    fn release(&mut self, now: Instant, all: bool) -> Vec<Observed> {
+        let (due, kept): (Vec<Half>, Vec<Half>) = std::mem::take(&mut self.halves)
+            .into_iter()
+            .partition(|half| all || now.saturating_duration_since(half.arrived) >= RENAME_HOLD);
+        self.halves = kept;
+        due.into_iter()
+            .filter_map(|half| self.admit(half.change, half.path, None, None, half.at, now))
+            .collect()
+    }
+
+    /// The observation of one change, unless a filter of the call drops it or
+    /// it repeats a modification within the debounce time.
+    fn admit(
+        &mut self,
+        change: Change,
+        path: PathBuf,
+        from: Option<PathBuf>,
+        hint: Option<bool>,
+        at: SystemTime,
+        now: Instant,
+    ) -> Option<Observed> {
+        if !self.spec.events.contains(&change) {
+            return None;
+        }
+        // A watched path exists when the watch starts; FSEvents may still
+        // report its creation shortly before the start, which is no change.
+        if change == Change::Create && self.roots.contains(&path) {
+            return None;
+        }
+        if let Some(matcher) = &self.spec.matcher {
+            let name = path.file_name().map(Path::new).unwrap_or(path.as_path());
+            if !matcher.is_match(&path) && !matcher.is_match(name) {
+                return None;
+            }
+        }
+        let repeated = self
+            .pending
+            .get(&path)
+            .is_some_and(|last| now.duration_since(*last) < self.spec.debounce);
+        self.pending.insert(path.clone(), now);
+        if repeated && change == Change::Modify {
+            return None;
+        }
+        Some(Observed {
+            change,
+            path,
+            from,
+            at,
+            hint,
+        })
+    }
 }
 
 /// Builds the record of the observed event.
-fn record(observed: &Observed, hint: Option<bool>) -> Record {
+fn record(observed: &Observed) -> Record {
     let mut record = Record::new(RecordKind::Map)
         .with("event", Value::Text(observed.change.name().to_owned()))
         .with(
@@ -368,7 +455,7 @@ fn record(observed: &Observed, hint: Option<bool>) -> Record {
         )
         .with(
             "type",
-            Value::Text(entry_type(observed.change, &observed.path, hint).to_owned()),
+            Value::Text(entry_type(observed.change, &observed.path, observed.hint).to_owned()),
         );
     if let Some(from) = &observed.from {
         record.set(
@@ -409,11 +496,20 @@ impl Events<'_> {
                 format!("the file system watch failed: {error}"),
             )
         })?;
-        let hint = directory_hint(&event.kind);
         for observed in self.collector.accept(&event, Instant::now()) {
-            self.queue.push_back(record(&observed, hint));
+            self.queue.push_back(record(&observed));
         }
         Ok(())
+    }
+
+    /// Adds the records of the halves of renames that waited for their pair
+    /// long enough, or of all of them when `all` is set; returns whether it
+    /// added any.
+    fn release(&mut self, all: bool) -> bool {
+        let released = self.collector.release(Instant::now(), all);
+        let added = !released.is_empty();
+        self.queue.extend(released.iter().map(record));
+        added
     }
 }
 
@@ -438,6 +534,9 @@ impl Iterator for Events<'_> {
                 return Some(Err(error));
             }
             if self.deadline.is_some_and(|end| Instant::now() >= end) {
+                if self.release(true) {
+                    continue;
+                }
                 return None;
             }
             let wait = self.deadline.map_or(POLL, |end| {
@@ -450,8 +549,14 @@ impl Iterator for Events<'_> {
                         return Some(Err(error));
                     }
                 }
-                Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return None,
+                Err(RecvTimeoutError::Timeout) => {
+                    self.release(false);
+                }
+                Err(RecvTimeoutError::Disconnected) => {
+                    if !self.release(true) {
+                        return None;
+                    }
+                }
             }
         }
     }
@@ -879,6 +984,98 @@ mod tests {
                 .len(),
             1
         );
+    }
+
+    /// Covers the case: the source and the destination of a rename that the
+    /// system reports before the pair give no records of their own.
+    #[test]
+    fn the_halves_of_a_paired_rename_give_no_records_of_their_own() {
+        let spec = Spec::from_args(&args(&[("path", Value::Path("/tmp".to_owned()))])).unwrap();
+        let mut collector = Collector::new(spec);
+        let half = |mode: RenameMode, path: &str| {
+            event(EventKind::Modify(ModifyKind::Name(mode)), &[path]).set_tracker(7)
+        };
+        let now = Instant::now();
+        assert!(
+            collector
+                .accept(&half(RenameMode::From, "/tmp/old"), now)
+                .is_empty()
+        );
+        assert!(
+            collector
+                .accept(&half(RenameMode::To, "/tmp/new"), now)
+                .is_empty()
+        );
+        let pair = event(
+            EventKind::Modify(ModifyKind::Name(RenameMode::Both)),
+            &["/tmp/old", "/tmp/new"],
+        )
+        .set_tracker(7);
+        let accepted = collector.accept(&pair, now);
+        assert_eq!(accepted.len(), 1, "{accepted:?}");
+        assert_eq!(accepted[0].change, Change::Rename);
+        assert_eq!(accepted[0].path, PathBuf::from("/tmp/new"));
+        assert_eq!(accepted[0].from, Some(PathBuf::from("/tmp/old")));
+        assert!(collector.release(now + RENAME_HOLD, true).is_empty());
+    }
+
+    /// Covers the case: a move out of the watched directories is a removal
+    /// once no pair followed within the hold time, and a move into them is a
+    /// creation at once.
+    #[test]
+    fn a_move_out_without_a_pair_is_a_removal_and_a_move_in_a_creation() {
+        let spec = Spec::from_args(&args(&[("path", Value::Path("/tmp".to_owned()))])).unwrap();
+        let mut collector = Collector::new(spec);
+        let now = Instant::now();
+        let moved_out = event(
+            EventKind::Modify(ModifyKind::Name(RenameMode::From)),
+            &["/tmp/gone"],
+        )
+        .set_tracker(8);
+        assert!(collector.accept(&moved_out, now).is_empty());
+        assert!(
+            collector
+                .release(now + Duration::from_millis(10), false)
+                .is_empty()
+        );
+        let released = collector.release(now + RENAME_HOLD, false);
+        assert_eq!(released.len(), 1, "{released:?}");
+        assert_eq!(released[0].change, Change::Remove);
+        assert_eq!(released[0].path, PathBuf::from("/tmp/gone"));
+        let moved_in = event(
+            EventKind::Modify(ModifyKind::Name(RenameMode::To)),
+            &["/tmp/came"],
+        )
+        .set_tracker(9);
+        let accepted = collector.accept(&moved_in, now + RENAME_HOLD);
+        assert_eq!(accepted.len(), 1, "{accepted:?}");
+        assert_eq!(accepted[0].change, Change::Create);
+    }
+
+    /// Covers the case: a rename within the watched directory is one record
+    /// with the old path, not a removal and a creation as well. inotify
+    /// reports the pair; other systems report renames differently.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_rename_within_the_watched_directory_is_one_record() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = dir.path().join("old.txt");
+        fs::write(&old, "x").unwrap();
+        let new = dir.path().join("new.txt");
+        let records = collect(
+            &[
+                ("path", path_value(dir.path())),
+                ("duration", duration(1200)),
+            ],
+            move || fs::rename(&old, &new).unwrap(),
+        );
+        let events: Vec<&str> = records
+            .iter()
+            .map(|record| field(record, "event"))
+            .collect();
+        assert_eq!(events, ["rename"], "{records:?}");
+        assert!(field(&records[0], "path").ends_with("/new.txt"));
+        assert!(field(&records[0], "from").ends_with("/old.txt"));
     }
 
     /// Covers the case: the static check names the paths and the wait.

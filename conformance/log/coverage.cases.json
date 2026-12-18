@@ -1665,7 +1665,7 @@
       "requires": [
         "os:unix"
       ],
-      "summary": "Removing a finished job is reported as irreversible.",
+      "summary": "Removing a finished job deletes internal state of the console: it adds no trash entry and is not marked irreversible.",
       "fs_before": {
         "entries": []
       },
@@ -1681,14 +1681,12 @@
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "remove",
-              "irreversible": [
-                {
-                  "reason": "job_output_removed"
-                }
-              ]
+              "kind": "remove"
             }
-          }
+          },
+          "absent": [
+            "/report/irreversible"
+          ]
         }
       ]
     },
@@ -4731,7 +4729,7 @@
       "requires": [
         "fixture:http"
       ],
-      "summary": "A options request is reported as irreversible and changes no file.",
+      "summary": "An options request only reads: it is not reported as irreversible and changes no file.",
       "fs_before": {
         "entries": [
           {
@@ -4755,15 +4753,13 @@
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "http.request",
-              "irreversible": [
-                {
-                  "reason": "network"
-                }
-              ]
+              "kind": "http.request"
             }
           },
-          "fs_after": "unchanged"
+          "fs_after": "unchanged",
+          "absent": [
+            "/report/irreversible"
+          ]
         }
       ]
     },
@@ -4953,7 +4949,7 @@
       "id": "log/coverage/schedule.run",
       "kind": "log",
       "class": "optional:log",
-      "summary": "Undo of a run schedule action restores the files the action wrote.",
+      "summary": "Undo of a run schedule action restores the files the action wrote; the action has its own trash entry, the newest one.",
       "fs_before": {
         "entries": []
       },
@@ -4983,7 +4979,7 @@
           }
         },
         {
-          "program": "undo ${step3/report/op}",
+          "program": "undo",
           "expect": {
             "report": {
               "status": "ok",
@@ -5000,7 +4996,7 @@
       "id": "log/coverage/trash.pin",
       "kind": "log",
       "class": "optional:log",
-      "summary": "Undo of a pin restores the previous pin state.",
+      "summary": "A pin creates no trash entry: the next undo undoes the pinned change.",
       "fs_before": {
         "entries": [
           {
@@ -5035,15 +5031,6 @@
           }
         },
         {
-          "program": "undo ${step2/report/op}",
-          "expect": {
-            "report": {
-              "status": "ok",
-              "kind": "undo"
-            }
-          }
-        },
-        {
           "program": "history ${step1/report/op}",
           "expect": {
             "report": {
@@ -5056,7 +5043,7 @@
                     "fields": {
                       "pinned": {
                         "t": "bool",
-                        "v": false
+                        "v": true
                       }
                     }
                   }
@@ -5064,6 +5051,29 @@
                 "matched": 1
               }
             }
+          }
+        },
+        {
+          "program": "undo",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "undo"
+            }
+          },
+          "fs_after": {
+            "entries": [
+              {
+                "path": "a.txt",
+                "type": "file",
+                "content_utf8": "alpha\nbeta\n"
+              },
+              {
+                "path": "b.txt",
+                "type": "file",
+                "content_utf8": "bravo\n"
+              }
+            ]
           }
         }
       ]
@@ -5095,9 +5105,6 @@
               "status": "ok",
               "kind": "write"
             }
-          },
-          "options": {
-            "session": "nurt-conformance-session"
           }
         },
         {
@@ -5107,9 +5114,6 @@
               "status": "ok",
               "kind": "write"
             }
-          },
-          "options": {
-            "session": "nurt-conformance-session"
           }
         },
         {
@@ -5119,9 +5123,6 @@
               "status": "ok",
               "kind": "trash.pin"
             }
-          },
-          "options": {
-            "session": "nurt-conformance-session"
           }
         },
         {
@@ -5142,9 +5143,6 @@
                 }
               ]
             }
-          },
-          "options": {
-            "session": "nurt-conformance-session"
           }
         },
         {
@@ -5157,10 +5155,7 @@
               }
             }
           },
-          "fs_after": "unchanged",
-          "options": {
-            "session": "nurt-conformance-session"
-          }
+          "fs_after": "unchanged"
         },
         {
           "program": "history ${step1/report/op}",
@@ -5183,9 +5178,6 @@
                 "matched": 1
               }
             }
-          },
-          "options": {
-            "session": "nurt-conformance-session"
           }
         }
       ]
@@ -5194,7 +5186,7 @@
       "id": "log/coverage/trash.limits-session",
       "kind": "log",
       "class": "optional:log",
-      "summary": "Lowered limits of the session expire entries; undo of the limits does not restore them.",
+      "summary": "Lowered limits of the session expire entries made without a session; raising the limits does not restore them.",
       "fs_before": {
         "entries": [
           {
@@ -5217,9 +5209,6 @@
               "status": "ok",
               "kind": "write"
             }
-          },
-          "options": {
-            "session": "nurt-conformance-session"
           }
         },
         {
@@ -5229,13 +5218,13 @@
               "status": "ok",
               "kind": "write"
             }
-          },
-          "options": {
-            "session": "nurt-conformance-session"
           }
         },
         {
           "program": "trash.limits steps: 1",
+          "options": {
+            "session": "nurt-conformance-session"
+          },
           "expect": {
             "report": {
               "status": "ok",
@@ -5246,9 +5235,6 @@
                 }
               ]
             }
-          },
-          "options": {
-            "session": "nurt-conformance-session"
           }
         },
         {
@@ -5261,21 +5247,18 @@
               }
             }
           },
-          "fs_after": "unchanged",
-          "options": {
-            "session": "nurt-conformance-session"
-          }
+          "fs_after": "unchanged"
         },
         {
-          "program": "undo ${step3/report/op}",
+          "program": "trash.limits steps: 30",
+          "options": {
+            "session": "nurt-conformance-session"
+          },
           "expect": {
             "report": {
               "status": "ok",
-              "kind": "undo"
+              "kind": "trash.limits"
             }
-          },
-          "options": {
-            "session": "nurt-conformance-session"
           }
         },
         {
@@ -5288,10 +5271,7 @@
               }
             }
           },
-          "fs_after": "unchanged",
-          "options": {
-            "session": "nurt-conformance-session"
-          }
+          "fs_after": "unchanged"
         }
       ]
     },

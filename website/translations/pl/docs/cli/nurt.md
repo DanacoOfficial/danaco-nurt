@@ -6,7 +6,7 @@
 <!-- Responsibility:   Reference of the `nurt` executable: invocation, interactive session and the protocol servers that it hosts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-05 -->
+<!-- Version:          0.1.13, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt {#nurt}
@@ -332,7 +332,9 @@ nurt ast [--from a|b|c|json] [--to json|cbor|a|b|c] [--json | --format F] <input
 | `--from` | `a`, `b`, `c`, `json` | `json` | Notacja wejścia. |
 | `--to` | `json`, `cbor`, `a`, `b`, `c` | `json` | Notacja wyjścia. |
 | `--json`, `--format` | flaga, `text`, `json`, `markdown`, `compact` | `text` | Z `json` błąd języka jest dokumentem JSON. |
-| `input` | tekst lub `-` | brak | Tekst wejściowy; `-` jest standardowym wejściem. |
+| `input` | tekst lub `-` | brak | Samo wejście (tekst programu albo drzewo JSON), nie ścieżka pliku; `-` jest standardowym wejściem. |
+
+W odróżnieniu od `check`, `fmt` i `run`, które czytają plik, `ast` przyjmuje tekst programu jako argument. Plik przekształca się przez standardowe wejście: `nurt ast --from a - < clean.nurt`.
 
 Wynik: drzewo w żądanej notacji; `cbor` jest binarny. Format wybiera tylko postać błędu języka, jak opisano w sekcji „Wyjście i kolor”; notację udanego wyniku wybiera `--to`.
 
@@ -463,7 +465,7 @@ nurt serve --stdio | --socket <path> [--framing ndjson|content-length] [--stub <
 | Parametr | Typ | Wartość domyślna | Znaczenie |
 |---|---|---|---|
 | `--stdio` | flaga | brak | Obsługuje jednego klienta na standardowym wejściu i wyjściu. |
-| `--socket <path>` | ścieżka | brak | Zarezerwowane dla transportu przez gniazdo lokalne. Opcja jest rozpoznawana i w wydaniu 0.1.11 kończy działanie z kodem wyjścia 3; należy łączyć się przez `--stdio`. |
+| `--socket <path>` | ścieżka | brak | Zarezerwowane dla transportu przez gniazdo lokalne. Opcja jest rozpoznawana i w wydaniu 0.1.13 kończy działanie z kodem wyjścia 3; należy łączyć się przez `--stdio`. |
 | `--framing` | `ndjson` lub `content-length` | `ndjson` | Ramkowanie komunikatów. |
 | `--stub <directory>` | ścieżka | brak | Odpowiada na żądania z zarejestrowanych przypadków zamiast z silnika. Wymaga funkcji `stub`; bez niej polecenie kończy działanie z kodem wyjścia 3. |
 
@@ -735,7 +737,7 @@ nurt npx prettier --check .
 
 ## `doctor` {#doctor}
 
-Sprawdza instalację i wypisuje tabelę kontroli: wersja, platforma, formaty, funkcje, katalog stanu (utworzony i usunięty plik próbny), pliki konfiguracji, usługi (usługi współdzielone zarejestrowane przez silnik, według nazwy), kosz, komponenty języka oraz podpolecenia, które nie są dostępne. Część, której kompilacja nie może zbadać, jest wymieniana jako `unavailable`. Kod wyjścia to 1, gdy kontrola się nie powiodła, w przeciwnym razie 0.
+Sprawdza instalację i wypisuje tabelę kontroli: wersja, platforma, formaty, funkcje, katalog stanu (utworzony i usunięty plik próbny), pliki konfiguracji (systemowy, użytkownika i plik ze zmiennej `NURT_CONFIG`; kontrola nie przechodzi, gdy zmienna wskazuje brakujący plik lub ścieżkę względną; pusta zmienna nie wskazuje żadnego pliku), klucze konfiguracji (kontrola nie przechodzi i wymienia każdy klucz, którego format nie definiuje, wraz z plikiem, bo silnik taki klucz pomija), usługi (usługi współdzielone zarejestrowane przez silnik, według nazwy), kosz, komponenty języka oraz podpolecenia, które nie są dostępne. Część, której kompilacja nie może zbadać, jest wymieniana jako `unavailable`. Kod wyjścia to 1, gdy kontrola się nie powiodła, w przeciwnym razie 0. Gdy silnika nie da się otworzyć, na przykład dlatego, że plik konfiguracji nie jest poprawnym plikiem TOML albo `NURT_CONFIG` wskazuje brakujący plik, tabela zawiera wersję, kontrole plików konfiguracji i nieudaną kontrolę `engine` z błędem, błąd jest zapisywany na standardowe wyjście błędów, a kod wyjścia jest kodem tego błędu.
 
 Składnia:
 

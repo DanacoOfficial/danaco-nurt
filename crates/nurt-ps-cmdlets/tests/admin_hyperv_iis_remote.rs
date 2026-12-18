@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the Hyper-V, IIS and remote execution cmdlets.
 // Dependencies:     nurt_ps_cmdlets, nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `Hyper-V`, `IISAdministration`, `WebAdministration` and

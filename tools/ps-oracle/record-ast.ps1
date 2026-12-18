@@ -6,7 +6,7 @@
 # Responsibility:   Records the syntax tree PowerShell builds for the scripts of the AST corpus.
 # Dependencies:     PowerShell 7.5
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-04
+# Version:          0.1.13, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 using namespace System.Management.Automation.Language

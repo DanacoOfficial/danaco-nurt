@@ -6,7 +6,7 @@
 // Responsibility:   Text content of files for `read`.
 // Dependencies:     nurt_contracts, nurt_notebook, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text content of files for `read`: loading and decoding, `content`
@@ -574,12 +574,33 @@ fn render(lines: &Lines<'_>, spans: &[LineSpan], options: &ReadOptions) -> Rende
         .map(|span| span.last.to_string().len())
         .max()
         .unwrap_or(1);
-    for &span in spans {
+    let mut spans = spans.iter().peekable();
+    while let Some(&span) = spans.next() {
         rendered.lines += span.len();
-        if !options.line_numbers && options.max_line.is_none() {
-            rendered.text.push_str(lines.slice(span));
-            continue;
+        render_span(&mut rendered, lines, span, width, options);
+        // The last line of a text without a final line feed ends without a
+        // line ending; a span read after it starts on a line of its own.
+        if spans.peek().is_some() && !rendered.text.ends_with('\n') {
+            let ending = lines.ending(lines.total().saturating_sub(1));
+            rendered
+                .text
+                .push_str(if ending.is_empty() { "\n" } else { ending });
         }
+    }
+    rendered
+}
+
+/// Renders the lines of one span.
+fn render_span(
+    rendered: &mut Rendered,
+    lines: &Lines<'_>,
+    span: LineSpan,
+    width: usize,
+    options: &ReadOptions,
+) {
+    if !options.line_numbers && options.max_line.is_none() {
+        rendered.text.push_str(lines.slice(span));
+    } else {
         for line in span.first..=span.last {
             if options.line_numbers {
                 rendered
@@ -598,7 +619,6 @@ fn render(lines: &Lines<'_>, spans: &[LineSpan], options: &ReadOptions) -> Rende
             rendered.text.push_str(lines.ending(line));
         }
     }
-    rendered
 }
 
 /// The line cut after `max` characters with a marker of the characters left

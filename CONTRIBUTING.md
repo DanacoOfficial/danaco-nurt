@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Contributing to Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-14 -->
+<!-- Version:          0.1.13, 2026-12-14 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Contributing to Danaco Nurt
@@ -205,7 +205,7 @@ of an earlier one:
 | Commit | the static checks of the changed files, in at most 30 seconds (hook `pre-commit`) |
 | Push | gitleaks on the pushed commits and the refusal of a push to `main` (hook `pre-push`); no check of the code |
 | Pull request into `release-X.Y.Z` | the static checks of the changed files; the agent does not wait for a full check |
-| Release | the release check on GitHub Actions (`release-check.yml`), once, on the head of `release-X.Y.Z`, when the pull request `release-X.Y.Z` → `main` is opened; it posts the commit status `nurt/release-check` |
+| Release | the release check on GitHub Actions (`release-check.yml`), once, on the head of `release-X.Y.Z`, started on request by the release command when the work of the release is complete; it posts the commit status `nurt/release-check` |
 | Publication | the build and the signature of every archive on GitHub Actions (`release.yml`) from the checked commit, without the tests again; only the run of the built programs |
 
 Work with the code. While the code changes, run only the incremental check of the
@@ -226,14 +226,16 @@ The scripts of `tools/release` remove their temporary files and their results wh
 they end; remove what you create besides them.
 
 The second level is the release check: the workflow `release-check.yml` on GitHub
-Actions. It starts when the pull request `release-X.Y.Z` → `main` is opened or its
-branch changes, calls `ci.yml` (it compiles, lints and tests on Linux, macOS and
+Actions. It runs only on request, once per release: the release command starts it on
+the head of the release branch when the work of the release is complete, and the pull
+request `release-X.Y.Z` → `main` or a change of the branch starts nothing. It calls `ci.yml` (it compiles, lints and tests on Linux, macOS and
 Windows) and the workflows of the five bindings, runs the steps of
 `tests/run-all.sh` that they do not run and the scan of secrets, and posts the commit
 status `nurt/release-check` of the head of the release branch. The tag, the build of
 the release (`release.yml`, also on GitHub Actions) and the merge into `main` need that
 status in the state `success`; a defect that the check shows is fixed by a pull request
-into the release branch, whose merge runs the check again. The workflows of the
+into the release branch, and the release command is run again, which starts the check
+of the new head. The workflows of the
 integrations and of the oracles run on request
 (`gh workflow run <file> --ref release-X.Y.Z`) and do not hold the release. A run of
 the same checks on the machine of a contributor is

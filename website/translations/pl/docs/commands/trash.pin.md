@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents trash.pin.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # trash.pin
@@ -99,6 +99,7 @@ trash.pin 18 release: true
 |---|---|---|
 | `E_LOG_NOOP` | żaden z podanych wpisów nie jest dostępny (`entries_not_available`): nie istnieje, wygasł, został cofnięty albo należy do innego konta | wypisz wpisy poleceniem `history` i podaj numery dostępnych wpisów |
 | `E_IO` | nie można zapisać pliku przypięcia woluminu albo kosz woluminu wpisu jest niedostępny | zamontuj wolumin i sprawdź jego kosz poleceniem `log.status` |
+| `E_IN_USE` | inny proces zmienia kosz woluminu wpisu (przypina albo przenosi kosz) dłużej, niż wynosi limit czasu blokady; plik przypięć jest zmieniany pod tą blokadą, więc równoczesne przypięcia nie gubią się nawzajem | przypnij ponownie |
 
 ## Powiązane {#related}
 

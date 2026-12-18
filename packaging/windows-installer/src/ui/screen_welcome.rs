@@ -6,7 +6,7 @@
 // Responsibility:   The Welcome screen of the wizard: what the setup does, the chips of the platform and the failed requirements.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The Welcome screen.

@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of `bind_with_correction` that the corpora do not express.
 // Dependencies:     bind_support, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-06
+// Version:          0.1.13, 2026-12-06
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -704,3 +704,23 @@ fn gives_whole_programs_as_alternatives_of_a_probable_correction() {
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl
+
+/// Covers the case: relative paths resolved against `base` are the
+/// documented use of `base` and do not exhaust the budget of a change.
+#[test]
+fn relative_paths_under_base_do_not_count_against_the_budget() {
+    let mut context = linux();
+    context.base = Some("/srv/app".to_owned());
+    let outcome = corrected_with(
+        "copy \"a.txt\" \"b.txt\" \"c.txt\" \"d.txt\" \"e.txt\" \"out\"",
+        &Config::default(),
+        &context,
+    )
+    .unwrap();
+    assert!(
+        rules(&outcome).iter().all(|rule| rule == "L23"),
+        "{:?}",
+        rules(&outcome)
+    );
+    assert_eq!(rules(&outcome).len(), 6);
+}

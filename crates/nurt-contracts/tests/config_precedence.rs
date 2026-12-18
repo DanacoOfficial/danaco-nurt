@@ -6,7 +6,7 @@
 // Responsibility:   Precedence of the seven configuration levels, project trust and the environment layer.
 // Dependencies:     ConfigLevel, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Precedence of the seven configuration levels, project trust and the
@@ -293,7 +293,10 @@ fn unknown_keys_are_noted_and_skipped() {
             .iter()
             .all(|note| note.kind == ConfigNoteKind::UnknownKey)
     );
-    assert_eq!(ConfigNoteKind::UnknownKey.notable(), None);
+    assert_eq!(
+        ConfigNoteKind::UnknownKey.notable(),
+        Some("unknown_config_key")
+    );
 }
 
 #[test]

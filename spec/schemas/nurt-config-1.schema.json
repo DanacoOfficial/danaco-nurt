@@ -229,6 +229,14 @@
           "type": "string",
           "default": ".nurt"
         },
+        "anchors": {
+          "description": "Key `nurt-trash.anchors`, variable `NURT_TRASH_ANCHORS` (list separated\nby `:`, `;` on Windows): directories that hold the command log and the\ntrash instead of the system directories and the highest writable\ndirectory of a volume. The trash of a volume lies in the first listed\ndirectory on that volume, a volume without one keeps no trash, and the\ncommand log lies in the first listed directory on the volume of the\nstate directory, otherwise in the state directory. Test harnesses and\nsandboxes use it to keep their changes apart from the trash of the\naccount. Default empty.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
         "volumes": {
           "description": "Keys `nurt-trash.volumes.*`: trash on network and removable volumes.",
           "$ref": "#/$defs/VolumeClasses",
@@ -1894,6 +1902,7 @@
         "pin_max_age": "1d",
         "overwrite": "exchange",
         "dir_name": ".nurt",
+        "anchors": [],
         "volumes": {
           "network": false,
           "removable": false

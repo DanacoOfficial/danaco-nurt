@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Installation of Danaco Nurt: the executable for each operating system, the supported systems and the ways to install it. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Installation
 
@@ -18,13 +18,13 @@ Danaco Nurt is one executable for each operating system: `nurt` on Linux and mac
 
 ## Systems and archives
 
-The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.12.
+The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.13.
 
 | System | Architectures of the code | Release archive | Tests |
 |---|---|---|---|
 | Linux | x86_64, aarch64 | glibc and musl, each x86_64 and aarch64 | continuous integration |
 | Windows | x86_64, aarch64 | MSVC, x86_64 and aarch64 | continuous integration |
-| macOS | x86_64, aarch64 | x86_64 and aarch64, since 0.1.12 | continuous integration on macOS runners |
+| macOS | x86_64, aarch64 | x86_64 and aarch64, since 0.1.11 | continuous integration on macOS runners |
 
 | Target of the archive | System |
 |---|---|
@@ -90,10 +90,10 @@ Every change is recorded in the log `setup-log.jsonl` in the installation folder
 The silent mode installs without a window:
 
 ```text
-nurt-0.1.12-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.12-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.12-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
-nurt-0.1.12-x86_64-pc-windows-msvc-setup.exe /S --undo
+nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
+nurt-0.1.13-x86_64-pc-windows-msvc-setup.exe /S --undo
 ```
 
 | Switch | Effect |

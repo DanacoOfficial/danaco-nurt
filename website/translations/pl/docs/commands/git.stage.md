@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.stage.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.stage
@@ -42,6 +42,15 @@ względna w `paths` leży wewnątrz repozytorium, jak w `git add calc.py`.
 Pliki pasujące do wzorca z `exclude` są pomijane i zliczane. Ignorowany plik
 wskazany jawnie w `paths` jest dodawany do indeksu, czego `git add` odmawia bez
 `-f`; raport zawiera uwagę `ignored`, która wymienia takie pliki.
+
+Katalog, który zawiera inne repozytorium, submoduł albo repozytorium
+osadzone, oznacza sam siebie, a nie swoje pliki, jak w `git add`: jest dodawany
+do indeksu jako gitlink do commita wyewidencjonowanego w nim, gitlink, którego
+commit się nie zmienił, pozostaje bez zmian, a katalog submodułu bez
+wyewidencjonowanego commita zachowuje swój gitlink. Repozytorium, którego
+indeks jeszcze nie zawiera, jest wymieniane w uwadze `submodules_not_updated`,
+bo `.gitmodules` się nie zmienia i klon nie dostaje jego zawartości, a
+repozytorium bez żadnego commita jest odrzucane z `E_GIT_REF`.
 
 `action: unstage` kopiuje stan `HEAD` z wybranego zakresu do indeksu, tak jak
 robi to `git restore --staged`: wpis wraca do zawartości i trybu z `HEAD`, wpis
@@ -130,6 +139,7 @@ git.stage "/home/user/repo" action: unstage hunks: ["README.md#1"]
 | `E_NOT_FOUND` | Plik nie istnieje ani w drzewie roboczym, ani w indeksie, ani w `HEAD` (`pathspec_no_match`) albo fragment nie istnieje (`not_found`). | Wyświetl fragmenty ponownie |
 | `E_STALE` | Odcisk fragmentu już nie pasuje (`changed`) albo indeks zmienił się między planowaniem a zapisem. | Wyświetl fragmenty ponownie |
 | `E_GIT_LOCKED` | Istnieje `index.lock`. | Zaczekaj na inny proces albo usuń nieaktualną blokadę |
+| `E_GIT_REF` | Katalog do dodania zawiera repozytorium bez wyewidencjonowanego commita (`no_commit_checked_out`). | Najpierw utwórz commit w tym repozytorium albo pomiń je przez `exclude` |
 | `E_GIT_UNSUPPORTED` | Repozytorium nie ma drzewa roboczego (`bare`). | Uruchom polecenie w drzewie roboczym |
 
 ## Powiązane {#related}

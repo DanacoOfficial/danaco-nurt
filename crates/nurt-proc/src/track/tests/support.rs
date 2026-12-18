@@ -6,7 +6,7 @@
 // Responsibility:   Test doubles: a file system over a real directory, a virtual clock, a host and a log transaction that keeps byte copies in memory.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-30
+// Version:          0.1.13, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test doubles: a file system over a real directory, a virtual clock, a

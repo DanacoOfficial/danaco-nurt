@@ -4,11 +4,12 @@
 //
 // Module:           website/src/data/section-pages/en.ts
 // Responsibility:   The English content of the landing pages of the sections. Every statement summarises a page of the section; figures that the build counts come from website.src.data.facts.
-// Dependencies:     website.src.data.section-pages.types
+// Dependencies:     website.src.data.facts, website.src.data.section-pages.types
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
+import { commandCount, commandGroupCount } from '../facts';
 import type { SectionPagesContent } from './types';
 
 export const sectionPagesEn: SectionPagesContent = {
@@ -18,7 +19,7 @@ export const sectionPagesEn: SectionPagesContent = {
     program: {
       eyebrow: 'The product',
       title: 'A command shell with program validation and change rollback',
-      lead: 'Danaco Nurt combines in a single executable 230 commands for files, text, structured data, source code, Git repositories, processes and the configuration of Linux, Windows and macOS.',
+      lead: `Danaco Nurt combines in a single executable ${commandCount} commands for files, text, structured data, source code, Git repositories, processes and the configuration of Linux, Windows and macOS.`,
       points: [
         { title: 'Validation before execution', text: 'Nurt verifies command names, parameters and value types before making any change. An error message includes a code, the location in the program and a proposed fix.' },
         { title: 'Rollback of changes', text: 'Every file modification is recorded in a change log. The history command lists completed operations, undo restores the state before a selected operation, and redo applies it again.' },
@@ -47,7 +48,7 @@ export const sectionPagesEn: SectionPagesContent = {
     map: {
       eyebrow: 'Commands',
       title: 'Commands by area of application',
-      lead: '230 commands in 11 groups. Each command has a documentation page describing its parameters, with examples.',
+      lead: `${commandCount} commands in ${commandGroupCount} groups. Each command has a documentation page describing its parameters, with examples.`,
       action: 'All capabilities',
       cells: [
         { icon: 'folder-tree', title: 'Files and directories', code: 'list find info read lines write copy move remove rename create attributes', note: 'Every change, including the deletion of a file, is recorded in the log and can be rolled back.' },
@@ -303,18 +304,18 @@ export const sectionPagesEn: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Current release',
-      title: 'Version 0.1.11',
-      version: '0.1.11',
-      date: '15 December 2026',
-      text: 'erase needs the approval of the call, archive.extract does not overwrite a file by default, each returns the record of every program its iterations ran, and validate: warn reports the syntax errors a change added. The release contains the changes of 0.1.10: PowerShell remoting, the TLS, IPC and permission layers of Node.js and Git repositories in the reftable format. It is the first release with archives for macOS.',
+      title: 'Version 0.1.13',
+      version: '0.1.13',
+      date: '18 December 2026',
+      text: 'Fixes of undo, of writes to special files and of the trash, every unknown configuration key reported by nurt doctor, no lost changes in each with parallel: N, and Wasmtime 51.0.2 with the fixes of three RUSTSEC advisories. The release check runs once per release.',
       actions: [
         { label: 'Releases', path: '/project/releases/' },
         { label: 'Current state', path: '/project/status/' },
       ],
-              timeline: [
-                { label: '2026-12-15', title: 'Version 0.1.11', text: 'The approval of erase, safe extraction of archives, the record of every program of an each, the syntax errors of validate: warn, and the first archives for macOS; with the changes of 0.1.10.' },
-                { label: '2026-12-09', title: 'Version 0.1.9', text: 'Recording of the paths that run names outside watch, approval of an irreversible effect, log entries for system administration commands on Linux and the conformance of the sh and bash interpreter.' },
-        { label: '2026-12-06', title: 'Version 0.1.8 (released with 0.1.9)', text: 'The operation log and the trash as two stores, nurt setup, git.init, named arguments in expressions, the params argument of the nurt tool and signed merge, rebase and pull.' },
+      timeline: [
+        { label: '2026-12-18', title: 'Version 0.1.13', text: 'Fixes of undo, of writes to special files and of the trash, unknown configuration keys in nurt doctor, each with parallel: N without lost changes, and Wasmtime 51.0.2.' },
+        { label: '2026-12-16', title: 'Version 0.1.12', text: 'The Linux and Windows archives built and signed on the machine of the release, the interpreters replaced by the Windows setup only when asked, and clearer setup screens.' },
+        { label: '2026-12-15', title: 'Version 0.1.11', text: 'The approval of erase, safe extraction of archives, the record of every program of an each, the syntax errors of validate: warn, and the first archives for macOS; with the changes of 0.1.10.' },
       ],
     },
     numbers: { eyebrow: 'The repository', title: 'The project in numbers' },
@@ -323,7 +324,7 @@ export const sectionPagesEn: SectionPagesContent = {
       title: 'Linux, Windows and macOS',
       lead: 'nurt on Linux and macOS, nurt.exe on Windows. The executable requires no libraries or runtimes beyond the operating system.',
       table: {
-        columns: ['System', 'Architectures', 'Archives of release 0.1.11'],
+        columns: ['System', 'Architectures', 'Archives of release 0.1.13'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc and static musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, as an archive and as a setup wizard'],

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `search` command: search file content for text, regular expressions or syntax patterns. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # search
@@ -29,10 +29,12 @@ entry|content|line |> search <pattern> [name: value]...
 `search` finds a pattern in the content of files. The source form walks the
 given files and directories: a directory is searched recursively, with the
 filters `glob`, `exclude`, `exclude_preset`, `hidden` and `gitignore`, and
-with the file types of `file_type` and `exclude_file_type`. The stage form
-searches the files of input `entry` records (a directory entry is walked as
-in the source form), the text of input `content` records and the text of
-input `line` records. Without matches the result is empty.
+with the file types of `file_type` and `exclude_file_type`. A link given as a
+path is followed to the file or directory it names; links inside a directory
+are not followed. The stage form searches the files of input `entry` records
+(a directory entry is walked as in the source form), the text of input
+`content` records and the text of input `line` records. Without matches the
+result is empty.
 
 `glob` and `exclude` compare patterns and paths in Unicode normalization
 form C (NFC). A name stored decomposed, as on macOS volumes, matches a
@@ -153,9 +155,10 @@ the order of the result does not depend on the number of threads.
 `etag`, and when they apply `groups` (group 0 is the whole match), `named`,
 `before`, `after`, `count`, `pattern`, `container`, `regex_engine`,
 `end_line`, `end_column`, `summarized`. In the stage form the offsets of a
-`content` record with a range of lines, and of a `line` record without
-`start`, count from the start of the record text; consecutive `line` records
-of one file are counted together.
+`content` record with one or more ranges of lines, and of a `line` record
+without `start`, count from the start of the record text; consecutive `line`
+records of one file are counted together. The lines of a `content` record
+keep their numbers in the file, also for several ranges.
 
 The text form of the result shows the columns `path`, `no`, `column`, `text`
 and, when it applies, `count`. All fields stay in the JSON form and appear in

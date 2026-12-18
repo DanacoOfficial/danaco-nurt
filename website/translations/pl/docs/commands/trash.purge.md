@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents trash.purge.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # trash.purge
@@ -39,7 +39,9 @@ Kosz woluminu jest wspólny dla kont i sesji, które do niego zapisują, a wybó
 domyślny obejmuje każdy wpis wybranych woluminów, tak jak dotąd; zakres domyślny
 jest zachowany, aby udokumentowane działanie polecenia się nie zmieniło. Podgląd
 pokazuje, czyje wpisy obejmowałoby wywołanie (zob. niżej), więc czyszczenie wpisów
-innych sesji jest widoczne przed jego wykonaniem.
+innych sesji jest widoczne przed jego wykonaniem. Zwolnienie obejmuje wpisy
+wybrane w jego planie, więc wpis zatwierdzony między planem a zwolnieniem nie
+jest zwalniany.
 
 Zwolniony wpis przyjmuje stan `expired` z przyczyną `purge`; dla `history`
 pozostaje znacznik usunięcia z jego metrykami. Zwalniane są wpisy zatwierdzone,

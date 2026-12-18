@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `trash.purge` command: releases log entries and the space they hold at once.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `trash.purge` command: releases log entries and the
@@ -14,7 +14,7 @@
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::log::{
-    LogScope, MutationTx, OpId, PurgeCandidate, PurgeRequest, PurgeSelector, SessionId,
+    LogScope, MutationTx, OpId, PurgeCandidate, PurgePlan, PurgeRequest, PurgeSelector, SessionId,
 };
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
@@ -367,7 +367,11 @@ impl EffectStage for Purge {
         let request = request(&parsed, ctx)?;
         let candidates = super::store(ctx)?.purge_plan(&request)?.candidates;
         let described = describe(&candidates, super::session(ctx).as_ref());
-        let mut plan = EffectPlan::new();
+        // `apply` describes the entries from this plan rather than listing
+        // the entries of the volume a second time.
+        let mut plan = EffectPlan::new().with_state(PurgePlan {
+            candidates: candidates.clone(),
+        });
         plan.irreversible.extend(purged(&described));
         let effect = Effect {
             targets: Some(records::count(candidates.len())),
@@ -382,7 +386,7 @@ impl EffectStage for Purge {
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
-        _plan: EffectPlan,
+        mut plan: EffectPlan,
         _tx: &mut dyn MutationTx,
         ctx: &'a ExecCtx,
     ) -> Result<EffectOutcome<'a>> {
@@ -390,7 +394,20 @@ impl EffectStage for Purge {
         let parsed = parse(args)?;
         let request = request(&parsed, ctx)?;
         let store = super::store(ctx)?;
-        let mut candidates = store.purge_plan(&request)?.candidates;
+        // The release takes the entries that the plan described, so an entry
+        // committed between the plan and the release, which the preview did
+        // not show, is not released without being described.
+        let (mut candidates, request) = match plan.take_state::<PurgePlan>() {
+            Some(planned) => {
+                let ids = planned.candidates.iter().map(|entry| entry.op).collect();
+                let planned_request = PurgeRequest {
+                    selector: PurgeSelector::Ids(ids),
+                    ..request
+                };
+                (planned.candidates, planned_request)
+            }
+            None => (store.purge_plan(&request)?.candidates, request),
+        };
         let result = store.purge(&request)?;
         candidates.retain(|entry| result.released.contains(&entry.op));
         let described = describe(&candidates, super::session(ctx).as_ref());
@@ -425,8 +442,31 @@ mod tests {
     use nurt_contracts::log::OpId;
     use nurt_contracts::value::Value;
 
-    use super::super::testing::{Env, apply, call, plan};
+    use super::super::testing::{Env, apply, apply_planned, call, plan};
     use super::*;
+
+    /// Covers the case: the release takes the entries of the plan; an entry
+    /// committed between the plan and the release, which the preview did not
+    /// describe, stays available.
+    #[test]
+    fn the_release_takes_the_entries_of_the_plan_only() {
+        let env = Env::new();
+        env.three_operations();
+        let ctx = env.ctx(NAME);
+        let args = call(NAME, &[]);
+        let planned = plan(&Purge, &args, &ctx).unwrap();
+        let late_file = env.seed("late.txt", b"one");
+        let late = env.write(&late_file, b"two");
+        let done = apply_planned(&env, &Purge, &args, planned, &ctx).unwrap();
+        let after = done.records[0].get("after").unwrap();
+        let Some(Value::List(released)) = after.get("released") else {
+            panic!("the result lists the released entries: {after:?}");
+        };
+        assert_eq!(released.len(), 3);
+        let late_number = i64::try_from(late.0).unwrap();
+        assert!(!released.contains(&Value::Int(late_number)));
+        assert_eq!(env.available(), 1);
+    }
 
     /// Covers the case: releases the selected entries.
     #[test]

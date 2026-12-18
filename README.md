@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-07 -->
+<!-- Version:          0.1.13, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <picture>
@@ -19,7 +19,7 @@
 Danaco Nurt is a command shell and language where every change can be undone,
 built for people and AI agents. One tool for Linux, Windows and macOS.
 
-[![Version 0.1.12](https://img.shields.io/badge/version-0.1.12-blue)](https://github.com/DanacoOfficial/danaco-nurt/releases)
+[![Version 0.1.13](https://img.shields.io/badge/version-0.1.13-blue)](https://github.com/DanacoOfficial/danaco-nurt/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Branch policy](https://github.com/DanacoOfficial/danaco-nurt/actions/workflows/branch-policy.yml/badge.svg?branch=main)](https://github.com/DanacoOfficial/danaco-nurt/actions/workflows/branch-policy.yml)
 
@@ -41,14 +41,14 @@ the `nurt` executable and produces the animation.
 
 ## Status
 
-The current version is 0.1.12; the first release was 0.1.0. The language front
+The current version is 0.1.13; the first release was 0.1.0. The language front
 end, the engine, the command catalog, the undo log, the command line
 program, the Model Context Protocol server, the language server, the C
-interface (with the language front end from 0.1.12) and the interpreters that run batch files, PowerShell scripts,
+interface (with the language front end from 0.1.13) and the interpreters that run batch files, PowerShell scripts,
 Node.js programs and npm packages under the names `cmd`, `pwsh`, `node`, `npm`
-and `npx` are implemented and work together. Release 0.1.12 provides archives
-for Linux (glibc and musl, x86_64 and aarch64) and Windows (MSVC, x86_64 and
-aarch64); macOS is built from source. The
+and `npx` are implemented and work together. Release 0.1.13 provides archives
+for Linux (glibc and musl, x86_64 and aarch64), Windows (MSVC, x86_64 and
+aarch64) and macOS (x86_64 and aarch64). The
 release is not stable: the language, the syntax tree, the command catalog, the
 report format and the library interfaces may change between 0.x versions. The
 changes of each release are listed in the [changelog](CHANGELOG.md).
@@ -81,7 +81,7 @@ changes of each release are listed in the [changelog](CHANGELOG.md).
   `nurt.h`) exposes the same engine to the bindings of other languages and is
   not used by the command line program or by the server. Up to 0.1.9 the
   engine of `libnurt` had no language front end in a production build, so every
-  request that needs a program failed there with `E_UNSUPPORTED`; from 0.1.12
+  request that needs a program failed there with `E_UNSUPPORTED`; from 0.1.13
   `libnurt` carries the language front end of the executable. The process
   backend of the bindings (`nurt serve --stdio`) remains the one that keeps a
   fault of the engine out of the host.
@@ -103,8 +103,9 @@ find "/home/user/project" glob: "**/*.go"
 The commands below are taken from the installation instructions on the website:
 [Installation](https://nurt.danaco-group.pl/docs/guide/installation/) and
 [Platforms and installation](https://nurt.danaco-group.pl/product/platforms/).
-Release 0.1.12 provides archives for Linux and Windows; on macOS, build the
-program from source (see [Building from source](#building-from-source)).
+Release 0.1.13 provides archives for Linux, Windows and macOS (x86_64 and
+aarch64); the program can also be built from source (see
+[Building from source](#building-from-source)).
 
 ### Linux and macOS
 

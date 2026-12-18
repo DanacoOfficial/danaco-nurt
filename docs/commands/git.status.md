@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.status. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-11-27 -->
+<!-- Version:          0.1.13, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.status
@@ -55,7 +55,11 @@ sparse checkout are not compared with the working tree.
 
 Filter drivers (`filter.<name>.clean`) are not run; files are compared after
 the built-in conversions (`core.autocrlf`, `eol`, `text`, `ident`,
-`working-tree-encoding`), and the report notes `filter_not_applied`.
+`working-tree-encoding`). The report notes `filter_not_applied` for each such
+driver that the `filter` attribute of a changed file names, with the first
+file and the number of them; a configured driver that no changed file uses,
+such as a global Git LFS configuration in a repository without LFS files, is
+not noted.
 `core.fsmonitor` is not used and is noted as `fsmonitor_ignored`.
 
 ## Parameters

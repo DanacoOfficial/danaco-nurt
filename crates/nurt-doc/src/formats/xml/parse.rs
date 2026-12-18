@@ -6,7 +6,7 @@
 // Responsibility:   Construction of an [`XmlTree`] from the events of the `quick-xml` reader.
 // Dependencies:     nurt_contracts, quick_xml
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Construction of an [`XmlTree`] from the events of the `quick-xml`

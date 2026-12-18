@@ -6,7 +6,7 @@
 # Responsibility:   Script suite.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-05
+# Version:          0.1.13, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Data model of the conformance cases for execution, log, correction and parity.
@@ -563,6 +563,10 @@ def snapshot_errors(snapshot: object) -> list[str]:
             problems.append(f"file {path!r} needs exactly one content field")
         elif kind == "dir" and content:
             problems.append(f"directory {path!r} has content")
+        elif kind != "file" and "repeat" in entry:
+            problems.append(f"entry {path!r} repeats content but is not a file")
+        elif "repeat" in entry and (not isinstance(entry["repeat"], int) or entry["repeat"] < 1):
+            problems.append(f"file {path!r} has a repeat below 1")
         elif kind == "symlink" and "target" not in entry:
             problems.append(f"link {path!r} has no target")
         elif kind not in ("file", "dir", "symlink"):

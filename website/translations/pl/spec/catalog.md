@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Command catalog `nurt-catalog/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-05 -->
+<!-- Version:          0.1.13, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Katalog poleceń `nurt-catalog/1` {#command-catalog-nurt-catalog1}
@@ -137,7 +137,7 @@ polecenia i nigdy nie są wymieniane w plikach katalogu.
 | `max_chars` | `int = 0` (bez limitu) | limit pojedynczego pola tekstowego wyniku; skrócone pola niosą `truncated: true` |
 | `budget_chars` | `int = 0` (bez limitu) | limit tekstu całej odpowiedzi: dłuższy tekst jest obcinany po ostatnim mieszczącym się wierszu i kończy się notatką wskazującą plik z pełnym wynikiem i kontynuację; `format: json` nie jest obcinany |
 | `save_to` | `path` | zapisanie pełnego wyniku do pliku (UTF-8) zamiast jego zwrócenia |
-| `timeout` | `duration = 120s` | limit czasu całego programu (`run timeout:` ogranicza jeden program) |
+| `timeout` | `duration = 120s` | limit czasu całego programu, dłuższy niż 0 (`0s` to `E_ARG`); `run timeout:` ogranicza jeden program |
 | `session` | `text` | identyfikator sesji zapisywany w koszu |
 | `language` | `enum(en\|pl) = en` | język pomocy i podpowiedzi; kody, pola i słowa kluczowe są zawsze angielskie |
 | `script` | `bool = false` | tryb skryptu: kilka potoków, każdy jako osobna operacja |

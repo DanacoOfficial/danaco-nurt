@@ -6,7 +6,7 @@
 // Responsibility:   Notable entries of the effect report.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-30
+// Version:          0.1.13, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Notable entries of the effect report.
@@ -110,8 +110,10 @@ mod tests {
         let test = TestContext::new();
         let path = abs("/data/a.txt");
         test.fs().write_file(&path, b"a").unwrap();
+        let meta = test.fs().metadata(&path, Follow::NoFollow).unwrap();
         TextFile {
-            meta: test.fs().metadata(&path, Follow::NoFollow).unwrap(),
+            entry: meta.clone(),
+            meta,
             path,
             size: 1,
             hash: nurt_text::hash::content_hash(b"a"),

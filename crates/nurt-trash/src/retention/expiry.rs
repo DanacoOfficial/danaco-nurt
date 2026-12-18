@@ -6,7 +6,7 @@
 // Responsibility:   Expiry passes and removal order.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Expiry passes and removal order.
@@ -1016,10 +1016,14 @@ pub(crate) fn sweep_if_due(ctx: &LogCtx) -> Result<SweepReport> {
     if review::is_fresh(&store, interval) {
         return Ok(SweepReport::default());
     }
+    let started = review::ReviewStamp::observe(&store).ok();
     let swept = sweep_store_within(&store, Some(REVIEW_RECLAIM_BUDGET))?;
-    if !interval.is_zero() && swept.complete {
+    if !interval.is_zero()
+        && swept.complete
+        && let Some(started) = &started
+    {
         // A record that cannot be written only makes the next start review.
-        review::record(&store).ok();
+        review::record(&store, started).ok();
     }
     Ok(swept.report)
 }
@@ -1040,10 +1044,13 @@ pub(crate) fn sweep_after_commit(ctx: &LogCtx) -> Result<SweepReport> {
     if interval.is_zero() || review::is_recent(&store, interval) {
         return Ok(SweepReport::default());
     }
+    let started = review::ReviewStamp::observe(&store).ok();
     let swept = sweep_store_within(&store, Some(REVIEW_RECLAIM_BUDGET))?;
-    if swept.complete {
+    if swept.complete
+        && let Some(started) = &started
+    {
         // A record that cannot be written only makes the next commit review.
-        review::record(&store).ok();
+        review::record(&store, started).ok();
     }
     Ok(swept.report)
 }

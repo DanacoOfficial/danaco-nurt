@@ -6,7 +6,7 @@
 // Responsibility:   `remove`: removes files, links and directory trees, and lines and matches from files.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `remove`: removes files, links and directory trees, and lines and
@@ -369,7 +369,7 @@ impl Planner<'_> {
             let file = read_text(self.ctx, &edit.path, EncodingParam::Auto)?;
             check_if_match(
                 &edit.path,
-                &Observed::Present(file.meta.clone(), Some(file.hash)),
+                &Observed::Present(file.entry.clone(), Some(file.hash)),
                 edit.etag.as_ref(),
             )?;
             edit.etag = Some(file.etag());

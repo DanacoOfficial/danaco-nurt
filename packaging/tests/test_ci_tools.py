@@ -6,7 +6,7 @@
 # Responsibility:   Script test_ci_tools.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-14
+# Version:          0.1.13, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of tools/ci/check-commits.sh and tools/ci/repo-hygiene.sh."""

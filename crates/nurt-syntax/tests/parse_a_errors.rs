@@ -6,7 +6,7 @@
 // Responsibility:   Errors of the variant A parser: code, position, problem and ready corrections.
 // Dependencies:     nurt_contracts, parse_a_support
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors of the variant A parser: code, position, problem and ready
@@ -67,6 +67,17 @@ fn rejects_two_statements_on_one_line_with_a_line_break_fix() {
     assert_eq!(error.fix, ["find \"/a\"\nlet x = count"]);
     let error = assert_syntax("@x @y", "statement_on_same_line", 1, 4);
     assert_eq!(error.fix, ["@x\n@y"]);
+}
+
+#[test]
+fn rejects_a_pipe_after_a_construct_without_naming_the_pipe_as_expected() {
+    let error = assert_syntax(
+        "each (find \"/a\") as f { remove f.path } |> count",
+        "pipe_after_statement",
+        1,
+        41,
+    );
+    assert!(!format!("{error:?}").contains("\"`|>`\""), "{error:?}");
 }
 
 #[test]

@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (mapping).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -196,21 +196,29 @@ fn a_file_in_a_description_is_streamed_with_its_type() {
 
 #[test]
 fn records_become_a_response() {
-    assert_eq!(response_from_records(&[], 100).status, 404);
+    assert_eq!(response_from_records(&[], 100).unwrap().status, 404);
     let described = Record::new(RecordKind::Map)
         .with("status", Value::Int(202))
         .with("body", Value::Text("later".to_owned()));
-    let response = response_from_records(&[described], 100);
+    let response = response_from_records(&[described], 100).unwrap();
     assert_eq!(response.status, 202);
     assert_eq!(response.bytes(), b"later");
     let plain = Record::new(RecordKind::Map).with("name", Value::Text("a".to_owned()));
-    let array = response_from_records(&[plain.clone(), plain], 100);
+    let array = response_from_records(&[plain.clone(), plain], 100).unwrap();
     assert_eq!(array.status, 200);
     assert_eq!(array.bytes(), b"[{\"name\":\"a\"},{\"name\":\"a\"}]");
     let wrong = Record::new(RecordKind::Map).with("status", Value::Int(1));
-    assert_eq!(response_from_records(&[wrong], 100).status, 500);
+    assert!(
+        response_from_records(&[wrong], 100)
+            .unwrap_err()
+            .contains("`status` must be from 200 to 599")
+    );
     let large = Record::new(RecordKind::Map).with("name", Value::Text("a".repeat(100)));
-    assert_eq!(response_from_records(&[large], 10).status, 500);
+    assert!(
+        response_from_records(&[large], 10)
+            .unwrap_err()
+            .contains("larger than 10 bytes")
+    );
 }
 
 #[test]

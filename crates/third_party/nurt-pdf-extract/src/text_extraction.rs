@@ -6,7 +6,7 @@
 // Responsibility:   Provides the functions that extract text from files and buffers.
 // Dependencies:     adobe_cmap_parser, encoding_rs, euclid, log, lopdf, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 
 use super::*;
 

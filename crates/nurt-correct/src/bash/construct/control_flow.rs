@@ -6,7 +6,7 @@
 // Responsibility:   Translation of the conditions, tests, branches and loops of shell commands into the constructs of the language.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -1417,12 +1417,17 @@ impl Constructs<'_> {
         span: Span,
     ) -> Result<ReadArguments, Error> {
         let mut prompt = None;
-        let mut names: Vec<String> = Vec::new();
+        // A name built at run time (`read "$v"`) has no text.
+        let mut names: Vec<Option<String>> = Vec::new();
         let mut index = 1;
         while let Some(&word) = words.get(index) {
-            let written = word_text(word).unwrap_or_default();
+            let written = word_text(word);
             index += 1;
-            if let Some(flags) = written.strip_prefix('-').filter(|flags| !flags.is_empty()) {
+            if let Some(flags) = written
+                .as_deref()
+                .and_then(|written| written.strip_prefix('-'))
+                .filter(|flags| !flags.is_empty())
+            {
                 for flag in flags.chars() {
                     match flag {
                         'r' => {}
@@ -1455,8 +1460,13 @@ impl Constructs<'_> {
         }
         let name = match names.as_slice() {
             [] => "reply".to_owned(),
-            [one] if one.chars().all(|c| c == '_' || c.is_ascii_alphanumeric()) => {
-                one.to_ascii_lowercase()
+            [Some(one)] if is_identifier(&one.to_ascii_lowercase()) => one.to_ascii_lowercase(),
+            [_] => {
+                return Err(self.fail(
+                    session,
+                    span,
+                    "the variable of `read` is not a name of the language; write a name that starts with a letter and has letters, digits and `_`",
+                ));
             }
             _ => {
                 return Err(self.fail(

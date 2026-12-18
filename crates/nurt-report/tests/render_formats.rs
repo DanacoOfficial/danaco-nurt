@@ -6,7 +6,7 @@
 // Responsibility:   Rendering of reports in the four formats, the levels of detail and the response envelope.
 // Dependencies:     common, nurt_contracts, serde_json, unicode_width
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rendering of reports in the four formats, the levels of detail and the
@@ -1576,6 +1576,18 @@ fn a_content_without_a_line_ending_at_its_end_and_an_empty_content_are_marked() 
         vec![content_row("one\r\ntwo\r\n")],
     );
     assert_eq!(body_lines(&windows), ["1  one", "2  two"]);
+}
+
+/// Covers the case: a content cut by `max_chars` is not marked as a file
+/// without a line ending at its end, because the cut says nothing about it.
+#[test]
+fn a_content_cut_by_max_chars_is_not_marked_as_without_a_line_ending() {
+    let cut = read_report(
+        "read",
+        RecordKind::Content,
+        vec![content_row("a very long li").with("truncated", Value::Bool(true))],
+    );
+    assert_eq!(body_lines(&cut), ["1  a very long li"]);
 }
 
 fn numbered_row(text: &str, first_line: i64) -> Record {

@@ -6,7 +6,7 @@
 // Responsibility:   Execution of plans.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_plan, nurt_testkit, rayon, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of plans.
@@ -389,6 +389,10 @@ struct RunState {
     handle: Option<nurt_contracts::log::OpHandle>,
     /// Value given by the `return` that ended the running function.
     returned: Option<Value>,
+    /// A part restores its own changes when it fails (`try`, a member of a
+    /// chain, an iteration of a loop with `atomic: false`): it sets, or in a
+    /// preview would set, a savepoint of the transaction.
+    restores: bool,
 }
 
 struct Execution<'e> {

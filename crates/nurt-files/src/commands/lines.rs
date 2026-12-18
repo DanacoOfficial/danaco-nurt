@@ -6,7 +6,7 @@
 // Responsibility:   The `lines` command: the lines of a file, or of input content, as `line` records.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `lines` command: the lines of a file, or of input content, as `line`
@@ -365,12 +365,77 @@ pub(crate) fn splits_at_cr(text: &str) -> bool {
     !text.contains('\n') && text.contains('\r')
 }
 
+/// Numbers in the file of the lines of a text. The lines of a whole file or
+/// of one range follow each other; the text of several ranges starts again at
+/// the first line of every range.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LineNumbers {
+    /// Line of the text and line of the file where every part starts, from 1.
+    parts: Vec<(u64, u64)>,
+}
+
+impl LineNumbers {
+    /// Lines that follow each other from line `first` of the file.
+    pub(crate) fn from_line(first: u64) -> Self {
+        Self {
+            parts: vec![(1, first)],
+        }
+    }
+
+    /// Numbers of the lines of the text of the content record: from the
+    /// first line of its range, from the first line of every range of
+    /// `ranges`, or from 1.
+    pub(crate) fn of_content(content: &Content) -> Self {
+        let line = |bound: Option<i64>| {
+            bound
+                .and_then(|line| u64::try_from(line).ok())
+                .filter(|&line| line > 0)
+        };
+        let Some(ranges) = content
+            .ranges
+            .as_deref()
+            .filter(|ranges| !ranges.is_empty())
+        else {
+            return Self::from_line(line(content.range.and_then(Range::start)).unwrap_or(1));
+        };
+        let mut parts = Vec::with_capacity(ranges.len());
+        let mut start = 1_u64;
+        for range in ranges {
+            let first = line(range.start()).unwrap_or(1);
+            parts.push((start, first));
+            let count = line(range.end()).map_or(u64::MAX, |last| {
+                last.saturating_sub(first).saturating_add(1)
+            });
+            start = start.saturating_add(count);
+        }
+        Self { parts }
+    }
+
+    /// Number in the file of line `line` of the text.
+    pub(crate) fn file_line(&self, line: u64) -> u64 {
+        let index = self
+            .parts
+            .partition_point(|&(start, _)| start <= line)
+            .saturating_sub(1);
+        self.parts.get(index).map_or(line, |&(start, first)| {
+            first.saturating_add(line).saturating_sub(start)
+        })
+    }
+
+    /// Whether the numbers grow by one from line to line of the text.
+    fn are_consecutive(&self) -> bool {
+        self.parts.len() <= 1
+    }
+}
+
 /// Lines of one text in a range, produced one at a time.
 #[derive(Debug)]
 struct FileLines {
     text: String,
     position: usize,
-    no: u64,
+    /// Line of the text at `position`, from 1.
+    index: u64,
+    numbers: LineNumbers,
     range: Range,
     cr_only: bool,
     path: value::Path,
@@ -396,16 +461,17 @@ impl FileLines {
             encoding: Some(file.encoding.label.clone()),
             text: file.text,
             position: 0,
-            no: 1,
+            index: 1,
+            numbers: LineNumbers::from_line(1),
             range,
             etag,
         }
     }
 
-    /// Creates the line source of the content within the range.
+    /// Creates the line source of the content within the range; the lines
+    /// keep their numbers in the file.
     fn from_content(content: Content, range: Range) -> Self {
-        let first = content.range.and_then(Range::start).unwrap_or(1);
-        let offsets = if content.range.is_none() {
+        let offsets = if content.range.is_none() && content.ranges.is_none() {
             OffsetMapper::for_file(&TextEncoding {
                 label: content.encoding.clone(),
                 bom: content.bom,
@@ -415,9 +481,10 @@ impl FileLines {
         };
         Self {
             cr_only: splits_at_cr(&content.text),
+            numbers: LineNumbers::of_content(&content),
             text: content.text,
             position: 0,
-            no: u64::try_from(first).unwrap_or(1),
+            index: 1,
             range,
             path: content.path,
             raw_path: content.raw_path,
@@ -427,11 +494,15 @@ impl FileLines {
         }
     }
 
-    /// Reports whether the reading went past the end of the range.
+    /// Reports whether the reading went past the end of the range; the
+    /// lines of several ranges are read to the end of the text.
     fn past_range(&self) -> bool {
-        self.range
-            .end()
-            .is_some_and(|end| i64::try_from(self.no).map_or(true, |no| no > end))
+        let no = self.numbers.file_line(self.index);
+        self.numbers.are_consecutive()
+            && self
+                .range
+                .end()
+                .is_some_and(|end| i64::try_from(no).map_or(true, |no| no > end))
     }
 }
 
@@ -446,9 +517,9 @@ impl Iterator for FileLines {
             }
             let bounds = line_bounds(&self.text, self.position, self.cr_only)?;
             let start = self.position;
-            let no = self.no;
+            let no = self.numbers.file_line(self.index);
             self.position = bounds.next;
-            self.no += 1;
+            self.index += 1;
             if !i64::try_from(no).is_ok_and(|no| self.range.contains(no)) {
                 continue;
             }
@@ -913,6 +984,50 @@ mod tests {
             ]
         );
         assert_eq!(lines[0].etag, "tag");
+    }
+
+    /// Covers the case: the lines of a content record of several ranges keep
+    /// the numbers of their ranges, also when the ranges are not in order,
+    /// and have no offsets.
+    #[test]
+    fn content_records_of_several_ranges_keep_their_line_numbers() {
+        let test = TestContext::new();
+        let line = |start, end| Range::new(Some(start), Some(end)).unwrap();
+        let content = Content {
+            path: path_field(&abs("/data/a.txt")),
+            text: "eight\nnine\nthree\nfour\n".to_owned(),
+            lines: 4,
+            etag: "tag".to_owned(),
+            encoding: "utf-8".to_owned(),
+            ranges: Some(vec![line(8, 9), line(3, 4)]),
+            ..Content::default()
+        };
+        let all: Vec<Line> = stage(
+            &test.ctx(),
+            &args(None, None),
+            vec![Record::from(content.clone())],
+        )
+        .into_iter()
+        .map(Result::unwrap)
+        .collect();
+        assert_eq!(
+            summary(&all),
+            [
+                (8, "eight", LineEnding::Lf, None, None),
+                (9, "nine", LineEnding::Lf, None, None),
+                (3, "three", LineEnding::Lf, None, None),
+                (4, "four", LineEnding::Lf, None, None)
+            ]
+        );
+        let some: Vec<Line> = stage(
+            &test.ctx(),
+            &args(None, Some(range(Some(3), Some(3)))),
+            vec![Record::from(content)],
+        )
+        .into_iter()
+        .map(Result::unwrap)
+        .collect();
+        assert_eq!(summary(&some), [(3, "three", LineEnding::Lf, None, None)]);
     }
 
     /// Covers the case: whole content records have offsets.

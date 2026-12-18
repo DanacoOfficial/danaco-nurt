@@ -10,7 +10,7 @@ title: Kosz, cofanie i bezpieczeństwo
 <!-- Responsibility:   Documents Log, undo and safety. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-05 -->
+<!-- Version:          0.1.13, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Kosz, cofanie i bezpieczeństwo {#trash-undo-and-safety}
 

@@ -6,7 +6,7 @@
 // Responsibility:   Numeric functions: remainder, power, quotient, bit operations, `choose` and the conversions to numbers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Numeric functions: remainder, power, quotient, bit operations, `choose`
@@ -97,6 +97,33 @@ fn a_power_that_does_not_fit_is_an_overflow() {
     assert_eq!(error.problem.as_deref(), Some("overflow"));
     let error = failure("pow", vec![int(0), int(-1)]);
     assert_eq!(error.problem.as_deref(), Some("overflow"));
+}
+
+#[test]
+fn an_integer_result_outside_the_range_of_int_is_an_overflow() {
+    const MAX_INT: i64 = 9_007_199_254_740_991;
+    assert_eq!(value("pow", vec![int(2), int(52)]), Value::Int(1 << 52));
+    assert_eq!(
+        value("to_int", vec![text("9007199254740991")]),
+        Value::Int(MAX_INT)
+    );
+    let list = |items: Vec<BoundExpr>| BoundExpr::List { items };
+    let cases = [
+        ("pow", vec![int(2), int(53)]),
+        ("pow", vec![int(3), int(35)]),
+        ("shift_left", vec![int(1), int(60)]),
+        ("to_int", vec![text("9007199254740992")]),
+        ("to_int", vec![number(1e17)]),
+        ("quotient", vec![number(1e17), int(1)]),
+        ("bit_not", vec![int(MAX_INT)]),
+        ("round", vec![number(1e17)]),
+        ("sum", vec![list(vec![int(MAX_INT), int(1)])]),
+    ];
+    for (function, args) in cases {
+        let error = failure(function, args);
+        assert_eq!(error.code, ErrorCode::InvalidValue, "{function}");
+        assert_eq!(error.problem.as_deref(), Some("overflow"), "{function}");
+    }
 }
 
 #[test]

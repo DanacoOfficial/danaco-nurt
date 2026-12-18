@@ -6,16 +6,15 @@
 # Responsibility:   Configuration or workflow definition of .github/workflows/bindings-java.yml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-14
+# Version:          0.1.13, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: java-binding
 
-# The workflow runs only on request (workflow_dispatch): once, on the head of
-# the release branch, before the release is merged into main.
+# The workflow runs inside the release check (release-check.yml calls it): once,
+# on the head of the release branch, before the release is merged into main.
 # The event release publishes the packages of a published release.
 on:
-  workflow_dispatch:
   workflow_call:
   release:
     types: [published]

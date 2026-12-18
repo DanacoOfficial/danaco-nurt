@@ -6,7 +6,7 @@
 // Responsibility:   Built-in functions of the expression language.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in functions of the expression language.
@@ -113,8 +113,6 @@ pub const FUNCTIONS: &[&str] = &[
 
 /// Largest number of fraction digits accepted by `round`.
 const MAX_ROUND_DIGITS: i64 = 15;
-/// 2^63 as a float, the first float above every `i64`.
-const I64_LIMIT: f64 = 9_223_372_036_854_775_808.0;
 /// Bits of a float mantissa, the precision of `random()`.
 const RANDOM_BITS: u32 = 53;
 /// 2^-53: scales 53 random bits to `[0, 1)`.
@@ -431,12 +429,13 @@ fn display_operand(value: &Value) -> String {
     format!("`{}`", value.as_str().unwrap_or_default())
 }
 
-/// Converts the float to an integer and fails when it is out of range.
+/// Converts the float to an integer and fails when it is outside the range
+/// of an `int`, ±(2^53 - 1).
 fn float_to_int(float: f64) -> Result<Value> {
-    if float.is_nan() || float < -I64_LIMIT || float >= I64_LIMIT {
+    if float.is_nan() || float.abs() > MAX_INT as f64 {
         return Err(overflow("`round`", "int"));
     }
-    // The value is a whole number in [-2^63, 2^63), so the conversion is exact.
+    // The value is a whole number within ±(2^53 - 1), so the conversion is exact.
     Ok(Value::Int(num_traits::AsPrimitive::<i64>::as_(float)))
 }
 

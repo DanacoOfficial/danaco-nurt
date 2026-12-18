@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `nurt service` command line: synopsis, options and exit codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-05 -->
+<!-- Version:          0.1.13, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # service {#service}
@@ -28,7 +28,7 @@ nurt service status
 
 ## Opis {#description}
 
-Uprzywilejowana usługa podniesienia uprawnień (`nurt service install --elevation`, `uninstall --elevation` oraz jej wiersz w `nurt service status`) nie wchodzi w skład wydania 0.1.11; do czasu jej wydania backend podniesienia uprawnień `broker` jest zgłaszany jako `not_installed`, a wywołania z podniesionymi uprawnieniami używają `sudo`, `doas` lub `run0`.
+Uprzywilejowana usługa podniesienia uprawnień (`nurt service install --elevation`, `uninstall --elevation` oraz jej wiersz w `nurt service status`) nie wchodzi w skład wydania 0.1.13; do czasu jej wydania backend podniesienia uprawnień `broker` jest zgłaszany jako `not_installed`, a wywołania z podniesionymi uprawnieniami używają `sudo`, `doas` lub `run0`.
 
 `service` jest podpoleceniem programu `nurt`, a nie poleceniem języka potoków.
 Usługa działająca w tle hostuje moduł wolnego miejsca kosza oraz moduł

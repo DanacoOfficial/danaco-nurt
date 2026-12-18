@@ -6,7 +6,7 @@
 // Responsibility:   Repository information service used by other command groups.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repository information service used by other command groups.
@@ -791,6 +791,18 @@ mod tests {
             Some(fixture.path().to_path_buf())
         );
         assert_eq!(service.repo_root(fixture.temp_dir()).unwrap(), None);
+    }
+
+    /// Covers the case: repo root is found from a file of the working tree.
+    #[test]
+    fn repo_root_is_found_from_a_file_of_the_working_tree() {
+        let fixture = fixture();
+        assert_eq!(
+            queries()
+                .repo_root(&fixture.path().join("src/b.txt"))
+                .unwrap(),
+            Some(fixture.path().to_path_buf())
+        );
     }
 
     /// Covers the case: clean repository has no changes.

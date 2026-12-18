@@ -6,7 +6,7 @@
 // Responsibility:   The Licence screen of the wizard: the text of the licence in a box that the reader can scroll; the licence needs no acceptance.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The Licence screen.

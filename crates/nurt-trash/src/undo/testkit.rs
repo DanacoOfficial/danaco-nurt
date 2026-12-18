@@ -6,7 +6,7 @@
 // Responsibility:   Tests of undo.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! In-memory log of test builds: a world of files and provider
@@ -957,6 +957,11 @@ impl UndoBackend for TestLog {
 }
 
 impl PinBackend for TestLog {
+    /// Takes no lock: the state of the test log is behind its own mutex.
+    fn lock_pins(&self, _volume: &VolumeId) -> Result<crate::pin::PinGuard> {
+        Ok(None)
+    }
+
     /// Reads the pins of the volume.
     fn read_pins(&self, volume: &VolumeId) -> Result<PinSet> {
         match self.lock().pins.get(volume) {

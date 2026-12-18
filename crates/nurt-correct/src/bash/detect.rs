@@ -6,7 +6,7 @@
 // Responsibility:   Recognition of a statement written in bash notation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recognition of a statement written in bash notation.
@@ -23,7 +23,7 @@
 //! is a habit.
 
 use super::catalog::is_parameter_name;
-use super::lex::{PosixToken, PosixTokenKind, Quoting, RedirectOp, Word, WordPart};
+use super::lex::{Operator, PosixToken, PosixTokenKind, Quoting, RedirectOp, Word, WordPart};
 use super::table::BashTable;
 
 /// Reports whether the tokens are a shell habit that needs translation.
@@ -126,9 +126,12 @@ fn has_named_argument(tokens: &[PosixToken]) -> bool {
     })
 }
 
-/// A `while` whose first line ends with the word `{` and holds no `do`: the
-/// construct `while COND { ... }` of Nurt. The bash loop opens its body with
-/// `do`, so the two notations never meet.
+/// A `while` whose first line holds no `do` and either ends with the word `{`
+/// or opens a block with it after the condition: the construct
+/// `while COND { ... }` of Nurt, also written on one line
+/// (`while true { evaluate 1 }`). The bash loop opens its body with `do`, and
+/// the shell reads `{` as a group only where a command starts, never after a
+/// word of the condition or a `)`, so the two notations never meet.
 fn has_block_header(tokens: &[PosixToken]) -> bool {
     let Some(first) = first_command_word(tokens) else {
         return false;
@@ -137,15 +140,30 @@ fn has_block_header(tokens: &[PosixToken]) -> bool {
         return false;
     }
     let mut last_word = None;
+    let mut opens_block = false;
+    // Whether the previous token ends a part of the condition: a word other
+    // than `while` itself, or `)`.
+    let mut after_condition = false;
     for token in tokens {
         match &token.kind {
             PosixTokenKind::Newline => break,
             PosixTokenKind::Word(word) if word.raw == "do" => return false,
-            PosixTokenKind::Word(word) => last_word = Some(word.raw.as_str()),
-            _ => last_word = None,
+            PosixTokenKind::Word(word) => {
+                opens_block |= word.raw == "{" && after_condition;
+                after_condition = !std::ptr::eq(word, first);
+                last_word = Some(word.raw.as_str());
+            }
+            PosixTokenKind::Operator(Operator::CloseParen) => {
+                after_condition = true;
+                last_word = None;
+            }
+            _ => {
+                after_condition = false;
+                last_word = None;
+            }
         }
     }
-    last_word == Some("{")
+    opens_block || last_word == Some("{")
 }
 
 /// A bare word `name:` where `name` is a parameter of some command. Another
@@ -309,7 +327,14 @@ mod tests {
         assert!(!habit("while @i < 3 {\n  evaluate 1\n}"));
         assert!(!habit("while true {\n  break\n}"));
         assert!(!habit("while (@i) == 0 {\n  evaluate 1\n}"));
+        // The block may also be written on the line of the condition.
+        assert!(!habit("while true { evaluate 1 }"));
+        assert!(!habit("while @i < 3 { evaluate 1 }"));
+        assert!(!habit("while (@i) == 0 { evaluate 1 }"));
+        assert!(!habit("while not false { break }"));
         assert!(habit("while true; do sleep 1; done"));
+        assert!(habit("while { true; }; do sleep 1; done"));
+        assert!(habit("while true; do { sleep 1; }; done"));
         assert!(habit("while read -r line; do echo $line; done < /a/list"));
     }
 

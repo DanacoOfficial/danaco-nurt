@@ -6,7 +6,7 @@
 // Responsibility:   Selection of the trash anchor directory and creation of the trash directory with its markers and format files.
 // Dependencies:     nurt_contracts, nurt_testkit, serde
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of the trash anchor directory and creation of the trash
@@ -178,7 +178,36 @@ pub(crate) fn select_nested(
     name: &str,
     os: Os,
 ) -> FsResult<Option<AbsPath>> {
-    for candidate in candidates(volume, within) {
+    nested_in(fs, volume, candidates(volume, within), holder, name, os)
+}
+
+/// Keeps the trash directory `name` inside the directory `holder` of the
+/// first directory of `listed` that is an anchor of `volume`, as
+/// [`select_nested`] does with its candidates. The mount point and the
+/// ancestors are not tried: the setting `nurt-trash.anchors` names the only
+/// directories that may hold the trash.
+pub(crate) fn select_nested_listed(
+    fs: &dyn FsWrite,
+    volume: &VolumeInfo,
+    listed: &[AbsPath],
+    holder: &str,
+    name: &str,
+    os: Os,
+) -> FsResult<Option<AbsPath>> {
+    nested_in(fs, volume, listed.to_vec(), holder, name, os)
+}
+
+/// Keeps the trash directory `name` inside `holder` of the first usable
+/// candidate.
+fn nested_in(
+    fs: &dyn FsWrite,
+    volume: &VolumeInfo,
+    candidates: Vec<AbsPath>,
+    holder: &str,
+    name: &str,
+    os: Os,
+) -> FsResult<Option<AbsPath>> {
+    for candidate in candidates {
         if !is_candidate(fs, &candidate, volume)? {
             continue;
         }
@@ -206,8 +235,33 @@ pub(crate) fn select_plain(
     holder: &str,
     name: &str,
 ) -> FsResult<Option<AbsPath>> {
+    plain_in(fs, volume, candidates(volume, within), holder, name)
+}
+
+/// Keeps the plain directory `name` inside `holder` of the first directory of
+/// `listed` that is an anchor of `volume`; the command log uses it under the
+/// setting `nurt-trash.anchors`.
+pub(crate) fn select_plain_listed(
+    fs: &dyn FsWrite,
+    volume: &VolumeInfo,
+    listed: &[AbsPath],
+    holder: &str,
+    name: &str,
+) -> FsResult<Option<AbsPath>> {
+    plain_in(fs, volume, listed.to_vec(), holder, name)
+}
+
+/// Keeps the plain directory `name` inside `holder` of the first usable
+/// candidate.
+fn plain_in(
+    fs: &dyn FsWrite,
+    volume: &VolumeInfo,
+    candidates: Vec<AbsPath>,
+    holder: &str,
+    name: &str,
+) -> FsResult<Option<AbsPath>> {
     let scope = maintenance_scope();
-    for candidate in candidates(volume, within) {
+    for candidate in candidates {
         if !is_candidate(fs, &candidate, volume)? {
             continue;
         }
@@ -270,7 +324,7 @@ fn rejects_anchor(kind: FsErrorKind) -> bool {
 }
 
 /// Returns whether the directory is a candidate for the anchor of the volume.
-fn is_candidate(fs: &dyn Fs, dir: &AbsPath, volume: &VolumeInfo) -> FsResult<bool> {
+pub(crate) fn is_candidate(fs: &dyn Fs, dir: &AbsPath, volume: &VolumeInfo) -> FsResult<bool> {
     let meta = match fs.metadata(dir, Follow::NoFollow) {
         Ok(meta) => meta,
         Err(error) if is_absent(error.kind) => return Ok(false),
@@ -287,7 +341,7 @@ fn is_candidate(fs: &dyn Fs, dir: &AbsPath, volume: &VolumeInfo) -> FsResult<boo
 }
 
 /// Returns whether the error kind means that the path is absent.
-fn is_absent(kind: FsErrorKind) -> bool {
+pub(crate) fn is_absent(kind: FsErrorKind) -> bool {
     matches!(
         kind,
         FsErrorKind::NotFound | FsErrorKind::NotADirectory | FsErrorKind::PermissionDenied

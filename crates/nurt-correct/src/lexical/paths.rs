@@ -6,7 +6,7 @@
 // Responsibility:   Rules for literals in path, regular expression and text places.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-30
+// Version:          0.1.13, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rules for literals in path, regular expression and text places.
@@ -354,7 +354,8 @@ fn split_root(path: &str) -> (&str, &str) {
 ///
 /// The literal is passed as written, including quotes, for example
 /// `"\d+"` or `"C:\temp"`. In a regular expression place the characters
-/// between the quotes become the pattern when an escape is unknown; in a path
+/// between the quotes become the pattern when an escape is unknown and the
+/// text has no line break, which a regular expression cannot hold; in a path
 /// place they become the path when the text is written as a Windows path
 /// (`C:\`, `\\server`, `.\`, `..\`) and has an unknown escape or one that
 /// makes a control character (`\t`, `\n`), so that backslashes read as
@@ -366,9 +367,10 @@ fn split_root(path: &str) -> (&str, &str) {
 ///
 /// # Errors
 ///
-/// `E_ESCAPE` for an unknown escape in a text place, and in a path place when
-/// the text is not written as a Windows path, with the literal rewritten as
-/// raw text in `fix`.
+/// `E_ESCAPE` for an unknown escape in a text place, in a regular expression
+/// place when the text has a line break, and in a path place when the text
+/// is not written as a Windows path, with the literal rewritten as raw text
+/// in `fix`.
 ///
 /// # Examples
 ///
@@ -433,8 +435,13 @@ pub fn reinterpret_escapes_on(
         return Ok(None);
     };
     let escapes = Escapes::of(content);
+    // A regular expression is written on one line, so a text with a line
+    // break keeps the reading of a text.
+    let one_line = !content.contains(['\n', '\r']);
     match place {
-        EscapePlace::Regex if escapes.unknown => Ok(Some(regex_fix(content, written, at))),
+        EscapePlace::Regex if escapes.unknown && one_line => {
+            Ok(Some(regex_fix(content, written, at)))
+        }
         EscapePlace::Path
             if reads_as_windows_path(content, host) && (escapes.unknown || escapes.control) =>
         {
@@ -443,7 +450,7 @@ pub fn reinterpret_escapes_on(
             }
             Ok(Some(path_fix(content, written, at)))
         }
-        EscapePlace::Path | EscapePlace::Text if escapes.unknown => {
+        EscapePlace::Regex | EscapePlace::Path | EscapePlace::Text if escapes.unknown => {
             Err(escape_error(content, written, at))
         }
         _ => Ok(None),
@@ -747,6 +754,14 @@ fn slash_escapes_removed(content: &str) -> String {
     pattern
 }
 
+/// Pattern that [`reinterpret_escapes`] reads from the text literal `written`
+/// (with its quotes) in a regular expression place; `None` when `written` is
+/// not a quoted text.
+pub(crate) fn written_pattern(written: &str) -> Option<String> {
+    let content = written.strip_prefix('"')?.strip_suffix('"')?;
+    Some(slash_escapes_removed(content))
+}
+
 /// Builds the fix of a literal that is a regular expression.
 fn regex_fix(content: &str, written: &str, at: TextPosition) -> LiteralFix {
     let pattern = slash_escapes_removed(content);
@@ -986,6 +1001,20 @@ mod tests {
                 CorrectionClass::Probable
             ))
         );
+    }
+
+    /// Covers the case: a text with an unknown escape and a line break is not read as a regex,
+    /// because a regex literal cannot hold a line break.
+    #[test]
+    fn a_text_with_a_line_break_is_not_read_as_a_regex() {
+        for written in ["\"\\d\n\"", "\"a\\d\nb\"", "\"a\\d\r\nb\""] {
+            let error = reinterpret_escapes(written, EscapePlace::Regex, AT).err();
+            assert_eq!(error.as_ref().map(Error::code), Some(ErrorCode::Escape));
+        }
+        let one_line = reinterpret_escapes(r#""\d+""#, EscapePlace::Regex, AT)
+            .ok()
+            .flatten();
+        assert!(one_line.is_some());
     }
 
     /// Covers the case: an escaped backslash before a slash is kept in a regex pattern.

@@ -6,7 +6,7 @@
 // Responsibility:   Source file editors/tree-sitter-nurt/scripts/generate-corpus.js.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 'use strict';

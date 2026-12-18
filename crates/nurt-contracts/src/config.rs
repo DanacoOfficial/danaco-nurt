@@ -6,7 +6,7 @@
 // Responsibility:   Configuration `nurt-config/1`: keys, defaults, levels, precedence and trust.
 // Dependencies:     indexmap, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Configuration `nurt-config/1`: keys, defaults, levels, precedence and trust.

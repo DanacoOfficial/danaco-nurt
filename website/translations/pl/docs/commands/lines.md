@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents lines.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # lines
@@ -52,7 +52,9 @@ kolejnego wiersza, więc pusty plik nie ma wierszy.
 
 `range` wybiera wiersze według numerów liczonych od 1; wiersze za końcem pliku
 nie są produkowane. Wiersze rekordu `content` zachowują numery z pliku, więc
-`read … lines: 10..20 |> lines` numeruje je od 10.
+`read … lines: 10..20 |> lines` numeruje je od 10, a
+`read … lines: [10..20, 1..2] |> lines` numeruje wiersze każdego zakresu od
+jego pierwszego wiersza.
 
 Gdy reszta programu używa tylko pierwszych rekordów `lines` (`first 5` albo
 limit strony wywołania) i nie potrzebuje znacznika encji, `lines` pliku UTF-8
@@ -64,7 +66,8 @@ bajtach, są czytane w całości.
 
 `start` i `end` są przesunięciami bajtowymi wiersza w pliku w postaci
 zapisanej, bez zakończenia wiersza, także dla plików, które nie są w UTF-8.
-Są pomijane w rekordach `content` zawierających zakres wierszy.
+Są pomijane w rekordach `content` zawierających jeden lub kilka zakresów
+wierszy.
 
 ## Parametry {#parameters}
 

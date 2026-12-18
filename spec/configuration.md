@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Configuration `nurt-config/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-05 -->
+<!-- Version:          0.1.13, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Configuration `nurt-config/1`
@@ -60,7 +60,8 @@ The level that set each key is recorded. It is reported, for example, by
 `log.status` for the effective trash limits.
 
 A key that the format does not define is ignored and reported to the
-caller; a value that does not match the type of its key is an error that
+caller as the notable effect `unknown_config_key` with the key and its file,
+once for each session; a value that does not match the type of its key is an error that
 names the key, the level and the file.
 
 ## 3. Project files and trust
@@ -134,6 +135,7 @@ unit that represents the value exactly: `"120s"` is written as `"2m"`,
 | `NURT_PROJECT_ROOTS` | `scope.project_roots` | list |
 | `NURT_TRUSTED_PROJECTS` | `scope.trusted_projects` | list |
 | `NURT_TRASH` | `nurt-trash.enabled` | boolean |
+| `NURT_TRASH_ANCHORS` | `nurt-trash.anchors` | list |
 | `NURT_LOG_MAX_OPS` | `nurt-log.max_ops` | text |
 | `NURT_TRASH_MAX_AGE` | `nurt-trash.max_age` | text |
 | `NURT_TRASH_MAX_SIZE` | `nurt-trash.max_size` | text |
@@ -216,7 +218,7 @@ Without the approval the answer is the same as for a threshold: the status `plan
 
 ### 7.4 `[nurt-trash]` and `[nurt-log]`
 
-`[nurt-trash]` holds the keeping of previous content in the trash (`nurt.trash`): retention by age and size, the age floor and the volumes. `[nurt-log]` holds the steps of the operation log (`nurt.log`) that `undo` can reverse: the step limit, its floor and the sessions. Release 0.1.12 and earlier used one section `[journal]` for both; a key of that section is a configuration error whose message names the new key (for example `journal.max_ops` → `nurt-log.max_ops`, `journal.max_age` → `nurt-trash.max_age`). The variables `NURT_JOURNAL_*` became `NURT_TRASH_*` and `NURT_LOG_MAX_OPS`.
+`[nurt-trash]` holds the keeping of previous content in the trash (`nurt.trash`): retention by age and size, the age floor and the volumes. `[nurt-log]` holds the steps of the operation log (`nurt.log`) that `undo` can reverse: the step limit, its floor and the sessions. Release 0.1.13 and earlier used one section `[journal]` for both; a key of that section is a configuration error whose message names the new key (for example `journal.max_ops` → `nurt-log.max_ops`, `journal.max_age` → `nurt-trash.max_age`). The variables `NURT_JOURNAL_*` became `NURT_TRASH_*` and `NURT_LOG_MAX_OPS`.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -238,6 +240,7 @@ Without the approval the answer is the same as for a threshold: the status `plan
 | `nurt-log.count_undo_as_op` | boolean | `true` | an undo counts as a step |
 | `nurt-log.history_keep` | integer | `1000` | expired entries whose metrics are kept for `history` |
 | `nurt-trash.dir_name` | text | `.nurt` | directory that holds `nurt.log` and `nurt.trash` on a volume without the system directories of `nurt setup` |
+| `nurt-trash.anchors` | list of paths | `[]` | directories that hold `nurt.log` and `nurt.trash` instead of the system directories and the highest writable directory of a volume: the trash of a volume lies in the first listed directory on it, a volume without one keeps no trash, the command log lies in the first listed directory on the volume of the state directory, otherwise in the state directory; test harnesses and sandboxes keep their changes apart from the trash of the account with it: such an instance shares the state directory of the account but reads its trash directories from the listed directories, so it neither uses nor records a trash directory of the account in `volumes.json` and never moves the sequence and the index of the account |
 | `nurt-trash.volumes.network` | boolean | `false` | keep a trash on network volumes |
 | `nurt-trash.volumes.removable` | boolean | `false` | keep a trash on removable volumes |
 | `nurt-trash.volume` | table by mount point | empty | settings of one volume: `enabled`, `reserve`, `soft`, `max_ops`, `max_age`, `max_size`; absent keys are inherited |
@@ -340,7 +343,7 @@ limits.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `loop.max_iterations` | integer | `10000` | largest number of iterations of a `repeat` or `while` without `limit` (an explicit `limit` replaces both loop keys); reaching it ends `repeat` with `E_LIMIT` and `while` normally, and the report says so |
+| `loop.max_iterations` | integer | `10000` | largest number of iterations of a `repeat` or `while` without `limit` (an explicit `limit` replaces both loop keys); reaching it ends `repeat` with `E_LIMIT` (`E_ROLLED_BACK` with the cause `E_LIMIT` when the changes of the loop are rolled back) and `while` normally, and the report says so |
 | `loop.max_time` | duration | `10m` | longest time of a `repeat` or `while` without `limit`, with the same outcome |
 | `function.max_depth` | integer, 1 to 1024 | `64` | deepest nesting of calls of functions defined with `define`; deeper recursion ends with `E_LIMIT` |
 

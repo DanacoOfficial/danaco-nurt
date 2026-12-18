@@ -6,7 +6,7 @@
 // Responsibility:   Source file crates/nurt-ffi/tests/abi/node/engine_test.js.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Interface test of libnurt through a Node-API module, against the engine of

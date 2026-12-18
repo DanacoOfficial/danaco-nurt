@@ -6,7 +6,7 @@
 // Responsibility:   Read positions in spool files, output cursors and reading of complete lines from a position.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Read positions in spool files, output cursors and reading of complete

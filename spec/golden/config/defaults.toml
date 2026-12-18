@@ -39,6 +39,7 @@ age_clock = "wall"
 pin_max_age = "1d"
 overwrite = "exchange"
 dir_name = ".nurt"
+anchors = []
 
 [nurt-log]
 max_ops = 30

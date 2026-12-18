@@ -6,7 +6,7 @@
 // Responsibility:   The recorded run of the npm commands that change the files of a project.
 // Dependencies:     nurt-npm, nurt-core, nurt-contracts, nurt-interp-host
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-15
+// Version:          0.1.13, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The recorded run of the npm commands that change a project.

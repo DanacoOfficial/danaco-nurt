@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.blame.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.blame
@@ -35,7 +35,8 @@ ustawiono `find_moves` lub `find_copies`. Tożsamości są mapowane przez
 
 Bez `revision` adnotacją obejmowany jest plik drzewa roboczego po zastosowaniu
 wbudowanych konwersji (`core.autocrlf`, `eol`, `text`); programy filtrujące nie
-są uruchamiane. Wiersze, które różnią się od `HEAD`, nie należą do żadnej
+są uruchamiane, a gdy atrybut `filter` pliku wskazuje jeden z nich, raport
+odnotowuje `filter_not_applied`. Wiersze, które różnią się od `HEAD`, nie należą do żadnej
 rewizji: ich rewizją jest identyfikator pusty (null), a ich autorem
 `Not Committed Yet`. Plik, który jest w poczekalni, ale nie ma go w `HEAD`, ma
 tylko takie wiersze. Z `revision` adnotacją obejmowany jest plik z tej rewizji.

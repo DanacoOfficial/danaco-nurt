@@ -6,7 +6,7 @@
 // Responsibility:   Repository access for differences and status.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repository access for differences and status: opening without external
@@ -18,7 +18,7 @@
 //! are compared after the built-in conversions only (`core.autocrlf`,
 //! `core.eol`, `text`, `eol`, `ident`, `working-tree-encoding`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path as StdPath, PathBuf};
 
 use bstr::{BStr, BString, ByteSlice};
@@ -57,21 +57,27 @@ pub struct Opened {
 /// removes the filter driver sections from its in-memory configuration so
 /// that no filter program is started.
 ///
+/// The removed drivers are recorded in the repository
+/// ([`GitRepo::unrun_filters`]); a [`Reader`] made with [`Reader::for_repo`]
+/// notes `filter_not_applied` for the files it reads whose `filter`
+/// attribute names one of them, and only for those.
+///
 /// # Errors
 ///
 /// As [`GitRepo::discover`].
 pub fn open_repository(path: &StdPath, ctx: &ExecCtx) -> Result<Opened, Error> {
     let mut repo = GitRepo::discover(path, ctx)?;
-    let mut notes = Vec::new();
-    strip_filter_drivers(repo.gix_mut(), &mut notes)?;
-    Ok(Opened { repo, notes })
+    let drivers = strip_filter_drivers(repo.gix_mut())?;
+    repo.set_unrun_filters(drivers);
+    Ok(Opened {
+        repo,
+        notes: Vec::new(),
+    })
 }
 
-/// Removes the filter drivers from the configuration and records notes.
-fn strip_filter_drivers(
-    repo: &mut gix::Repository,
-    notes: &mut Vec<NotableEntry>,
-) -> Result<(), Error> {
+/// Removes the filter drivers from the configuration and returns the names
+/// of those that name a program, in order.
+fn strip_filter_drivers(repo: &mut gix::Repository) -> Result<Vec<String>, Error> {
     let mut drivers = Vec::new();
     let mut snapshot = repo.config_snapshot_mut();
     let ids: Vec<_> = snapshot
@@ -98,13 +104,7 @@ fn strip_filter_drivers(
         .map_err(|error| read_error("configuration", &error))?;
     drivers.sort();
     drivers.dedup();
-    if !drivers.is_empty() {
-        let mut note = NotableEntry::new(Notable::FilterNotApplied);
-        note.count = Some(drivers.len() as u64);
-        note.detail = Some(format!("filter drivers not run: {}", drivers.join(", ")));
-        notes.push(note);
-    }
-    Ok(())
+    Ok(drivers)
 }
 
 /// Error of a failed read of repository data.
@@ -285,6 +285,12 @@ pub struct Reader<'r> {
     index: gix::worktree::IndexPersistedOrInMemory,
     attributes: Option<gix::AttributeStack<'r>>,
     attribute_out: Option<gix::attrs::search::Outcome>,
+    /// Matches of the attribute `filter`.
+    filter_out: Option<gix::attrs::search::Outcome>,
+    /// Filter drivers removed from the configuration of the repository.
+    unrun_filters: BTreeSet<String>,
+    /// Files read whose `filter` attribute names a removed driver, by driver.
+    unfiltered: BTreeMap<String, BTreeSet<String>>,
     filemode: bool,
 }
 
@@ -319,6 +325,9 @@ impl<'r> Reader<'r> {
         let attribute_out = attributes
             .as_ref()
             .map(|stack| stack.selected_attribute_matches(["diff"]));
+        let filter_out = attributes
+            .as_ref()
+            .map(|stack| stack.selected_attribute_matches(["filter"]));
         let filemode = repo
             .config_snapshot()
             .boolean("core.fileMode")
@@ -330,8 +339,75 @@ impl<'r> Reader<'r> {
             index,
             attributes,
             attribute_out,
+            filter_out,
+            unrun_filters: BTreeSet::new(),
+            unfiltered: BTreeMap::new(),
             filemode,
         })
+    }
+
+    /// Prepares a reader for `repo` that notes the files it reads without
+    /// the filter driver their `filter` attribute names, because the driver
+    /// was removed from the configuration ([`GitRepo::unrun_filters`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Reader::new`].
+    pub fn for_repo(repo: &'r GitRepo) -> Result<Self, Error> {
+        let mut reader = Self::new(repo.gix())?;
+        reader.unrun_filters = repo.unrun_filters().iter().cloned().collect();
+        Ok(reader)
+    }
+
+    /// `filter_not_applied`, one note per removed filter driver that the
+    /// `filter` attribute of a file read so far names, with the first such
+    /// file and the number of them. A driver that no file read uses has no
+    /// effect on the result and gets no note.
+    #[must_use]
+    pub fn filter_notes(&self) -> Vec<NotableEntry> {
+        self.unfiltered
+            .iter()
+            .map(|(driver, paths)| {
+                let mut note = NotableEntry::new(Notable::FilterNotApplied);
+                note.path = paths.first().cloned();
+                note.count = Some(paths.len() as u64);
+                note.detail = Some(format!(
+                    "filter driver `{driver}` not run, the content is compared unfiltered"
+                ));
+                note
+            })
+            .collect()
+    }
+
+    /// Records `path` when its `filter` attribute names a removed driver: its
+    /// content was compared without that filter. Reading a working tree file
+    /// records it; a caller that compares files through another pipeline,
+    /// such as the status of the library, records the files it found changed.
+    pub fn note_unfiltered(&mut self, path: &BStr) {
+        if self.unrun_filters.is_empty() {
+            return;
+        }
+        let (Some(stack), Some(out)) = (self.attributes.as_mut(), self.filter_out.as_mut()) else {
+            return;
+        };
+        let Ok(platform) = stack.at_entry(path, None) else {
+            return;
+        };
+        out.reset();
+        platform.matching_attributes(out);
+        let Some(found) = out.iter_selected().next() else {
+            return;
+        };
+        let gix::attrs::StateRef::Value(value) = found.assignment.state else {
+            return;
+        };
+        let driver = value.as_bstr().to_str_lossy();
+        if self.unrun_filters.contains(driver.as_ref()) {
+            self.unfiltered
+                .entry(driver.into_owned())
+                .or_default()
+                .insert(path.to_str_lossy().into_owned());
+        }
     }
 
     /// The index the reader uses.
@@ -414,6 +490,7 @@ impl<'r> Reader<'r> {
         }
         let mode = self.file_mode(&metadata, index_mode);
         let file = std::fs::File::open(&full).map_err(|error| read_error("file", &error))?;
+        self.note_unfiltered(path);
         let Some(pipeline) = self.pipeline.as_mut() else {
             return Ok(None);
         };
@@ -434,6 +511,10 @@ impl<'r> Reader<'r> {
     ///
     /// Fails when a filter rejects the data.
     pub fn to_git(&mut self, path: &BStr, data: &[u8]) -> Result<Vec<u8>, Error> {
+        if self.pipeline.is_none() {
+            return Ok(data.to_vec());
+        }
+        self.note_unfiltered(path);
         let Some(pipeline) = self.pipeline.as_mut() else {
             return Ok(data.to_vec());
         };

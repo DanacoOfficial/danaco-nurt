@@ -6,7 +6,7 @@
 // Responsibility:   The `git.branch` command.
 // Dependencies:     bstr, command, gix_hash, gix_ref, nurt_contracts, sha2, switch, trash
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.branch` command.
@@ -657,6 +657,20 @@ fn not_merged(repo: &gix::Repository, name: &str) -> Error {
 fn head_branch(repo: &gix::Repository) -> Result<Option<FullName>> {
     let head = repo.head().map_err(read_error)?;
     Ok(head.referent_name().map(ToOwned::to_owned))
+}
+
+/// Directory of another working tree that has the branch `full` checked out.
+///
+/// `git` refuses to check out such a branch a second time.
+///
+/// # Errors
+///
+/// `E_IO` when the working trees of the repository cannot be read.
+pub fn checked_out_elsewhere(repo: &gix::Repository, full: &FullName) -> Result<Option<AbsPath>> {
+    Ok(worktree_heads(repo)?
+        .into_iter()
+        .find(|(branch, _)| branch == full)
+        .map(|(_, path)| path))
 }
 
 /// Branches checked out in the other working trees, with their directories.

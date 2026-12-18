@@ -6,7 +6,7 @@
 // Responsibility:   The numbers the site quotes: counted from the repository at build time or measured in a recorded run, each with a short label (for a measurement the version, the platform and the date). Pages use the Fact component, so that a number is written in one place only.
 // Dependencies:     node:fs, website.config.site
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -62,6 +62,14 @@ function readJson(file: string): Record<string, unknown> {
   return JSON.parse(readFileSync(location, 'utf8')) as Record<string, unknown>;
 }
 
+// The catalog index lists one file for the core commands and one for each optional group.
+const catalogIndex = readFileSync(path.join(repositoryRoot, 'catalog/_index.toml'), 'utf8');
+const coreCommandCount = Number(/\[\[file\]\]\s*name = "core"[\s\S]*?commands = (\d+)/.exec(catalogIndex)?.[1]);
+const catalogFiles = (catalogIndex.match(/^\[\[file\]\]/gm) ?? []).length;
+if (!Number.isFinite(coreCommandCount) || catalogFiles < 2) {
+  throw new Error('facts: catalog/_index.toml has no core entry or no optional group');
+}
+
 const taskDomains = readdirSync(path.join(repositoryRoot, 'bench/tasks')).filter((name) => /^\d\d-/.test(name));
 const publicTasks = taskDomains.reduce((sum, domain) => sum + countEntries(`bench/tasks/${domain}`, (name) => name.endsWith('.json')), 0);
 const heldOutTasks = (readJson('bench/tasks/holdout.json').tasks as unknown[]).length;
@@ -82,17 +90,17 @@ export const facts: Record<FactId, Fact> = {
     href: '/docs/commands/',
   },
   coreCommands: {
-    value: '37',
-    kind: 'stated',
+    value: String(coreCommandCount),
+    kind: 'counted',
     label: { en: 'core commands', pl: 'poleceń rdzenia' },
-    source: { en: 'documentation index, docs/site/index.md', pl: 'indeks dokumentacji, docs/site/index.md' },
+    source: { en: 'the core entry of catalog/_index.toml', pl: 'wpis core w catalog/_index.toml' },
     href: '/docs/guide/',
   },
   optionalGroups: {
-    value: '21',
-    kind: 'stated',
+    value: String(catalogFiles - 1),
+    kind: 'counted',
     label: { en: 'optional command groups', pl: 'opcjonalnych grup poleceń' },
-    source: { en: 'documentation index, docs/site/index.md', pl: 'indeks dokumentacji, docs/site/index.md' },
+    source: { en: 'the other entries of catalog/_index.toml', pl: 'pozostałe wpisy w catalog/_index.toml' },
     href: '/docs/guide/',
   },
   crates: {
@@ -173,6 +181,15 @@ export const facts: Record<FactId, Fact> = {
     href: '/project/license/',
   },
 };
+
+// The figures that the prose of the data modules quotes, so that a number written in a sentence follows the repository at every build.
+export const commandCount = facts.commands.value;
+export const commandGroupCount = String(catalogFiles);
+
+// Replaces the placeholders {commands} and {commandGroups} of a text of the interface dictionaries, which have no access to the repository.
+export function fillFacts(text: string): string {
+  return text.replaceAll('{commands}', commandCount).replaceAll('{commandGroups}', commandGroupCount);
+}
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

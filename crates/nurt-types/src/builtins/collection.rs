@@ -6,7 +6,7 @@
 // Responsibility:   Functions of lists of scalars: sum, sort, reverse and the item at a position.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Functions of lists of scalars: `sum`, `sort`, `reverse` and `at`.
@@ -19,6 +19,7 @@ use nurt_contracts::value::Value;
 
 use super::{Args, context};
 use crate::access::single_value;
+use crate::arith::MAX_INT;
 use crate::compare::{comparable, compare};
 use crate::errors::{invalid_argument, overflow, type_error};
 
@@ -68,7 +69,11 @@ fn sum(args: &Args) -> Result<Value> {
             }
         }
     }
-    Ok(fraction.map_or(Value::Int(whole), Value::Number))
+    match fraction {
+        Some(total) => Ok(Value::Number(total)),
+        None if (-MAX_INT..=MAX_INT).contains(&whole) => Ok(Value::Int(whole)),
+        None => Err(overflow("`sum`", "int")),
+    }
 }
 
 /// `sort(list)` and `sort(list, "desc")`: the items in ascending or

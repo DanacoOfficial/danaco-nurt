@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Trash and file system contract. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Trash and file system contract
@@ -277,7 +277,10 @@ entries of other accounts, so a host that starts often may set a review
 interval (`LogBuilder::review_interval`; the program `nurt` sets 60
 seconds). Within the interval after a review `recover` skips the expiry pass,
 unless the boot changed, the account made an operation (the length of its
-operation index changed) or the retention settings changed. The record of the
+operation index changed) or the retention settings changed. `undo` and `redo`
+run the expiry pass under the same rule before they read the entries, so an
+entry that later operations put over the step limit is never undone within
+the interval. The record of the
 last review is the file `review-stamp.json` in the state directory. The space
 service, `sweep`, `trash.limits`, `trash.pin` and `trash.purge` do not
 consult the interval. An entry can therefore outlive its age limit by at most

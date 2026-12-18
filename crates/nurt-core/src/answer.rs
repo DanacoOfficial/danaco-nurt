@@ -6,7 +6,7 @@
 // Responsibility:   The answer in sentences that opens the text of the result of a command written in natural language, in the language of the command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The answer in sentences.

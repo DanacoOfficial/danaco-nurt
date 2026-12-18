@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.diff.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.diff
@@ -63,7 +63,9 @@ Brak znaku nowego wiersza na końcu pliku jest zapisywany jako wiersz
 
 Programy konwersji tekstu (`diff.<driver>.textconv`) i sterowniki filtrów nie
 są uruchamiane: porównywana jest zapisana zawartość, a raport odnotowuje
-`filter_not_applied`.
+`filter_not_applied` dla odczytanych plików, których atrybut `diff` lub
+`filter` wskazuje taki program; skonfigurowany sterownik filtru, którego nie
+używa żaden odczytany plik, nie jest odnotowywany.
 
 ### Identyfikatory fragmentów {#hunk-identifiers}
 

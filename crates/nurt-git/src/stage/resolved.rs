@@ -6,7 +6,7 @@
 // Responsibility:   Staging of resolved conflicts together with the working tree files that hold them.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-30
+// Version:          0.1.13, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Staging of resolved conflicts together with the working tree files that
@@ -128,6 +128,7 @@ pub(crate) fn plan_resolved(repo: &GitRepo, items: &[(BString, Resolved)]) -> Re
         untracked: None,
         blobs: BTreeMap::new(),
         changes: Vec::new(),
+        embedded: Vec::new(),
     };
     for (path, resolved) in items {
         match resolved {
@@ -149,6 +150,7 @@ pub(crate) fn plan_resolved(repo: &GitRepo, items: &[(BString, Resolved)]) -> Re
         changes: builder.changes,
         excluded: 0,
         ignored: Vec::new(),
+        embedded: Vec::new(),
     })
 }
 

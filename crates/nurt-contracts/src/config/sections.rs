@@ -6,7 +6,7 @@
 // Responsibility:   The configuration `nurt-config/1` and its sections, one structure per table of the TOML file.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -256,6 +256,16 @@ pub struct NurtTrashConfig {
     /// log (`nurt.log`) and the trash (`nurt.trash`) on a volume without the
     /// system directories that `nurt setup` prepares. Default `.nurt`.
     pub dir_name: String,
+    /// Key `nurt-trash.anchors`, variable `NURT_TRASH_ANCHORS` (list separated
+    /// by `:`, `;` on Windows): directories that hold the command log and the
+    /// trash instead of the system directories and the highest writable
+    /// directory of a volume. The trash of a volume lies in the first listed
+    /// directory on that volume, a volume without one keeps no trash, and the
+    /// command log lies in the first listed directory on the volume of the
+    /// state directory, otherwise in the state directory. Test harnesses and
+    /// sandboxes use it to keep their changes apart from the trash of the
+    /// account. Default empty.
+    pub anchors: Vec<String>,
     /// Keys `nurt-trash.volumes.*`: trash on network and removable volumes.
     pub volumes: VolumeClasses,
     /// Keys `nurt-trash.volume."<mount point>".*`: settings of one volume.
@@ -280,6 +290,7 @@ impl Default for NurtTrashConfig {
             pin_max_age: DurationSetting::from_secs(24 * 3600),
             overwrite: OverwriteStrategy::Exchange,
             dir_name: ".nurt".to_owned(),
+            anchors: Vec::new(),
             volumes: VolumeClasses::default(),
             volume: IndexMap::new(),
         }

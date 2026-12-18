@@ -6,7 +6,7 @@
 // Responsibility:   Symbol index of a directory tree.
 // Dependencies:     nurt_contracts, serde, sha2, walk
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-03
+// Version:          0.1.13, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Symbol index of a directory tree.

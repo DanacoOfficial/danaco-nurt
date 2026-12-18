@@ -6,7 +6,7 @@
 // Responsibility:   Environment of a started program.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Environment of a started program.
@@ -182,23 +182,28 @@ impl ChildEnv {
 
 /// Checks that the name of the variable is valid.
 fn check_name(name: &str) -> Result<()> {
-    let problem = if name.is_empty() {
-        Some(("empty_environment_name", "is empty"))
-    } else if name.contains('=') {
-        Some(("equals_in_environment_name", "contains `=`"))
-    } else if name.contains('\0') {
-        Some(("nul_in_environment", "contains a NUL character"))
-    } else {
-        None
-    };
-    match problem {
-        Some((code, reason)) => Err(Error::new(
-            ErrorCode::Arg,
-            format!("the environment variable name `{name}` {reason}; give a name without it"),
+    let (code, message) = if name.is_empty() {
+        (
+            "empty_environment_name",
+            "the name of an environment variable is empty; give the variable a name".to_owned(),
         )
-        .with_problem(code)),
-        None => Ok(()),
-    }
+    } else if name.contains('=') {
+        (
+            "equals_in_environment_name",
+            format!("the environment variable name `{name}` contains `=`; give a name without it"),
+        )
+    } else if name.contains('\0') {
+        (
+            "nul_in_environment",
+            format!(
+                "the environment variable name `{name}` contains a NUL character; give a name \
+                 without it"
+            ),
+        )
+    } else {
+        return Ok(());
+    };
+    Err(Error::new(ErrorCode::Arg, message).with_problem(code))
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

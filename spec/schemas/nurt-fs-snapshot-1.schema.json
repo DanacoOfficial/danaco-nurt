@@ -29,6 +29,7 @@
         "type": { "enum": ["file", "dir", "symlink"] },
         "content_utf8": { "type": "string", "description": "Content of a file that is valid UTF-8." },
         "content_base64": { "type": "string", "contentEncoding": "base64", "description": "Content of any other file, standard alphabet with padding." },
+        "repeat": { "type": "integer", "minimum": 1, "description": "Number of copies of the content that form the file; the whole file is at most 64 MiB." },
         "mode": { "type": "string", "pattern": "^[0-7]{4}$", "x-nurt-system-specific": true, "description": "Permission bits as four octal digits; not compared on Windows." },
         "mtime": { "type": "string", "format": "date-time", "x-nurt-volatile": true, "description": "Modification time as an RFC 3339 instant in UTC; compared only on request." },
         "target": { "type": "string", "description": "Link target as stored in the link." }
@@ -37,11 +38,11 @@
         { "not": { "required": ["content_utf8", "content_base64"] } },
         {
           "if": { "properties": { "type": { "const": "symlink" } } },
-          "then": { "required": ["target"], "not": { "anyOf": [{ "required": ["content_utf8"] }, { "required": ["content_base64"] }] } }
+          "then": { "required": ["target"], "not": { "anyOf": [{ "required": ["content_utf8"] }, { "required": ["content_base64"] }, { "required": ["repeat"] }] } }
         },
         {
           "if": { "properties": { "type": { "const": "dir" } } },
-          "then": { "not": { "anyOf": [{ "required": ["content_utf8"] }, { "required": ["content_base64"] }, { "required": ["target"] }] } }
+          "then": { "not": { "anyOf": [{ "required": ["content_utf8"] }, { "required": ["content_base64"] }, { "required": ["repeat"] }, { "required": ["target"] }] } }
         },
         {
           "if": { "properties": { "type": { "const": "file" } } },

@@ -6,7 +6,7 @@
 // Responsibility:   The `replace` command: replacement of text in files, in input lines or content, and of input matches.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `replace` command: replacement of text in files, in input lines or
@@ -1220,7 +1220,7 @@ impl<'o> Run<'o> {
         if let Some(if_match) = if_match {
             check_expectation(
                 &target.path,
-                &Observed::Present(file.meta.clone(), Some(file.hash)),
+                &Observed::Present(file.entry.clone(), Some(file.hash)),
                 if_match.expected(&target.path),
             )?;
         }

@@ -6,7 +6,7 @@
 // Responsibility:   Requests and outcomes of the log, the LogStore interface and the admission of operations.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -917,6 +917,26 @@ pub trait LogStore: Send + Sync {
     fn session_changes(&self, query: &SessionChangesQuery) -> Result<SessionChanges> {
         let _ = query;
         Err(unsupported("session reports"))
+    }
+
+    /// [`session_changes`](Self::session_changes) that calls `check` before
+    /// the files of each path are read, so that the time limit or the
+    /// cancellation of the call ends the reading of a long session.
+    ///
+    /// The default implementation calls `check` once and then
+    /// [`session_changes`](Self::session_changes).
+    ///
+    /// # Errors
+    ///
+    /// Fails with the first error of `check` and as
+    /// [`session_changes`](Self::session_changes).
+    fn session_changes_checked(
+        &self,
+        query: &SessionChangesQuery,
+        check: &mut dyn FnMut() -> Result<()>,
+    ) -> Result<SessionChanges> {
+        check()?;
+        self.session_changes(query)
     }
 
     /// Net changes of the files of one entry, whatever its session, with the

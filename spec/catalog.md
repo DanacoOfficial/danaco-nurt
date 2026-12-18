@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Command catalog `nurt-catalog/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-05 -->
+<!-- Version:          0.1.13, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Command catalog `nurt-catalog/1`
@@ -137,7 +137,7 @@ command. They apply to every command and are never listed in catalog files.
 | `max_chars` | `int = 0` (no limit) | limit of a single text field of the result; truncated fields carry `truncated: true` |
 | `budget_chars` | `int = 0` (no limit) | limit of the text of the whole response: a longer text is cut after the last line that fits and ends with a note that names the file with the full result and the continuation; `format: json` is not cut |
 | `save_to` | `path` | write the full result to a file (UTF-8) instead of returning it |
-| `timeout` | `duration = 120s` | time limit of the whole program (`run timeout:` limits one program) |
+| `timeout` | `duration = 120s` | time limit of the whole program, longer than 0 (`0s` is `E_ARG`); `run timeout:` limits one program |
 | `session` | `text` | session identifier recorded in the trash |
 | `language` | `enum(en\|pl) = en` | language of help and hints; codes, fields and keywords are always English |
 | `script` | `bool = false` | script mode: several pipelines, each a separate operation |
