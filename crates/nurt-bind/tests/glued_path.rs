@@ -6,7 +6,7 @@
 // Responsibility:   An unquoted path that the lexer reads as an expression.
 // Dependencies:     bind_support, nurt_bind, nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-15
+// Version:          0.1.13, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

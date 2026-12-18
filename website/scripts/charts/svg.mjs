@@ -6,7 +6,7 @@
 // Responsibility:   Drawing helpers for the charts of the site: the canvas with the title and the description, text, bars, legends and the SVG envelope. The colours are classes (ch-*) that the style file of the Chart component maps to the tokens of the two themes, so one file serves both themes.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-17
+// Version:          0.1.13, 2026-12-17
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Approximate advance of one character in the units of the drawing; a label wider than its room stops the generator.

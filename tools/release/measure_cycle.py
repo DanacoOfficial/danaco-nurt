@@ -7,7 +7,7 @@
 # Responsibility:   Measures the time and the disk use of the compile, test and release build steps of the development cycle.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-09
+# Version:          0.1.13, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Measure the time and the disk use of the steps of the development cycle.

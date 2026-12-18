@@ -6,7 +6,7 @@
 // Responsibility:   Room for the steps of a forced restore at addresses that another program occupied
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-16
+// Version:          0.1.13, 2026-12-16
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;

@@ -6,7 +6,7 @@
 // Responsibility:   Notes of a change whose target is a directory: the kind of the target and the counts below it.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 /// Note of a change whose target is a directory. The report reads it for the

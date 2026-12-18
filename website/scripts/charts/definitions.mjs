@@ -6,7 +6,7 @@
 // Responsibility:   The charts of the site: for each chart the reader of its data (sources.mjs) and the drawing in both languages, with the title, the description for screen readers, the caption and the table of the data. A chart holds no number of its own; every value comes from a file of the repository.
 // Dependencies:     website.scripts.charts.svg, website.scripts.charts.sources
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-17
+// Version:          0.1.13, 2026-12-17
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { horizontalBars } from './svg.mjs';

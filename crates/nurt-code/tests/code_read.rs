@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `code.read` stage on a project in the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit, index_support
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-03
+// Version:          0.1.13, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `code.read` stage on a project in the virtual file system:

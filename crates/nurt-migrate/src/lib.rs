@@ -6,7 +6,7 @@
 // Responsibility:   Translation of shell scripts into Danaco Nurt programs.
 // Dependencies:     language, migrate, nurt_bind, nurt_correct, report, translate
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of shell scripts into Danaco Nurt programs.

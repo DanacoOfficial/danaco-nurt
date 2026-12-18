@@ -6,7 +6,7 @@
 // Responsibility:   Source file editors/tree-sitter-nurt/variant-c/src/scanner.c.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 #include "tree_sitter/parser.h"

@@ -6,7 +6,7 @@
 // Responsibility:   Every correction corpus of `tests/language/correction` run through the full pipeline, with the measures of each corpus directory.
 // Dependencies:     corpus_support
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

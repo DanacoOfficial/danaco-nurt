@@ -7,7 +7,7 @@
 # Responsibility:   Checks that undo and redo restore every change on every volume of the host.
 # Dependencies:     python3, the nurt executable under test
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-08
+# Version:          0.1.13, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 #
 # Usage: python3 -I undo.py NURT [--results DIR] [--volume NAME=DIR ...] [--directory NAME] [--only TEXT ...]

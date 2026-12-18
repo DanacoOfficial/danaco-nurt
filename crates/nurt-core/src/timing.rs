@@ -6,7 +6,7 @@
 // Responsibility:   Durations of the runs of a session and the growth of a run over the one before it.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Durations of the runs of a session.

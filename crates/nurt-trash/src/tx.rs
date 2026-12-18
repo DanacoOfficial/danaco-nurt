@@ -6,7 +6,7 @@
 // Responsibility:   Mutation transaction implementation.
 // Dependencies:     nurt_contracts, nurt_fs, sha2
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mutation transaction implementation.

@@ -7,7 +7,7 @@
 # Responsibility:   Measures the share of every crate, own and external, in the size of the library and of the executable with cargo bloat.
 # Dependencies:     cargo-bloat
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-10
+# Version:          0.1.13, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Measure the share of the crates in the size of the library `nurt-ffi` and of the executable `nurt`.

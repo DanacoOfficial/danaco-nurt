@@ -11,7 +11,7 @@ commands: [attributes, info, find, services, package.install, package.list, crea
 <!-- Responsibility:   Guide: permissions, services, packages and file names on Linux and macOS. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # unix

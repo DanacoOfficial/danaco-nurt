@@ -6,7 +6,7 @@
 // Responsibility:   Process exit codes of the node personality.
 // Dependencies:     std
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Exit codes of the node personality.

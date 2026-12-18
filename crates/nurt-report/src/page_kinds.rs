@@ -6,7 +6,7 @@
 // Responsibility:   Splits a page of records of several kinds into one page per kind.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Splits a page of records of several kinds into one page per kind.

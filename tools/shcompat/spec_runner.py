@@ -7,7 +7,7 @@
 # Responsibility:   Runs the Oils spec tests against bash, dash and the Nurt interpreters and writes the conformance report.
 # Dependencies:     python3 (standard library only)
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-04
+# Version:          0.1.13, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Runs the Oils spec tests against bash, dash and the Nurt interpreters.
@@ -451,7 +451,7 @@ Module:           tests/shcompat/REPORT.md
 Responsibility:   Conformance report of the sh and bash interpreter against the Oils spec tests.
 Dependencies:     tools/shcompat/spec_runner.py
 Author:           Danaco Official
-Version:          0.1.12, 2026-12-03
+Version:          0.1.13, 2026-12-03
 License:          see the LICENSE file or https://www.danaco-group.pl
 -->
 """

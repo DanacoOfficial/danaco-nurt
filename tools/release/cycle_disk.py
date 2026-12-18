@@ -7,7 +7,7 @@
 # Responsibility:   Reports the free space, limits the size of the shared Cargo build directory and stops a build when the disk is nearly full.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-09
+# Version:          0.1.13, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Keep the shared Cargo build directory within its limit and the disk free.

@@ -6,7 +6,7 @@
 // Responsibility:   Undo of one entry of the setup log, used by the rollback of a run and by Undo of a finished installation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Undo of one entry of the setup log.

@@ -6,7 +6,7 @@
 // Responsibility:   Checks the manifests of the workspace against `tables/crate-graph.toml`.
 // Dependencies:     toml
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks the manifests of the workspace against `tables/crate-graph.toml`.

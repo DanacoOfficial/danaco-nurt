@@ -6,7 +6,7 @@
 // Responsibility:   Directory walks on the real file system for differential and performance tests.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Directory walks on the real file system for differential and performance tests.

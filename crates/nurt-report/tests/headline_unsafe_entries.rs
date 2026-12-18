@@ -6,7 +6,7 @@
 // Responsibility:   The first line of an extraction that skipped the members whose path leaves the target directory.
 // Dependencies:     nurt_contracts, nurt_report
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-14
+// Version:          0.1.13, 2026-12-14
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The first line of the result of an extraction names the members that it

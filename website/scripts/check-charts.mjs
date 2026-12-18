@@ -6,7 +6,7 @@
 // Responsibility:   Checks that the charts of the site agree with the data of the repository: the files of src/generated/charts equal a fresh drawing from the present data, every chart of a page of dist/ carries the hash of the present data, has a title, a description and a table of its data, and every chart is used in both languages on the same pages. A chart drawn from older data, or a page built before the data changed, fails the check.
 // Dependencies:     node:fs, node:path, website.scripts.charts.index
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-17
+// Version:          0.1.13, 2026-12-17
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';

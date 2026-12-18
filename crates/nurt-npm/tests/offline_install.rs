@@ -6,7 +6,7 @@
 // Responsibility:   Installation, ci, run, pack and uninstall of a local tarball without a network.
 // Dependencies:     nurt-npm, tempfile
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Installation from a local tarball: the package lands in `node_modules`,

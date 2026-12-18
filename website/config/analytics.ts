@@ -6,7 +6,7 @@
 // Responsibility:   Settings of the cookie-free traffic statistics (Umami, self-hosted): the host that is counted and the attributes of the counting script.
 // Dependencies:     website.config.site
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-17
+// Version:          0.1.13, 2026-12-17
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { site } from './site';

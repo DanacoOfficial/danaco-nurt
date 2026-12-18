@@ -7,7 +7,7 @@
 # Responsibility:   The steps after the publication of a release: the check of the published files and their signatures, winget, the repository on GitHub, the announcement, the website, the program of the host, the next release branch and the check of the order of the repository.
 # Dependencies:     tools/release/cycle-lib.sh, tools/release/github-runs.sh, tools/ci/check-branches.sh, .github/workflows/website.yml, .github/repository.json, packaging/release, gh, git, gpg, jq, osslsigncode, unzip, sha256sum
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-15
+# Version:          0.1.13, 2026-12-15
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -euo pipefail

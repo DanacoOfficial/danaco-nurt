@@ -6,7 +6,7 @@
 // Responsibility:   Calls that continue in the background after the wait of the host, and the delivery of their results with the next answer of the session.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-15
+// Version:          0.1.13, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Calls that continue in the background.

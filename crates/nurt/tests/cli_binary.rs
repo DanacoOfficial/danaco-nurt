@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `nurt` executable built by the `cli` feature.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `nurt` executable built by the `cli` feature.

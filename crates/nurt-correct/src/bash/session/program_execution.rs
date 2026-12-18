@@ -6,7 +6,7 @@
 // Responsibility:   Methods of the session that translate the run options of programs, directories, variables and the end of a translation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;

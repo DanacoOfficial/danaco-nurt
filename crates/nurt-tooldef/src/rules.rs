@@ -6,7 +6,7 @@
 // Responsibility:   Rules that adapt the neutral input schema to each tool format.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rules that adapt the neutral input schema to each tool format.

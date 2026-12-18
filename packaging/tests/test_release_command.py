@@ -6,7 +6,7 @@
 # Responsibility:   Tests of tools/release/release.sh and tools/release/github-runs.sh: the arguments, the refusals before any change, the order of the steps, the notes and the choice and the result of the runs of GitHub Actions.
 # Dependencies:     bash, git, jq
 # Author:           Danaco Official
-# Version:          0.1.12, 2026-12-14
+# Version:          0.1.13, 2026-12-14
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of tools/release/release.sh and tools/release/github-runs.sh.

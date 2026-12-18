@@ -6,7 +6,7 @@
 // Responsibility:   Inputs that the fuzz target `correct` once saved as failing, read in every variant of the syntax.
 // Dependencies:     lexical_support, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-14
+// Version:          0.1.13, 2026-12-14
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

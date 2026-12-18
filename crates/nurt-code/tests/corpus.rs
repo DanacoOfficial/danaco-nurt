@@ -6,7 +6,7 @@
 // Responsibility:   Snapshot tests over the sample corpus in `tests/documents/corpus/code`.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, index_support
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Snapshot tests over the sample corpus in `tests/documents/corpus/code`.

@@ -535,7 +535,7 @@ tool-mark tools/release/release.sh
 # The test of the activity gaps feeds a sample home directory of another user.
 user-path bench/activity/test_activity_gaps.py
 
-# Release 0.1.12: the Polish rendering of the note on a shortened text is
+# Release 0.1.13: the Polish rendering of the note on a shortened text is
 # product content, and the detection of single-byte encodings names Polish
 # letters and uses Polish sentences as input of its tests.
 polish-text crates/nurt-core/src/engine/report.rs

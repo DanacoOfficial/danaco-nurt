@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the choice of the affected packages of a test run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the choice of the affected packages of a test run.

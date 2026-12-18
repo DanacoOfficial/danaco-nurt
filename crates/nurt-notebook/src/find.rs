@@ -6,7 +6,7 @@
 // Responsibility:   Text patterns for searching and replacing within cells.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text patterns for searching and replacing within cells.

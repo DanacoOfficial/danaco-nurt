@@ -6,7 +6,7 @@
 // Responsibility:   Data model shared by the interface and the engine: scope, options, layout and checks; events and results in events.rs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Data model of the setup program.

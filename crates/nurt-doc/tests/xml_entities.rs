@@ -6,7 +6,7 @@
 // Responsibility:   Entities, the document type declaration and the limits that protect reading against entity expansion attacks.
 // Dependencies:     nurt_contracts, xml_support
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entities, the document type declaration and the limits that protect

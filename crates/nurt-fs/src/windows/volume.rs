@@ -6,7 +6,7 @@
 // Responsibility:   Classification of Windows volumes and their space figures.
 // Dependencies:     nurt_contracts, volume_flags, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classification of Windows volumes and their space figures.
