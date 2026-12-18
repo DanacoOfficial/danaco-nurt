@@ -6,7 +6,7 @@
 // Responsibility:   Access of retention to the log store.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-05
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Access of retention to the log store.
@@ -211,6 +211,19 @@ pub(crate) trait RetentionStore {
     /// Returns `E_NOT_FOUND` for a volume without an active log and
     /// `E_IO` when a trash directory cannot be listed.
     fn discard_orphan_locks(&self, _volume: &AbsPath, _limit: usize) -> Result<usize> {
+        Ok(0)
+    }
+
+    /// Removes the temporary files of atomic writes that a stopped process
+    /// left in `area` and that are older than ten minutes, examining at most
+    /// `limit` of them. Returns the number of files removed. The default
+    /// implementation writes no such files and removes none.
+    ///
+    /// # Errors
+    ///
+    /// Returns `E_NOT_FOUND` for a volume without an active log and `E_IO`
+    /// when the directory cannot be listed.
+    fn discard_stale_temporaries(&self, _area: Area<'_>, _limit: usize) -> Result<usize> {
         Ok(0)
     }
 

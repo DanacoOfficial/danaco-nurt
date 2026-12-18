@@ -91,7 +91,14 @@ their own version numbers, described in the specification.
   installation without a readable setup log was overwritten with the default
   choices. The update now moves the whole earlier installation to
   `<root>\backup` first, independently of its setup log, so that the folder
-  holds exactly the new version.
+  holds exactly the new version, and an installation without a readable setup
+  log keeps the choices that its files show.
+- The temporary files of atomic writes that a stopped process left
+  (`..nurt-write.<pid>.<n>.<clock>.tmp` on Windows, `.nurt-write.<pid>-<n>-<clock>`
+  on Linux, `.nurt-write.<pid>.<n>` on macOS) stayed in the state directory of
+  the account (`%LOCALAPPDATA%\Nurt`) and in the trash directories for good. The
+  expiry pass at the start of a program and `trash.purge` now remove such a
+  file once it is older than ten minutes, at most 512 per directory and pass.
 - A sentence about the current release in a file that keeps the versions of
   earlier releases (`HISTORICAL_FILES` of `tools/release/bump_version.py`)
   carries the mark `<!-- current-version -->X.Y.Z<!-- /current-version -->`:

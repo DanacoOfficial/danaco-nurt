@@ -6,7 +6,7 @@
 // Responsibility:   Tests of ctx.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::cell::RefCell;
@@ -641,6 +641,52 @@ fn purge_removes_every_orphaned_lock_file_of_the_selected_volume() {
     purge(&env.ctx(), &request).unwrap();
     assert!(orphans.iter().all(|path| !env.exists(path)));
     assert!(env.exists(&other), "the other volume is not selected");
+}
+
+/// Checks that sweep removes the temporary files of atomic writes that a
+/// stopped process left in the state directory and in the trash directory, and
+/// keeps a young file and the file of another writer.
+#[test]
+fn sweep_removes_the_temporary_files_that_a_stopped_process_left() {
+    let env = Env::new(json!({}));
+    env.commit_all(HOME, 1..=1);
+    let in_state = state_dir()
+        .join_name("..nurt-write.4242.7.1a2b.tmp")
+        .unwrap();
+    let in_log = trash_of(HOME)
+        .root()
+        .join_name(".nurt-write.1092-3-0001f00d")
+        .unwrap();
+    let other = state_dir().join_name(".index.json.4242.1.tmp").unwrap();
+    for path in [&in_state, &in_log, &other] {
+        env.fs.seed_file(path, b"partial").unwrap();
+    }
+    let ctx = env.ctx();
+    sweep(&ctx).unwrap();
+    assert!(
+        env.exists(&in_state),
+        "a young file may belong to a write in progress"
+    );
+    assert!(
+        env.exists(&in_log),
+        "a young file may belong to a write in progress"
+    );
+    env.clock.advance(Duration::from_secs(HOUR));
+    let young = state_dir()
+        .join_name("..nurt-write.4242.8.1a2c.tmp")
+        .unwrap();
+    env.fs.seed_file(&young, b"partial").unwrap();
+    sweep(&ctx).unwrap();
+    assert!(
+        !env.exists(&in_state),
+        "{in_state} was left by a stopped process"
+    );
+    assert!(
+        !env.exists(&in_log),
+        "{in_log} was left by a stopped process"
+    );
+    assert!(env.exists(&young), "a young file is not removed");
+    assert!(env.exists(&other), "a file of another writer is kept");
 }
 
 /// Covers the case: corrupt entries are counted but never expired.

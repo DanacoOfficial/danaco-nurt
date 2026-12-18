@@ -6,7 +6,7 @@
 // Responsibility:   On-disk layout of a volume log.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-05
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! On-disk layout of a volume log.
@@ -54,7 +54,11 @@
 //! The reclaim of an entry removes its lock file. A lock file that belongs to
 //! no entry (no `ops/<N>`, `ops/<N>.tmp`, `reap/<N>` and no `pending/<N>`),
 //! older than ten minutes and held by no process is removed by the expiry pass
-//! and by `trash.purge`.
+//! and by `trash.purge`. The same passes remove a temporary file of an atomic
+//! write (a name that starts with `.nurt-write.`, after one more dot on
+//! Windows) older than ten minutes from the trash directory and from the state
+//! directory of the account: a process that stopped between the write and the
+//! rename left it.
 
 use nurt_contracts::fs::{AbsPath, Fs, FsErrorKind, FsResult};
 use nurt_contracts::log::{OpId, TargetIndex};
