@@ -46,9 +46,10 @@ The reports of the search index are written by
 `--coverage` the report inspects every address of the sitemap (no more than
 1900 a day, the URL Inspection API allows 2000) and adds the coverage by state
 and by section, the addresses with a problem and the file
-`coverage-<date>.tsv` with the state of every address. `--pagespeed-key FILE`
-gives the key of PageSpeed Insights for the Core Web Vitals; an anonymous call
-is often refused with HTTP 429.
+`coverage-<date>.tsv` with the state of every address. The Core Web Vitals
+come from PageSpeed Insights through the same service account (OAuth, scope
+`openid`; the PageSpeed Insights API is enabled in its project);
+`--pagespeed-key FILE` gives an API key instead.
 
 `tools/website/request-indexing.py --coverage coverage-<date>.tsv --state
 indexing-requests.tsv` (or `--coverage` with the directory of the reports,
