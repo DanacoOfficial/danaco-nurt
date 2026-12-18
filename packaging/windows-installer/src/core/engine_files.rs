@@ -6,7 +6,7 @@
 // Responsibility:   Stages verify, extract and copy of an installation: the payload is checked, extracted and placed, and replaced files keep a backup.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File stages of an installation.
@@ -69,8 +69,9 @@ impl Install<'_> {
         missing
     }
 
-    /// Stage `extract`: creates the missing folders, opens the setup log being written and
-    /// extracts the payload to the staging folder.
+    /// Stage `extract`: keeps the earlier installation of another version as the previous version,
+    /// creates the missing folders, opens the setup log being written and extracts the payload to
+    /// the staging folder.
     pub(super) fn extract(&mut self) -> SetupResult<()> {
         self.log.push(LogLine::command("extract", ""));
         let items = payload::list()?;
@@ -85,6 +86,9 @@ impl Install<'_> {
             }
         }
         wanted.insert(self.layout.root.clone());
+        if self.keeps_previous() {
+            self.keep_previous()?;
+        }
         self.create_folders(&wanted)?;
         fs::create_dir_all(&self.staging).map_err(|error| SetupError::io(&self.staging, &error))?;
         let staging = self.staging.clone();
@@ -130,7 +134,9 @@ impl Install<'_> {
             created.push(directory.display().to_string());
         }
         let writing = setup_log::writing_path(&self.layout.root);
-        if let Err(error) = self.setup_log.attach(&writing) {
+        if !self.setup_log.is_attached()
+            && let Err(error) = self.setup_log.attach(&writing)
+        {
             for path in created.iter().rev() {
                 let _ = fs::remove_dir(path);
             }
@@ -289,7 +295,8 @@ impl Install<'_> {
         Ok(())
     }
 
-    /// Writes the icon and copies the running setup as the uninstaller, with their entry.
+    /// Writes the icon and the uninstaller (the wizard without the program archive), with their
+    /// entry.
     fn copy_uninstaller(&mut self) -> SetupResult<()> {
         let icon = self.layout.icon();
         let icon_replaced = self.write_bytes(&icon, payload::ICON)?;
@@ -297,7 +304,7 @@ impl Install<'_> {
         let uninstaller_replaced = self.keep_backup(&uninstaller)?;
         self.placed
             .push((uninstaller.clone(), uninstaller_replaced));
-        let copied = payload::copy_self(&uninstaller)
+        let copied = payload::write_uninstaller(&uninstaller)
             .map_err(|error| SetupError::io(&uninstaller, &error))?;
         self.size += copied + payload::ICON.len() as u64;
         let uninstaller_sum = payload::sha256_of_file(&uninstaller)

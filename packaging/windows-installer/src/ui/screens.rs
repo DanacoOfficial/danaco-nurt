@@ -6,7 +6,7 @@
 // Responsibility:   Screens of the wizard: Welcome, Licence, Location, Options, Review, Install, Finish, Error, Maintenance and Removed.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-04
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Screens of the wizard (section 8 of `design/installer/installer.md`).
@@ -63,6 +63,9 @@ pub(crate) fn stage_label(mode: RunMode, stage: &str, state: StageState) -> Stri
         (RunMode::Undo, "remove") => "Removing files",
         (RunMode::Undo, "restore") => "Restoring PATH",
         (RunMode::Undo, "close") => "Closing the setup log",
+        (RunMode::Restore, "read") => "Reading the previous version",
+        (RunMode::Restore, "swap") => "Swapping the versions",
+        (RunMode::Restore, "register") => "Updating Installed apps",
         _ => "Starting",
     }
     .to_string()
@@ -308,6 +311,10 @@ fn error_texts(code: &str) -> (&'static str, &'static str) {
         "setup-log-unreadable" => (
             "The setup log cannot be read",
             "Without the setup log the setup does not know what to undo.",
+        ),
+        "no-previous-version" => (
+            "There is no previous version to restore",
+            "The folder backup holds no version with a readable setup log.",
         ),
         _ => (
             "The setup could not finish",

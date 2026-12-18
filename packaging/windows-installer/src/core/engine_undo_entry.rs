@@ -6,7 +6,7 @@
 // Responsibility:   Undo of one entry of the setup log, used by the rollback of a run and by Undo of a finished installation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Undo of one entry of the setup log.
@@ -14,6 +14,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use super::engine_previous_version::move_merge;
 use super::{BACKUP_SUFFIX, Mode};
 use crate::model::Scope;
 use crate::registry::{self, KeyRecord, ValueRecord};
@@ -71,6 +72,57 @@ pub(crate) fn undo_entry(entry: &Entry, mode: Mode) -> Result<(), String> {
             undo_config(path, dir_created.as_deref(), mode);
             Ok(())
         }
+        Entry::KeepPrevious {
+            dir,
+            moved,
+            discarded,
+            ..
+        } => undo_keep_previous(Path::new(dir), moved, discarded.as_deref(), mode),
+    }
+}
+
+/// Undoes the move of the earlier installation: a rollback moves it back to the root and puts the
+/// backup of an even earlier version back in its place, Undo removes the previous version.
+fn undo_keep_previous(
+    backup: &Path,
+    moved: &[String],
+    discarded: Option<&str>,
+    mode: Mode,
+) -> Result<(), String> {
+    if mode == Mode::Remove {
+        if let Some(place) = discarded {
+            let _ = remove_tree(Path::new(place));
+        }
+        return remove_tree(backup);
+    }
+    let Some(root) = backup.parent() else {
+        return Err(format!("{}: the folder has no parent", backup.display()));
+    };
+    let mut failed = Vec::new();
+    for name in moved {
+        let from = backup.join(name);
+        if fs::symlink_metadata(&from).is_ok()
+            && let Err(error) = move_merge(&from, &root.join(name))
+        {
+            failed.push(format!("{}: {error}", from.display()));
+        }
+    }
+    match fs::remove_dir(backup) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            failed.push(format!("{}: {error}", backup.display()));
+        }
+        _ => {}
+    }
+    if let Some(place) = discarded
+        && Path::new(place).exists()
+        && let Err(error) = fs::rename(place, backup)
+    {
+        failed.push(format!("{place}: {error}"));
+    }
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(failed.join("; "))
     }
 }
 

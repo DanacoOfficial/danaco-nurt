@@ -6,7 +6,7 @@
 // Responsibility:   Registry access of the installation: the entry of the list of installed applications, App Paths, PATH and shell folders.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-04
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry access of the installation.
@@ -20,8 +20,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use winreg::enums::{
-    HKEY_CURRENT_USER, KEY_READ, REG_BINARY, REG_DWORD, REG_EXPAND_SZ, REG_MULTI_SZ, REG_QWORD,
-    REG_SZ, RegType,
+    HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_BINARY, REG_DWORD, REG_EXPAND_SZ, REG_MULTI_SZ,
+    REG_QWORD, REG_SZ, RegType,
 };
 use winreg::{RegKey, RegValue};
 
@@ -262,6 +262,20 @@ pub(crate) fn write_uninstall(scope: Scope, entry: &UninstallEntry) -> io::Resul
     key.set_value("VersionMinor", &parts.get(1).copied().unwrap_or(0))?;
     key.set_value("NoModify", &1u32)?;
     key.set_value("NoRepair", &1u32)?;
+    Ok(())
+}
+
+/// Writes the version of the entry in "Installed apps", after Restore put another version back.
+pub(crate) fn set_display_version(scope: Scope, version: &str) -> io::Result<()> {
+    let key = root(scope).open_subkey_with_flags(UNINSTALL_KEY, KEY_READ | KEY_WRITE)?;
+    let parts: Vec<u32> = version
+        .split(['.', '-'])
+        .take(3)
+        .map(|part| part.parse().unwrap_or(0))
+        .collect();
+    key.set_value("DisplayVersion", &version)?;
+    key.set_value("VersionMajor", &parts.first().copied().unwrap_or(0))?;
+    key.set_value("VersionMinor", &parts.get(1).copied().unwrap_or(0))?;
     Ok(())
 }
 

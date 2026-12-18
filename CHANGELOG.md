@@ -36,6 +36,13 @@ their own version numbers, described in the specification.
   optional documentation, inside `doc\`. A folder not named `bin` that the
   program shares with other programs gets `nurt.exe` and the three license
   texts only (`install.ps1` gave it no license text at all).
+- The Windows setup keeps the previous version: an update to another version
+  moves the earlier installation to `<root>\backup` (setup log entry
+  `keep_previous`), and Restore in the wizard or `--restore-previous` swaps
+  the two versions, so that a second Restore returns to the newer one. The
+  entry in "Installed apps" names the version that came back. One previous
+  version is kept; Undo removes it with the program. A root that holds files
+  of other programs keeps no previous version.
 - A hotfix lane into `main`: a pull request from a branch `hotfix/<topic>`
   into `main` that changes only comments, file headers and the prose of
   Markdown files is merged without a release. The workflow `Hotfix`
@@ -67,8 +74,25 @@ their own version numbers, described in the specification.
   records every request. `--coverage` also takes the directory of the
   reports and reads its newest `coverage-*.tsv`.
 
+### Changed
+
+- `uninstall.exe` of the Windows setup is the wizard built without the
+  program archive (7.1 MiB) instead of a copy of the whole setup (about
+  67 MB), so that the installation folder no longer keeps a second copy of the
+  archive. `build-release.sh` builds and signs it first and embeds it in the
+  setup (`NURT_SETUP_UNINSTALLER`); its Maintenance offers Restore and Undo.
+
 ### Fixed
 
+- An update of the Windows setup left the files of the earlier version that
+  the new one no longer has: the documentation folder of an earlier version,
+  files outside any setup log and the setup log of the versions before 0.1.10
+  (`setup-journal.jsonl`) stayed in the installation folder, and an earlier
+  installation without a readable setup log was overwritten with the default
+  choices. The update now moves the whole earlier installation to
+  `<root>\backup` first, independently of its setup log, so that the folder
+  holds exactly the new version, and an installation without a readable setup
+  log keeps the choices that its files show.
 - The temporary files of atomic writes that a stopped process left
   (`..nurt-write.<pid>.<n>.<clock>.tmp` on Windows, `.nurt-write.<pid>-<n>-<clock>`
   on Linux, `.nurt-write.<pid>.<n>` on macOS) stayed in the state directory of

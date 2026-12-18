@@ -6,7 +6,7 @@
 // Responsibility:   The Review and Install screens of the wizard: the plan of the setup log and the progress of the run.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The Review and Install screens.
@@ -101,12 +101,15 @@ impl App {
         y
     }
 
-    /// The Install screen, also for the undo. Returns the y of the bottom of the content.
+    /// The Install screen, also for the undo and the restore. Returns the y of the bottom of the content.
     pub(super) fn screen_install(&mut self, c: &mut Canvas<'_>) -> f32 {
         let pal = c.pal;
         let undo = self.run.mode == RunMode::Undo;
+        let restore = self.run.mode == RunMode::Restore;
         let (eyebrow, title) = if undo {
             ("Undo this setup".to_string(), "Removing")
+        } else if restore {
+            ("Restore the previous version".to_string(), "Restoring")
         } else {
             (flow_label(self), "Installing")
         };
@@ -114,6 +117,8 @@ impl App {
             "The changes made so far are being undone."
         } else if undo {
             "Please wait. The setup log is being reversed."
+        } else if restore {
+            "Please wait. The two versions change places."
         } else {
             "Please wait. You can cancel; the changes made so far will be undone."
         };
@@ -122,6 +127,8 @@ impl App {
         let chevrons_y = y + 8.0;
         let progress = if undo {
             "Progress of the undo"
+        } else if restore {
+            "Progress of the restore"
         } else {
             "Progress of the installation"
         };

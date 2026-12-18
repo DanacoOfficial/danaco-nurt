@@ -1093,6 +1093,7 @@ variable-name	*	NURT_RC	Name fixed outside the product: a variable of the operat
 variable-name	*	NURT_REQUIRE_RESOURCES	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
 variable-name	*	NURT_SETUP_FORCE_WORKER	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
 variable-name	*	NURT_SETUP_PAYLOAD	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
+variable-name	*	NURT_SETUP_UNINSTALLER	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
 variable-name	*	NURT_TOOL_FORMAT	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
 variable-name	*	OPENAI_MODEL	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
 variable-name	*	OUT_DIR	Name fixed outside the product: a variable of the operating system, the toolchain or a provider, or an existing public name that users already set
@@ -1137,6 +1138,7 @@ variable-read-outside-config	*	NURT_RC	Variable fixed outside the product, read 
 variable-read-outside-config	*	NURT_REQUIRE_RESOURCES	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
 variable-read-outside-config	*	NURT_SETUP_FORCE_WORKER	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
 variable-read-outside-config	*	NURT_SETUP_PAYLOAD	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
+variable-read-outside-config	*	NURT_SETUP_UNINSTALLER	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
 variable-read-outside-config	*	NURT_TOOL_FORMAT	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
 variable-read-outside-config	*	OPENAI_MODEL	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it
 variable-read-outside-config	*	OUT_DIR	Variable fixed outside the product, read where the value is used: the operating system, the toolchain or a provider defines it

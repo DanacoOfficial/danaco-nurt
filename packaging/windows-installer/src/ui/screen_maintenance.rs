@@ -6,20 +6,21 @@
 // Responsibility:   The Maintenance and Removed screens of the wizard: the choice between repair, update and undo, and the result of the undo.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The Maintenance and Removed screens.
 //!
 //! Maintenance opens when the setup finds an installation on disk and offers to repair or update
-//! it, or to undo the setup; Removed shows the entries of the setup log that the undo reversed.
+//! it, to restore the previous version that the last update kept, or to undo the setup; Removed
+//! shows the entries of the setup log that the undo reversed, or the version that Restore put back.
 
 use super::super::draw::{Canvas, Run};
 use super::super::widgets;
 use super::{TOP, W, X, arrow_step, log_block};
-use crate::app;
 use crate::model::{Existing, LogLine, Scope, Tone};
-use crate::ui::{App, Maintenance};
+use crate::ui::{App, Maintenance, RunMode};
+use crate::{app, payload};
 
 impl App {
     /// The Maintenance screen. Returns the y of the bottom of the content.
@@ -96,8 +97,12 @@ impl App {
         y
     }
 
-    /// The Removed screen. Returns the y of the bottom of the content.
+    /// The Removed screen, or the screen of a finished Restore. Returns the y of the bottom of the
+    /// content.
     pub(super) fn screen_removed(&mut self, c: &mut Canvas<'_>) -> f32 {
+        if self.run.mode == RunMode::Restore {
+            return self.screen_restored(c);
+        }
         let pal = c.pal;
         let summary = self.summary.clone().unwrap_or_default();
         let count = summary.entries.saturating_sub(1);
@@ -139,10 +144,64 @@ impl App {
             19.0,
         )
     }
+
+    /// The screen of a finished Restore: the version that came back and the one kept in its place.
+    /// Returns the y of the bottom of the content.
+    fn screen_restored(&mut self, c: &mut Canvas<'_>) -> f32 {
+        let pal = c.pal;
+        let summary = self.summary.clone().unwrap_or_default();
+        let kept = self
+            .existing
+            .as_ref()
+            .map(|existing| existing.previous.clone())
+            .unwrap_or_default();
+        let lead = [Run::sans(
+            format!(
+                "nurt {} is back. Open a new terminal to use it.",
+                summary.version
+            ),
+            15.0,
+            400.0,
+            pal.text_soft,
+        )];
+        let title = format!("Danaco Nurt {} is restored", summary.version);
+        let mut y = self.seal_heading(c, "Done", &title, &lead);
+        let mut lines = vec![
+            LogLine::command("restore", &format!("{}\\backup", summary.root)),
+            LogLine::answer(
+                format!("restored nurt {} in {}", summary.version, summary.root),
+                Tone::Ok,
+            ),
+        ];
+        if !kept.is_empty() {
+            lines.push(LogLine::answer(
+                format!("kept nurt {kept} in {}\\backup", summary.root),
+                Tone::Plain,
+            ));
+        }
+        for warning in &summary.warnings {
+            lines.push(LogLine::answer(format!("warning  {warning}"), Tone::Alert));
+        }
+        y += log_block(c, y, &lines) + 14.0;
+        y + c.text(
+            X,
+            y,
+            W,
+            &[Run::sans(
+                "Run this setup again to restore the other version or to update.",
+                13.0,
+                400.0,
+                pal.text_muted,
+            )],
+            19.0,
+        )
+    }
 }
 
-/// The two choices of Maintenance: repair, or update when the versions differ, and undo.
-fn maintenance_entries(existing: &Existing) -> [(Maintenance, String, String); 2] {
+/// The choices of Maintenance: repair, or update when the versions differ (not in the uninstaller,
+/// which carries no program archive); restore of the previous version when the last update kept
+/// one; and undo.
+fn maintenance_entries(existing: &Existing) -> Vec<(Maintenance, String, String)> {
     let differs = existing.version != app::VERSION;
     let repair_title = if differs { "Update" } else { "Repair" };
     let repair_text = if differs {
@@ -163,10 +222,23 @@ fn maintenance_entries(existing: &Existing) -> [(Maintenance, String, String); 2
             "this account"
         }
     );
-    [
-        (Maintenance::Repair, repair_title.to_string(), repair_text),
-        (Maintenance::Undo, "Undo this setup".to_string(), undo_text),
-    ]
+    // The uninstaller carries no program archive, so it offers no repair and no update.
+    let mut entries = Vec::new();
+    if payload::present() {
+        entries.push((Maintenance::Repair, repair_title.to_string(), repair_text));
+    }
+    if !existing.previous.is_empty() {
+        entries.push((
+            Maintenance::Restore,
+            format!("Restore {}", existing.previous),
+            format!(
+                "Put back {} that the last update kept in backup; {} takes its place there.",
+                existing.previous, existing.version
+            ),
+        ));
+    }
+    entries.push((Maintenance::Undo, "Undo this setup".to_string(), undo_text));
+    entries
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

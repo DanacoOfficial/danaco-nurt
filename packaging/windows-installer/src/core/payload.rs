@@ -13,7 +13,8 @@
 //!
 //! `build.rs` copies the archive named by `NURT_SETUP_PAYLOAD` to the build
 //! directory and writes its SHA-256 sum; the program embeds both. The sum is
-//! checked before anything is extracted.
+//! checked before anything is extracted. The uninstaller (the wizard without
+//! the archive, `NURT_SETUP_UNINSTALLER`) is embedded the same way.
 
 use std::fs::{self, File};
 use std::io::{self, Cursor, Read, Write};
@@ -27,6 +28,10 @@ use crate::model::Layout;
 
 static ARCHIVE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/payload.zip"));
 static EXPECTED: &str = include_str!(concat!(env!("OUT_DIR"), "/payload.sha256"));
+
+/// The uninstaller that the setup writes as `uninstall.exe`: this wizard built without the program
+/// archive; empty when the setup was built without `NURT_SETUP_UNINSTALLER`.
+static UNINSTALLER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/uninstaller.exe"));
 
 /// Icon of the program; written next to the program for shortcuts and for the list of applications.
 pub(crate) static ICON: &[u8] = include_bytes!("../../../../branding/icons/windows/nurt.ico");
@@ -325,10 +330,22 @@ pub(crate) fn destination(name: &str, layout: &Layout, completions: bool) -> Opt
     }
 }
 
-/// Copies the running executable to a path; used for `uninstall.exe`.
+/// Copies the running executable to a path; used for the copy of the uninstaller that runs from
+/// the temporary folder, and for `uninstall.exe` when the setup embeds no uninstaller.
 pub(crate) fn copy_self(destination: &Path) -> io::Result<u64> {
     let exe = std::env::current_exe()?;
     fs::copy(exe, destination)
+}
+
+/// Writes `uninstall.exe`: the embedded uninstaller, which is this wizard without the program
+/// archive, or a copy of the running setup when the setup was built without one. Returns the
+/// number of bytes written.
+pub(crate) fn write_uninstaller(destination: &Path) -> io::Result<u64> {
+    if UNINSTALLER.is_empty() {
+        return copy_self(destination);
+    }
+    fs::write(destination, UNINSTALLER)?;
+    Ok(UNINSTALLER.len() as u64)
 }
 
 #[cfg(test)]

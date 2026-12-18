@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the engine on Windows: the rollback of failed and cancelled runs with injected faults.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -73,7 +73,9 @@ fn a_locked_file_rolls_back_a_fresh_installation() {
 
     let failure = failure(install_plain(&fixture.basic(), &fixture.user));
     assert_eq!(failure.error.code, "in-use", "{:?}", failure.error);
-    assert_eq!(failure.stage, "copy");
+    // The program without a setup log counts as an earlier installation of an unknown version:
+    // the stage `extract` moves it to the folder of the previous version, and the lock stops it.
+    assert_eq!(failure.stage, "extract");
     assert!(failure.rolled_back);
     drop(held);
     assert_eq!(

@@ -6,7 +6,7 @@
 // Responsibility:   End of an installation: the setup log is closed and put in place, or every change is rolled back after a failure.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-10
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Close, commit and rollback of an installation.
@@ -15,6 +15,7 @@ use std::fs;
 use std::thread;
 use std::time::Duration;
 
+use super::engine_previous_version::remove_discarded;
 use super::engine_undo_entry::{backup_of, original_of, remove_tree, undo_entry};
 use super::{Install, Mode, describe};
 use crate::error::SetupResult;
@@ -70,7 +71,8 @@ impl Install<'_> {
         }
     }
 
-    /// Puts the setup log of a finished run in place and removes the staging folder and the backups.
+    /// Puts the setup log of a finished run in place and removes the staging folder, the backups of
+    /// the replaced files and the backup of a version older than the previous one.
     pub(super) fn commit(&mut self) {
         let _ = self.setup_log.detach();
         if let Err(error) = setup_log::commit(&self.layout.root) {
@@ -80,6 +82,14 @@ impl Install<'_> {
         for backup in &self.backups {
             let _ = fs::remove_file(backup);
         }
+        if let Some(discarded) = self.discarded.take()
+            && let Err(error) = remove_tree(&discarded)
+        {
+            logfile::line(&format!(
+                "the earlier backup stays until the next run: {error}"
+            ));
+        }
+        remove_discarded(&self.layout.root);
     }
 
     /// Removes what the run left outside the setup log: the setup log being written, the staging
