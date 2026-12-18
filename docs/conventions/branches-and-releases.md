@@ -6,23 +6,25 @@
 <!-- Responsibility:   Documents the branches, the order of a release and the state of main. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.13, 2026-12-14 -->
+<!-- Version:          0.1.13, 2026-12-18 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Branches and releases
 
 ## The state of `main`
 
-`main` is the current release. The content of `main` equals the content of
-the latest signed release tag `vX.Y.Z` at every moment between two releases:
+`main` is the current release. The code of `main` equals the code of the
+latest signed release tag `vX.Y.Z` at every moment between two releases; only
+a hotfix (see [Hotfix](#hotfix)) changes, between two releases, comments, file
+headers and the prose of Markdown files. Without a hotfix the command
 
 ```sh
 git diff --quiet "$(git describe --tags --abbrev=0 --match 'v*' origin/main)" origin/main
 ```
 
-The command exits with code 0. No commit reaches `main` between two
-releases: a fix, a feature, a change of the documentation and an update of a
-dependency wait on their branches until the release that contains them.
+exits with code 0. A fix of the code, a feature, a change of the generated
+documentation and an update of a dependency wait on their branches until the
+release that contains them.
 
 ## Branches
 
@@ -31,6 +33,7 @@ dependency wait on their branches until the release that contains them.
 | `main` | the current release | — | — |
 | `release-X.Y.Z` | the next release: the work merged for it and the release commit | `main` | `main`, when the release is published |
 | `fix/<topic>`, `feat/<topic>`, `docs/<topic>`, `build/<topic>` | one change | the tag of the current release, or `release-X.Y.Z` when it exists | `release-X.Y.Z` |
+| `hotfix/<topic>` | one correction of comments, headers or prose | `main` | `main`, then by the workflow Main into release into `release-X.Y.Z` |
 
 A work branch holds one change, as a pull request holds one change
 ([CONTRIBUTING.md](../../CONTRIBUTING.md)). Its commits follow the
@@ -43,14 +46,16 @@ The repository has, at every moment, only these branches:
 - exactly one open branch `release-X.Y.Z` of the next release;
 - the short-lived work branches, each the head of an open pull request into
   `release-X.Y.Z`. A work branch is deleted when its pull request is merged
-  (the repository setting deletes the head branch on merge) or closed.
+  (the repository setting deletes the head branch on merge) or closed;
+- the short-lived hotfix branches `hotfix/<topic>`, each the head of an open
+  pull request into `main`, deleted in the same way.
 
 A branch that is not the head of such a pull request, a second release
 branch and a branch named `release/<name>` are not kept: their change is
 merged by a pull request into `release-X.Y.Z` or the branch is deleted.
-A pull request whose base is `main` and whose head is not `release-X.Y.Z`
-(an update proposed by Dependabot, for example) is retargeted to
-`release-X.Y.Z`.
+A pull request whose base is `main` and whose head is neither
+`release-X.Y.Z` nor a hotfix branch (an update proposed by Dependabot, for
+example) is retargeted to `release-X.Y.Z`.
 
 The workflow [Branch policy](../../.github/workflows/branch-policy.yml) and
 the script [tools/ci/check-branches.sh](../../tools/ci/check-branches.sh)
@@ -135,8 +140,59 @@ are allowed on it without checks, for as long as its pull request into
    version is decided otherwise, is created from `main` in the same step, so
    that one release branch is open at every moment.
 
-Nothing is merged into `main` without a release, and no release is
-published without the merge into `main`.
+Nothing but a hotfix is merged into `main` without a release, and no release
+is published without the merge into `main`. The release command refuses, in
+its preflight, a branch `release-X.Y.Z` that does not contain `main`.
+
+## Hotfix
+
+A hotfix corrects, on `main` and without a release, text that no build, test
+or release reads: a file header, a comment of a code file, the prose of a
+Markdown file (a `README.md` of a directory of code as well). It does not
+wait for the next release and skips the full check, so the change itself is
+checked, in milliseconds, and nothing else:
+
+1. A branch `hotfix/<topic>` is created from `main`, the correction is
+   committed (signed, [commit conventions](commits.md), type `docs` or
+   `style`) and pushed, and a pull request into `main` is opened. The
+   workflow Branch policy keeps its base.
+2. The workflow [Hotfix](../../.github/workflows/text-only-fix.yml) (event
+   `pull_request_target`: the workflow and the check of `main` run, never the
+   files of the pull request) runs
+   [tools/ci/check-text-only.py](../../tools/ci/check-text-only.py) on the
+   change `main...hotfix/<topic>` and posts the status `nurt/release-check`
+   of the head: `success` when the change is a hotfix, `failure` otherwise.
+3. The pull request is merged with a merge commit. The last commit of `main`
+   has the status `nurt/release-check` with the state `success`.
+4. The workflow [Main into release](../../.github/workflows/main-into-release.yml)
+   opens the pull request `main` → `release-X.Y.Z` and merges it, so the next
+   release contains the hotfix. A conflict (the release changed the same
+   lines) leaves the pull request open; it is resolved by a work branch into
+   `release-X.Y.Z`.
+
+The check accepts a change when every changed file:
+
+- is modified: no file is added, deleted or renamed, and the mode stays;
+- lies outside the protected paths: `.github/`, `.githooks/`, `.cargo/`,
+  `.config/`, `CHANGELOG.md`, `CONTRIBUTING.md`, `website/`, `spec/`,
+  `docs/cli/`, `docs/commands/`, `docs/site/`, `docs/cheatsheets/`, the test
+  data (`tests/`, `corpus/`, `golden/`, `fixtures/`, `data/`, `testdata/`,
+  `snapshots/`), `third_party/`, `node_modules/` and the lock files;
+- in a code file (Rust, Python, shell, PowerShell, TOML, YAML, JavaScript,
+  TypeScript, Go, C and the other languages with `//` comments), keeps the
+  code: the lines without their comments, and every line inside a string, a
+  heredoc or a YAML block scalar, are equal before and after. A comment that a
+  tool reads is code: a shebang, a coding line, a lint or type directive,
+  `#requires`, a Go directive, a Rust doc comment (`///`, `//!`, `/** */`,
+  `/*! */`);
+- in a Markdown file, changes prose only: no heading, code fence, line of a
+  code block, front matter, HTML or component line, image or link definition
+  changes, the targets of the links stay, and no string of a source file
+  names the file (`include_str!("…/file.md")`, a path in a script).
+
+A hotfix changes no more than 50 files and 500 lines. A change that the check
+refuses goes into `release-X.Y.Z` as every other change. The website shows a
+hotfix with the next release: the website is built from the release tag.
 
 ## The full check
 

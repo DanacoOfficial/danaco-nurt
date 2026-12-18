@@ -7,7 +7,7 @@
 # Responsibility:   Checks the branches of the repository and the base of a pull request against the branch rules.
 # Dependencies:     gh, jq
 # Author:           Danaco Official
-# Version:          0.1.13, 2026-12-08
+# Version:          0.1.13, 2026-12-18
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -euo pipefail
@@ -17,9 +17,11 @@ set -euo pipefail
 #   - the repository has exactly one open release branch release-X.Y.Z and no
 #     branch release/<anything>;
 #   - every branch other than main and the release branch is the head of an
-#     open pull request whose base is the release branch;
-#   - a pull request (when one is named) targets the release branch, and only
-#     the release branch itself targets main.
+#     open pull request whose base is the release branch, except a hotfix
+#     branch hotfix/<topic>, which is the head of an open pull request into main;
+#   - a pull request (when one is named) targets the release branch; only the
+#     release branch itself and a hotfix branch target main, and main targets
+#     only the release branch (the merge of the hotfixes into the release).
 #
 # Usage: tools/ci/check-branches.sh [<base-branch> <head-branch>]
 # Example: tools/ci/check-branches.sh release-0.1.8 fix/python-typecheck
@@ -73,6 +75,12 @@ while IFS= read -r name; do
   if printf '%s\n' "$name" | grep -qE "$RELEASE_PATTERN"; then
     continue
   fi
+  if [ "${name#hotfix/}" != "$name" ]; then
+    if ! printf '%s\n' "$open_heads" | grep -qxF "$name $MAIN"; then
+      fail "hotfix branch $name is not the head of an open pull request into $MAIN; merge it by a pull request into $MAIN or delete it"
+    fi
+    continue
+  fi
   if ! printf '%s\n' "$open_heads" | grep -qxF "$name $release"; then
     fail "branch $name is not the head of an open pull request into $release; merge it by a pull request into $release or delete it"
   fi
@@ -84,6 +92,10 @@ if [ "$#" -eq 2 ]; then
   if [ "$head" = "$release" ]; then
     if [ "$base" != "$MAIN" ]; then
       fail "the release branch $release is merged only into $MAIN, not into $base"
+    fi
+  elif [ "${head#hotfix/}" != "$head" ]; then
+    if [ "$base" != "$MAIN" ]; then
+      fail "the hotfix branch $head is merged only into $MAIN, not into $base"
     fi
   elif [ "$base" != "$release" ]; then
     fail "the pull request from $head targets $base; the base of a pull request is the open release branch $release"

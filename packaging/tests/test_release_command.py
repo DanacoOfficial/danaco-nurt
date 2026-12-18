@@ -6,7 +6,7 @@
 # Responsibility:   Tests of tools/release/release.sh and tools/release/github-runs.sh: the arguments, the refusals before any change, the order of the steps, the notes and the choice and the result of the runs of GitHub Actions.
 # Dependencies:     bash, git, jq
 # Author:           Danaco Official
-# Version:          0.1.13, 2026-12-14
+# Version:          0.1.13, 2026-12-18
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of tools/release/release.sh and tools/release/github-runs.sh.
@@ -138,6 +138,13 @@ class ReleaseArgumentsTest(unittest.TestCase):
         for local in ("cargo ", "build-release.sh", "full-check.sh", "--detach-sign", "--codesign", "osslsigncode sign"):
             with self.subTest(local=local):
                 self.assertNotIn(local, text)
+
+    def test_the_preflight_refuses_a_release_branch_without_the_hotfixes_of_main(self):
+        # A hotfix reaches main without a release; the release branch must contain main,
+        # or the merge of the release would leave main different from the tag.
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn('merge-base --is-ancestor "$(release_remote_head main)" "$head"', text)
+        self.assertIn("does not contain main (a hotfix)", text)
 
 
 @unittest.skipIf(shutil.which("bash") is None or shutil.which("jq") is None, "bash or jq is not installed")

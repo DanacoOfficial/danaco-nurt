@@ -20,6 +20,21 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- A hotfix lane into `main`: a pull request from a branch `hotfix/<topic>`
+  into `main` that changes only comments, file headers and the prose of
+  Markdown files is merged without a release. The workflow `Hotfix`
+  (`text-only-fix.yml`, event `pull_request_target`) checks the change alone
+  with `tools/ci/check-text-only.py` in milliseconds (code without comments,
+  strings, heredocs, YAML block scalars, directives and Rust doc comments
+  stay equal; Markdown headings, code blocks, components, images and link
+  targets stay) and posts the status `nurt/release-check` of the head. The
+  workflow `Main into release` merges `main` into the open release branch
+  after a hotfix, Branch policy and `tools/ci/check-branches.sh` accept the
+  hotfix branches, and the preflight of `release.sh` refuses a release branch
+  that does not contain `main`.
+
 ### Fixed
 
 - A sentence about the current release in a file that keeps the versions of

@@ -1,0 +1,96 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/main-into-release.yml
+# Responsibility:   Merges main into the open release branch after a hotfix, by a pull request main -> release-X.Y.Z.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.13, 2026-12-18
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+name: Main into release
+
+# A hotfix reaches main without a release (docs/conventions/branches-and-releases.md).
+# The open release branch must contain it: otherwise the merge of the release into
+# main would leave the tree of main different from the tree of the release tag, and
+# the release command refuses a release branch that does not contain main. After
+# every push to main this workflow opens the pull request main -> release-X.Y.Z and
+# merges it with a merge commit. A conflict leaves the pull request open for a
+# person to resolve; the run then fails and names the pull request. After the merge
+# of a release, main is already in the history of the new release branch and the
+# workflow does nothing.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-into-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  merge:
+    name: Merge main into the release branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Merge main into the open release branch
+        run: |
+          source=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/pulls" --jq '.[0].head.ref // empty')
+          if printf '%s\n' "$source" | grep -qE '^release-[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Main into release: the push to main is the merge of $source; the next release branch starts from main."
+            exit 0
+          fi
+          release=$(gh api --paginate "repos/$GH_REPO/branches?per_page=100" --jq '.[].name' \
+            | grep -E '^release-[0-9]+\.[0-9]+\.[0-9]+$' || true)
+          if [ "$(printf '%s' "$release" | grep -c .)" -ne 1 ]; then
+            echo "Main into release: expected one open release branch, found: ${release:-none}" >&2
+            exit 1
+          fi
+          behind=$(gh api "repos/$GH_REPO/compare/$release...main" --jq .ahead_by)
+          if [ "$behind" -eq 0 ]; then
+            echo "Main into release: $release already contains main."
+            exit 0
+          fi
+          number=$(gh pr list --base "$release" --head main --state open --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            url=$(gh pr create --base "$release" --head main \
+              --title "chore: merge the hotfixes of main into $release" \
+              --body "The hotfixes merged into main since the creation of $release. Opened by the workflow Main into release.")
+            number=${url##*/}
+          fi
+          for attempt in 1 2 3 4 5 6; do
+            state=$(gh pr view "$number" --json mergeable --jq .mergeable)
+            case "$state" in
+              MERGEABLE)
+                gh pr merge "$number" --merge
+                echo "Main into release: pull request #$number merged main into $release."
+                exit 0
+                ;;
+              CONFLICTING)
+                echo "Main into release: pull request #$number has a conflict; resolve it on a work branch into $release." >&2
+                exit 1
+                ;;
+            esac
+            sleep $((attempt * 5))
+          done
+          echo "Main into release: GitHub did not decide whether pull request #$number can be merged." >&2
+          exit 1
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
