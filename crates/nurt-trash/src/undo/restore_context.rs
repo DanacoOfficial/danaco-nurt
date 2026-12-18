@@ -11,6 +11,8 @@
 
 use super::*;
 
+mod vacate;
+
 /// Undo services of the log store: restoring transactions are linked
 /// transactions of the store, and source updates write the state and item
 /// state files of every part of the source entry.
@@ -181,7 +183,9 @@ impl<'a> RestoreTx for CtxRestore<'a> {
                         .copied()
                 });
             let first = steps.len();
-            steps.extend(restore_steps(self.ctx, found, item)?);
+            let mut own = restore_steps(self.ctx, found, item)?;
+            vacate::vacate_occupied(self.ctx, &steps, &mut own)?;
+            steps.extend(own);
             spans.push(first..steps.len());
         }
         declare_vacated_destinations(&mut steps);

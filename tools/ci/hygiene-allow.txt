@@ -467,8 +467,10 @@ former-term tools/ci/repo-hygiene.sh
 former-term tools/ci/hygiene-allow.txt
 
 # The natural-language commands read Polish sentences, so their sources,
-# guide, tests, changelog entries and the Polish diagrams of the site quote
-# Polish words; the work-status report of the release is written in Polish.
+# guide, tests, changelog entries and the Polish diagrams and charts of the site
+# quote Polish words; the work-status report of the release is written in Polish.
+# The definitions of the charts and the record of the measured runs hold the
+# Polish titles, captions and labels next to the English ones.
 polish-text CHANGELOG.md
 polish-text crates/nurt-core/src/intent/*
 polish-text crates/nurt-core/src/natural_language.rs
@@ -479,6 +481,8 @@ polish-text docs/guides/natural-language.md
 polish-text tools/release/work_status.py
 polish-text website/scripts/build-diagrams.mjs
 polish-text website/src/assets/diagrams/*.pl.svg
+polish-text website/scripts/charts/definitions.mjs
+polish-text website/src/data/measured-runs.json
 
 # The examples of join and the benchmark scenarios search sample files for the
 # marker that the check work-marker names; there the marker is data of the example.

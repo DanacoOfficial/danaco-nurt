@@ -576,6 +576,55 @@ fn undo_of_a_created_directory_is_refused_while_another_program_keeps_an_entry_i
     );
 }
 
+/// Checks that a forced undo of a removed tree keeps the entry that another program put at its address.
+#[test]
+fn forced_undo_of_a_removed_tree_keeps_what_another_program_put_in_its_place() {
+    let world = World::new();
+    world.fs.seed_file(&abs("/a/tree/a.txt"), b"alpha").unwrap();
+    world
+        .fs
+        .seed_file(&abs("/a/tree/sub/b.txt"), b"beta")
+        .unwrap();
+    let op = world.run(vec![FileOp::remove(abs("/a/tree"))]);
+    world.fs.seed_file(&abs("/a/tree/a.txt"), b"later").unwrap();
+    let error = undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap_err();
+    assert_eq!(error.code, ErrorCode::LogConflict);
+    let forced = UndoRequest {
+        on_conflict: OnConflict::Force,
+        ..select(UndoSelector::Op(op))
+    };
+    undo(&world.ctx, &forced).unwrap();
+    assert_eq!(world.read("/a/tree/a.txt").as_deref(), Some(&b"alpha"[..]));
+    assert_eq!(
+        world.read("/a/tree/sub/b.txt").as_deref(),
+        Some(&b"beta"[..])
+    );
+    redo(&world.ctx, &redo_latest()).unwrap();
+    assert_eq!(world.read("/a/tree/a.txt").as_deref(), Some(&b"later"[..]));
+    assert_eq!(world.read("/a/tree/sub/b.txt"), None);
+}
+
+/// Checks that a forced undo of a rename keeps the file that another program created under the old name.
+#[test]
+fn forced_undo_of_a_rename_keeps_the_file_created_under_the_old_name() {
+    let world = World::new();
+    world.fs.seed_file(&abs("/a/f"), b"mine").unwrap();
+    let op = world.run(vec![FileOp::rename(abs("/a/f"), abs("/a/g"), false)]);
+    world.fs.seed_file(&abs("/a/f"), b"later").unwrap();
+    let error = undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap_err();
+    assert_eq!(error.code, ErrorCode::LogConflict);
+    let forced = UndoRequest {
+        on_conflict: OnConflict::Force,
+        ..select(UndoSelector::Op(op))
+    };
+    undo(&world.ctx, &forced).unwrap();
+    assert_eq!(world.read("/a/f").as_deref(), Some(&b"mine"[..]));
+    assert_eq!(world.read("/a/g"), None);
+    redo(&world.ctx, &redo_latest()).unwrap();
+    assert_eq!(world.read("/a/f").as_deref(), Some(&b"later"[..]));
+    assert_eq!(world.read("/a/g").as_deref(), Some(&b"mine"[..]));
+}
+
 /// Covers the case: undo of a created directory removes it when it holds only what the operation created.
 #[test]
 fn undo_of_a_created_directory_removes_it_when_it_holds_only_what_the_operation_created() {

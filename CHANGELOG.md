@@ -31,6 +31,11 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- `undo … on_conflict: force` of a removed directory tree, or of a rename whose
+  old name another program used again, keeps the entry found at the address in
+  the undo entry and restores the operation; the undo failed with `E_EXISTS`
+  (`preserve failed` or `rename failed`) and changed nothing. A redo of the
+  undo brings the entry of the other program back.
 - The website writes the number of commands and of command groups in its
   sentences from the repository at build time (`website/src/data/facts.ts`):
   the home page, the product and command landing pages and the documentation
