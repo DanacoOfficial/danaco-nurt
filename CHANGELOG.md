@@ -45,8 +45,11 @@ their own version numbers, described in the specification.
 - `tools/website/request-indexing.py` asks Google through the Indexing API
   (URL_UPDATED) to crawl the not indexed addresses of the coverage file: the
   unknown ones first, then the discovered and the crawled ones, the shallow
-  paths before the deep ones, no more than 200 a day, an address again after
-  14 days at the earliest; `indexing-requests.tsv` records every request.
+  paths before the deep ones, no more than 200 a day of the quota (midnight
+  in America/Los_Angeles; the requests already sent that day count), an
+  address again after 14 days at the earliest; `indexing-requests.tsv`
+  records every request. `--coverage` also takes the directory of the
+  reports and reads its newest `coverage-*.tsv`.
 
 ### Fixed
 

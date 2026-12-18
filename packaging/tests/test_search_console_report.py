@@ -131,6 +131,23 @@ class RequestIndexingTest(unittest.TestCase):
         self.assertEqual(lines[0].split("\t"), request.STATE_FIELDS)
         self.assertEqual(len(lines), 3)
 
+    def test_the_requests_of_the_quota_day_count_against_the_limit(self):
+        state = [{"time": "2026-01-02T07:00:00+00:00", "url": f"{SITE}/a/", "coverage": "-", "result": "sent"},
+                 {"time": "2026-01-02T09:00:00+00:00", "url": f"{SITE}/b/", "coverage": "-", "result": "sent"},
+                 {"time": "2026-01-02T10:00:00+00:00", "url": f"{SITE}/c/", "coverage": "-", "result": "failed"}]
+        # 08:00 UTC is midnight in Los Angeles in January: only the request of 09:00 is of the day.
+        now = datetime.datetime(2026, 1, 2, 20, 0, tzinfo=datetime.timezone.utc)
+        self.assertEqual(request.sent_today(state, now), 1)
+
+    def test_a_directory_gives_its_newest_coverage_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            self.assertIsNone(request.coverage_file(base))
+            for name in ("coverage-2026-01-01.tsv", "coverage-2026-01-03.tsv", "coverage-2026-01-02.tsv", "requests.tsv"):
+                (base / name).write_text("url\n", encoding="utf-8")
+            self.assertEqual(request.coverage_file(base).name, "coverage-2026-01-03.tsv")
+            self.assertEqual(request.coverage_file(base / "requests.tsv").name, "requests.tsv")
+
 
 if __name__ == "__main__":
     unittest.main()
