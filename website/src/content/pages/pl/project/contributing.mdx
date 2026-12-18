@@ -16,7 +16,7 @@ keywords: [współtworzenie, pull request, DCO, conventional commits, kodeks pos
 
 ## Zasady
 
-Zasady repozytorium są w [CONTRIBUTING.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CONTRIBUTING.md). Konwencje są w `docs/conventions`:
+Zasady repozytorium są w [CONTRIBUTING.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CONTRIBUTING.md). Konwencje są w `docs/conventions`:
 
 | Temat | Dokument |
 |---|---|
@@ -24,14 +24,14 @@ Zasady repozytorium są w [CONTRIBUTING.md](https://github.com/DanacoOfficial/da
 | Styl kodu | [Code style](/pl/docs/conventions/code-style/) |
 | Nazwy | [Naming conventions](/pl/docs/conventions/naming/) |
 | Licencje, nagłówki i zależności | [Licensing conventions](/pl/docs/conventions/licensing/) |
-| Zachowanie uczestników | [CODE_OF_CONDUCT.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CODE_OF_CONDUCT.md) |
+| Zachowanie uczestników | [CODE_OF_CONDUCT.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CODE_OF_CONDUCT.md) |
 
 Wszyscy uczestnicy stosują Kodeks postępowania, którym jest Contributor Covenant 2.1. Zachowania naruszające go zgłasza się na adres `support@danaco-group.pl`.
 
 ## Zgłoszenie przed zmianą
 
 - Przed otwarciem nowego zgłoszenia przeszukaj istniejące.
-- W przypadku błędu podaj wersję, system operacyjny, minimalny program odtwarzający problem oraz wynik rzeczywisty i oczekiwany. [Formularz zgłoszenia błędu](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/.github/ISSUE_TEMPLATE/bug_report.yml) pyta o te same pozycje.
+- W przypadku błędu podaj wersję, system operacyjny, minimalny program odtwarzający problem oraz wynik rzeczywisty i oczekiwany. [Formularz zgłoszenia błędu](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/.github/ISSUE_TEMPLATE/bug_report.yml) pyta o te same pozycje.
 - W przypadku nowego polecenia, parametru, typu rekordu lub zmiany języka otwórz zgłoszenie opisujące przypadek użycia, zanim napiszesz kod. Zmiany języka, drzewa składni, formatu raportu i interfejsu C podlegają zasadom zgodności ze strony [wersjonowanie](/pl/project/versioning/).
 - Podatności bezpieczeństwa zgłasza się prywatnie; zob. [Wsparcie i kontakt](/pl/project/support/).
 
@@ -66,7 +66,7 @@ cargo test --workspace --locked
 
 ## Wymagania wobec pull requestu
 
-Pull request jest scalany dopiero wtedy, gdy wszystkie poniższe kontrole się powiodą; pull requesty, commity, gałęzie i scalenia kontroluje lokalnie program Danaco `danaco-git-test` (hooki git `pre-commit` i `pre-push` w `.githooks`, konfiguracja `.github/verify.json` w trybie `report`, wyjątki w `.github/verify-exceptions.tsv`; ręcznie uruchamia go polecenie `danaco-git-test --level pre-push`), a pełny przebieg ciągłej integracji w Linuksie, macOS i Windows jest uruchamiany ręcznie raz dla wydania, na szczycie gałęzi `release-X.Y.Z`; działa równolegle z wydaniem i go nie wstrzymuje, a usterkę, którą pokazuje jego wynik, naprawia się nowym pull requestem.
+Pull request jest scalany dopiero wtedy, gdy wszystkie poniższe kontrole się powiodą; pull requesty, commity, gałęzie i scalenia kontroluje lokalnie program Danaco `danaco-git-test` (hooki git `pre-commit` i `pre-push` w `.githooks`, konfiguracja `.github/verify.json` w trybie `report`, wyjątki w `.github/verify-exceptions.tsv`; ręcznie uruchamia go polecenie `danaco-git-test --level pre-push`), a pełna kontrola wydania w Linuksie, macOS i Windows (`release-check.yml`) działa raz na wydanie: polecenie wydania uruchamia ją na szczycie gałęzi `release-X.Y.Z` po zakończeniu prac nad wydaniem, znacznik wersji i scalenie do `main` czekają na jej pomyślny wynik, a usterkę, którą pokazuje jej wynik, naprawia się nowym pull requestem.
 
 ```sh
 cargo fmt --all --check

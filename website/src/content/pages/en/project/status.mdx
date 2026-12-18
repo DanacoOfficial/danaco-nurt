@@ -4,21 +4,28 @@ description: "Danaco Nurt project status: the current version, supported systems
 section: project
 order: 2
 eyebrow: Project
-lead: "The current version of Danaco Nurt is 0.1.12, dated 16 December 2026."
-updated: 2026-12-16
+lead: "The current version of Danaco Nurt is 0.1.13, dated 18 December 2026."
+updated: 2026-12-18
 related: [project/releases, project/versioning, quality/testing, product/platforms]
-keywords: [current state, version 0.1.12, systems, architectures, interfaces, command catalog]
+keywords: [current state, version 0.1.13, systems, architectures, interfaces, command catalog]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Version 0.1.12
+## Version 0.1.13
 
-Danaco Nurt is a command shell and a language where every change can be undone, built for people and AI agents. The current version is 0.1.12, dated 16 December 2026. The language front end, the engine, the command catalog, the undo log, the command line program, the Model Context Protocol server, the language server and the C interface are implemented and work together.
+Danaco Nurt is a command shell and a language where every change can be undone, built for people and AI agents. The current version is 0.1.13, dated 18 December 2026. The language front end, the engine, the command catalog, the undo log, the command line program, the Model Context Protocol server, the language server and the C interface are implemented and work together.
 
-The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.12/CHANGELOG.md) and on the [releases](/project/releases/) page. The rules of versioning are on the [versioning](/project/versioning/) page.
+The language, the syntax tree, the command catalog, the report format and the C interface carry their own version numbers; a change between 0.x versions is recorded in the [changelog](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CHANGELOG.md) and on the [releases](/project/releases/) page. The rules of versioning are on the [versioning](/project/versioning/) page.
+
+Version 0.1.13 changed:
+
+- `undo … on_conflict: force` restores a removed directory tree or a rename whose old name another program used again, and an undo of operations that create a file and later remove or move it no longer fails;
+- a write or an append to a special file such as `/dev/null` ends with `ok`, and `nurt doctor` reports every configuration key that the format does not define;
+- `each` with `parallel: N` no longer loses changes, git commands find the repository of a file given as the path, and a program started with `run` is no longer cancelled after two minutes of the job supervisor;
+- Wasmtime 51.0.2 fixes three RUSTSEC advisories, the website counts visits with a cookie-free Umami of its own, and the release check runs once per release.
 
 Version 0.1.12 changed:
 
@@ -93,7 +100,7 @@ The numbers of the tests were measured on version 0.1.9; the [testing](/quality/
 
 Danaco Nurt is one executable for each operating system: `nurt` on Linux and macOS, `nurt.exe` on Windows. The executable has no runtime dependencies beyond the system itself.
 
-| System | Architectures | Archives of release 0.1.12 |
+| System | Architectures | Archives of release 0.1.13 |
 |---|---|---|
 | Linux | x86-64, aarch64 | glibc and static musl |
 | Windows | x86-64, aarch64 | MSVC, as an archive and as a setup wizard |
@@ -105,7 +112,7 @@ On Linux the executable links liblzma statically and runs on a system without `l
 
 | Interface | Identifier | Version |
 |---|---|---|
-| Program | `nurt` | 0.1.12, Semantic Versioning 2.0.0 |
+| Program | `nurt` | 0.1.13, Semantic Versioning 2.0.0 |
 | Syntax tree | `nurt-ast/1` | 1.2; documents of version 1.1 are read unchanged |
 | Bound tree | `nurt-bound/1` | 1 |
 | Command catalog | `nurt-catalog/1` | 1 |
