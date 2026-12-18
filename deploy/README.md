@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the release recipe of the Danaco Nurt website. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.13, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-18 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Deployment
@@ -42,7 +42,30 @@ release older than 7 days.
 
 The reports of the search index are written by
 `tools/website/search-console-report.py` to
-`data/production/website/search-console/` of the project directory.
+`data/production/website/search-console/` of the project directory. With
+`--coverage` the report inspects every address of the sitemap (no more than
+1900 a day, the URL Inspection API allows 2000) and adds the coverage by state
+and by section, the addresses with a problem and the file
+`coverage-<date>.tsv` with the state of every address. `--pagespeed-key FILE`
+gives the key of PageSpeed Insights for the Core Web Vitals; an anonymous call
+is often refused with HTTP 429.
+
+`tools/website/request-indexing.py --coverage coverage-<date>.tsv --state
+indexing-requests.tsv` (or `--coverage` with the directory of the reports,
+which reads its newest `coverage-*.tsv`) asks Google, through the Indexing API, to crawl the
+addresses that are not indexed: the unknown ones first, then the discovered
+and the crawled ones, no more than 200 a day (the quota of the API, whose day
+begins at midnight in the zone America/Los_Angeles; the requests already sent
+on that day count, so a second run sends only the rest), an address again
+after 14 days at the earliest. The state file records every request, so a
+daily run goes on where the last one stopped. Google documents
+the Indexing API for pages of job postings and live streams; for other pages
+a request speeds up the crawl and does not guarantee the indexing.
+
+The host of the release runs both programs after every publication, in the
+order `search-console-report.py --coverage`, then `request-indexing.py`, and
+once a day after that, until every address of the sitemap is indexed; nobody
+runs them by hand.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
