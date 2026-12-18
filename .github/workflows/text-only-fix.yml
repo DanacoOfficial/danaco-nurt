@@ -1,0 +1,84 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/text-only-fix.yml
+# Responsibility:   Checks a hotfix into main with tools/ci/check-text-only.py and posts the status nurt/release-check of its head.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.13, 2026-12-18
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+name: Hotfix
+
+# A hotfix is a pull request from a branch hotfix/<topic> into main that changes
+# only comments, file headers and the prose of Markdown files
+# (docs/conventions/branches-and-releases.md). The ruleset of main requires the
+# status nurt/release-check, which the full check of a release posts; for a
+# hotfix this workflow posts it once tools/ci/check-text-only.py accepts the
+# change, so the hotfix does not wait for a release and the last commit of main
+# stays green.
+#
+# The event pull_request_target runs this file and the check of main, never the
+# files of the pull request: a pull request cannot change the check that judges
+# it. The head of the pull request is fetched as data for git diff and git show,
+# and nothing of it runs. The workflow ignores a pull request from a fork.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hotfix-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  hotfix:
+    name: Hotfix check
+    if: startsWith(github.event.pull_request.head.ref, 'hotfix/') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch the head of the pull request as data
+        run: git fetch --quiet --no-tags origin "+refs/pull/$PR_NUMBER/head:refs/remotes/pull/head"
+      - name: Post the status pending
+        run: |
+          gh api "repos/$GH_REPO/statuses/$HEAD_SHA" -f state=pending -f context=nurt/release-check \
+            -f description="Hotfix check of comments, headers and prose" -f target_url="$RUN_URL" >/dev/null
+      - name: Check that the hotfix changes only text
+        run: python3 tools/ci/check-text-only.py "$BASE_SHA" "$HEAD_SHA"
+      - name: Post the status success
+        run: |
+          gh api "repos/$GH_REPO/statuses/$HEAD_SHA" -f state=success -f context=nurt/release-check \
+            -f description="Hotfix: only comments, headers and prose change" -f target_url="$RUN_URL" >/dev/null
+      - name: Post the status failure
+        if: failure()
+        run: |
+          gh api "repos/$GH_REPO/statuses/$HEAD_SHA" -f state=failure -f context=nurt/release-check \
+            -f description="Not a hotfix: the change goes into the release branch" -f target_url="$RUN_URL" >/dev/null
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -7,7 +7,7 @@
 # Responsibility:   The command of the release: preflight, version, pull request into main, release check, build, signing, tag, GitHub Release, merge into main and the steps after the publication; the Linux and Windows archives are built on the machine of the release, the release check and the macOS archives on GitHub Actions.
 # Dependencies:     tools/release/cycle-lib.sh, tools/release/github-runs.sh, tools/release/build-release.sh, tools/release/after-publish.sh, .github/workflows/release-prepare.yml, .github/workflows/release-check.yml, .github/workflows/release.yml, git, gh, gpg, sha256sum
 # Author:           Danaco Official
-# Version:          0.1.13, 2026-12-14
+# Version:          0.1.13, 2026-12-18
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -euo pipefail
@@ -205,6 +205,11 @@ release_preflight() {
     head="$(release_head)"
     if [ "$remote" != "$head" ]; then
       cycle_problem "the head of $branch differs from the head of the branch on GitHub; merge the work by pull requests and pull it"
+    fi
+    # A hotfix reaches main without a release; the release that does not contain it would
+    # leave the tree of main different from the tree of the tag.
+    if ! git -C "$root" merge-base --is-ancestor "$(release_remote_head main)" "$head"; then
+      cycle_problem "$branch does not contain main (a hotfix); merge the pull request main -> $branch of the workflow Main into release and pull it"
     fi
     repository="$(github_repository)"
     for name in "${release_workflows[@]}"; do

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Contributing to Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.13, 2026-12-14 -->
+<!-- Version:          0.1.13, 2026-12-18 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Contributing to Danaco Nurt
@@ -287,7 +287,8 @@ local selection of tests.
 - Keep a pull request focused on one change; split unrelated changes.
 - The base of a pull request is the open branch `release-X.Y.Z` of the next
   release. `main` equals the current release and receives a change only
-  through the merge of a release, as
+  through the merge of a release or, for a correction of comments, file
+  headers or prose, through a hotfix branch `hotfix/<topic>`, as
   [docs/conventions/branches-and-releases.md](docs/conventions/branches-and-releases.md)
   describes.
 - The description states the motivation, the change and the tests; the pull

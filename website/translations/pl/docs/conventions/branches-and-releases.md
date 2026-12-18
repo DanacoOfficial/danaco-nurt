@@ -6,23 +6,25 @@
 <!-- Responsibility:   Documents the branches, the order of a release and the state of main. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.13, 2026-12-05 -->
+<!-- Version:          0.1.13, 2026-12-18 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Gałęzie i wydania {#branches-and-releases}
 
 ## Stan `main` {#the-state-of-main}
 
-`main` jest bieżącym wydaniem. Zawartość `main` jest równa zawartości najnowszego
-podpisanego znacznika wydania `vX.Y.Z` w każdej chwili między dwoma wydaniami:
+`main` jest bieżącym wydaniem. Kod `main` jest równy kodowi najnowszego
+podpisanego znacznika wydania `vX.Y.Z` w każdej chwili między dwoma wydaniami;
+jedynie hotfix (zob. [Hotfix](#hotfix)) zmienia między dwoma wydaniami
+komentarze, nagłówki plików i prozę plików Markdown. Bez hotfixu polecenie
 
 ```sh
 git diff --quiet "$(git describe --tags --abbrev=0 --match 'v*' origin/main)" origin/main
 ```
 
-Polecenie kończy się kodem 0. Żadna rewizja nie trafia do `main` między dwoma
-wydaniami: poprawka, funkcja, zmiana dokumentacji i aktualizacja zależności
-czekają na swoich gałęziach do wydania, które je zawiera.
+kończy się kodem 0. Poprawka kodu, funkcja, zmiana dokumentacji generowanej
+i aktualizacja zależności czekają na swoich gałęziach do wydania, które je
+zawiera.
 
 ## Gałęzie {#branches}
 
@@ -31,6 +33,7 @@ czekają na swoich gałęziach do wydania, które je zawiera.
 | `main` | bieżące wydanie | — | — |
 | `release-X.Y.Z` | następne wydanie: scalona dla niego praca i rewizja wydania | `main` | `main`, gdy wydanie jest publikowane |
 | `fix/<topic>`, `feat/<topic>`, `docs/<topic>`, `build/<topic>` | jedna zmiana | znacznik bieżącego wydania albo `release-X.Y.Z`, gdy istnieje | `release-X.Y.Z` |
+| `hotfix/<topic>` | jedna korekta komentarzy, nagłówków albo prozy | `main` | `main`, a następnie przez workflow Main into release do `release-X.Y.Z` |
 
 Gałąź robocza zawiera jedną zmianę, tak jak pull request zawiera jedną zmianę
 ([CONTRIBUTING.md](../../CONTRIBUTING.md)). Jej rewizje są zgodne z
@@ -44,13 +47,16 @@ Repozytorium ma w każdej chwili wyłącznie te gałęzie:
 - krótkotrwałe gałęzie robocze, z których każda jest czołem otwartego pull
   requestu do `release-X.Y.Z`. Gałąź robocza jest usuwana, gdy jej pull request
   zostaje scalony (ustawienie repozytorium usuwa gałąź czoła po scaleniu) albo
-  zamknięty.
+  zamknięty;
+- krótkotrwałe gałęzie hotfixów `hotfix/<topic>`, z których każda jest czołem
+  otwartego pull requestu do `main`, usuwane w ten sam sposób.
 
 Gałąź, która nie jest czołem takiego pull requestu, druga gałąź wydania i gałąź
 o nazwie `release/<nazwa>` nie są utrzymywane: ich zmiana jest scalana przez
 pull request do `release-X.Y.Z` albo gałąź jest usuwana. Pull request, którego
-bazą jest `main`, a czołem nie jest `release-X.Y.Z` (na przykład aktualizacja
-zaproponowana przez Dependabot), jest przekierowywany do `release-X.Y.Z`.
+bazą jest `main`, a czołem nie jest ani `release-X.Y.Z`, ani gałąź hotfixu (na
+przykład aktualizacja zaproponowana przez Dependabot), jest przekierowywany do
+`release-X.Y.Z`.
 
 Workflow [Branch policy](../../.github/workflows/branch-policy.yml) i skrypt
 [tools/ci/check-branches.sh](../../tools/ci/check-branches.sh) wymuszają te
@@ -117,8 +123,61 @@ otwarty.
    ustalona inaczej, jest tworzona z `main` w tym samym kroku, tak aby w każdej
    chwili była otwarta jedna gałąź wydania.
 
-Nic nie jest scalane do `main` bez wydania, a żadne wydanie nie jest publikowane
-bez scalenia do `main`.
+Poza hotfixem nic nie jest scalane do `main` bez wydania, a żadne wydanie nie
+jest publikowane bez scalenia do `main`. Polecenie wydania odrzuca w kontroli
+wstępnej gałąź `release-X.Y.Z`, która nie zawiera `main`.
+
+## Hotfix {#hotfix}
+
+Hotfix poprawia w `main`, bez wydania, tekst, którego nie czyta żadna budowa,
+test ani wydanie: nagłówek pliku, komentarz pliku z kodem, prozę pliku Markdown
+(także `README.md` katalogu z kodem). Nie czeka na następne wydanie i pomija
+pełną kontrolę, dlatego w milisekundach sprawdzana jest sama zmiana i nic
+więcej:
+
+1. Z `main` tworzona jest gałąź `hotfix/<topic>`, korekta jest zatwierdzana
+   (podpisana, [konwencje rewizji](commits.md), typ `docs` albo `style`)
+   i wypychana, a następnie otwierany jest pull request do `main`. Workflow
+   Branch policy zachowuje jego bazę.
+2. Workflow [Hotfix](../../.github/workflows/text-only-fix.yml) (zdarzenie
+   `pull_request_target`: uruchamiany jest workflow i kontrola z `main`, nigdy
+   pliki pull requestu) uruchamia
+   [tools/ci/check-text-only.py](../../tools/ci/check-text-only.py) na zmianie
+   `main...hotfix/<topic>` i nadaje czołu status `nurt/release-check`:
+   `success`, gdy zmiana jest hotfixem, w przeciwnym razie `failure`.
+3. Pull request jest scalany rewizją scalenia. Ostatnia rewizja `main` ma
+   status `nurt/release-check` w stanie `success`.
+4. Workflow [Main into release](../../.github/workflows/main-into-release.yml)
+   otwiera pull request `main` → `release-X.Y.Z` i go scala, więc następne
+   wydanie zawiera hotfix. Konflikt (wydanie zmieniło te same wiersze)
+   pozostawia pull request otwarty; rozwiązuje go gałąź robocza do
+   `release-X.Y.Z`.
+
+Kontrola przyjmuje zmianę, gdy każdy zmieniony plik:
+
+- jest zmodyfikowany: żaden plik nie jest dodany, usunięty ani przemianowany,
+  a tryb pozostaje;
+- leży poza ścieżkami chronionymi: `.github/`, `.githooks/`, `.cargo/`,
+  `.config/`, `CHANGELOG.md`, `CONTRIBUTING.md`, `website/`, `spec/`,
+  `docs/cli/`, `docs/commands/`, `docs/site/`, `docs/cheatsheets/`, dane
+  testowe (`tests/`, `corpus/`, `golden/`, `fixtures/`, `data/`, `testdata/`,
+  `snapshots/`), `third_party/`, `node_modules/` i pliki blokad;
+- w pliku z kodem (Rust, Python, powłoka, PowerShell, TOML, YAML, JavaScript,
+  TypeScript, Go, C i inne języki z komentarzami `//`) zachowuje kod: wiersze
+  bez komentarzy oraz każdy wiersz wewnątrz łańcucha, heredoca albo skalara
+  blokowego YAML są równe przed zmianą i po niej. Komentarz czytany przez
+  narzędzie jest kodem: shebang, wiersz kodowania, dyrektywa lintera albo
+  typów, `#requires`, dyrektywa Go, komentarz dokumentacyjny Rust (`///`,
+  `//!`, `/** */`, `/*! */`);
+- w pliku Markdown zmienia wyłącznie prozę: nie zmienia się nagłówek, ogrodzenie
+  kodu, wiersz bloku kodu, front matter, wiersz HTML lub komponentu, obraz ani
+  definicja odnośnika, cele odnośników pozostają, a żaden łańcuch pliku
+  źródłowego nie wskazuje pliku (`include_str!("…/plik.md")`, ścieżka w
+  skrypcie).
+
+Hotfix zmienia najwyżej 50 plików i 500 wierszy. Zmiana odrzucona przez kontrolę
+trafia do `release-X.Y.Z` jak każda inna zmiana. Witryna pokazuje hotfix wraz z
+następnym wydaniem: witryna jest budowana ze znacznika wydania.
 
 ## Pełna kontrola {#the-full-check}
 
