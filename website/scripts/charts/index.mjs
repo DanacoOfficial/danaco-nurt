@@ -6,7 +6,7 @@
 // Responsibility:   Builds every chart of the site in both languages from the data of the repository: for each chart and language the SVG text and the metadata file (title, caption, sources, table of the data and the hash of the data). The hash lets a check tell a chart drawn from the present data from a stale one.
 // Dependencies:     node:crypto, node:path, website.scripts.charts.definitions, website.scripts.charts.svg
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-17
+// Version:          0.1.13, 2026-12-17
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { createHash } from 'node:crypto';

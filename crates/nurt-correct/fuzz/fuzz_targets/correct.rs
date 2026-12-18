@@ -6,7 +6,7 @@
 // Responsibility:   Fuzz target of the front part of correction.
 // Dependencies:     libfuzzer_sys, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fuzz target of the front part of correction: any program text, read in

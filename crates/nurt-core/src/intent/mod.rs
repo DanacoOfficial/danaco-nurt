@@ -6,7 +6,7 @@
 // Responsibility:   Natural-language commands in Polish and English turned into programs of Nurt by rules and a dictionary of intents.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Natural-language commands in Polish and English.

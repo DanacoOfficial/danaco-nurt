@@ -6,7 +6,7 @@
 // Responsibility:   Typed extraction of the members of a catalog object, with every violation recorded under the path of the member.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Typed extraction of the members of a catalog object, with every violation

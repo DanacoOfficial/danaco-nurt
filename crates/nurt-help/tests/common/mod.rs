@@ -6,7 +6,7 @@
 // Responsibility:   Loading of the catalog, the command pages and the guides of the repository for the tests.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

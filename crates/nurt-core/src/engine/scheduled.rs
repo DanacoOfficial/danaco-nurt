@@ -6,7 +6,7 @@
 // Responsibility:   Execution contexts of the runs of scheduled pipelines in the background service.
 // Dependencies:     nurt_exec, nurt_sched
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-15
+// Version:          0.1.13, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution contexts of the runs of scheduled pipelines in the background

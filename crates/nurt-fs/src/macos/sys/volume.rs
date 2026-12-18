@@ -6,7 +6,7 @@
 // Responsibility:   Volume identity, class, capabilities and space.
 // Dependencies:     nurt_contracts, rustix
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-28
+// Version:          0.1.13, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Volume identity, class, capabilities and space.

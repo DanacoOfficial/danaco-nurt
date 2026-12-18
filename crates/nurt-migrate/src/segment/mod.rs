@@ -6,7 +6,7 @@
 // Responsibility:   Division of a script into comments and statements with tree-sitter (bash and PowerShell) or with the batch-file parser of `nurt-cmd` (`cmd`).
 // Dependencies:     nurt_contracts, tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Division of a script into comments and statements with tree-sitter

@@ -6,7 +6,7 @@
 // Responsibility:   Round trip over the XML corpus `tests/documents/corpus/xml/advanced`.
 // Dependencies:     nurt_contracts, xml_support
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Round trip over the XML corpus `tests/documents/corpus/xml/advanced`: entities

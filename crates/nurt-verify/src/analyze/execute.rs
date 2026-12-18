@@ -6,7 +6,7 @@
 // Responsibility:   Running analyzers and formatters through the process layer.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-03
+// Version:          0.1.13, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Running analyzers and formatters through the process layer.

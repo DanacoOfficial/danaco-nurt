@@ -6,7 +6,7 @@
 // Responsibility:   The states of entries that the host decides: undone by inverse programs, expired as irreversible.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-15
+// Version:          0.1.13, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The states of entries that the host decides: an entry whose changes

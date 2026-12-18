@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `log.status` command: one `log_state` record per log volume with the effective limits and their sources.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `log.status` command: one `log_state` record per

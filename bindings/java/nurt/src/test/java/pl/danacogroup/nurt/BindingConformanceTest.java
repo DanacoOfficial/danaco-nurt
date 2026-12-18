@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/java/nurt/src/test/java/pl/danacogroup/nurt/BindingConformanceTest.java.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package pl.danacogroup.nurt;

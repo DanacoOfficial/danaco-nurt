@@ -6,7 +6,7 @@
 /* Responsibility:   The chart: a framed figure with an inline SVG drawn from the data of the repository, its caption and the table of its data. The series take the colours of the tokens of the active theme (each series also carries a pattern, so no series is told apart by colour alone), and the bars grow in when the chart enters the view, only under the class motion of the document. */
 /* Dependencies:     website.src.styles.tokens */
 /* Author:           Danaco Official */
-/* Version:          0.1.12, 2026-12-17 */
+/* Version:          0.1.13, 2026-12-17 */
 /* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 .chart {

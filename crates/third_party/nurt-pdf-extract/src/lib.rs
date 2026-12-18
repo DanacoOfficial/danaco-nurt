@@ -6,7 +6,7 @@
 // Responsibility:   Extract the text from a pdf at `path` and return a `String` with the results.
 // Dependencies:     adobe_cmap_parser, encoding_rs, euclid, log, lopdf, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // pdf-extract 0.12.1, https://github.com/jrmuizel/pdf-extract, MIT license

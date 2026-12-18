@@ -11,7 +11,7 @@ commands: [directory.find, directory.create, directory.modify, directory.remove,
 <!-- Responsibility:   Guide: administering Active Directory and other LDAP directories without PowerShell: users, groups, computers, memberships and accounts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-08 -->
+<!-- Version:          0.1.13, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # directory

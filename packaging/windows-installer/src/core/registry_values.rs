@@ -6,7 +6,7 @@
 // Responsibility:   Single text values of the registry that the setup writes, with what they replaced, and their restoration.
 // Dependencies:     winreg
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-10
+// Version:          0.1.13, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Single text values of the registry that the setup writes.

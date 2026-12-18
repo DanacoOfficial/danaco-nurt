@@ -6,7 +6,7 @@
 // Responsibility:   Environment of the evaluator: time, randomness, local time rules and named results.
 // Dependencies:     jiff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-05
+// Version:          0.1.13, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Environment of the evaluator: time, randomness, local time rules and

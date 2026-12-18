@@ -6,7 +6,7 @@
 // Responsibility:   Path forms passed to Windows system calls.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-08
+// Version:          0.1.13, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Path forms passed to Windows system calls.

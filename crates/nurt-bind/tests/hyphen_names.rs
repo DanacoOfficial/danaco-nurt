@@ -6,7 +6,7 @@
 // Responsibility:   Binding of names written with a hyphen in expressions: a key of a map, a field, or a subtraction.
 // Dependencies:     bind_support, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-15
+// Version:          0.1.13, 2026-12-15
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of names written with a hyphen in expressions. A hyphen joined to

@@ -6,7 +6,7 @@
 // Responsibility:   Reads the data of the charts from the repository beside website/: the command catalog, the benchmark tasks, the crate graph, the error codes, the changelog, the release targets and the recorded runs of the site. Every reader returns plain data and stops the build with a clear message when a file does not have the expected form, so a chart is never drawn from a misread file.
 // Dependencies:     node:fs, node:path
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-17
+// Version:          0.1.13, 2026-12-17
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';

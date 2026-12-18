@@ -6,7 +6,7 @@
 // Responsibility:   Execution planning of bound Danaco Nurt programs.
 // Dependencies:     check, model, nurt_catalog, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution planning of bound Danaco Nurt programs.

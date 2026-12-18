@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/dotnet/tests/Danaco.Nurt.Tests/BindingCaseRunner.cs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-30
+// Version:          0.1.13, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 using System;

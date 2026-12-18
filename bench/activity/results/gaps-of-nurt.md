@@ -6,14 +6,14 @@
 <!-- Responsibility:   List of the gaps of Nurt that the actions of agents show, each with the command of Nurt that takes it over. -->
 <!-- Dependencies:     bench/activity/activity_gaps.py -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.12, 2026-12-10 -->
+<!-- Version:          0.1.13, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Gaps of Nurt in the actions of agents
 
-Measured on 2026-12-10 with `bench/activity/activity_gaps.py` on every transcript of Danaco Code CLI of the build host (item 18.1 of the release 0.1.12). The transcripts are read only; the document holds names of known programs (any other name is `other`), categories and numbers, and no command, path, address or result.
+Measured on 2026-12-10 with `bench/activity/activity_gaps.py` on every transcript of Danaco Code CLI of the build host (item 18.1 of the release 0.1.13). The transcripts are read only; the document holds names of known programs (any other name is `other`), categories and numbers, and no command, path, address or result.
 
-A gap is an action that an agent does with `bash -c`, the tool Bash or PowerShell, or a program that `run [...]` starts, and that Nurt does with a command of its own or does not do yet. The state `exists` means that the command is there and the agent does not choose it or needs a pipe of several programs; `gap` means that the replacement is missing. The column `Closed by` names the item of the release 0.1.12 that takes the action over. The states are those after the item 18.3: `run` summarises the output of `cargo`, `go`, `npm`, `pytest`, `tsc`, `eslint`, `ruff`, `mypy`, `make` and `git`.
+A gap is an action that an agent does with `bash -c`, the tool Bash or PowerShell, or a program that `run [...]` starts, and that Nurt does with a command of its own or does not do yet. The state `exists` means that the command is there and the agent does not choose it or needs a pipe of several programs; `gap` means that the replacement is missing. The column `Closed by` names the item of the release 0.1.13 that takes the action over. The states are those after the item 18.3: `run` summarises the output of `cargo`, `go`, `npm`, `pytest`, `tsc`, `eslint`, `ruff`, `mypy`, `make` and `git`.
 
 ## Causes that Danaco Official named
 

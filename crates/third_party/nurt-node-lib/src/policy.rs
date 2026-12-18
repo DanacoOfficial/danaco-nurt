@@ -6,7 +6,7 @@
 // Responsibility:   Exposure policy of the public built-in modules: scheme-only ids and ids gated by an option.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-12-04
+// Version:          0.1.13, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Exposure policy of the public built-in modules.

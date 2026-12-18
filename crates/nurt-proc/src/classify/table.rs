@@ -6,7 +6,7 @@
 // Responsibility:   Rule tables in the format `nurt-argv-rules/1`.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.12, 2026-11-27
+// Version:          0.1.13, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rule tables in the format `nurt-argv-rules/1`.
