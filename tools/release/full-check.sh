@@ -15,10 +15,10 @@ set -euo pipefail
 #
 # Full check of a release branch.
 #
-# By default the check runs on GitHub Actions: the script follows the run of the
-# workflow release-check.yml of the open pull request of the branch into main
-# (a failed run is run again), or starts the workflow on request when there is no
-# such pull request, waits for the run and prints its result. The
+# By default the check runs on GitHub Actions: the script takes a passed check of
+# the head as it is, follows a run of the workflow release-check.yml of the head in
+# progress, or starts the workflow on request on the branch, waits for the run and
+# prints its result. The workflow runs only on request, once per release. The
 # workflow runs the workflows of CI and of the bindings, the steps of
 # tests/run-all.sh that they do not run and the scan of secrets, and posts the
 # commit status nurt/release-check of the head of the branch, which the release

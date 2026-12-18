@@ -11,10 +11,9 @@
 
 name: go-binding
 
-# The workflow runs only on request (workflow_dispatch): once, on the head of
-# the release branch, before the release is merged into main.
+# The workflow runs only inside the release check (release-check.yml calls it):
+# once, on the head of the release branch, before the release is merged into main.
 on:
-  workflow_dispatch:
   workflow_call:
 
 permissions:

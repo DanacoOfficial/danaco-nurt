@@ -19,10 +19,10 @@ set -euo pipefail
 # The release check and the build of the macOS archives run on GitHub runners;
 # these functions only start or follow a run and read its result.
 #
-# The release check (.github/workflows/release-check.yml) starts by itself when the
-# pull request release-X.Y.Z -> main is opened or its branch changes, and on
-# request (workflow_dispatch) once the workflow is on main. Its job Gate posts the
-# commit status nurt/release-check of the head of the release branch.
+# The release check (.github/workflows/release-check.yml) runs only on request
+# (workflow_dispatch) on a release branch, once per release; a change of the branch
+# or of its pull request into main starts nothing. Its job Gate posts the commit
+# status nurt/release-check of the head of the release branch.
 #
 
 # The commit status that the workflow release-check.yml posts on the commit it checks.
@@ -126,40 +126,25 @@ github_release_pull_request() {
   gh pr list --head "$1" --base main --state open --json number --jq '.[0].number // empty'
 }
 
-# Runs the release check of the head of a release branch and waits for it. When the
-# pull request of the branch into main is open, the check of that pull request is
-# followed: the run in progress is waited for, a failed run is run again and a
-# passed run is taken as it is. Without the pull request the workflow is started
-# on request. Arguments: branch, commit of its head on GitHub. Returns 0 when the
-# commit has the status nurt/release-check with the state success.
+# Runs the release check of the head of a release branch once and waits for it. A
+# passed check of the commit is taken as it is, a run of the commit in progress is
+# waited for, and otherwise the workflow is started on request on the branch.
+# Arguments: branch, commit of its head on GitHub. Returns 0 when the commit has the
+# status nurt/release-check with the state success.
 github_release_check() {
-  local branch="$1" sha="$2" pull_request run_id="" status conclusion state
+  local branch="$1" sha="$2" run_id status="" state
   state="$(github_status_state "$sha")"
   if [ "$state" = success ]; then
     github_runs_log "$sha has the status $github_check_context success already"
     return 0
   fi
-  pull_request="$(github_release_pull_request "$branch")"
-  if [ -z "$pull_request" ]; then
-    github_dispatch "$github_check_workflow" "$branch" "$sha" || true
-  else
-    for _ in $(seq "$github_appear_polls"); do
-      run_id="$(github_latest_run "$github_check_workflow" "$sha" pull_request)"
-      [ -z "$run_id" ] || break
-      sleep 6
-    done
-    if [ -z "$run_id" ]; then
-      github_runs_log "the release check of the pull request #$pull_request did not start for $sha"
-      return 1
-    fi
-    status="$(gh run view "$run_id" --json status --jq .status)"
-    conclusion="$(gh run view "$run_id" --json conclusion --jq .conclusion)"
-    if [ "$status" = completed ] && [ "$conclusion" != success ]; then
-      github_runs_log "run $run_id ended with $conclusion; it runs again"
-      gh run rerun "$run_id" >/dev/null
-      sleep 10
-    fi
+  run_id="$(github_latest_run "$github_check_workflow" "$sha" workflow_dispatch)"
+  [ -z "$run_id" ] || status="$(gh run view "$run_id" --json status --jq .status)"
+  if [ -n "$run_id" ] && [ "$status" != completed ]; then
+    github_runs_log "run $run_id of $github_check_workflow checks $sha already"
     github_follow "$run_id" || true
+  else
+    github_dispatch "$github_check_workflow" "$branch" "$sha" || true
   fi
   state="$(github_status_state "$sha")"
   [ "$state" = success ]
