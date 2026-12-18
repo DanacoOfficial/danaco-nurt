@@ -6,7 +6,7 @@
 // Responsibility:   Retention over the shared context of the log store.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-05
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Retention over the shared context of the log store.
@@ -45,6 +45,7 @@ use crate::store::{Fault, LogCtx, scope};
 use crate::{recovery, tx};
 
 mod orphans;
+mod temporaries;
 
 /// File in the entry directory that records why the entry expires.
 pub(crate) const EXPIRY_FILE: &str = "EXPIRY";
@@ -651,6 +652,11 @@ impl RetentionStore for CtxStore<'_> {
     /// Discards the orphan locks of the volume up to the limit.
     fn discard_orphan_locks(&self, volume: &AbsPath, limit: usize) -> Result<usize> {
         orphans::discard(self, volume, limit)
+    }
+
+    /// Discards the stale temporary files of atomic writes of the area up to the limit.
+    fn discard_stale_temporaries(&self, area: Area<'_>, limit: usize) -> Result<usize> {
+        temporaries::discard(self, area, limit)
     }
 
     /// Begins the reap of the entry `op` of `volume`: records the reason, moves the entry to the reap directory and marks it as expiring unless it was rolled back; an entry that is already reaped is accepted.

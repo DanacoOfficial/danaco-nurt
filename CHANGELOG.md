@@ -69,6 +69,12 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- The temporary files of atomic writes that a stopped process left
+  (`..nurt-write.<pid>.<n>.<clock>.tmp` on Windows, `.nurt-write.<pid>-<n>-<clock>`
+  on Linux, `.nurt-write.<pid>.<n>` on macOS) stayed in the state directory of
+  the account (`%LOCALAPPDATA%\Nurt`) and in the trash directories for good. The
+  expiry pass at the start of a program and `trash.purge` now remove such a
+  file once it is older than ten minutes, at most 512 per directory and pass.
 - A sentence about the current release in a file that keeps the versions of
   earlier releases (`HISTORICAL_FILES` of `tools/release/bump_version.py`)
   carries the mark `<!-- current-version -->X.Y.Z<!-- /current-version -->`:

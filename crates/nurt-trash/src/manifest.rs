@@ -6,7 +6,7 @@
 // Responsibility:   Entry manifest format.
 // Dependencies:     base64, nurt_contracts, nurt_fs, proptest, serde, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-05
+// Version:          0.1.13, 2026-12-18
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entry manifest format.
@@ -107,8 +107,9 @@ const UNPACKED_LIMIT: usize = 1 << 30;
 pub const DIGEST_ALGO: &str = "sha256";
 /// Prefix of the checksum trailer of `ITEMS`.
 const CRC_TRAILER: &str = "\ncrc32 ";
-/// Hint of temporary file names of atomic writes.
-const TEMP_HINT: &str = ".nurt-write";
+/// Hint of temporary file names of atomic writes; retention removes the files
+/// that a stopped process left (`retention::ctx::temporaries`).
+pub(crate) const TEMP_HINT: &str = ".nurt-write";
 
 /// Manifest of one entry part (`op.json`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
