@@ -27,8 +27,9 @@
 #
 # Usage: tools/website/search-console-report.py [--key PATH] --output DIRECTORY [--no-submit]
 #        [--coverage] [--coverage-limit N] [--workers N] [--pagespeed-key PATH]
-#   --pagespeed-key  file with an API key of PageSpeed Insights; without it the call is
-#                    anonymous, and Google refuses it often (HTTP 429).
+#   --pagespeed-key  file with an API key of PageSpeed Insights; without it the call goes
+#                    with the service account of --key (OAuth, scope openid), whose
+#                    project needs the PageSpeed Insights API enabled.
 # Exit codes: 0 report written, 1 the API refused or could not be reached.
 
 import argparse
@@ -43,6 +44,7 @@ import urllib.parse
 import urllib.request
 from xml.etree import ElementTree
 
+from google.auth.transport.requests import Request
 from google.oauth2 import service_account
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
@@ -180,6 +182,11 @@ def main():
     output = pathlib.Path(args.output)
     credentials = service_account.Credentials.from_service_account_file(args.key, scopes=['https://www.googleapis.com/auth/webmasters'])
     api = build('searchconsole', 'v1', credentials=credentials, cache_discovery=False)
+    pagespeed_headers = {}
+    if not pagespeed_key:
+        pagespeed_credentials = service_account.Credentials.from_service_account_file(args.key, scopes=['openid'])
+        pagespeed_credentials.refresh(Request())
+        pagespeed_headers['Authorization'] = f'Bearer {pagespeed_credentials.token}'
     today = datetime.date.today()
     report = [f'# Search Console: {SITE}, {today.isoformat()}', '']
 
@@ -236,11 +243,12 @@ def main():
             parameters['key'] = pagespeed_key
         query = urllib.parse.urlencode(parameters)
         try:
-            with urllib.request.urlopen(f'https://www.googleapis.com/pagespeedonline/v5/runPagespeed?{query}', timeout=120) as response:
+            pagespeed_request = urllib.request.Request(f'https://www.googleapis.com/pagespeedonline/v5/runPagespeed?{query}', headers=pagespeed_headers)
+            with urllib.request.urlopen(pagespeed_request, timeout=150) as response:
                 data = json.load(response)
         except Exception as error:
-            hint = '' if pagespeed_key else ' (anonymous call; give --pagespeed-key)'
-            rows.append([path, f'not measured: {error}{hint}', '-', '-', '-', '-'])
+            via = 'API key' if pagespeed_key else 'service account'
+            rows.append([path, f'not measured ({via}): {error}', '-', '-', '-', '-'])
             continue
         for scope, key in (('page', 'loadingExperience'), ('site', 'originLoadingExperience')):
             metrics = data.get(key, {}).get('metrics', {})

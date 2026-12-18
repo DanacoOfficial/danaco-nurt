@@ -40,8 +40,10 @@ their own version numbers, described in the specification.
   (language and first part of the path), the addresses with a problem (a
   state other than indexed or waiting for a crawl, a robots or fetch failure,
   a canonical that Google chose against the page) and the file
-  `coverage-<date>.tsv`. `--pagespeed-key FILE` gives the key of PageSpeed
-  Insights; the report names the anonymous call when Google refuses it.
+  `coverage-<date>.tsv`. The Core Web Vitals of PageSpeed Insights come
+  through the service account of `--key` (OAuth, scope `openid`) instead of
+  an anonymous call, which Google refused with HTTP 429; `--pagespeed-key
+  FILE` gives an API key instead.
 - `tools/website/request-indexing.py` asks Google through the Indexing API
   (URL_UPDATED) to crawl the not indexed addresses of the coverage file: the
   unknown ones first, then the discovered and the crawled ones, the shallow
