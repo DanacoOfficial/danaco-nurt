@@ -462,7 +462,7 @@ former-term tests/system/platforms/matrix.toml
 former-term bindings/node/src/generated/*
 former-term bindings/node/dist/*
 former-term .github/standard-exceptions.tsv
-former-term .github/verify-exceptions.tsv
+former-term .github/git-test-exceptions.tsv
 former-term tools/ci/repo-hygiene.sh
 former-term tools/ci/hygiene-allow.txt
 

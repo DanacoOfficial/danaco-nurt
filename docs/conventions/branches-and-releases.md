@@ -206,8 +206,8 @@ The local verification is done by the Danaco program `danaco-git-test`
 commit, the hook `pre-push` runs gitleaks on the pushed commits and refuses a
 push to `main`, and the hook `commit-msg` checks the trailers of the work
 branches. None of them compiles. The script `tools/verify/verify.py` is the
-entry point, the configuration is `.github/verify.json` and the accepted
-exceptions are in `.github/verify-exceptions.tsv`.
+entry point, the configuration is `.github/git-test.json` and the accepted
+exceptions are in `.github/git-test-exceptions.tsv`.
 
 The full check runs only for a release, on GitHub Actions. It is the workflow
 [release-check.yml](../../.github/workflows/release-check.yml), which runs

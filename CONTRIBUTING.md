@@ -190,8 +190,8 @@ The first level is the local verification. The Danaco program
 branches and merges on the machine of the contributor. The git hooks `pre-commit` and `pre-push` in
 `.githooks` (`git config core.hooksPath .githooks`) run the checks that belong to their stage, and the script
 `tools/verify/verify.py` is the entry point of the program, the configuration is
-`.github/verify.json` (mode `report`) and the accepted exceptions are in
-`.github/verify-exceptions.tsv`. The agent runs it by hand with
+`.github/git-test.json` (mode `block`) and the accepted exceptions are in
+`.github/git-test-exceptions.tsv`. The agent runs it by hand with
 `danaco-git-test --level pre-push` (or with the MCP tool GitTest),
 and its checks of a change are static: they compile nothing. No build and no
 test of a release runs on the server of the project; they run on GitHub
