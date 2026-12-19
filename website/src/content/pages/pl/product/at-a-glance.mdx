@@ -1,0 +1,140 @@
+---
+title: Danaco Nurt w liczbach
+description: "Danaco Nurt w liczbach: wielkość kodu, polecenia, zastępowane powłoki i narzędzia, języki i formaty, testy oraz porównanie z innymi powłokami."
+section: product
+order: 12
+eyebrow: Produkt
+lead: "Wielkość programu, zakres poleceń, powłoki i narzędzia, które zastępuje, języki i formaty, które obsługuje, oraz kontrole, które go obejmują; każda liczba jest policzona z repozytorium albo zmierzona w zapisanym przebiegu."
+updated: 2026-12-19
+related: [product/features, product/commands, product/migration, product/platforms, quality/testing]
+keywords: [parametry, wielkość, polecenia, powłoki, języki, formaty, testy, pokrycie, porównanie]
+---
+
+{/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
+{/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
+{/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
+
+## Parametry
+
+<Stats>
+  <Fact id="commands" />
+  <Fact id="coreCommands" />
+  <Fact id="optionalGroups" />
+  <Fact id="crates" />
+  <Fact id="repositoryLines" />
+  <Fact id="rustLines" />
+  <Fact id="rustFiles" />
+  <Fact id="platforms" />
+  <Fact id="grammars" />
+  <Fact id="documentFormats" />
+  <Fact id="tests" />
+</Stats>
+
+| Parametr | Wartość |
+|---|---|
+| Plik wykonywalny | jeden na system operacyjny: `nurt` w Linuksie i macOS, `nurt.exe` w Windows |
+| Systemy i architektury | Linux (glibc i musl), Windows (MSVC) i macOS, na x86_64 i aarch64; archiwa wydania 0.1.13 obejmują wszystkie trzy systemy na obu architekturach |
+| Rozmiar pliku wykonywalnego | ok. 164 MiB w Linuksie x86_64 (wydanie 0.1.13) |
+| Rozmiar repozytorium | 2 432 896 wierszy w 14 652 plikach: 1 858 223 wiersze kodu, 375 858 wierszy komentarzy i 198 815 pustych wierszy; bez pustych wierszy 2 234 081 wierszy |
+| Język kodu | Rust, w <Fact id="crates" inline /> modułach; biblioteki dla Pythona, Go, Node, Javy i .NET oraz interfejs C |
+| Języki interfejsu | angielski i polski |
+| Licencja | Apache-2.0 |
+
+Liczby wierszy i plików w Rust obejmują testy jednostkowe i integracyjne modułów. Repozytorium zawiera też kod w innych językach: biblioteki dla języków, instalatory, skrypty wydania, narzędzia projektu, stronę internetową i dane testów. Źródło każdej liczby podaje datę, z której pochodzi.
+
+## Polecenia
+
+Katalog zawiera <Fact id="commands" inline /> poleceń. <Fact id="coreCommands" inline /> poleceń rdzenia obejmuje pliki, tekst, rekordy, programy, dziennik, kosz i pomoc. Pozostałe polecenia należą do <Fact id="optionalGroups" inline /> grup opcjonalnych.
+
+| Obszar | Polecenia |
+|---|---|
+| Pliki i katalogi | `list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `rename`, `create`, `attributes`, `erase` |
+| Tekst | `search`, `replace`, `insert`, `edit`, `diff`, `patch`, `hash`, `convert` |
+| Rekordy | `filter`, `select`, `sort`, `first`, `last`, `skip`, `count`, `group`, `summarize`, `distinct`, `describe`, `split`, `parse`, `evaluate` |
+| Dokumenty strukturalne | `set`, `query`, `sql` i 10 poleceń `notebook.*` |
+| Kod źródłowy | 15 poleceń `code.*` i 9 poleceń grupy `verify` |
+| Kontrola wersji | 23 polecenia `git.*` |
+| Archiwa | `archive.list`, `archive.extract`, `archive.create`, `compress`, `decompress` |
+| Sieć | `http.request`, `http.download`, `http.serve`, `ws.connect`, `net.tcp`, `net.udp`, `network.ping`, `network.resolve`, `network.interfaces` |
+| Procesy | `run`, `jobs`, `retry`, `stop`, `processes`, `ports`, `open_files`, `signal`, `renice`, `limits` i inne |
+| Administracja systemem | 34 polecenia grupy `administration` oraz grupa `package` |
+| Administracja Windows | 7 poleceń `directory.*` dla Active Directory i LDAP oraz grupy `hyperv`, `iis` i `defender` |
+| Dziennik i kosz | `history`, `undo`, `redo`, `trash` |
+
+Każde polecenie ma stronę dokumentacji z parametrami, wejściem i wyjściem, skutkiem, przykładami i błędami; budowa dokumentacji uruchamia każdy przykład.
+
+## Powłoki i interpretery, które zastępuje Nurt
+
+Gdy plik wykonywalny zostanie uruchomiony pod jedną z poniższych nazw, przejmuje rolę programu o tej nazwie.
+
+| Nazwa | Rola | Zakres |
+|---|---|---|
+| `bash`, `sh` | powłoka POSIX i bash | uruchamia skrypty bez zmian; `nurt migrate` zamienia skrypt na program Nurt |
+| `cmd` | interpreter poleceń Windows | uruchamia pliki wsadowe |
+| `pwsh`, `powershell` | PowerShell | uruchamia skrypty, z własnym środowiskiem uruchomieniowym, modułami i frameworkiem Pester |
+| `node` | Node.js | uruchamia programy JavaScript i TypeScript na własnym silniku |
+| `npm`, `npx` | menedżer pakietów i uruchamiacz Node.js | instaluje pakiety i uruchamia ich programy |
+
+Wiersz napisany w składni bash lub PowerShell jest rozpoznawany i, gdy to bezpieczne, zamieniany na program Nurt; `sudo`, `doas` i `run0` stają się parametrem `privilege: elevated`.
+
+## Języki i formaty
+
+| Obszar | Zakres |
+|---|---|
+| Analiza składniowa kodu źródłowego | gramatyki dla Bash, C, C#, C++, CSS, Go, HTML, Java, JavaScript, JSON, Kotlin, Markdown, PHP, PowerShell, Python, Ruby, Rust, Swift, TOML, TypeScript, XML i YAML |
+| Serwery języków | polecenia `code.*` używają serwera języka, gdy jest dostępny, a w przeciwnym razie wbudowanej analizy |
+| Dokumenty strukturalne | JSON, JSONC, YAML, TOML, XML, INI, CSV, TSV, pliki właściwości Javy, pliki środowiska i listy właściwości; bazy SQLite i notatniki Jupyter |
+| Kodowania tekstu i końce wierszy | wykrywanie i konwersja, w tym kodowania jednobajtowe `windows-1250`, `ibm852`, `iso-8859-2` i `windows-1252` |
+| Archiwa i kompresja | wyświetlanie, rozpakowywanie i tworzenie archiwów oraz plików skompresowanych |
+| Biblioteki dla programów | Python, Go, Node, Java, .NET i interfejs C |
+| Agenci i edytory | serwer Model Context Protocol i serwer języka |
+
+## Narzędzia, które zastępuje Nurt
+
+Poniższe operacje są zaimplementowane w programie i nie wywołują zewnętrznych narzędzi. Katalog nie prowadzi liczby zastępowanych programów, dlatego tabela wymienia obszary i programy, które zastępują.
+
+| Obszar | Zastępowane programy |
+|---|---|
+| Pliki | `ls`, `find`, `cp`, `mv`, `rm`, `mkdir`, `ln`, `stat`, `chmod`, `chown`, `cat`, `head`, `tail` |
+| Tekst i dokumenty | `grep`, `sed`, `diff`, `patch`, `iconv`, programy sum kontrolnych, `jq`, `sqlite3` |
+| Kontrola wersji | `git` |
+| Archiwa | `tar`, `zip`, `unzip`, `gzip` |
+| Sieć | `curl`, `wget`, `ping`, `nslookup`, klienty TCP i UDP |
+| Procesy | `ps`, `kill`, `lsof`, `nice` |
+| Administracja Linuksa | `useradd`, `usermod`, `userdel`, `groupadd`, `mount`, `sysctl`, `modprobe`, `ufw`, `firewall-cmd`, `nft`, `iptables`, `ip route`, `timedatectl`, `shutdown`, `parted`, `mkfs.*` |
+| Administracja Windows | cmdlety PowerShell dla Active Directory, Hyper-V, IIS, Defendera, rejestru i obiektów CIM |
+
+Konta, grupy, dyski, zapora i pakiety używają programów systemu jako rozwiązania zapasowego tam, gdzie brak interfejsu systemowego; raport oznacza taki przypadek uwagą `native_fallback`.
+
+## Jakość i pokrycie
+
+| Kontrola | Wynik |
+|---|---|
+| Testy przestrzeni roboczej | ponad 20 000, uruchamiane w Linuksie, macOS i Windows |
+| Porównania z gitem | 778 zgodnych (`nurt-git-difftest`, wersja 0.1.9) |
+| Scenariusze na czystym systemie | 19 zaliczonych w Debianie 13 (wersja 0.1.9) |
+| Zgodność z bashem | zbiór przypadków porównywanych z wynikiem powłoki wzorcowej |
+| Pokrycie kodu | ciągła integracja wymaga 80 procent przestrzeni roboczej i 90 procent modułów krytycznych (`nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-trash`, `nurt-fs`, `nurt-ffi`) |
+| Kontrole statyczne | formatowanie, clippy z zabronionymi ostrzeżeniami, dokumentacja z zabronionymi ostrzeżeniami, kontrola zależności i licencji, higiena repozytorium |
+| Biblioteki dla języków | testy dla Pythona 3.9 i 3.13, Go, Node, .NET oraz Javy 17, 21, 22 i 25, w Linuksie, macOS i Windows |
+
+Wydanie nie jest stabilne: język, drzewo składni, katalog poleceń, format raportu i interfejsy bibliotek mogą się zmieniać między wersjami 0.x.
+
+## Porównanie z innymi powłokami
+
+Tabela porównuje udokumentowane cechy powłok. Nie jest testem szybkości.
+
+| Cecha | Nurt | bash, zsh, fish | PowerShell 7 | Nushell |
+|---|---|---|---|---|
+| Wycofanie zmiany z dziennikiem operacji | tak | nie | nie | nie |
+| Dane między poleceniami | rekordy z nazwanymi polami | tekst | obiekty .NET | rekordy z nazwanymi polami |
+| Walidacja całego programu przed pierwszym skutkiem | tak | nie | częściowa | częściowa |
+| Raport skutków uruchomienia | tak, w tekście, JSON lub Markdown | nie | nie | nie |
+| Git, archiwa, HTTP i dokumenty wewnątrz programu | tak | programy zewnętrzne | częściowo | częściowo, przez wtyczki |
+| Uruchamia skrypty bash | tak | tak | nie | nie |
+| Uruchamia skrypty PowerShell | tak | nie | tak | nie |
+| Serwer Model Context Protocol i serwer języka | wbudowane | nie | nie | nie |
+| Jeden plik wykonywalny w Linuksie, Windows i macOS | tak | tylko systemy Unix | tak, ze środowiskiem .NET | tak |
+| Dojrzałość | wersja 0.1.x, interfejsy mogą się zmieniać | dziesiątki lat użycia | dojrzały | dojrzały |
+
+Różnice w składni i równoważne polecenia opisuje [przewodnik migracji](/pl/product/migration/).

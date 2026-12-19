@@ -1,0 +1,140 @@
+---
+title: Danaco Nurt in numbers
+description: "Danaco Nurt in numbers: size of the code, commands, replaced shells and tools, languages and formats, tests and a comparison with other shells."
+section: product
+order: 12
+eyebrow: Product
+lead: "The size of the program, the scope of the commands, the shells and tools it replaces, the languages and formats it handles, and the checks that cover it; each figure is counted from the repository or measured in a recorded run."
+updated: 2026-12-19
+related: [product/features, product/commands, product/migration, product/platforms, quality/testing]
+keywords: [parameters, size, commands, shells, languages, formats, tests, coverage, comparison]
+---
+
+{/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
+{/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
+{/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
+
+## Parameters
+
+<Stats>
+  <Fact id="commands" />
+  <Fact id="coreCommands" />
+  <Fact id="optionalGroups" />
+  <Fact id="crates" />
+  <Fact id="repositoryLines" />
+  <Fact id="rustLines" />
+  <Fact id="rustFiles" />
+  <Fact id="platforms" />
+  <Fact id="grammars" />
+  <Fact id="documentFormats" />
+  <Fact id="tests" />
+</Stats>
+
+| Parameter | Value |
+|---|---|
+| Executable | one per operating system: `nurt` on Linux and macOS, `nurt.exe` on Windows |
+| Systems and architectures | Linux (glibc and musl), Windows (MSVC) and macOS, on x86_64 and aarch64; the archives of release 0.1.13 cover all three systems on both architectures |
+| Size of the executable | about 164 MiB on Linux x86_64 (release 0.1.13) |
+| Size of the repository | 2,432,896 lines in 14,652 files: 1,858,223 lines of code, 375,858 lines of comments and 198,815 blank lines; with the blank lines left out, 2,234,081 lines |
+| Language of the code | Rust, in <Fact id="crates" inline /> crates; bindings for Python, Go, Node, Java and .NET, and a C interface |
+| Languages of the interface | English and Polish |
+| License | Apache-2.0 |
+
+The counts of Rust lines and files include the unit and integration tests of the crates. The repository holds further code in other languages: the bindings, the installers, the scripts of the release, the tools of the project, the website and the data of the tests. The source of each figure gives the date on which it was taken.
+
+## Commands
+
+The catalog has <Fact id="commands" inline /> commands. The <Fact id="coreCommands" inline /> core commands cover files, text, records, programs, the log, the trash and help. The other commands belong to <Fact id="optionalGroups" inline /> optional groups.
+
+| Area | Commands |
+|---|---|
+| Files and directories | `list`, `find`, `info`, `read`, `lines`, `write`, `copy`, `move`, `remove`, `rename`, `create`, `attributes`, `erase` |
+| Text | `search`, `replace`, `insert`, `edit`, `diff`, `patch`, `hash`, `convert` |
+| Records | `filter`, `select`, `sort`, `first`, `last`, `skip`, `count`, `group`, `summarize`, `distinct`, `describe`, `split`, `parse`, `evaluate` |
+| Structured documents | `set`, `query`, `sql` and 10 `notebook.*` commands |
+| Source code | 15 `code.*` commands and 9 commands of the `verify` group |
+| Version control | 23 `git.*` commands |
+| Archives | `archive.list`, `archive.extract`, `archive.create`, `compress`, `decompress` |
+| Network | `http.request`, `http.download`, `http.serve`, `ws.connect`, `net.tcp`, `net.udp`, `network.ping`, `network.resolve`, `network.interfaces` |
+| Processes | `run`, `jobs`, `retry`, `stop`, `processes`, `ports`, `open_files`, `signal`, `renice`, `limits` and others |
+| System administration | 34 commands of the `administration` group and the `package` group |
+| Windows administration | 7 `directory.*` commands for Active Directory and LDAP, and the groups `hyperv`, `iis` and `defender` |
+| Log and trash | `history`, `undo`, `redo`, `trash` |
+
+Every command has a documentation page with its parameters, input and output, effect, examples and errors; the build of the documentation runs every example.
+
+## Shells and interpreters that Nurt replaces
+
+When the executable starts under one of the names below, it takes the role of the program of that name.
+
+| Name | Role | Scope |
+|---|---|---|
+| `bash`, `sh` | POSIX shell and bash | runs scripts unchanged; `nurt migrate` converts a script into a Nurt program |
+| `cmd` | Windows command interpreter | runs batch files |
+| `pwsh`, `powershell` | PowerShell | runs scripts, with its own runtime, modules and the Pester framework |
+| `node` | Node.js | runs JavaScript and TypeScript programs with its own engine |
+| `npm`, `npx` | package manager and runner of Node.js | installs packages and runs their programs |
+
+A line written in the syntax of bash or PowerShell is recognised and, when it is safe, converted into a Nurt program; `sudo`, `doas` and `run0` become the parameter `privilege: elevated`.
+
+## Languages and formats
+
+| Area | Scope |
+|---|---|
+| Syntax analysis of source code | grammars for Bash, C, C#, C++, CSS, Go, HTML, Java, JavaScript, JSON, Kotlin, Markdown, PHP, PowerShell, Python, Ruby, Rust, Swift, TOML, TypeScript, XML and YAML |
+| Language servers | the commands `code.*` use a language server when one is available and fall back to the built-in analysis |
+| Structured documents | JSON, JSONC, YAML, TOML, XML, INI, CSV, TSV, Java properties, environment files and property lists; SQLite databases and Jupyter notebooks |
+| Text encodings and line endings | detection and conversion, including the single-byte encodings `windows-1250`, `ibm852`, `iso-8859-2` and `windows-1252` |
+| Archives and compression | listing, extraction and creation of archives and compressed files |
+| Libraries for programs | Python, Go, Node, Java, .NET and a C interface |
+| Agents and editors | a server of the Model Context Protocol and a language server |
+
+## Tools that Nurt replaces
+
+The operations below are implemented in the program and do not call external tools. The catalog does not keep a count of replaced programs, so the table lists the areas and the programs that they replace.
+
+| Area | Replaced programs |
+|---|---|
+| Files | `ls`, `find`, `cp`, `mv`, `rm`, `mkdir`, `ln`, `stat`, `chmod`, `chown`, `cat`, `head`, `tail` |
+| Text and documents | `grep`, `sed`, `diff`, `patch`, `iconv`, checksum programs, `jq`, `sqlite3` |
+| Version control | `git` |
+| Archives | `tar`, `zip`, `unzip`, `gzip` |
+| Network | `curl`, `wget`, `ping`, `nslookup`, TCP and UDP clients |
+| Processes | `ps`, `kill`, `lsof`, `nice` |
+| Administration of Linux | `useradd`, `usermod`, `userdel`, `groupadd`, `mount`, `sysctl`, `modprobe`, `ufw`, `firewall-cmd`, `nft`, `iptables`, `ip route`, `timedatectl`, `shutdown`, `parted`, `mkfs.*` |
+| Administration of Windows | the PowerShell cmdlets for Active Directory, Hyper-V, IIS, Defender, the registry and CIM objects |
+
+Accounts, groups, disks, the firewall and packages use the programs of the system as a fallback where the system interface is missing; the report names such a case with the note `native_fallback`.
+
+## Quality and coverage
+
+| Check | Result |
+|---|---|
+| Tests of the workspace | more than 20,000, run on Linux, macOS and Windows |
+| Comparisons with git | 778 agree (`nurt-git-difftest`, version 0.1.9) |
+| Scenarios on a clean system | 19 pass on Debian 13 (version 0.1.9) |
+| Conformance with bash | a corpus of cases compared with the output of the reference shell |
+| Coverage of the code | the continuous integration requires 80 percent of the workspace and 90 percent of the critical crates (`nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-trash`, `nurt-fs`, `nurt-ffi`) |
+| Static checks | formatting, clippy with denied warnings, documentation with denied warnings, dependency and license checks, repository hygiene |
+| Bindings | tests for Python 3.9 and 3.13, Go, Node, .NET, and Java 17, 21, 22 and 25, on Linux, macOS and Windows |
+
+The release is not stable: the language, the syntax tree, the command catalog, the report format and the library interfaces may change between 0.x versions.
+
+## Comparison with other shells
+
+The table compares the documented features of the shells. It is not a benchmark of speed.
+
+| Feature | Nurt | bash, zsh, fish | PowerShell 7 | Nushell |
+|---|---|---|---|---|
+| Rollback of a change with a log of operations | yes | no | no | no |
+| Data between commands | records with named fields | text | .NET objects | records with named fields |
+| Validation of the whole program before the first effect | yes | no | partial | partial |
+| Report of the effects of a run | yes, in text, JSON or Markdown | no | no | no |
+| Git, archives, HTTP and documents inside the program | yes | external programs | partial | partial, through plugins |
+| Runs bash scripts | yes | yes | no | no |
+| Runs PowerShell scripts | yes | no | yes | no |
+| Server of the Model Context Protocol and language server | built in | no | no | no |
+| One executable on Linux, Windows and macOS | yes | Unix systems only | yes, with the .NET runtime | yes |
+| Maturity | version 0.1.x, interfaces may change | decades of use | mature | mature |
+
+The differences in the syntax and the equivalent commands are in the [migration guide](/product/migration/).

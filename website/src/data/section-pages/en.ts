@@ -175,7 +175,7 @@ export const sectionPagesEn: SectionPagesContent = {
       table: {
         columns: ['Check', 'What it verifies', 'Result'],
         rows: [
-          ['Unit and integration tests', 'the behaviour of modules and commands against the specification', '20,619 passed (version 0.1.9, Linux, 9 December 2026)'],
+          ['Unit and integration tests', 'the behaviour of modules and commands against the specification', '20,114 passed (version 0.1.13, Linux, release check of 18 December 2026)'],
           ['Comparison tests with Git', 'the `git.*` commands produce the same repository state as `git`, and their rollback restores the initial state', '778 of 778 agree (version 0.1.9)'],
           ['Clean-system scenarios', 'the release archives on a minimal Debian 13 installation', '19 of 19 Linux scenarios passed, 3 skipped because they need Windows, with the `gnu` archive (version 0.1.9)'],
           ['Code coverage', 'the share of code lines executed by the tests', '80 percent required for the whole project and 90 percent for six critical modules'],

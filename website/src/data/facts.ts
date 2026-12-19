@@ -27,7 +27,12 @@ export type FactId =
   | 'trainingPairs'
   | 'benchTasks'
   | 'toolFormats'
-  | 'integrationExamples';
+  | 'integrationExamples'
+  | 'repositoryLines'
+  | 'rustLines'
+  | 'rustFiles'
+  | 'grammars'
+  | 'documentFormats';
 
 export interface Fact {
   readonly value: string;
@@ -79,6 +84,10 @@ const integrationExamples = readdirSync(path.join(repositoryRoot, 'integrations/
   (name) => name !== 'tests' && statSync(path.join(repositoryRoot, 'integrations/examples', name)).isDirectory(),
 ).length;
 
+// The grammars of the syntax analysis of source code: one dependency of the code crate for each.
+const codeManifest = readFileSync(path.join(repositoryRoot, 'crates/nurt-code/Cargo.toml'), 'utf8');
+const grammarCount = (codeManifest.match(/^tree-sitter-[a-z0-9-]+\s*=/gm) ?? []).length;
+
 const format = (value: number): string => value.toLocaleString('en-GB');
 
 export const facts: Record<FactId, Fact> = {
@@ -118,10 +127,10 @@ export const facts: Record<FactId, Fact> = {
     href: '/docs/specification/',
   },
   tests: {
-    value: format(20619),
+    value: format(20114),
     kind: 'measured',
     label: { en: 'tests passed in the workspace run', pl: 'testów zaliczonych w przebiegu przestrzeni roboczej' },
-    source: { en: 'version 0.1.9, Linux, 9 December 2026', pl: 'wersja 0.1.9, Linux, 9 grudnia 2026' },
+    source: { en: 'version 0.1.13, Linux, release check of 18 December 2026', pl: 'wersja 0.1.13, Linux, kontrola wydania z 18 grudnia 2026' },
     href: '/quality/testing/',
   },
   gitComparisons: {
@@ -172,6 +181,41 @@ export const facts: Record<FactId, Fact> = {
     label: { en: 'integration examples for SDKs and agent frameworks', pl: 'przykładów integracji z SDK i frameworkami agentowymi' },
     source: { en: 'integrations/examples', pl: 'integrations/examples' },
     href: '/ai/agent-engines/',
+  },
+  repositoryLines: {
+    value: format(2234081),
+    kind: 'measured',
+    label: { en: 'lines of code and comments in the repository', pl: 'linii kodu i komentarzy w repozytorium' },
+    source: { en: 'tokei 15.0 without blank lines, 14,652 files, tag v0.1.13, 19 December 2026', pl: 'tokei 15.0 bez pustych wierszy, 14 652 plików, tag v0.1.13, 19 grudnia 2026' },
+    href: '/architecture/crates/',
+  },
+  rustLines: {
+    value: format(1185644),
+    kind: 'measured',
+    label: { en: 'lines of Rust code', pl: 'linii kodu w Rust' },
+    source: { en: 'tokei 15.0 without comments and blank lines, tag v0.1.13, 19 December 2026', pl: 'tokei 15.0 bez komentarzy i pustych wierszy, tag v0.1.13, 19 grudnia 2026' },
+    href: '/architecture/crates/',
+  },
+  rustFiles: {
+    value: format(3520),
+    kind: 'measured',
+    label: { en: 'files of Rust code', pl: 'plików z kodem w Rust' },
+    source: { en: 'tokei 15.0, tag v0.1.13, 19 December 2026', pl: 'tokei 15.0, tag v0.1.13, 19 grudnia 2026' },
+    href: '/architecture/crates/',
+  },
+  grammars: {
+    value: String(grammarCount),
+    kind: 'counted',
+    label: { en: 'grammars of the syntax analysis of source code', pl: 'gramatyk analizy składniowej kodu źródłowego' },
+    source: { en: 'dependencies of crates/nurt-code', pl: 'zależności crates/nurt-code' },
+    href: '/docs/guides/refactoring/',
+  },
+  documentFormats: {
+    value: '11',
+    kind: 'stated',
+    label: { en: 'formats of structured documents', pl: 'formatów dokumentów strukturalnych' },
+    source: { en: 'guide on documents, docs/guides/documents.md', pl: 'przewodnik po dokumentach, docs/guides/documents.md' },
+    href: '/docs/guides/documents/',
   },
   license: {
     value: 'Apache-2.0',
