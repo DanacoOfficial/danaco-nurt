@@ -18,14 +18,14 @@ keywords: [silnik agentów, platforma agentowa, MCP, JSON-RPC, nurt serve, sesje
 
 Platforma agentowa udostępnia modelowi narzędzie `nurt` za pomocą jednej z czterech metod integracji. Każda z nich przyjmuje żądanie `nurt-request/1` i zwraca odpowiedź `nurt-response/1` z raportem zmian `nurt-report/1`. Wywołania narzędzia opisuje strona [Nurt dla agentów AI](/pl/product/ai-agents/), a pełną dokumentację referencyjną zawiera [przewodnik integratora](/pl/docs/integrators/).
 
-| Droga | Uruchomienie | Zastosowanie |
+| Metoda | Uruchomienie | Zastosowanie |
 |---|---|---|
 | Wywołanie narzędzia | `nurt exec "<program>"` | host lub zestaw narzędzi, który uruchamia jeden proces na wywołanie; opcje `--json`, `--format`, `--limit` i `--cursor` wybierają postać raportu |
-| Serwer Model Context Protocol | `nurt mcp` (standardowe wejście i wyjście) lub `nurt mcp --http <address>` | uruchamia go klient MCP; kod integracyjny nie jest pisany |
+| Serwer Model Context Protocol | `nurt mcp` (standardowe wejście i wyjście) lub `nurt mcp --http <address>` | serwer uruchamia klient MCP; integracja nie wymaga pisania własnego kodu |
 | Serwer JSON-RPC | `nurt serve --stdio` | silnik, który prowadzi własną pętlę agenta; jeden proces na sesję lub przestrzeń roboczą |
-| Interfejs C i powiązania | `libnurt`, `nurt.h` oraz katalog `bindings/` | krótkie wywołania bez modyfikacji w procesie hosta (`nurt_check`, `nurt_describe`, `nurt_correct`); powiązania z językami Python, TypeScript, Go, Java i .NET |
+| Interfejs C i biblioteki | `libnurt`, `nurt.h` oraz katalog `bindings/` | krótkie wywołania bez modyfikacji w procesie hosta (`nurt_check`, `nurt_describe`, `nurt_correct`); biblioteki dla języków Python, TypeScript, Go, Java i .NET |
 
-Powiązania językowe udostępniają `nurt serve` i `libnurt` za pomocą jednolitego interfejsu. Aplikacja nadrzędna nadzoruje proces potomny `nurt serve` i uruchamia go ponownie po zakończeniu, a kosz zapisany na dysku umożliwia ponownie uruchomionemu silnikowi odtworzenie stanu zakończonych operacji. Serwer MCP w `crates/nurt-mcp` udostępnia narzędzia `nurt`, `nurt_check` i `nurt_help`, zasoby tylko do odczytu, powiadomienia o postępie i anulowanie przez `notifications/cancelled`; negocjuje wersje protokołu `2024-11-05`, `2025-03-26`, `2025-06-18` i `2025-11-25`. Transport HTTP domyślnie nasłuchuje na adresie `127.0.0.1` i obsługuje uwierzytelnianie tokenem typu bearer.
+Biblioteki językowe udostępniają `nurt serve` i `libnurt` za pomocą jednolitego interfejsu. Aplikacja nadrzędna nadzoruje proces potomny `nurt serve` i uruchamia go ponownie po zakończeniu, a kosz zapisany na dysku umożliwia ponownie uruchomionemu silnikowi odtworzenie stanu zakończonych operacji. Serwer MCP w `crates/nurt-mcp` udostępnia narzędzia `nurt`, `nurt_check` i `nurt_help`, zasoby tylko do odczytu, powiadomienia o postępie i anulowanie przez `notifications/cancelled`; negocjuje wersje protokołu `2024-11-05`, `2025-03-26`, `2025-06-18` i `2025-11-25`. Transport HTTP domyślnie nasłuchuje na adresie `127.0.0.1` i obsługuje uwierzytelnianie tokenem typu bearer.
 
 ## Sesje, zdarzenia i anulowanie
 
@@ -41,7 +41,7 @@ Wynik przekraczający wartość `limit` zawiera pole `report.next_cursor`, a odc
 
 Program `nurt` wykonuje otrzymane programy, a o tym, które programy agent może wykonać, decyduje aplikacja nadrzędna. Stosuje ona własną politykę na podstawie danych wyznaczanych bez wprowadzania zmian:
 
-- `check` zwraca dokument `nurt-check/1`: najsilniejszy efekt (`read`, `local`, `external`, `process`), najsłabszą odwracalność, ścieżki, adresy sieciowe, programy zewnętrzne, grupy poleceń i zastosowane poprawki.
+- `check` zwraca dokument `nurt-check/1`: najsilniejszy rodzaj skutku (`read`, `local`, `external`, `process`), najsłabszą odwracalność, ścieżki, adresy sieciowe, programy zewnętrzne, grupy poleceń i zastosowane poprawki.
 - `run` z parametrem `preview: true` wyznacza obiekty, które program zmieni, wraz z różnicami i znanymi z góry zmianami nieodwracalnymi.
 
 Na podstawie tych danych i przed wywołaniem `run` aplikacja może zablokować polecenie, ograniczyć dostępne katalogi lub adresy HTTP albo zażądać potwierdzenia użytkownika. Operacje wymagające uprawnień administratora przyjmują parametr wywołania `privilege` (`account`, `elevated` lub `auto`) oraz, w systemach Linux i macOS, `as_user`. Program korzysta z `sudo`, `doas` lub `run0`, przekazuje drzewo składni, nigdy tekst powłoki, i nigdy nie żąda podania hasła; w silniku osadzonym w aplikacji podnoszenie uprawnień wyłącza ustawienie `privilege.allowed = false`. Szczegóły opisują przewodniki [kontrola programów](/pl/docs/integrators/policy/) i [administracja](/pl/docs/guides/administration/).

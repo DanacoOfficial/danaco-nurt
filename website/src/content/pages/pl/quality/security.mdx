@@ -5,7 +5,7 @@ section: quality
 order: 6
 eyebrow: Jakość
 lead: "Mechanizmy ograniczające skutki błędów i złośliwych programów, procedura zgłaszania i obsługi podatności oraz kontrole chroniące kod i wydania."
-updated: 2026-12-08
+updated: 2026-12-19
 related: [quality/supply-chain, product/ai-agents, architecture/protocols, project/support]
 keywords: [bezpieczeństwo, podatność, uprawnienia, podniesienie uprawnień, zalecenia, sekrety, polityka]
 ---
@@ -20,14 +20,22 @@ Podejrzenia podatności zgłasza się e-mailem na adres `support@danaco-group.pl
 
 Zgłoszenie podaje dotkniętą wersję, commit lub artefakt wydania, system operacyjny i architekturę, problem i wprowadzone przez niego zmiany oraz kroki odtworzenia. Polityka ustala te docelowe terminy:
 
-| Krok | Termin docelowy |
-|---|---|
-| Potwierdzenie zgłoszenia | w ciągu 3 dni roboczych |
-| Wstępna ocena i stopień ważności | w ciągu 10 dni roboczych |
-| Poprawka podatności krytycznej | w ciągu 7 dni od potwierdzenia |
-| Skoordynowane ujawnienie publiczne | w ciągu 90 dni od zgłoszenia lub wcześniej, gdy wydana jest poprawka |
+<Steps>
+  <Step title="Potwierdzenie przyjęcia zgłoszenia" meta="do 3 dni roboczych">
+    Zgłaszający otrzymuje potwierdzenie, że zgłoszenie zostało przyjęte do rozpatrzenia.
+  </Step>
+  <Step title="Wstępna ocena i klasyfikacja wagi" meta="do 10 dni roboczych">
+    Zgłoszenie zostaje ocenione, a podatności zostaje przypisany stopień ważności.
+  </Step>
+  <Step title="Poprawka podatności krytycznej" meta="do 7 dni od potwierdzenia" tone="accent">
+    Termin liczy się od potwierdzenia podatności i dotyczy podatności o krytycznym stopniu ważności.
+  </Step>
+  <Step title="Skoordynowane ujawnienie publiczne" meta="do 90 dni od zgłoszenia">
+    Ujawnienie następuje najpóźniej po 90 dniach od zgłoszenia albo wcześniej, z chwilą wydania poprawki.
+  </Step>
+</Steps>
 
-Naprawione podatności są opisywane w zaleceniu bezpieczeństwa repozytorium i w dzienniku zmian; identyfikator CVE jest wnioskowany, gdy to stosowne, a zgłaszający są wymieniani z nazwiska, chyba że poproszą inaczej.
+Naprawione podatności są opisywane w komunikacie bezpieczeństwa repozytorium i w rejestrze zmian; w uzasadnionych przypadkach składany jest wniosek o nadanie identyfikatora CVE, a zgłaszający są wymieniani z imienia i nazwiska, o ile nie zastrzegą inaczej.
 
 Zakres obejmuje plik wykonywalny `nurt` i `libnurt`, serwer Model Context Protocol i serwer języka, kosz wraz z odtwarzaniem i cofaniem, artefakty wydań, instalatory i pakiety oraz konfigurację ciągłej integracji. Polityka wskazuje jako istotne problemy: wprowadzenie zmian, których kontrola programu nie pokazała lub nie dopuściła, wyjścia poza skonfigurowany zakres roboczy, utratę lub uszkodzenie danych kosza, niebezpieczne rozpakowanie archiwów, wstrzyknięcie poleceń przez cytowanie argumentów, błędy bezpieczeństwa pamięci w interfejsie C oraz ujawnienie poświadczeń lub danych środowiska w raportach. Podatności w zewnętrznych modułach Rust są zgłaszane także opiekunom modułu i do bazy zaleceń RustSec.
 
@@ -43,33 +51,33 @@ Dokumentacja wymienia właściwości, które ograniczają skutki programu ([Bezp
 - **Brak powłoki.** Programy nie przechodzą przez powłokę; ścieżka jest jedną wartością i nie jest dzielona ani rozwijana.
 - **Jedna operacja modyfikująca na program.** Program z więcej niż jednym poleceniem zmieniającym lub uruchamiającym jest odrzucany z `E_ONE_EFFECT`.
 - **Raport.** Każde uruchomienie raportuje swoje cele, skutki nietypowe i zmiany nieodwracalne.
-- **Sekrety.** Parametry oznaczone `secret` w katalogu są maskowane w koszu, raporcie i drukowanych drzewach. Wartość `accounts.password` trafia na standardowe wejście.
+- **Sekrety.** Parametry oznaczone `secret` w katalogu są maskowane w dzienniku operacji, w raporcie i w wyświetlanych drzewach składni. Wartość `accounts.password` trafia na standardowe wejście.
 - **Pliki projektu.** Plik projektu nie może sam nadać sobie zaufania: klucze poszerzające zaufanie są ignorowane w `.nurt.toml`.
-- **Kosz.** Efekty są zapisywane w koszu i cofane przez `undo`; gwarancje opisuje strona [niezawodność](/pl/quality/reliability/).
+- **Kosz.** Zmiany są rejestrowane w koszu i cofane poleceniem `undo`; gwarancje opisuje strona [niezawodność](/pl/quality/reliability/).
 
 ## Uprawnienia
 
-Konsola sama nie podnosi uprawnień. Wywołanie prosi o prawa administratora parametrem `privilege` (`account`, `elevated`, `auto`), a o inne konto parametrem `as_user`. Politykę ustala silnik osadzający, a `privilege.allowed = false` odrzuca `elevated` i `auto` z `E_PRIVILEGE` i przyczyną `disabled_by_configuration`. Plik projektu nie może ustawiać `privilege.*`.
+Program nie podnosi uprawnień samodzielnie. Uprawnienia administratora są żądane parametrem wywołania `privilege` (`account`, `elevated`, `auto`), a wykonanie z innego konta parametrem `as_user`. Politykę ustala silnik osadzający, a `privilege.allowed = false` odrzuca `elevated` i `auto` z `E_PRIVILEGE` i przyczyną `disabled_by_configuration`. Plik projektu nie może ustawiać `privilege.*`.
 
-| Backend | Jak działa |
+| Mechanizm | Działanie |
 |---|---|
 | `self` | proces już jest administratorem |
-| `sudo`, `doas`, `run0` | `nurt elevated-exec` działa z prawami administratora i czyta jedno żądanie ze standardowego wejścia; nie jest budowany tekst powłoki i nie jest pytane hasło |
+| `sudo`, `doas`, `run0` | `nurt elevated-exec` działa z prawami administratora i odczytuje jedno żądanie ze standardowego wejścia; nie powstaje tekst polecenia powłoki, a hasło nie jest wymagane |
 | `broker` | uprzywilejowana usługa `nurt-elevation` |
 
 Kontrola dostępu jest kontrolą systemu operacyjnego: konto, które ma prawo uruchomić `nurt` przez `sudo`, `doas` lub `run0`, jest równoważne administratorowi. Proces z podniesionymi uprawnieniami działa tylko wtedy, gdy jego tożsamością jest administrator albo konto wskazane przez `as_user`, i zapisuje wpis kosza z prawami konta, które o to poprosiło. Pliki zmienione przez program uruchomiony przez `run` z `privilege: elevated` nie są zachowywane, a wpis jest nieodwracalny.
 
 ## Wymagania wobec integratorów
 
-Konsola uruchamia otrzymane programy; to host decyduje, które programy uruchamia agent. Host egzekwuje swoją politykę przed `run`, na danych obliczonych bez wprowadzania zmian: `nurt check` i `run` z `preview: true` ([polityka integratorów](/pl/docs/integrators/policy/)). Dokument `nurt-check/1` zwraca najsilniejszy efekt, najsłabszą odwracalność, ścieżki wskazane przez program, cele sieciowe, programy do uruchomienia i grupy poleceń. Decyzje zapadają na programie poprawionym i związanym, nigdy na tekście programu.
+Program wykonuje otrzymane programy, a o tym, które programy może uruchomić agent, decyduje aplikacja nadrzędna (host). Host stosuje swoją politykę przed wywołaniem `run`, na podstawie danych wyznaczonych bez wprowadzania zmian: `nurt check` i `run` z `preview: true` ([polityka integratorów](/pl/docs/integrators/policy/)). Dokument `nurt-check/1` zawiera najsilniejszy rodzaj skutku, najsłabszą odwracalność, ścieżki wskazane przez program, cele sieciowe, programy do uruchomienia i grupy poleceń. Decyzje są podejmowane na podstawie programu po korekcie i powiązaniu z katalogiem poleceń, nigdy na podstawie tekstu programu.
 
 ## Kontrole w CI
 
-Lint przestrzeni roboczej ustawia `unsafe_code = "deny"`, a `unsafe` jest dozwolone tylko w modułach wywołujących interfejsy systemu operacyjnego, biblioteki zewnętrzne albo silnik JavaScript, dla całego modułu Cargo, jego modułu albo funkcji wykonującej wywołanie. Clippy zabrania `unwrap_used`, `expect_used`, `panic`, `dbg_macro` i `print_stdout` w kodzie produkcyjnym. Zadanie Dependency policy uruchamia `cargo deny` dla zakazów, licencji, źródeł i zaleceń bezpieczeństwa, a pełny przebieg wydania (`ci.yml`, uruchamiany ręcznie na szczycie gałęzi `release-X.Y.Z`) ocenia nowe zalecenia bezpieczeństwa i zatrzymuje się na nowym; lokalna weryfikacja `danaco-git-test` uruchamia politykę bez zaleceń bezpieczeństwa. Przepływy działają z dostępem do odczytu zawartości repozytorium, pobierają kod bez zachowywania poświadczeń i przypinają każdą akcję do skrótu commitu. Kontrola higieny odrzuca katalogi domowe prawdziwych użytkowników, adresy sieci prywatnych i inną zawartość, która nie należy do publicznego repozytorium. Kosz zmian zapisuje, że przegląd kodu wersji 0.1.0 poprawił błędy w każdym module.
+Konfiguracja lintów przestrzeni roboczej ustawia `unsafe_code = "deny"`, a `unsafe` jest dozwolone tylko w modułach wywołujących interfejsy systemu operacyjnego, biblioteki zewnętrzne albo silnik JavaScript, na poziomie całego pakietu Cargo, jego modułu albo funkcji wykonującej wywołanie. Clippy zabrania `unwrap_used`, `expect_used`, `panic`, `dbg_macro` i `print_stdout` w kodzie poza testami. Zadanie Dependency policy uruchamia `cargo deny` dla zakazów, licencji, źródeł i zaleceń bezpieczeństwa, a pełny przebieg wydania (`ci.yml`, uruchamiany ręcznie na ostatnim commicie gałęzi `release-X.Y.Z`) ocenia nowe zalecenia bezpieczeństwa i zatrzymuje się po wykryciu nowego zalecenia; lokalna weryfikacja `danaco-git-test` uruchamia politykę bez zaleceń bezpieczeństwa. Procesy działają z uprawnieniem wyłącznie do odczytu zawartości repozytorium, pobierają kod bez zachowywania poświadczeń i przypinają każdą akcję do skrótu commitu. Kontrola porządku repozytorium odrzuca ścieżki katalogów domowych rzeczywistych użytkowników, adresy sieci prywatnych i inną zawartość, która nie powinna znaleźć się w publicznym repozytorium. Rejestr zmian odnotowuje, że przegląd kodu wersji 0.1.0 doprowadził do usunięcia błędów w każdym module.
 
 ## Podatności usunięte w wersji 0.1.1
 
-Dziennik zmian (sekcja Security, 0.1.1, 27 listopada 2026) wymienia te zmiany grafu zależności:
+Rejestr zmian (sekcja Security, wersja 0.1.1, 27 listopada 2026 r.) wymienia następujące zmiany grafu zależności:
 
 | Zmiana | Zalecenie |
 |---|---|
@@ -77,6 +85,6 @@ Dziennik zmian (sekcja Security, 0.1.1, 27 listopada 2026) wymienia te zmiany gr
 | usunięty nieużywany `netstat2`; usunięty koder AVIF z `image` (`ravif`, `rav1e`), co usuwa `paste` | RUSTSEC-2024-0436 |
 | podpisywanie i sprawdzanie OpenPGP przeniesione do GnuPG, co usuwa `rsa` 0.9 i `crypto-bigint` 0.5 | RUSTSEC-2023-0071, RUSTSEC-2026-0387 |
 | wyodrębnianie tekstu `pdf-extract` przejęte do przestrzeni roboczej na `lopdf` 0.47, co usuwa `ttf-parser` | RUSTSEC-2026-0192 |
-| cecha `chrono` wyłączona tam, gdzie to możliwe | RUSTSEC-2026-0543, wpisane w `deny.toml` z uzasadnieniem |
+| funkcja opcjonalna `chrono` wyłączona wszędzie, gdzie było to możliwe | RUSTSEC-2026-0543, objęte wyjątkiem w `deny.toml` z uzasadnieniem |
 
 Strona [łańcuch dostaw i wydania](/pl/quality/supply-chain/) opisuje politykę zależności, podpisywanie wydań i commitów, a [testowanie](/pl/quality/testing/) opisuje zestawy testów.

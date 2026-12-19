@@ -17,44 +17,44 @@ keywords: [wydajność, benchmark, kosz, wyszukiwanie, zamiana, spool_max, skala
 
 ## Wyszukiwanie i zamiana wyrażeniem regularnym
 
-Wyszukiwanie i zamiana z wyrażeniem regularnym zajmują czas liniowy względem liczby dopasowań w jednym wierszu. Granice wiersza dopasowania są wyprowadzane z dopasowania zamiast szukane od nowa od początku wiersza.
+Wyszukiwanie i zamiana z wyrażeniem regularnym zajmują czas liniowy względem liczby dopasowań w jednym wierszu. Granice wiersza zawierającego dopasowanie są wyznaczane na podstawie samego dopasowania, bez ponownego przeszukiwania wiersza od początku.
 
 ## Koszt kosza
 
-Operacje na wielu małych plikach, na przykład `replace` na tysiącach plików i jego `undo`, zapisują tańsze wpisy kosza:
+Operacje na wielu małych plikach, na przykład `replace` na tysiącach plików i cofnięcie tej operacji, tworzą wpisy kosza o niższym koszcie zapisu:
 
 - taka operacja jest kilkukrotnie szybsza, a jej wpis jest proporcjonalny do zmienionej zawartości;
-- w wywołaniu `preserve` z co najmniej 64 celami poprzednia zawartość plików do 4096 bajtów jest przechowywana w manifeście, a nowe pliki i katalogi są zapisywane na dysk jednym wywołaniem przed zatwierdzeniem, a nie jednym zapisem na plik;
+- w wywołaniu `preserve` z co najmniej 64 celami poprzednia zawartość plików do 4096 bajtów jest przechowywana w manifeście, a nowe pliki i katalogi są utrwalane na dysku jednym wywołaniem przed zatwierdzeniem zamiast osobnym zapisem dla każdego pliku;
 - manifesty operacji z co najmniej 256 celami używają formatu w wersji 2, a wpis cofnięcia tysięcy plików jest około siedmiu razy mniejszy.
 
-Test cofnięcia w pełnej skali `undo_mass_full_scale_within_six_times_the_operation` w `crates/nurt-trash/src/undo.rs` dopuszcza do sześciu czasów trwania operacji. Scenariusz T12 w `tools/release/scenarios.sh` uruchamia `replace` i `undo` na 3000 plików i wymaga, by każde zakończyło się w 60 sekund.
+Test cofnięcia w pełnej skali `undo_mass_full_scale_within_six_times_the_operation` w `crates/nurt-trash/src/undo.rs` dopuszcza czas cofania nie dłuższy niż sześciokrotność czasu trwania operacji. Scenariusz T12 w `tools/release/scenarios.sh` wykonuje `replace` i `undo` na 3000 plikach i wymaga, aby każda z tych operacji zakończyła się w ciągu 60 sekund.
 
 ## Limity wykonania
 
 Dwa ustawienia ograniczają wyjście programu. Oba opisuje `spec/configuration.md`.
 
-| Klucz | Domyślnie | Efekt |
+| Klucz | Wartość domyślna | Działanie |
 |---|---|---|
-| `run.spool_max` | `1gib` | największe wyjście zachowane dla programu: jego początek oraz, do jednej czwartej limitu (najwyżej 64 MiB), jego koniec; bajty pomiędzy są pomijane, oznaczone w pliku spool i raportowane uwagą `spool_limit`; liczniki i skrót obejmują całe wyjście |
+| `run.spool_max` | `1gib` | największe wyjście zachowane dla programu: jego początek oraz, do jednej czwartej limitu (najwyżej 64 MiB), jego koniec; bajty pośrodku są pomijane, oznaczane w pliku buforowym i zgłaszane uwagą `spool_limit`; liczniki i skrót obejmują całe wyjście |
 | `output.max_bytes` | `4096` | bajty tekstu jednego strumienia wyjścia pokazane w odpowiedzi; `0` oznacza brak limitu |
 
-`run.spool_max` chroni dysk przed programem, który pisze bez końca; `unlimited` zachowuje całość i można go ustawić na dowolnym poziomie, także dla jednego uruchomienia. Dzięki `max_bytes` odpowiedź `run` jest domyślnie krótka: po kodzie wyjścia 0 zwracane jest ostatnie 5 wierszy i `digest`, a po niepowodzeniu wydobywane są diagnostyki `cargo`, `rustc` i `pytest` z plikiem i wierszem.
+Ustawienie `run.spool_max` chroni dysk przed programem generującym wyjście bez ograniczeń; wartość `unlimited` zachowuje całe wyjście, a limit można ustawić na dowolnym poziomie, także dla pojedynczego uruchomienia. Dzięki limitowi `max_bytes` odpowiedź polecenia `run` jest domyślnie zwięzła: po kodzie wyjścia 0 zawiera ostatnie 5 wierszy i pole `digest`, a po niepowodzeniu komunikaty diagnostyczne narzędzi `cargo`, `rustc` i `pytest` wraz z nazwą pliku i numerem wiersza.
 
 ## Limity weryfikowane testami
 
-Testy niosą limity czasu i kosztu, które produkt musi dotrzymać.
+Testy określają limity czasu i kosztu, których produkt musi przestrzegać.
 
 | Test | Limit | Zdefiniowany w |
 |---|---|---|
 | mały zapis z koszem | mediana najwyżej 1 ms na woluminach w pamięci, 201 próbek; dziesięciokrotność w kompilacjach bez optymalizacji | `tests/log/perf/main.rs` |
-| cofnięcie operacji zbiorczej na 1000 plikach | najwyżej trzy czasy trwania operacji | `tests/log/perf/main.rs` |
-| usunięcie drzewa | liczone jako jedna zmiana nazwy, przez liczenie operacji systemu plików, co nie zależy od maszyny | `tests/log/perf/main.rs` |
-| odtworzenie kosza o milionie wpisów | budżet 5 sekund w kompilacji wydaniowej | `tests/log/crash/trash_scale.rs` |
+| cofnięcie operacji zbiorczej na 1000 plikach | najwyżej trzykrotność czasu trwania operacji | `tests/log/perf/main.rs` |
+| usunięcie drzewa | wykonywane jako jedna zmiana nazwy; sprawdzane przez zliczanie operacji systemu plików, niezależnie od maszyny | `tests/log/perf/main.rs` |
+| odtworzenie kosza o milionie wpisów | najwyżej 5 sekund w kompilacji wydania | `tests/log/crash/trash_scale.rs` |
 | odtworzenie wśród miliona pustych katalogów wpisów | poniżej 5 sekund | `crates/nurt-trash/tests/perf.rs` |
-| wyszukiwanie względem `rg` na korpusie 1 GiB; przejście 10^6 wpisów względem `fd` | najwyżej 1,3 czasu drugiego programu | `crates/nurt-files/tests/perf_search.rs`, `perf_walk.rs` |
-| polecenia przeszukujące programy systemu, syntetyczny system z 2000 plikami wykonywalnymi | od 5 ms do 1 s zależnie od przypadku, kompilacje wydaniowe; 25 razy więcej w kompilacjach debug | `crates/nurt-programs/tests/perf.rs` |
+| wyszukiwanie względem `rg` na korpusie 1 GiB; przejście 10^6 wpisów względem `fd` | najwyżej 1,3-krotność czasu porównywanego programu | `crates/nurt-files/tests/perf_search.rs`, `perf_walk.rs` |
+| polecenia przeszukujące programy systemu, syntetyczny system z 2000 plikami wykonywalnymi | od 5 ms do 1 s zależnie od przypadku w kompilacjach wydania; 25-krotnie więcej w kompilacjach diagnostycznych | `crates/nurt-programs/tests/perf.rs` |
 
-Pliki testowe o nazwie `perf` działają osobno, z zarezerwowanymi wszystkimi wątkami maszyny, przez `.config/nextest.toml`.
+Pliki testowe o nazwie `perf` są uruchamiane osobno, z zarezerwowanymi wszystkimi wątkami maszyny, zgodnie z konfiguracją `.config/nextest.toml`.
 
 ## Testy skali
 
@@ -65,10 +65,10 @@ Test `remove_tree_1e6_is_undone_and_redone` usuwa drzewo miliona plików, a nast
 `nurt-bench` (katalog `bench/` i moduł `crates/nurt-bench`) sprawdza, czy Danaco Nurt używany jako narzędzie agenta AI kończy więcej zadań z mniejszą szkodą i niższym kosztem niż bash i PowerShell 7. Ta sama pętla agenta uruchamia te same zadania z kilkoma modelami, a różni się tylko narzędzie.
 
 - Zestaw zadań liczy 720 zadań w 12 dziedzinach, po 60 w dziedzinie: wyszukiwanie, edycja wielokrotna, edycja pojedyncza, formaty strukturalne, kod, programy, zadania w tle, system, archiwa, Git, administracja oraz zadania prowokujące znane awarie powłok. 648 zadań jest publicznych, a 72 wydzielono do zbioru kontrolnego, wymienionego tylko z identyfikatorem i skrótem.
-- Warunki to `bash`, `pwsh`, `nurt` i `nurt-groups`. Miary to ukończenie, szkoda, utracone wpisy, zmiany kodowania, tokeny, kroki i czas zegarowy. Analiza paruje każde uruchomienie Danaco Nurt z uruchomieniem powłoki dla tego samego zadania: dokładny dwustronny test McNemara dla ukończenia i dwustronny test rang znaków Wilcoxona dla kosztów.
-- Reguła wejścia protokołu wspiera dalszą pracę nad warunkiem Nurt, gdy kryteria ukończenia i kosztu zachodzą łącznie dla modeli oraz dla czterech z sześciu modeli i żadne uruchomienie nie wyrządza szkody.
+- Warunki to `bash`, `pwsh`, `nurt` i `nurt-groups`. Miarami są ukończenie, szkoda, utracone wpisy, zmiany kodowania, tokeny, kroki i czas rzeczywisty. Analiza zestawia w pary każde uruchomienie z Danaco Nurt z uruchomieniem z powłoką dla tego samego zadania i stosuje dokładny dwustronny test McNemara dla ukończenia oraz dwustronny test znakowanych rang Wilcoxona dla kosztów.
+- Zgodnie z regułą protokołu dalsze prace nad wariantem Nurt są uzasadnione, gdy kryteria ukończenia i kosztu są spełnione łącznie dla wszystkich modeli oraz dla czterech z sześciu modeli, a żadne uruchomienie nie wyrządza szkody.
 - Konfiguracji modeli w `bench/protocol/models` jest sześć: `alibaba-qwen`, `anthropic`, `deepseek`, `google`, `meta-llama` i `openai`. Model próbny `--model mock:<plik>` działa bez dostępu do sieci.
 
-Przepływ `bench-oracles.yml` waliduje zadania, uruchamia testy jednostkowe weryfikatorów na Linuksie, Windows i macOS oraz uruchamia rozwiązania wzorcowe w bashu na Linuksie i w PowerShell na Windows. Zweryfikowano 648 zadań i zaliczono 122 testy weryfikatorów, 3 pominięto (wersja 0.1.8, Linux, 6 grudnia 2026).
+Proces `bench-oracles.yml` waliduje zadania, uruchamia testy jednostkowe weryfikatorów na Linuksie, Windows i macOS oraz uruchamia rozwiązania wzorcowe w bashu na Linuksie i w PowerShell na Windows. Zweryfikowano 648 zadań i zaliczono 122 testy weryfikatorów, 3 pominięto (wersja 0.1.8, Linux, 6 grudnia 2026).
 
-Dokumentacja [kosza](/pl/docs/guide/trash/) opisuje wpisy, których koszt mierzy ta strona, a strona [testowanie](/pl/quality/testing/) podaje, jak uruchamia się testy skali.
+Dokumentacja [kosza](/pl/docs/guide/trash/) opisuje wpisy, których koszt mierzy ta strona, a strona [Testowanie](/pl/quality/testing/) opisuje sposób uruchamiania testów skali.

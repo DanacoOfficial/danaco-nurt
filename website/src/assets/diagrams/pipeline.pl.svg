@@ -10,7 +10,7 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 640" role="img" aria-labelledby="dg-pipeline-t dg-pipeline-d">
 <title id="dg-pipeline-t">Program jako potok etapów</title>
-<desc id="dg-pipeline-d">Program find, filter, sort, first jako potok. Polecenie find odczytuje system plików i tworzy rekordy rodzaju entry z polami path, name, size i modified. filter zachowuje rekordy spełniające warunek, sort porządkuje je według pola, a first zachowuje pierwsze rekordy; każdy etap przekazuje swoje rekordy następnemu. Po tych etapach program może mieć jeden etap zmieniający, etapy odczytujące rekordy jego skutku oraz etap verify; wykonanie kończy się raportem.</desc>
+<desc id="dg-pipeline-d">Program find, filter, sort, first jako potok. Polecenie find odczytuje system plików i tworzy rekordy rodzaju entry z polami path, name, size i modified. filter zachowuje rekordy spełniające warunek, sort porządkuje je według pola, a first zachowuje pierwsze rekordy; każdy etap przekazuje swoje rekordy następnemu. Po tych etapach program może mieć jeden etap zmieniający, etapy odczytujące rekordy opisujące zmianę oraz etap verify; wykonanie kończy się raportem.</desc>
 <style>
 .dg-box{fill:var(--bg-raised,#fff);stroke:var(--line-strong,#c3c8ce);stroke-width:1.2}
 .dg-box--accent{fill:var(--accent-soft,rgba(163,114,42,.1));stroke:var(--accent,#c9a15a)}
@@ -53,17 +53,17 @@
 <text class="dg-h" x="200" y="344.5" text-anchor="middle">Jeden etap zmieniający (opcjonalny)</text>
 <text class="dg-c" x="200" y="362.5" text-anchor="middle">remove, replace, move, run, …</text>
 <line class="dg-line dg-line--dash" x1="48" y1="375" x2="48" y2="403" marker-end="url(#dg-pipeline-head)"/>
-<text class="dg-m" x="60" y="393">rekordy skutku</text>
+<text class="dg-m" x="60" y="393">rekordy opisujące zmianę</text>
 <rect class="dg-box dg-box--dash" x="12" y="403" width="376" height="69" rx="6" style="--i:5"/>
-<text class="dg-h" x="200" y="423.5" text-anchor="middle">Etapy po skutku (opcjonalne)</text>
+<text class="dg-h" x="200" y="423.5" text-anchor="middle">Etapy po zmianie (opcjonalne)</text>
 <text class="dg-m" x="200" y="441.5" text-anchor="middle">assert, filter, select, first, last, skip,</text>
 <text class="dg-m" x="200" y="459.5" text-anchor="middle">count, sort, group, lines, parse, split</text>
 <line class="dg-line dg-line--dash" x1="48" y1="472" x2="48" y2="500" marker-end="url(#dg-pipeline-head)"/>
 <rect class="dg-box dg-box--dash" x="12" y="500" width="376" height="51" rx="6" style="--i:6"/>
 <text class="dg-h" x="200" y="520.5" text-anchor="middle">verify (opcjonalny, ostatni etap)</text>
-<text class="dg-m" x="200" y="538.5" text-anchor="middle">niepowodzenie wycofuje skutek</text>
+<text class="dg-m" x="200" y="538.5" text-anchor="middle">niepowodzenie wycofuje zmianę</text>
 <line class="dg-line" x1="48" y1="551" x2="48" y2="579" marker-end="url(#dg-pipeline-head)"/>
-<text class="dg-m" x="60" y="569">skutek i wynik</text>
+<text class="dg-m" x="60" y="569">zmiana i wynik</text>
 <rect class="dg-box dg-box--accent" x="12" y="579" width="376" height="51" rx="6" style="--i:7"/>
 <text class="dg-h" x="200" y="599.5" text-anchor="middle">Raport</text>
 <text class="dg-m" x="200" y="617.5" text-anchor="middle">nurt-report/1: tekst, JSON, Markdown</text>

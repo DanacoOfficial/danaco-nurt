@@ -107,9 +107,9 @@ Powyższe programy wyłącznie odczytują dane. Odczyt kolejnej strony nigdy nie
 
 ## Gotowe programy
 
-Katalog [`examples/nurt`](https://github.com/DanacoOfficial/danaco-nurt/tree/main/examples/nurt) repozytorium zawiera kompletne programy do skopiowania i dostosowania. Każdy zaczyna się od `params { … }`, więc wartości podaje się w wierszu poleceń, na przykład `nurt run clean-old-logs.nurt dir: "/var/log/app" days: 30 dry`; testy każdej budowy sprawdzają poprawność każdego programu.
+Katalog [`examples/nurt`](https://github.com/DanacoOfficial/danaco-nurt/tree/main/examples/nurt) repozytorium zawiera kompletne programy do skopiowania i dostosowania. Każdy z nich rozpoczyna się blokiem `params { … }`, dzięki czemu wartości parametrów podaje się w wierszu poleceń, na przykład `nurt run clean-old-logs.nurt dir: "/var/log/app" days: 30 dry`; testy wykonywane przy każdym budowaniu sprawdzają poprawność wszystkich programów.
 
-Usunięcie plików logów starszych niż podana liczba dni; z `dry` wynik tylko je wymienia, a usunięte pliki zostają w koszu:
+Usunięcie plików dziennika starszych niż podana liczba dni; z parametrem `dry` program jedynie wymienia te pliki, a pliki usunięte pozostają w koszu:
 
 ```nurt
 params {
@@ -120,7 +120,7 @@ params {
 find @dir glob: "**/*.log" |> filter modified < ago(@days * 1d) |> remove preview: @dry
 ```
 
-Kompresja starych plików logów jednego katalogu:
+Kompresja starszych plików dziennika w jednym katalogu:
 
 ```nurt
 params {
@@ -130,7 +130,7 @@ params {
 find @dir glob: "*.log" depth: 1 |> filter modified < ago(@days * 1d) |> compress
 ```
 
-Zamiana tekstu we wszystkich plikach Go projektu z zachowaniem zmiany tylko wtedy, gdy budowa się powiedzie:
+Zamiana tekstu we wszystkich plikach Go projektu; zmiana zostaje zachowana wyłącznie wtedy, gdy budowanie zakończy się powodzeniem:
 
 ```nurt
 params {
@@ -143,7 +143,7 @@ search @old @project glob: "**/*.go" mode: literal
 |> verify (run ["go", "build", "./..."] cwd: @project |> assert exit_code: 0)
 ```
 
-Lista największych plików drzewa katalogów; program wyłącznie odczytuje dane:
+Wykaz największych plików w drzewie katalogów; program wyłącznie odczytuje dane:
 
 ```nurt
 params {
@@ -154,7 +154,7 @@ params {
 find @dir glob: "**" type: file |> filter size > @min |> sort size order: desc |> first @count |> select path size modified
 ```
 
-Spakowanie katalogu `src` projektu do archiwum tar Zstandard:
+Utworzenie archiwum tar skompresowanego algorytmem Zstandard z katalogu `src` projektu:
 
 ```nurt
 params {

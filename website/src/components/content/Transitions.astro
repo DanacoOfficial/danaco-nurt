@@ -1,0 +1,65 @@
+---
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           website.src.components.content.Transitions
+// Responsibility:   A list of transitions: for each row a starting state or condition on the left, an arrow and the resulting state or behaviour on the right, with an optional title above and an explanation below the row. The tone of the result marks rows that need attention (accent) or describe a failure (alert). On narrow screens the result stands under the start.
+// Dependencies:     website.src.components.content.InlineText, website.src.styles.components.transitions
+
+import '../../styles/components/transitions.css';
+import InlineText from './InlineText.astro';
+
+interface Item {
+  title?: string;
+  from: string;
+  fromDetail?: string;
+  to: string;
+  toDetail?: string;
+  note?: string;
+  tone?: 'neutral' | 'accent' | 'alert';
+}
+interface Props {
+  caption: string;
+  from: string;
+  to: string;
+  items: Item[];
+  note?: string;
+}
+const { caption, from, to, items, note } = Astro.props;
+---
+
+<figure class="transitions">
+  <div class="transitions__heads" aria-hidden="true">
+    <span>{from}</span>
+    <span></span>
+    <span>{to}</span>
+  </div>
+  <ol class="transitions__list" role="list">
+    {items.map((item) => (
+      <li class="transitions__item">
+        {item.title && <p class="transitions__title"><InlineText text={item.title} /></p>}
+        <div class="transitions__row">
+          <div class="transitions__box transitions__box--from">
+            <span class="transitions__label">{from}</span>
+            <span class="transitions__main"><InlineText text={item.from} /></span>
+            {item.fromDetail && <span class="transitions__detail"><InlineText text={item.fromDetail} /></span>}
+          </div>
+          <span class="transitions__arrow" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6" /></svg>
+          </span>
+          <div class:list={['transitions__box', 'transitions__box--to', item.tone && item.tone !== 'neutral' && `transitions__box--${item.tone}`]}>
+            <span class="transitions__label">{to}</span>
+            <span class="transitions__main"><InlineText text={item.to} /></span>
+            {item.toDetail && <span class="transitions__detail"><InlineText text={item.toDetail} /></span>}
+          </div>
+        </div>
+        {item.note && <p class="transitions__note"><InlineText text={item.note} /></p>}
+      </li>
+    ))}
+  </ol>
+  <figcaption class="transitions__caption">
+    <span class="transitions__caption-title">{caption}</span>
+    {note && <span><InlineText text={note} /></span>}
+  </figcaption>
+</figure>

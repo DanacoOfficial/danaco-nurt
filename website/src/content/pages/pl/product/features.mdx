@@ -52,11 +52,11 @@ set "/home/user/app/deploy.yaml" key: "#1:spec.replicas" value: 3
 
 ### Kod źródłowy
 
-Polecenia `code.*` wyliczają symbole, znajdują definicje i odwołania, zgłaszają diagnostykę, zmieniają nazwy symboli i zastępują definicję według nazwy jej symbolu, przez serwer języka albo wbudowaną analizę składni. Grupa `verify` obejmuje platformy testowe i analizatory; `project.check` formatuje, buduje, sprawdza i testuje projekt w jednym wywołaniu. Zob. [refaktoryzację](/pl/docs/guides/refactoring/).
+Polecenia `code.*` wyliczają symbole, znajdują definicje i odwołania, zgłaszają diagnostykę, zmieniają nazwy symboli i zastępują definicję według nazwy jej symbolu, przez serwer języka albo wbudowaną analizę składni. Grupa `verify` obejmuje platformy testowe i analizatory; `project.check` formatuje, buduje, sprawdza i testuje projekt w jednym wywołaniu. Przykłady zawiera przewodnik [refaktoryzacja](/pl/docs/guides/refactoring/).
 
 ### Kontrola wersji
 
-[Grupa git](/pl/docs/groups/git/) ma 23 polecenia, które odczytują i zmieniają repozytoria wewnątrz programu: `git.status`, `git.diff`, `git.commit`, `git.rebase`, `git.resolve`, `git.push` i inne, z poświadczeniami, SSH i podpisami rewizji. Zmiana drzewa roboczego jest jedną operacją dziennika; wypchnięcie jest oznaczane jako nieodwracalne.
+[Grupa git](/pl/docs/groups/git/) ma 23 polecenia, które odczytują i zmieniają repozytoria wewnątrz programu: `git.status`, `git.diff`, `git.commit`, `git.rebase`, `git.resolve`, `git.push` i inne, z poświadczeniami, SSH i podpisami rewizji. Zmiana drzewa roboczego jest jedną operacją dziennika, a wysłanie zmian do repozytorium zdalnego jest oznaczane jako nieodwracalne.
 
 ### Archiwa i sieć
 
@@ -64,15 +64,15 @@ Polecenia `code.*` wyliczają symbole, znajdują definicje i odwołania, zgłasz
 
 ### Procesy
 
-`run` uruchamia program bez powłoki, łączy programy potokami, przekierowuje ich wyjście i kontynuuje program jako zadanie w tle. `jobs`, `retry`, `stop`, `processes`, `ports`, `signal` i `limits` sprawdzają procesy i sterują nimi; `session` przechowuje katalog bazowy i środowisko między wywołaniami. Zob. [uruchamianie programów](/pl/docs/guides/running-programs/).
+`run` uruchamia program bez powłoki, łączy programy potokami, przekierowuje ich wyjście i może kontynuować działanie programu jako zadania w tle. `jobs`, `retry`, `stop`, `processes`, `ports`, `signal` i `limits` sprawdzają procesy i sterują nimi; `session` przechowuje katalog bazowy i środowisko między wywołaniami. Szczegóły zawiera przewodnik [uruchamianie programów](/pl/docs/guides/running-programs/).
 
 ### Administracja systemem
 
-[Grupa administration](/pl/docs/groups/administration/) zarządza usługami, kontami, grupami, montowaniami, parametrami jądra, zasilaniem, dyskami, zaporą, trasami, DNS, zegarem i obiektami CIM systemu Windows. Każde polecenie odczytuje stan, który zmienia, zgłasza `unchanged`, gdy nie ma nic do zrobienia, i zapisuje stan przed zmianą i po niej. [Grupa package](/pl/docs/groups/package/) działa przez `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` lub `scoop`.
+[Grupa administration](/pl/docs/groups/administration/) zarządza usługami, kontami, grupami, montowaniami, parametrami jądra, zasilaniem, dyskami, zaporą, trasami, DNS, zegarem i obiektami CIM systemu Windows. Każde polecenie odczytuje stan, który zmienia, zgłasza `unchanged`, gdy stan docelowy jest już osiągnięty, oraz zapisuje stan przed zmianą i po niej. [Grupa package](/pl/docs/groups/package/) działa przez `apt`, `dnf`, `pacman`, `zypper`, `brew`, `winget`, `choco` lub `scoop`.
 
 ### Role serwera Windows
 
-[Grupa directory](/pl/docs/commands/directory.find/) zarządza usługą Active Directory i innymi serwerami LDAP, [grupa hyperv](/pl/docs/commands/vm.list/) zarządza maszynami Hyper-V przez CIM, [grupa iis](/pl/docs/commands/iis.list/) edytuje `applicationHost.config`, a [grupa defender](/pl/docs/commands/defender.status/) zarządza programem Microsoft Defender. Zastępują odpowiednie moduły PowerShell, a `undo` cofa zmiany, których podgląd nie nazywa nieodwracalnymi.
+[Grupa directory](/pl/docs/commands/directory.find/) zarządza usługą Active Directory i innymi serwerami LDAP, [grupa hyperv](/pl/docs/commands/vm.list/) zarządza maszynami Hyper-V przez CIM, [grupa iis](/pl/docs/commands/iis.list/) edytuje `applicationHost.config`, a [grupa defender](/pl/docs/commands/defender.status/) zarządza programem Microsoft Defender. Grupy te zastępują odpowiednie moduły PowerShell, a `undo` cofa każdą zmianę, której podgląd nie oznacza jako nieodwracalnej.
 
 ### Hosty zdalne i harmonogramy
 
@@ -80,7 +80,7 @@ Polecenia `code.*` wyliczają symbole, znajdują definicje i odwołania, zgłasz
 
 ## Skrypty innych powłok i środowisk
 
-Ten sam plik wykonywalny uruchamia skrypty napisane dla innych powłok i środowisk. Przyjmuje rolę programu według nazwy, pod którą startuje, zmiennej `NURT_PERSONALITY` albo podpolecenia `nurt`.
+Ten sam plik wykonywalny uruchamia skrypty napisane dla innych powłok i środowisk. Rolę programu określa nazwa, pod którą plik został uruchomiony, zmienna `NURT_PERSONALITY` albo podpolecenie `nurt`.
 
 | Nazwa | Co uruchamia | Dokumentacja |
 |---|---|---|
@@ -88,9 +88,9 @@ Ten sam plik wykonywalny uruchamia skrypty napisane dla innych powłok i środow
 | `pwsh`, `powershell` | skrypty i moduły języka PowerShell 7.5, bez PowerShell i .NET | [Przewodnik PowerShell](/pl/docs/guides/powershell-migration/) |
 | `node`, `nodejs` | programy JavaScript z API Node.js, moduły CommonJS i ES, pliki TypeScript | [Programy Node.js](/pl/docs/guide/node/) |
 | `npm`, `npx` | pakiety rejestru npm, bez Node.js | [Pakiety](/pl/docs/guide/npm/) |
-| `sh`, `bash` | to, co `sshd`, `scp`, `rsync`, `git`, `make` i `npm` przekazują powłoce | [Powłoka logowania](/pl/docs/guides/login-shell/) |
+| `sh`, `bash` | polecenia przekazywane powłoce przez `sshd`, `scp`, `rsync`, `git`, `make` i `npm` | [Powłoka logowania](/pl/docs/guides/login-shell/) |
 
-Zmiany plików wykonane przez taki skrypt tworzą jeden wpis kosza, a `nurt undo` je wycofuje.
+Zmiany plików wprowadzone przez taki skrypt tworzą jeden wpis kosza, który polecenie `nurt undo` wycofuje w całości.
 
 ## Dodatkowe funkcje
 
@@ -117,6 +117,6 @@ Danaco Nurt działa w systemach Linux, Windows i macOS; różnice między system
     Programy do typowych zadań w dwunastu kategoriach.
   </Card>
   <Card title="Kosz i cofanie" icon="undo-2" href="/pl/product/trash-and-undo/">
-    Jak zmiany są rejestrowane i wycofywane oraz które operacje są nieodwracalne.
+    Rejestrowanie i wycofywanie zmian oraz wykaz operacji nieodwracalnych.
   </Card>
 </CardGrid>

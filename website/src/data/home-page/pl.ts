@@ -6,7 +6,7 @@
 // Responsibility:   Content of the home page in Polish, a translation of the English content with the same structure.
 // Dependencies:     website.src.data.facts, website.src.data.home-page.types
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-08
+// Version:          0.1.13, 2026-12-19
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { commandCount } from '../facts';
@@ -25,13 +25,13 @@ export const homePl: HomeContent = {
     eyebrow: 'Dlaczego Nurt',
     title: 'Pełna kontrola nad każdą zmianą',
     cards: [
-      { icon: 'undo-2', title: 'Wycofywanie zmian', text: 'Każda modyfikacja plików jest rejestrowana w dzienniku zmian. Polecenie history wyświetla wykonane operacje, undo przywraca stan sprzed wybranej operacji, a redo ponownie ją stosuje.', path: '/product/trash-and-undo/', shell: false, program: 'history limit: 5\nundo 18' },
+      { icon: 'undo-2', title: 'Wycofywanie zmian', text: 'Każda modyfikacja plików jest rejestrowana w dzienniku operacji. Polecenie history wyświetla wykonane operacje, undo przywraca stan sprzed wybranej operacji, a redo ponownie ją stosuje.', path: '/product/trash-and-undo/', shell: false, program: 'history limit: 5\nundo 18' },
       { icon: 'scan-search', title: 'Walidacja przed wykonaniem', text: 'Nurt weryfikuje nazwy poleceń, parametry i typy wartości przed wprowadzeniem jakichkolwiek zmian. Komunikat błędu zawiera kod, lokalizację w programie i proponowaną poprawkę.', path: '/product/language/', shell: true, program: 'nurt check -e \'remove "/home/user/app/build"\'' },
       { icon: 'braces', title: 'Dane strukturalne zamiast tekstu', text: 'Polecenia przekazują wyniki jako rekordy z nazwanymi polami, na przykład path, size i modified. Filtrowanie i sortowanie odwołują się do pól po nazwie, bez parsowania tekstu.', path: '/product/language/', shell: false, program: 'find "/home/user/app" glob: "**/*.go"\n  |> filter size > 1mb\n  |> sort size order: desc\n  |> first 5' },
       { icon: 'file-text', title: 'Raport z każdej zmiany', text: 'Po każdym wykonaniu Nurt zwraca raport: zmienione pliki, liczbę modyfikacji, rozmiary przed zmianą i po niej oraz różnice. Raport jest dostępny w formacie tekstowym, JSON i Markdown, a jego schemat jest opublikowany.', path: '/product/effect-reports/', shell: false, program: 'replace /oldName\\(/ "newName(" in: ["/home/user/app/src"] glob: "**/*.go"' },
-      { icon: 'bot', title: 'Stworzony dla agentów AI', text: 'Ten sam silnik działa jako program wiersza poleceń, serwer Model Context Protocol, serwer JSON-RPC, serwer języka (LSP) i biblioteka C. Agent korzysta z tej samej walidacji, raportu i dziennika zmian co użytkownik terminala.', path: '/product/ai-agents/', shell: true, program: 'nurt mcp --stdio\nnurt serve --stdio' },
+      { icon: 'bot', title: 'Przeznaczony dla agentów AI', text: 'Ten sam silnik działa jako program wiersza poleceń, serwer Model Context Protocol, serwer JSON-RPC, serwer języka (LSP) i biblioteka C. Agent korzysta z tej samej walidacji, tego samego raportu i tego samego dziennika operacji co użytkownik terminala.', path: '/product/ai-agents/', shell: true, program: 'nurt mcp --stdio\nnurt serve --stdio' },
       { icon: 'boxes', title: 'Jeden plik wykonywalny, bez zależności', text: 'Obsługa Git, archiwów, HTTP, dokumentów i administracji systemem jest wbudowana w program. Nurt nie wymaga instalacji git, curl, unzip ani innych narzędzi zewnętrznych.', path: '/product/platforms/', shell: false, program: 'git.status "/home/user/app"\narchive.list "/home/user/dl/data.zip"\nhttp.request "https://example.com/health" |> assert count: 1' },
-      { icon: 'terminal', title: 'Zgodność z istniejącymi skryptami', text: 'Nurt wykonuje pliki wsadowe cmd, skrypty PowerShell, programy JavaScript i instalacje npm bez PowerShell, .NET i Node.js. Zmiany plików wprowadzone przez te skrypty są rejestrowane w dzienniku i mogą zostać wycofane.', path: '/product/features/', shell: true, program: 'pwsh -Command "Remove-Item /tmp/x.txt"\nnurt undo' },
+      { icon: 'terminal', title: 'Zgodność z istniejącymi skryptami', text: 'Nurt wykonuje pliki wsadowe cmd, skrypty PowerShell, programy JavaScript i instalacje npm bez instalowania PowerShell, .NET i Node.js. Zmiany plików wprowadzone przez te skrypty są rejestrowane w dzienniku i mogą zostać wycofane.', path: '/product/features/', shell: true, program: 'pwsh -Command "Remove-Item /tmp/x.txt"\nnurt undo' },
     ],
   },
   statement: {
@@ -40,8 +40,8 @@ export const homePl: HomeContent = {
     role: 'twórca Danaco Nurt',
   },
   how: {
-    eyebrow: 'Jak to działa',
-    title: 'Napisz program. Sprawdź raport. Wycofaj, jeśli trzeba.',
+    eyebrow: 'Zasada działania',
+    title: 'Program, raport i wycofanie zmian w razie potrzeby',
     lead: 'Program Nurt to ciąg poleceń połączonych operatorem |>. Każde polecenie przetwarza rekordy zwrócone przez poprzednie i przekazuje wynik dalej.',
     programTitle: 'nurt: 20 największych plików Go zmienionych w ciągu ostatniej doby',
     program: 'find "/home/user/project" glob: "**/*.go"\n  |> filter size > 1mb and modified > ago(24h)\n  |> sort size order: desc\n  |> first 20',
@@ -52,24 +52,24 @@ export const homePl: HomeContent = {
       { title: 'Walidacja', text: 'Nurt analizuje program i porównuje go z definicjami poleceń. Błędna nazwa, parametr lub typ wartości przerywa wykonanie przed wprowadzeniem jakiejkolwiek zmiany.' },
       { title: 'Wykonanie', text: 'Polecenia przekazują sobie rekordy z nazwanymi polami. Wszystkie operacje są wbudowane w program i działają jednakowo w systemach Linux, Windows i macOS.' },
       { title: 'Raport', text: 'Wykonanie kończy się raportem zmian w formacie tekstowym, JSON lub Markdown.' },
-      { title: 'Wycofanie', text: 'Zmiany plików są zapisywane w logu operacji i w koszu: history wyświetla operacje, undo je wycofuje, a redo stosuje ponownie.' },
+      { title: 'Wycofanie', text: 'Zmiany plików są zapisywane w dzienniku operacji i w koszu: history wyświetla operacje, undo je wycofuje, a redo stosuje ponownie.' },
     ],
   },
   numbers: {
     eyebrow: 'W liczbach',
     title: 'Danaco Nurt w liczbach',
-    lead: 'Liczba poleceń, zakres kodu źródłowego oraz wyniki testów i porównania z Git dla wydania 0.1.8.',
+    lead: 'Liczba poleceń, wielkość kodu źródłowego oraz wyniki testów i porównań z Git; przy każdej wartości podano wersję i źródło pomiaru.',
   },
   ai: {
     eyebrow: 'Dla laboratoriów AI i silników agentowych',
     title: 'Jedno narzędzie dla modeli i agentów AI',
     lead: 'Agent AI otrzymuje jedno narzędzie z opublikowaną definicją: program jest walidowany przed wykonaniem, wynik wraca jako ustrukturyzowany raport, a błędną zmianę można wycofać. Laboratoria AI otrzymują pakiety treningowe i benchmark 720 zadań.',
-    action: 'Co zyskują laboratoria AI i silniki agentowe',
+    action: 'Zasoby dla laboratoriów AI i silników agentowych',
     cards: [
       { icon: 'bot', title: 'Dla silników agentowych', text: 'Integracja przez wywołanie programu, serwer Model Context Protocol, serwer JSON-RPC lub bibliotekę C. Przed wykonaniem host otrzymuje listę ścieżek, adresów sieciowych i programów, których dotyczy program agenta.', path: '/ai/agent-engines/' },
       { icon: 'cpu', title: 'Dla laboratoriów modeli', text: 'Definicja narzędzia w ośmiu formatach, w języku angielskim i polskim, niezmienne kody błędów z proponowanymi poprawkami oraz wersjonowane interfejsy.', path: '/ai/model-labs/' },
       { icon: 'database', title: 'Pakiety treningowe', text: 'Pary zadanie–program zweryfikowane przez Nurt, w formacie czatu i wywołań narzędzi, wraz z definicjami narzędzia i korpusem dokumentacji.', path: '/ai/training-packages/' },
-      { icon: 'gauge', title: 'Benchmark zadań', text: '720 zadań w 12 dziedzinach, które porównują Danaco Nurt z bashem i PowerShellem jako narzędzie agenta.', path: '/ai/benchmark/' },
+      { icon: 'gauge', title: 'Benchmark zadań', text: '720 zadań w 12 dziedzinach, które porównują Danaco Nurt z bash i PowerShell jako narzędziem agenta.', path: '/ai/benchmark/' },
     ],
   },
   design: {
@@ -84,12 +84,12 @@ export const homePl: HomeContent = {
   },
   quality: {
     eyebrow: 'Jakość',
-    title: 'Przetestowane, porównane i zmierzone',
+    title: 'Testy, porównania i pomiary',
     lead: 'Wyniki testów, porównań z Git i pomiarów wydajności dla bieżącego wydania, wraz z opisem metod.',
     cards: [
       { icon: 'flask-conical', title: 'Testy', text: 'Testy jednostkowe i integracyjne, obsługiwane platformy oraz scenariusze na czystej instalacji systemu.', path: '/quality/testing/' },
       { icon: 'scale', title: 'Zgodność', text: 'Porównanie poleceń git.* z Git w 778 scenariuszach, specyfikacja języka i testy zgodności bibliotek.', path: '/quality/conformance/' },
-      { icon: 'gauge', title: 'Wydajność', text: 'Koszt dziennika zmian, limity wykonania i wyniki benchmarku zadań.', path: '/quality/performance/' },
+      { icon: 'gauge', title: 'Wydajność', text: 'Koszt zachowywania poprzedniej zawartości w koszu, limity wykonania i wyniki benchmarku zadań.', path: '/quality/performance/' },
       { icon: 'shield-check', title: 'Bezpieczeństwo i łańcuch dostaw', text: 'Zgłaszanie podatności, biuletyny bezpieczeństwa, polityka zależności oraz podpisy commitów i wydań.', path: '/quality/supply-chain/' },
     ],
   },
@@ -105,8 +105,8 @@ export const homePl: HomeContent = {
     ],
   },
   cta: {
-    title: 'Zainstaluj, zmień plik, cofnij zmianę',
-    text: 'Zainstaluj Nurt, wprowadź pierwszą zmianę, sprawdź raport i wycofaj ją jednym poleceniem.',
+    title: 'Instalacja, pierwsza zmiana i jej cofnięcie',
+    text: 'Instrukcja instalacji Nurt, wprowadzenia pierwszej zmiany, sprawdzenia raportu i wycofania zmiany jednym poleceniem.',
     primary: 'Zainstaluj Danaco Nurt',
     secondary: 'Przeczytaj pierwsze kroki',
   },

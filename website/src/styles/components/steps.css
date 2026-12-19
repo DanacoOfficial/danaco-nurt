@@ -6,7 +6,7 @@
 /* Responsibility:   Numbered steps: a counter in a cut-corner badge, a connecting line and the step body. */
 /* Dependencies:     website.src.styles.tokens */
 /* Author:           Danaco Official */
-/* Version:          0.1.13, 2026-12-08 */
+/* Version:          0.1.13, 2026-12-19 */
 /* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 .steps {
@@ -54,6 +54,41 @@
 
 .step:last-child::after {
   display: none;
+}
+
+/* A step with its own number shows that number instead of the counter, for sequences that start at zero or have steps such as 5a. */
+.step--numbered::before {
+  content: attr(data-number);
+}
+
+/* The step that changes data stands out in gold; the step that rolls changes back carries the colour of the pipe. */
+.step--accent .step__title {
+  color: var(--accent-text);
+}
+
+.step--pipe::before {
+  background: var(--pipe);
+  color: var(--bg);
+}
+
+.step__code {
+  margin-left: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-faint);
+}
+
+.step__meta {
+  display: inline-block;
+  margin-left: var(--space-3);
+  padding: 0.1rem 0.5rem;
+  vertical-align: 0.15em;
+  border: 1px solid var(--accent);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--accent-text);
+  white-space: nowrap;
 }
 
 .step__title {

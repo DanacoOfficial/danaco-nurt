@@ -5,7 +5,7 @@ section: ai
 order: 4
 eyebrow: AI
 lead: "1,457 task and program pairs verified by Danaco Nurt, in three record formats, with the tool definitions and a documentation corpus."
-updated: 2026-11-28
+updated: 2026-12-19
 related: [ai/overview, ai/model-labs, ai/benchmark, product/ai-agents]
 keywords: [training packages, pairs, chat, tool calls, JSONL, CC BY 4.0, datasets, validation]
 ---
@@ -32,12 +32,18 @@ The five packages are used to train and evaluate models that write Danaco Nurt p
 
 The command `nurt-bench pairs` creates the candidates from four sources. The held-out tasks of the benchmark are excluded, so that a model trained on the pairs can be evaluated on the held-out set.
 
-| Source | Input | Program | Candidates | Accepted |
-|---|---|---|---|---|
-| `task` | the description of a public task of the benchmark | the reference program of the task | 648 | 385 |
-| `translation` | the reference solution of a public task in bash or PowerShell 7 | the reference program of the task | 759 | 449 |
-| `docs` | the sentence that introduces an example of a command page | the example | 613 | 578 |
-| `habit` | a shell command of the cheat sheets for bash and PowerShell users | the canonical Danaco Nurt program | 66 | 45 |
+<Bars
+  caption="Accepted pairs by source"
+  part="accepted pairs"
+  whole="candidates"
+  total="Total"
+  items={[
+    { name: '`task`', text: 'Input: the description of a public task of the benchmark. Program: the reference program of the task.', value: 385, total: 648 },
+    { name: '`translation`', text: 'Input: the reference solution of a public task in bash or PowerShell 7. Program: the reference program of the task.', value: 449, total: 759 },
+    { name: '`docs`', text: 'Input: the sentence that introduces an example on a command page. Program: that example.', value: 578, total: 613 },
+    { name: '`habit`', text: 'Input: a shell command from the cheat sheets for bash and PowerShell users. Program: the canonical Danaco Nurt program.', value: 45, total: 66 },
+  ]}
+/>
 
 In total, 1,457 pairs were accepted. The field `input_kind` specifies the type of input: `nl` for a description in English, and `bash` or `pwsh` for a shell command. The identifier of a pair consists of the first 16 hexadecimal digits of the SHA-256 hash computed from the input type, the input and the program.
 

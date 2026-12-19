@@ -5,7 +5,7 @@ section: project
 order: 7
 eyebrow: Projekt
 lead: "Danaco Nurt jest rozwijany przez Danaco Holding Group Sp. z o.o. i udostępniany jako oprogramowanie open source."
-updated: 2026-12-06
+updated: 2026-12-19
 related: [project/license, design/identity, project/support, product/overview]
 keywords: [o projekcie, Danaco Holding Group, nazwa, oprogramowanie otwarte, repozytorium]
 ---
@@ -18,7 +18,7 @@ keywords: [o projekcie, Danaco Holding Group, nazwa, oprogramowanie otwarte, rep
 
 Danaco Nurt jest produktem Danaco Holding Group Sp. z o.o. Spółka posiada prawa autorskie (Copyright 2026 Danaco Holding Group Sp. z o.o.), publikuje archiwa wydań, instalatory i pakiety oraz jest właścicielem nazw „Danaco”, „Danaco Nurt” i „Danaco Holding Group”. Spółka jest wydawcą artefaktów wydań i wystawia certyfikat podpisujący `nurt.exe`.
 
-Pliki repozytorium mają nagłówek producenta z nazwami Danaco Official i Danaco Holding Group Sp. z o.o., adresem `www.danaco-group.pl`, organizacją GitHub `DanacoOfficial` i adresem kontaktowym `support@danaco-group.pl`.
+Pliki repozytorium zawierają nagłówek producenta z nazwami Danaco Official i Danaco Holding Group Sp. z o.o., adresem `www.danaco-group.pl`, organizacją GitHub `DanacoOfficial` i adresem kontaktowym `support@danaco-group.pl`.
 
 ## Twórca
 
@@ -30,27 +30,27 @@ Danaco Nurt zaprojektował i opracował Dariusz Naharnowicz.
 
 ## O produkcie
 
-Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, stworzone dla ludzi i agentów AI. Program nazywa się `nurt` (wymowa: *NURT*, polskie słowo „nurt”). Założenia projektu to pięć punktów:
+Danaco Nurt to powłoka poleceń i język, w których każdą zmianę można cofnąć, przeznaczone dla użytkowników i agentów AI. Program nosi nazwę `nurt` (wymowa: *NURT*, od polskiego słowa „nurt”). Projekt opiera się na pięciu założeniach:
 
-- jeden plik wykonywalny na system operacyjny, dla Linuksa, macOS i Windows;
+- jeden plik wykonywalny dla każdego systemu operacyjnego: Linux, macOS i Windows;
 - operacje na plikach, tekście, archiwach, dokumentach, kodzie, kontroli wersji, sieci i systemie wbudowane w program;
 - programy jako potoki poleceń przetwarzających rekordy, sprawdzane względem katalogu poleceń, zanim zostaną wprowadzone jakiekolwiek zmiany;
 - ustrukturyzowany raport zmian każdego uruchomienia;
 - kosz zmian w plikach, który można przeglądać i cofać.
 
-Silnik jest biblioteką w języku Rust z interfejsem C. Repozytorium zawiera też powiązania dla Pythona, Go, Node, Javy i .NET, integracje dla edytorów i kontenerów, zestaw zgodności i testy wydajności. Opisują je strony [przegląd](/pl/product/overview/) i [architektura](/pl/architecture/overview/).
+Silnik jest biblioteką w języku Rust z interfejsem C. Repozytorium zawiera również biblioteki dla języków Python, Go, Node, Java i .NET, integracje z edytorami i kontenerami, zestaw testów zgodności oraz testy wydajności. Opisują je strony [Przegląd](/pl/product/overview/) i [Architektura](/pl/architecture/overview/).
 
 ## Pochodzenie nazwy
 
-*Nurt* to polskie słowo oznaczające strumień lub prąd. Pokazuje to znak: dwa szewrony, srebrny, który się cofa, i złoty, który idzie naprzód, rozdziela kanał między ich równoległymi ramionami, a ten kanał to nurt, nazwa produktu. Znak jest też figurą głównej idei produktu: drugi szewron to pierwszy obrócony o 180 stopni, tak jak cofnięcie obraca zmianę.
+*Nurt* to polskie słowo oznaczające strumień lub prąd. Znak przedstawia to znaczenie: między równoległymi ramionami dwóch szewronów, srebrnego skierowanego wstecz i złotego skierowanego naprzód, biegnie kanał, który jest nurtem, od którego pochodzi nazwa produktu. Znak wyraża również główną ideę produktu: drugi szewron jest pierwszym obróconym o 180 stopni, tak jak cofnięcie jest odwróceniem zmiany.
 
-Sekcja [projekt wizualny](/pl/design/) przedstawia tożsamość wizualną: znak, kolory i wytyczne ich użycia. Strona [Tożsamość](/pl/design/identity/) zawiera wytyczne.
+Dział [Design](/pl/design/) przedstawia identyfikację wizualną: znak, kolory i zasady ich stosowania. Strona [Pliki identyfikacji](/pl/design/identity/) zawiera księgę znaku i zasady stosowania.
 
 ## Licencja open source
 
-Kod jest licencjonowany na warunkach Apache License, Version 2.0, a każda dystrybucja zawiera plik `NOTICE`. Licencja dopuszcza zwyczajowe wskazanie pochodzenia produktu z użyciem nazw. Specyfikacja i zbiory danych są licencjonowane na warunkach CC BY 4.0. Polityka zależności przyjmuje licencje liberalne, z krótką listą zweryfikowanych licencji pojedynczych modułów. Pełne stwierdzenie jest na stronie [Licencja](/pl/project/license/).
+Kod jest licencjonowany na warunkach Apache License, Version 2.0, a każda dystrybucja zawiera plik `NOTICE`. Licencja dopuszcza zwyczajowe wskazanie pochodzenia produktu z użyciem nazw. Specyfikacja i zbiory danych są licencjonowane na warunkach CC BY 4.0. Polityka zależności dopuszcza licencje liberalne oraz krótką listę zweryfikowanych licencji pojedynczych modułów. Pełną treść warunków zawiera strona [Licencja](/pl/project/license/).
 
-Wkłady powstają na podstawie Developer Certificate of Origin 1.1 i Kodeksu postępowania repozytorium. Każda rewizja gałęzi `main` jest podpisana dedykowanym kluczem OpenPGP, a wydania są podpisane osobnym kluczem wydań, jak opisuje [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/SECURITY.md). Jak wziąć udział, mówi strona [współtworzenie](/pl/project/contributing/).
+Wkład w projekt jest przyjmowany na podstawie Developer Certificate of Origin 1.1 i kodeksu postępowania repozytorium. Każdy commit gałęzi `main` jest podpisany odrębnym kluczem OpenPGP, a wydania są podpisane osobnym kluczem wydań, zgodnie z opisem w pliku [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/SECURITY.md). Zasady udziału w projekcie opisuje strona [Współtworzenie](/pl/project/contributing/).
 
 ## Repozytorium
 
@@ -63,4 +63,4 @@ Wkłady powstają na podstawie Developer Certificate of Origin 1.1 i Kodeksu pos
   ]}
 />
 
-Repozytorium zawiera moduły Rust, specyfikację (`spec/`), katalog poleceń (`catalog/`), dokumentację (`docs/`), pakowanie, testy i tę witrynę. Bieżąca wersja to 0.1.8, z datą 2026-12-06; strona [stan bieżący](/pl/project/status/) podaje systemy, interfejsy i dokumentację każdej części.
+Repozytorium zawiera moduły Rust, specyfikację (`spec/`), katalog poleceń (`catalog/`), dokumentację (`docs/`), definicje pakietów, testy i tę witrynę. Bieżąca wersja to 0.1.13 z 18 grudnia 2026 r.; strona [Stan bieżący](/pl/project/status/) wymienia obsługiwane systemy, interfejsy i dokumentację każdej części.

@@ -45,7 +45,7 @@ Wydanie 0.1.13 obejmuje archiwa dla systemów Linux, Windows i macOS; archiwa dl
 
 Każde wydanie zawiera plik `checksums.txt` z sumami SHA-256 oraz odłączony podpis `checksums.txt.asc`. Archiwum programu dla systemu Linux zawiera plik `nurt`, dowiązania `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` i `npx`, teksty licencji, strony podręcznika, skrypty uzupełniania dla bash, Zsh, Fish, PowerShell i Elvish oraz dokumentację w postaci witryny dostępnej bez połączenia z siecią; archiwum dla systemu Windows zawiera plik `nurt.exe`, teksty licencji, skrypty uzupełniania i dokumentację, a instalator tworzy pliki interpreterów obok `nurt.exe`.
 
-Archiwa wydania 0.1.8 przeszły kontrolę na czystych systemach w kontenerach `debian:stable-slim` (glibc) i `alpine:latest` (musl), a na czystej instalacji Debian 13 zaliczono 18 z 19 scenariuszy linuksowych z archiwum `gnu`; T12 przekroczył limit czasu (6 grudnia 2026). W systemie Linux zaliczono 19 274 testów, a w systemie Windows 11 testy `nurt-git-transport` i `clippy -D warnings` (wersja 0.1.8, 6 grudnia 2026). Szczegóły opisuje strona [testowanie](/pl/quality/testing/).
+Archiwa wydania 0.1.8 przeszły kontrolę na czystych systemach w kontenerach `debian:stable-slim` (glibc) i `alpine:latest` (musl), a na czystej instalacji systemu Debian 13 zaliczono 18 z 19 scenariuszy dla systemu Linux z archiwum `gnu`; scenariusz T12 przekroczył limit czasu (6 grudnia 2026 r.). W systemie Linux zaliczono 19 274 testy, a w systemie Windows 11 testy `nurt-git-transport` i kontrolę `clippy -D warnings` (wersja 0.1.8, 6 grudnia 2026 r.). Szczegóły opisuje strona [testowanie](/pl/quality/testing/).
 
 ## Instalatory
 
@@ -84,7 +84,7 @@ Katalog `integrations/containers` definiuje trzy obrazy: `ghcr.io/danacoofficial
 
 ## Konfiguracja
 
-Konfiguracja ma format `nurt-config/1`. Klucze, ich typy i wartości domyślne opisuje [specyfikacja](/pl/docs/specification/configuration/), a schemat wypisuje `nurt schema config`. Projekt może zawierać plik `.nurt.toml`, który ustawia `scope.base`, `scope.project_roots`, `report.*` i `run.*`, a `trash.*` wyłącznie w projektach zaufanych.
+Konfiguracja ma format `nurt-config/1`. Klucze, ich typy i wartości domyślne opisuje [specyfikacja](/pl/docs/specification/configuration/), a schemat wyświetla polecenie `nurt schema config`. Projekt może zawierać plik `.nurt.toml`, który ustawia `scope.base`, `scope.project_roots`, `report.*` i `run.*`, a `trash.*` wyłącznie w projektach zaufanych.
 
 | System | Plik systemowy | Plik użytkownika |
 |---|---|---|

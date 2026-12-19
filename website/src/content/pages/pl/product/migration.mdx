@@ -34,12 +34,12 @@ Konwersja oparta na założeniu, która dotyczy obiektu zmiany, wymaga decyzji w
 
 | Zagadnienie | bash lub PowerShell | Nurt |
 |---|---|---|
-| Ścieżki | względne lub bezwzględne, z separatorem właściwym dla systemu | bezwzględne i ujęte w cudzysłów, `/` w każdym systemie; ścieżki względne są rozwiązywane względem parametru wywołania `base`; `cd D && CMD` ze ścieżką bezwzględną staje się parametrem `cwd` polecenia `run` |
+| Ścieżki | względne lub bezwzględne, z separatorem właściwym dla systemu | bezwzględne i ujęte w cudzysłów, `/` w każdym systemie; ścieżki względne są rozwiązywane względem parametru wywołania `base`; zapis `cd D && CMD` ze ścieżką bezwzględną jest zamieniany na parametr `cwd` polecenia `run` |
 | Wynik | tekst, który analizuje następny program | rekordy z nazwanymi polami; `ps aux` odpowiada poleceniu `processes`, a następne polecenie filtruje według pól |
 | Kilka zmian w jednym wierszu | połączone operatorem `&&` lub `;` | jedno polecenie modyfikujące na potok; dwa połączone operatorem `&&` lub `;` kończą się błędem `E_ONE_EFFECT`, a pierwsza propozycja to blok `steps { … }`, który tworzy jeden wpis kosza i jest atomowy |
 | Podniesienie uprawnień | `sudo`, `doas`, `run0`, `su` | parametr `privilege: elevated` polecenia, które tego wymaga; `sudo -i` i `su` kończą się błędem `E_AMBIGUOUS`; program nigdy nie żąda hasła |
 | Rekurencja | `-r` dla `rm` i `cp` | domyślna; nieistniejąca ścieżka jest pomijana |
-| Wycofywanie | poza zakresem powłoki | zmiany plików są rejestrowane w koszu i wycofywane poleceniami `history` i `undo`; efekty poza systemem plików są nieodwracalne, chyba że polecenie ma operację odwrotną |
+| Wycofywanie | poza zakresem powłoki | zmiany plików są rejestrowane w koszu i wycofywane poleceniami `history` i `undo`; skutki poza systemem plików są nieodwracalne, chyba że polecenie ma operację odwrotną |
 
 ## Odpowiedniki poleceń
 

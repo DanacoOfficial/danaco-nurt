@@ -1,11 +1,11 @@
 ---
 title: Prywatność
-description: "Polityka prywatności witryny Danaco Nurt: dane zapisywane w przeglądarce, kosze serwera i dane przechowywane lokalnie przez program nurt."
+description: "Polityka prywatności witryny Danaco Nurt: dane zapisywane w przeglądarce, dzienniki serwera i dane przechowywane lokalnie przez program nurt."
 section: legal
 order: 1
 eyebrow: Informacje prawne
 lead: "Witryna składa się wyłącznie z plików statycznych i zapisuje w przeglądarce dwie wartości: wybrany motyw kolorystyczny i wybrany język."
-updated: 2026-12-17
+updated: 2026-12-19
 related: [legal/accessibility, project/support, quality/security]
 keywords: [prywatność, pliki cookie, analityka, pamięć lokalna, telemetria]
 ---
@@ -16,53 +16,53 @@ keywords: [prywatność, pliki cookie, analityka, pamięć lokalna, telemetria]
 
 ## Witryna
 
-Witryna Danaco Nurt jest witryną statyczną. Jej strony są generowane podczas budowania witryny i serwowane jako pliki. Odwiedzający czyta strony; witryna nie ma konta, formularza ani programu po stronie serwera, który przetwarzałby to, co wpisuje odwiedzający.
+Witryna Danaco Nurt jest witryną statyczną. Jej strony są generowane podczas budowania witryny i udostępniane w postaci plików. Witryna nie prowadzi kont użytkowników, nie zawiera formularzy ani programów po stronie serwera, które przetwarzałyby dane wprowadzane przez odwiedzających.
 
-| Przedmiot | Co robi witryna |
+| Zakres | Działanie witryny |
 |---|---|
-| Strony | serwowane jako pliki statyczne generowane podczas budowania |
-| Fonty, ikony i obrazy | serwowane przez samą witrynę jako część jej plików |
-| Skrypty | skrypty samej witryny: motyw, wyszukiwanie, przyciski kopiowania, menu i ruch oraz skrypt zliczający statystyk ruchu (serwowany z własnej domeny witryny) |
-| Zapisywane w przeglądarce | dwie wartości: motyw kolorystyczny pod kluczem `nurt-theme` i znacznik wyboru języka pod kluczem `nurt-locale` |
-| Wysyłane do witryny | żądania przeglądarki o strony i pliki oraz jeden anonimowy zapis każdego wyświetlenia strony do statystyk ruchu |
+| Strony | udostępniane jako pliki statyczne wygenerowane podczas budowania |
+| Kroje pisma, ikony i obrazy | udostępniane przez samą witrynę jako część jej plików |
+| Skrypty | wyłącznie skrypty witryny: motyw kolorystyczny, wyszukiwanie, przyciski kopiowania, menu i animacje oraz skrypt statystyk odwiedzin udostępniany z domeny witryny |
+| Dane zapisywane w przeglądarce | dwie wartości: motyw kolorystyczny pod kluczem `nurt-theme` oraz znacznik dokonanego wyboru języka pod kluczem `nurt-locale` |
+| Dane przesyłane do witryny | żądania przeglądarki dotyczące stron i plików oraz jeden anonimowy zapis każdego wyświetlenia strony na potrzeby statystyk odwiedzin |
 
 ## Motyw kolorystyczny
 
-Witryna ma jasny i ciemny motyw kolorystyczny. Gdy wybierzesz motyw przełącznikiem w nagłówku, wybór jest zapisywany w pamięci lokalnej przeglądarki pod kluczem `nurt-theme`. Wartość pozostaje w przeglądarce. Przy następnej wizycie odczytuje ją mały skrypt witryny, aby strona otwierała się w wybranym motywie, a wartość nigdy nie jest wysyłana na serwer. Wyczyszczenie danych witryny w przeglądarce ją usuwa. Bez zapisanej wartości witryna stosuje preferencję systemu.
+Witryna ma jasny i ciemny motyw kolorystyczny. Wybór motywu przełącznikiem w nagłówku jest zapisywany w pamięci lokalnej przeglądarki pod kluczem `nurt-theme`. Wartość pozostaje w przeglądarce i nie jest przesyłana na serwer; przy kolejnej wizycie odczytuje ją skrypt witryny, aby strona otwierała się w wybranym motywie. Usunięcie danych witryny w przeglądarce usuwa również tę wartość. Jeżeli wartość nie jest zapisana, witryna stosuje ustawienie systemu operacyjnego.
 
 ## Język
 
-Witryna ma wersję angielską i polską. Przy pierwszej wizycie mały skrypt witryny odczytuje język przeglądarki: przeglądarka ustawiona na język polski otwiera polską wersję strony. Następnie skrypt zapisuje znacznik `chosen` w pamięci lokalnej przeglądarki pod kluczem `nurt-locale`, dlatego przy kolejnych wizytach o języku decyduje przełącznik w nagłówku. Przełącznik języka zapisuje ten sam znacznik, gdy wybierzesz nim język. Znacznik pozostaje w przeglądarce i nigdy nie jest wysyłany na serwer. Wyczyszczenie danych witryny w przeglądarce go usuwa.
+Witryna ma wersję angielską i polską. Przy pierwszej wizycie skrypt witryny odczytuje język przeglądarki: jeżeli przeglądarka jest ustawiona na język polski, otwiera się polska wersja strony. Następnie skrypt zapisuje znacznik `chosen` w pamięci lokalnej przeglądarki pod kluczem `nurt-locale`, dzięki czemu przy kolejnych wizytach o języku decyduje przełącznik w nagłówku. Przełącznik języka zapisuje ten sam znacznik przy każdym wyborze języka. Znacznik pozostaje w przeglądarce i nie jest przesyłany na serwer. Usunięcie danych witryny w przeglądarce usuwa również ten znacznik.
 
 ## Wyszukiwanie
 
-Wyszukiwanie działa w przeglądarce. Witryna serwuje indeks wyszukiwania (zbudowany przez Pagefind) jako pliki, tak jak każdą inną stronę, a przeglądarka wyszukuje Twoje zapytanie w tym indeksie lokalnie. Tekst zapytania pozostaje w przeglądarce; przeglądarka pobiera z witryny pliki indeksu, a te żądania pojawiają się w koszach serwera tak jak każde inne żądanie. Wyszukiwanie jest jedną z funkcji używających JavaScriptu; same strony czyta się bez niego.
+Wyszukiwanie działa w przeglądarce. Witryna udostępnia indeks wyszukiwania (zbudowany narzędziem Pagefind) w postaci plików, tak jak pozostałe strony, a przeglądarka przeszukuje ten indeks lokalnie. Treść zapytania pozostaje w przeglądarce; przeglądarka pobiera z witryny pliki indeksu, a żądania tych plików są rejestrowane w dziennikach serwera tak samo jak pozostałe żądania. Wyszukiwanie jest jedną z funkcji wymagających obsługi JavaScriptu; same strony można czytać bez niej.
 
-## Statystyki ruchu
+## Statystyki odwiedzin
 
-Witryna zlicza wizyty własną instalacją Umami, programu statystyk o otwartym kodzie, który działa na serwerach Danaco Official. Skrypt zliczający i punkt zbierania są serwowane z domeny samej witryny (`nurt.danaco-group.pl/_stats/`); witryna nie ładuje niczego z innej domeny i niczego nie wysyła stronom trzecim. Statystyki nie używają plików cookie i nie zapisują niczego w przeglądarce: skrypt zliczający nie zapisuje ani pliku cookie, ani wartości w pamięci lokalnej, więc nie potrzeba okna zgody.
+Witryna zlicza odwiedziny za pomocą własnej instalacji Umami, programu statystyk o otwartym kodzie źródłowym, działającego na serwerach Danaco Official. Skrypt statystyk i punkt zbierania danych są udostępniane z domeny witryny (`nurt.danaco-group.pl/_stats/`); witryna nie wczytuje zasobów z innych domen i nie przekazuje danych podmiotom trzecim. Statystyki nie korzystają z plików cookie i nie zapisują żadnych danych w przeglądarce, dlatego witryna nie wyświetla okna zgody.
 
-Przy każdym wyświetleniu strony skrypt wysyła adres strony, tytuł strony, stronę odsyłającą, język i rozmiar ekranu przeglądarki. Serwer ustala z żądania przeglądarkę, system operacyjny i kraj, a Twojego adresu IP nie przechowuje; wizytę rozpoznaje po wartości liczonej z adresu IP i danych przeglądarki wraz z solą, która zmienia się regularnie, więc nie da się jej odtworzyć do Twojej osoby ani łączyć wizyt w dłuższym okresie. Skrypt zlicza tylko host `nurt.danaco-group.pl` i nie działa, gdy przeglądarka wysyła sygnał Do Not Track. Dane służą wyłącznie do sprawdzenia, które strony są czytane; nie są sprzedawane ani przekazywane. Panel statystyk jest dostępny wyłącznie dla administratorów Danaco Official.
+Przy każdym wyświetleniu strony skrypt przesyła adres i tytuł strony, adres strony odsyłającej, język oraz rozmiar ekranu przeglądarki. Serwer ustala na podstawie żądania rodzaj przeglądarki, system operacyjny i kraj, a adresu IP nie przechowuje. Odwiedziny są rozpoznawane na podstawie wartości obliczanej z adresu IP i danych przeglądarki z dodatkiem regularnie zmienianej wartości losowej (soli), dlatego nie można jej powiązać z konkretną osobą ani łączyć odwiedzin w dłuższym okresie. Skrypt zlicza wyłącznie odwiedziny hosta `nurt.danaco-group.pl` i nie działa, gdy przeglądarka wysyła sygnał Do Not Track. Dane służą wyłącznie do ustalenia, które strony są czytane; nie są sprzedawane ani udostępniane. Dostęp do panelu statystyk mają wyłącznie administratorzy Danaco Official.
 
-## Kosze serwera
+## Dzienniki serwera
 
-Serwer WWW zapisuje żądania. Kosze tej witryny należą do hostingu, na którym witryna jest wdrożona. Dane, które zawierają, okres przechowywania i osoby uprawnione do odczytu zależą od hostingu wdrożenia. Kopia witryny uruchomiona samodzielnie zapisuje własne kosze, które należą do Ciebie.
+Serwer WWW rejestruje żądania w dziennikach. Dzienniki tej witryny prowadzi usługa hostingowa, na której witryna jest wdrożona; zakres zapisywanych danych, okres ich przechowywania oraz osoby uprawnione do ich odczytu zależą od tej usługi. Kopia witryny uruchomiona samodzielnie prowadzi własne dzienniki, za które odpowiada podmiot ją uruchamiający.
 
 ## Odnośniki zewnętrzne
 
-Strony witryny odsyłają do repozytorium na GitHubie (`github.com/DanacoOfficial/danaco-nurt`), do specyfikacji cytowanych przez projekt i do pobrań wydań. Gdy przejdziesz za takim odnośnikiem, inna witryna otrzymuje Twoje żądanie i obowiązują jej własne zasady prywatności. Witryna nie osadza treści z tych witryn.
+Strony witryny zawierają odnośniki do repozytorium w serwisie GitHub (`github.com/DanacoOfficial/danaco-nurt`), do specyfikacji przywoływanych w projekcie oraz do plików wydań. Po przejściu za takim odnośnikiem żądanie otrzymuje inna witryna i obowiązują jej zasady prywatności. Witryna nie osadza treści z tych witryn.
 
 ## Program nurt
 
 Ta sekcja dotyczy programu, a nie witryny.
 
-- Rozszerzenie dla Visual Studio Code nie zbiera telemetrii i nie wysyła danych przez sieć. Jego testy sprawdzają, że manifest nie wymienia biblioteki telemetrii i nie definiuje ustawienia telemetrii.
-- Program korzysta z sieci, gdy program w języku o to prosi, na przykład przez polecenia sieciowe i kontroli wersji. Użycie sieci jest efektem polecenia, które piszesz.
-- Kosz, konfiguracja i stan programu są przechowywane na Twoim komputerze, w katalogach wymienionych w [konwencjach nazewniczych](/pl/docs/conventions/naming/): w koszu poleceń `nurt.log` i w koszu `nurt.trash` (`/var/lib/nurt.log`, `/var/lib/nurt.trash` i `.nurt.trash` w punkcie montowania po `nurt setup`, w przeciwnym razie `.nurt/` na woluminie) oraz w katalogu stanu użytkownika (`$XDG_STATE_HOME/nurt/` w Linuksie, `~/Library/Application Support/Nurt/` w macOS, `%LOCALAPPDATA%\Nurt\` w Windows).
-- Każde uruchomienie zwraca wywołującemu raport zmian w postaci tekstu, JSON lub Markdown, a kosz zapisuje zmiany plików na Twoich woluminach do przeglądu i cofania.
+- Rozszerzenie dla Visual Studio Code nie zbiera danych telemetrycznych i nie przesyła danych przez sieć. Jego testy sprawdzają, że manifest nie wymienia biblioteki telemetrycznej i nie definiuje ustawień telemetrii.
+- Program korzysta z sieci wyłącznie wtedy, gdy wymaga tego wykonywany program, na przykład w poleceniach sieciowych i poleceniach kontroli wersji. Połączenie sieciowe jest zatem skutkiem polecenia zapisanego przez użytkownika.
+- Dziennik operacji, kosz, konfiguracja i stan programu są przechowywane na komputerze użytkownika, w katalogach wymienionych w [konwencjach nazewnictwa](/pl/docs/conventions/naming/): w dzienniku operacji `nurt.log` i w koszu `nurt.trash` (po wykonaniu `nurt setup` w katalogach `/var/lib/nurt.log` i `/var/lib/nurt.trash` oraz `.nurt.trash` w punkcie montowania, w przeciwnym razie w katalogu `.nurt/` na woluminie) oraz w katalogu stanu użytkownika (`$XDG_STATE_HOME/nurt/` w systemie Linux, `~/Library/Application Support/Nurt/` w systemie macOS, `%LOCALAPPDATA%\Nurt\` w systemie Windows).
+- Każde wykonanie zwraca wywołującemu raport zmian w postaci tekstu, JSON lub Markdown, a kosz rejestruje zmiany plików na woluminach użytkownika na potrzeby przeglądu i cofania.
 
-Strony [bezpieczeństwo](/pl/quality/security/) i [łańcuch dostaw](/pl/quality/supply-chain/) opisują, jak sprawdza się kod i jego zależności.
+Sposób kontroli kodu i jego zależności opisują strony [Bezpieczeństwo](/pl/quality/security/) i [Łańcuch dostaw](/pl/quality/supply-chain/).
 
 ## Pytania
 
-Pytania o tę stronę lub o postępowanie z danymi kieruj na adres `support@danaco-group.pl`; zob. [Wsparcie i kontakt](/pl/project/support/). Środki dla czytelników korzystających z technologii wspomagających opisuje strona [dostępność](/pl/legal/accessibility/).
+Pytania dotyczące tej strony lub przetwarzania danych należy kierować na adres `support@danaco-group.pl`; dane kontaktowe zawiera strona [Wsparcie i kontakt](/pl/project/support/). Rozwiązania dla osób korzystających z technologii wspomagających opisuje strona [Dostępność](/pl/legal/accessibility/).

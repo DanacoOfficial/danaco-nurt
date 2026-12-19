@@ -1,11 +1,11 @@
 ---
 title: Przegląd
-description: "Danaco Nurt: powłoka poleceń dla Linux, Windows i macOS z walidacją programów, koszem zmian i integracją z agentami AI."
+description: "Danaco Nurt: powłoka poleceń dla systemów Linux, Windows i macOS z walidacją programów, koszem zmian i integracją z agentami AI."
 section: product
 order: 1
 eyebrow: Produkt
-lead: Danaco Nurt to powłoka poleceń i język skryptowy, w których każdą zmianę w systemie plików można wycofać. Przeznaczony dla administratorów, programistów i agentów AI.
-updated: 2026-12-06
+lead: Danaco Nurt to powłoka poleceń i język skryptowy, w których każdą zmianę w systemie plików można wycofać. Produkt jest przeznaczony dla administratorów, programistów i agentów AI.
+updated: 2026-12-19
 related: [product/trash-and-undo, product/language, product/ai-agents, product/at-a-glance]
 keywords: [powłoka, język, kosz, cofanie, agenci]
 ---
@@ -69,8 +69,8 @@ Nurt wykonuje także skrypty innych powłok i środowisk: pliki wsadowe jako `cm
 
 ## Wydanie i wersje
 
-Bieżące wydanie to <Badge tone="accent">0.1.13</Badge> z 18 grudnia 2026. Wydanie 0.1.13 poprawia cofanie, zapis do plików specjalnych, takich jak `/dev/null`, i kosz, sprawia, że `nurt doctor` zgłasza każdy nieznany klucz konfiguracji, a `each` z `parallel: N` zachowuje każdą zmianę, oraz podnosi Wasmtime do 51.0.2 z powodu trzech podatności RUSTSEC. Wydanie 0.1.12 buduje i podpisuje archiwa dla systemów Linux i Windows oraz kreatory instalacji na maszynie wydania i tam podpisuje `checksums.txt`; instalator dla Windows zastępuje cmd, PowerShell, bash i Node.js programem nurt tylko na życzenie. Wydanie 0.1.11 uczyniło `erase` poleceniem krytycznym, które wymaga zatwierdzenia wywołania, i sprawiło, że `archive.extract` domyślnie nie nadpisuje pliku. Wydanie obejmuje archiwa dla systemów Linux, Windows i macOS oraz instalator dla Windows. Zawartość każdego wydania opisuje strona [Wydania](/pl/project/releases/).
+Bieżące wydanie to <Badge tone="accent">0.1.13</Badge> z 18 grudnia 2026 r. Wydanie 0.1.13 zawiera poprawki cofania, zapisu do plików specjalnych, takich jak `/dev/null`, oraz kosza. Polecenie `nurt doctor` zgłasza w nim każdy nieznany klucz konfiguracji, konstrukcja `each` z parametrem `parallel: N` zachowuje każdą zmianę, a biblioteka Wasmtime została zaktualizowana do wersji 51.0.2 z powodu trzech podatności opisanych w bazie RUSTSEC. W wydaniu 0.1.12 archiwa dla systemów Linux i Windows oraz kreatory instalacji są budowane i podpisywane na maszynie wydania, która podpisuje również plik `checksums.txt`; instalator dla systemu Windows zastępuje cmd, PowerShell, bash i Node.js programem nurt wyłącznie na wyraźne żądanie użytkownika. W wydaniu 0.1.11 polecenie `erase` stało się poleceniem krytycznym, którego wywołanie wymaga zatwierdzenia, a `archive.extract` domyślnie nie nadpisuje istniejących plików. Wydanie obejmuje archiwa dla systemów Linux, Windows i macOS oraz instalator dla Windows. Zawartość każdego wydania opisuje strona [Wydania](/pl/project/releases/).
 
 Język, drzewo składni, definicje poleceń, format raportu i interfejs C mają odrębne numery wersji; zmiany między wersjami 0.x są opisane w rejestrze zmian. Zasady zgodności opisuje strona [Wersjonowanie](/pl/project/versioning/).
 
-Wyniki testów zmierzone dla wersji 0.1.8 (Linux, 6 grudnia 2026): 19 274 testów zaliczonych, 778 z 778 scenariuszy porównawczych z Git zgodnych, 18 z 19 scenariuszy linuksowych zaliczonych (T12, cofnięcie 3000 plików, przekroczył limit 60 s) na czystej instalacji Debian 13 z archiwum `gnu`. Metody testowania opisuje dział [Jakość](/pl/quality/overview/).
+Wyniki testów zmierzone dla wersji 0.1.8 (Linux, 6 grudnia 2026 r.): zaliczono 19 274 testy; wszystkie 778 scenariuszy porównawczych z Git dały wyniki zgodne; na czystej instalacji systemu Debian 13 z archiwum `gnu` zaliczono 18 z 19 scenariuszy dla Linuksa, a scenariusz T12 (cofnięcie 3000 plików) przekroczył limit 60 s. Metody testowania opisuje dział [Jakość](/pl/quality/overview/).

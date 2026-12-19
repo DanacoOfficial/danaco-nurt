@@ -10,7 +10,7 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 533" role="img" aria-labelledby="dg-change-cycle-t dg-change-cycle-d">
 <title id="dg-change-cycle-t">Zapis zmiany, undo i redo</title>
-<desc id="dg-change-cycle-d">Polecenie zmieniające deklaruje swoje obiekty, kosz zachowuje ich poprzedni stan, polecenie stosuje zmiany, a wykonawca zatwierdza wpis albo wycofuje operację. Wpis ma numer i przechowuje poprzednią zawartość. undo porównuje każdy element z zapisanym stanem i zgłasza E_LOG_CONFLICT, gdy plik się zmienił; cofnięcie jest osobnym wpisem, więc redo może je zastosować ponownie i nigdy nie nadpisuje nowszych zmian. Stany wpisu to available, partial, expired i undone.</desc>
+<desc id="dg-change-cycle-d">Polecenie zmieniające deklaruje swoje obiekty, kosz zachowuje ich poprzedni stan, polecenie stosuje zmiany, a moduł wykonawczy zatwierdza wpis albo wycofuje operację. Wpis ma numer i przechowuje poprzednią zawartość. undo porównuje każdy element z zapisanym stanem i zgłasza E_LOG_CONFLICT, gdy plik został zmieniony; cofnięcie jest osobnym wpisem, dlatego redo może je ponowić i nigdy nie nadpisuje nowszych zmian. Stany wpisu to available, partial, expired i undone.</desc>
 <style>
 .dg-box{fill:var(--bg-raised,#fff);stroke:var(--line-strong,#c3c8ce);stroke-width:1.2}
 .dg-box--accent{fill:var(--accent-soft,rgba(163,114,42,.1));stroke:var(--accent,#c9a15a)}
@@ -39,7 +39,7 @@
 <text class="dg-t" x="200" y="122.5" text-anchor="middle">3  Polecenie stosuje zmiany (atomowa zamiana)</text>
 <line class="dg-line" x1="36" y1="135" x2="36" y2="149" marker-end="url(#dg-change-cycle-head)"/>
 <rect class="dg-box" x="12" y="149" width="376" height="33" rx="6" style="--i:3"/>
-<text class="dg-t" x="200" y="169.5" text-anchor="middle">4  Wykonawca zatwierdza wpis albo wycofuje operację</text>
+<text class="dg-t" x="200" y="169.5" text-anchor="middle">4  Moduł wykonawczy zatwierdza lub wycofuje wpis</text>
 <line class="dg-line" x1="36" y1="182" x2="36" y2="204" marker-end="url(#dg-change-cycle-head)"/>
 <rect class="dg-box dg-box--accent" x="12" y="204" width="376" height="69" rx="6" style="--i:4"/>
 <text class="dg-h" x="200" y="224.5" text-anchor="middle">Wpis kosza z numerem</text>
@@ -51,19 +51,19 @@
 <text class="dg-c" x="104" y="317.5" text-anchor="middle">undo N</text>
 <text class="dg-m" x="104" y="335.5" text-anchor="middle">porównuje każdy element z</text>
 <text class="dg-m" x="104" y="353.5" text-anchor="middle">zapisanym stanem;</text>
-<text class="dg-m" x="104" y="371.5" text-anchor="middle">zmieniony plik daje</text>
+<text class="dg-m" x="104" y="371.5" text-anchor="middle">zmiana pliku zgłasza</text>
 <text class="dg-c" x="104" y="389.5" text-anchor="middle">E_LOG_CONFLICT</text>
 <rect class="dg-box" x="204" y="297" width="184" height="105" rx="6" style="--i:6"/>
 <text class="dg-c" x="296" y="317.5" text-anchor="middle">redo</text>
 <text class="dg-m" x="296" y="335.5" text-anchor="middle">stosuje ponownie cofniętą</text>
 <text class="dg-m" x="296" y="353.5" text-anchor="middle">operację; nowsze</text>
-<text class="dg-m" x="296" y="371.5" text-anchor="middle">zmiany dają</text>
+<text class="dg-m" x="296" y="371.5" text-anchor="middle">zmiany zgłaszają</text>
 <text class="dg-c" x="296" y="389.5" text-anchor="middle">E_LOG_CONFLICT</text>
 <line class="dg-line" x1="104" y1="402" x2="104" y2="424" marker-end="url(#dg-change-cycle-head)"/>
 <rect class="dg-box dg-box--pipe" x="12" y="424" width="376" height="69" rx="6" style="--i:7"/>
 <text class="dg-h" x="200" y="444.5" text-anchor="middle">Cofnięcie jest osobnym wpisem</text>
 <text class="dg-m" x="200" y="462.5" text-anchor="middle">ma własny numer i zachowuje bieżący stan,</text>
-<text class="dg-m" x="200" y="480.5" text-anchor="middle">więc redo może je zastosować ponownie</text>
+<text class="dg-m" x="200" y="480.5" text-anchor="middle">dlatego redo może je ponowić</text>
 <text class="dg-s" x="200" y="521" text-anchor="middle">Stany: available, partial, expired, undone</text>
 </svg>
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

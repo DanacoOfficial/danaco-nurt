@@ -5,7 +5,7 @@ section: architecture
 order: 2
 eyebrow: Architecture
 lead: "Every program passes through the same steps. Steps 0 to 4 make no changes, and every modification of user data is performed in a trash transaction."
-updated: 2026-11-28
+updated: 2026-12-19
 related: [architecture/overview, architecture/crates, product/trash-and-undo]
 keywords: [engine, stages, executor, trash, report, privileges, supervisor, services]
 ---
@@ -18,7 +18,7 @@ keywords: [engine, stages, executor, trash, report, privileges, supervisor, serv
 
 Nurt executes and records a syntax tree, never program text. The crate `nurt-syntax` holds the lexer, the parsers of the three notation variants, the canonical printer used by `nurt fmt` and the JSON and CBOR codecs of the tree. The crate `nurt-correct` first repairs the form of a program, never its intent, and every correction is reported to the caller.
 
-Parsing produces the **surface tree** `nurt-ast/1`. Binding it with the command catalog (`nurt-bind`) produces the **bound tree** `nurt-bound/1`, in which each stage has its canonical command name, defaulted arguments and a phase. The trash and the change report store the bound tree. Both trees carry the version 1.1, documents of version 1.0 are read unchanged, and both are described in [the syntax tree specification](/docs/specification/syntax-tree/).
+Parsing produces the **surface tree** `nurt-ast/1`. Binding it with the command catalog (`nurt-bind`) produces the **bound tree** `nurt-bound/1`, in which each stage has its canonical command name, defaulted arguments and a phase. The trash and the change report store the bound tree. Both trees carry the version 1.2, documents of versions 1.0 and 1.1 are read unchanged, and both are described in [the syntax tree specification](/docs/specification/syntax-tree/).
 
 A pipeline contains at most one modifying stage (phase `mutate`) or runs a program (phase `run`). Stages of phase `after` stand only behind it, and `verify`, when present, is the last stage. Any other stage after the effect is rejected with `E_ONE_EFFECT`.
 
@@ -28,23 +28,39 @@ Version 1.1 of the trees brings the control constructs `when`, `each`, `repeat`,
 
 The specification [stage interface](/docs/specification/stages/) fixes the steps. The planner `nurt-plan` turns a bound program into an execution plan, and the executor `nurt-exec` runs it.
 
-| Step | Name | What happens | Changes |
-|---|---|---|---|
-| `0` | parse | text is corrected and parsed into the surface tree | none |
-| `1` | bind | the tree is bound to the catalog; static checks of every stage | none |
-| `2` | read | sources and transforms produce records | reads only |
-| `3` | check | checks before the effect (`assert`) | none |
-| `4` | plan | the effect stage computes its targets; `preview` ends here | reads only |
-| `5` | apply | the modifying stage applies changes in a trash transaction | change |
-| `5a` | after | stages after the effect read the records of the effect | none |
-| `6` | verify | the `verify` pipeline runs; failure rolls the effect back | rollback |
-| `7` | report | the change report is built | none |
+<Steps>
+  <Step number="0" title="Parse" code="parse" meta="no change">
+    The text of the program is corrected and parsed into the surface tree.
+  </Step>
+  <Step number="1" title="Bind to the catalog" code="bind" meta="no change">
+    The tree is bound to the command definitions, and every stage passes a static check.
+  </Step>
+  <Step number="2" title="Read" code="read" meta="read only">
+    Sources and transforms produce records.
+  </Step>
+  <Step number="3" title="Check" code="check" meta="no change">
+    The conditions of `assert` are checked before any change; an unmet condition stops execution.
+  </Step>
+  <Step number="4" title="Plan" code="plan" meta="read only">
+    The modifying command computes its targets. Execution in `preview` mode ends at this step.
+  </Step>
+  <Step number="5" title="Apply" code="apply" meta="change" tone="accent">
+    The modifying command applies its changes in a trash transaction.
+  </Step>
+  <Step number="5a" title="Stages after the change" code="after" meta="no change">
+    The commands that follow the modification read the records that describe the changes.
+  </Step>
+  <Step number="6" title="Verify" code="verify" meta="rollback on failure" tone="pipe">
+    The `verify` pipeline runs; its failure rolls the changes back.
+  </Step>
+  <Step number="7" title="Report" code="report" meta="no change">
+    The change report is built.
+  </Step>
+</Steps>
 
 The phase of a stage selects the interface the executor calls: `ReadStage::execute` for sources, transforms, checks and the stages after the effect, and `EffectStage::plan` followed by `EffectStage::apply` for `mutate` and `run`. In step 1 every stage also reports static facts without running: the network endpoints it contacts, the external programs it starts and the paths it names, so that an embedding application applies its own rules before execution. Several crates may implement one command name, for example `remove`; the registry selects the implementation by the record kind of the previous stage, and binding fails with `E_TYPE` when none accepts it.
 
 Stages exchange records in a `RecordStream`, a lazy iterator of results. A stage pulls records from its input as needed, so a pipeline holds its whole input in memory only where a stage must, as `sort`, `last` and `group` do; such a stage collects within a bound, and exceeding `limits.max_records` fails with `E_LIMIT`. An error ends the program ([records specification](/docs/specification/records/)).
-
-<Diagram name="execution-steps" />
 
 <Chart name="error-steps" />
 

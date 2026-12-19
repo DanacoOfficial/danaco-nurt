@@ -10,7 +10,7 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 507" role="img" aria-labelledby="dg-install-flow-t dg-install-flow-d">
 <title id="dg-install-flow-t">Instalacja przez install.sh</title>
-<desc id="dg-install-flow-d">install.sh rozpoznaje system i architekturę, pobiera checksums.txt wydania, weryfikuje jego podpis checksums.txt.asc, gdy kluczem publicznym podano --public-key i jest zainstalowany gpg, pobiera archiwum dla systemu, sprawdza sumę SHA-256 archiwum względem checksums.txt i przerywa przy różnicy, instaluje nurt w $HOME/.local/bin albo w katalogu z --bin-dir oraz tworzy dowiązania sh, bash, pwsh, powershell, node, npm i npx, chyba że podano --no-interpreter-links.</desc>
+<desc id="dg-install-flow-d">install.sh rozpoznaje system i architekturę, pobiera checksums.txt wydania, weryfikuje jego podpis checksums.txt.asc, gdy klucz publiczny podano opcją --public-key, a program gpg jest zainstalowany, pobiera archiwum dla systemu, sprawdza sumę SHA-256 archiwum względem checksums.txt i przerywa przy różnicy, instaluje nurt w $HOME/.local/bin albo w katalogu z --bin-dir oraz tworzy dowiązania sh, bash, pwsh, powershell, node, npm i npx, chyba że podano --no-interpreter-links.</desc>
 <style>
 .dg-box{fill:var(--bg-raised,#fff);stroke:var(--line-strong,#c3c8ce);stroke-width:1.2}
 .dg-box--accent{fill:var(--accent-soft,rgba(163,114,42,.1));stroke:var(--accent,#c9a15a)}

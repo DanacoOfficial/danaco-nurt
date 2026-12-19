@@ -88,6 +88,16 @@ their own version numbers, described in the specification.
   and the forbidden uses. The chart generator draws them at every build from
   `branding/identity.json`, `branding/identity.md`, the print geometry and the
   production SVG files, each plate with the table of its data.
+- The pages of the site show structured content as native HTML components
+  of `website/src/components/content/` instead of tables and lists: `Matrix`
+  (the comparison with other shells on Danaco Nurt in numbers), `Steps` with
+  numbers, code names and tones (the steps of the engine and of the language,
+  the handling of security reports), `Transitions` (the recovery after a crash
+  and the states of a volume short of space on Reliability, the changes of the
+  approved identity on Design), `Bars` (the accepted training pairs by source)
+  and `Anatomy` (the parts of a commit message on Engineering standards). The
+  plates `brand-tokens` and `brand-site-contrast` draw the colour tokens and
+  the contrast pairs of the site from `branding/` and the style tokens.
 
 ### Changed
 
@@ -114,6 +124,15 @@ their own version numbers, described in the specification.
   of the ISO 14977 notation (`website/src/lib/markdown/ebnf.tmlanguage.json`)
   for rules, terminals, tokens, comments and operators, where Shiki left them
   as plain text.
+- The website states the versions and counts of 0.1.13 where it still gave
+  those of earlier releases: the syntax trees and the bound tree have the
+  version 1.2 (Engine, Protocols), the current version is 0.1.13 (About,
+  Versioning), and the coverage table of the trash is
+  `tables/log-coverage.toml` with 322 rows, 138 of them `full`
+  (Reliability). The Polish pages are written in a formal register
+  throughout, with one term for each concept: "dziennik operacji" for the
+  log, "kosz" for the trash, "rejestr zmian" for the changelog, "biblioteki
+  językowe" for the bindings and "skutek" for an effect.
 - `distinct`: the stages after it know the field `count` that it adds, so
   `select`, `filter` and `sort` take it; they refused it with
   `E_UNKNOWN_FIELD`.

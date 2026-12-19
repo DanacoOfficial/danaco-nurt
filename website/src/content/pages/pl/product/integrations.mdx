@@ -1,20 +1,20 @@
 ---
 title: Integracje
-description: "Integracje Danaco Nurt: powiązania językowe, interfejs C, serwer języka, edytory, rozszerzenia, ciągła integracja i obrazy kontenerów."
+description: "Integracje Danaco Nurt: biblioteki językowe, interfejs C, serwer języka, edytory, rozszerzenia, ciągła integracja i obrazy kontenerów."
 section: product
 order: 11
 eyebrow: Produkt
 lead: "Wszystkie integracje korzystają z tego samego silnika: za pośrednictwem biblioteki libnurt w procesie aplikacji lub procesu potomnego nurt."
 updated: 2026-12-06
 related: [product/ai-agents, architecture/c-interface, architecture/protocols, product/platforms]
-keywords: [powiązania, interfejs C, serwer języka, VS Code, tree-sitter, CI, kontenery, rozszerzenia]
+keywords: [biblioteki językowe, interfejs C, serwer języka, VS Code, tree-sitter, CI, kontenery, rozszerzenia]
 ---
 
 {/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */}
 {/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */}
 {/* https://github.com/DanacoOfficial | support@danaco-group.pl */}
 
-## Powiązania językowe
+## Biblioteki językowe
 
 Katalog `bindings/` zawiera biblioteki klienckie dla pięciu języków programowania. Każda z nich udostępnia ten sam interfejs: wykonanie programu, jego weryfikację, obserwację zdarzeń wykonania oraz przerwanie wykonania. Błąd języka jest zwracany w odpowiedzi, a niepowodzenie samego wywołania jest zgłaszane jako wyjątek zawierający status interfejsu C. Od wersji 0.1.1 typy żądań we wszystkich pięciu bibliotekach obsługują pola `params`, `privilege` i `as_user`.
 

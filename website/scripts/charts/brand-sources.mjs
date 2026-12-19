@@ -227,6 +227,45 @@ export function readPalette(root) {
   };
 }
 
+/** The colour tokens of branding/tokens.css: the name of each custom property, its HEX value and the token of identity.json (or the cyan of the pipe) of the same value, with its contrast on graphite and on paper; a property whose value is no token of the identity stops the build. */
+export function readTokens(root) {
+  const file = 'branding/tokens.css';
+  const declared = [...readText(root, file).matchAll(/(--[a-z-]+):\s*(#[0-9A-Fa-f]{6});/g)].map(([, name, hex]) => ({ name, hex: hex.toUpperCase() }));
+  if (declared.length === 0) fail(file, 'no colour custom properties');
+  const palette = readPalette(root).tokens;
+  return {
+    tokens: declared.map((entry) => {
+      const match = palette.find((item) => item.hex.toUpperCase() === entry.hex);
+      if (!match) fail(file, `the value ${entry.hex} of ${entry.name} is no token of branding/identity.json`);
+      return { ...entry, token: match.token, onGraphite: match.onGraphite, onPaper: match.onPaper };
+    }),
+  };
+}
+
+/** The pairs of colours of the website with their contrast by WCAG 2.1: the tokens of identity.json and the gold for text that website/src/styles/tokens.css adds for accent text on light grounds. */
+export function readSiteContrast(root) {
+  const { identity } = readIdentityValues(root);
+  const file = 'website/src/styles/tokens.css';
+  const goldText = /--brand-gold-text:\s*(#[0-9A-Fa-f]{6});/.exec(readText(root, file))?.[1];
+  if (!goldText) fail(file, 'no --brand-gold-text');
+  const colours = { ...identity.tokens, gold_text: goldText.toUpperCase() };
+  const pair = (first, second, use) => {
+    if (!colours[first] || !colours[second]) fail('branding/identity.json', `no token ${colours[first] ? second : first}`);
+    return { first, second, use, firstHex: colours[first], secondHex: colours[second], ratio: contrast(colours[first], colours[second]) };
+  };
+  return {
+    pairs: [
+      pair('silver', 'graphite', 'text_dark'),
+      pair('gold', 'graphite', 'accent_dark'),
+      pair('ink', 'paper', 'text_light'),
+      pair('gold_deep', 'paper', 'marks'),
+      pair('gold_text', 'paper', 'accent_light'),
+      pair('gold_ground', 'graphite', 'focus_dark'),
+    ],
+    thresholds: { graphics: 3, text: 4.5 },
+  };
+}
+
 /** The wordmark: the setting of identity.json, the closest approach of the letters from the print geometry and the artwork on the dark ground. */
 export function readWordmark(root) {
   const { identity, geometry } = readIdentityValues(root);

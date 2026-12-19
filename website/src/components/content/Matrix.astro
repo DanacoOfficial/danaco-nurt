@@ -1,0 +1,69 @@
+---
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           website.src.components.content.Matrix
+// Responsibility:   A comparison matrix: rows of features, columns of products and in each cell a mark of support (full, partial, none) drawn as a symbol and written as a word, with an optional detail under the word; one column may be set off as the subject of the page.
+// Dependencies:     website.src.components.content.InlineText, website.src.styles.components.matrix
+
+import '../../styles/components/matrix.css';
+import InlineText from './InlineText.astro';
+
+type Mark = 'yes' | 'partial' | 'no';
+interface Cell {
+  mark: Mark;
+  detail?: string;
+}
+interface Props {
+  caption: string;
+  corner: string;
+  columns: string[];
+  rows: { label: string; cells: (Mark | Cell)[] }[];
+  marks: Record<Mark, string>;
+  highlight?: number;
+  note?: string;
+}
+const { caption, corner, columns, rows, marks, highlight, note } = Astro.props;
+const cellOf = (cell: Mark | Cell): Cell => (typeof cell === 'string' ? { mark: cell } : cell);
+---
+
+<figure class="matrix">
+  <div class="matrix__scroll">
+    <table class="matrix__table">
+      <thead>
+        <tr>
+          <th scope="col" class="matrix__corner">{corner}</th>
+          {columns.map((column, index) => (
+            <th scope="col" class:list={['matrix__head', index === highlight && 'matrix__head--highlight']}>{column}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr>
+            <th scope="row" class="matrix__label"><InlineText text={row.label} /></th>
+            {row.cells.map((raw, index) => {
+              const cell = cellOf(raw);
+              return (
+                <td class:list={['matrix__cell', `matrix__cell--${cell.mark}`, index === highlight && 'matrix__cell--highlight']}>
+                  <span class="matrix__mark" aria-hidden="true">
+                    {cell.mark === 'yes' && <svg viewBox="0 0 16 16"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg>}
+                    {cell.mark === 'partial' && <svg viewBox="0 0 16 16"><path d="M4 8h8" /></svg>}
+                    {cell.mark === 'no' && <svg viewBox="0 0 16 16"><path d="M5 5l6 6M11 5l-6 6" /></svg>}
+                  </span>
+                  <span class="matrix__word">{marks[cell.mark]}</span>
+                  {cell.detail && <span class="matrix__detail"><InlineText text={cell.detail} /></span>}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <figcaption class="matrix__caption">
+    <span class="matrix__title">{caption}</span>
+    {note && <span class="matrix__note"><InlineText text={note} /></span>}
+  </figcaption>
+</figure>

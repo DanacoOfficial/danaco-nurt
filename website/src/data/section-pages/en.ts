@@ -260,7 +260,7 @@ export const sectionPagesEn: SectionPagesContent = {
       title: 'Back in silver, forward in gold',
       lead: 'The mark consists of two identical chevrons. The gold chevron is the silver one turned by 180 degrees, so both are one drawing used twice.',
       imageAlt: 'The mark of Danaco Nurt: a silver chevron pointing back and a gold chevron pointing forward.',
-      imageCaption: 'Render of the mark, production identity 1.0.0.',
+      imageCaption: 'Render of the mark according to the approved visual identity.',
       action: 'The design of Nurt',
       points: [
         { title: 'Silver: a step back', text: 'The left chevron is silver and points back: the undo.' },
@@ -292,7 +292,7 @@ export const sectionPagesEn: SectionPagesContent = {
     },
     files: {
       eyebrow: 'Visual identity',
-      title: 'From concept to production files',
+      title: 'From concept to final files',
       panels: [
         { icon: 'eye', title: 'The design of Nurt', text: 'The name, the two-chevron mark, its geometry, typography, backgrounds and the use of the identity in the product.', action: 'Read', path: '/design/overview/' },
         { icon: 'sliders-horizontal', title: 'The mark, colour and type', text: 'The construction of the mark on a grid of 96 by 96 units, the drawings for small sizes, the colour palette with contrast and the type.', action: 'Read', path: '/design/mark-and-colour/' },

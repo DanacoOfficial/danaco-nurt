@@ -75,8 +75,8 @@ const editorialPatterns = {
     /\bpunkt(y|ów) otwart/i,
     /\bnie twierdzi\b/i,
     /\bniepotwierdzon|\bniezweryfikowan|\bnieopublikowan/i,
-    /\b(dziennik zmian|raport wydania|repozytorium|źródł[oa]|dokumentacja) (podaje|stwierdza|mówi|nie)\b/i,
-    /\bwedług (dziennika zmian|raportu|repozytorium|źródeł|dokumentacji)\b/i,
+    /\b(dziennik zmian|rejestr zmian|raport wydania|repozytorium|źródł[oa]|dokumentacja) (podaje|stwierdza|mówi|nie)\b/i,
+    /\bwedług (dziennika zmian|rejestru zmian|raportu|repozytorium|źródeł|dokumentacji)\b/i,
   ],
 };
 

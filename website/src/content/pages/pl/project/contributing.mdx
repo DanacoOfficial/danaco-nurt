@@ -5,7 +5,7 @@ section: project
 order: 4
 eyebrow: Projekt
 lead: "Zmiany są przyjmowane jako pull requesty i scalane po spełnieniu zasad repozytorium."
-updated: 2026-12-08
+updated: 2026-12-19
 related: [project/support, project/license, quality/engineering-standards, project/status]
 keywords: [współtworzenie, pull request, DCO, conventional commits, kodeks postępowania]
 ---
@@ -16,7 +16,7 @@ keywords: [współtworzenie, pull request, DCO, conventional commits, kodeks pos
 
 ## Zasady
 
-Zasady repozytorium są w [CONTRIBUTING.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CONTRIBUTING.md). Konwencje są w `docs/conventions`:
+Zasady repozytorium zawiera plik [CONTRIBUTING.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CONTRIBUTING.md), a konwencje opisują dokumenty w katalogu `docs/conventions`:
 
 | Temat | Dokument |
 |---|---|
@@ -26,22 +26,22 @@ Zasady repozytorium są w [CONTRIBUTING.md](https://github.com/DanacoOfficial/da
 | Licencje, nagłówki i zależności | [Licensing conventions](/pl/docs/conventions/licensing/) |
 | Zachowanie uczestników | [CODE_OF_CONDUCT.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/CODE_OF_CONDUCT.md) |
 
-Wszyscy uczestnicy stosują Kodeks postępowania, którym jest Contributor Covenant 2.1. Zachowania naruszające go zgłasza się na adres `support@danaco-group.pl`.
+Wszystkich uczestników obowiązuje kodeks postępowania w brzmieniu Contributor Covenant 2.1. Naruszenia kodeksu zgłasza się na adres `support@danaco-group.pl`.
 
 ## Zgłoszenie przed zmianą
 
-- Przed otwarciem nowego zgłoszenia przeszukaj istniejące.
-- W przypadku błędu podaj wersję, system operacyjny, minimalny program odtwarzający problem oraz wynik rzeczywisty i oczekiwany. [Formularz zgłoszenia błędu](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/.github/ISSUE_TEMPLATE/bug_report.yml) pyta o te same pozycje.
-- W przypadku nowego polecenia, parametru, typu rekordu lub zmiany języka otwórz zgłoszenie opisujące przypadek użycia, zanim napiszesz kod. Zmiany języka, drzewa składni, formatu raportu i interfejsu C podlegają zasadom zgodności ze strony [wersjonowanie](/pl/project/versioning/).
-- Podatności bezpieczeństwa zgłasza się prywatnie; zob. [Wsparcie i kontakt](/pl/project/support/).
+- Przed otwarciem nowego zgłoszenia należy sprawdzić, czy sprawa nie została już zgłoszona.
+- Zgłoszenie błędu zawiera wersję programu, system operacyjny, najkrótszy program odtwarzający błąd oraz wynik rzeczywisty i oczekiwany. Te same pola zawiera [formularz zgłoszenia błędu](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/.github/ISSUE_TEMPLATE/bug_report.yml).
+- Propozycję nowego polecenia, parametru, typu rekordu lub zmiany języka zgłasza się przed napisaniem kodu, z opisem przypadku użycia. Zmiany języka, drzewa składni, formatu raportu i interfejsu C podlegają zasadom zgodności opisanym na stronie [Wersjonowanie](/pl/project/versioning/).
+- Podatności bezpieczeństwa zgłasza się w trybie poufnym, zgodnie z procedurą opisaną na stronie [Wsparcie i kontakt](/pl/project/support/).
 
-Językiem kodu, komentarzy, dokumentacji, komunikatów rewizji, zgłoszeń i pull requestów jest angielski, w rejestrze formalnym i technicznym.
+Kod, komentarze, dokumentację, komunikaty commitów, zgłoszenia i pull requesty sporządza się w języku angielskim, w rejestrze formalnym i technicznym.
 
 ## Developer Certificate of Origin i komunikaty commitów
 
-Wkłady są przyjmowane na podstawie Developer Certificate of Origin 1.1 i są licencjonowane na warunkach Apache License 2.0. Każda rewizja ma stopkę `Signed-off-by` zgodną z autorem; `git commit --signoff` dodaje ją.
+Wkład w projekt jest przyjmowany na podstawie Developer Certificate of Origin 1.1 i udostępniany na warunkach licencji Apache License 2.0. Każdy commit zawiera stopkę `Signed-off-by` zgodną z autorem; stopkę dodaje polecenie `git commit --signoff`.
 
-Komunikaty rewizji stosują Conventional Commits 1.0.0:
+Komunikaty commitów są zgodne ze specyfikacją Conventional Commits 1.0.0:
 
 ```text
 <type>(<scope>)[!]: <summary>
@@ -51,11 +51,11 @@ Komunikaty rewizji stosują Conventional Commits 1.0.0:
 [footers]
 ```
 
-`type` to jedno z: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `style`, `chore`, `revert`. `scope` to nazwa zmienianego modułu bez przedrostka `nurt-` (na przykład `trash` lub `git-ops`) albo obszar, taki jak `workspace`, `deps`, `ci`, `spec`, `catalog`, `docs` lub `release`. Streszczenie ma tryb rozkazujący, zaczyna się małą literą, nie kończy się kropką i ma co najwyżej 72 znaki. Zmianę łamiącą zgodność oznacza się znakiem `!` i opisuje w stopce `BREAKING CHANGE:`. Skrypt `tools/ci/check-commits.sh` sprawdza komunikaty pull requesta.
+Pole `type` przyjmuje jedną z wartości: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `style`, `chore`, `revert`. Pole `scope` zawiera nazwę zmienianego modułu bez przedrostka `nurt-` (na przykład `trash` lub `git-ops`) albo obszar, taki jak `workspace`, `deps`, `ci`, `spec`, `catalog`, `docs` lub `release`. Streszczenie jest sformułowane w trybie rozkazującym, zaczyna się małą literą, nie kończy się kropką i liczy najwyżej 72 znaki. Zmianę naruszającą zgodność oznacza się znakiem `!` i opisuje w stopce `BREAKING CHANGE:`. Komunikaty commitów pull requesta sprawdza skrypt `tools/ci/check-commits.sh`.
 
 ## Budowanie i testowanie
 
-Polecenia są takie jak w README. Wymagany łańcuch narzędzi Rust jest przypięty w `rust-toolchain.toml`, a potrzebny jest kompilator C, ponieważ dołączone komponenty, takie jak SQLite i gramatyki tree-sitter, są kompilowane ze źródeł.
+Polecenia budowania są zgodne z plikiem README. Wymaganą wersję narzędzi Rust określa plik `rust-toolchain.toml`. Niezbędny jest również kompilator C, ponieważ dołączone komponenty, takie jak SQLite i gramatyki tree-sitter, są kompilowane ze źródeł.
 
 ```sh
 git clone https://github.com/DanacoOfficial/danaco-nurt.git
@@ -66,7 +66,11 @@ cargo test --workspace --locked
 
 ## Wymagania wobec pull requestu
 
-Pull request jest scalany dopiero wtedy, gdy wszystkie poniższe kontrole się powiodą; pull requesty, commity, gałęzie i scalenia kontroluje lokalnie program Danaco `danaco-git-test` (hooki git `pre-commit` i `pre-push` w `.githooks`, konfiguracja `.github/verify.json` w trybie `report`, wyjątki w `.github/verify-exceptions.tsv`; ręcznie uruchamia go polecenie `danaco-git-test --level pre-push`), a pełna kontrola wydania w Linuksie, macOS i Windows (`release-check.yml`) działa raz na wydanie: polecenie wydania uruchamia ją na szczycie gałęzi `release-X.Y.Z` po zakończeniu prac nad wydaniem, znacznik wersji i scalenie do `main` czekają na jej pomyślny wynik, a usterkę, którą pokazuje jej wynik, naprawia się nowym pull requestem.
+Pull request jest scalany wyłącznie po pomyślnym wyniku wszystkich poniższych kontroli.
+
+Pull requesty, commity, gałęzie i scalenia kontroluje lokalnie program Danaco `danaco-git-test`. Uruchamiają go hooki git `pre-commit` i `pre-push` z katalogu `.githooks`; konfigurację zawiera plik `.github/git-test.json` (tryb `report`), a wyjątki plik `.github/git-test-exceptions.tsv`. Ręczne uruchomienie: `danaco-git-test --level pre-push`.
+
+Pełna kontrola wydania w systemach Linux, macOS i Windows (`release-check.yml`) jest wykonywana raz dla każdego wydania. Uruchamia ją polecenie wydania na ostatnim commicie gałęzi `release-X.Y.Z` po zakończeniu prac nad wydaniem. Utworzenie znacznika wersji i scalenie do gałęzi `main` następują dopiero po jej pomyślnym wyniku, a wykazane przez nią usterki usuwa się w nowym pull requeście.
 
 ```sh
 cargo fmt --all --check
@@ -79,24 +83,24 @@ bash tools/ci/repo-hygiene.sh
 bash tools/ci/check-commits.sh origin/main..HEAD
 ```
 
-Dalsze wymagania z CONTRIBUTING.md i z szablonu pull requesta:
+Pozostałe wymagania pliku CONTRIBUTING.md i szablonu pull requesta:
 
 - minimalne pokrycie wierszy 80% dla przestrzeni roboczej i 90% dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` i `nurt-ffi`, mierzone przez `cargo-llvm-cov`;
-- żadnych `unwrap`, `expect` ani `panic!` w kodzie produkcyjnym; kod `unsafe` tylko w modułach wywołujących interfejsy systemu operacyjnego, każdy blok z komentarzem `// SAFETY:`; każdy publiczny element udokumentowany;
-- każdy plik źródłowy w formacie z komentarzami zaczyna się od nagłówka producenta i nie zawiera identyfikatora licencji w pliku;
+- zakaz stosowania `unwrap`, `expect` i `panic!` w kodzie poza testami; kod `unsafe` dopuszczalny wyłącznie w modułach wywołujących interfejsy systemu operacyjnego, przy czym każdy blok opatruje się komentarzem `// SAFETY:`; każdy element publiczny musi mieć dokumentację;
+- każdy plik źródłowy w formacie dopuszczającym komentarze zaczyna się od nagłówka producenta i nie zawiera identyfikatora licencji;
 - nowe zależności są deklarowane w `[workspace.dependencies]`, mają dozwoloną licencję i są uzasadnione w pull requeście;
-- jedna spójna zmiana na pull request, z testami i dokumentacją, a zmiany widoczne dla użytkownika zapisane w sekcji `Unreleased` pliku `CHANGELOG.md`;
-- opiekun przegląda każdy pull request, a rewizje są scalane bez zmian.
+- każdy pull request zawiera jedną spójną zmianę wraz z testami i dokumentacją, a zmiany widoczne dla użytkownika są opisane w sekcji `Unreleased` pliku `CHANGELOG.md`;
+- każdy pull request podlega przeglądowi opiekuna, a commity są scalane bez zmian.
 
 ## Dodawanie nowego polecenia
 
-Każde polecenie katalogu ma dokładnie jedną stronę w `docs/commands/<command>.md`, a każda strona należy do polecenia katalogu. Konwencje są w `docs/commands/README.md`, a szablon w `docs/commands/_template.md`.
+Każde polecenie katalogu ma dokładnie jedną stronę `docs/commands/<command>.md`, a każda strona odpowiada poleceniu katalogu. Konwencje opisuje plik `docs/commands/README.md`, a szablon zawiera plik `docs/commands/_template.md`.
 
-1. Dodaj polecenie do katalogu (`catalog/*.toml`, format `nurt-catalog/1`); nazwy, typy, wartości domyślne i wartości wyliczeń pochodzą z katalogu, nie ze strony.
-2. Skopiuj szablon. Nagłówek ma pola `command`, `group`, `summary` (równe katalogowi) i `since` (wersja wprowadzająca polecenie).
-3. Zachowaj kolejność sekcji: Synopsis, Parameters, Input and output oraz Effect są generowane z katalogu i tylko sprawdzane; Description, Examples, Errors i Related są pisane ręcznie.
-4. Napisz co najmniej trzy przykłady w blokach oznaczonych `nurt example`, w wariancie A składni, opcjonalnie z migawką `fs-before` i fragmentem `text expected`. Kompilacja parsuje, wiąże i uruchamia każdy z nich.
+1. Polecenie dodaje się do katalogu (`catalog/*.toml`, format `nurt-catalog/1`); nazwy, typy, wartości domyślne i wartości wyliczeń pochodzą z katalogu, nie ze strony.
+2. Stronę tworzy się z szablonu. Nagłówek zawiera pola `command`, `group`, `summary` (zgodne z katalogiem) oraz `since` (wersja, w której wprowadzono polecenie).
+3. Kolejność sekcji jest stała: sekcje Synopsis, Parameters, Input and output oraz Effect są generowane z katalogu i podlegają wyłącznie sprawdzeniu, a sekcje Description, Examples, Errors i Related są redagowane ręcznie.
+4. Strona zawiera co najmniej trzy przykłady w blokach oznaczonych `nurt example`, w wariancie A składni, opcjonalnie z migawką `fs-before` i fragmentem `text expected`. Podczas kompilacji każdy przykład jest parsowany, wiązany i uruchamiany.
 
-Kompilacja kończy się błędem, gdy polecenie nie ma strony, strona nie ma polecenia, nagłówek różni się od katalogu, sekcja generowana się różni, przykład się nie uruchamia albo nazwa w odwrotnych apostrofach nie istnieje w katalogu. Istniejące strony wymienia [dokumentacja poleceń](/pl/docs/commands/).
+Kompilacja kończy się błędem, gdy polecenie nie ma strony, strona nie odpowiada żadnemu poleceniu, nagłówek odbiega od katalogu, sekcja generowana różni się od wygenerowanej treści, przykład nie daje się uruchomić albo nazwa ujęta w odwrotne apostrofy nie występuje w katalogu. Istniejące strony wymienia [dokumentacja poleceń](/pl/docs/commands/).
 
-Po scaleniu zmiany strona [wydania](/pl/project/releases/) pokazuje, w której wersji się znalazła.
+Po scaleniu zmiany strona [Wydania](/pl/project/releases/) wskazuje wersję, która ją zawiera.

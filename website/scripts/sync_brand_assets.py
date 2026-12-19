@@ -11,7 +11,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Copy the brand files that the site publishes from the production pack.
 
-The pack of the production identity 1.0.0 is the only source of the brand
+The pack of the approved identity 1.0.0 is the only source of the brand
 files. The script copies the icons of the site, the social card and the
 downloadable logo files into the public directory of the site, the renders and
 the mockups into the assets directory (the image pipeline of the site turns
