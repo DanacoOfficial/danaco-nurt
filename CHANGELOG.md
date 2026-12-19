@@ -22,6 +22,13 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The page Danaco Nurt in numbers (`/product/at-a-glance/`, English and
+  Polish) gathers the size of the code, the commands by area, the replaced
+  shells and tools, the languages and formats, the checks and a comparison
+  with other shells; the counts of the commands, the crates and the grammars
+  come from the repository at the build, the lines of code from tokei on the
+  tree of the tag, and the tests from the release check. The website of 0.1.13
+  carries it since 19 December 2026.
 - Every release archive carries `THIRD-PARTY-NOTICES`: the third-party
   crates compiled into the program (or the library) of the target, with
   version, license expression, repository and the license texts, each text
