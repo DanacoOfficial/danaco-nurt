@@ -26,7 +26,7 @@ search /oldName\(/ "/home/user/app/src" glob: "**/*.go"
 |> verify (run ["go", "build", "./..."] cwd: "/home/user/app" |> assert exit_code: 0)
 ```
 
-Drugi program z książki kucharskiej przerywa wykonanie przed wprowadzeniem jakiejkolwiek zmiany, jeżeli wzorzec występuje w innej liczbie plików niż oczekiwana; służy do tego polecenie `assert paths: 1` umieszczone między `search` a `replace`. Raport wymienia zmienione obiekty oraz zmiany wymagające uwagi, na przykład `nothing_matched` lub `mass_delete`. Operacja obejmująca co najmniej 200 obiektów jest operacją masową: raport przedstawia rozszerzenia oraz pierwsze i ostatnie obiekty, a pozostałe udostępnia za pośrednictwem kursora. Cała zamiana tworzy jeden wpis kosza i może zostać wycofana jednym poleceniem `undo`. Zamiana z wyrażeniem regularnym obejmująca 20 000 dopasowań w wierszu o długości 60 000 bajtów trwa około 0,1 s (wersja 0.1.2). Szczegóły opisuje przewodnik [edycja tekstu](/pl/docs/guides/text-editing/).
+Drugi program z książki kucharskiej przerywa wykonanie przed wprowadzeniem jakiejkolwiek zmiany, jeżeli wzorzec występuje w innej liczbie plików niż oczekiwana; służy do tego polecenie `assert paths: 1` umieszczone między `search` a `replace`. Raport wymienia zmienione obiekty oraz zmiany wymagające uwagi, na przykład `nothing_matched` lub `mass_delete`. Operacja obejmująca co najmniej 200 obiektów jest operacją masową: raport przedstawia rozszerzenia oraz pierwsze i ostatnie obiekty, a pozostałe udostępnia za pośrednictwem kursora. Cała zamiana tworzy jeden wpis kosza i może zostać wycofana jednym poleceniem `undo`. Szczegóły opisuje przewodnik [edycja tekstu](/pl/docs/guides/text-editing/).
 
 ## Refaktoryzacja
 

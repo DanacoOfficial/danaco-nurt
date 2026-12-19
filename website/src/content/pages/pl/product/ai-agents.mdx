@@ -24,7 +24,7 @@ Model korzysta z jednego narzędzia o nazwie `nurt`. Danymi wejściowymi narzęd
 | Serwer JSON-RPC | `nurt serve --stdio` | aplikacje z własną pętlą agenta; jeden proces na sesję lub projekt |
 | Biblioteka C | `libnurt`, `nurt.h` | wywołania bez modyfikacji w procesie aplikacji (`nurt_check`, `nurt_describe`, `nurt_correct`) |
 
-Polecenie `nurt mcp` jest dostępne w kompilacjach z funkcją `mcp`, a jego transport HTTP wymaga funkcji `mcp-http`; polecenie `nurt serve` jest dostępne w każdej kompilacji. [Powiązania językowe](/pl/product/integrations/) korzystają z `nurt serve` i `libnurt`. Pełny opis integracji zawiera [przewodnik integratora](/pl/docs/integrators/).
+[Powiązania językowe](/pl/product/integrations/) korzystają z `nurt serve` i `libnurt`, a [przewodnik integratora](/pl/docs/integrators/) opisuje całą integrację.
 
 ## Definicja narzędzia
 
@@ -35,15 +35,15 @@ nurt schema tool --format anthropic
 nurt schema tool --format openai-responses-strict --groups core,git
 ```
 
-Dostępne formaty to `anthropic`, `openai`, `openai-strict`, `openai-responses`, `openai-responses-strict`, `gemini`, `mcp` i `json-schema`. Definicja obejmuje polecenia podstawowe; sesja rozpoczyna się od `--groups core`, a ponowne wygenerowanie definicji dodaje kolejne grupy poleceń, gdy model ich potrzebuje. Aplikacja przechowująca definicje w pamięci podręcznej rozróżnia je według formatu, języka, grup i wersji katalogu. Szczegóły opisuje strona [definicja narzędzia](/pl/docs/integrators/tool-definition/).
+Dostępne formaty to `anthropic`, `openai`, `openai-strict`, `openai-responses`, `openai-responses-strict`, `gemini`, `mcp` i `json-schema`. Definicja obejmuje polecenia podstawowe; sesja rozpoczyna się od `--groups core`, a ponowne wygenerowanie definicji dodaje kolejne grupy poleceń, gdy model ich potrzebuje. Szczegóły opisuje strona [definicja narzędzia](/pl/docs/integrators/tool-definition/).
 
 ## Wywołanie narzędzia
 
 Wywołanie zawiera dokładnie jedno z pól `program`, `ast`, `cursor` lub `accept` oraz opcje wywołania, takie jak `preview`, `base`, `limit`, `fields` i `session`. Raport z wypełnionym polem `error` aplikacja przekazuje modelowi jako błąd narzędzia, dzięki czemu model może odczytać pole `fix` i poprawić wywołanie.
 
-Poprawka dotycząca obiektu zmiany wymaga decyzji wywołującego: program `remvoe "/home/user/app/build"` zwraca błąd `E_AMBIGUOUS` z uszeregowanymi propozycjami, a wywołanie `{"accept": "c1"}` wykonuje wybraną propozycję dokładnie w podanej postaci. Program, w którym kilka potoków wprowadza zmiany, kończy się błędem `E_ONE_EFFECT`, a pierwsza propozycja umieszcza te potoki w bloku `steps { … }`, tworzącym jeden wpis kosza wykonywany atomowo ([wywołania narzędzia](/pl/docs/integrators/tool-calls/), [język](/pl/docs/guide/language/)).
+Poprawka dotycząca obiektu zmiany jest decyzją wywołującego: `remvoe "/home/user/app/build"` zwraca `E_AMBIGUOUS` z uszeregowanymi propozycjami, a `{"accept": "c1"}` wykonuje wybraną w podanej postaci. Kilka potoków wprowadzających zmiany kończy się błędem `E_ONE_EFFECT`, którego pierwsza propozycja łączy je w jeden blok `steps { … }` ([wywołania narzędzia](/pl/docs/integrators/tool-calls/), [język](/pl/docs/guide/language/)).
 
-Wynik przekraczający wartość `limit` zawiera pole `report.next_cursor`; odczyt kolejnej strony nigdy nie powoduje ponownego wykonania programu modyfikującego. Odpowiedź skrócona przez program zawiera pole `continuation` i kończy się wskazówką `more: next`; wywołanie `next` zwraca kolejną część bez ponownego wykonania programu. Zachowane części wyniku wygasają domyślnie po godzinie, a odwołanie do wygasłej części kończy się błędem `E_CONTINUATION_EXPIRED` ([obsługa dużych wyników](/pl/docs/guides/large-results/)).
+Wynik przekraczający `limit` zawiera `report.next_cursor`, a skrócona odpowiedź kończy się wskazówką `more: next`; odczyt kolejnej strony lub części nigdy nie wykonuje programu ponownie, a zachowane części wygasają domyślnie po godzinie ([obsługa dużych wyników](/pl/docs/guides/large-results/)).
 
 ## Serwer Model Context Protocol
 
@@ -60,11 +60,11 @@ Serwer obsługuje cztery wersje protokołu, od `2024-11-05` do `2025-11-25`. Pos
 
 ## Serwer JSON-RPC
 
-Polecenie `nurt serve --stdio` udostępnia protokół `nurt-rpc/1`, czyli JSON-RPC 2.0 z ramkami rozdzielanymi znakami końca wiersza lub nagłówkiem `Content-Length`. Pierwszym żądaniem jest `initialize`; jego wynik zawiera wersję protokołu, wersje formatów, dostępne funkcje i limity. Dostępne metody obejmują między innymi `run`, `check`, `parse`, `page`, `catalog`, `history`, `cancel` i `shutdown`. Błędy języka są zwracane w wyniku wywołania. Pełny opis zawiera dokumentacja [protokołu serve](/pl/docs/reference/serve-protocol/).
+Polecenie `nurt serve --stdio` udostępnia protokół `nurt-rpc/1`, czyli JSON-RPC 2.0 z ramkami rozdzielanymi znakami końca wiersza lub nagłówkiem `Content-Length`. Pierwszym żądaniem jest `initialize`; jego wynik zawiera wersję protokołu, wersje formatów, dostępne funkcje i limity. Dostępne metody obejmują między innymi `run`, `check`, `parse`, `page`, `catalog`, `history`, `cancel` i `shutdown`. Pełny opis zawiera dokumentacja [protokołu serve](/pl/docs/reference/serve-protocol/).
 
 ## Podniesienie uprawnień
 
-Operacje wymagające uprawnień administratora przyjmują parametr wywołania `privilege` (`account` jako wartość domyślna, `elevated` lub `auto`) oraz, w systemach Linux i macOS, parametr `as_user`. Program korzysta z mechanizmów `sudo`, `doas` lub `run0` albo wykonuje operację w bieżącym procesie, jeżeli działa już z uprawnieniami administratora; przekazuje drzewo składni, nigdy tekst powłoki, i nigdy nie żąda podania hasła. Jeżeli żaden mechanizm nie może wykonać operacji, wywołanie kończy się błędem `E_PRIVILEGE`, którego szczegóły wymieniają dostępne mechanizmy i zalecane czynności. W silniku osadzonym w aplikacji podnoszenie uprawnień wyłącza ustawienie `privilege.allowed = false` ([przewodnik administracji](/pl/docs/guides/administration/)).
+Operacje wymagające uprawnień administratora przyjmują parametr wywołania `privilege` (`account`, `elevated` lub `auto`) oraz, w systemach Linux i macOS, `as_user`. Program korzysta z `sudo`, `doas` lub `run0`, przekazuje drzewo składni, nigdy tekst powłoki, i nigdy nie żąda hasła; bez dostępnego mechanizmu wywołanie kończy się błędem `E_PRIVILEGE`, a aplikacja osadzająca silnik wyłącza podnoszenie uprawnień ustawieniem `privilege.allowed = false` ([przewodnik administracji](/pl/docs/guides/administration/)).
 
 ## Kontrola programu przed wykonaniem
 
@@ -79,9 +79,9 @@ if "git.push" in commands:
 response = nurt.run(program)
 ```
 
-Przykład pochodzi ze strony [kontrola programów](/pl/docs/integrators/policy/). Aplikacja, która przed wprowadzeniem zmiany wymaga potwierdzenia użytkownika, wykonuje program z parametrem `preview: true`, przedstawia wynik, a następnie wykonuje ten sam program bez tego parametru.
+Przykład pochodzi ze strony [kontrola programów](/pl/docs/integrators/policy/). Aplikacja, która pyta użytkownika przed zmianą, wykonuje program z `preview: true`, pokazuje wynik, a następnie wykonuje go bez tego parametru.
 
-Od wersji 0.1.5 program samodzielnie wstrzymuje zmiany o podwyższonym ryzyku. Zmiana, która osiąga próg `scope.approve_targets` lub `scope.approve_bytes` liczony dla całego programu, a zgodnie z regułą stref ryzyka (`scope.zones`, domyślnie włączoną) również zapis, usunięcie lub przeniesienie poza katalogiem projektu i katalogiem tymczasowym oraz efekt zewnętrzny lub nieodwracalny, taki jak `git.push`, kończy się błędem `E_APPROVAL_REQUIRED` wraz z planem zmian. Pole `fix` zawiera opcję wywołania `approve: true`. Od wersji 0.1.6 zatwierdzenia wymaga także połączenie z adresem lokalnym, a ścieżka chroniona, taka jak `/`, nie może zostać usunięta ani przeniesiona nawet po zatwierdzeniu.
+Program samodzielnie wstrzymuje zmiany o podwyższonym ryzyku: zmiana powyżej progu `scope.approve_targets` lub `scope.approve_bytes`, zmiana poza katalogiem projektu i katalogiem tymczasowym (`scope.zones`), połączenie z adresem lokalnym oraz efekt zewnętrzny lub nieodwracalny, taki jak `git.push`, kończą się błędem `E_APPROVAL_REQUIRED` z planem zmian, a pole `fix` podaje opcję wywołania `approve: true`. Ścieżka chroniona, taka jak `/`, nigdy nie jest usuwana ani przenoszona.
 
 ## Wykonanie zdalne i zdarzenia
 
@@ -89,11 +89,11 @@ Aplikacja wykonująca programy na innym komputerze stosuje politykę lokalnie za
 
 ## Wersje interfejsu
 
-Żądania, odpowiedzi, raporty i drzewa składni zawierają pole `nurt: "MAJOR.MINOR"`; wersja podrzędna wprowadza wyłącznie pola opcjonalne, a program odczytujący pomija nieznane pola opcjonalne. Język, drzewo składni, katalog poleceń, format raportu i interfejs C mają odrębne numery wersji, a zmiany między wersjami 0.x są opisane w rejestrze zmian. Drzewo składni `nurt-ast/1` ma od wersji 0.1.1 wersję 1.1, a dokumenty w wersji 1.0 są odczytywane bez zmian. Aplikacja sprawdza wersję główną protokołu `nurt-rpc/1` i odczytuje listę funkcji z odpowiedzi na `initialize`. Zaleca się przypięcie wersji głównej i weryfikację integracji zestawem testów `nurt-conformance` ([wersjonowanie](/pl/docs/integrators/versioning/)).
+Żądania, odpowiedzi, raporty i drzewa składni zawierają pole `nurt: "MAJOR.MINOR"`; wersja podrzędna dodaje wyłącznie pola opcjonalne, które program odczytujący pomija. Aplikacja przypina wersję główną protokołu `nurt-rpc/1`, odczytuje funkcje z odpowiedzi na `initialize` i sprawdza integrację zestawem `nurt-conformance` ([wersjonowanie](/pl/docs/integrators/versioning/)).
 
 ## Raport zmian i kosz
 
-Od wersji 0.1.5 pierwszy wiersz każdego wyniku tekstowego zawiera werdykt `OK`, `ERROR` lub `DECISION`, a po nim nazwę polecenia, podsumowanie zmian, kody ostrzeżeń i następny krok; w formacie JSON werdykt jest zapisany w polu `verdict`. Wynikiem każdego wykonania jest raport `nurt-report/1`, zawierający stan (`ok`, `planned`, `partial`, `failed`), obiekty, zmiany, zmiany nieodwracalne oraz błąd ze stałym kodem i propozycją poprawki ([raporty zmian](/pl/product/effect-reports/)). Każda zmiana plików jest rejestrowana w koszu wraz z poprzednią zawartością, a numer `op` w raporcie wskazuje wpis, który wycofuje polecenie `undo`. Efekty poza systemem plików, takie jak `git.push`, są oznaczane w raporcie jako nieodwracalne ([kosz i wycofywanie zmian](/pl/product/trash-and-undo/)).
+Pierwszy wiersz każdego wyniku tekstowego zawiera werdykt `OK`, `ERROR` lub `DECISION` (w JSON pole `verdict`). Raport `nurt-report/1` zawiera stan, obiekty, zmiany, zmiany nieodwracalne oraz błąd ze stałym kodem i poprawką ([raporty zmian](/pl/product/effect-reports/)); jego numer `op` wskazuje wpis kosza, który wycofuje `undo` ([kosz i wycofywanie zmian](/pl/product/trash-and-undo/)).
 
 ## Praca wielu agentów w jednym projekcie
 
@@ -108,5 +108,3 @@ Próba zmiany pliku zmodyfikowanego przez inną sesję kończy się błędem `E_
 ## Dla laboratoriów AI i platform agentowych
 
 Dział [Danaco Nurt dla AI](/pl/ai/) opisuje zastosowanie Danaco Nurt w laboratoriach AI i na platformach agentowych. [Pakiety treningowe](/pl/ai/training-packages/) zawierają pary złożone z zadania i programu Danaco Nurt zweryfikowanego względem katalogu poleceń, rozmowy w formacie czatu i wywołań narzędzi utworzone na podstawie tych par, definicję narzędzia we wszystkich formatach oraz dokumentację w postaci korpusu. [Benchmark](/pl/ai/benchmark/) obejmuje 720 zadań w 12 dziedzinach i porównuje skuteczność agentów AI korzystających z Danaco Nurt, bash i PowerShell 7.
-
-Powiązania językowe, edytory i ciągłą integrację opisuje strona [Integracje](/pl/product/integrations/), a pełny opis integracji zawiera [przewodnik integratora](/pl/docs/integrators/).

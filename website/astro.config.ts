@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           website/astro.config.ts
-// Responsibility:   Wiring of the generator: the address and base of the deployment, the integrations, the sitemap with the date of the last change of each page, the Markdown pipeline with the Nurt grammar and the build output.
+// Responsibility:   Wiring of the generator: the address and base of the deployment, the integrations, the sitemap with the date of the last change of each page, the Markdown pipeline with the Nurt and EBNF grammars and the build output.
 // Dependencies:     astro, @astrojs/mdx, @astrojs/sitemap, @astrojs/markdown-satteri, website.config.site, website.config.i18n
 // Author:           Danaco Official
 // Version:          0.1.13, 2026-12-08
@@ -42,6 +42,8 @@ function pageModified(page: string): string | undefined {
 }
 
 const nurtGrammar = { ...JSON.parse(readFileSync(fileURLToPath(new URL('../editors/textmate/nurt.tmLanguage.json', import.meta.url)), 'utf8')), name: 'nurt' };
+// The EBNF of the grammar pages (ISO 14977 notation); Shiki carries no grammar of it.
+const ebnfGrammar = JSON.parse(readFileSync(fileURLToPath(new URL('./src/lib/markdown/ebnf.tmlanguage.json', import.meta.url)), 'utf8'));
 
 export default defineConfig({
   site: site.url,
@@ -69,7 +71,7 @@ export default defineConfig({
     syntaxHighlight: 'shiki',
     shikiConfig: {
       theme: 'github-dark-default',
-      langs: ['sh', 'bash', 'json', 'toml', 'yaml', 'rust', 'c', 'python', 'powershell', 'text', 'ini', 'diff', 'markdown', nurtGrammar],
+      langs: ['sh', 'bash', 'json', 'toml', 'yaml', 'rust', 'c', 'python', 'powershell', 'text', 'ini', 'diff', 'markdown', nurtGrammar, ebnfGrammar],
       wrap: true,
     },
     processor: satteri({ hastPlugins: [commandLinks, termLinks, baseLinks] }),

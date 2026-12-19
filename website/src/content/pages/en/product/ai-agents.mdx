@@ -24,7 +24,7 @@ The model uses a single tool named `nurt`. The input of the tool is a program in
 | JSON-RPC server | `nurt serve --stdio` | applications with their own agent loop; one process per session or project |
 | C library | `libnurt`, `nurt.h` | non-modifying calls within the application process (`nurt_check`, `nurt_describe`, `nurt_correct`) |
 
-The `nurt mcp` command is available in builds that include the `mcp` feature, and its HTTP transport requires the `mcp-http` feature; the `nurt serve` command is available in every build. The [language bindings](/product/integrations/) use `nurt serve` and `libnurt`. The complete description of the integration is provided in the [integrator guide](/docs/integrators/).
+The [language bindings](/product/integrations/) use `nurt serve` and `libnurt`, and the [integrator guide](/docs/integrators/) describes the whole integration.
 
 ## The tool definition
 
@@ -35,15 +35,15 @@ nurt schema tool --format anthropic
 nurt schema tool --format openai-responses-strict --groups core,git
 ```
 
-The available formats are `anthropic`, `openai`, `openai-strict`, `openai-responses`, `openai-responses-strict`, `gemini`, `mcp` and `json-schema`. The definition covers the core commands; a session begins with `--groups core`, and regenerating the definition adds further command groups when the model requires them. An application that caches definitions distinguishes them by format, language, groups and catalog version. Details are given on the [tool definition](/docs/integrators/tool-definition/) page.
+The available formats are `anthropic`, `openai`, `openai-strict`, `openai-responses`, `openai-responses-strict`, `gemini`, `mcp` and `json-schema`. The definition covers the core commands; a session begins with `--groups core`, and regenerating the definition adds further command groups when the model requires them. Details are given on the [tool definition](/docs/integrators/tool-definition/) page.
 
 ## Tool call
 
 A call contains exactly one of the fields `program`, `ast`, `cursor` or `accept`, together with call options such as `preview`, `base`, `limit`, `fields` and `session`. The application passes a report with a populated `error` field to the model as a tool error, so that the model can read the `fix` field and correct the call.
 
-A correction that concerns the object of a change requires a decision by the caller: the program `remvoe "/home/user/app/build"` returns the error `E_AMBIGUOUS` with ranked proposals, and the call `{"accept": "c1"}` executes the selected proposal exactly as listed. A program in which several pipelines make changes ends with the error `E_ONE_EFFECT`, and the first proposal places these pipelines in a `steps { … }` block, which forms one trash entry executed atomically ([tool calls](/docs/integrators/tool-calls/), [language](/docs/guide/language/)).
+A correction that touches the object of a change is a decision of the caller: `remvoe "/home/user/app/build"` returns `E_AMBIGUOUS` with ranked proposals, and `{"accept": "c1"}` runs the chosen one as listed. Several changing pipelines end with `E_ONE_EFFECT`, whose first proposal joins them in one `steps { … }` block ([tool calls](/docs/integrators/tool-calls/), [language](/docs/guide/language/)).
 
-A result exceeding the `limit` value contains the field `report.next_cursor`; reading the next page never re-executes a modifying program. A response shortened by the program contains the `continuation` field and ends with the hint `more: next`; the `next` call returns the next part without re-executing the program. Retained parts of a result expire after one hour by default, and a reference to an expired part ends with the error `E_CONTINUATION_EXPIRED` ([handling large results](/docs/guides/large-results/)).
+A result over `limit` carries `report.next_cursor`, and a shortened response ends with `more: next`; reading a further page or part never runs the program again, and retained parts expire after one hour by default ([handling large results](/docs/guides/large-results/)).
 
 ## The Model Context Protocol server
 
@@ -60,11 +60,11 @@ The server supports four protocol versions, from `2024-11-05` to `2025-11-25`. P
 
 ## The JSON-RPC server
 
-The command `nurt serve --stdio` provides the `nurt-rpc/1` protocol, which is JSON-RPC 2.0 with newline-delimited or `Content-Length` framing. The first request is `initialize`; its result contains the protocol version, the format versions, the available features and the limits. The available methods include `run`, `check`, `parse`, `page`, `catalog`, `history`, `cancel` and `shutdown`. Language errors are returned in the result of the call. The complete description is provided in the [serve protocol](/docs/reference/serve-protocol/) reference.
+The command `nurt serve --stdio` provides the `nurt-rpc/1` protocol, which is JSON-RPC 2.0 with newline-delimited or `Content-Length` framing. The first request is `initialize`; its result contains the protocol version, the format versions, the available features and the limits. The available methods include `run`, `check`, `parse`, `page`, `catalog`, `history`, `cancel` and `shutdown`. The complete description is provided in the [serve protocol](/docs/reference/serve-protocol/) reference.
 
 ## Privilege elevation
 
-Operations that require administrator privileges accept the call parameter `privilege` (`account` as the default, `elevated` or `auto`) and, on Linux and macOS, the parameter `as_user`. The program uses the `sudo`, `doas` or `run0` mechanisms, or performs the operation in the current process if it already runs with administrator privileges; it transmits the syntax tree, never shell text, and never requests a password. If no mechanism can perform the operation, the call ends with the error `E_PRIVILEGE`, whose details list the available mechanisms and the recommended actions. In an engine embedded in an application, privilege elevation is disabled with the setting `privilege.allowed = false` ([administration guide](/docs/guides/administration/)).
+Operations that require administrator privileges accept the call parameter `privilege` (`account`, `elevated` or `auto`) and, on Linux and macOS, `as_user`. The program uses `sudo`, `doas` or `run0`, transmits the syntax tree, never shell text, and never requests a password; without a usable mechanism the call ends with `E_PRIVILEGE`, and an embedding application turns elevation off with `privilege.allowed = false` ([administration guide](/docs/guides/administration/)).
 
 ## Program checks before execution
 
@@ -79,9 +79,9 @@ if "git.push" in commands:
 response = nurt.run(program)
 ```
 
-The example is taken from the [program checks](/docs/integrators/policy/) page. An application that requires user confirmation before a change executes the program with `preview: true`, presents the result, and then executes the same program without this parameter.
+The example comes from [program checks](/docs/integrators/policy/). An application that asks the user before a change runs the program with `preview: true`, shows the result and then runs it without the parameter.
 
-Since version 0.1.5, the program itself withholds changes of elevated risk. A change that reaches the threshold `scope.approve_targets` or `scope.approve_bytes`, calculated for the whole program, and, under the risk zone rule (`scope.zones`, enabled by default), also a write, removal or move outside the project directory and the temporary directory, or an external or irreversible effect such as `git.push`, ends with the error `E_APPROVAL_REQUIRED` together with the change plan. The `fix` field contains the call option `approve: true`. Since version 0.1.6, a connection to a local address also requires approval, and a protected path such as `/` cannot be removed or moved even after approval.
+The program itself withholds changes of elevated risk: a change over `scope.approve_targets` or `scope.approve_bytes`, a change outside the project and temporary directories (`scope.zones`), a connection to a local address, or an external or irreversible effect such as `git.push` ends with `E_APPROVAL_REQUIRED` and the change plan, and `fix` names the call option `approve: true`. A protected path such as `/` is never removed or moved.
 
 ## Remote execution and events
 
@@ -89,11 +89,11 @@ An application that executes programs on another computer applies its policy loc
 
 ## Interface versions
 
-Requests, responses, reports and syntax trees contain the field `nurt: "MAJOR.MINOR"`; a minor version introduces only optional fields, and a reading program ignores unknown optional fields. The language, the syntax tree, the command catalog, the report format and the C interface have separate version numbers, and changes between 0.x versions are described in the changelog. Since version 0.1.1, the syntax tree `nurt-ast/1` has version 1.1, and documents of version 1.0 are read without modification. The application checks the major version of the `nurt-rpc/1` protocol and reads the list of features from the response to `initialize`. It is recommended to pin the major version and to verify the integration with the `nurt-conformance` test suite ([versioning](/docs/integrators/versioning/)).
+Requests, responses, reports and syntax trees carry `nurt: "MAJOR.MINOR"`; a minor version adds only optional fields, which a reader ignores. The application pins the major version of `nurt-rpc/1`, reads the features from the response to `initialize` and checks the integration with the `nurt-conformance` suite ([versioning](/docs/integrators/versioning/)).
 
 ## The change report and the trash
 
-Since version 0.1.5, the first line of every text result contains the verdict `OK`, `ERROR` or `DECISION`, followed by the command name, a summary of the changes, warning codes and the next step; in JSON format, the verdict is stored in the `verdict` field. The result of every execution is the report `nurt-report/1`, which contains the status (`ok`, `planned`, `partial`, `failed`), the objects, the changes, the irreversible changes, and an error with a fixed code and a proposed correction ([change reports](/product/effect-reports/)). Every file change is recorded in the trash together with the previous content, and the number `op` in the report identifies the entry that the `undo` command rolls back. Effects outside the file system, such as `git.push`, are marked as irreversible in the report ([trash and rollback](/product/trash-and-undo/)).
+The first line of every text result carries the verdict `OK`, `ERROR` or `DECISION` (the field `verdict` in JSON). The report `nurt-report/1` holds the status, the objects, the changes, the irreversible changes and an error with a fixed code and a correction ([change reports](/product/effect-reports/)); its number `op` names the trash entry that `undo` rolls back ([trash and rollback](/product/trash-and-undo/)).
 
 ## Multiple agents in one project
 
@@ -108,5 +108,3 @@ An attempt to change a file modified by another session ends with the error `E_S
 ## For AI labs and agent platforms
 
 The [Danaco Nurt for AI](/ai/) section describes the use of Danaco Nurt in AI labs and on agent platforms. The [training packages](/ai/training-packages/) contain pairs of a task and a Danaco Nurt program verified against the command catalog, chat and tool-call conversations derived from these pairs, the tool definition in every format, and the documentation as a corpus. The [benchmark](/ai/benchmark/) comprises 720 tasks in 12 domains and compares the performance of AI agents using Danaco Nurt, bash and PowerShell 7.
-
-Language bindings, editors and continuous integration are described on the [Integrations](/product/integrations/) page, and the complete description of the integration is provided in the [integrator guide](/docs/integrators/).
