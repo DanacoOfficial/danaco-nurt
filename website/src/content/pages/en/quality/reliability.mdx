@@ -5,7 +5,7 @@ section: quality
 order: 5
 eyebrow: Quality
 lead: "The guarantees of the change trash when execution is interrupted or the disk runs out of space, and how they are verified."
-updated: 2026-12-06
+updated: 2026-12-19
 related: [quality/testing, product/trash-and-undo, architecture/crates]
 keywords: [trash, crash, recovery, irreversible, disk space, tmpfs, spool, macOS]
 ---
@@ -18,13 +18,18 @@ keywords: [trash, crash, recovery, irreversible, disk space, tmpfs, spool, macOS
 
 The contract of the trash is the specification [Trash and file system contract](/docs/specification/trash/). Its second principle is an order: the previous content of every target is preserved before anything is changed, so at every instant of a crash the previous content exists in at least one place. Recovery runs before the first transaction of a process and before the first operation after a reboot.
 
-| Moment of the crash | State after recovery (specification, section 4) |
-|---|---|
-| Before the entry is `prepared` | Nothing changed; no entry. |
-| After `prepared`, during preservation or apply | The entry is rolled back and becomes `undone` with the cause `crash`. |
-| During rollback | The rollback is completed; it is idempotent. |
-| After `committed` | The entry is complete and can be undone. |
-| The manifest fails its integrity check | The entry becomes `corrupt`; its data is kept for manual salvage. |
+<Transitions
+  caption="State of an operation after recovery (trash specification, section 4)"
+  from="Moment of the crash"
+  to="State after recovery"
+  items={[
+    { from: 'Before the entry enters the state `prepared`', to: 'No change', toDetail: 'No entry is created and the targets remain intact.' },
+    { from: 'After the entry enters the state `prepared`', fromDetail: 'while the previous content is preserved or the changes are applied', to: 'Operation rolled back', toDetail: 'The entry is rolled back and enters the state `undone` with the cause `crash`.' },
+    { from: 'During a rollback', to: 'Rollback completed', toDetail: 'The rollback is idempotent: running it again gives the same result.' },
+    { from: 'After the entry enters the state `committed`', to: 'Entry complete', toDetail: 'The operation can be undone with the command `undo`.', tone: 'accent' },
+    { from: 'The manifest of the entry fails its integrity check', to: 'Entry corrupt', toDetail: 'The entry enters the state `corrupt` and its data is kept for manual recovery.', tone: 'alert' },
+  ]}
+/>
 
 An operation on many targets is one entry, so a crash leaves all of it done or none of it. Volumes whose file system has no durable metadata after a flush have the trash disabled by default.
 
@@ -32,25 +37,30 @@ An operation on many targets is one entry, so a crash leaves all of it done or n
 
 The crate `nurt-crashfs` is a test harness, not part of the shipped program. It simulates power loss on top of any mutating file system implementation. It keeps in memory a live image and a durable image of every volume, chooses with a seed the operations that survive a crash, produces torn writes, and provides six persistence profiles: `posix_worst_case`, `ext4_ordered`, `xfs`, `btrfs`, `ntfs` and `apfs`. It also injects system call errors, generates seeded crash points and kills a child process on a real file system. After recovery an oracle checks that the previous content of every target exists, that the tree equals the state before or after the operation and never a mixture, that no temporary entries remain and that a second recovery changes nothing.
 
-The trash suites in `tests/log` run on this harness. The target `crash` holds crash points, fault injection, capacity, reclaim, undo and scale cases. The target `coverage` checks the table `tables/trash-coverage.toml` against the command catalog and runs an undo and redo round trip for each row. The target `property` runs random sequences of operations, undos, limit changes, clock steps and restarts against a reference model. The target `retention` covers step, age and size limits and the space reserve, and the target `volumes` runs on prepared file-backed volumes and overlay mounts. The long crash corpora run 100,000 crash points each.
+The trash suites in `tests/log` run on this harness. The target `crash` holds crash points, fault injection, capacity, reclaim, undo and scale cases. The target `coverage` checks the table `tables/log-coverage.toml` against the command catalog and runs an undo and redo round trip for each row. The target `property` runs random sequences of operations, undos, limit changes, clock steps and restarts against a reference model. The target `retention` covers step, age and size limits and the space reserve, and the target `volumes` runs on prepared file-backed volumes and overlay mounts. The long crash corpora run 100,000 crash points each.
 
 <Stats>
-  <Stat value="320" label="rows of the coverage table" source="tables/trash-coverage.toml, version 0.1.8" />
-  <Stat value="362" label="coverage cases, one per test function" source="tests/log/coverage, version 0.1.8" />
+  <Stat value="322" label="rows of the coverage table" source="tables/log-coverage.toml, version 0.1.13" />
+  <Stat value="138" label="rows with full preservation" source="tables/log-coverage.toml, version 0.1.13" />
 </Stats>
 
-Of the 319 rows, 137 are marked `full` and 102 are marked `no_effect`, for commands without an effect on the file system.
+Of the 322 rows, 138 are `full`, 27 `partial`, 53 `none` and 104 `no_effect`, for commands without an effect on files.
 
 ## Running out of disk space
 
 Before preserving a target, admission checks that the volume is eligible, that free space after the write stays at or above the reserve plus a margin, and that the size budget holds. Otherwise the trash releases its oldest entries within a synchronous time budget; if that is not enough, the operation proceeds without keeping the previous content and the target is marked irreversible with a reason (`no_space_for_copy`, `too_large_for_trash`, `trash_inactive`, `network_volume` or `removable_volume`).
 
-| Volume state | Condition | Behaviour |
-|---|---|---|
-| `normal` | free space at or above the soft threshold | data accepted |
-| `soft` | between reserve and soft threshold | data accepted while free space after the write stays above reserve plus margin |
-| `hard` | below the reserve | no data accepted; immediate reclaim |
-| `emergency` | below half the reserve | as `hard`, on all cores |
+<Transitions
+  caption="States of a volume running out of disk space"
+  from="Volume state"
+  to="Behaviour of the trash"
+  items={[
+    { from: '`normal`', fromDetail: 'Free space at or above the soft threshold.', to: 'The trash accepts data' },
+    { from: '`soft`', fromDetail: 'Free space between the reserve and the soft threshold.', to: 'The trash accepts data conditionally', toDetail: 'Data is accepted while free space after the write exceeds the reserve plus the margin.', tone: 'accent' },
+    { from: '`hard`', fromDetail: 'Free space below the reserve.', to: 'The trash accepts no data', toDetail: 'Space is reclaimed immediately by releasing the oldest entries.', tone: 'alert' },
+    { from: '`emergency`', fromDetail: 'Free space below half of the reserve.', to: 'The trash accepts no data', toDetail: 'As in the state `hard`, with space reclaimed on all processor cores.', tone: 'alert' },
+  ]}
+/>
 
 By default `space.reserve` is `15%`, clamped between `5gib` and `50gib`. Lack of space for the trash, an inactive trash and trash input and output errors are never errors of a user operation. One exception is stated in the specification: if the trash fails while moving a removed target into the trash, the removal fails with the target still in place.
 

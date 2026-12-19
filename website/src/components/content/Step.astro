@@ -4,17 +4,22 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           website.src.components.content.Step
-// Responsibility:   One step of a numbered sequence with a title and a body.
-// Dependencies:     website.src.styles.components.steps
+// Responsibility:   One step of a numbered sequence with a title and a body. The optional number replaces the counter (for sequences that start at zero or have intermediate steps such as 5a), the optional code names the identifier of the step in monospace after the title, the optional meta stands beside the title as a gold label (for example a deadline) and the optional tone marks the step that changes data (accent) or rolls changes back (pipe).
+// Dependencies:     website.src.components.content.InlineText, website.src.styles.components.steps
 
 import '../../styles/components/steps.css';
+import InlineText from './InlineText.astro';
 interface Props {
   title: string;
+  code?: string;
+  number?: string;
+  meta?: string;
+  tone?: 'accent' | 'pipe';
 }
-const { title } = Astro.props;
+const { title, code, number, meta, tone } = Astro.props;
 ---
 
-<li class="step">
-  <h3 class="step__title">{title}</h3>
+<li class:list={['step', number !== undefined && 'step--numbered', tone && `step--${tone}`]} data-number={number}>
+  <h3 class="step__title"><InlineText text={title} />{code && <span class="step__code">{code}</span>}{meta && <span class="step__meta">{meta}</span>}</h3>
   <div class="step__body"><slot /></div>
 </li>

@@ -5,7 +5,7 @@ section: quality
 order: 6
 eyebrow: Quality
 lead: "The mechanisms that limit the impact of errors and malicious programs, the procedure for reporting and handling vulnerabilities, and the checks that protect the code and releases."
-updated: 2026-12-08
+updated: 2026-12-19
 related: [quality/supply-chain, product/ai-agents, architecture/protocols, project/support]
 keywords: [security, vulnerability, privilege, elevation, advisories, secrets, policy]
 ---
@@ -20,12 +20,20 @@ Suspected vulnerabilities are reported by e-mail to `support@danaco-group.pl` wi
 
 A report names the affected version, commit or release artifact, the operating system and architecture, the issue and its impact, and steps to reproduce. The policy sets these target times:
 
-| Step | Target time |
-|---|---|
-| Acknowledgement of the report | within 3 business days |
-| Initial assessment and severity rating | within 10 business days |
-| Fix for a critical vulnerability | within 7 days of confirmation |
-| Coordinated public disclosure | within 90 days of the report, or earlier when a fix is released |
+<Steps>
+  <Step title="Acknowledgement of the report" meta="within 3 business days">
+    The reporter receives a confirmation that the report has been accepted for review.
+  </Step>
+  <Step title="Initial assessment and severity rating" meta="within 10 business days">
+    The report is assessed and the vulnerability is assigned a severity rating.
+  </Step>
+  <Step title="Fix for a critical vulnerability" meta="within 7 days of confirmation" tone="accent">
+    The period runs from the confirmation of the vulnerability and applies to vulnerabilities of critical severity.
+  </Step>
+  <Step title="Coordinated public disclosure" meta="within 90 days of the report">
+    Disclosure takes place no later than 90 days after the report, or earlier when the fix is released.
+  </Step>
+</Steps>
 
 Fixed vulnerabilities are described in a security advisory of the repository and in the changelog; a CVE identifier is requested where appropriate, and reporters are credited unless they ask otherwise.
 

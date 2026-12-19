@@ -6,10 +6,12 @@
 // Responsibility:   The components that authors of MDX pages can use without importing them; the page templates pass this map to the MDX content.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-08
+// Version:          0.1.13, 2026-12-19
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
+import Anatomy from './Anatomy.astro';
 import Badge from './Badge.astro';
+import Bars from './Bars.astro';
 import BrandImage from './BrandImage.astro';
 import Callout from './Callout.astro';
 import Card from './Card.astro';
@@ -18,18 +20,22 @@ import Chart from './Chart.astro';
 import Diagram from './Diagram.astro';
 import Fact from './Fact.astro';
 import Facts from './Facts.astro';
+import Matrix from './Matrix.astro';
 import Stat from './Stat.astro';
 import Stats from './Stats.astro';
 import Step from './Step.astro';
 import Steps from './Steps.astro';
 import Terminal from './Terminal.astro';
 import Timeline from './Timeline.astro';
+import Transitions from './Transitions.astro';
 
 import CommandCatalog from '../docs/CommandCatalog.astro';
 import Downloads from './Downloads.astro';
 
 export const mdxComponents = {
+  Anatomy,
   Badge,
+  Bars,
   CommandCatalog,
   Downloads,
   BrandImage,
@@ -40,12 +46,14 @@ export const mdxComponents = {
   Diagram,
   Fact,
   Facts,
+  Matrix,
   Stat,
   Stats,
   Step,
   Steps,
   Terminal,
   Timeline,
+  Transitions,
 };
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -19,7 +19,9 @@ import {
   readMinimumSizes,
   readPairings,
   readPalette,
+  readSiteContrast,
   readSmallDrawings,
+  readTokens,
   readVariantChoice,
   readWordmark,
 } from './brand-sources.mjs';
@@ -148,7 +150,7 @@ function drawConstruction(canvas, data, t, locale) {
     [t(['Apex of the silver chevron', 'Wierzchołek srebrnego']), `x = ${decimal(data.apexX, locale)}`],
     [t(['Cuts: silver and gold', 'Cięcia: srebro i złoto']), `x = ${decimal(data.cuts.silver, locale)}, ${decimal(data.cuts.gold, locale)}`],
     [t(['Interlock of the tips', 'Zazębienie końców']), decimal(data.interlock, locale)],
-    [t(['Radii: apex, ends, inner', 'Promienie: wierzchołek, końce, wewn.']), `${decimal(data.radii.outer, locale)} / ${decimal(data.radii.ends, locale)} / ${decimal(data.radii.inner, locale)}`],
+    [t(['Radii: apex, ends, inner', 'Promienie zaokrągleń']), `${decimal(data.radii.outer, locale)} / ${decimal(data.radii.ends, locale)} / ${decimal(data.radii.inner, locale)}`],
     [t(['Box of the mark', 'Pole znaku']), `${decimal(data.box.width, locale)} x ${decimal(data.box.height, locale)}`],
   ];
   const left = size + 24;
@@ -167,7 +169,7 @@ function drawConstruction(canvas, data, t, locale) {
     ]),
     description: t([
       `The mark drawn on a grid of ${data.grid} by ${data.grid} units, lines every 8 units. The arms rise at 3 to 4, the stroke is ${decimal(data.stroke, locale)} units, the stream ${decimal(data.stream, locale)}. The silver cut stands at x = ${decimal(data.cuts.silver, locale)}, the gold at x = ${decimal(data.cuts.gold, locale)}, so the tips interlock by ${decimal(data.interlock, locale)} units.`,
-      `Znak na siatce ${data.grid} na ${data.grid} jednostek z liniami co 8 jednostek. Ramiona wznoszą się w stosunku 3 do 4, kreska ma ${decimal(data.stroke, locale)} jednostek, nurt ${decimal(data.stream, locale)}. Cięcie srebra leży w x = ${decimal(data.cuts.silver, locale)}, złota w x = ${decimal(data.cuts.gold, locale)}, więc końce zazębiają się o ${decimal(data.interlock, locale)} jednostki.`,
+      `Znak na siatce ${data.grid} na ${data.grid} jednostek z liniami co 8 jednostek. Ramiona wznoszą się w stosunku 3 do 4, grubość kreski wynosi ${decimal(data.stroke, locale)} jednostek, a szerokość kanału ${decimal(data.stream, locale)}. Cięcie srebrnego szewronu przebiega w x = ${decimal(data.cuts.silver, locale)}, a złotego w x = ${decimal(data.cuts.gold, locale)}, dzięki czemu końce zachodzą na siebie o ${decimal(data.interlock, locale)} jednostki.`,
     ]),
     table: { columns: t([['Parameter', 'Value'], ['Parametr', 'Wartość']]), rows },
   };
@@ -297,18 +299,19 @@ function drawClearSpace(canvas, data, t, locale) {
 
 /** The roles of the tokens in the language of the page; a token without a role stops the generator, so a new token is never drawn without its name. */
 const tokenRoles = {
-  graphite: ['main ground', 'tło główne'],
-  graphite_soft: ['soft ground', 'tło łagodne'],
-  black_deep: ['foil and metal', 'tło folii i metalu'],
-  silver: ['step back', 'krok wstecz'],
-  gold: ['step forward', 'krok naprzód'],
-  ink: ['ink on light', 'tusz na jasnym'],
-  gold_deep: ['gold on light', 'złoto na jasnym'],
-  paper: ['light ground', 'tło jasne'],
-  paper_warm: ['warm light ground', 'tło ciepłe jasne'],
-  gold_ground: ['gold ground', 'złote tło'],
-  caption: ['captions', 'podpisy'],
-  cyan: ['the pipe |>', 'potok |>'],
+  graphite: ['main ground', 'grafit'],
+  graphite_soft: ['soft ground', 'grafit pomocniczy'],
+  black_deep: ['foil and metal', 'głęboka czerń'],
+  silver: ['step back', 'srebro'],
+  gold: ['step forward', 'złoto'],
+  ink: ['ink on light', 'atrament'],
+  gold_deep: ['gold on light', 'złoto głębokie'],
+  paper: ['light ground', 'papier'],
+  paper_warm: ['warm light ground', 'papier ciepły'],
+  gold_ground: ['gold ground', 'złoto jasne'],
+  caption: ['captions', 'szarość podpisów'],
+  cyan: ['the pipe |>', 'cyjan potoku'],
+  gold_text: ['gold for text', 'złoto tekstowe'],
 };
 
 /** The name of a token in a sentence of the page. */
@@ -370,11 +373,11 @@ function drawPalette(canvas, data, t, locale) {
     title: t(['Palette', 'Paleta kolorów']),
     caption: t([
       'Contrast computed from the HEX of each token by WCAG 2.1; the gold on light keeps 3 : 1 for the mark and lines, not for text.',
-      'Kontrast obliczony z wartości HEX każdego tokenu według WCAG 2.1; głębokie złoto na jasnym zachowuje 3 : 1 dla znaku i linii, nie dla tekstu.',
+      'Kontrast obliczono według WCAG 2.1 na podstawie wartości HEX każdego tokenu. Złoto głębokie na jasnym tle spełnia próg 3 : 1 dla znaków graficznych i linii, lecz nie dla tekstu.',
     ]),
     description: t([
       `${data.tokens.length} swatches of the colour tokens, each with its HEX value and its contrast on graphite and on paper; the highest contrast on graphite has ${tokenName(strongest.token, t)}, ${ratio(strongest.onGraphite, locale)}. Below, ${data.pairs.length} pairs of tones: ${sentence(data.pairs.map((pair) => `${tokenName(pair.first, t)} on ${tokenName(pair.second, t)} ${ratio(pair.ratio, locale)}`), 'en')}.`,
-      `${data.tokens.length} próbek tokenów kolorów, każda z wartością HEX i kontrastem na tle grafitowym i na papierze; największy kontrast na grafitowym ma ${tokenName(strongest.token, t)}, ${ratio(strongest.onGraphite, locale)}. Poniżej ${data.pairs.length} par tonów: ${sentence(data.pairs.map((pair) => `${tokenName(pair.first, t)} na ${tokenName(pair.second, t)} ${ratio(pair.ratio, locale)}`), 'pl')}.`,
+      `${data.tokens.length} próbek tokenów kolorów, każda z wartością HEX i kontrastem na tle grafitowym i na papierze; największy kontrast na grafitowym ma ${tokenName(strongest.token, t)}, ${ratio(strongest.onGraphite, locale)}. Poniżej ${data.pairs.length} par tonów: ${sentence(data.pairs.map((pair) => `${tokenName(pair.first, t)} / ${tokenName(pair.second, t)} ${ratio(pair.ratio, locale)}`), 'pl')}.`,
     ]),
     table: {
       columns: t([
@@ -410,12 +413,12 @@ function drawWordmark(canvas, data, t, locale) {
   canvas.paint(plateWidth - 14, baseline - 5, t(['baseline 0', 'linia pisma 0']), { fill: tones.line, size: 10.5, anchor: 'end' });
   canvas.paint((gapStart + gapEnd) / 2, baseline + 34, decimal(data.wordGap, locale), { fill: tones.accent, size: 11, anchor: 'middle' });
   const sign = (value) => (value > 0 ? `+${value}` : `${value}`.replace('-', '−'));
-  canvas.paint(left + (first.x0 * s + first.x1 * s) / 2, 26, `${data.family} ${data.weights[0]} · ${t(['tracking', 'śledzenie'])} ${sign(data.tracking[0])}‰`, { fill: tones.line, size: 11, anchor: 'middle' });
+  canvas.paint(left + (first.x0 * s + first.x1 * s) / 2, 26, `${data.family} ${data.weights[0]} · ${t(['tracking', 'odstęp międzyliterowy'])} ${sign(data.tracking[0])}‰`, { fill: tones.line, size: 11, anchor: 'middle' });
   canvas.paint(left + (second.x0 * s + second.x1 * s) / 2, 26, `${data.family} ${data.weights[1]} · ${sign(data.tracking[1])}‰`, { fill: tones.line, size: 11, anchor: 'middle' });
 
   const top = tileHeight + 26;
-  canvas.text(0, top, t(['Pair corrections (per mille of the em)', 'Korekty par (promile kwadratu)']), { kind: 'h' });
-  canvas.text(380, top, t(['Closest approach (cap units)', 'Najmniejsze zbliżenie (wersaliki)']), { kind: 'h' });
+  canvas.text(0, top, t(['Pair corrections (per mille of the em)', 'Korekty par liter (promile firetu)']), { kind: 'h' });
+  canvas.text(380, top, t(['Closest approach (cap units)', 'Najmniejsza odległość (wersaliki)']), { kind: 'h' });
   const axis = 180;
   const largest = Math.max(...data.pairs.map((pair) => Math.abs(pair.value)));
   const scale = 140 / largest;
@@ -523,7 +526,7 @@ function drawLayouts(canvas, data, t, locale) {
     ]),
     description: t([
       `Three layouts on graphite: ${sentence(data.layouts.map((layout) => `${layoutName(layout.name, t).toLowerCase()} with the mark ${decimal(layout.markHeight, locale)} cap heights tall and a gap of ${decimal(layout.gap, locale)}`), 'en')}. The compact layout carries the name Nurt alone, the vertical one centres the wordmark under the mark.`,
-      `Trzy układy na grafitowym tle: ${sentence(data.layouts.map((layout) => `${layoutName(layout.name, t).toLowerCase()} ze znakiem o wysokości ${decimal(layout.markHeight, locale)} wysokości wersalików i odstępem ${decimal(layout.gap, locale)}`), 'pl')}. Układ zwarty niesie samą nazwę Nurt, pionowy wyśrodkowuje logotyp pod znakiem.`,
+      `Trzy układy na grafitowym tle: ${sentence(data.layouts.map((layout) => `${layoutName(layout.name, t).toLowerCase()} ze znakiem o wysokości ${decimal(layout.markHeight, locale)} wysokości wersalików i odstępem ${decimal(layout.gap, locale)}`), 'pl')}. Układ zwarty zawiera wyłącznie nazwę Nurt, a układ pionowy umieszcza logotyp centralnie pod znakiem.`,
     ]),
     table: {
       columns: t([['Layout', 'Height of the mark', 'Gap to the name', 'Shift of the centre'], ['Układ', 'Wysokość znaku', 'Odstęp do nazwy', 'Przesunięcie środka']]),
@@ -803,6 +806,92 @@ function drawForbiddenUses(canvas, data, t) {
   };
 }
 
+/** The uses of the pairs of colours of the website, in the language of the page. */
+const pairUses = {
+  text_dark: ['text on dark grounds', 'tekst na ciemnym tle'],
+  accent_dark: ['accents on dark grounds', 'wyróżnienia na ciemnym tle'],
+  text_light: ['text on light grounds', 'tekst na jasnym tle'],
+  marks: ['marks and lines', 'znaki graficzne i linie'],
+  accent_light: ['accent text on light grounds', 'tekst wyróżniony na jasnym tle'],
+  focus_dark: ['focus outline, dark theme', 'wskaźnik fokusu (motyw ciemny)'],
+};
+
+/** Draws the custom properties of branding/tokens.css as swatches in two columns: the colour, the name of the property, its HEX value and the role of the token. */
+function drawTokens(canvas, data, t, locale) {
+  const gap = 24;
+  const column = (plateWidth - gap) / 2;
+  const swatch = { w: 56, h: 40 };
+  const step = 54;
+  const rows = Math.ceil(data.tokens.length / 2);
+  const cell = (index) => ({ x: Math.floor(index / rows) * (column + gap), y: (index % rows) * step });
+  canvas.raw(data.tokens.map((entry, index) => {
+    const { x, y } = cell(index);
+    return rect(x, y, swatch.w, swatch.h, entry.hex, { rx: 5, extra: ' stroke="#7C8390" stroke-opacity="0.35"' });
+  }).join('\n'));
+  data.tokens.forEach((entry, index) => {
+    const { x, y } = cell(index);
+    canvas.text(x + swatch.w + 12, y + 16, entry.name, { kind: 'v', maxWidth: column - swatch.w - 12 });
+    canvas.text(x + swatch.w + 12, y + 34, `${entry.hex} · ${tokenName(entry.token, t)}`, { kind: 'm', maxWidth: column - swatch.w - 12 });
+  });
+  const list = (word) => sentence(data.tokens.map((entry) => `${entry.name} ${entry.hex} (${tokenName(entry.token, t)})`), word);
+  return {
+    height: rows * step - 10,
+    title: t(['Colour tokens', 'Tokeny kolorów']),
+    caption: t([
+      'The custom properties of branding/tokens.css; the names describe the function, and identity.json carries the same values under tokens.',
+      'Właściwości własne pliku branding/tokens.css; nazwy opisują funkcję, a identity.json zawiera te same wartości w sekcji tokens.',
+    ]),
+    description: t([
+      `${data.tokens.length} swatches of the colour tokens declared on :root, each with the name of the custom property, the HEX value and the role: ${list('en')}.`,
+      `${data.tokens.length} próbek tokenów kolorów zadeklarowanych w :root, każda z nazwą właściwości własnej, wartością HEX i rolą: ${list('pl')}.`,
+    ]),
+    table: {
+      columns: t([['Custom property', 'HEX', 'Token of identity.json', 'Role', 'On graphite', 'On paper'], ['Właściwość własna', 'HEX', 'Token identity.json', 'Rola', 'Na grafitowym', 'Na papierze']]),
+      rows: data.tokens.map((entry) => [entry.name, entry.hex, entry.token, tokenName(entry.token, t), ratio(entry.onGraphite, locale), ratio(entry.onPaper, locale)]),
+    },
+  };
+}
+
+/** Draws the pairs of colours of the website: a sample of the text colour on its ground, the pair, its use and a bar of the contrast on a scale from 1 : 1 to 16 : 1 with the thresholds of graphics (3 : 1) and of text (4.5 : 1). */
+function drawSiteContrast(canvas, data, t, locale) {
+  const scale = { x: 300, w: 280, top: 16 };
+  const at = (value) => scale.x + ((Math.min(value, 16) - 1) / 15) * scale.w;
+  const step = 56;
+  const top = 30;
+  const bottom = top + data.pairs.length * step - 12;
+  canvas.text(at(data.thresholds.graphics) - 4, 12, t([`${ratio(data.thresholds.graphics, locale)} graphics`, `${ratio(data.thresholds.graphics, locale)} grafika`]), { kind: 'm', anchor: 'end' });
+  canvas.text(at(data.thresholds.text) + 4, 12, t([`${ratio(data.thresholds.text, locale)} text`, `${ratio(data.thresholds.text, locale)} tekst`]), { kind: 'm' });
+  canvas.raw(data.pairs.map((pair, index) => rect(0, top + index * step, 72, 44, pair.secondHex, { rx: 5, extra: ' stroke="#7C8390" stroke-opacity="0.35"' })).join('\n'));
+  data.pairs.forEach((pair, index) => {
+    const y = top + index * step;
+    canvas.paint(36, y + 29, 'Aa', { fill: pair.firstHex, size: 19, weight: 700, anchor: 'middle' });
+    canvas.text(84, y + 18, `${tokenName(pair.first, t)} / ${tokenName(pair.second, t)}`, { kind: 't', maxWidth: scale.x - 96 });
+    canvas.text(84, y + 35, t(pairUses[pair.use]), { kind: 'm', maxWidth: scale.x - 96 });
+    canvas.track(scale.x, y + 16, scale.w, 12);
+    canvas.bar(scale.x, y + 16, at(pair.ratio) - scale.x, 12, 's1');
+    canvas.text(plateWidth, y + 27, ratio(pair.ratio, locale), { kind: 'v', anchor: 'end' });
+  });
+  canvas.line(at(data.thresholds.graphics), scale.top, at(data.thresholds.graphics), bottom, { dash: true });
+  canvas.line(at(data.thresholds.text), scale.top, at(data.thresholds.text), bottom, { dash: true });
+  const list = (word) => sentence(data.pairs.map((pair) => `${tokenName(pair.first, t)} ${pair.firstHex} / ${tokenName(pair.second, t)} ${pair.secondHex} ${ratio(pair.ratio, locale)}`), word);
+  return {
+    height: bottom + 6,
+    title: t(['Contrast of the colours of the site', 'Kontrast kolorów witryny']),
+    caption: t([
+      'Contrast by WCAG 2.1 computed from the HEX values; 3 : 1 is the threshold of graphics and interface components, 4.5 : 1 the threshold of text.',
+      'Kontrast według WCAG 2.1 obliczony z wartości HEX; 3 : 1 to próg grafiki i elementów interfejsu, 4,5 : 1 próg tekstu.',
+    ]),
+    description: t([
+      `${data.pairs.length} pairs of colours of the site, each with a sample, its use and a bar of the contrast against the thresholds 3 : 1 and 4.5 : 1: ${list('en')}.`,
+      `${data.pairs.length} par kolorów witryny, każda z próbką, zastosowaniem i paskiem kontrastu na tle progów 3 : 1 i 4,5 : 1: ${list('pl')}.`,
+    ]),
+    table: {
+      columns: t([['Colours', 'HEX', 'Ratio', 'Use'], ['Kolory', 'HEX', 'Kontrast', 'Zastosowanie']]),
+      rows: data.pairs.map((pair) => [`${tokenName(pair.first, t)} / ${tokenName(pair.second, t)}`, `${pair.firstHex} / ${pair.secondHex}`, ratio(pair.ratio, locale), t(pairUses[pair.use])]),
+    },
+  };
+}
+
 /** The plates of the brand: the files of the repository each one reads, the reader of the data and the drawing. */
 export const brandCharts = {
   'brand-construction': { kind: 'plate', width: plateWidth, sources: ['branding/identity.json', 'branding/print/print-geometry-values.json'], load: readMarkConstruction, draw: drawConstruction },
@@ -815,6 +904,8 @@ export const brandCharts = {
   'brand-minimum-sizes': { kind: 'plate', width: plateWidth, sources: ['branding/identity.md'], load: readMinimumSizes, draw: drawMinimumSizes },
   'brand-variant-choice': { kind: 'plate', width: plateWidth, sources: ['branding/identity.md', 'branding/svg/mark-*.svg', 'branding/svg/background-*.svg'], load: readVariantChoice, draw: drawVariantChoice },
   'brand-forbidden-uses': { kind: 'plate', width: plateWidth, sources: ['branding/identity.md', 'branding/identity.json'], load: readForbiddenUses, draw: drawForbiddenUses },
+  'brand-tokens': { kind: 'plate', width: plateWidth, sources: ['branding/tokens.css', 'branding/identity.json', 'branding/identity.md'], load: readTokens, draw: drawTokens },
+  'brand-site-contrast': { kind: 'plate', width: plateWidth, sources: ['branding/identity.json', 'website/src/styles/tokens.css'], load: readSiteContrast, draw: drawSiteContrast },
 };
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

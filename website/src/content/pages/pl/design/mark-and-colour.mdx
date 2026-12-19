@@ -17,78 +17,78 @@ keywords: [znak, konstrukcja, kolor, paleta, kontrast, logotyp, Geist, układ ł
 
 ## Konstrukcja znaku
 
-Znak stoi na siatce 96 x 96 jednostek ze środkiem obrotu w punkcie (48, 48). Złoty szewron to srebrny obrócony o 180 stopni wokół tego środka; oba są rysowane z jednej listy wierzchołków, więc obrót jest dokładny. Narożniki są łukami kołowymi zapisanymi jako krzywe sześcienne. Ścieżki obu szewronów są w `identity.json`, pod kluczami `mark.paths_main.left` i `mark.paths_main.right`.
+Znak jest wpisany w siatkę o wymiarach 96 × 96 jednostek ze środkiem obrotu w punkcie (48, 48). Złoty szewron jest srebrnym szewronem obróconym o 180 stopni wokół tego środka; oba powstają z jednej listy wierzchołków, dzięki czemu obrót jest dokładny. Narożniki są łukami okręgów zapisanymi jako krzywe Béziera trzeciego stopnia. Ścieżki obu szewronów zawiera plik `identity.json` pod kluczami `mark.paths_main.left` i `mark.paths_main.right`.
 
 <Chart name="brand-construction" locale="pl" />
 
-Nachylenie 3 : 4 jest stosunkiem liczb całkowitych, a zazębienie końców sprawia, że żadna pionowa linia nie dzieli dwóch szewronów.
+Nachylenie 3 : 4 jest stosunkiem liczb całkowitych, a zachodzenie końców ramion na siebie sprawia, że żadna pionowa linia nie rozdziela obu szewronów.
 
-<BrandImage name="render-macro-edge" alt="Zbliżenie krawędzi złotego szewronu." width={1000} caption="Render makro krawędzi złotego szewronu." />
+<BrandImage name="render-macro-edge" alt="Zbliżenie krawędzi złotego szewronu." width={1000} caption="Render krawędzi złotego szewronu w dużym powiększeniu." />
 
 ### Kompensacja optyczna złota względem srebra
 
-Geometria obu szewronów jest identyczna; kompensacja odbywa się w tonie i w położeniu. Srebro jest tonem jaśniejszym, a złoto głębszym. Na tle grafitowym środek masy znaku ważony luminancją leży 4,3 jednostki na lewo i 3,4 jednostki powyżej środka pola, na tle jasnym 1,4 i 1,1 jednostki. W poziomym układzie łączonym środek obrotu leży 3 jednostki wersalika poniżej połowy wysokości wersalików, czyli w położeniu, które obowiązuje na obu tłach.
+Geometria obu szewronów jest identyczna; różnicę optyczną kompensują barwa i położenie. Srebro jest barwą jaśniejszą, a złoto ciemniejszą. Na tle grafitowym środek ciężkości znaku, ważony luminancją, leży 4,3 jednostki na lewo i 3,4 jednostki powyżej środka pola, a na tle jasnym odpowiednio 1,4 i 1,1 jednostki. W poziomym układzie łączonym środek obrotu znaku leży 3 jednostki wysokości wersalików poniżej połowy wysokości wersalików; to położenie obowiązuje na obu tłach.
 
 ### Rysunki na małe rozmiary
 
-Trzy rysunki dopasowane do siatki pikseli zastępują rysunek główny poniżej 48 px. Ich cięcia mają proste końce i nie mają zazębienia, wierzchołek zewnętrzny jest zaokrąglony połową kreski, a wewnętrzny ostry.
+Poniżej 48 px rysunek główny zastępują trzy rysunki dopasowane do siatki pikseli. Ich ramiona mają proste zakończenia bez zachodzenia na siebie, wierzchołek zewnętrzny jest zaokrąglony promieniem równym połowie grubości kreski, a wierzchołek wewnętrzny jest ostry.
 
 <Chart name="brand-small-drawings" locale="pl" />
 
-Kontrast jasności srebra do złota w skali szarości, zmierzony na dostarczonych pikselach ikon od 16 do 96 px, wynosi 1,87 do 1,89 : 1.
+Kontrast jasności srebra względem złota w skali szarości, zmierzony na pikselach dostarczonych ikon w rozmiarach od 16 do 96 px, wynosi od 1,87 : 1 do 1,89 : 1.
 
 ### Pole ochronne i rozmiar minimalny
 
-Wokół samego znaku pole ochronne to jedna czwarta wysokości pola, czyli 19 jednostek, z każdej strony. Wokół układu łączonego jest to wysokość wersalików logotypu, oznaczana x, z każdej strony. Minimalny rozmiar znaku to 16 px z rysunkiem S16, 6 mm w farbie i w folii oraz 19,3 mm w tłoczeniu ślepym.
+Pole ochronne wokół samego znaku wynosi z każdej strony jedną czwartą wysokości pola znaku, czyli 19 jednostek. Wokół układu łączonego pole ochronne wynosi z każdej strony wysokość wersalików logotypu, oznaczaną symbolem x. Minimalny rozmiar znaku wynosi 16 px przy użyciu rysunku S16, 6 mm w druku farbą i folią oraz 19,3 mm w tłoczeniu ślepym.
 
 <Chart name="brand-clear-space" locale="pl" />
 
 ## Paleta kolorów
 
-Tokeny są w `identity.json` pod kluczem `tokens` i w `tokens.css`; nazwy opisują funkcję. Każda próbka podaje kontrast koloru na tle grafitowym i na papierze, obliczony z jego wartości HEX.
+Tokeny kolorów zawierają plik `identity.json` pod kluczem `tokens` oraz plik `tokens.css`; nazwy tokenów opisują ich funkcję. Przy każdej próbce podano kontrast koloru na tle grafitowym i na papierze, obliczony na podstawie wartości HEX.
 
 <Chart name="brand-palette" locale="pl" />
 
-Cztery dalsze tony składają liternictwo: Danaco na ciemnym #C9CED5, Nurt na ciemnym #F6F7F8, Danaco na jasnym #4A515C i Nurt na jasnym #0B0C0E.
+Napisy logotypu używają czterech dodatkowych barw: słowo Danaco na ciemnym tle #C9CED5, słowo Nurt na ciemnym tle #F6F7F8, słowo Danaco na jasnym tle #4A515C i słowo Nurt na jasnym tle #0B0C0E.
 
 ## Logotyp i krój pisma
 
-Geist jest krojem nazwy, wybranym spośród ośmiu krojów na licencji SIL Open Font License 1.1 według czterech kryteriów: polskie znaki diakrytyczne, zakres grubości, płasko cięte zakończenia, które przyjmują cięcia znaku, oraz towarzysz dla terminala. Jest to neutralna geometryczna groteska z prosto ciętymi zakończeniami r i t oraz zwykłym N, z monospace’owym rodzeństwem Geist Mono dla terminala i kodu.
+Krój Geist wybrano dla nazwy spośród ośmiu krojów udostępnianych na licencji SIL Open Font License 1.1 według czterech kryteriów: obsługa polskich znaków diakrytycznych, zakres odmian grubości, płasko ścięte zakończenia zgodne ze ścięciami znaku oraz dostępność odmiany o stałej szerokości znaków dla terminala. Geist jest neutralnym geometrycznym krojem bezszeryfowym o prosto ściętych zakończeniach liter r i t oraz standardowej literze N; krój Geist Mono o stałej szerokości znaków służy w terminalu i w kodzie.
 
 <Chart name="brand-wordmark" locale="pl" />
 
-Pnie Danaco w grubości zwykłej mierzą 11,8 jednostki wersalika, a Nurt w grubości półgrubej 21,1, co daje stosunek 1 : 1,79. Para rt, z najmniejszym zbliżeniem 10,7 jednostki wersalika, jest najwęższym odstępem logotypu.
+Grubość pionowych kresek liter wynosi 11,8 jednostki wysokości wersalików w słowie Danaco (odmiana zwykła) i 21,1 jednostki w słowie Nurt (odmiana półgruba), co daje stosunek 1 : 1,79. Najmniejszy odstęp w logotypie występuje w parze liter rt i wynosi 10,7 jednostki wysokości wersalików.
 
 ## Układy i warianty
 
-Tożsamość ma trzy układy łączone, sam znak i logotyp. W układzie poziomym znak ma wysokość 2,2 wysokości wersalików, a odstęp między znakiem i nazwą wynosi 0,75 wersalika. Układ zwarty niesie samą nazwę Nurt, ze znakiem 2,0 i odstępem 0,68. W układzie pionowym znak ma 3,8 wysokości wersalików, odstęp 0,95, a logotyp jest wyśrodkowany pod znakiem.
+Identyfikacja obejmuje trzy układy łączone znaku z nazwą, sam znak i sam logotyp. W układzie poziomym znak ma wysokość równą 2,2 wysokości wersalików, a odstęp między znakiem i nazwą wynosi 0,75 wysokości wersalików. Układ zwarty zawiera wyłącznie słowo Nurt, znak o wysokości 2,0 i odstęp 0,68. W układzie pionowym znak ma wysokość 3,8 wysokości wersalików, odstęp wynosi 0,95, a logotyp jest wyśrodkowany pod znakiem.
 
 <Chart name="brand-layouts" locale="pl" />
 
-Każdy układ istnieje w dziesięciu wariantach; logotyp nie ma wariantu metalowego. Plansza teł i zestawień poniżej pokazuje, na którym tle każdy wariant jest dozwolony.
+Każdy układ występuje w dziesięciu wariantach; sam logotyp nie ma wariantu metalowego. Plansza teł i zestawień poniżej pokazuje, na których tłach dozwolony jest każdy wariant.
 
-Rozmiary minimalne podano jako szerokość całego układu; sam znak mierzy się wysokością.
+Rozmiary minimalne podano jako szerokość całego układu; sam znak określa się wysokością.
 
 <Chart name="brand-minimum-sizes" locale="pl" />
 
 ## Tła i zestawienia
 
-Tożsamość niesie siedem teł: grafit #0B0C0E, głęboka czerń #050506, jasne #F6F7F8, ciepłe jasne #F2EEE6, ciepłe złote #D9BC85 oraz grafitowe i jasne ze śladem nurtu. Wariant jest dozwolony na tle, gdy znak zachowuje względem niego 3 : 1, a liternictwo 4,5 : 1. Kontrast `color-dark` na grafitowym wynosi 8,1 : 1, a `color-light` na jasnym 3,9 : 1.
+Identyfikacja obejmuje siedem teł: grafit #0B0C0E, głęboką czerń #050506, jasne tło #F6F7F8, ciepłe jasne tło #F2EEE6, ciepłe złote tło #D9BC85 oraz tła grafitowe i jasne z motywem nurtu. Wariant jest dozwolony na danym tle, gdy kontrast znaku względem tła wynosi co najmniej 3 : 1, a kontrast napisów co najmniej 4,5 : 1. Kontrast wariantu `color-dark` na tle grafitowym wynosi 8,1 : 1, a wariantu `color-light` na tle jasnym 3,9 : 1.
 
 <Chart name="brand-pairings" locale="pl" />
 
-Ślad nurtu to zestaw cienkich linii o nachyleniu 3 : 4, zanikających ku środkowi, z jedną parą linii, srebrną i złotą, rozstawioną o nurt znaku. Płytki bez szwu dla CSS i druku to `pattern-stream-dark.svg` i `pattern-stream-light.svg`.
+Motyw nurtu to zestaw cienkich linii o nachyleniu 3 : 4, zanikających ku środkowi, z jedną parą linii, srebrną i złotą, rozstawionych na szerokość nurtu znaku. Wzory powtarzalne bez widocznych łączeń, przeznaczone dla CSS i druku, zawierają pliki `pattern-stream-dark.svg` i `pattern-stream-light.svg`.
 
 ## Wykończenie na ekrany
 
-Płaski metal premium ma srebro jako szczotkowany metal z drobnym poziomym włóknem, a złoto jako metal polerowany, z linią podświetlonej krawędzi 0,55 jednostki. Służy do dużych formatów i powierzchni głównych od 128 px, a liternictwo pozostaje płaskie. Poniżej 64 px i w produkcie obowiązują tony płaskie. Pięć renderów 3D (Blender Cycles, szewrony wyciągnięte o 8 jednostek siatki ze ścięciem 0,6 jednostki) pokazuje widok z przodu, widok pod kątem, krawędź w makro, jasne tło i wersję przezroczystą.
+Wariant metalowy przedstawia srebro jako metal szczotkowany z drobną poziomą fakturą, a złoto jako metal polerowany z linią rozświetlonej krawędzi o szerokości 0,55 jednostki. Wariant ten służy do dużych formatów i głównych powierzchni od 128 px, przy czym napisy pozostają płaskie. Poniżej 64 px oraz w interfejsie produktu obowiązują barwy płaskie. Pięć renderów 3D (Blender Cycles, szewrony wytłoczone na głębokość 8 jednostek siatki ze ścięciem krawędzi 0,6 jednostki) przedstawia widok z przodu, widok pod kątem, krawędź w dużym powiększeniu, znak na jasnym tle oraz wersję z przezroczystym tłem.
 
 <BrandImage name="render-light-ground" alt="Znak wyrenderowany na jasnym tle." width={1000} caption="Render na jasnym tle." />
 
 ## Specyfikacja druku
 
-Specyfikacja druku podaje separacje jako wektorowe pliki PDF z kolorami dodatkowymi: `FOIL_GOLD`, `FOIL_SILVER`, `EMBOSS_DIE` i K 100 %, dla układów poziomego, pionowego i znaku. Kolor na ciemnym tle używa receptur CMYK obliczonych dla papieru powlekanego (FOGRA39) i niepowlekanego (FOGRA47); grafit drukuje się jako bogaty czarny, 60 / 50 / 50 / 100 na powlekanym i 50 / 40 / 40 / 100 na niepowlekanym.
+Specyfikacja druku zawiera separacje w postaci wektorowych plików PDF z kolorami dodatkowymi `FOIL_GOLD`, `FOIL_SILVER`, `EMBOSS_DIE` i K 100 % dla układu poziomego, układu pionowego i samego znaku. Wydruk kolorowy na ciemnym tle używa receptur CMYK obliczonych dla papieru powlekanego (FOGRA39) i niepowlekanego (FOGRA47); grafit jest drukowany jako czerń wzbogacona: 60 / 50 / 50 / 100 na papierze powlekanym i 50 / 40 / 40 / 100 na niepowlekanym.
 
-Tłoczenie folią na gorąco używa podgrzewanej matrycy i wysokobłyszczącej folii metalizowanej na nośniku poliestrowym, z linią co najmniej 0,25 mm i prześwitem co najmniej 0,4 mm. Tłoczenie ślepe ma głębokość 0,3 do 0,5 mm, ściany 45 do 55 stopni, linię co najmniej 0,5 mm i promień narożnika wewnętrznego co najmniej 0,15 mm; wierzchołek wewnętrzny znaku osiąga ten promień przy wysokości znaku 19,3 mm. Podłoża dla tłoczenia to czarny karton 400 do 600 g i papier bawełniany 300 do 600 g.
+Tłoczenie folią na gorąco wymaga podgrzewanej matrycy i folii metalizowanej o wysokim połysku na nośniku poliestrowym; grubość linii wynosi co najmniej 0,25 mm, a odstęp między elementami co najmniej 0,4 mm. Tłoczenie ślepe ma głębokość od 0,3 do 0,5 mm, ścianki nachylone pod kątem od 45 do 55 stopni, grubość linii co najmniej 0,5 mm i promień narożnika wewnętrznego co najmniej 0,15 mm; wierzchołek wewnętrzny znaku osiąga ten promień przy wysokości znaku 19,3 mm. Podłożem do tłoczenia jest czarny karton o gramaturze od 400 do 600 g/m² lub papier bawełniany o gramaturze od 300 do 600 g/m².
 
 <BrandImage name="mockup-business-card" alt="Wizytówka ze znakiem w złotej folii." width={1000} caption="Wizytówka: złota folia na czarnym kartonie." />

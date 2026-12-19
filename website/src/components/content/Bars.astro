@@ -1,0 +1,64 @@
+---
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           website.src.components.content.Bars
+// Responsibility:   Horizontal bars of a part against its whole: for each row a name, a description, a track as long as the whole (scaled to the largest whole of the list) with the part filled in gold, the two numbers and the share in percent, written in the number format of the language of the page; a total line closes the list.
+// Dependencies:     website.src.components.content.InlineText, website.src.styles.components.bars, website.config.i18n
+
+import '../../styles/components/bars.css';
+import InlineText from './InlineText.astro';
+import type { Locale } from '../../../config/i18n';
+
+interface Props {
+  caption: string;
+  locale?: Locale;
+  part: string;
+  whole: string;
+  items: { name: string; text: string; value: number; total: number }[];
+  total?: string;
+}
+const { caption, locale = 'en', part, whole, items, total } = Astro.props;
+const numbers = new Intl.NumberFormat(locale === 'pl' ? 'pl-PL' : 'en-GB');
+const percent = new Intl.NumberFormat(locale === 'pl' ? 'pl-PL' : 'en-GB', { style: 'percent', maximumFractionDigits: 0 });
+const largest = Math.max(...items.map((item) => item.total));
+const sum = items.reduce((acc, item) => acc + item.value, 0);
+const sumTotal = items.reduce((acc, item) => acc + item.total, 0);
+---
+
+<figure class="bars">
+  <ul class="bars__keys" aria-hidden="true">
+    <li><span class="bars__key bars__key--part"></span>{part}</li>
+    <li><span class="bars__key bars__key--whole"></span>{whole}</li>
+  </ul>
+  <ol class="bars__list" role="list">
+    {items.map((item) => (
+      <li class="bars__item">
+        <div class="bars__text">
+          <span class="bars__name"><InlineText text={item.name} /></span>
+          <span class="bars__description"><InlineText text={item.text} /></span>
+        </div>
+        <div class="bars__figure">
+          <span class="bars__track" style={`--whole:${(item.total / largest) * 100}%`}>
+            <span class="bars__fill" style={`--part:${(item.value / item.total) * 100}%`}></span>
+          </span>
+          <span class="bars__numbers">
+            <strong>{numbers.format(item.value)}</strong> / {numbers.format(item.total)}
+            <span class="bars__share">{percent.format(item.value / item.total)}</span>
+          </span>
+        </div>
+      </li>
+    ))}
+  </ol>
+  {total && (
+    <p class="bars__total">
+      <span>{total}</span>
+      <span class="bars__numbers">
+        <strong>{numbers.format(sum)}</strong> / {numbers.format(sumTotal)}
+        <span class="bars__share">{percent.format(sum / sumTotal)}</span>
+      </span>
+    </p>
+  )}
+  <figcaption class="bars__caption">{caption}</figcaption>
+</figure>

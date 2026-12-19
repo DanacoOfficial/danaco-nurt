@@ -5,7 +5,7 @@ section: quality
 order: 5
 eyebrow: Jakość
 lead: "Gwarancje kosza zmian po przerwaniu wykonania i przy braku miejsca na dysku oraz metody ich weryfikacji."
-updated: 2026-12-06
+updated: 2026-12-19
 related: [quality/testing, product/trash-and-undo, architecture/crates]
 keywords: [kosz, awaria, odtwarzanie, nieodwracalne, miejsce na dysku, tmpfs, spool, macOS]
 ---
@@ -16,62 +16,72 @@ keywords: [kosz, awaria, odtwarzanie, nieodwracalne, miejsce na dysku, tmpfs, sp
 
 ## Gwarancje po awarii
 
-Kontraktem kosza jest specyfikacja [Kosz i kontrakt systemu plików](/pl/docs/specification/trash/). Jej druga zasada to kolejność: poprzednia zawartość każdego celu jest zachowywana, zanim cokolwiek zostanie zmienione, więc w każdej chwili awarii poprzednia zawartość istnieje w co najmniej jednym miejscu. Odtwarzanie działa przed pierwszą transakcją procesu i przed pierwszą operacją po ponownym uruchomieniu systemu.
+Zobowiązania kosza określa specyfikacja [Kosz i kontrakt systemu plików](/pl/docs/specification/trash/). Jej druga zasada dotyczy kolejności działań: poprzednia zawartość każdego celu jest zachowywana przed wprowadzeniem jakiejkolwiek zmiany, dzięki czemu w każdej chwili, w której może nastąpić awaria, poprzednia zawartość istnieje w co najmniej jednym miejscu. Odtwarzanie jest wykonywane przed pierwszą transakcją procesu i przed pierwszą operacją po ponownym uruchomieniu systemu.
 
-| Moment awarii | Stan po odtworzeniu (specyfikacja, sekcja 4) |
-|---|---|
-| Zanim wpis jest `prepared` | Nic się nie zmieniło; brak wpisu. |
-| Po `prepared`, podczas zachowywania lub stosowania | Wpis jest wycofywany i staje się `undone` z przyczyną `crash`. |
-| Podczas wycofywania | Wycofanie jest dokończone; jest idempotentne. |
-| Po `committed` | Wpis jest kompletny i można go cofnąć. |
-| Manifest nie przechodzi kontroli integralności | Wpis staje się `corrupt`; jego dane są zachowane do ręcznego ratowania. |
+<Transitions
+  caption="Stan operacji po odtworzeniu (specyfikacja kosza, sekcja 4)"
+  from="Chwila awarii"
+  to="Stan po odtworzeniu"
+  items={[
+    { from: 'Przed przejściem wpisu w stan `prepared`', to: 'Brak zmian', toDetail: 'Wpis nie powstaje, a cele pozostają nienaruszone.' },
+    { from: 'Po przejściu wpisu w stan `prepared`', fromDetail: 'w trakcie zachowywania poprzedniej zawartości lub wprowadzania zmian', to: 'Wycofanie operacji', toDetail: 'Wpis zostaje wycofany i przechodzi w stan `undone` z przyczyną `crash`.' },
+    { from: 'W trakcie wycofywania', to: 'Dokończenie wycofania', toDetail: 'Wycofanie jest idempotentne: jego ponowne wykonanie daje ten sam wynik.' },
+    { from: 'Po przejściu wpisu w stan `committed`', to: 'Wpis kompletny', toDetail: 'Operację można cofnąć poleceniem `undo`.', tone: 'accent' },
+    { from: 'Manifest wpisu nie przechodzi kontroli integralności', to: 'Wpis uszkodzony', toDetail: 'Wpis przechodzi w stan `corrupt`, a jego dane zostają zachowane do ręcznego odzyskania.', tone: 'alert' },
+  ]}
+/>
 
-Operacja na wielu celach to jeden wpis, więc awaria zostawia wszystko wykonane albo nic. Woluminy, których system plików nie ma trwałych metadanych po zapisie na dysk, mają kosz domyślnie wyłączony.
+Operacja na wielu celach stanowi jeden wpis, dlatego po awarii operacja jest wykonana w całości albo nie jest wykonana wcale. Na woluminach, których system plików nie gwarantuje trwałości metadanych po zapisie na dysk, kosz jest domyślnie wyłączony.
 
 ## Metody weryfikacji
 
-Moduł `nurt-crashfs` to uprząż testowa, a nie część dostarczanego programu. Symuluje utratę zasilania na dowolnej implementacji systemu plików, która zmienia dane. Trzyma w pamięci obraz bieżący i obraz trwały każdego woluminu, wybiera ziarnem operacje, które przetrwają awarię, tworzy zapisy urwane w połowie i udostępnia sześć profili trwałości: `posix_worst_case`, `ext4_ordered`, `xfs`, `btrfs`, `ntfs` i `apfs`. Wstrzykuje też błędy wywołań systemowych, generuje punkty awarii z ziarna i zabija proces potomny na prawdziwym systemie plików. Po odtworzeniu weryfikator sprawdza, że poprzednia zawartość każdego celu istnieje, że drzewo jest równe stanowi sprzed albo po operacji i nigdy ich mieszaninie, że nie zostały wpisy tymczasowe i że drugie odtworzenie niczego nie zmienia.
+Moduł `nurt-crashfs` jest środowiskiem testowym, a nie częścią dostarczanego programu. Symuluje utratę zasilania w dowolnej implementacji systemu plików, która zmienia dane. Przechowuje w pamięci obraz bieżący i obraz trwały każdego woluminu, na podstawie ziarna losowania wybiera operacje, które przetrwają awarię, tworzy zapisy przerwane w połowie i udostępnia sześć profili trwałości: `posix_worst_case`, `ext4_ordered`, `xfs`, `btrfs`, `ntfs` i `apfs`. Ponadto wprowadza błędy wywołań systemowych, generuje punkty awarii na podstawie ziarna losowania i przerywa proces potomny działający na rzeczywistym systemie plików. Po odtworzeniu weryfikator sprawdza, czy poprzednia zawartość każdego celu istnieje, czy drzewo katalogów odpowiada stanowi sprzed operacji albo stanowi po niej, nigdy zaś ich połączeniu, czy nie pozostały wpisy tymczasowe oraz czy ponowne odtworzenie nie wprowadza zmian.
 
-Zestawy kosza w `tests/log` działają na tej uprzęży. Cel `crash` zawiera punkty awarii, wstrzykiwanie błędów, pojemność, odzyskiwanie miejsca, cofanie i przypadki skali. Cel `coverage` sprawdza tabelę `tables/trash-coverage.toml` względem katalogu poleceń i uruchamia pełny cykl cofnięcia i ponowienia dla każdego wiersza. Cel `property` uruchamia losowe sekwencje operacji, cofnięć, zmian limitów, kroków zegara i restartów względem modelu odniesienia. Cel `retention` obejmuje limity kroków, wieku i rozmiaru oraz rezerwę miejsca, a cel `volumes` działa na przygotowanych woluminach opartych na plikach i montowaniach overlay. Długie korpusy awarii liczą po 100 000 punktów awarii.
+Zestawy testów kosza w katalogu `tests/log` korzystają z tego środowiska. Cel `crash` obejmuje punkty awarii, wprowadzanie błędów, pojemność, odzyskiwanie miejsca, cofanie i przypadki dużej skali. Cel `coverage` sprawdza tabelę `tables/log-coverage.toml` względem katalogu poleceń i dla każdego wiersza wykonuje pełny cykl cofnięcia i ponowienia. Cel `property` wykonuje losowe sekwencje operacji, cofnięć, zmian limitów, przesunięć zegara i ponownych uruchomień i porównuje wyniki z modelem odniesienia. Cel `retention` obejmuje limity liczby kroków, wieku i rozmiaru oraz rezerwę miejsca, a cel `volumes` działa na przygotowanych woluminach opartych na plikach i na montowaniach overlay. Rozszerzone zbiory przypadków awarii liczą po 100 000 punktów awarii.
 
 <Stats>
-  <Stat value="320" label="wierszy tabeli pokrycia" source="tables/trash-coverage.toml, wersja 0.1.8" />
-  <Stat value="362" label="przypadki pokrycia, po jednym na funkcję testową" source="tests/log/coverage, wersja 0.1.8" />
+  <Stat value="322" label="wiersze tabeli pokrycia" source="tables/log-coverage.toml, wersja 0.1.13" />
+  <Stat value="138" label="wierszy z pełnym zachowaniem" source="tables/log-coverage.toml, wersja 0.1.13" />
 </Stats>
 
-Z 319 wierszy 137 jest oznaczonych `full`, a 102 `no_effect`, dla poleceń bez wprowadzania zmian w systemie plików.
+Spośród 322 wierszy 138 ma oznaczenie `full`, 27 `partial`, 53 `none`, a 104 `no_effect`; ostatnie oznaczenie dotyczy poleceń, które nie zmieniają systemu plików.
 
 ## Brak miejsca na dysku
 
-Przed zachowaniem celu kontrola przyjęcia sprawdza, że wolumin się kwalifikuje, że wolne miejsce po zapisie pozostaje co najmniej na poziomie rezerwy plus zapas i że budżet rozmiaru jest dotrzymany. W przeciwnym razie kosz zwalnia swoje najstarsze wpisy w synchronicznym budżecie czasu; jeśli to nie wystarcza, operacja przebiega bez zachowania poprzedniej zawartości, a cel jest oznaczany jako nieodwracalny z przyczyną (`no_space_for_copy`, `too_large_for_trash`, `trash_inactive`, `network_volume` lub `removable_volume`).
+Przed zachowaniem celu kontrola przyjęcia sprawdza, czy wolumin spełnia warunki, czy wolne miejsce po zapisie nie spadnie poniżej rezerwy powiększonej o zapas oraz czy limit rozmiaru zostanie zachowany. W przeciwnym razie kosz zwalnia najstarsze wpisy w granicach synchronicznego limitu czasu; jeśli to nie wystarcza, operacja przebiega bez zachowania poprzedniej zawartości, a cel jest oznaczany jako nieodwracalny z przyczyną (`no_space_for_copy`, `too_large_for_trash`, `trash_inactive`, `network_volume` lub `removable_volume`).
 
-| Stan woluminu | Warunek | Zachowanie |
-|---|---|---|
-| `normal` | wolne miejsce co najmniej na progu miękkim | dane przyjmowane |
-| `soft` | między rezerwą a progiem miękkim | dane przyjmowane, dopóki wolne miejsce po zapisie jest powyżej rezerwy plus zapas |
-| `hard` | poniżej rezerwy | dane nie są przyjmowane; natychmiastowe odzyskiwanie |
-| `emergency` | poniżej połowy rezerwy | jak `hard`, na wszystkich rdzeniach |
+<Transitions
+  caption="Stany woluminu przy braku miejsca na dysku"
+  from="Stan woluminu"
+  to="Zachowanie kosza"
+  items={[
+    { from: '`normal`', fromDetail: 'Wolne miejsce co najmniej równe progowi miękkiemu.', to: 'Kosz przyjmuje dane' },
+    { from: '`soft`', fromDetail: 'Wolne miejsce między rezerwą a progiem miękkim.', to: 'Kosz przyjmuje dane warunkowo', toDetail: 'Dane są przyjmowane, dopóki wolne miejsce po zapisie przekracza rezerwę powiększoną o zapas.', tone: 'accent' },
+    { from: '`hard`', fromDetail: 'Wolne miejsce poniżej rezerwy.', to: 'Kosz nie przyjmuje danych', toDetail: 'Miejsce jest natychmiast odzyskiwane przez zwalnianie najstarszych wpisów.', tone: 'alert' },
+    { from: '`emergency`', fromDetail: 'Wolne miejsce poniżej połowy rezerwy.', to: 'Kosz nie przyjmuje danych', toDetail: 'Jak w stanie `hard`, przy czym odzyskiwanie miejsca wykorzystuje wszystkie rdzenie procesora.', tone: 'alert' },
+  ]}
+/>
 
-Domyślnie `space.reserve` wynosi `15%`, ograniczone do przedziału od `5gib` do `50gib`. Brak miejsca dla kosza, nieaktywny kosz i błędy wejścia i wyjścia kosza nigdy nie są błędami operacji użytkownika. Specyfikacja podaje jeden wyjątek: jeśli kosz zawiedzie przy przenoszeniu usuwanego celu do kosza, usunięcie kończy się niepowodzeniem, a cel zostaje na miejscu.
+Domyślna wartość `space.reserve` wynosi `15%`, w przedziale od `5gib` do `50gib`. Brak miejsca dla kosza, nieaktywny kosz i błędy wejścia-wyjścia kosza nigdy nie powodują niepowodzenia operacji użytkownika. Specyfikacja przewiduje jeden wyjątek: jeśli przeniesienie usuwanego celu do kosza się nie powiedzie, usunięcie kończy się niepowodzeniem, a cel pozostaje na miejscu.
 
 Kosz jest domyślnie nieaktywny na woluminach sieciowych, wymiennych i opartych na pamięci, a aktywny na woluminach overlay. Na `tmpfs` cofnięcie kończy się błędem `E_LOG_NOOP`.
 
 ## Operacje nieodwracalne
 
-Cel bez zachowanej zawartości nosi znacznik nieodwracalności z przyczyną, a raport wymienia takie skutki osobno. Przykłady: żądanie sieciowe, `accounts.password`, natychmiastowe `power.restart`, `clock.set`, `disks.partition`, `disks.format` oraz pliki zmienione przez program uruchomiony przez `run` z `privilege: elevated`. Raporty nie podają, do kiedy operację można cofnąć ([specyfikacja raportu](/pl/docs/specification/report/)). Polecenia opisuje [Kosz i cofanie](/pl/docs/guides/trash-undo/).
+Cel, którego poprzednia zawartość nie została zachowana, otrzymuje znacznik nieodwracalności z podaniem przyczyny, a raport wymienia takie skutki oddzielnie. Przykładami są: żądanie sieciowe, `accounts.password`, natychmiastowe `power.restart`, `clock.set`, `disks.partition`, `disks.format` oraz pliki zmienione przez program uruchomiony przez `run` z `privilege: elevated`. Raporty nie podają terminu, do którego operację można cofnąć ([specyfikacja raportu](/pl/docs/specification/report/)). Polecenia opisuje przewodnik [Kosz i cofanie](/pl/docs/guides/trash-undo/).
 
 ## Limity wykonania i nietypowe ścieżki
 
-`run.spool_max` domyślnie wynosi `1gib`. Program, który pisze bez końca, zachowuje swój początek oraz, do jednej czwartej limitu (najwyżej 64 MiB), swój koniec; reszta jest liczona, haszowana i raportowana uwagą `spool_limit`.
+Domyślna wartość `run.spool_max` wynosi `1gib`. Z wyjścia programu, który zapisuje dane bez końca, zachowywany jest początek oraz koniec o rozmiarze do jednej czwartej limitu (najwyżej 64 MiB); dla pozostałej części zapisywane są rozmiar i skrót, a raport zawiera uwagę `spool_limit`.
 
-Ścieżka, która nie jest poprawnym Unicode, jest zapisywana z natywnymi bajtami obok postaci wyświetlanej, w raportach (pole `raw_path`, Base64, w formacie `json`) i w manifestach kosza, tak aby wpis prowadził z powrotem do zmienionego pliku.
+Ścieżka, która nie jest poprawnym tekstem Unicode, jest zapisywana w raportach (pole `raw_path`, Base64, w formacie `json`) i w manifestach kosza w postaci bajtów natywnych obok postaci wyświetlanej, tak aby wpis jednoznacznie wskazywał zmieniony plik.
 
 ## Wolumin danych macOS
 
-Na macOS punkt montowania woluminu danych, `/System/Volumes/Data`, nie jest prefiksem ścieżek katalogów połączonych przez firmlink. Wolumin zgłasza punkt montowania, który zawiera jego ścieżki, więc katalogi woluminu danych kwalifikują się jako kotwice kosza, a każda operacja na nich jest zapisywana w koszu.
+W systemie macOS punkt montowania woluminu danych, `/System/Volumes/Data`, nie jest przedrostkiem ścieżek katalogów połączonych przez firmlink. Wolumin zgłasza punkt montowania zawierający jego ścieżki, dlatego katalogi woluminu danych mogą być punktami zakotwiczenia kosza, a każda operacja na nich jest zapisywana w koszu.
 
 <Stats>
   <Fact id="tests" />
 </Stats>
 
-Dalej: [testowanie](/pl/quality/testing/), strona [kosz i cofanie](/pl/product/trash-and-undo/) lub [przewodnik po koszu](/pl/docs/guide/trash/).
+Zagadnienia pokrewne opisują strony [Testowanie](/pl/quality/testing/) i [Kosz i cofanie](/pl/product/trash-and-undo/) oraz [przewodnik po koszu](/pl/docs/guide/trash/).

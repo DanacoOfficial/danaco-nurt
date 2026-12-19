@@ -5,7 +5,7 @@ section: product
 order: 4
 eyebrow: Produkt
 lead: "Program Nurt jest potokiem poleceń przetwarzających rekordy z nazwanymi polami. Przed wykonaniem program podlega analizie składniowej, korekcie drobnych błędów zapisu oraz weryfikacji względem definicji poleceń."
-updated: 2026-12-04
+updated: 2026-12-19
 related: [product/commands, product/effect-reports, product/trash-and-undo, architecture/engine]
 keywords: [język, potok, rekordy, etapy, konstrukcje sterujące, poprawki, kody błędów, check]
 ---
@@ -55,16 +55,35 @@ Składnię ścieżek kluczy definiuje [specyfikacja ścieżek kluczy](/pl/docs/s
 
 Potok jest wykonywany w ustalonej sekwencji kroków; kroki od 0 do 4 nie wprowadzają żadnych zmian.
 
-| Krok | Nazwa | Zmiany |
-|---|---|---|
-| 0, 1 | parse, bind | brak |
-| 2 | read | wyłącznie odczyt |
-| 3 | check (`assert`) | brak; niespełniony warunek przerywa wykonanie |
-| 4 | plan | wyłącznie odczyt; tryb `preview` kończy się w tym kroku |
-| 5 | apply | zmiany w transakcji kosza |
-| 5a | after | brak |
-| 6 | verify | niepowodzenie powoduje wycofanie zmian |
-| 7 | report | brak |
+<Steps>
+  <Step number="0" title="Parsowanie" code="parse" meta="bez zmian">
+    Tekst programu jest korygowany i przekształcany w drzewo powierzchniowe.
+  </Step>
+  <Step number="1" title="Wiązanie z katalogiem" code="bind" meta="bez zmian">
+    Drzewo jest wiązane z definicjami poleceń, a każdy etap przechodzi kontrolę statyczną.
+  </Step>
+  <Step number="2" title="Odczyt" code="read" meta="wyłącznie odczyt">
+    Źródła i przekształcenia tworzą rekordy.
+  </Step>
+  <Step number="3" title="Kontrola" code="check" meta="bez zmian">
+    Warunki `assert` są sprawdzane przed wprowadzeniem zmian; niespełniony warunek przerywa wykonanie.
+  </Step>
+  <Step number="4" title="Planowanie" code="plan" meta="wyłącznie odczyt">
+    Polecenie modyfikujące wyznacza swoje cele. W tym kroku kończy się wykonanie w trybie `preview`.
+  </Step>
+  <Step number="5" title="Wprowadzenie zmian" code="apply" meta="zmiana" tone="accent">
+    Polecenie modyfikujące wprowadza zmiany w transakcji kosza.
+  </Step>
+  <Step number="5a" title="Etapy po zmianie" code="after" meta="bez zmian">
+    Polecenia następujące po modyfikacji odczytują rekordy opisujące wprowadzone zmiany.
+  </Step>
+  <Step number="6" title="Weryfikacja" code="verify" meta="wycofanie przy niepowodzeniu" tone="pipe">
+    Wykonywany jest potok `verify`; jego niepowodzenie wycofuje wprowadzone zmiany.
+  </Step>
+  <Step number="7" title="Raport" code="report" meta="bez zmian">
+    Powstaje raport zmian.
+  </Step>
+</Steps>
 
 Potok może zawierać jedno polecenie modyfikujące albo jedno polecenie uruchamiające program; drugie takie polecenie powoduje błąd `E_ONE_EFFECT`, a pierwszą proponowaną poprawką jest umieszczenie obu potoków w bloku `steps`. Po poleceniu modyfikującym mogą występować wyłącznie `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort` i `group`. Polecenie `verify` jest ostatnim elementem potoku i wycofuje zmiany, jeżeli weryfikacja zakończy się niepowodzeniem:
 
@@ -113,7 +132,7 @@ Błąd zgłoszony w krokach parse i bind opisuje pomyłkę w programie oraz spos
 
 ## Walidacja przed wykonaniem
 
-Polecenie `nurt check` przeprowadza analizę składniową, korektę i weryfikację programu, a następnie wyświetla jego postać kanoniczną i rodzaj efektu, nie wprowadzając żadnych zmian. Parametr `preview: true` wykonuje program modyfikujący w krokach od 0 do 4 i zwraca wykaz obiektów, które zostałyby zmienione. Polecenie `assert` określa w programie oczekiwaną liczbę takich obiektów.
+Polecenie `nurt check` przeprowadza analizę składniową, korektę i weryfikację programu, a następnie wyświetla jego postać kanoniczną i rodzaj skutku, nie wprowadzając żadnych zmian. Parametr `preview: true` wykonuje program modyfikujący w krokach od 0 do 4 i zwraca wykaz obiektów, które zostałyby zmienione. Polecenie `assert` określa w programie oczekiwaną liczbę takich obiektów.
 
 ```sh
 nurt check -e 'remove "/home/user/app/build"'

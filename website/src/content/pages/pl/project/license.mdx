@@ -5,7 +5,7 @@ section: project
 order: 5
 eyebrow: Projekt
 lead: "Kod źródłowy jest udostępniany na licencji Apache-2.0. Nazwy i znaki są własnością Danaco Holding Group Sp. z o.o."
-updated: 2026-12-06
+updated: 2026-12-19
 related: [design/identity, project/contributing, quality/supply-chain, architecture/dependencies]
 keywords: [apache-2.0, notice, osoby trzecie, znak towarowy, fonty, ikony]
 ---
@@ -20,43 +20,43 @@ keywords: [apache-2.0, notice, osoby trzecie, znak towarowy, fonty, ikony]
   <Fact id="license" />
 </Stats>
 
-Danaco Nurt jest licencjonowany na warunkach [Apache License, Version 2.0](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/LICENSE). Posiadaczem praw autorskich jest Danaco Holding Group Sp. z o.o. (Copyright 2026). Wkłady są przyjmowane na tej samej licencji i na podstawie Developer Certificate of Origin 1.1, zgodnie z sekcją 5 Licencji; zob. [Współtworzenie](/pl/project/contributing/).
+Danaco Nurt jest licencjonowany na warunkach [Apache License, Version 2.0](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/LICENSE). Posiadaczem praw autorskich jest Danaco Holding Group Sp. z o.o. (Copyright 2026). Wkład w projekt jest przyjmowany na tej samej licencji i na podstawie Developer Certificate of Origin 1.1, zgodnie z sekcją 5 Licencji; zasady opisuje strona [Współtworzenie](/pl/project/contributing/).
 
-Licencja produktu jest podana w pliku `LICENSE`. Pliki źródłowe zaczynają się trzywierszowym nagłówkiem producenta, który wskazuje posiadacza praw autorskich i odsyła do pliku `LICENSE`.
+Tekst licencji produktu zawiera plik `LICENSE`. Każdy plik źródłowy rozpoczyna się trzywierszowym nagłówkiem producenta, który wskazuje posiadacza praw autorskich i plik `LICENSE`.
 
-Specyfikacja i zbiory danych są licencjonowane na warunkach CC BY 4.0; strona [compatibility](/pl/docs/guide/compatibility/) opisuje użycie nazwy. Tekst Kodeksu postępowania to Contributor Covenant 2.1 (CC BY 4.0), zachowany w brzmieniu oryginału.
+Specyfikacja i zbiory danych są udostępniane na licencji CC BY 4.0; zasady używania nazwy opisuje strona [compatibility](/pl/docs/guide/compatibility/). Kodeks postępowania jest tekstem Contributor Covenant 2.1 (CC BY 4.0) w brzmieniu oryginalnym.
 
 ## Plik NOTICE
 
-[NOTICE](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/NOTICE) jest dołączany do każdej dystrybucji produktu lub dzieł pochodnych (sekcja 4(d) Licencji), a archiwa wydań go zawierają. Podaje prawa autorskie, zasadę dotyczącą nazw i składniki objęte wskazaniem autorstwa:
+Plik [NOTICE](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/NOTICE) dołącza się do każdej dystrybucji produktu i utworów zależnych (sekcja 4(d) Licencji); zawierają go wszystkie archiwa wydań. Plik wskazuje prawa autorskie, zasady używania nazw oraz składniki wymagające wskazania autorstwa:
 
-| Składnik | Gdzie | Licencja |
+| Składnik | Położenie | Licencja |
 |---|---|---|
-| pdf-extract 0.12.1, źródło zmienione tak, by używało lopdf 0.47 | `crates/third_party/nurt-pdf-extract` | MIT |
+| pdf-extract 0.12.1, źródło dostosowane do biblioteki lopdf 0.47 | `crates/third_party/nurt-pdf-extract` | MIT |
 | jaq-json 2.0.3, zmodyfikowana kopia | `crates/third_party/jaq-json` | MIT |
 | liblzma z XZ Utils 5.8.4, łączona statycznie w Linuksie i macOS | moduł `liblzma-sys` | domena publiczna; 0BSD od wydania 5.6 |
 | środowisko uruchomieniowe Microsoft Visual C++, łączone statycznie w Windows | łańcuch narzędzi MSVC | Microsoft Software License Terms for Visual Studio redistributable files |
 
 ## Komponenty zewnętrzne
 
-Wszystkie zależności są deklarowane w `[workspace.dependencies]`, pochodzą z crates.io i są sprawdzane poleceniem `cargo deny --locked check` względem polityki w [deny.toml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/deny.toml). Polityka:
+Wszystkie zależności są deklarowane w `[workspace.dependencies]`, pochodzą z crates.io i są sprawdzane poleceniem `cargo deny --locked check` pod kątem zgodności z polityką określoną w pliku [deny.toml](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/deny.toml). Polityka obejmuje:
 
-- **Dozwolone licencje:** `0BSD`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`, `BSD-2-Clause`, `BSD-3-Clause`, `BSL-1.0`, `CC0-1.0`, `ISC`, `MIT`, `MIT-0`, `Unicode-3.0`, `Unlicense` i `Zlib`. Zależność z wyrażeniem zawierającym alternatywy jest przyjmowana, gdy jedna z alternatyw jest dozwolona.
+- **Dozwolone licencje:** `0BSD`, `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`, `BSD-2-Clause`, `BSD-3-Clause`, `BSL-1.0`, `CC0-1.0`, `ISC`, `MIT`, `MIT-0`, `Unicode-3.0`, `Unlicense` i `Zlib`. Zależność objęta kilkoma licencjami alternatywnymi jest dopuszczana, gdy co najmniej jedna z nich jest dozwolona.
 - **Licencje pojedynczych modułów:** `CDLA-Permissive-2.0` dla `webpki-roots`, `bzip2-1.0.6` dla `libbz2-rs-sys`, `MPL-2.0` dla niezmodyfikowanych modułów pośrednich `uluru` i `option-ext` oraz `NCSA` dla `libfuzzer-sys`, który jest łączony wyłącznie z celami fuzzingu.
-- **Wykluczone:** GPL, LGPL i AGPL w każdej wersji oraz licencje ograniczające dziedzinę zastosowań. Produkt nie osadza ani nie łączy kodu programów GPL lub LGPL. `deny.toml` zakazuje między innymi `sequoia-openpgp`, `openssl`, `git2` i `unrar`, każdego z podanym powodem.
+- **Wykluczone:** GPL, LGPL i AGPL w każdej wersji oraz licencje ograniczające dziedzinę zastosowań. Produkt nie zawiera ani nie łączy kodu programów objętych licencjami GPL lub LGPL. Plik `deny.toml` wyklucza między innymi moduły `sequoia-openpgp`, `openssl`, `git2` i `unrar`, z podaniem przyczyny dla każdego z nich.
 
-Strony [zależności](/pl/architecture/dependencies/) i [łańcuch dostaw](/pl/quality/supply-chain/) opisują tę samą politykę od strony budowania.
+Tę samą politykę w odniesieniu do procesu budowania opisują strony [Zależności](/pl/architecture/dependencies/) i [Łańcuch dostaw](/pl/quality/supply-chain/).
 
 ## Znaki towarowe
 
-Nazwy „Danaco”, „Danaco Nurt” i „Danaco Holding Group” są nazwami Danaco Holding Group Sp. z o.o. Sekcja 6 Apache License dopuszcza ich używanie do zwyczajowego wskazania pochodzenia produktu i do odtworzenia pliku `NOTICE`. Konwencje nazewnicze dodają:
+Nazwy „Danaco”, „Danaco Nurt” i „Danaco Holding Group” należą do Danaco Holding Group Sp. z o.o. Sekcja 6 Apache License dopuszcza ich używanie wyłącznie w zakresie zwyczajowego wskazania pochodzenia produktu i odtworzenia pliku `NOTICE`. Konwencje nazewnicze stanowią ponadto, że:
 
-- opisowe stwierdzenie, takie jak „działa z Danaco Nurt”, jest zwyczajowym użyciem;
-- zmodyfikowaną wersję programu dystrybuuje się pod nazwą Danaco Nurt za zgodą Danaco Holding Group Sp. z o.o.;
-- plik wykonywalny nazywa się `nurt` (`nurt.exe` w Windows), to jedyna nazwa programu.
+- określenie opisowe, takie jak „działa z Danaco Nurt”, stanowi użycie zwyczajowe;
+- zmodyfikowana wersja programu może być rozpowszechniana pod nazwą Danaco Nurt wyłącznie za zgodą Danaco Holding Group Sp. z o.o.;
+- plik wykonywalny nosi nazwę `nurt` (`nurt.exe` w systemie Windows) i jest to jedyna nazwa programu.
 
-Nazwa „Danaco Nurt Compatible” oraz znak programu przysługują implementacji lub integracji, która przechodzi obowiązkowe testy `nurt-conformance`. Tożsamość wizualną opisuje strona [tożsamość](/pl/design/identity/) i sekcja [projekt wizualny](/pl/design/). Zasady są w [konwencjach nazewniczych](/pl/docs/conventions/naming/) i na stronie [compatibility](/pl/docs/guide/compatibility/).
+Nazwa „Danaco Nurt Compatible” oraz znak programu przysługują implementacji lub integracji, która przechodzi obowiązkowe testy `nurt-conformance`. Identyfikację wizualną opisują dział [Design](/pl/design/) i strona [Pliki identyfikacji](/pl/design/identity/). Szczegółowe zasady zawierają [konwencje nazewnicze](/pl/docs/conventions/naming/) i strona [compatibility](/pl/docs/guide/compatibility/).
 
 ## Fonty i ikony witryny
 
-Witryna używa kroju Geist i Geist Mono na licencji SIL Open Font License 1.1 oraz ikon z zestawu Lucide na licencji ISC. Witryna serwuje oba sama.
+Witryna stosuje kroje Geist i Geist Mono na licencji SIL Open Font License 1.1 oraz ikony z zestawu Lucide na licencji ISC. Kroje pisma i ikony są udostępniane z serwera witryny, bez usług zewnętrznych.

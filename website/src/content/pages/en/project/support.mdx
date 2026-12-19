@@ -5,7 +5,7 @@ section: project
 order: 8
 eyebrow: Project
 lead: "Questions and bug reports are accepted in the repository and at support@danaco-group.pl; vulnerabilities are reported confidentially by email."
-updated: 2026-12-06
+updated: 2026-12-19
 related: [quality/security, project/contributing, project/status]
 keywords: [support, contact, issues, bug report, security report]
 ---
@@ -63,13 +63,21 @@ The second line shows the form of `nurt exec` with `--json`; replace `<program>`
 
 ## Handling security reports
 
-The security process of SECURITY.md sets these target times:
+The security policy in the file SECURITY.md sets the following target times:
 
-| Step | Target time |
-|---|---|
-| Acknowledgement of the report | within 3 business days |
-| Initial assessment and severity rating | within 10 business days |
-| Fix for a critical vulnerability | within 7 days of confirmation |
-| Coordinated public disclosure | within 90 days of the report, or earlier when a fix is released |
+<Steps>
+  <Step title="Acknowledgement of the report" meta="within 3 business days">
+    The reporter receives a confirmation that the report has been accepted for review.
+  </Step>
+  <Step title="Initial assessment and severity rating" meta="within 10 business days">
+    The report is assessed and the vulnerability is assigned a severity rating.
+  </Step>
+  <Step title="Fix for a critical vulnerability" meta="within 7 days of confirmation" tone="accent">
+    The period runs from the confirmation of the vulnerability and applies to vulnerabilities of critical severity.
+  </Step>
+  <Step title="Coordinated public disclosure" meta="within 90 days of the report">
+    Disclosure takes place no later than 90 days after the report, or earlier when the fix is released.
+  </Step>
+</Steps>
 
 The reporter is informed of the progress of the assessment and of the planned release date. Fixed vulnerabilities are described in a security advisory of the repository and in the changelog, and reporters are credited in the advisory unless they ask otherwise. The [current state](/project/status/) page lists the version and the systems; to propose a change yourself, see [Contributing](/project/contributing/).

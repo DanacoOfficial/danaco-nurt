@@ -95,7 +95,7 @@ The description holds the core group and then the selected optional groups, so t
 | Interface | Version | Rule |
 |---|---|---|
 | Request, response, report | `nurt: "1.0"` in each document | a minor version adds optional fields and new enumeration values; a reader ignores unknown optional fields |
-| Syntax trees | `nurt: "1.1"` (and `bound: "1.1"` in the bound tree) | within a major version only optional members and new node kinds are added; a newer minor version is rejected with `E_AST_VERSION`, and readers keep accepting the previous major version for at least 24 months |
+| Syntax trees | `nurt: "1.2"` (and `bound: "1.2"` in the bound tree) | within a major version only optional members and new node kinds are added; a newer minor version is rejected with `E_AST_VERSION`, and readers keep accepting the previous major version for at least 24 months |
 | Serve protocol | `nurt-rpc/1` | `initialize` checks the major version of the protocol, `abi` and `ast`, and returns the versions of the formats, the features and the limits |
 | C ABI | 1.0 | the major version must match; within it the interface only grows |
 | Tool definition | follows `nurt-request/1` | a new option becomes a new optional argument; tool names and existing arguments do not change within a major version |

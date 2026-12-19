@@ -5,7 +5,7 @@ section: ai
 order: 4
 eyebrow: AI
 lead: "1457 par zadanie–program zweryfikowanych przez Danaco Nurt, w trzech formatach rekordów, wraz z definicjami narzędzia i korpusem dokumentacji."
-updated: 2026-11-28
+updated: 2026-12-19
 related: [ai/overview, ai/model-labs, ai/benchmark, product/ai-agents]
 keywords: [pakiety treningowe, pary, czat, wywołania narzędzia, JSONL, CC BY 4.0, zbiory danych, walidacja]
 ---
@@ -32,12 +32,19 @@ Pięć pakietów służy do trenowania i oceny modeli tworzących programy Danac
 
 Polecenie `nurt-bench pairs` tworzy kandydatów na podstawie czterech źródeł. Zadania zbioru kontrolnego benchmarku są wyłączone, dzięki czemu model trenowany na parach może być oceniany na zbiorze kontrolnym.
 
-| Źródło | Wejście | Program | Kandydaci | Przyjęte |
-|---|---|---|---|---|
-| `task` | opis zadania publicznego benchmarku | program referencyjny zadania | 648 | 385 |
-| `translation` | rozwiązanie referencyjne zadania publicznego w bash lub PowerShell 7 | program referencyjny zadania | 759 | 449 |
-| `docs` | zdanie wprowadzające przykład ze strony polecenia | przykład | 613 | 578 |
-| `habit` | polecenie powłoki ze ściągawek dla użytkowników bash i PowerShell | kanoniczny program Danaco Nurt | 66 | 45 |
+<Bars
+  caption="Przyjęte pary według źródła"
+  locale="pl"
+  part="pary przyjęte"
+  whole="kandydaci"
+  total="Razem"
+  items={[
+    { name: '`task`', text: 'Wejście: opis zadania publicznego benchmarku. Program: program referencyjny zadania.', value: 385, total: 648 },
+    { name: '`translation`', text: 'Wejście: rozwiązanie referencyjne zadania publicznego w bash lub PowerShell 7. Program: program referencyjny zadania.', value: 449, total: 759 },
+    { name: '`docs`', text: 'Wejście: zdanie wprowadzające przykład na stronie polecenia. Program: ten przykład.', value: 578, total: 613 },
+    { name: '`habit`', text: 'Wejście: polecenie powłoki ze ściągawek dla użytkowników bash i PowerShell. Program: kanoniczny program Danaco Nurt.', value: 45, total: 66 },
+  ]}
+/>
 
 Łącznie przyjęto 1457 par. Pole `input_kind` określa rodzaj danych wejściowych: `nl` dla opisu po angielsku, `bash` lub `pwsh` dla polecenia powłoki. Identyfikator pary stanowi pierwszych 16 cyfr szesnastkowych skrótu SHA-256 obliczonego z rodzaju danych wejściowych, danych wejściowych i programu.
 

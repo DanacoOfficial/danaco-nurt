@@ -32,20 +32,20 @@ cargo test --workspace --doc --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 ```
 
-Zadanie Test w [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/.github/workflows/ci.yml) działa na Linuksie, macOS i Windows. Buduje z `--all-targets`, uruchamia `cargo nextest run --workspace --locked --no-fail-fast --no-tests=fail` i używa `cargo test`, gdy nie da się zainstalować nextest. Następnie uruchamia testy dokumentacji. Na Linuksie dodaje testy różnicowe poleceń plikowych (`cargo test -p nurt-files --features differential`), które porównują polecenia z programami systemu. Przepływ działa tylko w ramach kontroli wydania (`release-check.yml`), raz na wydanie, na szczycie gałęzi `release-X.Y.Z`, którą polecenie wydania uruchamia po zakończeniu prac nad wydaniem; pull request i wypchnięcie go nie uruchamiają. Lokalna weryfikacja `danaco-git-test` (`danaco-git-test --level pre-push`) go nie zastępuje. Lokalny przebieg z `NURT_PROPTEST_FULL=1` powoduje, że testy własności generują pełną liczbę przypadków (100 000 dla większości własności, kilkaset w zwykłym przebiegu).
+Zadanie Test w [`ci.yml`](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/.github/workflows/ci.yml) działa na Linuksie, macOS i Windows. Buduje z `--all-targets`, uruchamia `cargo nextest run --workspace --locked --no-fail-fast --no-tests=fail` i używa `cargo test`, gdy nie da się zainstalować nextest. Następnie uruchamia testy dokumentacji. Na Linuksie dodaje testy różnicowe poleceń plikowych (`cargo test -p nurt-files --features differential`), które porównują polecenia z programami systemu. Proces działa tylko w ramach kontroli wydania (`release-check.yml`), raz na wydanie, na ostatnim commicie gałęzi `release-X.Y.Z`, którą polecenie wydania uruchamia po zakończeniu prac nad wydaniem; pull request ani wysłanie zmian do repozytorium go nie uruchamiają. Lokalna weryfikacja `danaco-git-test` (`danaco-git-test --level pre-push`) go nie zastępuje. W lokalnym przebiegu ze zmienną `NURT_PROPTEST_FULL=1` testy właściwości generują pełną liczbę przypadków (100 000 dla większości właściwości wobec kilkuset w zwykłym przebiegu).
 
 Osobne zadanie mierzy pokrycie wierszy przez `cargo llvm-cov nextest`. Wymaga co najmniej 80 procent wierszy dla przestrzeni roboczej i 90 procent dla `nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-log`, `nurt-trash`, `nurt-fs` i `nurt-ffi`, a raport `lcov.info` przekazuje jako artefakt.
 
-Plik `.config/nextest.toml` uruchamia każdy plik testowy o nazwie `perf` osobno, z zarezerwowanymi wszystkimi wątkami maszyny (`threads-required = "num-cpus"`), dzięki czemu limity czasu zegarowego sprawdzane przez te testy są mierzone bez obciążenia od innych testów. Trzy pliki testowe korekty `lexical_regressions`, `lexical_front` i `powershell_translate` działają z limitem dwóch minut narzuconym przez uruchamiacz.
+Plik `.config/nextest.toml` uruchamia każdy plik testowy o nazwie `perf` osobno, z zarezerwowanymi wszystkimi wątkami maszyny (`threads-required = "num-cpus"`), dzięki czemu limity czasu rzeczywistego sprawdzane przez te testy są mierzone bez obciążenia od innych testów. Trzy pliki testowe korekty `lexical_regressions`, `lexical_front` i `powershell_translate` działają z limitem dwóch minut narzuconym przez program uruchamiający testy.
 
 ## Wyniki wersji 0.1.8
 
 | Przebieg | Wynik |
 |---|---|
-| Testy przestrzeni roboczej (wersja 0.1.8, Linux x86_64, 6 grudnia 2026) | 19 274 zaliczonych |
+| Testy przestrzeni roboczej (wersja 0.1.8, Linux x86_64, 6 grudnia 2026) | zaliczono 19 274 testy |
 | Testy `nurt-git-transport`, `clippy -D warnings` (wersja 0.1.8, Windows 11, 6 grudnia 2026) | 312 zaliczonych, 6 pominiętych; clippy bez ostrzeżeń |
 | Odbiór `pwsh` na czystym Debianie 13 (wersja 0.1.8, 6 grudnia 2026) | 12 scenariuszy zaliczonych, 1 pominięty (tylko Windows) |
-| Odbiór `node` na czystym Debianie 13 (wersja 0.1.8, 6 grudnia 2026) | 8 scenariuszy zaliczonych; 8 niezaliczonych (moduły ES, `execSync`, `http.createServer`, pakiety `debug` i `yargs`, narzędzia front-endu, cofnięcie `npm install`) |
+| Odbiór `node` na czystym Debianie 13 (wersja 0.1.8, 6 grudnia 2026) | 8 scenariuszy zaliczonych; 8 niezaliczonych (moduły ES, `execSync`, `http.createServer`, pakiety `debug` i `yargs`, narzędzia do budowania interfejsów użytkownika, cofnięcie `npm install`) |
 | Testy pakietów (wersja 0.1.8, 6 grudnia 2026) | 275 testów skryptów wydania zaliczonych, 1 pominięty |
 
 <Chart name="measured-runs" locale="pl" />
@@ -54,7 +54,7 @@ Zadanie Test uruchamia zestaw także na maszynie `macos-latest`.
 
 ## Uprawnienia root, limity i nietypowe woluminy
 
-Niektóre testy wymagają uprawnień albo przygotowanych woluminów. Są oznaczone `#[ignore]` z brakującym warunkiem jako powodem, a skrypt `tools/ci/prepare-test-volumes.sh` tworzy i montuje woluminy jako rzadkie pliki obrazów i zapisuje `volumes.env`. Test woluminu czyta swój wolumin ze zmiennej i podaje jej nazwę, gdy zmienna nie jest ustawiona:
+Niektóre testy wymagają uprawnień albo przygotowanych woluminów. Są oznaczone `#[ignore]` z brakującym warunkiem jako powodem, a skrypt `tools/ci/prepare-test-volumes.sh` tworzy i montuje woluminy jako rzadkie pliki obrazów i zapisuje `volumes.env`. Test woluminu odczytuje ścieżkę woluminu ze zmiennej, a gdy zmienna nie jest ustawiona, podaje jej nazwę:
 
 | Zmienna | Wolumin |
 |---|---|
@@ -73,11 +73,11 @@ Skrypt wydania `tools/release/build-release.sh` buduje Linux x86_64 i aarch64 z 
 
 ## Testy archiwów wydania i pakietów
 
-`tools/release/scenarios.sh` powtarza 22 scenariusze funkcjonalne (T01 do T21 oraz 2.11) na zbudowanym pliku wykonywalnym, każdy w osobnym pustym katalogu z własnymi `HOME`, `XDG_STATE_HOME` i `XDG_CONFIG_HOME`. Scenariusz T12 uruchamia `replace` i `undo` na 3000 plików w czasie do 60 sekund każde; scenariusze z podwyższonymi uprawnieniami T20 i T21 wymagają `sudo` na Linuksie i konsoli z podwyższonymi uprawnieniami na Windows. Z archiwum `gnu` wersji 0.1.8 zaliczono 18 z 19 scenariuszy działających na Linuksie; T12 przekroczył limit, cofnięcie trwało 83,4 sekundy, a T05, T10 i T21 wymagają Windows (Debian 13 w maszynie wirtualnej, 6 grudnia 2026).
+`tools/release/scenarios.sh` powtarza 22 scenariusze funkcjonalne (T01 do T21 oraz 2.11) na zbudowanym pliku wykonywalnym, każdy w osobnym pustym katalogu z własnymi `HOME`, `XDG_STATE_HOME` i `XDG_CONFIG_HOME`. Scenariusz T12 wykonuje `replace` i `undo` na 3000 plikach, każde w czasie do 60 sekund; scenariusze z podwyższonymi uprawnieniami T20 i T21 wymagają `sudo` na Linuksie i konsoli z podwyższonymi uprawnieniami na Windows. Z archiwum `gnu` wersji 0.1.8 zaliczono 18 z 19 scenariuszy działających na Linuksie; T12 przekroczył limit, cofnięcie trwało 83,4 sekundy, a T05, T10 i T21 wymagają Windows (Debian 13 w maszynie wirtualnej, 6 grudnia 2026).
 
-`tools/release/clean-linux-check.sh` uruchamia archiwum w kontenerze minimalnego obrazu: archiwum `gnu` w `debian:stable-slim`, a archiwum `musl` w `alpine:latest`. Rozpakowuje archiwum, uruchamia `nurt version` i `nurt doctor`, zmienia plik, cofa zmianę i sprawdza stan po cofnięciu. Oba archiwa 0.1.8 zakończyły się kodem wyjścia 0 pod podmanem (Debian 13, 6 grudnia 2026).
+`tools/release/clean-linux-check.sh` uruchamia archiwum w kontenerze minimalnego obrazu: archiwum `gnu` w `debian:stable-slim`, a archiwum `musl` w `alpine:latest`. Rozpakowuje archiwum, uruchamia `nurt version` i `nurt doctor`, zmienia plik, cofa zmianę i sprawdza stan po cofnięciu. Sprawdzenie obu archiwów wersji 0.1.8 zakończyło się kodem wyjścia 0 w środowisku Podman (Debian 13, 6 grudnia 2026 r.).
 
 
-Testy pakietów w `packaging/tests` obejmują instalatory, pakiet Debian, manifesty i kontrole zależności, uruchamiane przez `packaging.yml`; przepływ buduje pakiety Debian i RPM, uruchamia `lintian` i instaluje pakiety w czystych kontenerach.
+Testy pakietów w `packaging/tests` obejmują instalatory, pakiet Debian, manifesty i kontrole zależności, uruchamiane przez `packaging.yml`; proces buduje pakiety Debian i RPM, uruchamia `lintian` i instaluje pakiety w czystych kontenerach.
 
 Dalej: [zgodność](/pl/quality/conformance/) dla porównania z git i powiązań oraz [wydajność](/pl/quality/performance/) dla testów skali.

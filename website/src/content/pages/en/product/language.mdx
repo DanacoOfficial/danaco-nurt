@@ -5,7 +5,7 @@ section: product
 order: 4
 eyebrow: Product
 lead: "A Nurt program is a pipeline of commands that process records with named fields. Before execution, the program is parsed, minor notation errors are corrected, and the program is verified against the command definitions."
-updated: 2026-12-04
+updated: 2026-12-19
 related: [product/commands, product/effect-reports, product/trash-and-undo, architecture/engine]
 keywords: [language, pipeline, records, stages, control constructs, corrections, error codes, check]
 ---
@@ -55,16 +55,35 @@ The key path syntax is defined in the [key path specification](/docs/specificati
 
 A pipeline is executed in a fixed sequence of steps; steps 0 to 4 make no changes.
 
-| Step | Name | Changes |
-|---|---|---|
-| 0, 1 | parse, bind | none |
-| 2 | read | read only |
-| 3 | check (`assert`) | none; an unmet condition stops execution |
-| 4 | plan | read only; `preview` mode ends at this step |
-| 5 | apply | changes within a trash transaction |
-| 5a | after | none |
-| 6 | verify | a failure rolls the changes back |
-| 7 | report | none |
+<Steps>
+  <Step number="0" title="Parse" code="parse" meta="no change">
+    The text of the program is corrected and parsed into the surface tree.
+  </Step>
+  <Step number="1" title="Bind to the catalog" code="bind" meta="no change">
+    The tree is bound to the command definitions, and every stage passes a static check.
+  </Step>
+  <Step number="2" title="Read" code="read" meta="read only">
+    Sources and transforms produce records.
+  </Step>
+  <Step number="3" title="Check" code="check" meta="no change">
+    The conditions of `assert` are checked before any change; an unmet condition stops execution.
+  </Step>
+  <Step number="4" title="Plan" code="plan" meta="read only">
+    The modifying command computes its targets. Execution in `preview` mode ends at this step.
+  </Step>
+  <Step number="5" title="Apply" code="apply" meta="change" tone="accent">
+    The modifying command applies its changes in a trash transaction.
+  </Step>
+  <Step number="5a" title="Stages after the change" code="after" meta="no change">
+    The commands that follow the modification read the records that describe the changes.
+  </Step>
+  <Step number="6" title="Verify" code="verify" meta="rollback on failure" tone="pipe">
+    The `verify` pipeline runs; its failure rolls the changes back.
+  </Step>
+  <Step number="7" title="Report" code="report" meta="no change">
+    The change report is built.
+  </Step>
+</Steps>
 
 A pipeline may contain one modifying command or one command that runs a program; a second such command results in the error `E_ONE_EFFECT`, and the first proposed correction places both pipelines in a `steps` block. Only `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort` and `group` may follow a modifying command. The `verify` command is the last element of a pipeline and rolls the changes back if verification fails:
 

@@ -24,7 +24,7 @@ Model korzysta z jednego narzędzia o nazwie `nurt`. Danymi wejściowymi narzęd
 | Serwer JSON-RPC | `nurt serve --stdio` | aplikacje z własną pętlą agenta; jeden proces na sesję lub projekt |
 | Biblioteka C | `libnurt`, `nurt.h` | wywołania bez modyfikacji w procesie aplikacji (`nurt_check`, `nurt_describe`, `nurt_correct`) |
 
-[Powiązania językowe](/pl/product/integrations/) korzystają z `nurt serve` i `libnurt`, a [przewodnik integratora](/pl/docs/integrators/) opisuje całą integrację.
+[Biblioteki językowe](/pl/product/integrations/) korzystają z `nurt serve` i `libnurt`, a [przewodnik integratora](/pl/docs/integrators/) opisuje całą integrację.
 
 ## Definicja narzędzia
 
@@ -41,7 +41,7 @@ Dostępne formaty to `anthropic`, `openai`, `openai-strict`, `openai-responses`,
 
 Wywołanie zawiera dokładnie jedno z pól `program`, `ast`, `cursor` lub `accept` oraz opcje wywołania, takie jak `preview`, `base`, `limit`, `fields` i `session`. Raport z wypełnionym polem `error` aplikacja przekazuje modelowi jako błąd narzędzia, dzięki czemu model może odczytać pole `fix` i poprawić wywołanie.
 
-Poprawka dotycząca obiektu zmiany jest decyzją wywołującego: `remvoe "/home/user/app/build"` zwraca `E_AMBIGUOUS` z uszeregowanymi propozycjami, a `{"accept": "c1"}` wykonuje wybraną w podanej postaci. Kilka potoków wprowadzających zmiany kończy się błędem `E_ONE_EFFECT`, którego pierwsza propozycja łączy je w jeden blok `steps { … }` ([wywołania narzędzia](/pl/docs/integrators/tool-calls/), [język](/pl/docs/guide/language/)).
+Poprawka dotycząca obiektu zmiany jest decyzją wywołującego: `remvoe "/home/user/app/build"` zwraca `E_AMBIGUOUS` z uszeregowanymi propozycjami, a `{"accept": "c1"}` wykonuje wybraną propozycję w podanej postaci. Kilka potoków wprowadzających zmiany kończy się błędem `E_ONE_EFFECT`, którego pierwsza propozycja łączy je w jeden blok `steps { … }` ([wywołania narzędzia](/pl/docs/integrators/tool-calls/), [język](/pl/docs/guide/language/)).
 
 Wynik przekraczający `limit` zawiera `report.next_cursor`, a skrócona odpowiedź kończy się wskazówką `more: next`; odczyt kolejnej strony lub części nigdy nie wykonuje programu ponownie, a zachowane części wygasają domyślnie po godzinie ([obsługa dużych wyników](/pl/docs/guides/large-results/)).
 
@@ -68,7 +68,7 @@ Operacje wymagające uprawnień administratora przyjmują parametr wywołania `p
 
 ## Kontrola programu przed wykonaniem
 
-Aplikacja nadrzędna stosuje własną politykę na podstawie danych wyznaczanych bez wprowadzania zmian. Metoda `check` zwraca, po korekcie i weryfikacji programu, najsilniejszy rodzaj efektu (`read`, `local`, `external`, `process`), najsłabszą odwracalność, ścieżki, adresy sieciowe oraz programy zewnętrzne. Metoda `run` z parametrem `preview: true` wymienia obiekty, które program by zmienił.
+Aplikacja nadrzędna stosuje własną politykę na podstawie danych wyznaczanych bez wprowadzania zmian. Metoda `check` zwraca, po korekcie i weryfikacji programu, najsilniejszy rodzaj skutku (`read`, `local`, `external`, `process`), najsłabszą odwracalność, ścieżki, adresy sieciowe oraz programy zewnętrzne. Metoda `run` z parametrem `preview: true` wymienia obiekty, które program by zmienił.
 
 ```python
 check = nurt.check(program)
@@ -81,7 +81,7 @@ response = nurt.run(program)
 
 Przykład pochodzi ze strony [kontrola programów](/pl/docs/integrators/policy/). Aplikacja, która pyta użytkownika przed zmianą, wykonuje program z `preview: true`, pokazuje wynik, a następnie wykonuje go bez tego parametru.
 
-Program samodzielnie wstrzymuje zmiany o podwyższonym ryzyku: zmiana powyżej progu `scope.approve_targets` lub `scope.approve_bytes`, zmiana poza katalogiem projektu i katalogiem tymczasowym (`scope.zones`), połączenie z adresem lokalnym oraz efekt zewnętrzny lub nieodwracalny, taki jak `git.push`, kończą się błędem `E_APPROVAL_REQUIRED` z planem zmian, a pole `fix` podaje opcję wywołania `approve: true`. Ścieżka chroniona, taka jak `/`, nigdy nie jest usuwana ani przenoszona.
+Program samodzielnie wstrzymuje zmiany o podwyższonym ryzyku: zmiana powyżej progu `scope.approve_targets` lub `scope.approve_bytes`, zmiana poza katalogiem projektu i katalogiem tymczasowym (`scope.zones`), połączenie z adresem lokalnym oraz skutek zewnętrzny lub nieodwracalny, taki jak `git.push`, kończą się błędem `E_APPROVAL_REQUIRED` z planem zmian, a pole `fix` podaje opcję wywołania `approve: true`. Ścieżka chroniona, taka jak `/`, nigdy nie jest usuwana ani przenoszona.
 
 ## Wykonanie zdalne i zdarzenia
 

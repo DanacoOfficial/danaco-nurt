@@ -5,7 +5,7 @@ section: quality
 order: 8
 eyebrow: Quality
 lead: "Rules for code, commits and files in the repository, and the automated checks that enforce them."
-updated: 2026-12-08
+updated: 2026-12-19
 related: [quality/supply-chain, project/contributing, quality/testing]
 keywords: [clippy, rustfmt, conventional commits, DCO, hygiene, headers, CI, review]
 ---
@@ -31,16 +31,22 @@ Naming is fixed too: the product is "Danaco Nurt", the executable `nurt`; comman
 
 Commit messages follow Conventional Commits 1.0.0: `<type>(<scope>)[!]: <summary>` ([commit conventions](/docs/conventions/commits/)).
 
-| Part | Rule |
-|---|---|
-| `type` | `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `style`, `chore`, `revert` |
-| `scope` | a crate name without the `nurt-` prefix, or one of the areas `workspace`, `deps`, `ci`, `spec`, `catalog`, `tables`, `docs`, `tools`, `release`, `repo`, `bindings`, `packaging`, `integrations` (the list `AREAS` of `check-commits.sh`) |
-| `summary` | imperative mood, starts with a lowercase letter, no final period, first line at most 72 characters |
-| footers | `BREAKING CHANGE:` with `!` after the scope; `Refs:` or `Closes:`; `Signed-off-by:` matching the author |
-
-```text
-feat(trash): record the pre-image of truncated files
-```
+<Anatomy
+  caption="Structure of a commit message"
+  example={[
+    { text: 'feat', part: 'type' },
+    { text: '(' },
+    { text: 'trash', part: 'scope' },
+    { text: '): ' },
+    { text: 'record the pre-image of truncated files', part: 'summary' },
+  ]}
+  parts={[
+    { name: 'type', label: 'type', rule: 'One of: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `style`, `chore`, `revert`.' },
+    { name: 'scope', label: 'scope', rule: 'A crate name without the prefix `nurt-`, or one of the areas of the list `AREAS` in the script `check-commits.sh`: `workspace`, `deps`, `ci`, `spec`, `catalog`, `tables`, `docs`, `tools`, `release`, `repo`, `bindings`, `packaging`, `integrations`.' },
+    { name: 'summary', label: 'summary', rule: 'Imperative mood, starting with a lowercase letter, without a final period; the first line of the message has at most 72 characters.' },
+    { name: 'footer', label: 'footers', rule: '`BREAKING CHANGE:` together with `!` after the scope; `Refs:` or `Closes:`; `Signed-off-by:` matching the author of the commit.' },
+  ]}
+/>
 
 Every commit carries the sign-off of the Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <range>` checks the subject and the trailer of each commit in a range and exits with 1 when any commit is invalid. The local verification of `danaco-git-test` runs it on the commits of every pull request (hooks `pre-commit` and `pre-push` in `.githooks`), and the job of the same name in `ci.yml` runs it on `origin/main..HEAD` in the full run of a release. The script skips the commits listed in `tools/ci/commits-allow.txt`, which were published before the checks applied to them.
 
@@ -62,7 +68,7 @@ The checks `content`, `style` and `headers` of version 0.1.8 passed (6 December 
 
 ## Code review and continuous integration
 
-A pull request is merged only when these commands succeed. Two levels of checks apply: the local verification, which the Danaco program `danaco-git-test` runs through the git hooks in `.githooks` and which the agent starts by hand with `danaco-git-test --level pre-push` (configuration `.github/verify.json`, mode `report`, exceptions in `.github/verify-exceptions.tsv`; after the level `full` or `release` it posts the commit status `danaco/verification` with `--post-status`), and the full check of a release on GitHub Actions (`release-check.yml`), started once by the release command when the work of the release is complete, which runs the formatting, lint and test commands on Linux, macOS and Windows:
+A pull request is merged only when these commands succeed. Two levels of checks apply: the local verification, which the Danaco program `danaco-git-test` runs through the git hooks in `.githooks` and which the agent starts by hand with `danaco-git-test --level pre-push` (configuration `.github/git-test.json`, mode `report`, exceptions in `.github/git-test-exceptions.tsv`; after the level `full` or `release` it posts the commit status `danaco/verification` with `--post-status`), and the full check of a release on GitHub Actions (`release-check.yml`), started once by the release command when the work of the release is complete, which runs the formatting, lint and test commands on Linux, macOS and Windows:
 
 ```sh
 cargo fmt --all --check

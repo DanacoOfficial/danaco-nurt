@@ -5,7 +5,7 @@ section: project
 order: 8
 eyebrow: Projekt
 lead: "Pytania i zgłoszenia błędów przyjmuje repozytorium oraz adres support@danaco-group.pl; podatności zgłasza się poufnie pocztą elektroniczną."
-updated: 2026-12-06
+updated: 2026-12-19
 related: [quality/security, project/contributing, project/status]
 keywords: [wsparcie, kontakt, zgłoszenia, zgłoszenie błędu, zgłoszenie podatności]
 ---
@@ -16,41 +16,41 @@ keywords: [wsparcie, kontakt, zgłoszenia, zgłoszenie błędu, zgłoszenie poda
 
 ## Kanały kontaktu
 
-| Chcesz | Przejdź do |
+| Sprawa | Właściwy kanał |
 |---|---|
-| Zrozumieć, jak coś działa | [dokumentacji](/pl/docs/guide/): przewodnik, opis poleceń, zbiór przepisów, ściągawki i specyfikacja |
-| Zgłosić błąd lub zaproponować funkcję | [zgłoszeń repozytorium](https://github.com/DanacoOfficial/danaco-nurt/issues); repozytorium udostępnia formularz zgłoszenia błędu i formularz propozycji funkcji |
-| Zadać pytanie lub skontaktować się z opiekunami | `support@danaco-group.pl` |
-| Zgłosić podejrzenie podatności | `support@danaco-group.pl`, temat zaczynający się od `[security] nurt` |
-| Zgłosić naruszenie Kodeksu postępowania | `support@danaco-group.pl` |
-| Zgłosić barierę dostępności w tej witrynie | `support@danaco-group.pl`; zob. [Dostępność](/pl/legal/accessibility/) |
+| Zasady działania programu | [Dokumentacja](/pl/docs/guide/): przewodnik, opis poleceń, książka kucharska, ściągawki i specyfikacja |
+| Zgłoszenie błędu lub propozycja funkcji | [Zgłoszenia w repozytorium](https://github.com/DanacoOfficial/danaco-nurt/issues); repozytorium udostępnia formularz zgłoszenia błędu i formularz propozycji funkcji |
+| Pytania i kontakt z opiekunami projektu | `support@danaco-group.pl` |
+| Podejrzenie podatności | `support@danaco-group.pl`, temat rozpoczynający się od `[security] nurt` |
+| Naruszenie kodeksu postępowania | `support@danaco-group.pl` |
+| Bariera dostępności w witrynie | `support@danaco-group.pl`; zasady opisuje strona [Dostępność](/pl/legal/accessibility/) |
 
-Przed otwarciem zgłoszenia przeszukaj istniejące. Zgłoszenie otwiera się jednym z formularzy repozytorium.
+Przed otwarciem zgłoszenia należy sprawdzić, czy sprawa nie została już zgłoszona. Zgłoszenie otwiera się za pomocą jednego z formularzy repozytorium.
 
 ## Pomoc w programie i dokumentacji
 
-Program odpowiada na pytania o siebie. `nurt help [topic]` wypisuje pomoc języka i tematu, `nurt catalog [command | group]` wypisuje sygnaturę i opis polecenia lub grupy, a `nurt doctor` zgłasza właściwości systemu plików, uprawnienia, usługę i serwery języka. Każdy błąd niesie stały kod (`E_...`), pozycję i korektę. Archiwa wydania zawierają dokumentację jako witrynę działającą bez sieci w katalogu `doc/`; otwórz `doc/index.html`. Dokumentacja w sieci ma jedną stronę dla każdego polecenia, z przykładami, które uruchamia budowa dokumentacji.
+Program zawiera wbudowaną pomoc. Polecenie `nurt help [topic]` wyświetla pomoc dotyczącą języka i wybranego tematu, `nurt catalog [command | group]` wyświetla sygnaturę i opis polecenia lub grupy, a `nurt doctor` raportuje właściwości systemu plików, uprawnienia, stan usługi i serwery języka. Każdy komunikat o błędzie zawiera stały kod (`E_...`), pozycję i propozycję poprawki. Archiwa wydania zawierają w katalogu `doc/` dokumentację w postaci witryny działającej bez dostępu do sieci; stroną startową jest plik `doc/index.html`. Dokumentacja internetowa zawiera odrębną stronę dla każdego polecenia, z przykładami uruchamianymi podczas budowania dokumentacji.
 
 ## Zgłaszanie podatności
 
-Podatność zgłasza się e-mailem na adres `support@danaco-group.pl` z tematem zaczynającym się od `[security] nurt`. Zgłoszenia mogą być w języku angielskim lub polskim. Zgłoszenie zawiera:
+Podatność zgłasza się pocztą elektroniczną na adres `support@danaco-group.pl`, w wiadomości o temacie rozpoczynającym się od `[security] nurt`. Zgłoszenia przyjmuje się w języku angielskim lub polskim. Zgłoszenie zawiera:
 
-- dotkniętą wersję, rewizję lub artefakt wydania;
+- wersję, commit lub plik wydania, którego dotyczy podatność;
 - system operacyjny i architekturę;
-- opis problemu i wprowadzonych przez niego zmian;
+- opis podatności i jej skutków;
 - kroki odtworzenia, dowód koncepcji lub minimalny program Nurt;
 - znane środki zaradcze.
 
-Zakres, przebieg postępowania i weryfikację wydań opisują [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/SECURITY.md) i strona [bezpieczeństwo](/pl/quality/security/).
+Zakres polityki, przebieg postępowania i weryfikację wydań opisują plik [SECURITY.md](https://github.com/DanacoOfficial/danaco-nurt/blob/v0.1.13/SECURITY.md) i strona [Bezpieczeństwo](/pl/quality/security/).
 
 ## Zawartość zgłoszenia błędu
 
-Formularz zgłoszenia błędu w repozytorium pyta o poniższe pozycje i są one tym, czego opiekun potrzebuje, by odtworzyć problem.
+Formularz zgłoszenia błędu w repozytorium zawiera poniższe pola; ich wypełnienie umożliwia opiekunowi odtworzenie błędu.
 
-1. **Wersja.** Uruchom `nurt --version`. Polecenie wypisuje `nurt <version> (<commit> <date>)`, wiersz praw autorskich i licencję; część w nawiasie jest pomijana, gdy plik wykonywalny zbudowano bez danych repozytorium. `nurt version` wypisuje w pierwszym wierszu wersję w postaci `nurt <version>`. Dla kompilacji ze źródeł podaj rewizję.
-2. **System operacyjny, jego wersja i architektura**, na przykład Ubuntu 24.04, x86_64. `nurt doctor` zgłasza właściwości systemu plików, uprawnienia, usługę i serwery języka, które znalazł.
-3. **Minimalny program odtwarzający problem.** Używaj przykładowych ścieżek, takich jak `/home/user`, a nie ścieżek swojego komputera.
-4. **Wynik rzeczywisty: zwrócony raport lub błąd**, najlepiej w postaci JSON. Każde uruchomienie zwraca raport zmian, a błąd niesie stały kod (`E_...`), pozycję i korektę, więc raport wskazuje etap i kod niepowodzenia.
+1. **Wersja.** Wersję podaje polecenie `nurt --version`, które wyświetla `nurt <version> (<commit> <date>)`, wiersz praw autorskich i licencję; część w nawiasie jest pomijana, gdy plik wykonywalny zbudowano bez danych repozytorium. Polecenie `nurt version` wyświetla w pierwszym wierszu wersję w postaci `nurt <version>`. W przypadku kompilacji ze źródeł należy podać również identyfikator commitu.
+2. **System operacyjny, jego wersja i architektura**, na przykład Ubuntu 24.04, x86_64. Polecenie `nurt doctor` raportuje wykryte właściwości systemu plików, uprawnienia, stan usługi i serwery języka.
+3. **Najkrótszy program odtwarzający błąd.** Program powinien zawierać ścieżki przykładowe, takie jak `/home/user`, a nie rzeczywiste ścieżki komputera zgłaszającego.
+4. **Wynik rzeczywisty: zwrócony raport lub komunikat o błędzie**, najlepiej w formacie JSON. Każde uruchomienie zwraca raport zmian, a komunikat o błędzie zawiera stały kod (`E_...`), pozycję i propozycję poprawki, dzięki czemu raport wskazuje etap i przyczynę niepowodzenia.
 5. **Wynik oczekiwany.**
 6. **Kontekst:** używana konfiguracja i integracja (wiersz poleceń, biblioteka lub serwer Model Context Protocol).
 
@@ -59,17 +59,25 @@ nurt --version
 nurt exec --json '<program>'
 ```
 
-Drugi wiersz pokazuje postać `nurt exec` z opcją `--json`; zastąp `<program>` minimalnym programem. Dokładne opcje opisuje strona [wiersz poleceń](/pl/docs/guide/command-line/).
+Drugi wiersz przedstawia wywołanie `nurt exec` z opcją `--json`; w miejsce `<program>` należy wpisać najkrótszy program odtwarzający błąd. Pełny wykaz opcji zawiera strona [wiersz poleceń](/pl/docs/guide/command-line/).
 
 ## Obsługa zgłoszeń bezpieczeństwa
 
-Proces bezpieczeństwa z SECURITY.md ustala następujące czasy docelowe:
+Polityka bezpieczeństwa zapisana w pliku SECURITY.md ustala następujące terminy docelowe:
 
-| Krok | Czas docelowy |
-|---|---|
-| Potwierdzenie przyjęcia zgłoszenia | w ciągu 3 dni roboczych |
-| Wstępna ocena i klasyfikacja wagi | w ciągu 10 dni roboczych |
-| Poprawka krytycznej podatności | w ciągu 7 dni od potwierdzenia |
-| Skoordynowane ujawnienie publiczne | w ciągu 90 dni od zgłoszenia lub wcześniej, gdy wyjdzie poprawka |
+<Steps>
+  <Step title="Potwierdzenie przyjęcia zgłoszenia" meta="do 3 dni roboczych">
+    Zgłaszający otrzymuje potwierdzenie, że zgłoszenie zostało przyjęte do rozpatrzenia.
+  </Step>
+  <Step title="Wstępna ocena i klasyfikacja wagi" meta="do 10 dni roboczych">
+    Zgłoszenie zostaje ocenione, a podatności zostaje przypisany stopień ważności.
+  </Step>
+  <Step title="Poprawka podatności krytycznej" meta="do 7 dni od potwierdzenia" tone="accent">
+    Termin liczy się od potwierdzenia podatności i dotyczy podatności o krytycznym stopniu ważności.
+  </Step>
+  <Step title="Skoordynowane ujawnienie publiczne" meta="do 90 dni od zgłoszenia">
+    Ujawnienie następuje najpóźniej po 90 dniach od zgłoszenia albo wcześniej, z chwilą wydania poprawki.
+  </Step>
+</Steps>
 
-Zgłaszający jest informowany o postępie oceny i o planowanej dacie wydania. Naprawione podatności opisuje komunikat bezpieczeństwa repozytorium i dziennik zmian, a zgłaszający są wymieniani w komunikacie, chyba że zastrzegą inaczej. Strona [stan bieżący](/pl/project/status/) podaje wersję i systemy; aby samodzielnie zaproponować zmianę, zob. [Współtworzenie](/pl/project/contributing/).
+Zgłaszający jest informowany o postępie oceny i o planowanej dacie wydania. Usunięte podatności opisują komunikat bezpieczeństwa repozytorium i rejestr zmian; komunikat wymienia zgłaszających, o ile nie zastrzegą oni inaczej. Bieżącą wersję i obsługiwane systemy podaje strona [Stan bieżący](/pl/project/status/), a zasady zgłaszania własnych zmian opisuje strona [Współtworzenie](/pl/project/contributing/).

@@ -6,7 +6,7 @@
 // Responsibility:   The Polish content of the landing pages of the sections. Every statement summarises a page of the section; figures that the build counts come from website.src.data.facts.
 // Dependencies:     website.src.data.facts, website.src.data.section-pages.types
 // Author:           Danaco Official
-// Version:          0.1.13, 2026-12-08
+// Version:          0.1.13, 2026-12-19
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { commandCount, commandGroupCount } from '../facts';
@@ -22,7 +22,7 @@ export const sectionPagesPl: SectionPagesContent = {
       lead: `Danaco Nurt łączy w jednym pliku wykonywalnym ${commandCount} poleceń do operacji na plikach, tekście, danych strukturalnych, kodzie źródłowym, repozytoriach Git, procesach i konfiguracji systemów Linux, Windows i macOS.`,
       points: [
         { title: 'Walidacja przed wykonaniem', text: 'Nurt weryfikuje nazwy poleceń, parametry i typy wartości przed wprowadzeniem jakichkolwiek zmian. Komunikat błędu zawiera kod, lokalizację w programie i proponowaną poprawkę.' },
-        { title: 'Wycofywanie zmian', text: 'Każda modyfikacja plików jest rejestrowana w dzienniku zmian. Polecenie history wyświetla wykonane operacje, undo przywraca stan sprzed wybranej operacji, a redo ponownie ją stosuje.' },
+        { title: 'Wycofywanie zmian', text: 'Każda modyfikacja plików jest rejestrowana w dzienniku operacji. Polecenie history wyświetla wykonane operacje, undo przywraca stan sprzed wybranej operacji, a redo ponownie ją stosuje.' },
         { title: 'Raport z każdej zmiany', text: 'Po każdym wykonaniu Nurt zwraca raport zmian w formacie tekstowym, JSON lub Markdown, zgodny z opublikowanym schematem.' },
         { title: 'Bez narzędzi zewnętrznych', text: 'Obsługa Git, archiwów, HTTP, dokumentów i administracji systemem jest wbudowana w program. Nurt nie wymaga instalacji git, curl, unzip ani innych narzędzi.' },
       ],
@@ -139,7 +139,7 @@ export const sectionPagesPl: SectionPagesContent = {
           ['Wywołanie programu', '`nurt exec "<program>"`', 'host uruchamia osobny proces dla każdego wywołania'],
           ['Serwer Model Context Protocol', '`nurt mcp` lub `nurt mcp --http <address>`', 'uruchamiany przez klienta MCP; integracja nie wymaga własnego kodu'],
           ['Serwer JSON-RPC', '`nurt serve --stdio`', 'platformy z własną pętlą agenta; jeden proces na sesję lub projekt'],
-          ['Biblioteka C i powiązania', '`libnurt`, `nurt.h` oraz `bindings/`', 'walidacja i analiza programów w procesie hosta; powiązania dla Python, TypeScript, Go, Java i .NET'],
+          ['Interfejs C i biblioteki językowe', '`libnurt`, `nurt.h` oraz `bindings/`', 'walidacja i analiza programów w procesie programu nadrzędnego; biblioteki dla języków Python, TypeScript, Go, Java i .NET'],
         ],
       },
     },
@@ -166,20 +166,20 @@ export const sectionPagesPl: SectionPagesContent = {
   },
 
   quality: {
-    numbers: { eyebrow: 'Wyniki', title: 'Wyniki testów wydania 0.1.9' },
+    numbers: { eyebrow: 'Wyniki', title: 'Wyniki testów i pomiarów' },
     checks: {
-      eyebrow: 'Co jest sprawdzane',
+      eyebrow: 'Zakres kontroli',
       title: 'Te same kontrole przed każdym wydaniem',
-      lead: 'Kontrola wydania obejmuje formatowanie i analizę statyczną kodu, budowę i testy projektu w systemach Linux i Windows, dokumentację i zależności; przepływy repozytorium definiują te same kontrole, łącznie z macOS i pokryciem kodu testami.',
+      lead: 'Kontrola wydania obejmuje formatowanie i analizę statyczną kodu, budowanie i testy projektu w systemach Linux i Windows, dokumentację oraz zależności; procesy ciągłej integracji repozytorium definiują te same kontrole, łącznie z systemem macOS i pomiarem pokrycia kodu testami.',
       action: 'Pełna mapa kontroli',
       table: {
-        columns: ['Kontrola', 'Co weryfikuje', 'Wynik'],
+        columns: ['Kontrola', 'Przedmiot kontroli', 'Wynik'],
         rows: [
           ['Testy jednostkowe i integracyjne', 'działanie modułów i poleceń zgodnie ze specyfikacją', '20 114 zaliczonych (wersja 0.1.13, Linux, kontrola wydania z 18 grudnia 2026)'],
           ['Testy porównawcze z Git', 'polecenia `git.*` dają ten sam stan repozytorium co `git`, a ich wycofanie przywraca stan początkowy', '778 z 778 zgodnych (wersja 0.1.9)'],
-          ['Scenariusze na czystym systemie', 'działanie archiwów wydania w minimalnej instalacji Debian 13', '19 z 19 scenariuszy linuksowych zaliczonych, 3 pominięte, bo wymagają Windows, z archiwum `gnu` (wersja 0.1.9)'],
+          ['Scenariusze na czystym systemie', 'działanie archiwów wydania w minimalnej instalacji Debian 13', '19 z 19 scenariuszy dla systemu Linux zaliczonych, 3 pominięte jako wymagające systemu Windows; archiwum `gnu` (wersja 0.1.9)'],
           ['Pokrycie kodu', 'udział wierszy kodu wykonywanych przez testy', 'wymagane 80 procent dla całego projektu i 90 procent dla sześciu modułów krytycznych'],
-          ['Analiza statyczna i formatowanie', 'formatowanie kodu, ostrzeżenia kompilatora i clippy', '`fmt` bez zmian; `clippy -D warnings` bez ostrzeżeń na Linuksie (wersja 0.1.9)'],
+          ['Analiza statyczna i formatowanie', 'formatowanie kodu, ostrzeżenia kompilatora i clippy', '`fmt` bez zmian; `clippy -D warnings` bez ostrzeżeń w systemie Linux (wersja 0.1.9)'],
           ['Polityka zależności', 'licencje, źródła i znane podatności bibliotek zewnętrznych', 'zaliczona, bez uwag (wersja 0.1.9)'],
           ['Testy pakietów', 'poprawność instalatorów, pakietów i manifestów', '277 testów skryptów wydania zaliczonych, 1 pominięty (wersja 0.1.9)'],
         ],
@@ -191,8 +191,8 @@ export const sectionPagesPl: SectionPagesContent = {
       cells: [
         { slug: 'testing', icon: 'flask-conical', title: 'Testowanie', note: 'Zestawy testów, obsługiwane platformy, testy odbiorcze na czystych systemach i nietypowych woluminach.' },
         { slug: 'conformance', icon: 'check-check', title: 'Zgodność', note: 'Porównanie z Git, specyfikacja języka i testy zgodności bibliotek.' },
-        { slug: 'performance', icon: 'gauge', title: 'Wydajność', note: 'Wydajność wyszukiwania i zamiany, koszt dziennika zmian, limity wykonania i testy skali.' },
-        { slug: 'reliability', icon: 'hard-drive', title: 'Niezawodność', note: 'Gwarancje dziennika zmian po awarii i przy zapełnionym dysku oraz operacje oznaczane jako nieodwracalne.' },
+        { slug: 'performance', icon: 'gauge', title: 'Wydajność', note: 'Wydajność wyszukiwania i zamiany, koszt zachowywania poprzedniej zawartości w koszu, limity wykonania i testy skali.' },
+        { slug: 'reliability', icon: 'hard-drive', title: 'Niezawodność', note: 'Gwarancje kosza po awarii i przy zapełnionym dysku oraz operacje oznaczane jako nieodwracalne.' },
         { slug: 'security', icon: 'shield-check', title: 'Bezpieczeństwo', note: 'Model bezpieczeństwa, ochrona ścieżek systemowych, zgłaszanie podatności i kontrole w ciągłej integracji.' },
         { slug: 'supply-chain', icon: 'package-check', title: 'Łańcuch dostaw i wydania', note: 'Polityka zależności, proces budowy i podpisywania wydań oraz weryfikacja sum kontrolnych i podpisów.' },
         { slug: 'engineering-standards', icon: 'list-checks', title: 'Standardy inżynierskie', note: 'Standardy kodu, konwencja commitów, nagłówki licencyjne i automatyczne kontrole zgodności.' },
@@ -212,7 +212,7 @@ export const sectionPagesPl: SectionPagesContent = {
         { index: '2', name: 'read', text: 'Polecenia źródłowe i przekształcające zwracają rekordy.', effect: 'tylko odczyt' },
         { index: '3', name: 'check', text: 'Warunki assert sprawdzane przed wprowadzeniem zmian.', effect: 'brak' },
         { index: '4', name: 'plan', text: 'Polecenie modyfikujące wyznacza zbiór zmian; w tym miejscu kończy się tryb preview.', effect: 'tylko odczyt' },
-        { index: '5', name: 'apply', text: 'Zmiany są wprowadzane w transakcji dziennika, po zapisaniu kopii plików.', effect: 'zmiana', change: true },
+        { index: '5', name: 'apply', text: 'Zmiany są wprowadzane w transakcji kosza, po zachowaniu poprzedniej zawartości plików.', effect: 'zmiana', change: true },
         { index: '5a', name: 'after', text: 'Kolejne polecenia odczytują rekordy opisujące wprowadzone zmiany.', effect: 'brak' },
         { index: '6', name: 'verify', text: 'Weryfikacja verify; niepowodzenie powoduje automatyczne wycofanie zmian.', effect: 'wycofanie' },
         { index: '7', name: 'report', text: 'Generowanie raportu zmian.', effect: 'brak' },
@@ -227,15 +227,15 @@ export const sectionPagesPl: SectionPagesContent = {
         { command: 'nurt mcp', name: 'Serwer Model Context Protocol', note: 'Narzędzia i zasoby MCP oraz definicje narzędzia nurt.' },
         { command: 'nurt serve', name: 'Serwer JSON-RPC', note: 'Protokół nurt-rpc/1 dla platform z własną pętlą agenta.' },
         { command: 'nurt lsp', name: 'Serwer języka', note: 'Diagnostyka, podpowiedzi i formatowanie plików .nurt w edytorach.' },
-        { command: 'libnurt', name: 'Biblioteka C i powiązania', note: 'ABI języka C, nagłówek nurt.h oraz powiązania dla Go, Node.js, .NET, Java i Python.' },
+        { command: 'libnurt', name: 'Interfejs C i biblioteki językowe', note: 'ABI języka C, nagłówek nurt.h oraz biblioteki dla języków Go, Node.js, .NET, Java i Python.' },
       ],
       core: { name: 'Engine · nurt-core', text: 'Każdy interfejs korzysta z tego samego komponentu Engine z modułu nurt-core.' },
     },
     layers: {
       eyebrow: 'Struktura kodu',
       title: 'Warstwy architektury i moduły',
-      lead: 'Danaco Nurt jest zorganizowany jako workspace Cargo. Dozwolone zależności między modułami (crates) określa plik tables/crate-graph.toml, a test automatyczny odrzuca każdą zależność, której ten plik nie dopuszcza.',
-      action: 'Każdy moduł z jej opisem',
+      lead: 'Danaco Nurt jest zorganizowany jako przestrzeń robocza Cargo. Dozwolone zależności między modułami (crates) określa plik tables/crate-graph.toml, a test automatyczny odrzuca każdą zależność, której ten plik nie dopuszcza.',
+      action: 'Wszystkie moduły z opisami',
       table: {
         columns: ['Warstwa', 'Odpowiedzialność', 'Moduły'],
         rows: [
@@ -248,7 +248,7 @@ export const sectionPagesPl: SectionPagesContent = {
           ['Program wiersza poleceń', 'plik wykonywalny `nurt` i jego interfejs w języku Rust', '`nurt-cli` `nurt`'],
           ['Serwer Model Context Protocol', 'narzędzia i zasoby MCP oraz definicje narzędzia `nurt`', '`nurt-mcp` `nurt-tooldef`'],
           ['Serwer języka', 'diagnostyka, podpowiedzi i formatowanie plików `.nurt`', '`nurt-langserver`'],
-          ['Biblioteka C i powiązania', 'ABI języka C i moduł natywny Node.js', '`nurt-ffi` `nurt-node`'],
+          ['Interfejs C i biblioteki językowe', 'ABI języka C i moduł natywny Node.js', '`nurt-ffi` `nurt-node`'],
         ],
       },
     },
@@ -260,7 +260,7 @@ export const sectionPagesPl: SectionPagesContent = {
       title: 'Wstecz w srebrze, naprzód w złocie',
       lead: 'Znak składa się z dwóch identycznych szewronów. Złoty szewron to srebrny obrócony o 180 stopni, więc oba są jednym rysunkiem użytym dwa razy.',
       imageAlt: 'Znak Danaco Nurt: srebrny szewron wskazujący wstecz i złoty szewron wskazujący naprzód.',
-      imageCaption: 'Render znaku, identyfikacja produkcyjna 1.0.0.',
+      imageCaption: 'Render znaku według zatwierdzonej identyfikacji wizualnej.',
       action: 'Projekt wizualny Nurt',
       points: [
         { title: 'Srebro: krok wstecz', text: 'Lewy szewron jest srebrny i wskazuje wstecz: cofnięcie.' },
@@ -292,7 +292,7 @@ export const sectionPagesPl: SectionPagesContent = {
     },
     files: {
       eyebrow: 'Identyfikacja wizualna',
-      title: 'Od koncepcji do plików produkcyjnych',
+      title: 'Od koncepcji do plików końcowych',
       panels: [
         { icon: 'eye', title: 'Projekt wizualny Nurt', text: 'Nazwa, znak z dwóch szewronów, geometria, typografia, tła i zastosowanie identyfikacji w produkcie.', action: 'Czytaj', path: '/design/overview/' },
         { icon: 'sliders-horizontal', title: 'Znak, kolor i krój pisma', text: 'Konstrukcja znaku na siatce 96 x 96 jednostek, rysunki dla małych rozmiarów, paleta kolorów z kontrastem i krój pisma.', action: 'Czytaj', path: '/design/mark-and-colour/' },
@@ -307,14 +307,14 @@ export const sectionPagesPl: SectionPagesContent = {
       title: 'Wersja 0.1.13',
       version: '0.1.13',
       date: '18 grudnia 2026',
-      text: 'Poprawki cofania, zapisu do plików specjalnych i kosza, każdy nieznany klucz konfiguracji zgłaszany przez nurt doctor, brak utraconych zmian w each z parallel: N oraz Wasmtime 51.0.2 z poprawkami trzech podatności RUSTSEC. Pełna kontrola wydania działa raz na wydanie.',
+      text: 'Poprawki cofania, zapisu do plików specjalnych i kosza; nurt doctor zgłasza każdy nieznany klucz konfiguracji, each z parallel: N zachowuje wszystkie zmiany, a aktualizacja Wasmtime do wersji 51.0.2 usuwa trzy podatności RUSTSEC. Pełna kontrola wydania jest wykonywana raz dla każdego wydania.',
       actions: [
         { label: 'Wydania', path: '/project/releases/' },
         { label: 'Stan bieżący', path: '/project/status/' },
       ],
       timeline: [
-        { label: '2026-12-18', title: 'Wersja 0.1.13', text: 'Poprawki cofania, zapisu do plików specjalnych i kosza, nieznane klucze konfiguracji w nurt doctor, each z parallel: N bez utraconych zmian oraz Wasmtime 51.0.2.' },
-        { label: '2026-12-16', title: 'Wersja 0.1.12', text: 'Budowa i podpis archiwów dla systemów Linux i Windows na maszynie wydania, interpretery zastępowane przez instalator dla Windows tylko na życzenie oraz czytelniejsze ekrany instalatora.' },
+        { label: '2026-12-18', title: 'Wersja 0.1.13', text: 'Poprawki cofania, zapisu do plików specjalnych i kosza, zgłaszanie nieznanych kluczy konfiguracji przez nurt doctor, zachowanie wszystkich zmian w each z parallel: N oraz Wasmtime 51.0.2.' },
+        { label: '2026-12-16', title: 'Wersja 0.1.12', text: 'Budowa i podpis archiwów dla systemów Linux i Windows na maszynie wydania, zastępowanie interpreterów przez instalator dla Windows wyłącznie na wyraźne żądanie oraz czytelniejsze ekrany instalatora.' },
         { label: '2026-12-15', title: 'Wersja 0.1.11', text: 'Zatwierdzenie erase, bezpieczne rozpakowywanie archiwów, rekord każdego programu w each, błędy składni przy validate: warn oraz pierwsze archiwa dla macOS; razem ze zmianami wersji 0.1.10.' },
       ],
     },

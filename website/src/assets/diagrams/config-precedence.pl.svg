@@ -10,7 +10,7 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 319" role="img" aria-labelledby="dg-config-precedence-t dg-config-precedence-d">
 <title id="dg-config-precedence-t">Pierwszeństwo konfiguracji</title>
-<desc id="dg-config-precedence-d">Siedem poziomów, od najsilniejszego: 7 parametry wywołania, 6 zmienne NURT_*, 5 plik wskazany przez NURT_CONFIG, 4 plik .nurt.toml projektu, 3 plik użytkownika nurt.toml, 2 plik systemowy nurt.toml i 1 wartości wbudowane. Późniejszy poziom zastępuje wcześniejszy. Pokazane ścieżki dotyczą systemu Linux.</desc>
+<desc id="dg-config-precedence-d">Siedem poziomów, od najwyższego pierwszeństwa: 7 parametry wywołania, 6 zmienne NURT_*, 5 plik wskazany przez NURT_CONFIG, 4 plik .nurt.toml projektu, 3 plik użytkownika nurt.toml, 2 plik systemowy nurt.toml i 1 wartości wbudowane. Późniejszy poziom zastępuje wcześniejszy. Pokazane ścieżki dotyczą systemu Linux.</desc>
 <style>
 .dg-box{fill:var(--bg-raised,#fff);stroke:var(--line-strong,#c3c8ce);stroke-width:1.2}
 .dg-box--accent{fill:var(--accent-soft,rgba(163,114,42,.1));stroke:var(--accent,#c9a15a)}

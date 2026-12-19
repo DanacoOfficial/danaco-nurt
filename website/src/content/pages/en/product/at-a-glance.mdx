@@ -122,19 +122,26 @@ The release is not stable: the language, the syntax tree, the command catalog, t
 
 ## Comparison with other shells
 
-The table compares the documented features of the shells. It is not a benchmark of speed.
+The comparison covers the documented features of the shells and is not a performance benchmark.
 
-| Feature | Nurt | bash, zsh, fish | PowerShell 7 | Nushell |
-|---|---|---|---|---|
-| Rollback of a change with a log of operations | yes | no | no | no |
-| Data between commands | records with named fields | text | .NET objects | records with named fields |
-| Validation of the whole program before the first effect | yes | no | partial | partial |
-| Report of the effects of a run | yes, in text, JSON or Markdown | no | no | no |
-| Git, archives, HTTP and documents inside the program | yes | external programs | partial | partial, through plugins |
-| Runs bash scripts | yes | yes | no | no |
-| Runs PowerShell scripts | yes | no | yes | no |
-| Server of the Model Context Protocol and language server | built in | no | no | no |
-| One executable on Linux, Windows and macOS | yes | Unix systems only | yes, with the .NET runtime | yes |
-| Maturity | version 0.1.x, interfaces may change | decades of use | mature | mature |
+<Matrix
+  caption="Documented features of the shells"
+  corner="Feature"
+  columns={['Danaco Nurt', 'bash, zsh, fish', 'PowerShell 7', 'Nushell']}
+  highlight={0}
+  marks={{ yes: 'yes', partial: 'partial', no: 'no' }}
+  rows={[
+    { label: 'Undo of changes from the operation log', cells: ['yes', 'no', 'no', 'no'] },
+    { label: 'Structured data passed between commands', cells: [{ mark: 'yes', detail: 'records with named fields' }, { mark: 'no', detail: 'text' }, { mark: 'yes', detail: '.NET objects' }, { mark: 'yes', detail: 'records with named fields' }] },
+    { label: 'Validation of the whole program before the first change', cells: ['yes', 'no', 'partial', 'partial'] },
+    { label: 'Report of the effects of a run', cells: [{ mark: 'yes', detail: 'text, JSON or Markdown' }, 'no', 'no', 'no'] },
+    { label: 'Git, archives, HTTP and documents within the program', cells: ['yes', { mark: 'no', detail: 'external programs' }, 'partial', { mark: 'partial', detail: 'through plugins' }] },
+    { label: 'Execution of bash scripts', cells: ['yes', 'yes', 'no', 'no'] },
+    { label: 'Execution of PowerShell scripts', cells: ['yes', 'no', 'yes', 'no'] },
+    { label: 'Built-in Model Context Protocol server and language server', cells: ['yes', 'no', 'no', 'no'] },
+    { label: 'One executable for Linux, Windows and macOS', cells: ['yes', { mark: 'partial', detail: 'Unix systems only' }, { mark: 'yes', detail: 'requires the .NET runtime' }, 'yes'] },
+  ]}
+  note="Danaco Nurt is at version 0.1.x and its interfaces may change. The other shells are mature; bash has been in use for decades."
+/>
 
 The differences in the syntax and the equivalent commands are in the [migration guide](/product/migration/).

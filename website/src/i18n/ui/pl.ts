@@ -17,7 +17,7 @@ export const pl: UiStrings = {
   seo: {
     homeTitle: 'Powłoka, w której każdą zmianę można cofnąć',
     commandTitle: 'Polecenie {name}',
-    commandDescription: 'Polecenie {name} w Danaco Nurt. {summary} Składnia, parametry, efekt, przykłady i błędy.',
+    commandDescription: 'Polecenie {name} w Danaco Nurt. {summary} Składnia, parametry, skutek, przykłady i błędy.',
     docsSupplement: 'Dział „{section}” dokumentacji Danaco Nurt.',
   },
   nav: {
@@ -109,7 +109,7 @@ export const pl: UiStrings = {
   section: {
     product: {
       title: 'Produkt',
-      lead: 'Funkcje Danaco Nurt: język programów, dziennik zmian, polecenia, raporty i integracje.',
+      lead: 'Funkcje Danaco Nurt: język programów, dziennik operacji i kosz, polecenia, raporty i integracje.',
     },
     ai: {
       title: 'AI',
@@ -189,7 +189,7 @@ export const pl: UiStrings = {
       cheatsheets: 'Zestawienia poleceń bash i PowerShell z ich odpowiednikami w Nurt, dla użytkowników przechodzących na Nurt.',
       reference: 'Interfejs C, rozszerzenia, format wyjścia raportu i protokół polecenia serve.',
       integrators: 'Dla twórców narzędzi i platform korzystających z Nurt: definicje narzędzi, wywołania, kontrola programów, zdarzenia i wersjonowanie.',
-      architectureDocs: 'Budowa silnika: zależności między modułami oraz interfejs C wykorzystywany przez powiązania i rozszerzenia.',
+      architectureDocs: 'Budowa silnika: zależności między modułami oraz interfejs C wykorzystywany przez biblioteki językowe i rozszerzenia.',
       cli: 'Plik wykonywalny nurt w wierszu poleceń: uruchamianie programów, sesja interaktywna, serwery protokołów, usługa działająca w tle i kody wyjścia.',
       providers: 'Dostawcy ścieżek, np. registry:, który udostępnia rejestr Windows jako drzewo ścieżek dla poleceń list, find, read, write i innych poleceń plikowych.',
       conventions: 'Styl kodu, commity, licencjonowanie i nazewnictwo w repozytorium.',

@@ -148,7 +148,7 @@ Data that a reader grasps faster as a picture is drawn as SVG at build time: no 
 
 | Generator | Writes | Content |
 |---|---|---|
-| `scripts/build-diagrams.mjs`, `scripts/diagrams/lib.mjs` | `src/assets/diagrams/<name>.<language>.svg` (committed) | the diagrams of flows and structures that follow the documentation: the pipeline, the steps of an execution, recording a change with undo and redo, the protocol of `nurt serve`, the installation, the release verification, the interfaces and the precedence of the configuration |
+| `scripts/build-diagrams.mjs`, `scripts/diagrams/lib.mjs` | `src/assets/diagrams/<name>.<language>.svg` (committed) | the diagrams of flows and structures that follow the documentation: the pipeline, recording a change with undo and redo, the protocol of `nurt serve`, the installation, the release verification, the interfaces and the precedence of the configuration |
 | `scripts/build-charts.mjs`, `scripts/charts/` | `src/generated/charts/<name>.<language>.svg` and `.json` (not tracked) | the charts of numbers, drawn from files of the repository |
 
 The charts hold no number of their own. Each reader in `scripts/charts/sources.mjs` stops the build with a message when a file does not have the expected form (a count that disagrees with its index, an unknown step, a missing table), so a chart is never drawn from a misread file.
@@ -172,10 +172,24 @@ The charts hold no number of their own. Each reader in `scripts/charts/sources.m
 | `brand-pairings` | Mark, colour and type | the grounds and the matrix of pairings of section 6 of `branding/identity.md` with `branding/svg/mark-<variant>.svg` and `branding/svg/background-<ground>.svg` |
 | `brand-variant-choice` | Identity files | the matrix of pairings of section 6 of `branding/identity.md` with the same files |
 | `brand-forbidden-uses` | Identity files | the list of forbidden uses of section 6 of `branding/identity.md` and the paths and tokens of `branding/identity.json` |
+| `brand-tokens` | Identity files | the colour custom properties of `branding/tokens.css`, each matched with its token of `branding/identity.json` and its contrast on graphite and on paper |
+| `brand-site-contrast` | Accessibility | the pairs of colours of the site from `branding/identity.json` and `--brand-gold-text` of `website/src/styles/tokens.css`, with their contrast by WCAG 2.1 |
 
 Every chart is a figure with the SVG inline (so it takes the colours of the active theme from the tokens, with a pattern on the second and third series so that colour is not the only difference), a caption with its source files, and the table of its data in a section that opens on request. The SVG has `role="img"`, a title and a description that states the values, and its `viewBox`, `width` and `height` fix its proportions before the styles load. The bars grow in when the figure enters the view, and the diagrams of steps light their boxes one after another, once, in under five seconds; both only under the class `motion` of the document, which is not set when the reader asks for reduced motion. The language pages use the same charts: `<Chart name="…" />` on the English page and `<Chart name="…" locale="pl" />` on the Polish page.
 
 The charts whose names start with `brand-` are plates of the brand (`kind: 'plate'` in `scripts/charts/brand-definitions.mjs`, read by `scripts/charts/brand-sources.mjs`). A plate draws the production files of `branding/svg/` and the values of `branding/` in the colours of the identity on its own grounds, so it does not follow the theme of the page, and its figure is wider (`data-chart-kind="plate"`, at most 48 rem). A plate embeds each file of the identity as it is delivered, never a redrawn copy; a file drawn in many cells, as on the matrix of pairings, is defined once as a symbol and placed with `use`. A token, a ground, a layout or a forbidden use that `branding/` gains without a name in `brand-definitions.mjs` stops the build with a message naming the file to complete.
+
+Content that is a structure rather than a number (a comparison, a sequence of steps, a change of state, a share of a whole, the parts of a line) is written with the content components of `src/components/content/`, which render semantic HTML in the styles of the site and need no generator:
+
+| Component | Content | Example page |
+|---|---|---|
+| `<Matrix>` | a table of marks (yes, partial, no) with a highlighted column and details per cell | Danaco Nurt in numbers |
+| `<Steps>` with `<Step>` | numbered steps, each with an optional code name (`code`), a label (`meta`) and a tone (`accent`, `pipe`) | Engine, Security |
+| `<Transitions>` | pairs of states with an arrow between them, each with details and a tone (`accent`, `alert`) | Reliability, Design |
+| `<Bars>` | parts of a whole as bars with the value, the total and the percentage | Training packages |
+| `<Anatomy>` | a line of code with its parts underlined and a rule for each part | Engineering standards |
+
+The components are global through `src/components/content/index.ts`; each has its own style file in `src/styles/components/`. Text in backticks inside their properties is rendered as code.
 
 Each chart file carries the hash of its data. `npm run check:charts` (part of `npm run check`) draws every chart again from the present files of the repository and compares: a generated file or a built page that holds a chart drawn from older data fails the check, as does a chart that is not used on a page in both languages and a diagram that differs from its script.
 
@@ -200,7 +214,7 @@ Run `npm run build` and `npm run check` before the commit.
 |---|---|---|
 | `src/assets/fonts/*.woff2` | `FONT_SOURCE=<directory of the Geist fonts> npm run fonts` | the variable fonts Geist and Geist Mono, subset to the Latin ranges of English and Polish |
 | `src/components/base/icon-data.ts` | `npm run icons -- <lucide.json>` | the Lucide collection of Iconify; the names come from `config/icons.ts` |
-| `src/components/brand/brand-data.ts` | `python3 scripts/build_brand_data.py <identity pack>` | the mark and lockups of the production identity 1.0.0 |
+| `src/components/brand/brand-data.ts` | `python3 scripts/build_brand_data.py <identity pack>` | the mark and lockups of the approved identity 1.0.0 |
 | `public/brand/`, `src/assets/brand/` | `python3 scripts/sync_brand_assets.py <identity pack> public src/assets` | the downloads, renders and mockups of the identity |
 
 ## 11. Licences of third-party parts

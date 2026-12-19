@@ -5,7 +5,7 @@ section: architecture
 order: 2
 eyebrow: Architektura
 lead: "Każdy program przechodzi przez te same kroki. Kroki od 0 do 4 nie wprowadzają zmian, a każda modyfikacja danych użytkownika jest wykonywana w transakcji kosza."
-updated: 2026-11-28
+updated: 2026-12-19
 related: [architecture/overview, architecture/crates, product/trash-and-undo]
 keywords: [silnik, etapy, moduł wykonawczy, kosz, raport, uprawnienia, nadzorca, usługi]
 ---
@@ -16,60 +16,76 @@ keywords: [silnik, etapy, moduł wykonawczy, kosz, raport, uprawnienia, nadzorca
 
 ## Analiza składniowa
 
-Nurt wykonuje i zapisuje drzewo składni, nigdy tekst programu. Moduł `nurt-syntax` zawiera analizator leksykalny, parsery trzech wariantów zapisu, drukarkę kanoniczną używaną przez `nurt fmt` oraz kodeki JSON i CBOR drzewa. Moduł `nurt-correct` najpierw naprawia postać programu, nigdy jego zamiar, a każda korekta jest zgłaszana wywołującemu.
+Nurt wykonuje i zapisuje drzewo składni, nigdy tekst programu. Moduł `nurt-syntax` zawiera analizator leksykalny, parsery trzech wariantów zapisu, drukarkę kanoniczną używaną przez `nurt fmt` oraz kodeki JSON i CBOR drzewa. Moduł `nurt-correct` w pierwszej kolejności poprawia formę zapisu programu, nigdy jego treść merytoryczną, a każda korekta jest zgłaszana stronie wywołującej.
 
-Parsowanie daje **drzewo powierzchniowe** `nurt-ast/1`. Powiązanie go z katalogiem poleceń (`nurt-bind`) daje **drzewo powiązane** `nurt-bound/1`, w którym każdy etap ma kanoniczną nazwę polecenia, argumenty z wartościami domyślnymi i fazę. Kosz i raport zmian zapisują drzewo powiązane. Oba drzewa mają wersję 1.1, dokumenty w wersji 1.0 są odczytywane bez zmian, a oba opisuje [specyfikacja drzewa składni](/pl/docs/specification/syntax-tree/).
+Wynikiem parsowania jest **drzewo powierzchniowe** `nurt-ast/1`. Powiązanie go z katalogiem poleceń (`nurt-bind`) tworzy **drzewo powiązane** `nurt-bound/1`, w którym każdy etap ma kanoniczną nazwę polecenia, argumenty uzupełnione wartościami domyślnymi i fazę. Kosz i raport zmian przechowują drzewo powiązane. Oba drzewa mają wersję 1.2; dokumenty w wersjach 1.0 i 1.1 są odczytywane bez zmian. Oba drzewa opisuje [specyfikacja drzewa składni](/pl/docs/specification/syntax-tree/).
 
-Potok zawiera najwyżej jedno polecenie modyfikujące (faza `mutate`) albo uruchamia program (faza `run`). Etapy fazy `after` stoją wyłącznie za nim, a `verify`, jeśli występuje, jest ostatnim etapem. Każde inne polecenie wykonywane po modyfikacji jest odrzucane z błędem `E_ONE_EFFECT`.
+Potok zawiera najwyżej jedno polecenie modyfikujące (faza `mutate`) albo uruchamia program (faza `run`). Etapy fazy `after` mogą występować wyłącznie po nim, a `verify`, jeśli występuje, jest ostatnim etapem. Każde inne polecenie wykonywane po modyfikacji jest odrzucane z błędem `E_ONE_EFFECT`.
 
-Wersja 1.1 drzew wprowadza konstrukcje sterujące `when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`, `define` i `params` ([gramatyka](/pl/docs/specification/grammar/)). Program z taką konstrukcją to jedna operacja i jeden wpis kosza, w całości albo wcale. Jego transakcja kosza (`allow_incremental`) zachowuje kolejne cele po pierwszej zmianie.
+Wersja 1.1 drzew wprowadziła konstrukcje sterujące `when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`, `define` i `params` ([gramatyka](/pl/docs/specification/grammar/)). Program zawierający taką konstrukcję stanowi jedną operację i jeden wpis kosza, wykonywane w całości albo wcale. Jego transakcja kosza (`allow_incremental`) zachowuje poprzedni stan kolejnych celów również po pierwszej zmianie.
 
 ## Kroki wykonania
 
-Specyfikacja [interfejsu etapu](/pl/docs/specification/stages/) ustala kroki. Planista `nurt-plan` zamienia program powiązany na plan wykonania, a moduł wykonawczy `nurt-exec` go uruchamia.
+Kroki określa specyfikacja [interfejsu etapu](/pl/docs/specification/stages/). Moduł planujący `nurt-plan` przekształca program powiązany w plan wykonania, a moduł wykonawczy `nurt-exec` realizuje ten plan.
 
-| Krok | Nazwa | Co się dzieje | Zmiany |
-|---|---|---|---|
-| `0` | parse | tekst jest korygowany i parsowany do drzewa powierzchniowego | brak |
-| `1` | bind | drzewo jest weryfikowane z definicjami poleceń; statyczne sprawdzenie każdego etapu | brak |
-| `2` | read | źródła i przekształcenia tworzą rekordy | tylko odczyt |
-| `3` | check | sprawdzenia przed modyfikacją (`assert`) | brak |
-| `4` | plan | polecenie modyfikujące wylicza swoje cele; tu kończy się `preview` | tylko odczyt |
-| `5` | apply | polecenie modyfikujące wprowadza zmiany w transakcji kosza | zmiana |
-| `5a` | after | polecenia wykonywane po modyfikacji odczytują rekordy opisujące zmiany | brak |
-| `6` | verify | uruchamia się potok `verify`; niepowodzenie wycofuje zmiany | wycofanie |
-| `7` | report | budowany jest raport zmian | brak |
+<Steps>
+  <Step number="0" title="Parsowanie" code="parse" meta="bez zmian">
+    Tekst programu jest korygowany i przekształcany w drzewo powierzchniowe.
+  </Step>
+  <Step number="1" title="Wiązanie z katalogiem" code="bind" meta="bez zmian">
+    Drzewo jest wiązane z definicjami poleceń, a każdy etap przechodzi kontrolę statyczną.
+  </Step>
+  <Step number="2" title="Odczyt" code="read" meta="wyłącznie odczyt">
+    Źródła i przekształcenia tworzą rekordy.
+  </Step>
+  <Step number="3" title="Kontrola" code="check" meta="bez zmian">
+    Warunki `assert` są sprawdzane przed wprowadzeniem zmian; niespełniony warunek przerywa wykonanie.
+  </Step>
+  <Step number="4" title="Planowanie" code="plan" meta="wyłącznie odczyt">
+    Polecenie modyfikujące wyznacza swoje cele. W tym kroku kończy się wykonanie w trybie `preview`.
+  </Step>
+  <Step number="5" title="Wprowadzenie zmian" code="apply" meta="zmiana" tone="accent">
+    Polecenie modyfikujące wprowadza zmiany w transakcji kosza.
+  </Step>
+  <Step number="5a" title="Etapy po zmianie" code="after" meta="bez zmian">
+    Polecenia następujące po modyfikacji odczytują rekordy opisujące wprowadzone zmiany.
+  </Step>
+  <Step number="6" title="Weryfikacja" code="verify" meta="wycofanie przy niepowodzeniu" tone="pipe">
+    Wykonywany jest potok `verify`; jego niepowodzenie wycofuje wprowadzone zmiany.
+  </Step>
+  <Step number="7" title="Raport" code="report" meta="bez zmian">
+    Powstaje raport zmian.
+  </Step>
+</Steps>
 
-Faza etapu wybiera interfejs, który wywołuje moduł wykonawczy: `ReadStage::execute` dla źródeł, przekształceń, sprawdzeń i poleceń wykonywanych po modyfikacji oraz `EffectStage::plan`, a po nim `EffectStage::apply` dla `mutate` i `run`. W kroku 1 każdy etap zgłasza też fakty statyczne bez uruchamiania: punkty sieci, z którymi się łączy, programy zewnętrzne, które uruchamia, i ścieżki, które nazywa, dzięki czemu aplikacja osadzająca stosuje własne reguły przed wykonaniem. Jedną nazwę polecenia, na przykład `remove`, może implementować kilka modułów; rejestr wybiera implementację według rodzaju rekordu poprzedniego etapu, a weryfikacja kończy się błędem `E_TYPE`, gdy żadna go nie przyjmuje.
+Faza etapu wybiera interfejs, który wywołuje moduł wykonawczy: `ReadStage::execute` dla źródeł, przekształceń, sprawdzeń i poleceń wykonywanych po modyfikacji oraz `EffectStage::plan`, a po nim `EffectStage::apply` dla `mutate` i `run`. W kroku 1 każdy etap zgłasza ponadto, bez uruchamiania, dane statyczne: adresy sieciowe, z którymi się łączy, uruchamiane programy zewnętrzne i wskazywane ścieżki, dzięki czemu aplikacja osadzająca może zastosować własne reguły przed wykonaniem. Jedną nazwę polecenia, na przykład `remove`, może implementować kilka modułów; rejestr wybiera implementację według rodzaju rekordu poprzedniego etapu, a gdy żadna implementacja nie przyjmuje tego rodzaju rekordu, weryfikacja kończy się błędem `E_TYPE`.
 
-Etapy wymieniają rekordy w `RecordStream`, leniwym iteratorze wyników. Etap pobiera rekordy z wejścia w miarę potrzeby, więc potok trzyma całe wejście w pamięci tylko tam, gdzie etap musi, jak `sort`, `last` i `group`; taki etap zbiera dane w granicach limitu, a przekroczenie `limits.max_records` kończy się błędem `E_LIMIT`. Błąd kończy program ([specyfikacja rekordów](/pl/docs/specification/records/)).
-
-<Diagram name="execution-steps" locale="pl" />
+Etapy przekazują rekordy za pośrednictwem `RecordStream`, leniwego iteratora wyników. Etap pobiera rekordy z wejścia w miarę potrzeby, dlatego potok przechowuje całe wejście w pamięci wyłącznie w etapach, które tego wymagają, takich jak `sort`, `last` i `group`; taki etap gromadzi dane w granicach limitu, a przekroczenie `limits.max_records` kończy się błędem `E_LIMIT`. Każdy błąd kończy program ([specyfikacja rekordów](/pl/docs/specification/records/)).
 
 <Chart name="error-steps" locale="pl" />
 
 ## Zmiany, kosz i raport
 
-W kroku 4 polecenie modyfikujące zapisuje znacznik encji (entity tag) każdego odczytanego celu i zwraca plan. Podgląd (`preview`) zgłasza ten plan i się zatrzymuje, a krok apply używa tego samego planu, więc podgląd pokazuje dokładnie te cele, które wykonanie zmienia. W kroku 5 moduł wykonawczy otwiera transakcję kosza. Wszystkie cele są deklarowane, a ich poprzedni stan jest zachowywany przed pierwszą zmianą; kosz porównuje znaczniki encji (`E_STALE` przy niezgodności). Etap nigdy nie zatwierdza: zatwierdza moduł wykonawczy po powodzeniu, a po niepowodzeniu lub anulowaniu cofa zmiany. Polecenia wykonywane po modyfikacji odczytują rekordy opisujące zmiany w kroku 5a i nigdy nie wprowadzają zmian; zmiany wycofuje tylko `verify`.
+W kroku 4 polecenie modyfikujące zapisuje znacznik encji (entity tag) każdego odczytanego celu i zwraca plan. Podgląd (`preview`) zwraca ten plan i kończy wykonanie, a krok `apply` korzysta z tego samego planu; podgląd wskazuje zatem dokładnie te cele, które zmieni wykonanie. W kroku 5 moduł wykonawczy otwiera transakcję kosza. Wszystkie cele są deklarowane, a ich poprzedni stan jest zachowywany przed pierwszą zmianą; kosz porównuje znaczniki encji (`E_STALE` przy niezgodności). Etap nigdy nie zatwierdza transakcji: zatwierdza ją moduł wykonawczy po powodzeniu, a po niepowodzeniu lub anulowaniu wycofuje zmiany. Polecenia wykonywane po modyfikacji odczytują w kroku 5a rekordy opisujące zmiany i nigdy nie wprowadzają zmian; zmiany może wycofać wyłącznie `verify`.
 
-Moduł `nurt-trash` implementuje [specyfikację kosza](/pl/docs/specification/trash/): zachowywanie poprzedniej zawartości, odtwarzanie po awarii, cofanie i ponawianie oraz retencję według liczby, wieku i rozmiaru. Poprzednia zawartość każdego celu istnieje w co najmniej jednym miejscu w każdej chwili awarii. Moduł `nurt-space` rozstrzyga dla każdego celu, czy poprzednia zawartość jest zachowywana. Wolne miejsce użytkownika ma pierwszeństwo przed koszem, więc cel, którego kosz nie może zachować, jest zmieniany bez zachowania i oznaczany jako nieodwracalny.
+Moduł `nurt-trash` implementuje [specyfikację kosza](/pl/docs/specification/trash/): zachowywanie poprzedniej zawartości, odtwarzanie po awarii, cofanie i ponawianie oraz retencję według liczby, wieku i rozmiaru. W każdej chwili, w której może nastąpić awaria, poprzednia zawartość każdego celu istnieje w co najmniej jednym miejscu. Moduł `nurt-space` rozstrzyga dla każdego celu, czy poprzednia zawartość jest zachowywana. Wolne miejsce użytkownika ma pierwszeństwo przed koszem; cel, którego poprzedniej zawartości kosz nie może zachować, jest zmieniany bez jej zachowania i oznaczany jako nieodwracalny.
 
-Moduł `nurt-report` buduje raport `nurt-report/1` i renderuje go jako tekst, JSON, Markdown oraz w postaci zwartej. Raport opisuje zmiany i ma status: `ok`, `planned`, `running`, `partial`, `rolled_back` albo `failed`. Pola opisuje [specyfikacja raportu](/pl/docs/specification/report/).
+Moduł `nurt-report` buduje raport `nurt-report/1` i renderuje go jako tekst, JSON, Markdown oraz w postaci zwartej. Raport opisuje zmiany i ma jeden ze statusów: `ok`, `planned`, `running`, `partial`, `rolled_back` albo `failed`. Pola opisuje [specyfikacja raportu](/pl/docs/specification/report/).
 
 ## Uprawnienia, programy zewnętrzne i przerywanie
 
-Wywołanie żąda praw administratora parametrem `privilege` (`account`, domyślnie, `elevated` albo `auto`) oraz innego konta parametrem `as_user`. Silnik próbuje mechanizmów z `privilege.backends`: `self`, gdy proces już jest administratorem, oraz `sudo`, `doas` lub `run0`, które uruchamiają `nurt elevated-exec` i przekazują mu jedno żądanie na standardowe wejście, bez budowania tekstu dla powłoki. Wpis z podniesionymi uprawnieniami trafia do kosza konta, które o niego poprosiło, a `undo N` przywraca go tym samym mechanizmem ([bezpieczeństwo](/pl/docs/guide/security/)).
+Wywołanie żąda praw administratora parametrem `privilege` (`account`, domyślnie, `elevated` albo `auto`) oraz innego konta parametrem `as_user`. Silnik kolejno próbuje mechanizmów z listy `privilege.backends`: `self`, gdy proces ma już uprawnienia administratora, oraz `sudo`, `doas` lub `run0`, które uruchamiają `nurt elevated-exec` i przekazują mu jedno żądanie przez standardowe wejście, bez tworzenia polecenia powłoki. Wpis operacji z podniesionymi uprawnieniami trafia do kosza konta, które jej zażądało, a `undo N` cofa ją za pomocą tego samego mechanizmu ([bezpieczeństwo](/pl/docs/guide/security/)).
 
-Moduł `nurt-proc` uruchamia programy bez powłoki, we własnej grupie procesów lub obiekcie zadania, z limitami czasu, bezczynności, procesora i pamięci. Inne grupy poleceń docierają do niego przez cechę usługi `ProcessHost`, która uruchamia także GnuPG dla podpisów OpenPGP.
+Moduł `nurt-proc` uruchamia programy bez powłoki, w odrębnej grupie procesów lub obiekcie zadania (job object), z limitami czasu, bezczynności, procesora i pamięci. Inne grupy poleceń korzystają z niego za pośrednictwem cechy usługi `ProcessHost`, która uruchamia również GnuPG na potrzeby podpisów OpenPGP.
 
-Anulowanie jest kooperacyjne. Jeden token jest wspólny dla wszystkich etapów wykonania, a jego pierwsza przyczyna kończy program błędem `E_CANCELLED`, `E_TIMEOUT` albo `E_LIMIT`. Anulowanie w kroku 5 cofa transakcję, a anulowanie przed krokiem 5 nie wprowadza żadnych zmian.
+Anulowanie ma charakter kooperacyjny. Wszystkie etapy wykonania korzystają z jednego wspólnego tokenu, a pierwsza zarejestrowana przyczyna anulowania kończy program błędem `E_CANCELLED`, `E_TIMEOUT` albo `E_LIMIT`. Anulowanie w kroku 5 cofa transakcję, a anulowanie przed krokiem 5 nie wprowadza żadnych zmian.
 
 ## Proces nadzorczy i usługi
 
-Przebieg, który trwa w tle po zakończeniu wiersza poleceń, jest nadzorowany przez proces, który go przeżywa. Oba wymieniają pliki w `<state>/jobs`: żądania startu w `inbox/` oraz plik zadania i katalog sterowania dla każdego zadania. Anulowanie dociera do przebiegu w postaci dopasowanej do jego postępu, a po starcie programu nadzorca kończy całe drzewo procesów naraz ([specyfikacja nadzorcy](/pl/docs/specification/supervisor/)). Usługa w tle z `nurt-service` to inny proces: obsługuje moduł harmonogramów z `nurt-sched` oraz moduł wolnego miejsca i odpowiada na gnieździe Unix, a w Windows na potoku nazwanym.
+Wykonanie, które trwa w tle po zakończeniu wiersza poleceń, nadzoruje proces działający dłużej niż wiersz poleceń. Oba procesy wymieniają pliki w katalogu `<state>/jobs`: żądania uruchomienia w `inbox/` oraz plik zadania i katalog sterujący dla każdego zadania. Anulowanie jest realizowane w sposób odpowiedni do stanu wykonania, a po uruchomieniu programu proces nadzorczy kończy jednocześnie całe drzewo procesów ([specyfikacja nadzorcy](/pl/docs/specification/supervisor/)). Usługa w tle z modułu `nurt-service` jest odrębnym procesem: obsługuje harmonogramy z modułu `nurt-sched` oraz zarządzanie wolnym miejscem i przyjmuje żądania przez gniazdo Unix, a w systemie Windows przez potok nazwany.
 
-Gdy polecenie jednej grupy potrzebuje innej grupy, wywołuje cechę usługi zarejestrowaną w rejestrze `Services` niesionym przez kontekst wykonania: `DocService`, `CodeService`, `ProcessHost`, `FileListService`, `GitQueryService`, `TextCodecService`, `FileHolderService` i `ReviewRuleProvider`. Usługę, której nie dostarcza właściwa grupa, zastępuje rozwiązanie ze [specyfikacji usług](/pl/docs/specification/services/), a raport odnotowuje to rozwiązanie.
+Gdy polecenie jednej grupy wymaga funkcji innej grupy, wywołuje cechę usługi zarejestrowaną w rejestrze `Services`, przekazywanym w kontekście wykonania: `DocService`, `CodeService`, `ProcessHost`, `FileListService`, `GitQueryService`, `TextCodecService`, `FileHolderService` i `ReviewRuleProvider`. Gdy właściwa grupa nie dostarcza usługi, stosuje się rozwiązanie zastępcze określone w [specyfikacji usług](/pl/docs/specification/services/), a raport odnotowuje jego użycie.
 
 ## Zobacz także
 
-Strona o [modułach](/pl/architecture/crates/) wymienia moduły, które implementują te kroki; [interfejs C](/pl/architecture/c-interface/) i [protokoły](/pl/architecture/protocols/) opisują interfejsy do silnika.
+Moduły realizujące poszczególne kroki wymienia strona [Moduły](/pl/architecture/crates/), a interfejsy silnika opisują strony [Interfejs C i biblioteki](/pl/architecture/c-interface/) oraz [Protokoły](/pl/architecture/protocols/).

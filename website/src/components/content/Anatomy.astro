@@ -1,0 +1,46 @@
+---
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           website.src.components.content.Anatomy
+// Responsibility:   The anatomy of a line of text such as a commit message: the example in monospace with each named part underlined in gold and labelled under it, followed by the rule of every part as a term and its description; parts without a place in the example (for example the footers) are listed with the rules only.
+// Dependencies:     website.src.components.content.InlineText, website.src.styles.components.anatomy
+
+import '../../styles/components/anatomy.css';
+import InlineText from './InlineText.astro';
+
+interface Props {
+  caption: string;
+  example: { text: string; part?: string }[];
+  parts: { name: string; label: string; rule: string }[];
+}
+const { caption, example, parts } = Astro.props;
+const labelOf = (name: string) => parts.find((part) => part.name === name)?.label ?? name;
+---
+
+<figure class="anatomy">
+  <div class="anatomy__example">
+    <code class="anatomy__line">
+      {example.map((segment) =>
+        segment.part ? (
+          <span class="anatomy__part">
+            <span class="anatomy__text">{segment.text}</span>
+            <span class="anatomy__label">{labelOf(segment.part)}</span>
+          </span>
+        ) : (
+          <span class="anatomy__glue">{segment.text}</span>
+        ),
+      )}
+    </code>
+  </div>
+  <dl class="anatomy__rules">
+    {parts.map((part) => (
+      <div class="anatomy__rule">
+        <dt><code>{part.name}</code><span>{part.label}</span></dt>
+        <dd><InlineText text={part.rule} /></dd>
+      </div>
+    ))}
+  </dl>
+  <figcaption class="anatomy__caption">{caption}</figcaption>
+</figure>

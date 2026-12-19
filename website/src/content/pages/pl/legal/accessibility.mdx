@@ -5,7 +5,7 @@ section: legal
 order: 2
 eyebrow: Informacje prawne
 lead: "Witryna jest projektowana zgodnie z WCAG 2.2 na poziomie AA. Strona opisuje zastosowane rozwiązania i sposób zgłaszania barier dostępności."
-updated: 2026-11-28
+updated: 2026-12-19
 related: [legal/privacy, design/identity, project/support]
 keywords: [dostępność, WCAG, klawiatura, kontrast, czytnik ekranu]
 ---
@@ -16,54 +16,45 @@ keywords: [dostępność, WCAG, klawiatura, kontrast, czytnik ekranu]
 
 ## Przyjęty standard
 
-Witryna dąży do spełnienia wytycznych Web Content Accessibility Guidelines (WCAG) 2.2, poziom AA. Cel kształtuje projekt i budowę: według niego ułożono strukturę stron, obsługę z klawiatury, kolory obu motywów, ruch i działanie bez skryptów.
+Witryna ma spełniać wytyczne Web Content Accessibility Guidelines (WCAG) 2.2 na poziomie AA. Wymagania tego standardu określiły strukturę stron, obsługę z klawiatury, kolory obu motywów, animacje oraz działanie witryny bez skryptów.
 
 ## Zastosowane rozwiązania
 
-Każda strona ma tę samą strukturę. Link pomijający, widoczny po przejściu fokusem klawiatury, prowadzi od początku strony do treści. Strony używają punktów orientacyjnych: nagłówka, nawigacji, regionu głównego i stopki. Nagłówki podążają za układem treści, a spis treści długiej strony odsyła do jej nagłówków.
+Wszystkie strony mają jednakową strukturę. Odnośnik „Przejdź do treści”, widoczny po przejściu do niego klawiszem Tab, prowadzi z początku strony bezpośrednio do treści. Strony zawierają obszary orientacyjne: nagłówek, nawigację, obszar główny i stopkę. Hierarchia nagłówków odpowiada układowi treści, a spis treści dłuższych stron prowadzi do poszczególnych nagłówków.
 
-Nawigację, menu wąskich ekranów, wyszukiwanie, przyciski kopiowania i przełącznik motywu obsługuje się z klawiatury, a klawisz Escape zamyka menu. Tekst można powiększać w przeglądarce. Witryna stosuje preferencję kolorów systemu, dopóki czytelnik nie wybierze motywu przełącznikiem.
-
-| Obszar | Środek |
+| Obszar | Rozwiązanie |
 |---|---|
-| Struktura | link pomijający, widoczny po przejściu fokusem klawiatury, prowadzi od początku każdej strony do treści; strony używają punktów orientacyjnych (nagłówek, nawigacja, region główny i stopka) |
-| Klawiatura | nawigację, menu wąskich ekranów (zamykane klawiszem Escape), wyszukiwanie, przyciski kopiowania i przełącznik motywu można obsługiwać z klawiatury |
-| Fokus | fokus klawiatury jest widoczny, rysowany jako obrys o grubości 2 px w mocnym akcencie motywu; kontrast tego obrysu podano niżej |
-| Kolor | jasny i ciemny motyw używają kolorów identyfikacji; wartości kontrastu są w tabeli poniżej |
-| Tekst | tekst można powiększać w przeglądarce |
-| Skrypty | strony można czytać bez JavaScriptu, a główna nawigacja i odnośniki w stopce działają bez niego; JavaScript jest używany przez wyszukiwanie, przyciski kopiowania, przełącznik motywu, przycisk menu wąskich ekranów, wyróżnianie bieżącego nagłówka w spisie treści i ruch na stronach |
-| Ruch | wejścia elementów, liczniki, sesja terminala i trójwymiarowy znak działają, gdy czytelnik nie zażądał ograniczenia ruchu; w przeciwnym razie ta sama treść jest pokazana w spoczynku |
-| Motywy | motyw podąża za preferencją systemu, dopóki czytelnik nie wybierze własnego przełącznikiem |
+| Struktura | odnośnik „Przejdź do treści”, widoczny po przejściu do niego z klawiatury, prowadzi z początku każdej strony do treści; strony zawierają obszary orientacyjne (nagłówek, nawigacja, obszar główny i stopka) |
+| Klawiatura | nawigację, menu na wąskich ekranach (zamykane klawiszem Escape), wyszukiwanie, przyciski kopiowania i przełącznik motywu można obsługiwać z klawiatury |
+| Wskaźnik fokusu | element aktywny jest wyróżniony obramowaniem o grubości 2 px w kolorze wyróżnienia motywu; jego kontrast podano poniżej |
+| Kolor | jasny i ciemny motyw używają kolorów identyfikacji wizualnej; wartości kontrastu przedstawia plansza poniżej |
+| Tekst | tekst można powiększać narzędziami przeglądarki |
+| Skrypty | strony można czytać bez obsługi JavaScriptu, a nawigacja główna i odnośniki w stopce działają bez niej; JavaScript jest wymagany przez wyszukiwanie, przyciski kopiowania, przełącznik motywu, przycisk menu na wąskich ekranach, wyróżnianie bieżącego nagłówka w spisie treści oraz animacje |
+| Animacje | animacje pojawiania się elementów, liczniki, prezentacja sesji terminala i trójwymiarowy znak działają tylko wtedy, gdy w systemie nie włączono ograniczenia ruchu; w przeciwnym razie ta sama treść jest wyświetlana statycznie |
+| Motywy | witryna stosuje ustawienie kolorów systemu operacyjnego, dopóki użytkownik nie wybierze motywu przełącznikiem |
 
-## Fokus i kontrast
+## Wskaźnik fokusu i kontrast
 
-Fokus klawiatury jest rysowany jako obrys o grubości 2 px. W ciemnym motywie obrys ma złoto tła `#D9BC85` na graficie `#0B0C0E`, z kontrastem 10,7 : 1. W jasnym motywie ma głębokie złoto `#A3722A` na papierze `#F6F7F8`, z kontrastem 3,9 : 1. Obie wartości przekraczają 3 : 1, jakie kryterium sukcesu 1.4.11 (kontrast elementów nietekstowych) ustala dla widocznego stanu składników interfejsu.
+Element aktywny podczas obsługi z klawiatury jest wyróżniony obramowaniem o grubości 2 px. W ciemnym motywie obramowanie ma kolor jasnego złota `#D9BC85` na graficie `#0B0C0E`, z kontrastem 10,7 : 1. W jasnym motywie ma kolor złota głębokiego `#A3722A` na papierze `#F6F7F8`, z kontrastem 3,9 : 1. Obie wartości przekraczają próg 3 : 1, który kryterium sukcesu 1.4.11 (kontrast elementów nietekstowych) ustala dla widocznych stanów komponentów interfejsu.
 
 ### Kontrast kolorów identyfikacji
 
-Paletę identyfikacji opisuje strona [identyfikacja](/pl/design/identity/) i sekcja [projekt wizualny](/pl/design/).
+Paletę kolorów identyfikacji opisują strona [Pliki identyfikacji](/pl/design/identity/) i dział [Design](/pl/design/).
 
-| Kolory | Współczynnik | Użycie |
-|---|---|---|
-| Srebro `#DDE1E6` na grafitowym `#0B0C0E` | 14,9 : 1 | tekst na ciemnych tłach |
-| Złoto `#C9A15A` na grafitowym `#0B0C0E` | 8,1 : 1 | akcenty na ciemnych tłach |
-| Tusz `#2B2F36` na papierze `#F6F7F8` | 12,5 : 1 | tekst na jasnych tłach |
-| Głębokie złoto `#A3722A` na papierze `#F6F7F8` | 3,9 : 1 | znaki i linie |
-| Złoto tekstu `#8A5E1F` na papierze `#F6F7F8` | 5,3 : 1 | tekst akcentów na jasnych tłach: etykiety, numery i odnośniki witryny |
-| Złoto tła `#D9BC85` na graficie `#0B0C0E` | 10,7 : 1 | obrys fokusu w ciemnym motywie |
+<Chart name="brand-site-contrast" locale="pl" />
 
-Tekst używa par o kontraście 4,5 : 1 i wyższym: srebro na graficie, tusz na papierze oraz, dla tekstu akcentów na jasnych tłach, złoto tekstu. Głębokie złoto służy do znaków i linii. Złoto tekstu jest kolorem tej witryny i nie należy do palety identyfikacji.
+Tekst używa wyłącznie par kolorów o kontraście co najmniej 4,5 : 1: srebra na graficie, atramentu na papierze oraz, w przypadku tekstu wyróżnionego na jasnym tle, złota tekstowego. Złoto głębokie służy wyłącznie do znaków graficznych i linii. Złoto tekstowe jest kolorem witryny i nie należy do palety identyfikacji.
 
 ## Animacje
 
-Wejścia elementów, liczniki, sesja terminala i trójwymiarowy znak działają, gdy czytelnik nie zażądał ograniczenia ruchu. Przy ustawieniu ograniczenia ruchu ta sama treść pojawia się w spoczynku, bez ruchu.
+Animacje pojawiania się elementów, liczniki, prezentacja sesji terminala i trójwymiarowy znak działają tylko wtedy, gdy w systemie nie włączono ograniczenia ruchu. Przy włączonym ograniczeniu ruchu ta sama treść jest wyświetlana statycznie.
 
 ## Działanie bez skryptów
 
-Strony można czytać bez JavaScriptu. Główna nawigacja i odnośniki w stopce działają bez niego. Na wąskim ekranie menu główne jest pokazane w postaci rozwiniętej pod nagłówkiem. Wyszukiwanie, przyciski kopiowania i przełącznik motywu używają JavaScriptu.
+Strony można czytać bez obsługi JavaScriptu. Nawigacja główna i odnośniki w stopce działają bez niej. Na wąskim ekranie menu główne jest wyświetlane w postaci rozwiniętej pod nagłówkiem. Wyszukiwanie, przyciski kopiowania i przełącznik motywu wymagają JavaScriptu.
 
 ## Zgłaszanie barier dostępności
 
-Czytelnik, który nie może skorzystać ze strony, komponentu lub dokumentu witryny, pisze na adres `support@danaco-group.pl`. Wiadomość podaje adres strony, co czytelnik próbował zrobić, co go zatrzymało oraz przeglądarkę, system operacyjny i używane technologie wspomagające. Zgłoszenia dotyczące programu (nie witryny) przebiegają według strony [Wsparcie i kontakt](/pl/project/support/).
+Osoba, która nie może skorzystać ze strony, komponentu lub dokumentu witryny, może zgłosić barierę na adres `support@danaco-group.pl`. Zgłoszenie powinno zawierać adres strony, opis wykonywanej czynności i napotkanej przeszkody, a także nazwę przeglądarki, systemu operacyjnego i używanych technologii wspomagających. Zgłoszenia dotyczące programu, a nie witryny, przyjmowane są w sposób opisany na stronie [Wsparcie i kontakt](/pl/project/support/).
 
-Opis tego, co witryna zapisuje i wysyła, jest na stronie [prywatność](/pl/legal/privacy/); kolory identyfikacji opisuje strona [identyfikacja](/pl/design/identity/).
+Dane zapisywane i przesyłane przez witrynę opisuje strona [Prywatność](/pl/legal/privacy/), a kolory identyfikacji strona [Pliki identyfikacji](/pl/design/identity/).

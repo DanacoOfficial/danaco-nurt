@@ -10,7 +10,7 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 585" role="img" aria-labelledby="dg-serve-protocol-t dg-serve-protocol-d">
 <title id="dg-serve-protocol-t">Sesja protokołu nurt-rpc/1</title>
-<desc id="dg-serve-protocol-d">Host uruchamia nurt serve --stdio i wysyła initialize z protokołem nurt-rpc/1; serwer odpowiada wersjami, funkcjami, grupami i limitami. Żądanie run daje powiadomienia nurt/event od exec.started do exec.finished, a następnie odpowiedź nurt-response/1 z raportem nurt-report/1. Na żądanie cancel serwer odpowiada polem cancelled, a anulowane run kończy się błędem -32002 i E_CANCELLED. shutdown powoduje, że serwer odpowiada na żądania w toku i kończy działanie z kodem 0. Ramkowanie to ndjson albo content-length, a przed initialize każda inna metoda poza shutdown dostaje -32600.</desc>
+<desc id="dg-serve-protocol-d">Host uruchamia nurt serve --stdio i wysyła initialize z protokołem nurt-rpc/1; serwer odpowiada wersjami, funkcjami, grupami i limitami. Po żądaniu run serwer wysyła powiadomienia nurt/event od exec.started do exec.finished, a następnie odpowiedź nurt-response/1 z raportem nurt-report/1. Na żądanie cancel serwer odpowiada polem cancelled, a anulowane żądanie run kończy się błędem -32002 i E_CANCELLED. Po żądaniu shutdown serwer odpowiada na żądania w toku i kończy działanie z kodem 0. Komunikaty są dzielone w trybie ndjson albo content-length, a przed initialize każda metoda inna niż shutdown otrzymuje odpowiedź -32600.</desc>
 <style>
 .dg-box{fill:var(--bg-raised,#fff);stroke:var(--line-strong,#c3c8ce);stroke-width:1.2}
 .dg-box--accent{fill:var(--accent-soft,rgba(163,114,42,.1));stroke:var(--accent,#c9a15a)}
@@ -37,7 +37,7 @@
 <line class="dg-line dg-line--dash" x1="306" y1="41" x2="306" y2="533"/>
 <line class="dg-line" x1="72" y1="87" x2="304" y2="87" marker-end="url(#dg-serve-protocol-head)"/>
 <text class="dg-c" x="188" y="67" text-anchor="middle">initialize</text>
-<text class="dg-m" x="188" y="81" text-anchor="middle">protocol nurt-rpc/1, capabilities</text>
+<text class="dg-m" x="188" y="81" text-anchor="middle">protokół nurt-rpc/1, capabilities</text>
 <line class="dg-line" x1="304" y1="141" x2="72" y2="141" marker-end="url(#dg-serve-protocol-head)"/>
 <text class="dg-t" x="188" y="121" text-anchor="middle">wynik</text>
 <text class="dg-m" x="188" y="135" text-anchor="middle">wersje, funkcje, grupy, limity</text>
@@ -61,8 +61,8 @@
 <line class="dg-line" x1="304" y1="519" x2="72" y2="519" marker-end="url(#dg-serve-protocol-head)"/>
 <text class="dg-t" x="188" y="499" text-anchor="middle">null, kod wyjścia 0</text>
 <text class="dg-m" x="188" y="513" text-anchor="middle">po żądaniach w toku</text>
-<text class="dg-s" x="200" y="557" text-anchor="middle">Ramkowanie: ndjson (domyślne) albo content-length.</text>
-<text class="dg-s" x="200" y="573" text-anchor="middle">Przed initialize metody poza shutdown dają -32600.</text>
+<text class="dg-s" x="200" y="557" text-anchor="middle">Podział komunikatów: ndjson (domyślny) lub content-length.</text>
+<text class="dg-s" x="200" y="573" text-anchor="middle">Przed initialize metody inne niż shutdown: błąd -32600.</text>
 </svg>
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

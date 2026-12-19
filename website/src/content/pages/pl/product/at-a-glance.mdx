@@ -73,9 +73,9 @@ Gdy plik wykonywalny zostanie uruchomiony pod jedną z poniższych nazw, przejmu
 | `cmd` | interpreter poleceń Windows | uruchamia pliki wsadowe |
 | `pwsh`, `powershell` | PowerShell | uruchamia skrypty, z własnym środowiskiem uruchomieniowym, modułami i frameworkiem Pester |
 | `node` | Node.js | uruchamia programy JavaScript i TypeScript na własnym silniku |
-| `npm`, `npx` | menedżer pakietów i uruchamiacz Node.js | instaluje pakiety i uruchamia ich programy |
+| `npm`, `npx` | menedżer pakietów Node.js i narzędzie uruchamiające pakiety | instaluje pakiety i uruchamia ich programy |
 
-Wiersz napisany w składni bash lub PowerShell jest rozpoznawany i, gdy to bezpieczne, zamieniany na program Nurt; `sudo`, `doas` i `run0` stają się parametrem `privilege: elevated`.
+Wiersz napisany w składni bash lub PowerShell jest rozpoznawany i, gdy to bezpieczne, zamieniany na program Nurt; polecenia `sudo`, `doas` i `run0` są zamieniane na parametr `privilege: elevated`.
 
 ## Języki i formaty
 
@@ -91,7 +91,7 @@ Wiersz napisany w składni bash lub PowerShell jest rozpoznawany i, gdy to bezpi
 
 ## Narzędzia, które zastępuje Nurt
 
-Poniższe operacje są zaimplementowane w programie i nie wywołują zewnętrznych narzędzi. Katalog nie prowadzi liczby zastępowanych programów, dlatego tabela wymienia obszary i programy, które zastępują.
+Poniższe operacje są zaimplementowane w programie i nie wywołują zewnętrznych narzędzi. Katalog poleceń nie podaje liczby zastępowanych programów, dlatego tabela wymienia obszary oraz programy zastępowane w każdym z nich.
 
 | Obszar | Zastępowane programy |
 |---|---|
@@ -104,37 +104,44 @@ Poniższe operacje są zaimplementowane w programie i nie wywołują zewnętrzny
 | Administracja Linuksa | `useradd`, `usermod`, `userdel`, `groupadd`, `mount`, `sysctl`, `modprobe`, `ufw`, `firewall-cmd`, `nft`, `iptables`, `ip route`, `timedatectl`, `shutdown`, `parted`, `mkfs.*` |
 | Administracja Windows | cmdlety PowerShell dla Active Directory, Hyper-V, IIS, Defendera, rejestru i obiektów CIM |
 
-Konta, grupy, dyski, zapora i pakiety używają programów systemu jako rozwiązania zapasowego tam, gdzie brak interfejsu systemowego; raport oznacza taki przypadek uwagą `native_fallback`.
+Operacje na kontach, grupach, dyskach, zaporze i pakietach korzystają z programów systemowych jako rozwiązania zastępczego tam, gdzie system nie udostępnia odpowiedniego interfejsu; raport oznacza taki przypadek uwagą `native_fallback`.
 
 ## Jakość i pokrycie
 
 | Kontrola | Wynik |
 |---|---|
 | Testy przestrzeni roboczej | ponad 20 000, uruchamiane w Linuksie, macOS i Windows |
-| Porównania z gitem | 778 zgodnych (`nurt-git-difftest`, wersja 0.1.9) |
+| Porównania z Git | 778 zgodnych (`nurt-git-difftest`, wersja 0.1.9) |
 | Scenariusze na czystym systemie | 19 zaliczonych w Debianie 13 (wersja 0.1.9) |
 | Zgodność z bashem | zbiór przypadków porównywanych z wynikiem powłoki wzorcowej |
 | Pokrycie kodu | ciągła integracja wymaga 80 procent przestrzeni roboczej i 90 procent modułów krytycznych (`nurt-contracts`, `nurt-syntax`, `nurt-correct`, `nurt-trash`, `nurt-fs`, `nurt-ffi`) |
-| Kontrole statyczne | formatowanie, clippy z zabronionymi ostrzeżeniami, dokumentacja z zabronionymi ostrzeżeniami, kontrola zależności i licencji, higiena repozytorium |
+| Kontrole statyczne | formatowanie, clippy i budowa dokumentacji z ostrzeżeniami traktowanymi jako błędy, kontrola zależności i licencji, kontrola porządku repozytorium |
 | Biblioteki dla języków | testy dla Pythona 3.9 i 3.13, Go, Node, .NET oraz Javy 17, 21, 22 i 25, w Linuksie, macOS i Windows |
 
 Wydanie nie jest stabilne: język, drzewo składni, katalog poleceń, format raportu i interfejsy bibliotek mogą się zmieniać między wersjami 0.x.
 
 ## Porównanie z innymi powłokami
 
-Tabela porównuje udokumentowane cechy powłok. Nie jest testem szybkości.
+Zestawienie obejmuje udokumentowane funkcje powłok i nie jest pomiarem wydajności.
 
-| Cecha | Nurt | bash, zsh, fish | PowerShell 7 | Nushell |
-|---|---|---|---|---|
-| Wycofanie zmiany z dziennikiem operacji | tak | nie | nie | nie |
-| Dane między poleceniami | rekordy z nazwanymi polami | tekst | obiekty .NET | rekordy z nazwanymi polami |
-| Walidacja całego programu przed pierwszym skutkiem | tak | nie | częściowa | częściowa |
-| Raport skutków uruchomienia | tak, w tekście, JSON lub Markdown | nie | nie | nie |
-| Git, archiwa, HTTP i dokumenty wewnątrz programu | tak | programy zewnętrzne | częściowo | częściowo, przez wtyczki |
-| Uruchamia skrypty bash | tak | tak | nie | nie |
-| Uruchamia skrypty PowerShell | tak | nie | tak | nie |
-| Serwer Model Context Protocol i serwer języka | wbudowane | nie | nie | nie |
-| Jeden plik wykonywalny w Linuksie, Windows i macOS | tak | tylko systemy Unix | tak, ze środowiskiem .NET | tak |
-| Dojrzałość | wersja 0.1.x, interfejsy mogą się zmieniać | dziesiątki lat użycia | dojrzały | dojrzały |
+<Matrix
+  caption="Udokumentowane funkcje powłok"
+  corner="Funkcja"
+  columns={['Danaco Nurt', 'bash, zsh, fish', 'PowerShell 7', 'Nushell']}
+  highlight={0}
+  marks={{ yes: 'tak', partial: 'częściowo', no: 'nie' }}
+  rows={[
+    { label: 'Cofanie zmian na podstawie dziennika operacji', cells: ['yes', 'no', 'no', 'no'] },
+    { label: 'Dane strukturalne przekazywane między poleceniami', cells: [{ mark: 'yes', detail: 'rekordy z nazwanymi polami' }, { mark: 'no', detail: 'tekst' }, { mark: 'yes', detail: 'obiekty .NET' }, { mark: 'yes', detail: 'rekordy z nazwanymi polami' }] },
+    { label: 'Walidacja całego programu przed pierwszą zmianą', cells: ['yes', 'no', 'partial', 'partial'] },
+    { label: 'Raport skutków wykonania', cells: [{ mark: 'yes', detail: 'tekst, JSON lub Markdown' }, 'no', 'no', 'no'] },
+    { label: 'Obsługa Git, archiwów, HTTP i dokumentów w samym programie', cells: ['yes', { mark: 'no', detail: 'programy zewnętrzne' }, 'partial', { mark: 'partial', detail: 'przez wtyczki' }] },
+    { label: 'Wykonywanie skryptów bash', cells: ['yes', 'yes', 'no', 'no'] },
+    { label: 'Wykonywanie skryptów PowerShell', cells: ['yes', 'no', 'yes', 'no'] },
+    { label: 'Wbudowany serwer Model Context Protocol i serwer języka', cells: ['yes', 'no', 'no', 'no'] },
+    { label: 'Jeden plik wykonywalny dla systemów Linux, Windows i macOS', cells: ['yes', { mark: 'partial', detail: 'wyłącznie systemy uniksowe' }, { mark: 'yes', detail: 'wymaga środowiska .NET' }, 'yes'] },
+  ]}
+  note="Danaco Nurt jest w wersji 0.1.x i jego interfejsy mogą się zmieniać. Pozostałe powłoki są dojrzałe; bash jest używany od kilkudziesięciu lat."
+/>
 
 Różnice w składni i równoważne polecenia opisuje [przewodnik migracji](/pl/product/migration/).

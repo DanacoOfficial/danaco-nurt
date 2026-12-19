@@ -1,0 +1,127 @@
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* https://github.com/DanacoOfficial | support@danaco-group.pl */
+/* */
+/* Module:           website/src/styles/components/anatomy.css */
+/* Responsibility:   The anatomy of a line: the example on the ground of code with gold underlines and labels under the named parts, then the rules as a two-column list of terms in code and descriptions under a rule with a short gold mark. */
+/* Dependencies:     website.src.styles.tokens */
+/* Author:           Danaco Official */
+/* Version:          0.1.13, 2026-12-19 */
+/* License:          see the LICENSE file or https://www.danaco-group.pl */
+
+.anatomy {
+  margin-block: var(--space-6);
+}
+
+.anatomy__example {
+  overflow-x: auto;
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  background: var(--bg-code);
+  border: 1px solid var(--line);
+}
+
+/* The line overrides the frame that the prose gives to inline code; only its parts keep their spaces. */
+.anatomy .anatomy__line {
+  display: inline-flex;
+  align-items: flex-start;
+  padding: 0;
+  background: none;
+  border: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  overflow-wrap: normal;
+  color: var(--text);
+}
+
+.anatomy__text,
+.anatomy__glue {
+  white-space: pre;
+}
+
+.anatomy__part {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.anatomy__text {
+  padding-bottom: 0.3rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+.anatomy__label {
+  margin-top: 0.4rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.anatomy__glue {
+  color: var(--text-muted);
+}
+
+.anatomy__rules {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4) var(--space-5);
+  margin: var(--space-5) 0 0;
+}
+
+.anatomy__rule {
+  position: relative;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line-strong);
+}
+
+.anatomy__rule::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 2.5rem;
+  height: 2px;
+  background: var(--accent);
+}
+
+.anatomy__rule dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+
+.anatomy__rule dt span {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.anatomy__rule dd {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+  color: var(--text-muted);
+}
+
+.anatomy__caption {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text);
+}
+
+@media (min-width: 40rem) {
+  .anatomy__rules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
+/* Support: support@danaco-group.pl */
