@@ -127,10 +127,10 @@ export const facts: Record<FactId, Fact> = {
     href: '/docs/specification/',
   },
   tests: {
-    value: format(21081),
+    value: format(20114),
     kind: 'measured',
     label: { en: 'tests passed in the workspace run', pl: 'testów zaliczonych w przebiegu przestrzeni roboczej' },
-    source: { en: 'version 0.1.11, Linux, 15 December 2026', pl: 'wersja 0.1.11, Linux, 15 grudnia 2026' },
+    source: { en: 'version 0.1.13, Linux, release check of 18 December 2026', pl: 'wersja 0.1.13, Linux, kontrola wydania z 18 grudnia 2026' },
     href: '/quality/testing/',
   },
   gitComparisons: {
@@ -183,24 +183,24 @@ export const facts: Record<FactId, Fact> = {
     href: '/ai/agent-engines/',
   },
   repositoryLines: {
-    value: format(2222097),
+    value: format(2234081),
     kind: 'measured',
     label: { en: 'lines of code and comments in the repository', pl: 'linii kodu i komentarzy w repozytorium' },
-    source: { en: 'tokei 15.0 without blank lines, 14,622 files, version 0.1.11, 15 December 2026', pl: 'tokei 15.0 bez pustych wierszy, 14 622 plików, wersja 0.1.11, 15 grudnia 2026' },
+    source: { en: 'tokei 15.0 without blank lines, 14,652 files, tag v0.1.13, 19 December 2026', pl: 'tokei 15.0 bez pustych wierszy, 14 652 plików, tag v0.1.13, 19 grudnia 2026' },
     href: '/architecture/crates/',
   },
   rustLines: {
-    value: format(1177442),
+    value: format(1185644),
     kind: 'measured',
     label: { en: 'lines of Rust code', pl: 'linii kodu w Rust' },
-    source: { en: 'tokei 15.0 without comments and blank lines, version 0.1.11, 15 December 2026', pl: 'tokei 15.0 bez komentarzy i pustych wierszy, wersja 0.1.11, 15 grudnia 2026' },
+    source: { en: 'tokei 15.0 without comments and blank lines, tag v0.1.13, 19 December 2026', pl: 'tokei 15.0 bez komentarzy i pustych wierszy, tag v0.1.13, 19 grudnia 2026' },
     href: '/architecture/crates/',
   },
   rustFiles: {
-    value: format(3506),
+    value: format(3520),
     kind: 'measured',
     label: { en: 'files of Rust code', pl: 'plików z kodem w Rust' },
-    source: { en: 'tokei 15.0, version 0.1.11, 15 December 2026', pl: 'tokei 15.0, wersja 0.1.11, 15 grudnia 2026' },
+    source: { en: 'tokei 15.0, tag v0.1.13, 19 December 2026', pl: 'tokei 15.0, tag v0.1.13, 19 grudnia 2026' },
     href: '/architecture/crates/',
   },
   grammars: {
