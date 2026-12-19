@@ -95,6 +95,22 @@ export class Canvas {
     return row + 14;
   }
 
+  /**
+   * One text line in a literal colour, for the plates of the brand that stand on their own grounds and do not follow the theme.
+   * `size` is the font size in the units of the drawing, `mono` sets the monospaced face, `weight` the weight.
+   */
+  paint(x, y, content, { fill, size = 12, weight = 400, mono = false, anchor = 'start', maxWidth } = {}) {
+    if (maxWidth !== undefined && measure(content, mono ? 'v' : 't') * (size / 12.5) > maxWidth) {
+      Canvas.problems.push(`${this.name}: label too wide (${Math.round(measure(content, mono ? 'v' : 't') * (size / 12.5))} > ${maxWidth}): ${content}`);
+    }
+    this.parts.push(`<text class="ch-p${mono ? ' ch-p--mono' : ''}" x="${round(x)}" y="${round(y)}" fill="${fill}" font-size="${size}"${weight === 400 ? '' : ` font-weight="${weight}"`}${anchor === 'start' ? '' : ` text-anchor="${anchor}"`}>${escapeXml(content)}</text>`);
+  }
+
+  /** Markup written as it is: shapes of the brand in literal colours, built by the caller from the files of the repository. */
+  raw(markup) {
+    this.parts.push(markup);
+  }
+
   /** The SVG text of the chart. */
   render({ title, description, height }) {
     const defs = `<defs>

@@ -12,6 +12,9 @@
 import type { Locale } from '../../config/i18n';
 
 export const docsDescriptions: Record<string, Partial<Record<Locale, string>>> = {
+  '/docs/conventions/branches-and-releases/': {
+    pl: 'Gałęzie repozytorium Danaco Nurt, kolejność wydania i stan main: kod main równy najnowszemu znacznikowi wydania, a między wydaniami tylko hotfix tekstu.',
+  },
   '/docs/cheatsheets/nurt-for-bash-users/': {
     en: 'Bash commands and their Nurt forms side by side, with a note for each habit: corrected automatically, rejected with the fix, or rejected with a question.',
     pl: 'Polecenia basha i ich postać w Nurt obok siebie, z uwagą do każdego nawyku: poprawiany automatycznie, odrzucany z poprawką albo odrzucany z pytaniem.',

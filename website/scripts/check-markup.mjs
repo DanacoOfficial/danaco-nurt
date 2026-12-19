@@ -19,10 +19,35 @@ const dist = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, '
 const HTML_ELEMENTS =
   'a abbr address area article aside audio b bdi bdo blockquote body br button canvas caption cite code col colgroup datalist dd del details dfn dialog div dl dt em fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup hr html i iframe img input ins kbd label legend li link main mark meta meter nav noscript ol optgroup option p picture pre progress q rp rt ruby s samp script section select small source span strong style sub summary sup table tbody td textarea tfoot th thead time title tr track u ul var video wbr';
 const SVG_ELEMENTS =
-  'circle clipPath defs desc ellipse feBlend feColorMatrix feComposite feFlood feGaussianBlur feMerge feMergeNode feOffset filter foreignObject g image line linearGradient marker mask path pattern polygon polyline radialGradient rect stop svg symbol text textPath tspan use';
+  'circle clipPath defs desc ellipse feBlend feColorMatrix feComponentTransfer feComposite feConvolveMatrix feDiffuseLighting feDisplacementMap feDistantLight feDropShadow feFlood feFuncA feFuncB feFuncG feFuncR feGaussianBlur feImage feMerge feMergeNode feMorphology feOffset fePointLight feSpecularLighting feSpotLight feTile feTurbulence filter foreignObject g image line linearGradient marker mask path pattern polygon polyline radialGradient rect stop svg symbol text textPath tspan use';
 const known = new Set(`${HTML_ELEMENTS} ${SVG_ELEMENTS}`.split(' '));
 // The names of SVG that are also written as types in the documentation count as elements only inside an svg element.
 const svgOnly = new Set(SVG_ELEMENTS.split(' '));
+
+/**
+ * The markup with the content of every outermost svg element removed. An svg nested in another one (a production file of the brand placed
+ * inside a plate) belongs to the outer element, so the content ends at the closing tag of the outermost svg and not at the first one.
+ */
+function withoutSvg(html) {
+  const parts = [];
+  let depth = 0;
+  let last = 0;
+  for (const match of html.matchAll(/<(\/?)svg\b[^>]*>/g)) {
+    const closing = match[1] === '/';
+    if (!closing && depth === 0) parts.push(html.slice(last, match.index));
+    if (closing) {
+      depth = Math.max(0, depth - 1);
+    } else if (!match[0].endsWith('/>')) {
+      depth += 1;
+    }
+    if (depth === 0) {
+      parts.push('<svg></svg>');
+      last = match.index + match[0].length;
+    }
+  }
+  parts.push(html.slice(last));
+  return parts.join('');
+}
 
 /** Lists the HTML files of a directory; the search index keeps fragments of pages and is skipped. */
 function htmlFiles(directory) {
@@ -42,7 +67,7 @@ for (const file of files) {
   const html = readFileSync(file, 'utf8')
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '<$1></$1>');
-  const outside = html.replace(/<svg\b[\s\S]*?<\/svg>/g, '<svg></svg>');
+  const outside = withoutSvg(html);
   const unknown = new Set();
   for (const match of html.matchAll(/<([A-Za-z][A-Za-z0-9-]*)/g)) {
     if (!known.has(match[1])) unknown.add(match[1]);

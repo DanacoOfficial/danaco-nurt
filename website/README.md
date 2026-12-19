@@ -162,8 +162,20 @@ The charts hold no number of their own. Each reader in `scripts/charts/sources.m
 | `release-changes` | Releases | `CHANGELOG.md` up to the version of `config/site.ts` |
 | `release-targets` | Platforms and installation | the table of release archives in `packaging/README.md` |
 | `measured-runs` | Testing | the recorded runs in `src/data/measured-runs.json` |
+| `brand-construction` | Mark, colour and type | the grid, the paths, the cuts and the box of `branding/identity.json` and the features of `branding/print/print-geometry-values.json` |
+| `brand-small-drawings` | Mark, colour and type | the paths of S16, S24 and S32 of `branding/identity.json` and the table of section 2.4 of `branding/identity.md` |
+| `brand-clear-space` | Mark, colour and type | section 2.5 of `branding/identity.md` with `branding/svg/mark-color-dark.svg` and `branding/svg/lockup-horizontal-color-dark.svg` |
+| `brand-palette` | Mark, colour and type | the tokens of `branding/identity.json` with the print values of section 3 of `branding/identity.md`; the contrast is computed from the HEX values by WCAG 2.1 |
+| `brand-wordmark` | Mark, colour and type | the setting of `branding/identity.json`, the letter gaps of `branding/print/print-geometry-values.json` and `branding/svg/wordmark-color-dark.svg` |
+| `brand-layouts` | Mark, colour and type | the layouts of `branding/identity.json` and `branding/svg/lockup-<layout>-color-dark.svg` |
+| `brand-minimum-sizes` | Mark, colour and type | the table of minimum sizes of section 5 of `branding/identity.md` |
+| `brand-pairings` | Mark, colour and type | the grounds and the matrix of pairings of section 6 of `branding/identity.md` with `branding/svg/mark-<variant>.svg` and `branding/svg/background-<ground>.svg` |
+| `brand-variant-choice` | Identity files | the matrix of pairings of section 6 of `branding/identity.md` with the same files |
+| `brand-forbidden-uses` | Identity files | the list of forbidden uses of section 6 of `branding/identity.md` and the paths and tokens of `branding/identity.json` |
 
 Every chart is a figure with the SVG inline (so it takes the colours of the active theme from the tokens, with a pattern on the second and third series so that colour is not the only difference), a caption with its source files, and the table of its data in a section that opens on request. The SVG has `role="img"`, a title and a description that states the values, and its `viewBox`, `width` and `height` fix its proportions before the styles load. The bars grow in when the figure enters the view, and the diagrams of steps light their boxes one after another, once, in under five seconds; both only under the class `motion` of the document, which is not set when the reader asks for reduced motion. The language pages use the same charts: `<Chart name="…" />` on the English page and `<Chart name="…" locale="pl" />` on the Polish page.
+
+The charts whose names start with `brand-` are plates of the brand (`kind: 'plate'` in `scripts/charts/brand-definitions.mjs`, read by `scripts/charts/brand-sources.mjs`). A plate draws the production files of `branding/svg/` and the values of `branding/` in the colours of the identity on its own grounds, so it does not follow the theme of the page, and its figure is wider (`data-chart-kind="plate"`, at most 48 rem). A plate embeds each file of the identity as it is delivered, never a redrawn copy; a file drawn in many cells, as on the matrix of pairings, is defined once as a symbol and placed with `use`. A token, a ground, a layout or a forbidden use that `branding/` gains without a name in `brand-definitions.mjs` stops the build with a message naming the file to complete.
 
 Each chart file carries the hash of its data. `npm run check:charts` (part of `npm run check`) draws every chart again from the present files of the repository and compares: a generated file or a built page that holds a chart drawn from older data fails the check, as does a chart that is not used on a page in both languages and a diagram that differs from its script.
 
