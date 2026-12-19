@@ -313,6 +313,14 @@ fn directory_hint(kind: &EventKind) -> Option<bool> {
     }
 }
 
+/// Whether the path names the temporary file of an atomic write of Nurt
+/// (`.nurt-tmp-<operation>-<index>`), which the write renames onto its target.
+fn is_write_temporary(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.starts_with(".nurt-tmp-"))
+}
+
 /// The events that arrived, filtered and merged, in order.
 struct Collector {
     spec: Spec,
@@ -413,6 +421,15 @@ impl Collector {
         at: SystemTime,
         now: Instant,
     ) -> Option<Observed> {
+        // The temporary file of an atomic write of Nurt is no change of its
+        // own; its rename onto the target is the change of the target.
+        if is_write_temporary(&path) {
+            return None;
+        }
+        let (change, from) = match from {
+            Some(source) if is_write_temporary(&source) => (Change::Modify, None),
+            other => (change, other),
+        };
         if !self.spec.events.contains(&change) {
             return None;
         }

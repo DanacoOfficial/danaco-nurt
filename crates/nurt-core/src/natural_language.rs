@@ -111,7 +111,13 @@ impl Engine {
                 Some((reading, compiled))
             })
             .collect();
-        if compiling.len() > 1 {
+        // A program that changes the world is offered and never run from a
+        // sentence: the caller sees it and accepts it.
+        if compiling.len() > 1
+            || compiling
+                .iter()
+                .any(|(_, compiled)| crate::context_fill::changes_the_world(compiled))
+        {
             return Understood::Choices(candidates(compiling));
         }
         match compiling.pop() {

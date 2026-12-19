@@ -22,8 +22,48 @@
 
 use std::process::ExitCode;
 
+/// Variable of glibc that bounds the number of its memory arenas.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+const ARENA_VARIABLE: &str = "MALLOC_ARENA_MAX";
+
+/// Arenas of a long-running server: glibc gives every thread that allocates
+/// an arena of its own, up to eight per processor, and keeps the memory a
+/// finished request freed in it, so that `nurt serve` grew to gigabytes.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+const SERVER_ARENAS: &str = "2";
+
+/// Starts a long-running server (`serve`, `mcp`, `lsp`) again with the
+/// arenas of glibc bounded, unless the environment already bounds them; the
+/// variable is read by glibc only when the process starts. When the start
+/// fails the server runs as it is.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn bound_server_arenas() {
+    use std::os::unix::process::CommandExt;
+    let mut args = std::env::args_os().skip(1);
+    let server = args
+        .next()
+        .is_some_and(|first| matches!(first.to_str(), Some("serve" | "mcp" | "lsp")));
+    if !server || std::env::var_os(ARENA_VARIABLE).is_some() {
+        return;
+    }
+    let Ok(program) = std::env::current_exe() else {
+        return;
+    };
+    let mut command = std::process::Command::new(program);
+    if let Some(name) = std::env::args_os().next() {
+        command.arg0(name);
+    }
+    // `exec` returns only when the start failed.
+    let _ = command
+        .args(std::env::args_os().skip(1))
+        .env(ARENA_VARIABLE, SERVER_ARENAS)
+        .exec();
+}
+
 /// Runs the program and returns the exit code.
 fn main() -> ExitCode {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    bound_server_arenas();
     match nurt_cli::interpreters::select_for_process() {
         Some(invocation) => {
             let code = nurt_cli::interpreters::run_process(invocation);

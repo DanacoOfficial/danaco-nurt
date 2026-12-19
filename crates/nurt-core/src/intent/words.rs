@@ -20,6 +20,9 @@ use super::lexicon::Concept;
 /// matched by its beginning; the first row that fits decides.
 #[rustfmt::skip]
 pub(super) const STEMS: &[(&str, Concept)] = &[
+    ("usun", Concept::Remove), ("skasuj", Concept::Remove), ("wykasuj", Concept::Remove),
+    ("wyrzuc", Concept::Remove), ("delete", Concept::Remove), ("remove", Concept::Remove),
+    ("erase", Concept::Remove),
     ("pokaz", Concept::Show), ("wyswietl", Concept::Show), ("wypisz", Concept::Show),
     ("podaj", Concept::Show), ("wylistuj", Concept::Show), ("znajdz", Concept::Show),
     ("szukaj", Concept::Show), ("wymien", Concept::Show), ("show", Concept::Show),
@@ -102,7 +105,8 @@ pub(super) const POLISH_STEMS: &[&str] = &[
     "policz", "zlicz", "najwiek", "najmniejsz", "najnowsz", "najstarsz", "plik", "katalog",
     "podkatalog", "wiersz", "linii", "linie", "kazd", "wiekszych", "wiekszy", "wieksze", "zmieni",
     "zmodyfikowan", "blad", "bled", "nieudan", "sesj", "podsumow", "podsumuj", "kontekst", "dni",
-    "zbuduj", "buduj", "kompil", "przetestuj", "testuj", "sprawdz", "zweryfikuj",
+    "zbuduj", "buduj", "kompil", "przetestuj", "testuj", "sprawdz", "zweryfikuj", "usun",
+    "skasuj", "wykasuj", "wyrzuc",
 ];
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

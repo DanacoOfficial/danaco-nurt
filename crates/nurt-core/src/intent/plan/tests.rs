@@ -121,6 +121,29 @@ fn a_sentence_without_a_meaning_gives_nothing() {
     assert!(programs("show the largest directories").is_empty());
 }
 
+/// A size written as a number and a unit word filters the files, in Polish
+/// and in English.
+#[test]
+fn a_size_with_a_unit_word_filters_the_files() {
+    let expected = ["find \".\" type: file |> filter size > 1kib |> sort path"];
+    let polish = programs("poka\u{17c} pliki wi\u{119}ksze ni\u{17c} 1 KiB");
+    let english = programs("show files larger than 1 KiB");
+    assert!(polish.iter().all(|program| program.contains("filter size > 1kib")), "{polish:?}");
+    assert!(english.iter().all(|program| program.contains("filter size > 1kib")), "{english:?}");
+    assert!(!polish.is_empty() && !english.is_empty(), "{expected:?}");
+}
+
+/// A sentence that removes files gives a removal of the files of the
+/// extension, never another action.
+#[test]
+fn a_removal_gives_a_removal() {
+    let expected = ["find \".\" glob: \"**/*.log\" type: file |> remove"];
+    assert_eq!(programs("usu\u{144} wszystkie pliki .log"), expected);
+    assert_eq!(programs("usu\u{144} pliki *.log"), expected);
+    assert_eq!(programs("delete all files .log"), expected);
+    assert!(programs("usu\u{144} wszystko").is_empty());
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

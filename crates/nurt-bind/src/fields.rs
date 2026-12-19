@@ -101,6 +101,55 @@ pub(crate) fn flow_field_types(flow: &Flow) -> FieldTypes {
         .collect()
 }
 
+/// Fields that a stage adds to the records it passes on without changing
+/// their kind, by the canonical name of the stage.
+fn added_by(stage: &str) -> &'static [&'static str] {
+    match stage {
+        "distinct" => &["count"],
+        _ => &[],
+    }
+}
+
+/// Returns the fields added to the records after a stage: the added fields
+/// of the stages before it while the kind of the records stays the same, and
+/// the fields that the stage itself adds.
+pub(crate) fn added_after(
+    stage: &str,
+    input: &Flow,
+    output: &Flow,
+    before: &[&'static str],
+) -> Vec<&'static str> {
+    let mut added: Vec<&'static str> = if input == output { before.to_vec() } else { Vec::new() };
+    for field in added_by(stage) {
+        if !added.contains(field) {
+            added.push(field);
+        }
+    }
+    added
+}
+
+/// Adds the fields that earlier stages added to the known fields of a flow
+/// and their types; a flow without known fields stays unchecked.
+pub(crate) fn with_added(
+    fields: &mut Option<Vec<&'static str>>,
+    types: &mut FieldTypes,
+    added: &[&'static str],
+) {
+    let Some(fields) = fields.as_mut() else {
+        return;
+    };
+    for &field in added {
+        if !fields.contains(&field) {
+            fields.push(field);
+        }
+        if field == "count" {
+            if let Ok(ty) = "int".parse::<ValueType>() {
+                types.entry(field).or_insert(ty);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

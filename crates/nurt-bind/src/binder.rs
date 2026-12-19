@@ -109,6 +109,9 @@ pub(crate) struct Binder<'a> {
     /// catalog (`input` of a parameter of type `pipeline`); absent when the
     /// kind is not known.
     pub(crate) sub_input: Option<IoSpec>,
+    /// Fields that the stages before the one being bound add to records of
+    /// the same kind, such as `count` of `distinct`.
+    pub(crate) added_fields: Vec<&'static str>,
 }
 
 /// Major version of the surface tree format accepted by the binder.
@@ -207,6 +210,7 @@ impl<'a> Binder<'a> {
             fields: None,
             field_types: FieldTypes::new(),
             sub_input: None,
+            added_fields: Vec::new(),
         }
     }
 
@@ -298,6 +302,7 @@ impl<'a> Binder<'a> {
         };
         let mut walk = Walk::new(pipeline, let_name);
         let mut stages = Vec::new();
+        let mut added: Vec<&'static str> = Vec::new();
         let (head, mut flow) = match &pipeline.head {
             Head::Stage(stage)
                 if self.catalog.command(&stage.name).is_none()
@@ -340,8 +345,10 @@ impl<'a> Binder<'a> {
                 };
                 walk.place(&mut first, 0, true)?;
                 let mut flow = first.output.clone();
+                added = crate::fields::added_after(&first.stage.name, &start, &flow, &added);
                 for mut next in bound {
                     walk.place(&mut next, 0, false)?;
+                    added = crate::fields::added_after(&next.stage.name, &flow, &next.output, &added);
                     flow = next.output.clone();
                     stages.push(next.stage);
                 }
@@ -357,8 +364,12 @@ impl<'a> Binder<'a> {
                 statement,
                 stage: Some(position),
             });
-            for mut bound in self.command(stage, &flow)? {
+            let outer_added = std::mem::replace(&mut self.added_fields, added.clone());
+            let bound_stages = self.command(stage, &flow);
+            self.added_fields = outer_added;
+            for mut bound in bound_stages? {
                 walk.place(&mut bound, index, false)?;
+                added = crate::fields::added_after(&bound.stage.name, &flow, &bound.output, &added);
                 flow = bound.output.clone();
                 stages.push(bound.stage);
             }
@@ -400,10 +411,12 @@ impl<'a> Binder<'a> {
         let location = self.location.take();
         let fields = self.fields.take();
         let field_types = std::mem::take(&mut self.field_types);
+        let added_fields = std::mem::take(&mut self.added_fields);
         let bound = self.pipeline(pipeline, Mode::Sub, None);
         self.location = location;
         self.fields = fields;
         self.field_types = field_types;
+        self.added_fields = added_fields;
         bound.map(|(pipeline, flow)| {
             self.last_flow = Some(flow);
             pipeline

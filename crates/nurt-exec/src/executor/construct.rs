@@ -892,6 +892,18 @@ impl<'e> Execution<'e> {
     ) -> Result<(bool, Option<String>)> {
         let mut note = None;
         if let Some(workers) = parallel.filter(|workers| *workers > 1 && atomic) {
+            // A preview runs the iterations in order, as it changes nothing,
+            // and tells what the run would do: the same checks decide.
+            if self.preview
+                && items.len() >= 2
+                && !contains_jump(body)
+                && self.disjoint_claims(name, items, body)?
+            {
+                return Ok((
+                    false,
+                    Some(format!("parallel: the run runs up to {workers} iterations at a time")),
+                ));
+            }
             match self.try_parallel(name, items, workers, body, gather)? {
                 Some(count) => {
                     let mut part = ReportPart::done(self.at("each"), "loop");

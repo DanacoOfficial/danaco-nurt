@@ -316,6 +316,12 @@ impl Engine {
         early: Option<Early>,
     ) -> Result<Response, Error> {
         let (backends, as_user) = self.elevation_backends(prepared, route)?;
+        if route.only.is_none()
+            && backends.iter().any(|backend| *backend != Backend::SelfProcess)
+            && self.self_refusal(as_user.as_deref()).is_some()
+        {
+            self.elevation_approved(prepared)?;
+        }
         let reason = route.reason;
         let mut attempts: Vec<(Backend, Refusal)> = Vec::new();
         let mut payload: Option<(Request, Vec<Correction>, Option<String>)> = None;
@@ -362,6 +368,50 @@ impl Engine {
             }
         }
         Err(refused_error(&attempts, as_user.as_deref()))
+    }
+
+    /// Checks that the call approves elevated rights, as the rule of the zones
+    /// (`scope.zones`) asks of every elevated run: the request option
+    /// `approve`, otherwise the host variable `NURT_APPROVE`. A program that
+    /// only reads is held back as a change is, before a backend starts.
+    ///
+    /// # Errors
+    ///
+    /// `E_APPROVAL_REQUIRED` when the approval is not given.
+    fn elevation_approved(&self, prepared: &Prepared) -> Result<(), Error> {
+        use nurt_contracts::approval::{APPROVAL_ENV, ApprovalPolicy};
+        if !prepared.config.config().scope.zones {
+            return Ok(());
+        }
+        let policy = match prepared.options.approve {
+            Some(true) => ApprovalPolicy::Granted,
+            Some(false) => ApprovalPolicy::Required,
+            None => self
+                .inner
+                .host
+                .env_var(APPROVAL_ENV)
+                .and_then(|value| value.to_str().and_then(ApprovalPolicy::parse))
+                .unwrap_or_default(),
+        };
+        if policy.is_granted() {
+            return Ok(());
+        }
+        Err(Error::new(
+            ErrorCode::ApprovalRequired,
+            "the program needs approval (zone: approval): elevated rights; nothing was run; repeat the same program with the call option approve: true (a field of the request or the argument `approve` of the MCP tool; command line: --approve; not a parameter written inside the program) to run it",
+        )
+        .with_problem("approval_required")
+        .with_detail("zone", serde_json::json!("approval"))
+        .with_detail("reason", serde_json::json!("elevated rights"))
+        .with_detail("irreversible", serde_json::json!(false))
+        .with_detail(
+            "approve",
+            serde_json::json!({
+                "option": { "approve": true },
+                "flag": "--approve",
+                "env": { (APPROVAL_ENV): "1" },
+            }),
+        ))
     }
 
     /// Marks the reports of an elevated response, restores the corrections

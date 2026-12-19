@@ -223,12 +223,20 @@ fn display_row(row: &Record, detailed: bool) -> Record {
 /// The compact table of a `session.changes` page, or `None` for another page.
 pub(crate) fn changes_table(page: &RecordsPage, detailed: bool) -> Option<ChangesTable> {
     changes_header(page)?;
-    let any = |name: &str| page.rows.iter().any(|row| row.get(name).is_some());
-    let mut names: Vec<&'static str> = COLUMNS.to_vec();
-    if detailed {
+    let rows: Vec<Record> = page
+        .rows
+        .iter()
+        .map(|row| display_row(row, detailed))
+        .collect();
+    // A column is shown when a row has its field, so that a `select` that
+    // keeps fewer fields gives fewer columns; the path is always shown.
+    let any = |name: &str| rows.iter().any(|row| row.get(name).is_some());
+    let mut names: Vec<&'static str> = vec!["path"];
+    names.extend(COLUMNS.iter().skip(1).filter(|name| any(name)));
+    if detailed && any("hash_after") {
         names.push("hash_after");
     }
-    names.extend(COUNT_COLUMNS);
+    names.extend(COUNT_COLUMNS.iter().filter(|name| any(name)));
     names.extend(OPTIONAL_COLUMNS.iter().filter(|name| any(name)));
     let diffs = page
         .rows
@@ -236,11 +244,6 @@ pub(crate) fn changes_table(page: &RecordsPage, detailed: bool) -> Option<Change
         .filter(|row| row.get("diff").is_some())
         .filter_map(|row| Change::try_from(row.clone()).ok())
         .filter(|change| change.diff.as_ref().is_some_and(|hunks| !hunks.is_empty()))
-        .collect();
-    let rows = page
-        .rows
-        .iter()
-        .map(|row| display_row(row, detailed))
         .collect();
     Some(ChangesTable {
         page: RecordsPage {
