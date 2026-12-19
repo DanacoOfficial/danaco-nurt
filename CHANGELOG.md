@@ -96,6 +96,16 @@ their own version numbers, described in the specification.
   67 MB), so that the installation folder no longer keeps a second copy of the
   archive. `build-release.sh` builds and signs it first and embeds it in the
   setup (`NURT_SETUP_UNINSTALLER`); its Maintenance offers Restore and Undo.
+- The workflows pin the actions that ran on Node.js 20 to their current
+  releases on Node.js 24: `actions/checkout` 7.0.1, `actions/cache` 6.1.0,
+  `actions/upload-artifact` 7.0.2, `actions/download-artifact` 8.0.2,
+  `actions/setup-node` 7.2.0, `actions/setup-python` 7.1.0, `actions/setup-go`
+  7.1.0, `actions/setup-java` 6.3.0, `actions/setup-dotnet` 6.1.0,
+  `docker/build-push-action` 7.4.0, `docker/login-action` 4.8.0,
+  `docker/metadata-action` 6.2.0, `docker/setup-buildx-action` 4.4.1 and
+  `docker/setup-qemu-action` 4.4.0, each by the commit of its tag, so that the
+  runs no longer warn about the Node.js 20 runtime. A downloaded artifact
+  whose digest differs from the uploaded one now fails the job.
 
 ### Fixed
 
