@@ -61,6 +61,8 @@ pub(crate) enum Concept {
     Lint,
     /// Check a project in every step.
     Check,
+    /// Remove what the sentence names: `usuń`, `delete`.
+    Remove,
 }
 
 /// A part of a sentence.
@@ -183,6 +185,16 @@ fn size_of(word: &str) -> Option<String> {
 fn merge_durations(tokens: Vec<Token>) -> Vec<Token> {
     let mut merged: Vec<Token> = Vec::with_capacity(tokens.len());
     for token in tokens {
+        // A number followed by the word of a size unit (`1 KiB`) is a size.
+        if let (Token::Text(word), Some(Token::Number(number))) = (&token, merged.last()) {
+            let folded = fold(word);
+            if SIZE_UNITS.contains(&folded.as_str()) {
+                let size = format!("{number}{folded}");
+                merged.pop();
+                merged.push(Token::Size(size));
+                continue;
+            }
+        }
         let unit = match (&token, merged.last()) {
             (Token::Text(word), Some(Token::Number(number))) => {
                 let folded = fold(word);

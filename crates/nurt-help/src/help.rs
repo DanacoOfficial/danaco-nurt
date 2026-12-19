@@ -904,7 +904,23 @@ fn search_words(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Scores the text against the words of the search.
+/// The stem of a word of the search: a word of at least six letters without
+/// its last three letters, but never shorter than five, so that the forms of
+/// an inflected word (`uprawnień`, `uprawnienia`, `zmiana`, `zmiany`) match
+/// one another; a shorter word is its own stem.
+fn search_stem(word: &str) -> &str {
+    let letters = word.chars().count();
+    if letters < 6 {
+        return word;
+    }
+    let keep = (letters - 3).max(5);
+    word.char_indices()
+        .nth(keep)
+        .map_or(word, |(end, _)| &word[..end])
+}
+
+/// Scores the text against the words of the search; a word matches the text
+/// also by its stem ([`search_stem`]).
 fn score_text(words: &[String], name: &str, text: &str) -> u32 {
     let name = name.to_lowercase();
     let text = text.to_lowercase();
@@ -919,7 +935,7 @@ fn score_text(words: &[String], name: &str, text: &str) -> u32 {
                 0
             };
             on_name
-                + if text.contains(word.as_str()) {
+                + if text.contains(word.as_str()) || text.contains(search_stem(word)) {
                     SCORE_TEXT_PART
                 } else {
                     0

@@ -201,8 +201,11 @@ impl<'a> Binder<'a> {
     /// Binds a stage that receives records of the given flow; an expanded
     /// source form gives two stages.
     pub(crate) fn command(&mut self, stage: &Stage, flow: &Flow) -> Result<Vec<Bound>, BindError> {
-        let fields = std::mem::replace(&mut self.fields, flow_fields(flow));
-        let field_types = std::mem::replace(&mut self.field_types, flow_field_types(flow));
+        let mut known = flow_fields(flow);
+        let mut types = flow_field_types(flow);
+        crate::fields::with_added(&mut known, &mut types, &self.added_fields);
+        let fields = std::mem::replace(&mut self.fields, known);
+        let field_types = std::mem::replace(&mut self.field_types, types);
         let bound = self.bind_command(stage, flow);
         self.fields = fields;
         self.field_types = field_types;

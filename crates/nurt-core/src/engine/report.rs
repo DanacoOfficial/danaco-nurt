@@ -121,12 +121,16 @@ pub(super) fn kind_of(bound: &BoundDocument) -> (String, bool) {
             BoundHead::Stage(stage) => Some(stage),
             BoundHead::Call(call) => {
                 calls = true;
-                source = source.or_else(|| Some(call.name.clone()));
+                source = Some(call.name.clone());
                 None
             }
             _ => None,
         };
-        source = source.or_else(|| head.map(|stage| stage.name.clone()));
+        // The result of a program that only reads comes from its last
+        // pipeline, so that pipeline names the report.
+        if let Some(stage) = head {
+            source = Some(stage.name.clone());
+        }
         if let Some(stage) = head
             .into_iter()
             .chain(&pipeline.stages)

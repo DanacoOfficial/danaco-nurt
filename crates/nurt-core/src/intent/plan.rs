@@ -164,12 +164,36 @@ fn quote(text: &str) -> String {
 /// meaning.
 pub(crate) fn readings(tokens: &[Token]) -> Vec<Reading> {
     let facts = Facts::of(tokens);
+    if facts.has(Concept::Remove) {
+        return removal(&facts);
+    }
     let rules: [fn(&Facts) -> Vec<Reading>; 4] = [session, lines_of_code, chain, files];
     rules
         .iter()
         .map(|rule| rule(&facts))
         .find(|found| !found.is_empty())
         .unwrap_or_default()
+}
+
+/// The removal of the files a sentence names: the files of a name or of an
+/// extension in a place, found and removed into the trash. A sentence that
+/// names no files gives no program, so that a removal is never read as
+/// another action.
+fn removal(facts: &Facts) -> Vec<Reading> {
+    let Some(glob) = glob_of(facts) else {
+        return Vec::new();
+    };
+    let mut program = format!("find {} glob: {} type: file", quote(&facts.place()), quote(&glob));
+    if facts.has(Concept::Greater)
+        && let Some(size) = &facts.size
+    {
+        program.push_str(&format!(" |> filter size > {size}"));
+    }
+    program.push_str(" |> remove");
+    vec![Reading::new(
+        program,
+        "Removes the files into the trash; undo restores them.",
+    )]
 }
 
 /// The facts of the session: what changed, what failed, the summary.
@@ -314,6 +338,15 @@ fn files(facts: &Facts) -> Vec<Reading> {
 /// of a language.
 fn glob_of(facts: &Facts) -> Option<String> {
     match (&facts.name, facts.language) {
+        // `pliki .log`, `files .log`: the files of the extension.
+        (Some(name), _)
+            if facts.has(Concept::Files)
+                && name.starts_with('.')
+                && name.len() > 1
+                && !name[1..].contains('.') =>
+        {
+            Some(format!("**/*{name}"))
+        }
         (Some(name), _) => Some(format!("**/{name}")),
         (None, Some(extension)) => Some(format!("**/*.{extension}")),
         (None, None) => None,

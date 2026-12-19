@@ -114,6 +114,37 @@ their own version numbers, described in the specification.
   of the ISO 14977 notation (`website/src/lib/markdown/ebnf.tmlanguage.json`)
   for rules, terminals, tokens, comments and operators, where Shiki left them
   as plain text.
+- `distinct`: the stages after it know the field `count` that it adds, so
+  `select`, `filter` and `sort` take it; they refused it with
+  `E_UNKNOWN_FIELD`.
+- Sentences: a size written as a number and a unit word (`1 KiB`) filters the
+  files, `.log` after the word for files means the files of the extension, a
+  sentence that removes files gives a removal instead of a search, and a
+  program that changes the world is offered as a candidate for `accept` and
+  never run from a sentence.
+- `privilege: elevated` without the approval of the call stops with
+  `E_APPROVAL_REQUIRED` before a backend such as `sudo` starts, also for a
+  program that only reads; `list "/root"` ran through `sudo` with
+  `approve: false`.
+- The text of `session.changes` shows only the columns that its rows have,
+  so a `select` gives fewer columns.
+- A preview of `each` with `parallel: N` tells that the run runs the
+  iterations at the same time when it does; it said that they ran in order.
+- `watch` leaves out the temporary files of the atomic writes of Nurt
+  (`.nurt-tmp-*`) and reports their rename onto the target as a `modify` of
+  the target, so `count: 1` returns the event of the file.
+- A missing `path` is filled from the last file the session changed outside
+  the `.git` directory of a repository.
+- The kind of a program that only reads is its last pipeline: `let … find`
+  followed by `evaluate` is `evaluate`.
+- `git.merge` names a file that the merge adds as `create`.
+- `git.show` takes `paths` and `file` relative to the root of the
+  repository, as `git.stage` and `git.commit` do.
+- `help search` matches the forms of an inflected word by its stem:
+  `zmiana uprawnień` finds `attributes`.
+- `nurt serve`, `nurt mcp` and `nurt lsp` start on Linux with glibc with
+  `MALLOC_ARENA_MAX=2`, unless the environment sets it, so that the memory
+  freed by the requests is reused instead of growing to gigabytes.
 - The page Mark, colour and type gave the stream of the drawings S16 and S24
   as 2.00 and 2.11 px; the specification of the identity gives 1.50 and
   1.75 px, which the plate of the small drawings now reads.

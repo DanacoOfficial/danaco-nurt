@@ -46,6 +46,9 @@ struct Planned {
     root: PathBuf,
     label: String,
     plan: MergePlan,
+    /// Paths of the working tree that the merge writes and that did not exist
+    /// before it.
+    created: Vec<String>,
 }
 
 impl StageImpl for MergeCommand {
@@ -79,11 +82,22 @@ impl EffectStage for MergeCommand {
         let plan = plan_merge(&apply_ctx, &request)?;
         let root = repo.root().to_path_buf();
         let (written, removed) = planned_paths(&plan.apply);
+        let created: Vec<String> = written
+            .iter()
+            .filter(|path| std::fs::symlink_metadata(root.join(path.as_str())).is_err())
+            .cloned()
+            .collect();
         let mut effect = EffectPlan::new();
         effect.changes = file_changes(&root, &written, &removed);
+        mark_created(&mut effect.changes, &root, &created);
         effect.notable.clone_from(&plan.notes);
         effect.bulk = effect.changes.len() > 1;
-        Ok(effect.with_state(Planned { root, label, plan }))
+        Ok(effect.with_state(Planned {
+            root,
+            label,
+            plan,
+            created,
+        }))
     }
 
     /// Applies the planned merge.
@@ -104,15 +118,30 @@ impl EffectStage for MergeCommand {
         {
             return Err(error);
         }
-        Ok(outcome(&planned.root, &result))
+        Ok(outcome(&planned.root, &result, &planned.created))
+    }
+}
+
+/// Marks as created the changes of the paths that did not exist before the
+/// merge; [`file_changes`] names every written path as modified.
+fn mark_created(changes: &mut [nurt_contracts::record::Change], root: &Path, created: &[String]) {
+    for change in changes.iter_mut() {
+        if change.action == nurt_contracts::record::ChangeAction::Modify
+            && created
+                .iter()
+                .any(|path| root.join(path).to_string_lossy() == change.path.as_str())
+        {
+            change.action = nurt_contracts::record::ChangeAction::Create;
+        }
     }
 }
 
 /// Builds the outcome of the merge.
-fn outcome<'a>(root: &Path, result: &MergeResult) -> EffectOutcome<'a> {
+fn outcome<'a>(root: &Path, result: &MergeResult, created: &[String]) -> EffectOutcome<'a> {
     let written: Vec<String> = result.report.written.iter().map(text).collect();
     let removed: Vec<String> = result.report.removed.iter().map(text).collect();
-    let changes = file_changes(root, &written, &removed);
+    let mut changes = file_changes(root, &written, &removed);
+    mark_created(&mut changes, root, created);
     let mut records = vec![effect_record(
         COMMAND,
         result.effect(root),

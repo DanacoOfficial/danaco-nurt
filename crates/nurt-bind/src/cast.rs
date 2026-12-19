@@ -1412,12 +1412,14 @@ fn names_paths_of_a_repository(place: Place<'_>) -> bool {
 }
 
 /// The commands and their parameters whose paths lie inside the repository.
-const REPOSITORY_PATHS: [(&str, &str); 5] = [
+const REPOSITORY_PATHS: [(&str, &str); 7] = [
     ("git.stage", "paths"),
     ("git.restore", "paths"),
     ("git.commit", "paths"),
     ("git.review", "paths"),
     ("git.log", "path"),
+    ("git.show", "paths"),
+    ("git.show", "file"),
 ];
 
 /// A parameter that names a field of records other than the input of the

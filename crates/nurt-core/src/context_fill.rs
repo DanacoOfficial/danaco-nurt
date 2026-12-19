@@ -59,7 +59,7 @@ pub(crate) enum Filled {
 
 /// Whether a stage of the program changes the world or runs a program; a
 /// statement other than a pipeline counts as one that does.
-fn changes_the_world(compiled: &Compiled) -> bool {
+pub(crate) fn changes_the_world(compiled: &Compiled) -> bool {
     compiled
         .bound
         .program
@@ -77,6 +77,11 @@ fn changes_the_world(compiled: &Compiled) -> bool {
             }
             _ => true,
         })
+}
+
+/// Whether the path lies inside the `.git` directory of a repository.
+fn is_repository_internal(path: &str) -> bool {
+    path.split(['/', '\\']).any(|component| component == ".git")
 }
 
 /// Whether `text` is one stage: one line without a pipe.
@@ -105,7 +110,13 @@ impl Engine {
         let state = self.inner.state.as_ref()?;
         let session = prepared.session.as_ref()?;
         let facts = context::load(state, session.as_str());
-        let file = facts.changed.last()?;
+        // The internal files of a repository, which git commands change
+        // (`.git/refs/heads/main`, `.git/index`), are no file a user meant.
+        let file = facts
+            .changed
+            .iter()
+            .rev()
+            .find(|file| !is_repository_internal(&file.path))?;
         let program = format!(
             "{} {FILLED_PARAMETER}: {}",
             text.trim_end(),
