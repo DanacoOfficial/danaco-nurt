@@ -46,7 +46,7 @@ python3 -I tools/verify/verify.py --list-areas                 # obszary, etapy 
 | `--scope` | zakres wprost: `staged`, `changed`, `full`, `release`; wyklucza `--level` | `full` |
 | `--only` | obszary, etapy albo numery 1–7 po przecinku; zastępuje etapy poziomu i zawęża je do obszarów zakresu | etapy poziomu (tabela poniżej) |
 | `--areas` | obszary po przecinku uruchamiane niezależnie od zakresu | brak |
-| `--mode` | `report` albo `block` (tryb wyniku), `check` albo `fix` (tryb pracy) | pole `mode` pliku `.github/verify.json`, inaczej `block`; `check` |
+| `--mode` | `report` albo `block` (tryb wyniku), `check` albo `fix` (tryb pracy) | pole `mode` pliku `.github/git-test.json`, inaczej `block`; `check` |
 | `--fix`, `--check` | poprawki automatyczne obszarów albo tylko sprawdzenie | `--check` |
 | `--base` | gałąź bazowa porównań | `DANACO_CODE_MCP_VERIFY_BASE`, pole `base`, `origin/main` |
 | `--mutation-scope` | `changed` (pliki zmienione względem bazy) albo `all` (całe repozytorium) w zakresie `full` | `changed` |
@@ -127,7 +127,7 @@ commitów, a o dodaniu pull requestu do kolejki scalania decyduje kod 0 weryfika
 
 ## Konfiguracja
 
-| Pole `.github/verify.json` | Znaczenie | Wartość domyślna |
+| Pole `.github/git-test.json` | Znaczenie | Wartość domyślna |
 |---|---|---|
 | `mode` | `report` (wynik bez blokady) albo `block` | `block` |
 | `base` | gałąź bazowa porównań zmian | `origin/main` |
@@ -144,7 +144,7 @@ Zmienne środowiska `DANACO_CODE_MCP_VERIFY_<NAZWA>` mają pierwszeństwo przed 
 
 ## Wyjątki
 
-Wyjątki leżą w `.github/verify-exceptions.tsv`: reguła (albo `*`), wzorzec ścieżki, fragment treści ustalenia (może być pusty) i uzasadnienie.
+Wyjątki leżą w `.github/git-test-exceptions.tsv`: reguła (albo `*`), wzorzec ścieżki, fragment treści ustalenia (może być pusty) i uzasadnienie.
 Wiersz bez uzasadnienia jest błędem weryfikacji (`config.exceptions`).
 
 ---

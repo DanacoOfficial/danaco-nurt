@@ -1180,3 +1180,38 @@ url	*	https://{host}	Public address fixed by the product identity, a format or a
 url	*	ws://{}	Public address fixed by the product identity, a format or a provider named by the integration, or a placeholder of a format string, not a deployment setting
 *	*_tests.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 *	*/tests.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	crates/nurt-sys/src/watch.rs		Paths of the unit tests and of the documentation example of the watcher; the watched directories come from the call of `run`.
+absolute-path	crates/nurt-bind/src/cast.rs	/home/user/app/data.db	Path inside a sample program of a unit test of the binder; it is data under test.
+absolute-path	crates/nurt-bind/src/signature.rs		Paths inside the sample programs of the unit tests of the signature check; they are data under test.
+magic-number	crates/nurt-bind/src/signature.rs	MAX_DERIVATION_DEPTH	Depth of the derivation of the field types of a pipeline; it is a rule of the binder, and a setting would change which programs bind.
+absolute-path	crates/nurt-core/src/elevated.rs	/srv/a	Path in a unit test of the elevation; it is data under test.
+absolute-path	crates/nurt-core/src/intent/plan/tests.rs		Paths inside the sentences under test of the planner of natural-language commands.
+absolute-path	crates/nurt-core/src/natural_language.rs	/srv/repo	Path inside a program of a unit test that tells a command from a sentence; it is data under test.
+magic-number	crates/nurt-help/src/help.rs	MAX_SEARCH_RESULTS	Number of results of `help search`; it is part of the output of the command, which the help tests compare.
+magic-number	crates/nurt-help/src/help.rs	MIN_SEARCH_WORD	Shortest word of a `help search` query that takes part in the scoring; it is a rule of the search algorithm.
+absolute-path	crates/nurt-report/src/session.rs		Paths of the records of the unit tests of the session report; they are data under test.
+absolute-path	crates/nurt-trash/src/layout.rs	C:	Root directory of the unit tests of the trash layout; it is data under test.
+absolute-path	crates/nurt-trash/src/manifest.rs		Paths of the targets of the unit tests of the manifest; the trash reads its directory from the state directory of the account.
+size-literal	crates/nurt-trash/src/manifest.rs	bytes_held	Size of a target in a unit test of the manifest; it is data under test.
+magic-number	crates/nurt-trash/src/manifest.rs	PACKED_MIN_TARGETS	Threshold of the packed form of the manifest; it is part of the on-disk format of the trash, which every release reads.
+absolute-path	crates/nurt-trash/src/retention/ctx/tests.rs		Paths of the volumes and state directories of the unit tests of the retention; they are data under test.
+magic-number	crates/nurt-trash/src/retention/ctx/tests.rs	limit	Limit in a unit test of the retention; it is data under test.
+variable-read-outside-config	packaging/release/pack.py	SOURCE_DATE_EPOCH	The reproducible-builds variable that fixes the time stamps of the archive; the packer reads it where the archive is written.
+default-outside-config	packaging/release/pack.py	SOURCE_DATE_EPOCH	The default is the time of the last commit, as the reproducible-builds convention states.
+variable-read-outside-config	packaging/windows-installer/build.rs		The build script of the installer is the configuration of its build; Cargo and the release pipeline pass the variables to it.
+variable-name	packaging/windows-installer/*	NURT_SETUP_	Variables of the setup program; the product uses the prefix NURT_.
+absolute-path	packaging/windows-installer/src/core/engine_plan_test.rs		Installation directories of the unit tests of the installation plan; they are data under test.
+variable-read-outside-config	packaging/windows-installer/src/core/engine_plan_test.rs	ProgramW6432	A test compares the default directory of the plan with the program directory of Windows.
+default-outside-config	packaging/windows-installer/src/core/engine_plan_test.rs	ProgramW6432	Fallback of a test on a system without the Windows variable; it is data under test.
+variable-read-outside-config	packaging/windows-installer/src/core/engine_rollback_test.rs	NURT_TEST_SMALL_VOLUME	Switch of a test that needs a small volume; it is read only by the test.
+variable-name	packaging/windows-installer/src/core/engine_rollback_test.rs	NURT_TEST_SMALL_VOLUME	Switch of a test; the product uses the prefix NURT_.
+variable-read-outside-config	packaging/windows-installer/src/core/runner.rs	NURT_SETUP_FORCE_WORKER	Switch that sends the run to the elevated worker to test that path; it is read at the place of the decision.
+absolute-path	packaging/windows-installer/src/ui/screens.rs	D:	Folders of a unit test of the folder picker; they are data under test.
+absolute-path	tools/release/bump_version.py	/data/	Part of a path that marks a directory of test data, which the version tool skips; it is not a path that the tool opens.
+url	tools/website/*.py		Address of the site of the product and of the Google APIs that the Search Console tools call; they are fixed endpoints of the service.
+domain	tools/website/search-console-report.py	nurt.danaco-group.pl	Property of the site of the product in Search Console.
+absolute-path	tools/website/*.py	google-search-console.json	Default of the option --key; the option names another key file.
+magic-number	tools/website/request-indexing.py	LIMIT	Default of the option --limit, equal to the daily quota of the Indexing API.
+magic-number	tools/website/search-console-report.py		Defaults of the options --coverage-limit and --workers and limits of the report and of the requests; the options set the values of a run.
+absolute-path	website/src/data/section-pages/*.ts		Paths inside the sample programs shown on the section pages of the site.
+magic-number	website/src/data/section-pages/*.ts	limit	Value inside a sample program shown on a section page of the site.
