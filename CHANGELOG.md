@@ -99,6 +99,11 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- The EBNF blocks of the grammar page of the specification (26 blocks in
+  English and Polish) are highlighted: the website carries a TextMate grammar
+  of the ISO 14977 notation (`website/src/lib/markdown/ebnf.tmlanguage.json`)
+  for rules, terminals, tokens, comments and operators, where Shiki left them
+  as plain text.
 - The page Mark, colour and type gave the stream of the drawings S16 and S24
   as 2.00 and 2.11 px; the specification of the identity gives 1.50 and
   1.75 px, which the plate of the small drawings now reads.
