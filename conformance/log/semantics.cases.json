@@ -1562,6 +1562,121 @@
       ]
     },
     {
+      "id": "log/semantics/conflict-merge",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "Undo with merge undoes the operation and keeps a later change of other lines.",
+      "fs_before": {
+        "entries": [
+          {
+            "path": "a.txt",
+            "type": "file",
+            "content_utf8": "alpha\nbeta\n"
+          },
+          {
+            "path": "b.txt",
+            "type": "file",
+            "content_utf8": "bravo\n"
+          }
+        ]
+      },
+      "step": [
+        {
+          "program": "replace \"beta\" \"BETA\" in: [\"a.txt\"]",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "replace"
+            }
+          }
+        },
+        {
+          "program": "write \"a.txt\" \"later\\n\" mode: append",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "write"
+            }
+          }
+        },
+        {
+          "program": "undo ${step1/report/op} on_conflict: merge",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "undo"
+            }
+          },
+          "fs_after": {
+            "entries": [
+              {
+                "path": "a.txt",
+                "type": "file",
+                "content_utf8": "alpha\nbeta\nlater\n"
+              },
+              {
+                "path": "b.txt",
+                "type": "file",
+                "content_utf8": "bravo\n"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "log/semantics/conflict-merge-removed",
+      "kind": "log",
+      "class": "optional:log",
+      "summary": "Undo with merge of a file removed later fails and changes nothing.",
+      "fs_before": {
+        "entries": [
+          {
+            "path": "a.txt",
+            "type": "file",
+            "content_utf8": "alpha\nbeta\n"
+          },
+          {
+            "path": "b.txt",
+            "type": "file",
+            "content_utf8": "bravo\n"
+          }
+        ]
+      },
+      "step": [
+        {
+          "program": "replace \"beta\" \"BETA\" in: [\"a.txt\"]",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "replace"
+            }
+          }
+        },
+        {
+          "program": "remove \"a.txt\"",
+          "expect": {
+            "report": {
+              "status": "ok",
+              "kind": "remove"
+            }
+          }
+        },
+        {
+          "program": "undo ${step1/report/op} on_conflict: merge",
+          "expect": {
+            "report": {
+              "status": "failed",
+              "error": {
+                "code": "E_LOG_CONFLICT"
+              }
+            }
+          },
+          "fs_after": "unchanged"
+        }
+      ]
+    },
+    {
       "id": "log/semantics/conflict-include-later",
       "kind": "log",
       "class": "optional:log",

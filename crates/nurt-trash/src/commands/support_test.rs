@@ -306,6 +306,16 @@ impl Env {
         tx.commit().unwrap().op.unwrap()
     }
 
+    /// Whether `target` exists, without following a final link.
+    pub(super) fn exists(&self, target: &AbsPath) -> bool {
+        nurt_contracts::fs::Fs::metadata(
+            self.fs.as_ref(),
+            target,
+            nurt_contracts::fs::Follow::NoFollow,
+        )
+        .is_ok()
+    }
+
     /// Path of the file `name` in the documents directory, which need not
     /// exist.
     pub(super) fn path_of(&self, name: &str) -> AbsPath {

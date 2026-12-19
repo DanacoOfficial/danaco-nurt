@@ -22,6 +22,18 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `undo on_conflict: merge` undoes an older operation inside a text file
+  that changed afterwards and keeps every later change, by a three-way merge
+  of the content before the operation, after it and now; unlike `force` it
+  overwrites nothing: a later change of the same lines, binary content, a
+  removed or replaced entry, a later change of attributes or a later rename
+  fails with `E_LOG_CONFLICT` (`overlaps` with the reasons `overlap`,
+  `not_content_change` or `later_entry_beyond_content`) and changes nothing.
+  The outcome of `merge` and `force` lists every merged file in `merged` with
+  the hunks undone and kept and the lines of each, the summary counts
+  `merged_files`, `undone_hunks` and `kept_hunks`, and the preview lists the
+  same in `merges`. When `report` fails with a conflict that the merge
+  resolves, the first program in `fix` uses `on_conflict: merge`.
 - The page Danaco Nurt in numbers (`/product/at-a-glance/`, English and
   Polish) gathers the size of the code, the commands by area, the replaced
   shells and tools, the languages and formats, the checks and a comparison

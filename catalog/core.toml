@@ -2537,10 +2537,10 @@ summary = "Include operations of other sessions; only with to."
 
 [[command.param]]
 name = "on_conflict"
-type = "enum(report|force|restore|include_later|partial|abort)"
+type = "enum(report|force|merge|restore|include_later|partial|abort)"
 default = "report"
-values = ["report", "force", "restore", "include_later", "partial", "abort"]
-summary = "Behaviour when later changes touch the same files: report fails with E_LOG_CONFLICT, or E_LOG_PARTIAL for items released for space, and lists every difference; abort fails the same way and reports only the number of differences; force undoes anyway, keeping later text changes unless they touch the lines of the operation; restore returns the whole file to its state before the operation and removes later changes; include_later also undoes the later operations of the same items, latest first; partial restores the remaining items of an operation with released items and does not decide differences."
+values = ["report", "force", "merge", "restore", "include_later", "partial", "abort"]
+summary = "Behaviour when later changes touch the same files: report fails with E_LOG_CONFLICT, or E_LOG_PARTIAL for items released for space, and lists every difference; abort fails the same way and reports only the number of differences; force undoes anyway, keeping later text changes unless they touch the lines of the operation, and overwrites every other difference; merge undoes only the changes of the operation inside text that changed later and keeps the later changes, and fails with E_LOG_CONFLICT for any difference that is no change of text, so nothing is overwritten; restore returns the whole file to its state before the operation and removes later changes; include_later also undoes the later operations of the same items, latest first; partial restores the remaining items of an operation with released items and does not decide differences."
 
 [[command]]
 name = "redo"

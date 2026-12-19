@@ -1,7 +1,7 @@
 {
   "nurt": "1.2",
   "bound": "1.2",
-  "catalog_rev": "sha256:c148064cc34a016eba67ef5211b52a79c2157125033d9b85aaa3d56e536a3e0b",
+  "catalog_rev": "sha256:4d3c76d9330717d169ccd9dc976467d2676b61f057a03930a385a0bedb8d8941",
   "corr_rev": "sha256:99aaeb516ed20843b0bdaf6d6b9e2620916012060e2614dcd10489a79cb43846",
   "program": {
     "statements": [

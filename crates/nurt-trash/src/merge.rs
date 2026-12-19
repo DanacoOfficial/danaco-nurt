@@ -21,6 +21,7 @@
 
 use std::ops::Range;
 
+use nurt_contracts::log::{HunkInfo, HunkSide};
 use similar::{Algorithm, DiffTag, capture_diff_slices};
 
 /// Largest content the merge accepts per input, in bytes.
@@ -52,11 +53,35 @@ fn span<'a, 'b>(lines: &'b [&'a str], range: &Range<usize>) -> &'b [&'a str] {
     lines.get(range.clone()).unwrap_or_default()
 }
 
+/// Result of [`undo_changes_with_hunks`]: the merge and, when it merged, the
+/// hunks of the operation that it undid and the later hunks that it kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Detailed {
+    /// The merge.
+    pub(crate) merge: Merge,
+    /// Hunks of the operation, undone.
+    pub(crate) undone: Vec<HunkInfo>,
+    /// Later hunks, kept.
+    pub(crate) kept: Vec<HunkInfo>,
+}
+
 /// Undoes the changes that turned `before` into `after` inside `current`.
+#[cfg(test)]
 pub(crate) fn undo_changes(before: &[u8], after: &[u8], current: &[u8]) -> Merge {
+    undo_changes_with_hunks(before, after, current).merge
+}
+
+/// Undoes the changes that turned `before` into `after` inside `current` and
+/// names the hunks undone and kept.
+pub(crate) fn undo_changes_with_hunks(before: &[u8], after: &[u8], current: &[u8]) -> Detailed {
+    let plain = |merge| Detailed {
+        merge,
+        undone: Vec::new(),
+        kept: Vec::new(),
+    };
     let (Some(before), Some(after), Some(current)) = (text(before), text(after), text(current))
     else {
-        return Merge::NotText;
+        return plain(Merge::NotText);
     };
     let before = lines(before);
     let after = lines(after);
@@ -75,32 +100,49 @@ pub(crate) fn undo_changes(before: &[u8], after: &[u8], current: &[u8]) -> Merge
         }
     }
     if !overlap.is_empty() {
-        return Merge::Overlap(overlap);
+        return plain(Merge::Overlap(overlap));
     }
-    let mut chosen: Vec<(Hunk, &[&str])> = ours
+    let mut chosen: Vec<(Hunk, &[&str], HunkSide)> = ours
         .iter()
-        .map(|hunk| (hunk.clone(), span(&before, &hunk.new)))
+        .map(|hunk| (hunk.clone(), span(&before, &hunk.new), HunkSide::Operation))
         .chain(
             kept.iter()
-                .map(|hunk| (hunk.clone(), span(&current, &hunk.new))),
+                .map(|hunk| (hunk.clone(), span(&current, &hunk.new), HunkSide::Later)),
         )
         .collect();
-    chosen.sort_by_key(|(hunk, _)| (hunk.old.start, hunk.old.end));
+    chosen.sort_by_key(|(hunk, _, _)| (hunk.old.start, hunk.old.end));
     let mut merged = String::new();
+    let mut written = 0;
     let mut position = 0;
-    for (hunk, replacement) in chosen {
-        merged.extend(
-            after
-                .get(position..hunk.old.start)
-                .unwrap_or_default()
-                .iter()
-                .copied(),
-        );
+    let mut detailed = plain(Merge::NotText);
+    for (hunk, replacement, side) in chosen {
+        let unchanged = after.get(position..hunk.old.start).unwrap_or_default();
+        written += unchanged.len();
+        merged.extend(unchanged.iter().copied());
+        let info = hunk_info(&hunk, written, replacement.len(), side);
+        match side {
+            HunkSide::Operation => detailed.undone.push(info),
+            HunkSide::Later => detailed.kept.push(info),
+        }
+        written += replacement.len();
         merged.extend(replacement.iter().copied());
         position = hunk.old.end;
     }
     merged.extend(after.get(position..).unwrap_or_default().iter().copied());
-    Merge::Merged(merged.into_bytes())
+    detailed.merge = Merge::Merged(merged.into_bytes());
+    detailed
+}
+
+/// Describes a hunk placed in the merged content after `written` lines.
+fn hunk_info(hunk: &Hunk, written: usize, added: usize, side: HunkSide) -> HunkInfo {
+    let count = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
+    HunkInfo {
+        base_lines: (count(hunk.old.start + 1), count(hunk.old.end)),
+        result_lines: (count(written + 1), count(written + added)),
+        added: count(added),
+        removed: count(hunk.old.len()),
+        side,
+    }
 }
 
 /// Number of lines that `current` changed against `after`; `None` when either

@@ -27,9 +27,10 @@ use super::{Params, Point, records, resolve_point};
 
 const NAME: &str = "undo";
 
-const ON_CONFLICT: [(&str, OnConflict); 6] = [
+const ON_CONFLICT: [(&str, OnConflict); 7] = [
     ("report", OnConflict::Report),
     ("force", OnConflict::Force),
+    ("merge", OnConflict::Merge),
     ("restore", OnConflict::Restore),
     ("include_later", OnConflict::IncludeLater),
     ("partial", OnConflict::Partial),

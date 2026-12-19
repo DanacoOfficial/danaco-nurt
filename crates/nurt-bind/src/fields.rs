@@ -119,7 +119,11 @@ pub(crate) fn added_after(
     output: &Flow,
     before: &[&'static str],
 ) -> Vec<&'static str> {
-    let mut added: Vec<&'static str> = if input == output { before.to_vec() } else { Vec::new() };
+    let mut added: Vec<&'static str> = if input == output {
+        before.to_vec()
+    } else {
+        Vec::new()
+    };
     for field in added_by(stage) {
         if !added.contains(field) {
             added.push(field);
@@ -142,10 +146,10 @@ pub(crate) fn with_added(
         if !fields.contains(&field) {
             fields.push(field);
         }
-        if field == "count" {
-            if let Ok(ty) = "int".parse::<ValueType>() {
-                types.entry(field).or_insert(ty);
-            }
+        if field == "count"
+            && let Ok(ty) = "int".parse::<ValueType>()
+        {
+            types.entry(field).or_insert(ty);
         }
     }
 }

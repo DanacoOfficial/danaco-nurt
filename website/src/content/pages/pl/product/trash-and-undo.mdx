@@ -53,7 +53,7 @@ undo session: true preview: true
 
 Wszystkie parametry opisują strony poleceń [`history`](/pl/docs/commands/history/), [`undo`](/pl/docs/commands/undo/) i [`redo`](/pl/docs/commands/redo/). Polecenie `undo` bez argumentów wycofuje najnowszą dostępną operację sesji, która sama nie jest wycofaniem. `undo session: true` wycofuje całą sesję, a `undo since: "<znacznik>"` zadanie rozpoczęte od wskazanego znacznika, w postaci jednego wpisu kosza, który można przywrócić poleceniem `redo`; operacje innych sesji nie są wycofywane.
 
-Przed zapisem jakichkolwiek danych `undo` porównuje każdy element ze stanem zarejestrowanym po operacji. Plik zmieniony od tego czasu zatrzymuje wycofanie błędem `E_LOG_CONFLICT` z wykazem różnic, chyba że `on_conflict` wybiera `abort`, `force` (tylko wiersze operacji), `restore` (cały plik), `include_later` albo `partial`.
+Przed zapisem jakichkolwiek danych `undo` porównuje każdy element ze stanem zarejestrowanym po operacji. Plik zmieniony od tego czasu zatrzymuje wycofanie błędem `E_LOG_CONFLICT` z wykazem różnic, chyba że `on_conflict` wybiera `abort`, `merge` (tylko wiersze operacji, z zachowaniem wszystkich późniejszych zmian i bez nadpisywania czegokolwiek), `force` (tylko wiersze operacji, z nadpisaniem pozostałych różnic), `restore` (cały plik), `include_later` albo `partial`.
 
 Wycofanie jest odrębnym wpisem z własnym numerem i zachowuje bieżący stan przywracanych elementów, dzięki czemu `redo` może je ponownie zastosować. Jeżeli po wycofaniu te same pliki zmodyfikowała inna operacja, `redo` kończy się błędem `E_LOG_CONFLICT`: ponowienie nigdy nie nadpisuje nowszych zmian.
 

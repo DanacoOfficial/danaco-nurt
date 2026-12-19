@@ -655,6 +655,122 @@ fn binary_content_is_not_merged() {
     assert_eq!(env.read(&data), b"\0one");
 }
 
+#[test]
+fn merge_keeps_later_changes_of_other_lines_and_lists_the_hunks() {
+    let env = Env::new();
+    let notes = edited_file(&env);
+    env.change_outside(&notes, LATER_EDITS);
+    let ctx = env.ctx(NAME);
+    let done = apply(&env, &Undo, &on_conflict("merge"), &ctx).unwrap();
+    assert_eq!(env.read(&notes), b"LATE1\nl2\nl3\nl4\nl5\nl6\nl7\nLATE8\n");
+    let effect = nurt_contracts::record::Effect::try_from(done.records[0].clone()).unwrap();
+    let after = effect.after.as_ref().unwrap();
+    let Some(Value::List(merged)) = after.get("merged") else {
+        panic!("the outcome lists no merged files: {after:?}");
+    };
+    assert_eq!(merged.len(), 1);
+    let Some(Value::List(undone)) = merged[0].get("undone") else {
+        panic!("no undone hunks: {merged:?}");
+    };
+    assert_eq!(undone.len(), 1);
+    assert_eq!(
+        undone[0].get("base_lines"),
+        Some(&Value::Text("4".to_owned()))
+    );
+    let Some(Value::List(kept)) = merged[0].get("kept") else {
+        panic!("no kept hunks: {merged:?}");
+    };
+    assert_eq!(kept.len(), 2);
+    let summary = effect.summary.unwrap();
+    assert!(
+        summary
+            .iter()
+            .any(|(name, value)| name == "merged_files" && *value == 1),
+        "{summary:?}"
+    );
+}
+
+#[test]
+fn merge_refuses_a_later_change_of_the_lines_the_operation_changed() {
+    let env = Env::new();
+    let notes = edited_file(&env);
+    let later = b"LATE1\nl2\nl3\nOP4 edited\nl5\nl6\nl7\nl8\n";
+    env.change_outside(&notes, later);
+    let ctx = env.ctx(NAME);
+    let error = apply(&env, &Undo, &on_conflict("merge"), &ctx)
+        .err()
+        .unwrap();
+    assert_eq!(error.code, ErrorCode::LogConflict);
+    assert_eq!(error.details["overlaps"][0]["reason"], "overlap");
+    assert_eq!(env.read(&notes), later, "nothing changed");
+}
+
+#[test]
+fn merge_refuses_a_file_removed_by_a_later_operation_and_force_restores_it() {
+    let env = Env::new();
+    let notes = edited_file(&env);
+    env.remove(&notes);
+    let ctx = env.ctx(NAME);
+    let error = apply(&env, &Undo, &on_conflict("merge"), &ctx)
+        .err()
+        .unwrap();
+    assert_eq!(error.code, ErrorCode::LogConflict);
+    let refused = &error.details["overlaps"][0];
+    assert_eq!(refused["reason"], "later_entry_beyond_content");
+    assert_eq!(refused["later"], 2);
+    assert!(
+        error
+            .fix
+            .iter()
+            .any(|fix| fix.contains("on_conflict: force")),
+        "{:?}",
+        error.fix
+    );
+    assert!(!env.exists(&notes), "nothing changed");
+    apply(&env, &Undo, &on_conflict("force"), &ctx).unwrap();
+    assert_eq!(env.read(&notes), EIGHT_LINES);
+}
+
+#[test]
+fn a_conflict_that_the_merge_resolves_offers_the_merge_first() {
+    let env = Env::new();
+    let notes = edited_file(&env);
+    env.change_outside(&notes, LATER_EDITS);
+    let ctx = env.ctx(NAME);
+    let error = apply(&env, &Undo, &on_conflict("report"), &ctx)
+        .err()
+        .unwrap();
+    assert_eq!(error.code, ErrorCode::LogConflict);
+    assert!(
+        error
+            .fix
+            .first()
+            .is_some_and(|fix| fix.contains("on_conflict: merge")),
+        "{:?}",
+        error.fix
+    );
+    assert_eq!(env.read(&notes), LATER_EDITS, "nothing changed");
+}
+
+#[test]
+fn a_conflict_that_the_merge_cannot_resolve_does_not_offer_it() {
+    let env = Env::new();
+    let notes = edited_file(&env);
+    env.change_outside(&notes, b"LATE1\nl2\nl3\nOP4 edited\nl5\nl6\nl7\nl8\n");
+    let ctx = env.ctx(NAME);
+    let error = apply(&env, &Undo, &on_conflict("report"), &ctx)
+        .err()
+        .unwrap();
+    assert!(
+        !error
+            .fix
+            .iter()
+            .any(|fix| fix.contains("on_conflict: merge")),
+        "{:?}",
+        error.fix
+    );
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

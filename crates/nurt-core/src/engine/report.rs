@@ -1142,9 +1142,9 @@ pub(super) fn preview_conflicts(record: &Record) -> Option<NotableEntry> {
         _ => false,
     });
     let choices = if later {
-        "`on_conflict: include_later`, `force` or `restore` decide what to do"
+        "`on_conflict: include_later`, `merge`, `force` or `restore` decide what to do"
     } else {
-        "`on_conflict: force` or `restore` decide what to do"
+        "`on_conflict: merge`, `force` or `restore` decide what to do"
     };
     let mut entry = NotableEntry::new(Notable::Conflicts);
     entry.count = u64::try_from(conflicts.len()).ok();

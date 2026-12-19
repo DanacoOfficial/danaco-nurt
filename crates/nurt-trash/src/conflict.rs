@@ -127,6 +127,10 @@ pub(crate) enum Refusal {
     NotKept,
     /// Several operations of the selection changed the file.
     SeveralOperations,
+    /// The difference is no change of text content (`on_conflict: merge`).
+    NotContentChange(ConflictKind),
+    /// A later entry did more than change the content (`on_conflict: merge`).
+    LaterEntryBeyondContent(OpId),
 }
 
 /// Item that the merge of `on_conflict: force` cannot undo.
@@ -174,15 +178,38 @@ pub(crate) fn merge_refused_error(refused: &[Refused], fixes: &[String]) -> Erro
                 Refusal::NotText => ("not_text", String::new()),
                 Refusal::NotKept => ("content_not_kept", String::new()),
                 Refusal::SeveralOperations => ("several_operations", String::new()),
+                Refusal::NotContentChange(_) => ("not_content_change", String::new()),
+                Refusal::LaterEntryBeyondContent(_) => {
+                    ("later_entry_beyond_content", String::new())
+                }
             };
-            serde_json::json!({
-                "op": found.op.0,
-                "path": display_path(&found.path),
-                "reason": reason,
-                "lines": lines,
-            })
+            let mut listed = serde_json::Map::new();
+            listed.insert("op".into(), found.op.0.into());
+            listed.insert("path".into(), display_path(&found.path).into());
+            listed.insert("reason".into(), reason.into());
+            listed.insert("lines".into(), lines.into());
+            match &found.reason {
+                Refusal::NotContentChange(kind) => {
+                    let difference = serde_json::to_value(kind)
+                        .ok()
+                        .and_then(|value| value.get("kind").cloned())
+                        .unwrap_or(serde_json::Value::Null);
+                    listed.insert("difference".into(), difference);
+                }
+                Refusal::LaterEntryBeyondContent(later) => {
+                    listed.insert("later".into(), later.0.into());
+                }
+                _ => {}
+            }
+            serde_json::Value::Object(listed)
         })
         .collect();
+    let overriding = refused.iter().any(|found| {
+        matches!(
+            found.reason,
+            Refusal::NotContentChange(_) | Refusal::LaterEntryBeyondContent(_)
+        )
+    });
     let mut error = Error::new(ErrorCode::LogConflict, message)
         .with_problem(if overlapping {
             "overlap"
@@ -192,6 +219,14 @@ pub(crate) fn merge_refused_error(refused: &[Refused], fixes: &[String]) -> Erro
         .with_detail("overlaps", serde_json::Value::from(listed));
     for fix in fixes {
         error = error.with_fix(fix.replace("on_conflict: force", "on_conflict: restore"));
+    }
+    if overriding {
+        for fix in fixes
+            .iter()
+            .filter(|fix| fix.contains("on_conflict: force"))
+        {
+            error = error.with_fix(fix.clone());
+        }
     }
     error
 }

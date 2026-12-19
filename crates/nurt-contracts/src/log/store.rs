@@ -84,6 +84,10 @@ pub struct UndoPreview {
     /// before the undo: lines of later changes that a whole restore removes
     /// and later changes that a merge cannot separate.
     pub warnings: Vec<String>,
+    /// Files whose changes the undo would merge into their current content,
+    /// with the hunks undone and kept.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub merges: Vec<MergedItem>,
 }
 
 /// Point of a session set by `session.mark`: the operations after it form a

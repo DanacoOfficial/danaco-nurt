@@ -42,10 +42,10 @@ use nurt_contracts::fs::{
 };
 use nurt_contracts::log::{
     AfterState, BeginRequest, CloneMode, Conflict, ConflictKind, EntryState, Expect, ExpiryReason,
-    Mutation, MutationTx, OnConflict, OpId, OpKind, PreserveMode, Preserved, PreviewItem,
-    RedoRequest, RollbackReason, RollbackReport, SessionId, Since, SkippedEntry, TargetAction,
-    TargetIndex, TargetOutcome, TargetPath, TargetSpec, UndoOutcome, UndoPreview, UndoRequest,
-    UndoScope, UndoSelector, UndoneCause, Unrestorable, UnrestorableItem,
+    MergedItem, Mutation, MutationTx, OnConflict, OpId, OpKind, PreserveMode, Preserved,
+    PreviewItem, RedoRequest, RollbackReason, RollbackReport, SessionId, Since, SkippedEntry,
+    TargetAction, TargetIndex, TargetOutcome, TargetPath, TargetSpec, UndoOutcome, UndoPreview,
+    UndoRequest, UndoScope, UndoSelector, UndoneCause, Unrestorable, UnrestorableItem,
 };
 use nurt_contracts::report::IrreversibleEntry;
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints};
@@ -326,7 +326,10 @@ where
             // `include_later` adds.
             if matches!(
                 request.on_conflict,
-                OnConflict::IncludeLater | OnConflict::Force | OnConflict::Abort
+                OnConflict::IncludeLater
+                    | OnConflict::Force
+                    | OnConflict::Merge
+                    | OnConflict::Abort
             ) {
                 settle(store, &view, &mut plan, request.on_conflict)?;
             }
@@ -344,6 +347,7 @@ where
         skipped: plan.skipped.clone(),
         expired,
         warnings,
+        merges: strict_merge::items(&plan),
     })
 }
 
@@ -682,6 +686,8 @@ struct Merged {
     content: Vec<u8>,
     /// Hash of the content found now, which the write checks.
     current: ContentHash,
+    /// The merge as reported: the hunks undone and kept.
+    item: MergedItem,
 }
 
 impl Plan {
@@ -1074,13 +1080,24 @@ where
         }
         match mode {
             OnConflict::Restore => return Ok(conflicts),
-            OnConflict::Force => {
-                let report = plan_merge(store, plan, &conflicts)?;
+            OnConflict::Force | OnConflict::Merge => {
+                let mut report = plan_merge(store, plan, &conflicts)?;
+                if mode == OnConflict::Merge {
+                    let refused =
+                        strict_merge::strict_gate(store, view, plan, &conflicts, &report)?;
+                    report.refused.extend(refused);
+                }
                 if !report.refused.is_empty() {
                     return Err(conflict::merge_refused_error(&report.refused, &plan.fixes));
                 }
                 plan.merged = report.merged;
-                return Ok(conflicts);
+                // The strict merge overrides no difference: what it resolved
+                // is checked against the hash of the merged content.
+                return Ok(if mode == OnConflict::Merge {
+                    Vec::new()
+                } else {
+                    conflicts
+                });
             }
             OnConflict::Abort => return Err(conflict::aborted_error(conflicts.len())),
             OnConflict::IncludeLater if plan.scope != UndoScope::To => {
@@ -1090,6 +1107,10 @@ where
             }
             OnConflict::Partial => {
                 return Err(conflict::partial_conflict_error(&conflicts, &plan.fixes));
+            }
+            OnConflict::Report => {
+                let fixes = strict_merge::offer_merge(store, view, plan, &conflicts);
+                return Err(conflict::conflict_error(&conflicts, &fixes));
             }
             _ => return Err(conflict::conflict_error(&conflicts, &plan.fixes)),
         }
@@ -1170,13 +1191,22 @@ where
             report.refused.push(refuse(Refusal::SeveralOperations));
             continue;
         }
-        match merge::undo_changes(&before, &after, &current) {
+        let detailed = merge::undo_changes_with_hunks(&before, &after, &current);
+        match detailed.merge.clone() {
             Merge::Merged(content) => {
+                let item = strict_merge::merged_item(
+                    planned.op,
+                    &target.path,
+                    &current,
+                    &content,
+                    detailed,
+                );
                 report.merged.insert(
                     (planned.op, target.index),
                     Merged {
                         content,
                         current: ContentHash(Sha256::digest(&current).into()),
+                        item,
                     },
                 );
             }
@@ -1198,7 +1228,12 @@ fn preview_warnings<S>(
 where
     S: TargetProbe + ?Sized,
 {
-    if conflicts.is_empty() || !matches!(mode, OnConflict::Force | OnConflict::Restore) {
+    if conflicts.is_empty()
+        || !matches!(
+            mode,
+            OnConflict::Force | OnConflict::Merge | OnConflict::Restore
+        )
+    {
         return Ok(Vec::new());
     }
     let report = plan_merge(store, plan, conflicts)?;
@@ -1231,6 +1266,9 @@ where
             ),
             Refusal::SeveralOperations => format!(
                 "{path}: several operations of the selection changed the file; the undo is refused, on_conflict: restore removes the later changes"
+            ),
+            Refusal::NotContentChange(_) | Refusal::LaterEntryBeyondContent(_) => format!(
+                "{path}: the difference is no change of text content; on_conflict: merge refuses the undo, on_conflict: force overwrites it"
             ),
         });
     }
@@ -1790,6 +1828,7 @@ where
 /// Builds the outcome of the undo from the executed plan and the forced conflicts.
 fn outcome(executed: Executed, plan: Plan, forced: Vec<Conflict>) -> UndoOutcome {
     let sources = plan.sources();
+    let merged = strict_merge::items(&plan);
     let mut unavailable = plan.released;
     unavailable.extend(plan.unpreserved);
     UndoOutcome {
@@ -1800,6 +1839,7 @@ fn outcome(executed: Executed, plan: Plan, forced: Vec<Conflict>) -> UndoOutcome
         unavailable,
         skipped: plan.skipped,
         forced,
+        merged,
         irreversible: executed.irreversible,
     }
 }
@@ -1869,6 +1909,7 @@ fn quoted(text: &str) -> String {
 }
 
 mod restore_context;
+mod strict_merge;
 #[cfg(test)]
 use self::restore_context::*;
 #[cfg(test)]

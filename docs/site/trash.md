@@ -46,7 +46,11 @@ history limit: 5
 
 ## Undo conflicts
 
-When a file changed after the operation, `undo` reports `E_LOG_CONFLICT` with the file and the hashes. The parameter `on_conflict` chooses `force`, `include_later`, `partial` or `abort`; the default `report` changes nothing.
+When a file changed after the operation, `undo` reports `E_LOG_CONFLICT` with the file and the hashes. The parameter `on_conflict` chooses `merge`, `force`, `restore`, `include_later`, `partial` or `abort`; the default `report` changes nothing. `merge` undoes only the changes of the operation inside a text file that changed afterwards, keeps the later changes and overwrites nothing; `force` merges the same way and overwrites every other difference.
+
+```nurt example
+undo 18 on_conflict: merge
+```
 
 ```nurt example
 undo 18 on_conflict: include_later
