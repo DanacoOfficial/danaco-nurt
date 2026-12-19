@@ -436,6 +436,34 @@ Plik projektu nie może ustawiać `privilege.*`.
 
 Plik projektu nie może ustawiać `mcp.*`.
 
+### 7.17 `[sandbox]` {#717-sandbox}
+
+| Klucz | Typ | Wartość domyślna | Znaczenie |
+|---|---|---|---|
+| `sandbox.enabled` | wartość logiczna | `false` | gdy `false`, `run` z parametrem `sandbox` kończy się błędem `E_UNSUPPORTED` z przyczyną `disabled`; wartość domyślna zmieni się na `true` po ukończeniu warstw |
+| `sandbox.mode` | `auto`, `rootless`, `identity`, `fuse` | `auto` | sposób budowy warstwy: `identity` dla administratora, w przeciwnym razie `rootless`, a gdy to niemożliwe — `fuse`, jeżeli zainstalowano `fuse-overlayfs` |
+| `sandbox.net` | `block`, `log`, `allow` | `block` | sieć programu w warstwie: własna przestrzeń nazw wyłącznie z interfejsem pętli zwrotnej, sieć rzeczywista z rejestrowaniem prób połączeń albo sieć rzeczywista bez rejestrowania |
+| `sandbox.identity` | `user`, `root` | `user` | tożsamość programu w warstwie: identyfikator konta wywołującego albo identyfikator 0 w przestrzeni użytkowników |
+| `sandbox.store` | `memory`, `disk` | `memory` | miejsce przechowywania zapisów warstwy |
+| `sandbox.store_dir` | ścieżka | pusta | katalog magazynów na dysku, używany przy `store = "disk"`; musi leżeć w systemie plików, którego nie obejmuje żadna warstwa |
+| `sandbox.max_size` | rozmiar | `2gib` | największy rozmiar zapisów jednej warstwy; po jego przekroczeniu program otrzymuje `ENOSPC` |
+| `sandbox.max_entries` | liczba całkowita | `500000` | największa liczba zmienionych wpisów jednej warstwy po eksporcie |
+| `sandbox.max_events` | liczba całkowita | `50000` | największa liczba zdarzeń procesów i sieci zachowywanych przed przejściem do samego zliczania |
+| `sandbox.export_timeout` | czas | `120s` | czas na eksport warstwy po zakończeniu programu |
+| `sandbox.retention` | czas | `24h` | czas przechowywania warstw zatwierdzonych, odrzuconych, nieudanych i utraconych |
+| `sandbox.pending_max_age` | czas | `7d` | czas przechowywania warstw oczekujących na zatwierdzenie |
+| `sandbox.store_max_size` | rozmiar | `8gib` | największy łączny rozmiar magazynów; po jego przekroczeniu nowa warstwa kończy się błędem `E_LIMIT` |
+| `sandbox.max_layers` | liczba całkowita | `64` | największa liczba przechowywanych warstw |
+| `sandbox.hardening` | `default`, `strict`, `relaxed` | `default` | profil ograniczeń wywołań systemowych i uprawnień |
+| `sandbox.unsupported_fs` | `readonly`, `passthrough`, `fail` | `readonly` | zachowanie w systemie plików, który nie obsługuje warstwy (FUSE, CIFS, ecryptfs, 9p): widoczny bez możliwości zapisu, zapisy trafiające do rzeczywistego systemu plików albo błąd `E_UNSUPPORTED` |
+| `sandbox.mask` | lista ścieżek | gniazda Dockera, containerd, Podmana, magistrali systemowej, systemd i snapd | ścieżki zastępowane pustym wpisem bez możliwości zapisu |
+| `sandbox.diff_max_bytes` | rozmiar | `1mib` | największy plik, dla którego obliczana jest różnica tekstowa |
+| `sandbox.diff_exclude` | lista wzorców | `**/.env`, `**/.env.*`, `**/*.pem`, `**/*.key`, `**/id_rsa*`, `**/id_ed25519*`, `**/.netrc`, `/etc/shadow`, `/etc/gshadow` | pliki, dla których raport podaje wyłącznie skróty i flagę `diff_omitted_secret` |
+| `sandbox.observe` | `all`, `network`, `none` | `all` | rejestrowane wywołania systemowe: uruchomienia programów i próby połączeń, wyłącznie próby połączeń albo żadne |
+| `sandbox.kill_on_exit` | wartość logiczna | `true` | pozostałe procesy warstwy są kończone po zakończeniu jej głównego programu |
+
+Plik projektu nie może ustawiać `sandbox.*`.
+
 ## 8. Interfejs dla implementacji {#8-interface-for-implementations}
 
 Moduł `nurt_contracts::config` udostępnia:

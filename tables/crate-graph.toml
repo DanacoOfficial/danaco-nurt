@@ -256,6 +256,12 @@ area = "runtime"
 summary = "Remote execution over SSH and WinRM for the engine."
 deps = ["nurt-contracts"]
 
+[crate.nurt-sandbox]
+layer = "component"
+area = "runtime"
+summary = "Copy-on-write layers of programs run by the engine: the probe of the host and the commands of the layers."
+deps = ["nurt-contracts"]
+
 [crate.nurt-js]
 layer = "library"
 area = "process"
@@ -509,6 +515,7 @@ deps = [
   "nurt-sys",
   "nurt-directory",
   "nurt-remote",
+  "nurt-sandbox",
   "nurt-net",
   "nurt-sched",
   "nurt-programs",

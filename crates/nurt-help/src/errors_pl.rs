@@ -395,6 +395,11 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
         "zachowaj dane i zgłoś ten wpis",
     ),
     note(
+        ErrorCode::SandboxCorrupt,
+        "magazyn warstwy piaskownicy jest uszkodzony lub został podmieniony",
+        "obejrzyj warstwę poleceniem sandbox.show i usuń ją poleceniem sandbox.discard",
+    ),
+    note(
         ErrorCode::UnknownJob,
         "zadanie w tle jest nieznane",
         "wypisz zadania poleceniem jobs",

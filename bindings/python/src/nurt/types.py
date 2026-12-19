@@ -581,6 +581,7 @@ ErrorCode = Literal[
     "E_LOG_CONFLICT",
     "E_LOG_PARTIAL",
     "E_TRASH_CORRUPT",
+    "E_SANDBOX_CORRUPT",
     "E_UNKNOWN_JOB",
     "E_JOB_STATE",
     "E_INTERACTIVE",

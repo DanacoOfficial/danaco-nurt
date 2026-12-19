@@ -286,6 +286,10 @@ const ERROR_TEXTS: &[(ErrorCode, &str)] = &[
         ErrorCode::TrashCorrupt,
         "wpis kosza nie przeszedł kontroli integralności",
     ),
+    (
+        ErrorCode::SandboxCorrupt,
+        "magazyn warstwy piaskownicy jest uszkodzony lub został podmieniony",
+    ),
     (ErrorCode::UnknownJob, "zadanie w tle jest nieznane"),
     (
         ErrorCode::JobState,

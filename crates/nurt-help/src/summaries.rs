@@ -176,6 +176,10 @@ pub const GROUPS: &[(&str, &str)] = &[
         "remote",
         "Programy uruchamiane na innym hoście przez ssh lub WinRM.",
     ),
+    (
+        "sandbox",
+        "Warstwy uruchomień z kopiowaniem przy zapisie: sprawdzenie możliwości hosta.",
+    ),
     ("schedule", "Harmonogramy potoków."),
     (
         "system",

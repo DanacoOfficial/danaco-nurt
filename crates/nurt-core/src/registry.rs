@@ -144,6 +144,8 @@ pub(crate) fn registry_with(
     nurt_directory::register(&mut compiled)?;
     #[cfg(feature = "remote")]
     nurt_remote::register(&mut compiled)?;
+    #[cfg(feature = "sandbox")]
+    nurt_sandbox::register(&mut compiled)?;
     #[cfg(feature = "network")]
     nurt_net::register(&mut compiled)?;
     #[cfg(feature = "schedule")]

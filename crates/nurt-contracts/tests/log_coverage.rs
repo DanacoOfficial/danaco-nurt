@@ -54,6 +54,7 @@ const GROUPS: &[&str] = &[
     "session",
     "program",
     "verify",
+    "sandbox",
 ];
 
 #[derive(Debug, Deserialize)]

@@ -96,7 +96,7 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_PATH_FOREIGN` | 1 | `NURT_E_ARG` | Ścieżka jest zapisana w postaci obcej dla systemu, na przykład litera dysku w systemie Linux lub nazwa, której system Windows nie dopuszcza. |
 | `E_ONE_EFFECT` | 1 | `NURT_E_ARG` | Więcej niż jeden etap zmieniający lub uruchamiający albo etap po skutku, który nie jest tam dozwolony; `next_steps` dzieli program. |
 | `E_OS_ONLY` | 1 | `NURT_E_ARG` | Polecenie istnieje tylko w innym systemie operacyjnym. |
-| `E_UNSUPPORTED` | 1, 5 | `NURT_E_ARG` | Parametr lub tryb nie jest dostępny w tym systemie, na przykład limit pamięci bez obsługi w jądrze. |
+| `E_UNSUPPORTED` | 1, 4, 5 | `NURT_E_ARG` | Parametr lub tryb nie jest dostępny w tym systemie, na przykład limit pamięci bez obsługi w jądrze. |
 | `E_REGEX` | 1 | `NURT_E_ARG` | Wyrażenie regularne lub szablon zamiany jest nieprawidłowy. |
 | `E_KEY_SYNTAX` | 1 | `NURT_E_ARG` | Ścieżka kluczy w dokumencie jest nieprawidłowa. |
 | `E_PATTERN_SYNTAX` | 1 | `NURT_E_ARG` | Wzorzec składni nie parsuje się w języku docelowym. |
@@ -129,8 +129,8 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_IO` | 2, 5 | `NURT_E_IO` | Błąd wejścia lub wyjścia systemu plików. |
 | `E_PERMISSION` | 2, 5 | `NURT_E_IO` | Dostęp odmówiony przez uprawnienia. |
 | `E_EXISTS` | 2, 5 | `NURT_E_IO` | Cel już istnieje. |
-| `E_NOT_FOUND` | 2, 5 | `NURT_E_IO` | Cel nie istnieje. |
-| `E_IN_USE` | 2, 5 | `NURT_E_IO` | Cel jest używany; procesy, które go trzymają, są wymienione. |
+| `E_NOT_FOUND` | 2, 4, 5 | `NURT_E_IO` | Cel nie istnieje. |
+| `E_IN_USE` | 2, 4, 5 | `NURT_E_IO` | Cel jest używany; procesy, które go trzymają, są wymienione. |
 | `E_PRIVILEGE` | 2, 5 | `NURT_E_IO` | Operacja wymaga uprawnień, które nie są dostępne: żaden backend podniesienia uprawnień jej nie wykonał albo system odmówił podniesienia uprawnień kontu. Szczegóły: `backend` (wypróbowane backendy i wynik każdego: `not_installed`, `password_required`, `denied`, `not_administrator`, `cannot_switch_user`, `failed`), `reason` (`disabled_by_configuration`, gdy `privilege.allowed` ma wartość `false`); `next_steps` wskazuje dalszą drogę. |
 | `E_NO_SPACE` | 2, 5 | `NURT_E_IO` | Za mało miejsca na woluminie. |
 | `E_TIMEOUT` | 2, 5 | `NURT_E_TIMEOUT` | Osiągnięto limit czasu. |
@@ -147,6 +147,7 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_LOG_CONFLICT` | 4 | `NURT_OK` | Bieżący stan różni się od stanu po operacji; różnice i możliwości wyboru są wymienione; nic się nie zmieniło. |
 | `E_LOG_PARTIAL` | 4 | `NURT_OK` | Wpis jest częściowy: niektóre elementy zostały zwolnione; wywołanie żądało całego wpisu; nic się nie zmieniło. |
 | `E_TRASH_CORRUPT` | 4, 5 | `NURT_E_IO` | Wpis kosza nie przeszedł kontroli integralności; jego dane są zachowane do naprawy. |
+| `E_SANDBOX_CORRUPT` | 2, 5 | `NURT_E_IO` | Magazyn warstwy piaskownicy jest uszkodzony lub został podmieniony: manifest nie daje się odczytać, brakuje wpisu albo zmienił się właściciel magazynu; warstwa pozostaje do wglądu i nic nie zostało zatwierdzone. |
 | `E_UNKNOWN_JOB` | 2 | `NURT_OK` | Nieznane zadanie w tle. |
 | `E_JOB_STATE` | 5 | `NURT_OK` | Działanie nie jest dozwolone w bieżącym stanie zadania, na przykład wznowienie zadania, które nie jest wstrzymane. |
 | `E_INTERACTIVE` | 4, 5 | `NURT_OK` | Program wymaga terminala albo odpowiedzi, której wywołanie nie podało: znany program interaktywny uruchomiony bez terminala albo pytanie programu na przechwyconym terminalu, do którego nie pasuje żaden wpis `answers`. Pole `fix` zawiera nieinteraktywną postać polecenia albo wywołanie z odpowiedzią. |

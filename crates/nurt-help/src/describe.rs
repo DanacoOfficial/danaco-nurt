@@ -779,6 +779,7 @@ const GROUP_EXAMPLES: &[(&str, &str)] = &[
     ("hyperv", r#"vm.list "web*""#),
     ("iis", "iis.list kind: pool"),
     ("remote", r#"remote.run "web01" "disks" user: "deploy""#),
+    ("sandbox", "sandbox.check"),
 ];
 
 /// Example programs of a group, in the order of the table.

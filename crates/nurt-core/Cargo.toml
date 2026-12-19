@@ -37,6 +37,7 @@ full = [
     "log",
     "network",
     "remote",
+    "sandbox",
     "schedule",
     "verify",
 ]
@@ -53,6 +54,7 @@ git = ["dep:nurt-git", "dep:nurt-git-ops"]
 log = ["dep:nurt-syslog"]
 network = ["dep:nurt-net"]
 remote = ["dep:nurt-remote"]
+sandbox = ["dep:nurt-sandbox"]
 schedule = ["dep:nurt-sched"]
 verify = ["dep:nurt-verify"]
 # Installed extensions (WebAssembly and native), loaded from the extension
@@ -90,6 +92,7 @@ nurt-git-ops = { workspace = true, optional = true }
 nurt-sys = { workspace = true }
 nurt-directory = { workspace = true, optional = true }
 nurt-remote = { workspace = true, optional = true }
+nurt-sandbox = { workspace = true, optional = true }
 nurt-net = { workspace = true, optional = true }
 nurt-sched = { workspace = true, optional = true }
 nurt-programs = { workspace = true }

@@ -22,6 +22,19 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `sandbox.check` (group `sandbox`, Linux) reports whether the host can run
+  programs in a copy-on-write layer: the mode a layer would use (`rootless`,
+  `identity` or `fuse`), the state of user namespaces, of the overlay file
+  system in a user namespace, of the `user.*` attributes of `tmpfs`, of
+  seccomp notifications and of `fuse-overlayfs`, and every reason that stops
+  a layer with its fix, such as `apparmor_userns_restricted` with the switch
+  `kernel.apparmor_restrict_unprivileged_userns=0` on Ubuntu 24.04. The new
+  section `[sandbox]` of the configuration holds the keys of the layers;
+  `sandbox.enabled` is `false` until the layers are complete. The new error
+  code `E_SANDBOX_CORRUPT` names a damaged store of a layer, and
+  `E_UNSUPPORTED`, `E_NOT_FOUND` and `E_IN_USE` may now occur in the stage
+  `plan`. The specification `spec/sandbox.md` records the facts of Linux
+  that the layers rely on, measured on kernel 7.0.
 - `undo on_conflict: merge` undoes an older operation inside a text file
   that changed afterwards and keeps every later change, by a three-way merge
   of the content before the operation, after it and now; unlike `force` it

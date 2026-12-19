@@ -81,6 +81,8 @@ pub struct Config {
     pub privilege: PrivilegeConfig,
     /// Model Context Protocol server.
     pub mcp: McpConfig,
+    /// Runs of `run` in a copy-on-write layer.
+    pub sandbox: SandboxConfig,
 }
 
 /// Section `[syntax]`.

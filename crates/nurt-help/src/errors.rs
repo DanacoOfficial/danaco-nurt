@@ -409,6 +409,11 @@ pub const NOTES: &[ErrorNote] = &[
         "keep the data and report the entry",
     ),
     note(
+        ErrorCode::SandboxCorrupt,
+        "the store of a sandbox layer is damaged or was replaced",
+        "inspect the layer with sandbox.show and discard it with sandbox.discard",
+    ),
+    note(
         ErrorCode::UnknownJob,
         "the background job is unknown",
         "list the jobs with jobs",

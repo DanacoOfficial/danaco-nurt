@@ -249,3 +249,44 @@ allowed = true
 
 [mcp]
 notify_jobs = true
+
+[sandbox]
+enabled = false
+mode = "auto"
+net = "block"
+identity = "user"
+store = "memory"
+store_dir = ""
+max_size = "2gib"
+max_entries = 500000
+max_events = 50000
+export_timeout = "2m"
+retention = "1d"
+pending_max_age = "7d"
+store_max_size = "8gib"
+max_layers = 64
+hardening = "default"
+unsupported_fs = "readonly"
+mask = [
+  "/run/docker.sock",
+  "/var/run/docker.sock",
+  "/run/containerd/containerd.sock",
+  "/run/podman/podman.sock",
+  "/run/dbus/system_bus_socket",
+  "/run/systemd/private",
+  "/run/snapd.socket",
+]
+diff_max_bytes = "1mib"
+diff_exclude = [
+  "**/.env",
+  "**/.env.*",
+  "**/*.pem",
+  "**/*.key",
+  "**/id_rsa*",
+  "**/id_ed25519*",
+  "**/.netrc",
+  "/etc/shadow",
+  "/etc/gshadow",
+]
+observe = "all"
+kill_on_exit = true

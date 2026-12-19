@@ -450,6 +450,23 @@ expect = { report = { status = "failed", error = { code = "E_TRASH_CORRUPT" } } 
 fs_after = "unchanged"
 
 [[case]]
+id = "errors/injected/sandbox-corrupt"
+kind = "error"
+class = "optional:testkit"
+code = "E_SANDBOX_CORRUPT"
+summary = "A damaged store of a sandbox layer is reported and nothing is committed."
+
+[[case.step]]
+method = "testkit.failpoint.set"
+params = { stage = "read", code = "E_SANDBOX_CORRUPT" }
+expect = {}
+
+[[case.step]]
+program = 'read "a.txt"'
+expect = { report = { status = "failed", error = { code = "E_SANDBOX_CORRUPT" } } }
+fs_after = "unchanged"
+
+[[case]]
 id = "errors/injected/job-state"
 kind = "error"
 class = "optional:testkit"

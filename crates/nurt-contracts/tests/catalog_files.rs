@@ -26,7 +26,7 @@ use nurt_contracts::spec::{
 };
 
 /// Number of commands in the whole catalog.
-const EXPECTED_TOTAL: u32 = 231;
+const EXPECTED_TOTAL: u32 = 232;
 
 /// Number of mutually exclusive conditions of `assert`.
 const ASSERT_CONDITIONS: usize = 8;
@@ -72,7 +72,7 @@ const CORE_COMMANDS: [&str; 38] = [
     "help",
 ];
 
-const GROUPS: [&str; 21] = [
+const GROUPS: [&str; 22] = [
     "documents",
     "text",
     "code",
@@ -94,6 +94,7 @@ const GROUPS: [&str; 21] = [
     "session",
     "program",
     "verify",
+    "sandbox",
 ];
 
 const CALL_PARAMETERS: [&str; 15] = [
