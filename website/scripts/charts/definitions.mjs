@@ -3,12 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           website/scripts/charts/definitions.mjs
-// Responsibility:   The charts of the site: for each chart the reader of its data (sources.mjs) and the drawing in both languages, with the title, the description for screen readers, the caption and the table of the data. A chart holds no number of its own; every value comes from a file of the repository.
-// Dependencies:     website.scripts.charts.svg, website.scripts.charts.sources
+// Responsibility:   The charts of the site: for each chart the reader of its data (sources.mjs) and the drawing in both languages, with the title, the description for screen readers, the caption and the table of the data, together with the plates of the brand of brand-definitions.mjs. A chart holds no number of its own; every value comes from a file of the repository.
+// Dependencies:     website.scripts.charts.svg, website.scripts.charts.sources, website.scripts.charts.brand-definitions
 // Author:           Danaco Official
 // Version:          0.1.13, 2026-12-17
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
+import { brandCharts } from './brand-definitions.mjs';
 import { horizontalBars } from './svg.mjs';
 import { readBenchmark, readCatalog, readCrateGraph, readErrors, readReleases, readRuns, readTargets } from './sources.mjs';
 
@@ -340,6 +341,7 @@ export const charts = {
   'release-changes': { sources: ['CHANGELOG.md', 'website/config/site.ts'], load: readReleases, draw: drawReleaseChanges },
   'release-targets': { sources: ['packaging/README.md'], load: readTargets, draw: drawReleaseTargets },
   'measured-runs': { sources: ['website/src/data/measured-runs.json'], load: readRuns, draw: drawMeasuredRuns },
+  ...brandCharts,
 };
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

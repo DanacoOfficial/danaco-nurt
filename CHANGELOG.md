@@ -73,6 +73,14 @@ their own version numbers, described in the specification.
   address again after 14 days at the earliest; `indexing-requests.tsv`
   records every request. `--coverage` also takes the directory of the
   reports and reads its newest `coverage-*.tsv`.
+- The design pages of the site show the identity as plates instead of tables:
+  the construction of the mark on its grid, the drawings for small sizes on
+  their pixel grids, the clear space, the palette with the contrast of each
+  colour, the wordmark with its pair corrections, the layouts, the minimum
+  sizes, the ten variants on the seven grounds, the variant for each ground
+  and the forbidden uses. The chart generator draws them at every build from
+  `branding/identity.json`, `branding/identity.md`, the print geometry and the
+  production SVG files, each plate with the table of its data.
 
 ### Changed
 
@@ -84,6 +92,13 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- The page Mark, colour and type gave the stream of the drawings S16 and S24
+  as 2.00 and 2.11 px; the specification of the identity gives 1.50 and
+  1.75 px, which the plate of the small drawings now reads.
+- `check-markup.mjs` read an svg element placed inside another one as the
+  end of the outer element and reported its remaining shapes as text in angle
+  brackets; it now ends an svg element at its own closing tag and knows every
+  filter primitive of SVG.
 - An update of the Windows setup left the files of the earlier version that
   the new one no longer has: the documentation folder of an earlier version,
   files outside any setup log and the setup log of the versions before 0.1.10

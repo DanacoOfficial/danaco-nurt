@@ -4,7 +4,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           website.src.components.content.Chart
-// Responsibility:   A chart of the site: the SVG that scripts/build-charts.mjs drew from the data of the repository (src/generated/charts), placed inline so that it takes the colours of the theme of the page, with its title and caption, the source files, and the table of its data in a section that opens on request, so that no value is told by the drawing alone.
+// Responsibility:   A chart of the site: the SVG that scripts/build-charts.mjs drew from the data of the repository (src/generated/charts), placed inline so that it takes the colours of the theme of the page, with its title and caption, the source files, and the table of its data in a section that opens on request, so that no value is told by the drawing alone. A plate of the brand (kind plate) draws the identity in its own colours and takes the wider figure.
 // Dependencies:     website.src.generated.charts, website.src.styles.components.chart
 
 import '../../styles/components/chart.css';
@@ -16,6 +16,7 @@ interface Props {
 }
 
 interface ChartMeta {
+  kind: 'chart' | 'plate';
   title: string;
   caption: string;
   hash: string;
@@ -34,7 +35,7 @@ if (!svg || !meta) {
 }
 ---
 
-<figure class="chart" data-chart={name} data-chart-hash={meta.hash}>
+<figure class="chart" data-chart={name} data-chart-kind={meta.kind} data-chart-hash={meta.hash}>
   <Fragment set:html={svg} />
   <figcaption class="chart__caption">
     <strong class="chart__title">{meta.title}</strong>

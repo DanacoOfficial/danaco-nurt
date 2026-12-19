@@ -40,11 +40,12 @@ export function buildCharts(root = repositoryRoot) {
     const hash = hashOf(data);
     for (const locale of locales) {
       const t = (pair) => (locale === 'en' ? pair[0] : pair[1]);
-      const canvas = new Canvas(name);
+      const canvas = new Canvas(name, definition.width);
       const { height, title, caption, description, table } = definition.draw(canvas, data, t, locale);
       const meta = {
         name,
         locale,
+        kind: definition.kind ?? 'chart',
         title,
         caption,
         hash,

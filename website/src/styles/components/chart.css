@@ -3,7 +3,7 @@
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* */
 /* Module:           website/src/styles/components/chart.css */
-/* Responsibility:   The chart: a framed figure with an inline SVG drawn from the data of the repository, its caption and the table of its data. The series take the colours of the tokens of the active theme (each series also carries a pattern, so no series is told apart by colour alone), and the bars grow in when the chart enters the view, only under the class motion of the document. */
+/* Responsibility:   The chart: a framed figure with an inline SVG drawn from the data of the repository, its caption and the table of its data. The series take the colours of the tokens of the active theme (each series also carries a pattern, so no series is told apart by colour alone), and the bars grow in when the chart enters the view, only under the class motion of the document. A plate of the brand takes a wider figure and keeps the colours of the identity written on its shapes. */
 /* Dependencies:     website.src.styles.tokens */
 /* Author:           Danaco Official */
 /* Version:          0.1.13, 2026-12-17 */
@@ -16,6 +16,11 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-2);
   background: var(--bg-soft);
+}
+
+/* A plate of the brand draws the identity at a larger scale and takes a wider figure. */
+.chart[data-chart-kind="plate"] {
+  max-width: 48rem;
 }
 
 @media (max-width: 30rem) {
@@ -175,6 +180,45 @@
 
 .ch-headmark {
   fill: var(--text-muted);
+}
+
+/* The text of a plate of the brand: the colour is written on the element, because the plate stands on the grounds of the identity and not on the theme. */
+.ch-p {
+  font-family: var(--font-sans);
+}
+
+.ch-p--mono {
+  font-family: var(--font-mono);
+}
+
+/* The frame of a tile of a plate, the veil of a pairing that is not allowed, and the cross of a forbidden use. */
+.ch-cell {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.ch-dim {
+  fill: var(--bg-soft);
+  fill-opacity: 0.62;
+}
+
+.ch-cross {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.ch-no {
+  fill: var(--danger);
+}
+
+.ch-no-mark {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 1.8;
+  stroke-linecap: round;
 }
 
 /* The bars grow from the left when the chart enters the view; the delay grows with the position of the bar and stops growing at the 24th. */
