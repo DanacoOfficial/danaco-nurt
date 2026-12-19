@@ -35,6 +35,20 @@ What the program changes is kept in the trash by the remote engine. The call is 
 
 A password is read from `password` or from `NURT_REMOTE_PASSWORD` and is masked in the log and the report; the user is read from `user` or from `NURT_REMOTE_USER`.
 
+A host without `nurt` gets a temporary engine over ssh. `engine` chooses the engine:
+
+| Value | Behaviour | Connections |
+|---|---|---|
+| `auto` (default, key `remote.engine`) | the installed `nurt`; when the host has none, a temporary engine | 1 with `nurt`, 3 without |
+| `installed` | the installed `nurt` only; a host without it ends with `E_EXTERNAL_FAILED` | 1 |
+| `upload` | always a temporary engine | 3 |
+
+The temporary engine is the file of `engine_file` (a program or a release archive `.tar.gz`) when the call names one, otherwise the running `nurt` when it is a static build (musl) of the target of the host or a macOS build of the same target, otherwise the release archive `nurt-<version>-<target>.tar.gz` of the directory `remote.engine_dir`, checked against its `checksums.txt`. Linux on `x86_64` and `aarch64` and macOS on `x86_64` and `arm64` are served. The engine travels compressed over the standard input of `ssh` into a new directory `nurt-rpc.*` of the account with mode 0700 in `XDG_RUNTIME_DIR` or `TMPDIR`; the host reports its SHA-256, and an engine that differs from the one sent ends with `E_HASH_MISMATCH` and is removed. The directory goes when the engine ends, and after an error or a cancellation a separate connection removes it; an upload also removes the abandoned directories older than `remote.stale_after`.
+
+The log and the trash of a temporary engine lie in the state directory of the account on the host (`$XDG_STATE_HOME/nurt` or `~/.local/state/nurt`, otherwise `~/.nurt`), as those of an installed engine, so that `remote.run "<host>" "undo <N>"` reverses its changes later. The report has the marker `remote:<host>#engine` with the target, the version, the source, the SHA-256, the size, the state directory and the ready call that undoes the operation on the host.
+
+`approve_remote: true` approves the critical commands of the program on the host, such as `erase`; the approval of the local call is not passed on.
+
 ## Parameters
 
 | Parameter | Type | Default | Description |
@@ -52,6 +66,10 @@ A password is read from `password` or from `NURT_REMOTE_PASSWORD` and is masked 
 | `verify_tls` | `bool` | `true` | Verify the certificate of the WinRM service. |
 | `accept_new_host` | `bool` | `false` | Take the key of an unknown ssh host into known_hosts at the first connection. |
 | `nurt` | `text` | `"nurt"` | Program of the engine on the remote host. |
+| `engine` | `enum(auto\|installed\|upload)` | none | Engine on the host: the installed nurt, or a temporary engine uploaded when it is missing (auto); the installed nurt only; always a temporary engine (upload). The key remote.engine when omitted, auto by default. |
+| `engine_file` | `path` | none | Local file of the temporary engine: a program or a release archive .tar.gz; the running nurt or the archives of remote.engine_dir when omitted. |
+| `transfer_wait` | `duration` | `5m` | Time for the probe of the host and the upload of a temporary engine. |
+| `approve_remote` | `bool` | `false` | Approve the critical commands of the program on the host; the approval of the local call is not passed on. |
 | `wait` | `duration` | `2m` | Time to wait for the remote program. |
 
 ## Input and output
@@ -97,14 +115,22 @@ Undo the last change on the host.
 remote.run "web01" "undo"
 ```
 
+Run a program on a host without `nurt` with a temporary engine from a release archive.
+
+```nurt example
+remote.run "edge01" "disks" engine: upload engine_file: "/srv/releases/nurt-0.1.14-aarch64-unknown-linux-musl.tar.gz"
+```
+
 ## Errors
 
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_MISSING_PARAM` | `host` or `program` is missing, or WinRM has no user or password. | Give the parameter or set the variable. |
 | `E_INVALID_VALUE` | The host, the user, the port or the transport is not valid. | Read the message. |
-| `E_EXTERNAL_MISSING` | `ssh` is not installed. | Install the OpenSSH client or use `via: winrm`. |
-| `E_PERMISSION` | The host refused the login. | Use a key (`identity`), or check `user`, `password` and `domain`. |
+| `E_EXTERNAL_MISSING` | `ssh` is not installed; no temporary engine is at hand for the target of the host (`engine_not_available`); the host lacks a program of the upload (`remote_tool_missing`). | Install the OpenSSH client or use `via: winrm`; give `engine_file` or `remote.engine_dir`, or install `nurt` on the host. |
+| `E_UNSUPPORTED` | No build of the engine runs on the host (`engine_target`), or `engine: upload` was asked over WinRM (`engine_via_winrm`). | Install `nurt` on the host, or use `via: ssh`. |
+| `E_HASH_MISMATCH` | The engine on the host or the release archive differs from the one expected (`upload_corrupted`). | Repeat the call; check the archive and `checksums.txt`. |
+| `E_PERMISSION` | The host refused the login; the uploaded engine lacks mode 0700 (`upload_mode`); the account has no writable home directory for the log and the trash (`remote_state_dir_unwritable`). | Use a key (`identity`), or check `user`, `password` and `domain`; give the account a writable home directory. |
 | `E_NETWORK` | The host cannot be reached, the key of the host is not known, or the TLS handshake failed. | Check the host and the port; see `accept_new_host` and `verify_tls`. |
 | `E_TIMEOUT` | The remote program did not end within `wait`. | Raise `wait`. |
 | `E_EXTERNAL_FAILED` | The remote engine is missing, refused the conversation, or the program failed there; the message carries the remote error code. | Install `nurt` on the host, or fix the program. |

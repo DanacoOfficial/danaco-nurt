@@ -6416,11 +6416,16 @@ name = "nurt-remote"
 version = "0.1.13"
 dependencies = [
  "base64 0.23.1",
+ "flate2",
+ "hex",
  "md-5",
  "nurt-contracts",
+ "nurt-testkit",
  "rustls",
  "rustls-native-certs",
  "serde_json",
+ "sha2 0.11.1",
+ "tar",
 ]
 
 [[package]]

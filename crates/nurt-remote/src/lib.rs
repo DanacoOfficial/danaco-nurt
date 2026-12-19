@@ -25,6 +25,7 @@
 //! | [`args`] | the host, the transport and the credentials of a call |
 //! | [`protocol`] | the messages of `nurt serve` and the reading of its answer |
 //! | [`ssh`] | the command line of `ssh` and its run |
+//! | [`engine`] | the temporary engine on a host without `nurt` |
 //! | [`psrp`] | the messages of the PowerShell remoting protocol |
 //! | [`psrp_run`] | the run of a script in a PowerShell runspace of a host |
 //! | [`winrm`] | the messages of WS-Management and the run of a command |
@@ -39,6 +40,7 @@
 
 pub mod args;
 pub mod curl;
+pub mod engine;
 pub mod ntlm;
 pub mod protocol;
 pub mod psrp;

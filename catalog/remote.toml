@@ -104,6 +104,30 @@ default = "\"nurt\""
 summary = "Program of the engine on the remote host."
 
 [[command.param]]
+name = "engine"
+type = "enum(auto|installed|upload)"
+values = ["auto", "installed", "upload"]
+summary = "Engine on the host: the installed nurt, or a temporary engine uploaded when it is missing (auto); the installed nurt only; always a temporary engine (upload). The key remote.engine when omitted, auto by default."
+
+[[command.param]]
+name = "engine_file"
+type = "path"
+summary = "Local file of the temporary engine: a program or a release archive .tar.gz; the running nurt or the archives of remote.engine_dir when omitted."
+
+[[command.param]]
+name = "transfer_wait"
+type = "duration"
+default = "5m"
+waits = true
+summary = "Time for the probe of the host and the upload of a temporary engine."
+
+[[command.param]]
+name = "approve_remote"
+type = "bool"
+default = "false"
+summary = "Approve the critical commands of the program on the host; the approval of the local call is not passed on."
+
+[[command.param]]
 name = "wait"
 type = "duration"
 default = "2m"

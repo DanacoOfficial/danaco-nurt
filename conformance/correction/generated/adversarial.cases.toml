@@ -9756,6 +9756,52 @@ program = 'qun ["make", "test"] cwd: "/home/user/app"'
 code = 'E_UNKNOWN_COMMAND'
 
 [[case]]
+id = 'correction/generated/adversarial/first-character/sandbox-check'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The name qandbox.check differs from sandbox.check in the first character, which is never corrected.'
+method = "correct"
+program = 'qandbox.check'
+
+[case.expect.report.error]
+code = 'E_UNKNOWN_COMMAND'
+
+[[case]]
+id = 'correction/generated/adversarial/literal/path-snadbox-check'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name snadbox.check inside a literal is content and stays as written.'
+method = "correct"
+program = 'read "/home/user/notes/snadbox-check.txt"'
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
+id = 'correction/generated/adversarial/literal/text-snadbox-check'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name snadbox.check inside a literal is content and stays as written.'
+method = "correct"
+program = 'search "snadbox.check" "/home/user/app"'
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
+id = 'correction/generated/adversarial/literal/write-snadbox-check'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name snadbox.check inside a literal is content and stays as written.'
+method = "correct"
+program = "write \"/home/user/notes/snadbox-check.txt\" \"snadbox.check\\n\" mode: create"
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
 id = 'correction/generated/adversarial/first-character/schedule-create'
 kind = "correction"
 class = "mandatory"

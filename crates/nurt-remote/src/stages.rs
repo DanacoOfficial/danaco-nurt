@@ -20,6 +20,7 @@
 
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -35,7 +36,12 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
 
-use crate::args::{self, Target, Via, WinAuth};
+use nurt_contracts::config::{RemoteConfig, RemoteEngine};
+
+use crate::args::{self, EngineArgs, Target, Via, WinAuth};
+use crate::engine::EngineMode;
+use crate::engine::session::{self, EngineOptions, Uploaded};
+use crate::engine::source::SourceOptions;
 use crate::protocol;
 use crate::ssh;
 use crate::tls::{TlsHttp, client_config};
@@ -75,6 +81,7 @@ struct Request {
     target: Target,
     text: String,
     dry: bool,
+    engine: EngineArgs,
 }
 
 /// Builds the request of the command from the arguments and the environment.
@@ -85,11 +92,74 @@ fn request(
 ) -> Result<Request> {
     let target = args::target(args, env)?;
     let name = if command == RUN { "program" } else { "command" };
+    let engine = if command == RUN {
+        args::engine(args, target.via)?
+    } else {
+        EngineArgs::default()
+    };
     Ok(Request {
         text: args::payload(args, name)?,
         dry: command == RUN && args.bool("dry")?.unwrap_or(false),
         target,
+        engine,
     })
+}
+
+/// The planned call: the request and the engine it gets on the host.
+struct Planned {
+    asked: Request,
+    engine: EngineOptions,
+}
+
+/// The options of the engine of a call: its arguments over the keys
+/// `remote.*`. WinRM uploads no engine, so `auto` there is `installed`.
+///
+/// # Errors
+///
+/// Fails with `E_UNSUPPORTED` and `problem = engine_via_winrm` when the key
+/// `remote.engine` set to `upload` meets a call over WinRM.
+fn engine_options(asked: &Request, config: &RemoteConfig) -> Result<EngineOptions> {
+    let configured = match config.engine {
+        RemoteEngine::Installed => EngineMode::Installed,
+        RemoteEngine::Upload => EngineMode::Upload,
+        _ => EngineMode::Auto,
+    };
+    let mut mode = asked.engine.mode.unwrap_or(configured);
+    if asked.target.via == Via::Winrm {
+        if mode == EngineMode::Upload {
+            return Err(Error::new(
+                ErrorCode::Unsupported,
+                "WinRM cannot upload an engine; use `via: ssh` or install `nurt` on the host",
+            )
+            .with_problem("engine_via_winrm"));
+        }
+        mode = EngineMode::Installed;
+    }
+    Ok(EngineOptions {
+        mode,
+        source: SourceOptions {
+            file: asked.engine.file.as_ref().map(PathBuf::from),
+            dir: (!config.engine_dir.is_empty()).then(|| PathBuf::from(&config.engine_dir)),
+            max_bytes: config.engine_max_bytes.bytes(),
+        },
+        stale_after: Duration::from_millis(config.stale_after.as_millis()),
+        transfer_wait: asked.engine.transfer_wait,
+    })
+}
+
+/// The action of the preview of a call in the mode `mode`.
+fn action(command: &str, asked: &Request, mode: EngineMode) -> String {
+    let base = format!("run `{}` on {}", asked.text, asked.target.host);
+    if command != RUN {
+        return base;
+    }
+    match mode {
+        EngineMode::Installed => base,
+        EngineMode::Auto => format!(
+            "{base} with the installed engine, or with a temporary engine when `nurt` is missing"
+        ),
+        EngineMode::Upload => format!("{base} with a temporary engine"),
+    }
 }
 
 /// Returns the static information on the programs that the target needs.
@@ -155,19 +225,20 @@ impl EffectStage for Remote {
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
         let asked = request(self.command, args, &env_of(ctx))?;
+        let engine = engine_options(&asked, &ctx.config().remote)?;
         let mut plan = EffectPlan::new();
         let preview = Effect {
             status: EffectStatus::Planned,
             kind: self.command.to_owned(),
             target: Some(asked.target.label()),
-            action: Some(format!("run `{}` on {}", asked.text, asked.target.host)),
+            action: Some(action(self.command, &asked, engine.mode)),
             ..Effect::default()
         };
         plan.preview.push(Record::from(preview));
         if !asked.dry {
             plan.irreversible.push(marker(&asked.target, self.command));
         }
-        Ok(plan.with_state(asked))
+        Ok(plan.with_state(Planned { asked, engine }))
     }
 
     /// Applies the planned effect.
@@ -178,8 +249,8 @@ impl EffectStage for Remote {
         tx: &mut dyn MutationTx,
         ctx: &'a ExecCtx,
     ) -> Result<EffectOutcome<'a>> {
-        let asked = plan
-            .take_state::<Request>()
+        let Planned { asked, engine } = plan
+            .take_state::<Planned>()
             .ok_or_else(|| Error::new(ErrorCode::StageFailed, "the remote command has no plan"))?;
         let mut outcome = EffectOutcome::new(StageOutput::none());
         if !asked.dry {
@@ -189,7 +260,13 @@ impl EffectStage for Remote {
         }
         ctx.checkpoint()?;
         let records = if self.command == RUN {
-            run_program(ctx, &asked)?
+            let ran = run_program(ctx, &asked, &engine)?;
+            if let Some(uploaded) = &ran.uploaded {
+                let entry = engine_marker(&asked.target, uploaded, ran.op);
+                tx.mark_irreversible(entry.clone());
+                outcome.irreversible.push(entry);
+            }
+            ran.records
         } else {
             vec![exec_record(&asked.target, &run_command(ctx, &asked)?)]
         };
@@ -211,23 +288,91 @@ fn remote_words(target: &Target) -> Vec<String> {
     ]
 }
 
+/// The records of a remote program, the number of its log entry on the host
+/// and the temporary engine that ran it.
+struct Ran {
+    records: Vec<Record>,
+    op: Option<u64>,
+    uploaded: Option<Uploaded>,
+}
+
+/// Builds the marker of a temporary engine: where it ran, what it was, where
+/// its trash lies and how the changes are undone on the host.
+fn engine_marker(target: &Target, uploaded: &Uploaded, op: Option<u64>) -> IrreversibleEntry {
+    let mut entry = IrreversibleEntry::new(Irreversible::ExternalEffect);
+    entry.path = Some(format!("{}#engine", target.label()));
+    let host = &target.host;
+    let next = match op {
+        Some(number) => format!(
+            "operation on host={number}; undo on that host: remote.run \"{host}\" \"undo {number}\" engine: auto via: ssh"
+        ),
+        None => format!(
+            "operation on host=unknown; history on that host: remote.run \"{host}\" \"history\" engine: auto via: ssh"
+        ),
+    };
+    entry.detail = Some(format!(
+        "engine uploaded: target={} version={} source={} sha256={} bytes={} directory removed=yes state={} {next}",
+        uploaded.triple,
+        uploaded.version.as_deref().unwrap_or("unknown"),
+        uploaded.origin.as_str(),
+        uploaded.sha256,
+        uploaded.bytes,
+        uploaded.state.as_deref().unwrap_or("unknown"),
+    ));
+    entry
+}
+
 /// Runs the program on the remote side and returns its records.
-fn run_program(ctx: &ExecCtx, asked: &Request) -> Result<Vec<Record>> {
-    let session = protocol::session(&asked.text, asked.dry, Some(ctx.limits().max_records));
-    let outcome = transport(
-        ctx,
-        &asked.target,
-        &remote_words(&asked.target),
-        Some(&session),
-    )?;
+fn run_program(ctx: &ExecCtx, asked: &Request, engine: &EngineOptions) -> Result<Ran> {
+    let session = protocol::session_with(
+        &asked.text,
+        asked.dry,
+        Some(ctx.limits().max_records),
+        asked.engine.approve,
+    );
+    let (outcome, uploaded) = match asked.target.via {
+        Via::Ssh => {
+            let served = session::serve(
+                ctx,
+                &asked.target,
+                engine,
+                &session,
+                &remote_words(&asked.target),
+            )?;
+            (served.outcome, served.uploaded)
+        }
+        Via::Winrm => (
+            transport(
+                ctx,
+                &asked.target,
+                &remote_words(&asked.target),
+                Some(&session),
+            )?,
+            None,
+        ),
+    };
     let output = String::from_utf8_lossy(&outcome.stdout);
     let answer = match protocol::answer(&output) {
         Ok(answer) => answer,
         Err(error) => {
             let stderr = String::from_utf8_lossy(&outcome.stderr);
-            return Err(unanswered(error, &output, &stderr));
+            let mut error = unanswered(error, &output, &stderr);
+            if let Some(uploaded) = &uploaded {
+                error = error.with_detail(
+                    "engine",
+                    serde_json::json!({
+                        "uploaded": true,
+                        "target": uploaded.triple,
+                        "sha256": uploaded.sha256,
+                        "dir": uploaded.dir,
+                        "directory_removed": true,
+                    }),
+                );
+            }
+            return Err(error);
         }
     };
+    let op = answer.op;
     if answer.records.is_empty() {
         let mut record = Record::new(RecordKind::Map)
             .with("host", Value::Text(asked.target.host.clone()))
@@ -240,9 +385,17 @@ fn run_program(ctx: &ExecCtx, asked: &Request) -> Result<Vec<Record>> {
         if let Some(op) = answer.op {
             record = record.with("op", Value::Int(i64::try_from(op).unwrap_or(i64::MAX)));
         }
-        return Ok(vec![record]);
+        return Ok(Ran {
+            records: vec![record],
+            op,
+            uploaded,
+        });
     }
-    Ok(answer.records)
+    Ok(Ran {
+        records: answer.records,
+        op,
+        uploaded,
+    })
 }
 
 /// Completes the error of a conversation without an answer to the program.

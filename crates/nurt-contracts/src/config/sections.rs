@@ -83,6 +83,8 @@ pub struct Config {
     pub mcp: McpConfig,
     /// Runs of `run` in a copy-on-write layer.
     pub sandbox: SandboxConfig,
+    /// The engine of `remote.run` on another host.
+    pub remote: RemoteConfig,
 }
 
 /// Section `[syntax]`.
