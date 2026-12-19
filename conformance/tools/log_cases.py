@@ -1157,6 +1157,18 @@ def conflict_semantics(c: Collection) -> None:
               call(f"undo {op(1)} on_conflict: force", report=UNDONE, after=merged),
               call(f"redo {op(3)}", report=ok("redo"), after=conflicted),
           ])
+    c.add("conflict-merge", "Undo with merge undoes the operation and keeps a later change of other lines.", text,
+          feature=LOG, steps=[
+              call(replace, report=ok("replace")),
+              call(later, report=ok("write")),
+              call(f"undo {op(1)} on_conflict: merge", report=UNDONE, after=merged),
+          ])
+    c.add("conflict-merge-removed", "Undo with merge of a file removed later fails and changes nothing.", text,
+          feature=LOG, steps=[
+              call(replace, report=ok("replace")),
+              call('remove "a.txt"', report=ok("remove")),
+              call(f"undo {op(1)} on_conflict: merge", report=failed("E_LOG_CONFLICT"), after=UNCHANGED),
+          ])
     c.add("conflict-include-later", "Undo with include_later also undoes the later change.", text, feature=LOG,
           steps=[
               call(replace, report=ok("replace")),

@@ -53,7 +53,7 @@ undo session: true preview: true
 
 All parameters are described on the command pages for [`history`](/docs/commands/history/), [`undo`](/docs/commands/undo/) and [`redo`](/docs/commands/redo/). The `undo` command without arguments rolls back the most recent available operation of the session that is not itself a rollback. `undo session: true` rolls back an entire session and `undo since: "<mark>"` rolls back a task started at the given mark, as a single trash entry that can be restored with `redo`; operations of other sessions are never rolled back.
 
-Before any data is written, `undo` compares every item with the state recorded after the operation. A file changed since then stops the rollback with `E_LOG_CONFLICT` and its differences, unless `on_conflict` chooses `abort`, `force` (only the lines of the operation), `restore` (the whole file), `include_later` or `partial`.
+Before any data is written, `undo` compares every item with the state recorded after the operation. A file changed since then stops the rollback with `E_LOG_CONFLICT` and its differences, unless `on_conflict` chooses `abort`, `merge` (only the lines of the operation, keeping every later change and overwriting nothing), `force` (only the lines of the operation, overwriting every other difference), `restore` (the whole file), `include_later` or `partial`.
 
 A rollback is a separate entry with its own number and preserves the current state of the restored items, so `redo` can reapply it. If another operation modifies the same files after the rollback, `redo` terminates with `E_LOG_CONFLICT`: a reapplication never overwrites newer changes.
 

@@ -658,6 +658,7 @@ impl LogStore for NoopLog {
             unavailable: Vec::new(),
             skipped: Vec::new(),
             forced: Vec::new(),
+            merged: Vec::new(),
             irreversible: Vec::new(),
         })
     }

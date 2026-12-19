@@ -1425,8 +1425,15 @@ pub enum OnConflict {
     /// text file that changed after the operation only the changes of the
     /// operation are undone and the later changes stay; a later change of the
     /// same lines, a binary file or content that was not kept fails with
-    /// `E_LOG_CONFLICT` listing them.
+    /// `E_LOG_CONFLICT` listing them. Every other difference is overwritten.
     Force,
+    /// Merge strictly: in a text file that changed after the operation only
+    /// the changes of the operation are undone and the later changes stay,
+    /// as with [`OnConflict::Force`]; any difference that is not a change of
+    /// text content (a removed or replaced entry, a later change of
+    /// attributes, a rename) fails with `E_LOG_CONFLICT` and nothing is
+    /// overwritten.
+    Merge,
     /// Like [`OnConflict::Force`], but restores the whole file from the state
     /// before the operation and so removes the later changes of the file.
     Restore,
@@ -1529,6 +1536,10 @@ pub struct UndoOutcome {
     pub skipped: Vec<SkippedEntry>,
     /// Conflicts overridden by [`OnConflict::Force`].
     pub forced: Vec<Conflict>,
+    /// Files whose changes were merged into their current content by
+    /// [`OnConflict::Merge`] or [`OnConflict::Force`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub merged: Vec<MergedItem>,
     /// Irreversible markers of the undo entry itself.
     pub irreversible: Vec<IrreversibleEntry>,
 }
@@ -1623,7 +1634,9 @@ pub enum SessionReasonKind {
     CommitMessage,
 }
 
+mod merge_report;
 mod store;
+pub use self::merge_report::*;
 pub use self::store::*;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

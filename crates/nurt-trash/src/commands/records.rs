@@ -22,6 +22,7 @@ use nurt_contracts::stage::{EffectOutcome, RecordStream, StageOutput};
 use nurt_contracts::value::{Bytes, Fields, Path, Record, Size, Value};
 
 use super::changes::{FLAG_BINARY, FLAG_TOO_LARGE};
+use super::merge_records::{merge_counts, merged_list};
 
 /// A count or number as a value of the language.
 pub(super) fn number(value: u64) -> Value {
@@ -558,7 +559,7 @@ pub(super) fn undo_outcome<'a>(
         "forced".to_owned(),
         Value::List(result.forced.iter().map(difference).collect()),
     );
-    let summary = [
+    let mut summary: Vec<(String, u64)> = [
         ("operations", result.sources.len()),
         ("items_restored", result.restored.len()),
         ("items_unavailable", result.unavailable.len()),
@@ -566,6 +567,15 @@ pub(super) fn undo_outcome<'a>(
     .into_iter()
     .map(|(name, len)| (name.to_owned(), count(len)))
     .collect();
+    if !result.merged.is_empty() {
+        after.insert("merged".to_owned(), merged_list(&result.merged));
+        summary.extend(
+            merge_counts(&result.merged)
+                .into_iter()
+                .map(|(name, value)| (name.to_owned(), value)),
+        );
+    }
+    let summary = summary.into_iter().collect();
     let record = Effect {
         op: Some(result.entry.0),
         targets: Some(count(result.restored.len())),
@@ -770,6 +780,7 @@ mod tests {
                 expected: None,
                 actual: None,
             }],
+            merged: Vec::new(),
             irreversible: Vec::new(),
         };
         let outcome = undo_outcome("undo", result, None, None);

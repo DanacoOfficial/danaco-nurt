@@ -187,12 +187,12 @@ pub const DETAILS: &[(&str, &str)] = &[
         "cofnięcie zostałoby odrzucone z E_LOG_CONFLICT: elementy różne od dziennika: {1}{2}; {3}",
     ),
     (
-        "`on_conflict: include_later`, `force` or `restore` decide what to do",
-        "o dalszym postępowaniu decyduje `on_conflict: include_later`, `force` albo `restore`",
+        "`on_conflict: include_later`, `merge`, `force` or `restore` decide what to do",
+        "o dalszym postępowaniu decyduje `on_conflict: include_later`, `merge`, `force` albo `restore`",
     ),
     (
-        "`on_conflict: force` or `restore` decide what to do",
-        "o dalszym postępowaniu decyduje `on_conflict: force` albo `restore`",
+        "`on_conflict: merge`, `force` or `restore` decide what to do",
+        "o dalszym postępowaniu decyduje `on_conflict: merge`, `force` albo `restore`",
     ),
     (
         "`{}` cannot be rolled back",

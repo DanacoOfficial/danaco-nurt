@@ -53,6 +53,7 @@ mod changes;
 mod history;
 mod limits;
 mod mark;
+mod merge_records;
 mod pin;
 mod purge;
 mod records;

@@ -307,6 +307,7 @@ fn result_types_carry_no_expiry_fields() {
             session: Some(SessionId("session-b".to_owned())),
         }],
         forced: Vec::new(),
+        merged: Vec::new(),
         irreversible: Vec::new(),
     };
     let pin = PinOutcome {
