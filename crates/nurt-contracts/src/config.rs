@@ -1284,6 +1284,8 @@ fn strings(items: &[&str]) -> Vec<String> {
 
 mod resolution;
 pub use self::resolution::*;
+mod sandbox_section;
+pub use self::sandbox_section::*;
 mod sections;
 pub use self::sections::*;
 #[cfg(test)]

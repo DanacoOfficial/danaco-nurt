@@ -96,7 +96,7 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_PATH_FOREIGN` | 1 | `NURT_E_ARG` | A path is written in a form foreign to the system, for example a drive letter on Linux or a name Windows does not allow. |
 | `E_ONE_EFFECT` | 1 | `NURT_E_ARG` | More than one changing or running stage, or a stage after the effect that is not allowed there; `next_steps` splits the program. |
 | `E_OS_ONLY` | 1 | `NURT_E_ARG` | The command exists only on another operating system. |
-| `E_UNSUPPORTED` | 1, 5 | `NURT_E_ARG` | A parameter or a mode is not available on this system, for example a memory limit without kernel support. |
+| `E_UNSUPPORTED` | 1, 4, 5 | `NURT_E_ARG` | A parameter or a mode is not available on this system, for example a memory limit without kernel support. |
 | `E_REGEX` | 1 | `NURT_E_ARG` | A regular expression or a replacement template is not valid. |
 | `E_KEY_SYNTAX` | 1 | `NURT_E_ARG` | A key path into a document is not valid. |
 | `E_PATTERN_SYNTAX` | 1 | `NURT_E_ARG` | A syntax pattern does not parse in the target language. |
@@ -129,8 +129,8 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_IO` | 2, 5 | `NURT_E_IO` | Input or output error of the file system. |
 | `E_PERMISSION` | 2, 5 | `NURT_E_IO` | Access denied by permissions. |
 | `E_EXISTS` | 2, 5 | `NURT_E_IO` | The target already exists. |
-| `E_NOT_FOUND` | 2, 5 | `NURT_E_IO` | The target does not exist. |
-| `E_IN_USE` | 2, 5 | `NURT_E_IO` | The target is in use; the processes holding it are listed. |
+| `E_NOT_FOUND` | 2, 4, 5 | `NURT_E_IO` | The target does not exist. |
+| `E_IN_USE` | 2, 4, 5 | `NURT_E_IO` | The target is in use; the processes holding it are listed. |
 | `E_PRIVILEGE` | 2, 5 | `NURT_E_IO` | The operation needs privileges that are not available: no elevation backend ran it, or the system denied the elevation to the account. Details: `backend` (the backends tried and the result of each: `not_installed`, `password_required`, `denied`, `not_administrator`, `cannot_switch_user`, `failed`), `reason` (`disabled_by_configuration` when `privilege.allowed` is `false`); `next_steps` names the way forward. |
 | `E_NO_SPACE` | 2, 5 | `NURT_E_IO` | Not enough space on the volume. |
 | `E_TIMEOUT` | 2, 5 | `NURT_E_TIMEOUT` | A time limit was reached. |
@@ -147,6 +147,7 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_LOG_CONFLICT` | 4 | `NURT_OK` | The current state differs from the state after the operation; the differences and the choices are listed; nothing changed. |
 | `E_LOG_PARTIAL` | 4 | `NURT_OK` | The entry is partial: some items were released; the call asked for the whole entry; nothing changed. |
 | `E_TRASH_CORRUPT` | 4, 5 | `NURT_E_IO` | An entry of the trash failed its integrity check; its data is kept for repair. |
+| `E_SANDBOX_CORRUPT` | 2, 5 | `NURT_E_IO` | The store of a sandbox layer is damaged or was replaced: a manifest does not parse, an entry is missing or the owner of the store changed; the layer is kept for inspection and nothing was committed. |
 | `E_UNKNOWN_JOB` | 2 | `NURT_OK` | An unknown background job. |
 | `E_JOB_STATE` | 5 | `NURT_OK` | The action is not allowed in the current state of the job, for example resuming a job that is not suspended. |
 | `E_INTERACTIVE` | 4, 5 | `NURT_OK` | A program needs a terminal or an answer that the call did not give: a known interactive program run without a terminal, or the question of a program on a captured terminal that no `answers` entry matches. `fix` holds the non-interactive form of the command or the call with the answer. |

@@ -432,6 +432,34 @@ A project file cannot set `privilege.*`.
 
 A project file cannot set `mcp.*`.
 
+### 7.17 `[sandbox]`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `sandbox.enabled` | boolean | `false` | when `false`, `run` with `sandbox` ends with `E_UNSUPPORTED` and the reason `disabled`; the default becomes `true` when the layers are complete |
+| `sandbox.mode` | `auto`, `rootless`, `identity`, `fuse` | `auto` | how a layer is built: `identity` for the administrator, otherwise `rootless`, otherwise `fuse` when `fuse-overlayfs` is installed |
+| `sandbox.net` | `block`, `log`, `allow` | `block` | network of a program in a layer: own namespace with the loopback interface only, real network with the attempts recorded, or real network without recording |
+| `sandbox.identity` | `user`, `root` | `user` | identity of a program in a layer: the identifier of the calling account or identifier 0 in the user namespace |
+| `sandbox.store` | `memory`, `disk` | `memory` | where the writes of a layer are kept |
+| `sandbox.store_dir` | path | empty | directory of the stores on disk, used with `store = "disk"`; it must lie on a file system that no layer covers |
+| `sandbox.max_size` | size | `2gib` | largest size of the writes of one layer; above it the program gets `ENOSPC` |
+| `sandbox.max_entries` | integer | `500000` | largest number of changed entries of one layer after the export |
+| `sandbox.max_events` | integer | `50000` | largest number of process and network events kept before they are only counted |
+| `sandbox.export_timeout` | duration | `120s` | time for the export of a layer after the program ends |
+| `sandbox.retention` | duration | `24h` | how long committed, discarded, failed and lost layers are kept |
+| `sandbox.pending_max_age` | duration | `7d` | how long layers waiting for a commit are kept |
+| `sandbox.store_max_size` | size | `8gib` | largest size of all stores; above it a new layer ends with `E_LIMIT` |
+| `sandbox.max_layers` | integer | `64` | largest number of kept layers |
+| `sandbox.hardening` | `default`, `strict`, `relaxed` | `default` | profile of the limits of system calls and capabilities |
+| `sandbox.unsupported_fs` | `readonly`, `passthrough`, `fail` | `readonly` | behaviour on a file system that cannot carry a layer (FUSE, CIFS, ecryptfs, 9p): visible without writes, writes to the real file system, or `E_UNSUPPORTED` |
+| `sandbox.mask` | list of paths | the sockets of Docker, containerd, Podman, the system bus, systemd and snapd | paths replaced by an empty entry that cannot be written |
+| `sandbox.diff_max_bytes` | size | `1mib` | largest file for which a text difference is computed |
+| `sandbox.diff_exclude` | list of patterns | `**/.env`, `**/.env.*`, `**/*.pem`, `**/*.key`, `**/id_rsa*`, `**/id_ed25519*`, `**/.netrc`, `/etc/shadow`, `/etc/gshadow` | files whose report gives only hashes and the flag `diff_omitted_secret` |
+| `sandbox.observe` | `all`, `network`, `none` | `all` | recorded system calls: starts of programs and attempts to connect, attempts to connect only, or nothing |
+| `sandbox.kill_on_exit` | boolean | `true` | the remaining processes of a layer end when its main program ends |
+
+A project file cannot set `sandbox.*`.
+
 ## 8. Interface for implementations
 
 The module `nurt_contracts::config` provides:

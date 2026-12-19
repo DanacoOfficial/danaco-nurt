@@ -5575,6 +5575,7 @@ dependencies = [
  "nurt-programs",
  "nurt-remote",
  "nurt-report",
+ "nurt-sandbox",
  "nurt-sched",
  "nurt-space",
  "nurt-syntax",
@@ -6435,6 +6436,14 @@ dependencies = [
  "serde",
  "serde_json",
  "unicode-width",
+]
+
+[[package]]
+name = "nurt-sandbox"
+version = "0.1.13"
+dependencies = [
+ "nurt-contracts",
+ "rustix",
 ]
 
 [[package]]

@@ -1,0 +1,29 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           catalog/sandbox.toml
+# Responsibility:   Configures sandbox.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.13, 2026-12-19
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+format = "nurt-catalog/1"
+group = "sandbox"
+summary = "Layers of copy-on-write runs: the probe of the host."
+
+[[command]]
+name = "sandbox.check"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Report whether the host can run programs in a copy-on-write layer: the mode, the state of every check and the reasons that stop a layer, each with its fix."
+os = ["linux"]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

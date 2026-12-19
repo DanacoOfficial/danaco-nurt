@@ -458,6 +458,7 @@ coverage_cases! {
     defender_scan_is_marked_irreversible => Table(&[("defender.scan", None)]), Plain, procedure::round_trip;
     defender_update_is_marked_irreversible => Table(&[("defender.update", None)]), Plain, procedure::round_trip;
     defender_exclusion_is_undone_through_the_log => Table(&[("defender.exclusion", None)]), Plain, procedure::round_trip;
+    sandbox_check_changes_nothing => Table(&[("sandbox.check", None)]), Plain, procedure::round_trip;
     net_tcp_is_marked_irreversible => Table(&[("net.tcp", None)]), Plain, procedure::round_trip;
     net_udp_is_marked_irreversible => Table(&[("net.udp", None)]), Plain, procedure::round_trip;
     signal_is_marked_irreversible => Table(&[("signal", None)]), Plain, procedure::round_trip;

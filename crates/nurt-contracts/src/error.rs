@@ -432,7 +432,7 @@ error_codes! {
     OsOnly = "E_OS_ONLY", [Bind], Arg;
     /// A parameter or a mode is not available on this system, for example a
     /// memory limit without kernel support.
-    Unsupported = "E_UNSUPPORTED", [Bind, Apply], Arg;
+    Unsupported = "E_UNSUPPORTED", [Bind, Plan, Apply], Arg;
     /// A regular expression or a replacement template is not valid.
     Regex = "E_REGEX", [Bind], Arg;
     /// A key path into a document is not valid.
@@ -512,9 +512,9 @@ error_codes! {
     /// The target already exists.
     Exists = "E_EXISTS", [Read, Apply], Io;
     /// The target does not exist.
-    NotFound = "E_NOT_FOUND", [Read, Apply], Io;
+    NotFound = "E_NOT_FOUND", [Read, Plan, Apply], Io;
     /// The target is in use; the processes holding it are listed.
-    InUse = "E_IN_USE", [Read, Apply], Io;
+    InUse = "E_IN_USE", [Read, Plan, Apply], Io;
     /// The operation needs privileges that are not available: no elevation
     /// backend, or the system denied the elevation to the account; `backend`
     /// lists the tried backends and `next_steps` the way forward.
@@ -561,6 +561,10 @@ error_codes! {
     /// An entry of the trash failed its integrity check; its data is kept
     /// for repair.
     TrashCorrupt = "E_TRASH_CORRUPT", [Plan, Apply], Io;
+    /// The store of a sandbox layer is damaged or was replaced: a manifest
+    /// does not parse, an entry is missing or the owner of the store changed;
+    /// the layer is kept for inspection and nothing was committed.
+    SandboxCorrupt = "E_SANDBOX_CORRUPT", [Read, Apply], Io;
     /// An unknown background job.
     UnknownJob = "E_UNKNOWN_JOB", [Read], Ok;
     /// The action is not allowed in the current state of the job, for

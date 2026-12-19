@@ -62,6 +62,7 @@ const EMBEDDED_FILES: &[(&str, &str)] = &[
     embedded_catalog_file!("log.toml"),
     embedded_catalog_file!("session.toml"),
     embedded_catalog_file!("verify.toml"),
+    embedded_catalog_file!("sandbox.toml"),
 ];
 
 /// Parses the text of the catalog index and checks it for consistency.

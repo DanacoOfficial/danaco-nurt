@@ -3652,6 +3652,11 @@
           "const": "E_TRASH_CORRUPT"
         },
         {
+          "description": "The store of a sandbox layer is damaged or was replaced: a manifest\ndoes not parse, an entry is missing or the owner of the store changed;\nthe layer is kept for inspection and nothing was committed.",
+          "type": "string",
+          "const": "E_SANDBOX_CORRUPT"
+        },
+        {
           "description": "An unknown background job.",
           "type": "string",
           "const": "E_UNKNOWN_JOB"
