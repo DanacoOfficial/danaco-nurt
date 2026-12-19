@@ -898,6 +898,11 @@
         },
         {
           "type": "string",
+          "const": "sandbox",
+          "description": "Layer of a copy-on-write run (`sandbox.list`, `sandbox.show`)."
+        },
+        {
+          "type": "string",
           "const": "map",
           "description": "Record of computed or source-defined fields without a fixed kind\n(`select` with computed fields, `parse`, `windows.cim`)."
         }
@@ -2183,6 +2188,24 @@
           ],
           "additionalProperties": false,
           "description": "Record of kind `serve_listen`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "sandbox"
+            },
+            "record": {
+              "$ref": "#/$defs/Sandbox"
+            }
+          },
+          "required": [
+            "kind",
+            "record"
+          ],
+          "additionalProperties": false,
+          "description": "Record of kind `sandbox`."
         }
       ],
       "description": "Typed record of any kind.\n\nThe JSON form is `{\"kind\": \"entry\", \"record\": {…}}`."
@@ -13965,6 +13988,224 @@
         "url"
       ],
       "description": "Address that `http.serve` listens on, handed to its pipeline\n`on_listen`."
+    },
+    "Sandbox": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identifier `sb<N>`."
+        },
+        "state": {
+          "type": "string",
+          "description": "`creating`, `running`, `exporting`, `pending`, `partial`,\n`committed`, `discarded`, `failed` or `lost`."
+        },
+        "session": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Session that created the layer."
+        },
+        "created": {
+          "$ref": "#/$defs/Instant",
+          "description": "Creation time."
+        },
+        "finished": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Instant"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "End of the last run."
+        },
+        "mode": {
+          "type": "string",
+          "description": "`rootless`, `identity` or `rootless_fuse`."
+        },
+        "identity": {
+          "type": "string",
+          "description": "Identity of the program in the layer: `user` or `root`."
+        },
+        "net": {
+          "type": "string",
+          "description": "Network of the layer: `block`, `log` or `allow`."
+        },
+        "store": {
+          "type": "string",
+          "description": "Store of the writes: `memory` or `disk`."
+        },
+        "elevated": {
+          "type": "boolean",
+          "description": "The layer runs with elevated rights."
+        },
+        "backend": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Mechanism of the elevation."
+        },
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Program of the first run and its arguments."
+        },
+        "cwd": {
+          "$ref": "#/$defs/Path",
+          "description": "Working directory of the first run."
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64",
+          "description": "Exit code of the program of the last run."
+        },
+        "limit": {
+          "$ref": "#/$defs/Size",
+          "description": "Largest size of the writes."
+        },
+        "used": {
+          "$ref": "#/$defs/Size",
+          "description": "Size of the writes and of the store of the layer."
+        },
+        "mounts_overlaid": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of mounts under an overlay."
+        },
+        "mounts_readonly": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of mounts shown read-only."
+        },
+        "mounts_hidden": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of hidden paths and mounts."
+        },
+        "entries": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of changed entries."
+        },
+        "created_files": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of created entries."
+        },
+        "modified": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of entries with a changed content."
+        },
+        "deleted": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of deleted entries."
+        },
+        "attributes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of entries with changed attributes only."
+        },
+        "links": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of new hard links."
+        },
+        "conflicts": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of entries that conflicted with the system at the last check."
+        },
+        "processes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of recorded processes."
+        },
+        "net_attempts": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of recorded attempts to connect."
+        },
+        "applied": {
+          "type": "boolean",
+          "description": "Every change of the layer is in the system."
+        },
+        "committed_op": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Log operation of the last commit."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Short notes, such as `proc_fallback` or `fs_readonly:/mnt/data`."
+        },
+        "next": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Ready program lines for the next steps."
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "created",
+        "mode",
+        "identity",
+        "net",
+        "store",
+        "elevated",
+        "command",
+        "cwd",
+        "limit",
+        "used",
+        "mounts_overlaid",
+        "mounts_readonly",
+        "mounts_hidden",
+        "entries",
+        "created_files",
+        "modified",
+        "deleted",
+        "attributes",
+        "links",
+        "conflicts",
+        "processes",
+        "net_attempts",
+        "applied",
+        "notes",
+        "next"
+      ],
+      "description": "Layer of a copy-on-write run (`sandbox.list`, `sandbox.show`)."
     },
     "Error": {
       "$ref": "#/$defs/ErrorData"

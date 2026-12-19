@@ -55,6 +55,20 @@ their own version numbers, described in the specification.
   `E_UNSUPPORTED`, `E_NOT_FOUND` and `E_IN_USE` may now occur in the stage
   `plan`. The specification `spec/sandbox.md` records the facts of Linux
   that the layers rely on, measured on kernel 7.0.
+- `sandbox.list`, `sandbox.show` and `sandbox.discard` (group `sandbox`,
+  Linux) manage the store of the layers in `<state>/sandbox/` of the account:
+  the list returns one record of the new kind `sandbox` per layer of the
+  session (`state`, `all_sessions`, `limit`) and removes first the layers
+  that `sandbox.retention`, `sandbox.pending_max_age`, `sandbox.max_layers`
+  and `sandbox.store_max_size` no longer keep; `show` returns the record of
+  a layer or the steps of its plan of mounts (`part: mounts`); `discard`
+  removes one layer, also a damaged one, or every layer older than
+  `older_than`, refuses a layer whose program runs with `E_IN_USE` and marks
+  the loss of its content as irreversible (`purged`). A layer whose process
+  ended while it ran is reported as `lost`. The plan of the mounts gives every
+  mount of the host an overlay, a view of another overlay, a fresh kernel file
+  system, a read-only or writable bind by `sandbox.unsupported_fs`, or hides
+  it; it is a pure function of the mount table, tested on recorded tables.
 - `undo on_conflict: merge` undoes an older operation inside a text file
   that changed afterwards and keeps every later change, by a three-way merge
   of the content before the operation, after it and now; unlike `force` it

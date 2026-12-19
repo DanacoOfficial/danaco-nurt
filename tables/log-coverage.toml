@@ -2669,6 +2669,30 @@ changes = "Nothing; the command only reads."
 preserve = []
 coverage = "no_effect"
 
+[[row]]
+command = "sandbox.list"
+group = "sandbox"
+changes = "Nothing in the files of the system; layers that the retention no longer keeps leave the store of the account."
+preserve = []
+coverage = "no_effect"
+note = "The store of the layers is state of the console, like the jobs; the retention follows the keys sandbox.retention, sandbox.pending_max_age, sandbox.max_layers and sandbox.store_max_size."
+
+[[row]]
+command = "sandbox.show"
+group = "sandbox"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "sandbox.discard"
+group = "sandbox"
+changes = "Layers in the store of the account, removed with their content."
+preserve = ["none"]
+coverage = "none"
+irreversible = ["purged"]
+exception = "The content of a discarded layer is not kept; the files of the system are not changed."
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

@@ -5951,6 +5951,34 @@ ran = 'run ["make", "test"] cwd: "/home/user/app" background: false'
 corrections = [{ rule = 'L05', class = 'F', from = 'bac', to = 'background' }]
 
 [[case]]
+id = 'correction/generated/parameter-typos/sandbox-list/all-sessions-all-esssions'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The parameter name all_esssions is within the distance threshold of all_sessions only.'
+method = "correct"
+program = 'sandbox.list state: pending all_esssions: false'
+
+[case.expect]
+ran = 'sandbox.list state: pending all_sessions: false'
+corrections = [{ rule = 'L02', class = 'F', from = 'all_esssions', to = 'all_sessions' }]
+
+[[case]]
+id = 'correction/generated/parameter-typos/sandbox-list/all-sessions-prefix'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The prefix all names only the parameter all_sessions.'
+method = "correct"
+program = 'sandbox.list state: pending all: false'
+
+[case.expect]
+ran = 'sandbox.list state: pending all_sessions: false'
+corrections = [{ rule = 'L05', class = 'F', from = 'all', to = 'all_sessions' }]
+
+[[case]]
 id = 'correction/generated/parameter-typos/schedule-create/timezone-tmiezone'
 kind = "correction"
 class = "mandatory"

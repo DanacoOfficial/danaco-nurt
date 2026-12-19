@@ -1000,6 +1000,77 @@ record_struct! {
     }
 }
 
+record_struct! {
+    /// Layer of a copy-on-write run (`sandbox.list`, `sandbox.show`).
+    Sandbox (Sandbox) {
+        /// Identifier `sb<N>`.
+        id: String,
+        /// `creating`, `running`, `exporting`, `pending`, `partial`,
+        /// `committed`, `discarded`, `failed` or `lost`.
+        state: String,
+        /// Session that created the layer.
+        session: Option<String>,
+        /// Creation time.
+        created: Instant,
+        /// End of the last run.
+        finished: Option<Instant>,
+        /// `rootless`, `identity` or `rootless_fuse`.
+        mode: String,
+        /// Identity of the program in the layer: `user` or `root`.
+        identity: String,
+        /// Network of the layer: `block`, `log` or `allow`.
+        net: String,
+        /// Store of the writes: `memory` or `disk`.
+        store: String,
+        /// The layer runs with elevated rights.
+        elevated: bool,
+        /// Mechanism of the elevation.
+        backend: Option<String>,
+        /// Program of the first run and its arguments.
+        command: Vec<String>,
+        /// Working directory of the first run.
+        cwd: Path,
+        /// Exit code of the program of the last run.
+        exit_code: Option<i64>,
+        /// Largest size of the writes.
+        limit: Size,
+        /// Size of the writes and of the store of the layer.
+        used: Size,
+        /// Number of mounts under an overlay.
+        mounts_overlaid: u64,
+        /// Number of mounts shown read-only.
+        mounts_readonly: u64,
+        /// Number of hidden paths and mounts.
+        mounts_hidden: u64,
+        /// Number of changed entries.
+        entries: u64,
+        /// Number of created entries.
+        created_files: u64,
+        /// Number of entries with a changed content.
+        modified: u64,
+        /// Number of deleted entries.
+        deleted: u64,
+        /// Number of entries with changed attributes only.
+        attributes: u64,
+        /// Number of new hard links.
+        links: u64,
+        /// Number of entries that conflicted with the system at the last check.
+        conflicts: u64,
+        /// Number of recorded processes.
+        processes: u64,
+        /// Number of recorded attempts to connect.
+        net_attempts: u64,
+        /// Every change of the layer is in the system.
+        applied: bool,
+        /// Log operation of the last commit.
+        committed_op: Option<u64>,
+        /// Short notes, such as `proc_fallback` or `fs_readonly:/mnt/data`.
+        notes: Vec<String>,
+        /// Ready program lines for the next steps.
+        next: Vec<String>,
+    }
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

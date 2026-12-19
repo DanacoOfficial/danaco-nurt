@@ -204,6 +204,41 @@
     }
   },
   {
+    "kind": "sandbox",
+    "record": {
+      "id": "sb3",
+      "state": "pending",
+      "session": "s1",
+      "created": "2026-12-19T08:00:00Z",
+      "finished": "2026-12-19T08:01:30Z",
+      "mode": "rootless",
+      "identity": "user",
+      "net": "block",
+      "store": "memory",
+      "elevated": false,
+      "command": ["make", "install"],
+      "cwd": "/home/user/app",
+      "exit_code": 0,
+      "limit": 2147483648,
+      "used": 1048576,
+      "mounts_overlaid": 3,
+      "mounts_readonly": 0,
+      "mounts_hidden": 2,
+      "entries": 12,
+      "created_files": 10,
+      "modified": 1,
+      "deleted": 1,
+      "attributes": 0,
+      "links": 0,
+      "conflicts": 0,
+      "processes": 4,
+      "net_attempts": 0,
+      "applied": false,
+      "notes": [],
+      "next": ["sandbox.show sb3", "sandbox.discard sb3"]
+    }
+  },
+  {
     "kind": "ping_result",
     "record": {
       "host": "example.com",

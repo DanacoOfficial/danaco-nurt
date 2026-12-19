@@ -6447,8 +6447,12 @@ dependencies = [
 name = "nurt-sandbox"
 version = "0.1.13"
 dependencies = [
+ "base64 0.23.1",
  "nurt-contracts",
+ "nurt-fs",
  "rustix",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

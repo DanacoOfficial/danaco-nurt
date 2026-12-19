@@ -96,7 +96,58 @@ Poniższe właściwości zmierzono na jądrze 7.0.0-38 z konta bez uprawnień (i
 | Zapis pliku innego konta kończy się niepowodzeniem | plik `0666` administratora jest widoczny w warstwie jako 65534:65534; zapis kończy się błędem `EOVERFLOW`, a warstwa górna pozostaje pusta | raport oznacza taki zapis notatką `partial_isolation` z przyczyną `foreign_owner`; takie pliki zapisuje tryb `identity` |
 | Wejście pomocnika ma jeden wątek | `main` programu `nurt` przed przekazaniem sterowania odczytuje wyłącznie argumenty i zmienne | pomocnik jest osobnym procesem uruchamianym przez `exec` i rozpoznawanym w `main` przed wszystkimi innymi czynnościami |
 
-## 5. Błędy {#5-errors}
+## 5. Plan montowań {#5-plan-of-the-mounts}
+
+Plan montowań warstwy jest czystą funkcją tablicy montowań hosta (`/proc/self/mountinfo`) i ustawień warstwy; jest zapisywany jako `plan.json` w katalogu warstwy. Kroki prowadzą od montowania nadrzędnego do potomnych; montowanie przesłonięte późniejszym montowaniem w tym samym punkcie oraz wszystkie montowania pod nim są pomijane.
+
+| Klasa | Systemy plików | Krok |
+|---|---|---|
+| `overlay` | `ext2`, `ext3`, `ext4`, `xfs`, `btrfs`, `f2fs`, `jfs`, `tmpfs`, `ramfs`, `zfs`, `squashfs`, `erofs`, `iso9660`, `overlay`, `nfs`, `nfs4`, `vfat`, `exfat`, `ntfs3`, `bcachefs` | `overlay_at`: nakładka z montowaniem jako warstwą dolną; drugie montowanie tego samego urządzenia, którego korzeń leży wewnątrz korzenia pierwszego, staje się krokiem `bind_alias`, czyli widokiem nakładki pierwszego |
+| `pseudo` | `proc`, `sysfs`, `cgroup`, `cgroup2`, `devtmpfs`, `devpts`, `mqueue` i pozostałe systemy plików jądra | `kernel`: nowe `/proc` i `/dev`, `/sys` tylko do odczytu oraz pusty katalog tylko do odczytu dla pozostałych punktów montowania; montowania pod nimi są pomijane |
+| `unsupported` | `fuse.*`, `fuseblk`, `cifs`, `smb3`, `9p`, `virtiofs`, `ecryptfs`, `ceph`, `glusterfs`, `lustre` i każdy nieznany typ | według `sandbox.unsupported_fs`: `bind_readonly` (`readonly`, domyślnie; notatka `fs_readonly:<ścieżka>`), `passthrough` (`passthrough`; notatka `fs_passthrough:<ścieżka>`) albo odmowa `E_UNSUPPORTED` z przyczyną `unsupported_fs` (`fail`) |
+
+Istniejące ścieżki z `sandbox.mask` stają się krokami `hide` na końcu planu: katalog zakrywa pusty `tmpfs` tylko do odczytu, a plik lub gniazdo — `/dev/null`. Montowanie hosta tylko do odczytu zachowuje nakładkę z notatką `lower_readonly:<ścieżka>`. Ścieżka, która nie jest poprawnym UTF-8, jest zapisywana w `plan.json` jako `b64:` i jej bajty w base64.
+
+## 6. Magazyn warstw {#6-store-of-the-layers}
+
+Warstwy są przechowywane w katalogu stanu konta, w `<state>/sandbox/`, z uprawnieniami `0700`; każdy plik magazynu ma uprawnienia `0600`.
+
+| Ścieżka | Zawartość |
+|---|---|
+| `sequence`, `sequence.lock` | ostatni numer warstwy i blokada numeracji; numer nigdy nie jest nadawany dwukrotnie, także po usunięciu warstwy |
+| `sb<N>/layer.json` | rekord warstwy w formacie `nurt-sandbox/1`, nie większy niż 4 MiB |
+| `sb<N>/layer.lock` | blokada, którą trzyma proces uruchamiający albo eksportujący warstwę |
+| `sb<N>/plan.json` | plan montowań (punkt 5) |
+
+Warstwa jest tworzona w `sb<N>.partial/` i przemianowywana po zapisaniu kompletnego rekordu; rekord jest zastępowany przez plik tymczasowy i zmianę nazwy. Program warstwy może sięgnąć do jej magazynu, dlatego każda odczytana z niego wartość jest sprawdzana: rekord, którego nie da się odczytać, który ma inny format albo wskazuje inną warstwę, kończy się błędem `E_SANDBOX_CORRUPT`.
+
+| Stan | Znaczenie | Następne stany |
+|---|---|---|
+| `creating` | magazyn warstwy jest przygotowywany | `running`, `failed`, `discarded` |
+| `running` | program działa w warstwie | `exporting`, `failed`, `lost` |
+| `exporting` | zmiany warstwy są eksportowane | `pending`, `failed`, `lost` |
+| `pending` | zmiany czekają na zatwierdzenie albo odrzucenie | `running`, `partial`, `committed`, `discarded` |
+| `partial` | część zmian jest zatwierdzona | `partial`, `committed`, `discarded` |
+| `committed` | wszystkie zmiany są zatwierdzone | brak |
+| `discarded` | warstwa została odrzucona | brak |
+| `failed` | warstwy nie udało się uruchomić albo wyeksportować | `discarded` |
+| `lost` | proces trzymający warstwę zakończył się w trakcie uruchomienia albo eksportu | `discarded` |
+
+Warstwa w stanie `creating`, `running` albo `exporting`, której blokady nie trzyma żaden proces, jest zgłaszana jako `lost`.
+
+Retencja usuwa warstwy, których nie trzyma żaden proces, w tej kolejności: warstwy `committed`, `discarded`, `failed` i `lost`, których ostatnie uruchomienie zakończyło się dawniej niż `sandbox.retention`; warstwy `pending` i `partial` utworzone dawniej niż `sandbox.pending_max_age`; następnie najstarsze zakończone warstwy, dopóki magazyn zawiera więcej warstw niż `sandbox.max_layers` albo więcej bajtów niż `sandbox.store_max_size`. Uszkodzona warstwa pozostaje do usunięcia poleceniem `sandbox.discard`. Retencja działa przed każdym `sandbox.list`. Przed usunięciem warstwy każdy jej katalog otrzymuje uprawnienia `u+rwx`, ponieważ katalog roboczy nakładki ma uprawnienia `0000`.
+
+## 7. Polecenia warstw {#7-commands-of-the-layers}
+
+| Polecenie | Wynik |
+|---|---|
+| `sandbox.list` | jeden rekord `sandbox` na warstwę sesji w kolejności numerów; `state` wybiera jeden stan, `all_sessions` dodaje warstwy pozostałych sesji, `limit` zostawia ostatnie warstwy; uszkodzona warstwa jest pomijana |
+| `sandbox.show` | rekord `sandbox` jednej warstwy (`part: summary`), kroki jej planu montowań jako rekordy `map` z polami `layer`, `no`, `step` i polami kroku (`part: mounts`) albo oba (`part: all`) |
+| `sandbox.discard` | usuwa jedną warstwę, także uszkodzoną, albo z `older_than` każdą warstwę konta, której nie trzyma żaden proces i której ostatnie uruchomienie zakończyło się dawniej; jeden rekord `effect` na warstwę z celem `sandbox:sb<N>` i licznikiem `bytes`; skutek jest nieodwracalny z powodem `purged`, a pliki systemu nie są zmieniane |
+
+Rekord `sandbox` wymienia w polu `next` gotowe wiersze kolejnych kroków: `sandbox.show sb<N>` i `sandbox.discard sb<N>` dla warstwy `pending` albo `partial` oraz `sandbox.show sb<N> part: mounts` i `sandbox.discard sb<N>` dla warstwy `failed` albo `lost`.
+
+## 8. Błędy {#8-errors}
 
 | Kod | Kiedy |
 |---|---|
@@ -105,6 +156,10 @@ Poniższe właściwości zmierzono na jądrze 7.0.0-38 z konta bez uprawnień (i
 | `E_SANDBOX_CORRUPT` | magazyn warstwy jest uszkodzony lub został podmieniony: manifest nie daje się odczytać, brakuje wpisu albo zmienił się właściciel magazynu; warstwa pozostaje do wglądu i nic nie zostaje zatwierdzone |
 | `E_NOT_FOUND` | warstwa wskazana w wywołaniu nie istnieje; `problem = "sandbox"` |
 | `E_IN_USE` | warstwa wskazana w wywołaniu jest uruchomiona albo trwa jej eksport |
+| `E_INVALID_VALUE` | identyfikator warstwy nie jest literami `sb` z numerem bez zera wiodącego |
+| `E_CONFIG` | silnik nie ma katalogu stanu, więc nie ma magazynu warstw |
+| `E_MISSING_PARAM` | `sandbox.discard` nie podaje ani warstwy, ani `older_than` |
+| `E_PARAM_CONFLICT` | `sandbox.discard` podaje zarówno warstwę, jak i `older_than` |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

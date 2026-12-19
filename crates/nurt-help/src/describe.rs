@@ -780,6 +780,7 @@ const GROUP_EXAMPLES: &[(&str, &str)] = &[
     ("iis", "iis.list kind: pool"),
     ("remote", r#"remote.run "web01" "disks" user: "deploy""#),
     ("sandbox", "sandbox.check"),
+    ("sandbox", "sandbox.list state: pending"),
 ];
 
 /// Example programs of a group, in the order of the table.

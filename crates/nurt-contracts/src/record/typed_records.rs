@@ -722,6 +722,7 @@ typed_records! {
     ServeRequest(ServeRequest) = "serve_request",
     ServeMessage(ServeMessage) = "serve_message",
     ServeListen(ServeListen) = "serve_listen",
+    Sandbox(Sandbox) = "sandbox",
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
