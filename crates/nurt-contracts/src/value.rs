@@ -822,6 +822,8 @@ record_kinds! {
     ServeMessage = "serve_message",
     /// Listening address handed to the pipeline `on_listen` of `http.serve`.
     ServeListen = "serve_listen",
+    /// Layer of a copy-on-write run (`sandbox.list`, `sandbox.show`).
+    Sandbox = "sandbox",
     /// Record of computed or source-defined fields without a fixed kind
     /// (`select` with computed fields, `parse`, `windows.cim`).
     Map = "map",

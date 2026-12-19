@@ -780,7 +780,7 @@ def exec_steps(case: suite.Case) -> list[dict] | None:
 
 NO_EFFECT_OWN_CASES = (
     "sql", "jobs", "archive.list", "http.request", "schedule.history", "test.show", "analyze.show",
-    "ask", "session.summary", "directory.find", "vm.list", "defender.status",
+    "ask", "session.summary", "directory.find", "vm.list", "defender.status", "sandbox.show",
 )
 """No-effect rows without a derived case: no exec case only reads for them, so `no_effect_own_rows` writes them out.
 
@@ -872,6 +872,10 @@ def no_effect_own_rows(b: Coverage) -> None:
         call("defender.status", report=failed("E_OS_ONLY"), absent=no_entry),
         call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
     ], requires=unix)
+    b.steps("sandbox.show", "Showing a layer that is not in the store creates no log entry.", tree({}), [
+        call('sandbox.show "sb999"', report=failed("E_NOT_FOUND"), absent=no_entry),
+        call("undo", report=failed("E_LOG_NOOP"), after=UNCHANGED),
+    ], requires=("os:linux", "feature:sandbox"))
 
 
 IIS_CONFIG = (
@@ -943,6 +947,8 @@ def host_rows(b: Coverage) -> None:
                 'remote.exec "nurt-conformance.invalid" "uname -r"', "E_NETWORK", options=APPROVED)
     failing_row(b, "remote.run", "A program on a host that cannot be reached fails and creates no log entry.",
                 'remote.run "nurt-conformance.invalid" "disks"', "E_NETWORK", options=APPROVED)
+    failing_row(b, "sandbox.discard", "A discard of a layer that is not in the store fails and creates no log entry.",
+                'sandbox.discard "sb999"', "E_NOT_FOUND", requires=("os:linux", "feature:sandbox"))
     b.steps("session.mark", "A mark is not an entry of the log: the report has no operation and undo finds none.",
             tree({}), [
                 call('session.mark "nurt-conformance-mark"', report=ok("session.mark"), absent=["/report/op"],

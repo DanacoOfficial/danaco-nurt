@@ -124,6 +124,7 @@ The records of the file system commands (`entry`, `content`, `line`, `match`, `h
 | [`serve_request`](#serve_request) | Request handed to the pipeline `handler` of `http.serve`. |
 | [`serve_message`](#serve_message) | WebSocket event handed to the pipeline `websocket` of `http.serve`. |
 | [`serve_listen`](#serve_listen) | Listening address handed to the pipeline `on_listen` of `http.serve`. |
+| [`sandbox`](#sandbox) | Layer of a copy-on-write run. |
 | `map` | Record of computed or source-defined fields without a fixed kind, for example the result of `select` with computed fields. |
 
 ### entry
@@ -1675,6 +1676,45 @@ Address that `http.serve` listens on, handed to its pipeline `on_listen`.
 | `port` | int | yes | Port. |
 | `secure` | bool | yes | The server answers over HTTPS. |
 | `url` | text | yes | URL of the server. |
+
+### sandbox
+
+Layer of a copy-on-write run (`sandbox.list`, `sandbox.show`).
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text | yes | Identifier `sb<N>`. |
+| `state` | text | yes | `creating`, `running`, `exporting`, `pending`, `partial`, `committed`, `discarded`, `failed` or `lost`. |
+| `session` | text | no | Session that created the layer. |
+| `created` | instant | yes | Creation time. |
+| `finished` | instant | no | End of the last run. |
+| `mode` | text | yes | `rootless`, `identity` or `rootless_fuse`. |
+| `identity` | text | yes | Identity of the program in the layer: `user` or `root`. |
+| `net` | text | yes | Network of the layer: `block`, `log` or `allow`. |
+| `store` | text | yes | Store of the writes: `memory` or `disk`. |
+| `elevated` | bool | yes | The layer runs with elevated rights. |
+| `backend` | text | no | Mechanism of the elevation. |
+| `command` | list<text> | yes | Program of the first run and its arguments. |
+| `cwd` | path | yes | Working directory of the first run. |
+| `exit_code` | int | no | Exit code of the program of the last run. |
+| `limit` | size | yes | Largest size of the writes. |
+| `used` | size | yes | Size of the writes and of the store of the layer. |
+| `mounts_overlaid` | int | yes | Number of mounts under an overlay. |
+| `mounts_readonly` | int | yes | Number of mounts shown read-only. |
+| `mounts_hidden` | int | yes | Number of hidden paths and mounts. |
+| `entries` | int | yes | Number of changed entries. |
+| `created_files` | int | yes | Number of created entries. |
+| `modified` | int | yes | Number of entries with a changed content. |
+| `deleted` | int | yes | Number of deleted entries. |
+| `attributes` | int | yes | Number of entries with changed attributes only. |
+| `links` | int | yes | Number of new hard links. |
+| `conflicts` | int | yes | Number of entries that conflicted with the system at the last check. |
+| `processes` | int | yes | Number of recorded processes. |
+| `net_attempts` | int | yes | Number of recorded attempts to connect. |
+| `applied` | bool | yes | Every change of the layer is in the system. |
+| `committed_op` | int | no | Log operation of the last commit. |
+| `notes` | list<text> | yes | Short notes, such as `proc_fallback` or `fs_readonly:/mnt/data`. |
+| `next` | list<text> | yes | Ready program lines for the next steps. |
 
 ## Nested objects
 

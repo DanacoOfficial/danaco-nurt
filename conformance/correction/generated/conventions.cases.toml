@@ -11524,6 +11524,90 @@ ran = 'sandbox.check'
 corrections = [{ rule = 'L03', class = 'C', from = 'SANDBOX.CHECK', to = 'sandbox.check' }]
 
 [[case]]
+id = 'correction/generated/conventions/sandbox-discard/upper'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name sandbox.discard in upper case.'
+method = "correct"
+program = 'SANDBOX.DISCARD "sb3"'
+
+[case.expect]
+ran = 'sandbox.discard "sb3"'
+corrections = [{ rule = 'L03', class = 'C', from = 'SANDBOX.DISCARD', to = 'sandbox.discard' }]
+
+[[case]]
+id = 'correction/generated/conventions/sandbox-list/upper'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name sandbox.list in upper case.'
+method = "correct"
+program = 'SANDBOX.LIST state: pending'
+
+[case.expect]
+ran = 'sandbox.list state: pending'
+corrections = [{ rule = 'L03', class = 'C', from = 'SANDBOX.LIST', to = 'sandbox.list' }]
+
+[[case]]
+id = 'correction/generated/conventions/sandbox-list/param-all-sessions-camel'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The parameter all_sessions of sandbox.list in camel case.'
+method = "correct"
+program = 'sandbox.list state: pending allSessions: false'
+
+[case.expect]
+ran = 'sandbox.list state: pending all_sessions: false'
+corrections = [{ rule = 'L04', class = 'C', from = 'allSessions', to = 'all_sessions' }]
+
+[[case]]
+id = 'correction/generated/conventions/sandbox-list/param-all-sessions-kebab'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The parameter all_sessions of sandbox.list in kebab case.'
+method = "correct"
+program = 'sandbox.list state: pending all-sessions: false'
+
+[case.expect]
+ran = 'sandbox.list state: pending all_sessions: false'
+corrections = [{ rule = 'L04', class = 'C', from = 'all-sessions', to = 'all_sessions' }]
+
+[[case]]
+id = 'correction/generated/conventions/sandbox-list/param-all-sessions-pascal'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The parameter all_sessions of sandbox.list in pascal case.'
+method = "correct"
+program = 'sandbox.list state: pending AllSessions: false'
+
+[case.expect]
+ran = 'sandbox.list state: pending all_sessions: false'
+corrections = [{ rule = 'L04', class = 'C', from = 'AllSessions', to = 'all_sessions' }]
+
+[[case]]
+id = 'correction/generated/conventions/sandbox-show/upper'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name sandbox.show in upper case.'
+method = "correct"
+program = 'SANDBOX.SHOW "sb3" part: mounts'
+
+[case.expect]
+ran = 'sandbox.show "sb3" part: mounts'
+corrections = [{ rule = 'L03', class = 'C', from = 'SANDBOX.SHOW', to = 'sandbox.show' }]
+
+[[case]]
 id = 'correction/generated/conventions/schedule-create/upper'
 kind = "correction"
 class = "mandatory"

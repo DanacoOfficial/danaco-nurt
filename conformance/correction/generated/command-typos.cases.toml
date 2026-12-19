@@ -7664,6 +7664,160 @@ ran = 'sandbox.check'
 corrections = [{ rule = 'L01', class = 'F', from = 'snabdox.check', to = 'sandbox.check' }]
 
 [[case]]
+id = 'correction/generated/command-typos/sandbox-discard/snadbox-discard'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name snadbox.discard is one edit from the changing command sandbox.discard; the correction is offered, not applied.'
+method = "correct"
+program = 'snadbox.discard "sb3"'
+
+[case.expect.report.error]
+code = 'E_AMBIGUOUS'
+candidates = [{ program = 'sandbox.discard "sb3"' }]
+
+[[case]]
+id = 'correction/generated/command-typos/sandbox-discard/sadnbox-discard'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name sadnbox.discard is one edit from the changing command sandbox.discard; the correction is offered, not applied.'
+method = "correct"
+program = 'sadnbox.discard "sb3"'
+
+[case.expect.report.error]
+code = 'E_AMBIGUOUS'
+candidates = [{ program = 'sandbox.discard "sb3"' }]
+
+[[case]]
+id = 'correction/generated/command-typos/sandbox-discard/sanbdox-discard'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name sanbdox.discard is one edit from the changing command sandbox.discard; the correction is offered, not applied.'
+method = "correct"
+program = 'sanbdox.discard "sb3"'
+
+[case.expect.report.error]
+code = 'E_AMBIGUOUS'
+candidates = [{ program = 'sandbox.discard "sb3"' }]
+
+[[case]]
+id = 'correction/generated/command-typos/sandbox-list/snadbox-list'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name snadbox.list is one edit from sandbox.list and from no other name.'
+method = "correct"
+program = 'snadbox.list state: pending'
+
+[case.expect]
+ran = 'sandbox.list state: pending'
+corrections = [{ rule = 'L01', class = 'F', from = 'snadbox.list', to = 'sandbox.list' }]
+
+[[case]]
+id = 'correction/generated/command-typos/sandbox-list/sadnbox-list'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name sadnbox.list is one edit from sandbox.list and from no other name.'
+method = "correct"
+program = 'sadnbox.list state: pending'
+
+[case.expect]
+ran = 'sandbox.list state: pending'
+corrections = [{ rule = 'L01', class = 'F', from = 'sadnbox.list', to = 'sandbox.list' }]
+
+[[case]]
+id = 'correction/generated/command-typos/sandbox-list/sanbdox-list'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name sanbdox.list is one edit from sandbox.list and from no other name.'
+method = "correct"
+program = 'sanbdox.list state: pending'
+
+[case.expect]
+ran = 'sandbox.list state: pending'
+corrections = [{ rule = 'L01', class = 'F', from = 'sanbdox.list', to = 'sandbox.list' }]
+
+[[case]]
+id = 'correction/generated/command-typos/sandbox-list/snabdox-list'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name snabdox.list is two edits from sandbox.list, a long name of a reading command.'
+method = "correct"
+program = 'snabdox.list state: pending'
+
+[case.expect]
+ran = 'sandbox.list state: pending'
+corrections = [{ rule = 'L01', class = 'F', from = 'snabdox.list', to = 'sandbox.list' }]
+
+[[case]]
+id = 'correction/generated/command-typos/sandbox-show/snadbox-show'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name snadbox.show is one edit from sandbox.show and from no other name.'
+method = "correct"
+program = 'snadbox.show "sb3" part: mounts'
+
+[case.expect]
+ran = 'sandbox.show "sb3" part: mounts'
+corrections = [{ rule = 'L01', class = 'F', from = 'snadbox.show', to = 'sandbox.show' }]
+
+[[case]]
+id = 'correction/generated/command-typos/sandbox-show/sadnbox-show'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name sadnbox.show is one edit from sandbox.show and from no other name.'
+method = "correct"
+program = 'sadnbox.show "sb3" part: mounts'
+
+[case.expect]
+ran = 'sandbox.show "sb3" part: mounts'
+corrections = [{ rule = 'L01', class = 'F', from = 'sadnbox.show', to = 'sandbox.show' }]
+
+[[case]]
+id = 'correction/generated/command-typos/sandbox-show/sanbdox-show'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name sanbdox.show is one edit from sandbox.show and from no other name.'
+method = "correct"
+program = 'sanbdox.show "sb3" part: mounts'
+
+[case.expect]
+ran = 'sandbox.show "sb3" part: mounts'
+corrections = [{ rule = 'L01', class = 'F', from = 'sanbdox.show', to = 'sandbox.show' }]
+
+[[case]]
+id = 'correction/generated/command-typos/sandbox-show/snabdox-show'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name snabdox.show is two edits from sandbox.show, a long name of a reading command.'
+method = "correct"
+program = 'snabdox.show "sb3" part: mounts'
+
+[case.expect]
+ran = 'sandbox.show "sb3" part: mounts'
+corrections = [{ rule = 'L01', class = 'F', from = 'snabdox.show', to = 'sandbox.show' }]
+
+[[case]]
 id = 'correction/generated/command-typos/schedule-create/shcedule-create'
 kind = "correction"
 class = "mandatory"

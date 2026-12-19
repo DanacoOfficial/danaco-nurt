@@ -1278,3 +1278,35 @@ summary = "sandbox.check exists on Linux only; on Windows it fails with E_OS_ONL
 fs_before = { entries = [] }
 program = "sandbox.check"
 expect = { report = { status = "failed", error = { code = "E_OS_ONLY" } } }
+
+[[case]]
+id = "exec/sandbox/sandbox.list/empty"
+kind = "exec"
+class = "optional:sandbox"
+requires = ["os:linux"]
+summary = "sandbox.list without layers returns no records and changes no file."
+fs_before = { entries = [] }
+program = "sandbox.list"
+fs_after = "unchanged"
+expect = { report = { status = "ok" } }
+
+[[case]]
+id = "exec/sandbox/sandbox.show/missing"
+kind = "exec"
+class = "optional:sandbox"
+requires = ["os:linux"]
+summary = "sandbox.show of a layer that is not in the store fails with E_NOT_FOUND."
+fs_before = { entries = [] }
+program = 'sandbox.show "sb999"'
+expect = { report = { status = "failed", error = { code = "E_NOT_FOUND" } } }
+
+[[case]]
+id = "exec/sandbox/sandbox.discard/missing"
+kind = "exec"
+class = "optional:sandbox"
+requires = ["os:linux"]
+summary = "sandbox.discard of a layer that is not in the store fails with E_NOT_FOUND and changes no file."
+fs_before = { entries = [] }
+program = 'sandbox.discard "sb999"'
+fs_after = "unchanged"
+expect = { report = { status = "failed", error = { code = "E_NOT_FOUND" } } }

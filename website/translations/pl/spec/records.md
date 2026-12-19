@@ -124,6 +124,7 @@ Rekordy poleceń systemu plików (`entry`, `content`, `line`, `match`, `hunk`, `
 | [`serve_request`](#serve_request) | Żądanie przekazywane potokowi `handler` polecenia `http.serve`. |
 | [`serve_message`](#serve_message) | Zdarzenie WebSocket przekazywane potokowi `websocket` polecenia `http.serve`. |
 | [`serve_listen`](#serve_listen) | Adres nasłuchu przekazywany potokowi `on_listen` polecenia `http.serve`. |
+| [`sandbox`](#sandbox) | Warstwa uruchomienia z kopiowaniem przy zapisie. |
 | `map` | Rekord pól obliczanych lub zdefiniowanych w źródle, bez ustalonego rodzaju, na przykład wynik `select` z polami obliczanymi. |
 
 ### entry {#entry}
@@ -1668,6 +1669,45 @@ Adres, na którym nasłuchuje `http.serve`, przekazywany jego potokowi `on_liste
 | `port` | int | tak | Port. |
 | `secure` | bool | tak | Serwer odpowiada przez HTTPS. |
 | `url` | text | tak | Adres URL serwera. |
+
+### sandbox {#sandbox}
+
+Warstwa uruchomienia z kopiowaniem przy zapisie (`sandbox.list`, `sandbox.show`).
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `id` | text | tak | Identyfikator `sb<N>`. |
+| `state` | text | tak | `creating`, `running`, `exporting`, `pending`, `partial`, `committed`, `discarded`, `failed` albo `lost`. |
+| `session` | text | nie | Sesja, która utworzyła warstwę. |
+| `created` | instant | tak | Czas utworzenia. |
+| `finished` | instant | nie | Koniec ostatniego uruchomienia. |
+| `mode` | text | tak | `rootless`, `identity` albo `rootless_fuse`. |
+| `identity` | text | tak | Tożsamość programu w warstwie: `user` albo `root`. |
+| `net` | text | tak | Sieć warstwy: `block`, `log` albo `allow`. |
+| `store` | text | tak | Magazyn zapisów: `memory` albo `disk`. |
+| `elevated` | bool | tak | Warstwa działa z podwyższonymi uprawnieniami. |
+| `backend` | text | nie | Mechanizm podwyższenia uprawnień. |
+| `command` | list<text> | tak | Program pierwszego uruchomienia i jego argumenty. |
+| `cwd` | path | tak | Katalog roboczy pierwszego uruchomienia. |
+| `exit_code` | int | nie | Kod wyjścia programu ostatniego uruchomienia. |
+| `limit` | size | tak | Największy rozmiar zapisów. |
+| `used` | size | tak | Rozmiar zapisów i magazynu warstwy. |
+| `mounts_overlaid` | int | tak | Liczba montowań pod nakładką. |
+| `mounts_readonly` | int | tak | Liczba montowań pokazanych tylko do odczytu. |
+| `mounts_hidden` | int | tak | Liczba ukrytych ścieżek i montowań. |
+| `entries` | int | tak | Liczba zmienionych wpisów. |
+| `created_files` | int | tak | Liczba utworzonych wpisów. |
+| `modified` | int | tak | Liczba wpisów ze zmienioną zawartością. |
+| `deleted` | int | tak | Liczba usuniętych wpisów. |
+| `attributes` | int | tak | Liczba wpisów, w których zmieniły się wyłącznie atrybuty. |
+| `links` | int | tak | Liczba nowych dowiązań twardych. |
+| `conflicts` | int | tak | Liczba wpisów kolidujących z systemem przy ostatnim sprawdzeniu. |
+| `processes` | int | tak | Liczba zarejestrowanych procesów. |
+| `net_attempts` | int | tak | Liczba zarejestrowanych prób połączeń. |
+| `applied` | bool | tak | Wszystkie zmiany warstwy są w systemie. |
+| `committed_op` | int | nie | Operacja dziennika ostatniego zatwierdzenia. |
+| `notes` | list<text> | tak | Krótkie uwagi, na przykład `proc_fallback` albo `fs_readonly:/mnt/data`. |
+| `next` | list<text> | tak | Gotowe wiersze programu z kolejnymi krokami. |
 
 ## Obiekty zagnieżdżone {#nested-objects}
 

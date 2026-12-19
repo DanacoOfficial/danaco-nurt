@@ -258,9 +258,9 @@ deps = ["nurt-contracts"]
 
 [crate.nurt-sandbox]
 layer = "component"
-area = "runtime"
-summary = "Copy-on-write layers of programs run by the engine: the probe of the host and the commands of the layers."
-deps = ["nurt-contracts"]
+area = "storage"
+summary = "Copy-on-write layers of programs run by the engine: the probe of the host, the plan of the mounts, the store of the layers and their commands."
+deps = ["nurt-contracts", "nurt-fs"]
 
 [crate.nurt-js]
 layer = "library"

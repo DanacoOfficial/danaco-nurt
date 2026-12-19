@@ -11,7 +11,7 @@
 
 format = "nurt-catalog/1"
 group = "sandbox"
-summary = "Layers of copy-on-write runs: the probe of the host."
+summary = "Layers of copy-on-write runs: the probe of the host, the listing, the inspection and the discard of layers."
 
 [[command]]
 name = "sandbox.check"
@@ -23,6 +23,83 @@ input = ["none"]
 output = ["map"]
 summary = "Report whether the host can run programs in a copy-on-write layer: the mode, the state of every check and the reasons that stop a layer, each with its fix."
 os = ["linux"]
+
+[[command]]
+name = "sandbox.list"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["sandbox"]
+summary = "List the layers of the session in the order of their numbers, with their state, sizes and the next steps; layers that the retention no longer keeps are removed first."
+os = ["linux"]
+
+[[command.param]]
+name = "state"
+type = "enum(any|creating|running|exporting|pending|partial|committed|discarded|failed|lost)"
+default = "any"
+values = ["any", "creating", "running", "exporting", "pending", "partial", "committed", "discarded", "failed", "lost"]
+summary = "Only layers in this state; a layer whose process ended while it ran is lost."
+
+[[command.param]]
+name = "all_sessions"
+type = "bool"
+default = "false"
+summary = "Also the layers of the other sessions of the account."
+
+[[command.param]]
+name = "limit"
+type = "int"
+summary = "Only this number of the last layers."
+
+[[command]]
+name = "sandbox.show"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["sandbox", "map"]
+summary = "Show one layer: its record, the steps of its plan of mounts, or both."
+os = ["linux"]
+
+[[command.param]]
+name = "id"
+type = "text"
+position = 1
+required = true
+summary = "The layer, for example sb3."
+
+[[command.param]]
+name = "part"
+type = "enum(summary|mounts|all)"
+default = "summary"
+values = ["summary", "mounts", "all"]
+summary = "The record of the layer, the steps of its plan of mounts as map records, or both."
+
+[[command]]
+name = "sandbox.discard"
+category = "change"
+reversibility = "irreversible"
+effect = "local"
+implementation = "builtin"
+input = ["none"]
+output = ["effect"]
+summary = "Remove a layer, or every layer older than a duration, from the store of the account; the system is not touched."
+reversibility_note = "The content of a discarded layer is lost; the files of the system are not changed."
+os = ["linux"]
+
+[[command.param]]
+name = "id"
+type = "text"
+position = 1
+summary = "The layer to discard, for example sb3; a layer whose program runs is refused."
+
+[[command.param]]
+name = "older_than"
+type = "duration"
+summary = "Instead of one layer, every layer of the account that no process holds and whose last run ended longer ago."
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

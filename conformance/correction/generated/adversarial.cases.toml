@@ -9802,6 +9802,157 @@ absent = ['/ran', '/report', '/corrections/*']
 
 
 [[case]]
+id = 'correction/generated/adversarial/first-character/sandbox-discard'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The name qandbox.discard differs from sandbox.discard in the first character, which is never corrected.'
+method = "correct"
+program = 'qandbox.discard "sb3"'
+
+[case.expect.report.error]
+code = 'E_UNKNOWN_COMMAND'
+
+[[case]]
+id = 'correction/generated/adversarial/changing-distance-two/sandbox-discard-snabdox-discard'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The name snabdox.discard is two edits from the changing command sandbox.discard, which is corrected only at distance 1.'
+method = "correct"
+program = 'snabdox.discard "sb3"'
+
+[case.expect.report.error]
+code = 'E_UNKNOWN_COMMAND'
+
+[[case]]
+id = 'correction/generated/adversarial/literal/path-snadbox-discard'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name snadbox.discard inside a literal is content and stays as written.'
+method = "correct"
+program = 'read "/home/user/notes/snadbox-discard.txt"'
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
+id = 'correction/generated/adversarial/literal/text-snadbox-discard'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name snadbox.discard inside a literal is content and stays as written.'
+method = "correct"
+program = 'search "snadbox.discard" "/home/user/app"'
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
+id = 'correction/generated/adversarial/literal/write-snadbox-discard'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name snadbox.discard inside a literal is content and stays as written.'
+method = "correct"
+program = "write \"/home/user/notes/snadbox-discard.txt\" \"snadbox.discard\\n\" mode: create"
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
+id = 'correction/generated/adversarial/first-character/sandbox-list'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The name qandbox.list differs from sandbox.list in the first character, which is never corrected.'
+method = "correct"
+program = 'qandbox.list state: pending'
+
+[case.expect.report.error]
+code = 'E_UNKNOWN_COMMAND'
+
+[[case]]
+id = 'correction/generated/adversarial/literal/path-snadbox-list'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name snadbox.list inside a literal is content and stays as written.'
+method = "correct"
+program = 'read "/home/user/notes/snadbox-list.txt"'
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
+id = 'correction/generated/adversarial/literal/text-snadbox-list'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name snadbox.list inside a literal is content and stays as written.'
+method = "correct"
+program = 'search "snadbox.list" "/home/user/app"'
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
+id = 'correction/generated/adversarial/literal/write-snadbox-list'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name snadbox.list inside a literal is content and stays as written.'
+method = "correct"
+program = "write \"/home/user/notes/snadbox-list.txt\" \"snadbox.list\\n\" mode: create"
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
+id = 'correction/generated/adversarial/first-character/sandbox-show'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The name qandbox.show differs from sandbox.show in the first character, which is never corrected.'
+method = "correct"
+program = 'qandbox.show "sb3" part: mounts'
+
+[case.expect.report.error]
+code = 'E_UNKNOWN_COMMAND'
+
+[[case]]
+id = 'correction/generated/adversarial/literal/path-snadbox-show'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name snadbox.show inside a literal is content and stays as written.'
+method = "correct"
+program = 'read "/home/user/notes/snadbox-show.txt"'
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
+id = 'correction/generated/adversarial/literal/text-snadbox-show'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name snadbox.show inside a literal is content and stays as written.'
+method = "correct"
+program = 'search "snadbox.show" "/home/user/app"'
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
+id = 'correction/generated/adversarial/literal/write-snadbox-show'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The name snadbox.show inside a literal is content and stays as written.'
+method = "correct"
+program = "write \"/home/user/notes/snadbox-show.txt\" \"snadbox.show\\n\" mode: create"
+absent = ['/ran', '/report', '/corrections/*']
+
+
+[[case]]
 id = 'correction/generated/adversarial/first-character/schedule-create'
 kind = "correction"
 class = "mandatory"

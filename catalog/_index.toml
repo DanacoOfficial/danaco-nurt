@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 232
+total = 235
 
 [[file]]
 name = "core"
@@ -147,8 +147,8 @@ commands = 9
 [[file]]
 name = "sandbox"
 file = "sandbox.toml"
-summary = "Layers of copy-on-write runs: the probe of the host."
-commands = 1
+summary = "Layers of copy-on-write runs: the probe of the host, the listing, the inspection and the discard of layers."
+commands = 4
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

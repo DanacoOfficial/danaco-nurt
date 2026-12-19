@@ -1987,6 +1987,11 @@
           "const": "serve_listen"
         },
         {
+          "description": "Layer of a copy-on-write run (`sandbox.list`, `sandbox.show`).",
+          "type": "string",
+          "const": "sandbox"
+        },
+        {
           "description": "Record of computed or source-defined fields without a fixed kind\n(`select` with computed fields, `parse`, `windows.cim`).",
           "type": "string",
           "const": "map"
