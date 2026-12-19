@@ -22,7 +22,7 @@ Parsing produces the **surface tree** `nurt-ast/1`. Binding it with the command 
 
 A pipeline contains at most one modifying stage (phase `mutate`) or runs a program (phase `run`). Stages of phase `after` stand only behind it, and `verify`, when present, is the last stage. Any other stage after the effect is rejected with `E_ONE_EFFECT`.
 
-Version 1.1 of the trees brings the control constructs `when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`, `define` and `params` ([grammar](/docs/specification/grammar/)). A program with a construct is one operation and one trash entry, all or nothing. The trash transaction has the option `allow_incremental` for this, which lets it preserve further targets after its first change.
+Version 1.1 of the trees brings the control constructs `when`, `each`, `repeat`, `while`, `break`, `continue`, `steps`, `define` and `params` ([grammar](/docs/specification/grammar/)). A program with a construct is one operation and one trash entry, all or nothing. Its trash transaction (`allow_incremental`) preserves further targets after the first change.
 
 ## Execution steps
 

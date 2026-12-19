@@ -25,7 +25,7 @@ Kolejność czynności jest stała:
 3. Polecenie wprowadza zmiany; nowa zawartość jest zapisywana w pliku tymczasowym i atomowo zastępuje plik docelowy.
 4. Moduł wykonawczy zatwierdza wpis albo wycofuje całą operację, jeżeli kolejna czynność zakończy się niepowodzeniem.
 
-Poprzednia zawartość jest zachowywana przez przeniesienie usuwanego obiektu do kosza, zamianę nazw przy nadpisaniu, klonowanie z współdzieleniem bloków lub kopiowanie danych. Jeżeli plik zmienił się między odczytem a zapisem, operacja kończy się błędem `E_STALE` i jest wycofywana w całości. Od wersji 0.1.1 znacznik encji odczytanego pliku zawiera skrót SHA-256 jego zawartości, dzięki czemu wykrywane jest również nadpisanie pliku przez inny program bez zmiany rozmiaru.
+Poprzednia zawartość jest zachowywana przez przeniesienie usuwanego obiektu do kosza, zamianę nazw przy nadpisaniu, klonowanie z współdzieleniem bloków lub kopiowanie danych. Jeżeli plik zmienił się między odczytem a zapisem, operacja kończy się błędem `E_STALE` i jest wycofywana w całości. Znacznik encji odczytanego pliku zawiera skrót SHA-256 jego zawartości, dzięki czemu wykrywane jest również nadpisanie bez zmiany rozmiaru.
 
 ## Przeglądanie, wycofywanie i ponawianie zmian
 
@@ -51,9 +51,9 @@ undo since: "refactor-config"
 undo session: true preview: true
 ```
 
-Wszystkie parametry opisują strony poleceń [`history`](/pl/docs/commands/history/), [`undo`](/pl/docs/commands/undo/) i [`redo`](/pl/docs/commands/redo/). Polecenie `undo` bez argumentów wycofuje najnowszą dostępną operację sesji, która sama nie jest wycofaniem. Od wersji 0.1.5 `undo session: true` wycofuje całą sesję, a `undo since: "<znacznik>"` zadanie rozpoczęte od wskazanego znacznika, w postaci jednego wpisu kosza, który można przywrócić poleceniem `redo`; operacje innych sesji nie są wycofywane.
+Wszystkie parametry opisują strony poleceń [`history`](/pl/docs/commands/history/), [`undo`](/pl/docs/commands/undo/) i [`redo`](/pl/docs/commands/redo/). Polecenie `undo` bez argumentów wycofuje najnowszą dostępną operację sesji, która sama nie jest wycofaniem. `undo session: true` wycofuje całą sesję, a `undo since: "<znacznik>"` zadanie rozpoczęte od wskazanego znacznika, w postaci jednego wpisu kosza, który można przywrócić poleceniem `redo`; operacje innych sesji nie są wycofywane.
 
-Przed zapisem jakichkolwiek danych `undo` porównuje każdy element ze stanem zarejestrowanym po operacji. Jeżeli plik zmienił się od tego czasu, żadna zmiana nie jest wprowadzana, chyba że parametr `on_conflict` określa inaczej: wartość `report` (domyślna) kończy wykonanie błędem `E_LOG_CONFLICT` i wyświetla różnice, `abort` kończy wykonanie błędem, `force` wycofuje wyłącznie wiersze zmienione przez operację, `restore` przywraca cały plik, `include_later` wycofuje również późniejsze operacje dotyczące tych samych elementów, a `partial` przywraca elementy, których kopie są nadal przechowywane.
+Przed zapisem jakichkolwiek danych `undo` porównuje każdy element ze stanem zarejestrowanym po operacji. Plik zmieniony od tego czasu zatrzymuje wycofanie błędem `E_LOG_CONFLICT` z wykazem różnic, chyba że `on_conflict` wybiera `abort`, `force` (tylko wiersze operacji), `restore` (cały plik), `include_later` albo `partial`.
 
 Wycofanie jest odrębnym wpisem z własnym numerem i zachowuje bieżący stan przywracanych elementów, dzięki czemu `redo` może je ponownie zastosować. Jeżeli po wycofaniu te same pliki zmodyfikowała inna operacja, `redo` kończy się błędem `E_LOG_CONFLICT`: ponowienie nigdy nie nadpisuje nowszych zmian.
 
@@ -78,15 +78,15 @@ Raport oznacza jako nieodwracalne między innymi następujące operacje:
 | program uruchomiony przez `run`, wymieniony w tabeli programów o efektach zewnętrznych, na przykład `git push` | [`run`](/pl/docs/commands/run/) |
 | `load_extension` oraz pragmy `temp_store_directory` i `data_store_directory` polecenia `sql` | podgląd [`sql`](/pl/docs/commands/sql/) |
 
-Brak miejsca na kopię w koszu lub wyłączony kosz nie powoduje niepowodzenia operacji użytkownika: operacja jest wykonywana, a obiekt otrzymuje oznaczenie z przyczyną, na przykład `no_space_for_copy`, `trash_inactive` lub `too_large_for_trash`. Usunięcie nie kasuje danych, których kosz nie zdołał zachować. Od wersji 0.1.5 zmiana, której wynik nie mieści się w wolnym miejscu woluminu, jest odrzucana przed pierwszym zapisem z błędem `E_NO_SPACE`.
+Brak miejsca na kopię w koszu lub wyłączony kosz nie powoduje niepowodzenia operacji użytkownika: operacja jest wykonywana, a obiekt otrzymuje oznaczenie z przyczyną, na przykład `no_space_for_copy`, `trash_inactive` lub `too_large_for_trash`. Usunięcie nie kasuje danych, których kosz nie zdołał zachować. Zmiana, której wynik nie mieści się w wolnym miejscu woluminu, jest odrzucana przed pierwszym zapisem z błędem `E_NO_SPACE`.
 
 Polecenie [`erase`](/pl/docs/commands/erase/) usuwa pliki z pominięciem kosza w celu szybkiego zwolnienia miejsca na dysku: wymaga potwierdzenia tokenem, a jego wycofanie nie jest możliwe.
 
-Wpis utworzony z parametrem `privilege: elevated` jest wycofywany z tym samym mechanizmem podniesienia uprawnień: `undo N privilege: elevated`. W systemie macOS kosz obejmuje ścieżki woluminu danych od wersji 0.1.2.
+Wpis utworzony z parametrem `privilege: elevated` jest wycofywany z tym samym mechanizmem podniesienia uprawnień: `undo N privilege: elevated`.
 
 ## Transakcje wieloplikowe i awarie
 
-Operacja obejmująca wiele obiektów tworzy jeden wpis i jest wycofywana w całości. Od wersji 0.1.1 polecenie `replace` wykonywane na tysiącach plików oraz jego wycofanie działają kilkakrotnie szybciej. Manifesty operacji obejmujących co najmniej 256 obiektów korzystają z formatu w wersji 2; kosze utworzone przez wersję 0.1.0 są odczytywane bez zmian.
+Operacja obejmująca wiele obiektów tworzy jeden wpis i jest wycofywana w całości.
 
 Przy braku wolnego miejsca kosz zwalnia część wpisu. Wpis przechodzi wówczas w stan `partial`, a polecenie `undo ... on_conflict: partial` przywraca zachowane elementy.
 
@@ -96,7 +96,7 @@ W dowolnym momencie awarii poprzednia zawartość każdego obiektu istnieje w co
 
 Katalog kosza woluminu jest wspólny dla wszystkich kont korzystających z woluminu, a polecenia `history`, `undo` i `redo` wyświetlają wyłącznie wpisy konta wywołującego. Zakres określony parametrem `to` obejmuje operacje bieżącej sesji; parametr `all_sessions` rozszerza go na pozostałe sesje.
 
-Wpis wygasa, gdy liczba późniejszych operacji, jego wiek lub ilość danych przechowywanych na woluminie przekroczy limit. Domyślnie przechowywanych jest 30 ostatnich operacji oraz operacje z ostatnich 24 godzin. Od wersji 0.1.5 limity liczby operacji i wieku dotyczą wyłącznie sesji zakończonych: operacje trwającej sesji pozostają odwracalne niezależnie od ich wieku i liczby, a sesja kończy się po upływie czasu `log.session_idle` bez operacji (domyślnie 4 godziny). Polecenie `session.mark` nadaje nazwę punktowi sesji, `session.changes` wyświetla wypadkową zmianę każdego pliku zmodyfikowanego w sesji, a `session.summary` zapisuje podsumowanie zmian w formacie Markdown lub JSON.
+Wpis wygasa, gdy liczba późniejszych operacji, jego wiek lub ilość danych przechowywanych na woluminie przekroczy limit. Domyślnie przechowywanych jest 30 ostatnich operacji oraz operacje z ostatnich 24 godzin. Limity liczby operacji i wieku dotyczą wyłącznie sesji zakończonych, więc trwająca sesja pozostaje odwracalna; sesja kończy się po upływie czasu `log.session_idle` bez operacji (domyślnie 4 godziny).
 
 | Polecenie | Funkcja |
 |---|---|

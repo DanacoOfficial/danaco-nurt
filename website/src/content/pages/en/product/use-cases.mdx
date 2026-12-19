@@ -26,7 +26,7 @@ search /oldName\(/ "/home/user/app/src" glob: "**/*.go"
 |> verify (run ["go", "build", "./..."] cwd: "/home/user/app" |> assert exit_code: 0)
 ```
 
-A second cookbook program stops before making any change if the pattern occurs in a different number of files than expected; this is achieved with `assert paths: 1` placed between `search` and `replace`. The report lists the changed objects and the changes that require attention, such as `nothing_matched` or `mass_delete`. An operation on 200 or more objects is a mass operation: the report presents the extensions and the first and last objects, and makes the remainder available through the cursor. The entire replacement forms one trash entry and can be rolled back with a single `undo` command. A regular expression replacement of 20,000 matches on a line of 60,000 bytes takes approximately 0.1 s (version 0.1.2). Details are given in the [text editing](/docs/guides/text-editing/) guide.
+A second cookbook program stops before making any change if the pattern occurs in a different number of files than expected; this is achieved with `assert paths: 1` placed between `search` and `replace`. The report lists the changed objects and the changes that require attention, such as `nothing_matched` or `mass_delete`. An operation on 200 or more objects is a mass operation: the report presents the extensions and the first and last objects, and makes the remainder available through the cursor. The entire replacement forms one trash entry and can be rolled back with a single `undo` command. Details are given in the [text editing](/docs/guides/text-editing/) guide.
 
 ## Refactoring
 
