@@ -2121,6 +2121,52 @@
           "const": "none"
         }
       ]
+    },
+    "RemoteConfig": {
+      "description": "Section `[remote]`: the engine of `remote.run` on another host.",
+      "type": "object",
+      "properties": {
+        "engine": {
+          "description": "Key `remote.engine`, variable `NURT_REMOTE_ENGINE`: how `remote.run`\ngets an engine on the host when the call names none. Default `auto`.",
+          "$ref": "#/$defs/RemoteEngine",
+          "default": "auto"
+        },
+        "engine_dir": {
+          "description": "Key `remote.engine_dir`, variable `NURT_REMOTE_ENGINE_DIR`: local\ndirectory with the release archives `nurt-<version>-<target>.tar.gz`\nand their `checksums.txt`, the source of a temporary engine for a host\nwhose target the running program does not serve. Default empty.",
+          "type": "string",
+          "default": ""
+        },
+        "engine_max_bytes": {
+          "description": "Key `remote.engine_max_bytes`: largest temporary engine after\nunpacking. Default `128mib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "128mib"
+        },
+        "stale_after": {
+          "description": "Key `remote.stale_after`: age after which an upload removes the\nabandoned temporary directories of the account on the host. Default\n`1h`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "1h"
+        }
+      }
+    },
+    "RemoteEngine": {
+      "description": "How `remote.run` gets an engine on the host.",
+      "oneOf": [
+        {
+          "description": "The installed `nurt`, or a temporary engine when it is missing.",
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "description": "The installed `nurt` only.",
+          "type": "string",
+          "const": "installed"
+        },
+        {
+          "description": "Always a temporary engine.",
+          "type": "string",
+          "const": "upload"
+        }
+      ]
     }
   },
   "title": "Config",
@@ -2580,6 +2626,16 @@
         ],
         "observe": "all",
         "kill_on_exit": true
+      }
+    },
+    "remote": {
+      "description": "The engine of `remote.run` on another host.",
+      "$ref": "#/$defs/RemoteConfig",
+      "default": {
+        "engine": "auto",
+        "engine_dir": "",
+        "engine_max_bytes": "128mib",
+        "stale_after": "1h"
       }
     }
   }

@@ -1255,3 +1255,26 @@ summary = "analyze.tools lists the analysis tools for a project."
 fs_before = { entries = [{ path = "a.py", type = "file", content_utf8 = "x = 1\n" }] }
 program = 'analyze.tools "${base}"'
 expect = { report = { status = "ok", records = { type = "analyze_tool" } } }
+
+# sandbox
+
+[[case]]
+id = "exec/sandbox/sandbox.check/report"
+kind = "exec"
+class = "optional:sandbox"
+requires = ["os:linux"]
+summary = "sandbox.check reports whether the host can run programs in a copy-on-write layer and changes nothing."
+fs_before = { entries = [] }
+program = "sandbox.check"
+fs_after = "unchanged"
+expect = { report = { status = "ok" } }
+
+[[case]]
+id = "exec/sandbox/sandbox.check/windows"
+kind = "exec"
+class = "optional:sandbox"
+requires = ["os:windows"]
+summary = "sandbox.check exists on Linux only; on Windows it fails with E_OS_ONLY before anything runs."
+fs_before = { entries = [] }
+program = "sandbox.check"
+expect = { report = { status = "failed", error = { code = "E_OS_ONLY" } } }

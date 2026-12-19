@@ -64,10 +64,21 @@ pub struct Answer {
 /// The three lines are the messages of one session.
 #[must_use]
 pub fn session(program: &str, dry: bool, limit: Option<u64>) -> String {
+    session_with(program, dry, limit, false)
+}
+
+/// The three messages of a conversation, as [`session`] writes them, with
+/// the option `approve` of the remote run when `approve` is true, so that a
+/// critical command of the program does not stop at `E_APPROVAL_REQUIRED`.
+#[must_use]
+pub fn session_with(program: &str, dry: bool, limit: Option<u64>, approve: bool) -> String {
     let mut options = json!({ "format": "json", "verbosity": "quiet" });
     if let Some(members) = options.as_object_mut() {
         if dry {
             members.insert("preview".to_owned(), Value::Bool(true));
+        }
+        if approve {
+            members.insert("approve".to_owned(), Value::Bool(true));
         }
         if let Some(limit) = limit {
             members.insert("limit".to_owned(), Value::from(limit.clamp(1, MAX_LIMIT)));
@@ -97,6 +108,22 @@ pub fn session(program: &str, dry: bool, limit: Option<u64>) -> String {
         text.push('\n');
     }
     text
+}
+
+/// The version that the remote engine reported in its answer to
+/// `initialize`, or `None` when the output has no such answer.
+#[must_use]
+pub fn engine_version(output: &str) -> Option<String> {
+    output
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line.trim()).ok())
+        .find(|message| message.get("id").and_then(Value::as_u64) == Some(INITIALIZE_ID))
+        .and_then(|message| {
+            message
+                .get("result")
+                .and_then(|result| text_of(result, "version"))
+                .map(str::to_owned)
+        })
 }
 
 /// Builds the error for a failure reported by the remote side.

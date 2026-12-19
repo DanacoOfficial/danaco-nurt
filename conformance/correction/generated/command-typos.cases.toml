@@ -7608,6 +7608,62 @@ code = 'E_AMBIGUOUS'
 candidates = [{ program = "jobs \"j1\"\n|> retry" }]
 
 [[case]]
+id = 'correction/generated/command-typos/sandbox-check/snadbox-check'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name snadbox.check is one edit from sandbox.check and from no other name.'
+method = "correct"
+program = 'snadbox.check'
+
+[case.expect]
+ran = 'sandbox.check'
+corrections = [{ rule = 'L01', class = 'F', from = 'snadbox.check', to = 'sandbox.check' }]
+
+[[case]]
+id = 'correction/generated/command-typos/sandbox-check/sadnbox-check'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name sadnbox.check is one edit from sandbox.check and from no other name.'
+method = "correct"
+program = 'sadnbox.check'
+
+[case.expect]
+ran = 'sandbox.check'
+corrections = [{ rule = 'L01', class = 'F', from = 'sadnbox.check', to = 'sandbox.check' }]
+
+[[case]]
+id = 'correction/generated/command-typos/sandbox-check/sanbdox-check'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name sanbdox.check is one edit from sandbox.check and from no other name.'
+method = "correct"
+program = 'sanbdox.check'
+
+[case.expect]
+ran = 'sandbox.check'
+corrections = [{ rule = 'L01', class = 'F', from = 'sanbdox.check', to = 'sandbox.check' }]
+
+[[case]]
+id = 'correction/generated/command-typos/sandbox-check/snabdox-check'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name snabdox.check is two edits from sandbox.check, a long name of a reading command.'
+method = "correct"
+program = 'snabdox.check'
+
+[case.expect]
+ran = 'sandbox.check'
+corrections = [{ rule = 'L01', class = 'F', from = 'snabdox.check', to = 'sandbox.check' }]
+
+[[case]]
 id = 'correction/generated/command-typos/schedule-create/shcedule-create'
 kind = "correction"
 class = "mandatory"

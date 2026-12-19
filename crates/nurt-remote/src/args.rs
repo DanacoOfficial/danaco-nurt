@@ -27,6 +27,8 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::stage::BoundArgs;
 use nurt_contracts::value::Value;
 
+use crate::engine::EngineMode;
+
 /// Name of the environment variable that holds the user.
 pub const ENV_USER: &str = "NURT_REMOTE_USER";
 /// Name of the environment variable that holds the password of WinRM.
@@ -284,6 +286,70 @@ pub fn payload(args: &BoundArgs, name: &str) -> Result<String> {
         )));
     }
     Ok(given)
+}
+
+/// The arguments of `remote.run` that choose and bound the engine on the
+/// host.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EngineArgs {
+    /// The parameter `engine`; the key `remote.engine` when absent.
+    pub mode: Option<EngineMode>,
+    /// The parameter `engine_file`.
+    pub file: Option<String>,
+    /// The parameter `transfer_wait`.
+    pub transfer_wait: Duration,
+    /// The parameter `approve_remote`.
+    pub approve: bool,
+}
+
+impl Default for EngineArgs {
+    /// The arguments of a call that names none: the mode of the
+    /// configuration, five minutes for the transfer and no approval.
+    fn default() -> Self {
+        Self {
+            mode: None,
+            file: None,
+            transfer_wait: Duration::from_secs(300),
+            approve: false,
+        }
+    }
+}
+
+/// Reads the arguments of the engine of `remote.run` for the transport `via`.
+///
+/// # Errors
+///
+/// Fails with `E_UNKNOWN_VALUE` for an unknown mode, with `E_INVALID_VALUE`
+/// for an empty file, and with `E_UNSUPPORTED` and
+/// `problem = engine_via_winrm` for `engine: upload` over WinRM, which
+/// cannot upload an engine yet.
+pub fn engine(args: &BoundArgs, via: Via) -> Result<EngineArgs> {
+    let mode = text(args, "engine")?
+        .as_deref()
+        .map(EngineMode::parse)
+        .transpose()?;
+    if via == Via::Winrm && mode == Some(EngineMode::Upload) {
+        return Err(Error::new(
+            ErrorCode::Unsupported,
+            "WinRM cannot upload an engine; use `via: ssh` or install `nurt` on the host",
+        )
+        .with_problem("engine_via_winrm"));
+    }
+    let file = text(args, "engine_file")?;
+    if let Some(given) = &file
+        && (given.is_empty() || given.chars().any(char::is_control))
+    {
+        return Err(
+            invalid(format!("`{given}` is not a file of an engine")).with_found(given.clone())
+        );
+    }
+    let defaults = EngineArgs::default();
+    Ok(EngineArgs {
+        mode,
+        file,
+        transfer_wait: duration(args, "transfer_wait", defaults.transfer_wait)?,
+        approve: args.bool("approve_remote")?.unwrap_or(false),
+    })
 }
 
 #[cfg(test)]

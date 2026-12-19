@@ -464,6 +464,17 @@ Plik projektu nie może ustawiać `mcp.*`.
 
 Plik projektu nie może ustawiać `sandbox.*`.
 
+### 7.18 `[remote]` {#718-remote}
+
+| Klucz | Typ | Wartość domyślna | Znaczenie |
+|---|---|---|---|
+| `remote.engine` | `auto`, `installed`, `upload` | `auto` | silnik `remote.run` na hoście, gdy wywołanie go nie wskazuje (zmienna `NURT_REMOTE_ENGINE`): zainstalowany `nurt`, a przy jego braku tymczasowy silnik przesyłany, uruchamiany i usuwany; wyłącznie zainstalowany `nurt`; zawsze tymczasowy silnik; przez WinRM wartość `auto` używa zainstalowanego `nurt`, a `upload` kończy się błędem `E_UNSUPPORTED` z powodem `engine_via_winrm` |
+| `remote.engine_dir` | ścieżka | pusta | lokalny katalog z archiwami wydania `nurt-<wersja>-<cel>.tar.gz` i plikiem `checksums.txt` (zmienna `NURT_REMOTE_ENGINE_DIR`); źródło tymczasowego silnika dla hosta, którego celu nie obsługuje uruchomiony `nurt`; archiwum o sumie SHA-256 innej niż w `checksums.txt` kończy się błędem `E_HASH_MISMATCH` |
+| `remote.engine_max_bytes` | rozmiar | `128mib` | największy tymczasowy silnik po rozpakowaniu; większy plik kończy się błędem `E_LIMIT` |
+| `remote.stale_after` | czas | `1h` | wiek, po którym przesłanie usuwa porzucone katalogi tymczasowe `nurt-rpc.*` konta na hoście |
+
+Plik projektu nie może ustawiać `remote.*`: projekt nie wybiera programu wysyłanego na inne hosty.
+
 ## 8. Interfejs dla implementacji {#8-interface-for-implementations}
 
 Moduł `nurt_contracts::config` udostępnia:

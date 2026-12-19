@@ -18,9 +18,11 @@
 //! watches. The keys come from the agent or from `identity`, and an unknown
 //! host key is refused unless `accept_new_host` is true.
 
+use std::time::Duration;
+
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::services::{ProgramInput, ProgramSpec};
-use nurt_contracts::stage::ExecCtx;
+use nurt_contracts::stage::{CancelToken, ExecCtx};
 
 use crate::args::Target;
 use crate::winrm::Outcome;
@@ -38,10 +40,17 @@ const STDERR_TAIL: usize = 400;
 /// remote host.
 #[must_use]
 pub fn arguments(target: &Target, remote: &[String]) -> Vec<String> {
-    let mut args: Vec<String> = ["-T", "-o", "BatchMode=yes", "-o"]
-        .iter()
-        .map(|text| (*text).to_owned())
-        .collect();
+    let mut args: Vec<String> = [
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ClearAllForwardings=yes",
+        "-o",
+    ]
+    .iter()
+    .map(|text| (*text).to_owned())
+    .collect();
     args.push(format!("ConnectTimeout={CONNECT_TIMEOUT}"));
     if target.accept_new_host {
         args.extend([
@@ -80,7 +89,39 @@ fn tail(bytes: &[u8]) -> String {
     text[start..].to_owned()
 }
 
-/// Runs `remote` on the host and waits for it.
+/// What one run of `ssh` sends and how long it waits.
+#[derive(Debug, Clone, Copy)]
+pub struct Call<'a> {
+    /// The standard input of the remote program; `None` sends none.
+    pub stdin: Option<&'a [u8]>,
+    /// How long the run may take.
+    pub wait: Duration,
+    /// The token that stops the run.
+    pub cancel: &'a CancelToken,
+}
+
+/// Runs `remote` on the host and waits for it, with the time and the
+/// cancellation of the call.
+///
+/// # Errors
+///
+/// Fails as [`run_with`].
+pub fn run(
+    ctx: &ExecCtx,
+    target: &Target,
+    remote: &[String],
+    stdin: Option<&str>,
+) -> Result<Outcome> {
+    let call = Call {
+        stdin: stdin.map(str::as_bytes),
+        wait: target.wait,
+        cancel: ctx.cancel(),
+    };
+    run_with(ctx, target, remote, &call)
+}
+
+/// Runs `remote` on the host with the input, the time and the token of
+/// `call`, and waits for it.
 ///
 /// # Errors
 ///
@@ -88,11 +129,11 @@ fn tail(bytes: &[u8]) -> String {
 /// no `ssh`, `E_TIMEOUT` and `E_CANCELLED` when the time of the call passes or
 /// it is cancelled, `E_PERMISSION` when the host refuses the login and
 /// `E_NETWORK` when the connection fails.
-pub fn run(
+pub fn run_with(
     ctx: &ExecCtx,
     target: &Target,
     remote: &[String],
-    stdin: Option<&str>,
+    call: &Call<'_>,
 ) -> Result<Outcome> {
     let process = ctx.process().ok_or_else(|| {
         Error::new(
@@ -102,12 +143,12 @@ pub fn run(
     })?;
     let cwd = if cfg!(windows) { "C:\\" } else { "/" };
     let mut spec = ProgramSpec::new("ssh", arguments(target, remote), cwd);
-    spec.timeout_ms = Some(u64::try_from(target.wait.as_millis()).unwrap_or(u64::MAX));
-    if let Some(text) = stdin {
-        spec.stdin = ProgramInput::Bytes(text.as_bytes().to_vec());
+    spec.timeout_ms = Some(u64::try_from(call.wait.as_millis()).unwrap_or(u64::MAX));
+    if let Some(bytes) = call.stdin {
+        spec.stdin = ProgramInput::Bytes(bytes.to_vec());
     }
     let outcome = process
-        .run_program(&spec, ctx.cancel())
+        .run_program(&spec, call.cancel)
         .map_err(|error| classify_start(&error))?;
     if outcome.cancelled || outcome.timed_out {
         ctx.checkpoint()?;
@@ -195,6 +236,8 @@ mod tests {
                 "-T",
                 "-o",
                 "BatchMode=yes",
+                "-o",
+                "ClearAllForwardings=yes",
                 "-o",
                 "ConnectTimeout=20",
                 "--",

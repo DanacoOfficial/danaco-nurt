@@ -825,6 +825,8 @@ pub const ENV_VARS: &[EnvVar] = &[
     env("NURT_STATE_DIR", "state.dir", EnvKind::Text),
     env("NURT_LOG", "log.level", EnvKind::Text),
     env("NURT_SESSION", "session.id", EnvKind::Text),
+    env("NURT_REMOTE_ENGINE", "remote.engine", EnvKind::Text),
+    env("NURT_REMOTE_ENGINE_DIR", "remote.engine_dir", EnvKind::Text),
 ];
 
 /// Builds the environment layer from process variables.

@@ -22,6 +22,26 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- `remote.run` reaches a host without `nurt` over ssh: with the new
+  parameter `engine` (key `remote.engine`, default `auto`) a host that has no
+  `nurt` gets a temporary engine, which is uploaded compressed over the
+  standard input of `ssh` into a private directory `nurt-rpc.*` with mode
+  0700, checked by its SHA-256, run and removed, also after an error or a
+  cancellation. A host with `nurt` is served by it in one connection as
+  before. The engine is the file of `engine_file` (a program or a release
+  archive `.tar.gz`), the running `nurt` when it is a static build of the
+  target of the host, or the release archive of the directory
+  `remote.engine_dir`, checked against its `checksums.txt`; Linux on `x86_64`
+  and `aarch64` and macOS are served. Its log and trash lie in the durable
+  state directory of the account on the host, so that `undo` there reverses
+  its changes, and the report has the marker `remote:<host>#engine` with the
+  target, the version, the SHA-256 and the ready call that undoes the
+  operation on the host. `approve_remote` approves the critical commands of
+  the program on the host, and `transfer_wait` bounds the probe and the
+  upload. The new section `[remote]` of the configuration holds
+  `remote.engine`, `remote.engine_dir`, `remote.engine_max_bytes` and
+  `remote.stale_after`, with the variables `NURT_REMOTE_ENGINE` and
+  `NURT_REMOTE_ENGINE_DIR`. `ssh` now runs with `ClearAllForwardings=yes`.
 - `sandbox.check` (group `sandbox`, Linux) reports whether the host can run
   programs in a copy-on-write layer: the mode a layer would use (`rootless`,
   `identity` or `fuse`), the state of user namespaces, of the overlay file

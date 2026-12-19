@@ -290,3 +290,9 @@ diff_exclude = [
 ]
 observe = "all"
 kill_on_exit = true
+
+[remote]
+engine = "auto"
+engine_dir = ""
+engine_max_bytes = "128mib"
+stale_after = "1h"

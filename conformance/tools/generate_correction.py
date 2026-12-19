@@ -256,6 +256,7 @@ SEEDS: dict[str, str] = {
     "remote.exec": '{cmd} "web01" "uname -r" user: "deploy"',
     "remote.run": '{cmd} "web01" "disks" user: "deploy"',
     "renice": 'jobs "j1" |> {cmd} 10',
+    "sandbox.check": "{cmd}",
     "signal": 'jobs "j1" |> {cmd} usr1',
     "signals": "{cmd}",
     "stdin": "{cmd}",

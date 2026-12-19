@@ -181,6 +181,122 @@ fn an_unanswered_conversation_names_its_code_once_on_one_line() {
     assert!(!answered.details.contains_key("stderr"));
 }
 
+/// Covers the case: the mode comes from the call, then from the configuration, and WinRM keeps the installed engine.
+#[test]
+fn the_mode_comes_from_the_call_then_from_the_configuration() {
+    let config = RemoteConfig::default();
+    let plain = request(
+        RUN,
+        &args(RUN, &[("host", word("h")), ("program", word("p"))]),
+        &no_env,
+    )
+    .unwrap();
+    assert_eq!(
+        engine_options(&plain, &config).unwrap().mode,
+        EngineMode::Auto
+    );
+    let upload = request(
+        RUN,
+        &args(
+            RUN,
+            &[
+                ("host", word("h")),
+                ("program", word("p")),
+                ("engine", Value::Enum("upload".to_owned())),
+            ],
+        ),
+        &no_env,
+    )
+    .unwrap();
+    assert_eq!(
+        engine_options(&upload, &config).unwrap().mode,
+        EngineMode::Upload
+    );
+    let winrm = |extra: &[(&str, Value)]| {
+        let mut values = vec![
+            ("host", word("win")),
+            ("program", word("p")),
+            ("via", word("winrm")),
+            ("user", word("u")),
+            ("password", word("p")),
+        ];
+        values.extend(extra.iter().cloned());
+        request(RUN, &args(RUN, &values), &no_env)
+    };
+    let auto = winrm(&[]).unwrap();
+    assert_eq!(
+        engine_options(&auto, &config).unwrap().mode,
+        EngineMode::Installed
+    );
+    let Err(refused) = winrm(&[("engine", Value::Enum("upload".to_owned()))]) else {
+        panic!("WinRM uploads no engine");
+    };
+    assert_eq!(refused.code(), ErrorCode::Unsupported);
+    assert_eq!(refused.problem.as_deref(), Some("engine_via_winrm"));
+}
+
+/// Covers the case: the preview names the engine of the mode.
+#[test]
+fn the_preview_names_the_engine_of_the_mode() {
+    let asked = request(
+        RUN,
+        &args(RUN, &[("host", word("h")), ("program", word("disks"))]),
+        &no_env,
+    )
+    .unwrap();
+    assert_eq!(
+        action(RUN, &asked, EngineMode::Installed),
+        "run `disks` on h"
+    );
+    assert!(
+        action(RUN, &asked, EngineMode::Auto)
+            .ends_with("or with a temporary engine when `nurt` is missing")
+    );
+    assert!(action(RUN, &asked, EngineMode::Upload).ends_with("with a temporary engine"));
+    assert_eq!(action(EXEC, &asked, EngineMode::Upload), "run `disks` on h");
+}
+
+/// Covers the case: the marker of a temporary engine has its own path and the call that undoes the operation.
+#[test]
+fn the_marker_of_an_engine_names_the_undo_on_the_host() {
+    let asked = request(
+        RUN,
+        &args(RUN, &[("host", word("web01")), ("program", word("p"))]),
+        &no_env,
+    )
+    .unwrap();
+    let uploaded = Uploaded {
+        triple: "x86_64-unknown-linux-musl",
+        version: Some("0.1.14".to_owned()),
+        sha256: "ab".repeat(32),
+        bytes: 42,
+        origin: crate::engine::source::Origin::Own,
+        dir: "/tmp/nurt-rpc.x".to_owned(),
+        state: Some("/home/deploy/.local/state/nurt".to_owned()),
+    };
+    let entry = engine_marker(&asked.target, &uploaded, Some(12));
+    assert_eq!(entry.path.as_deref(), Some("remote:web01#engine"));
+    let detail = entry.detail.unwrap();
+    assert!(
+        detail.starts_with(
+            "engine uploaded: target=x86_64-unknown-linux-musl version=0.1.14 source=self"
+        ),
+        "{detail}"
+    );
+    assert!(
+        detail.contains("state=/home/deploy/.local/state/nurt"),
+        "{detail}"
+    );
+    assert!(
+        detail.ends_with("remote.run \"web01\" \"undo 12\" engine: auto via: ssh"),
+        "{detail}"
+    );
+    let unknown = engine_marker(&asked.target, &uploaded, None)
+        .detail
+        .unwrap();
+    assert!(unknown.contains("\"history\""), "{unknown}");
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

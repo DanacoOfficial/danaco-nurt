@@ -460,6 +460,17 @@ A project file cannot set `mcp.*`.
 
 A project file cannot set `sandbox.*`.
 
+### 7.18 `[remote]`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `remote.engine` | `auto`, `installed`, `upload` | `auto` | engine of `remote.run` on the host when the call names none (variable `NURT_REMOTE_ENGINE`): the installed `nurt`, or a temporary engine uploaded, run and removed when the host has none; the installed `nurt` only; always a temporary engine; over WinRM `auto` uses the installed `nurt` and `upload` ends with `E_UNSUPPORTED` and the reason `engine_via_winrm` |
+| `remote.engine_dir` | path | empty | local directory with the release archives `nurt-<version>-<target>.tar.gz` and their `checksums.txt` (variable `NURT_REMOTE_ENGINE_DIR`); the source of a temporary engine for a host whose target the running `nurt` does not serve; an archive whose SHA-256 differs from `checksums.txt` ends with `E_HASH_MISMATCH` |
+| `remote.engine_max_bytes` | size | `128mib` | largest temporary engine after unpacking; a larger file ends with `E_LIMIT` |
+| `remote.stale_after` | duration | `1h` | age after which an upload removes the abandoned temporary directories `nurt-rpc.*` of the account on the host |
+
+A project file cannot set `remote.*`: a project does not choose the program that is sent to other hosts.
+
 ## 8. Interface for implementations
 
 The module `nurt_contracts::config` provides:

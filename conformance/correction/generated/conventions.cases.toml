@@ -10197,6 +10197,84 @@ ran = 'remote.run "web01" "disks" user: "deploy" nurt: "nurt"'
 corrections = [{ rule = 'L03', class = 'C', from = 'Nurt', to = 'nurt' }]
 
 [[case]]
+id = 'correction/generated/conventions/remote-run/param-transfer-wait-camel'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter transfer_wait of remote.run in camel case.'
+method = "correct"
+program = 'remote.run "web01" "disks" user: "deploy" transferWait: 5m'
+
+[case.expect]
+ran = 'remote.run "web01" "disks" user: "deploy" transfer_wait: 5m'
+corrections = [{ rule = 'L04', class = 'C', from = 'transferWait', to = 'transfer_wait' }]
+
+[[case]]
+id = 'correction/generated/conventions/remote-run/param-transfer-wait-kebab'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter transfer_wait of remote.run in kebab case.'
+method = "correct"
+program = 'remote.run "web01" "disks" user: "deploy" transfer-wait: 5m'
+
+[case.expect]
+ran = 'remote.run "web01" "disks" user: "deploy" transfer_wait: 5m'
+corrections = [{ rule = 'L04', class = 'C', from = 'transfer-wait', to = 'transfer_wait' }]
+
+[[case]]
+id = 'correction/generated/conventions/remote-run/param-transfer-wait-pascal'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter transfer_wait of remote.run in pascal case.'
+method = "correct"
+program = 'remote.run "web01" "disks" user: "deploy" TransferWait: 5m'
+
+[case.expect]
+ran = 'remote.run "web01" "disks" user: "deploy" transfer_wait: 5m'
+corrections = [{ rule = 'L04', class = 'C', from = 'TransferWait', to = 'transfer_wait' }]
+
+[[case]]
+id = 'correction/generated/conventions/remote-run/param-approve-remote-camel'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter approve_remote of remote.run in camel case.'
+method = "correct"
+program = 'remote.run "web01" "disks" user: "deploy" approveRemote: false'
+
+[case.expect]
+ran = 'remote.run "web01" "disks" user: "deploy" approve_remote: false'
+corrections = [{ rule = 'L04', class = 'C', from = 'approveRemote', to = 'approve_remote' }]
+
+[[case]]
+id = 'correction/generated/conventions/remote-run/param-approve-remote-kebab'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter approve_remote of remote.run in kebab case.'
+method = "correct"
+program = 'remote.run "web01" "disks" user: "deploy" approve-remote: false'
+
+[case.expect]
+ran = 'remote.run "web01" "disks" user: "deploy" approve_remote: false'
+corrections = [{ rule = 'L04', class = 'C', from = 'approve-remote', to = 'approve_remote' }]
+
+[[case]]
+id = 'correction/generated/conventions/remote-run/param-approve-remote-pascal'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The parameter approve_remote of remote.run in pascal case.'
+method = "correct"
+program = 'remote.run "web01" "disks" user: "deploy" ApproveRemote: false'
+
+[case.expect]
+ran = 'remote.run "web01" "disks" user: "deploy" approve_remote: false'
+corrections = [{ rule = 'L04', class = 'C', from = 'ApproveRemote', to = 'approve_remote' }]
+
+[[case]]
 id = 'correction/generated/conventions/remote-run/param-wait-capital'
 kind = "correction"
 class = "mandatory"
@@ -11430,6 +11508,20 @@ program = 'run ["make", "test"] cwd: "/home/user/app" RetryDelay: 2s'
 [case.expect]
 ran = 'run ["make", "test"] cwd: "/home/user/app" retry_delay: 2s'
 corrections = [{ rule = 'L04', class = 'C', from = 'RetryDelay', to = 'retry_delay' }]
+
+[[case]]
+id = 'correction/generated/conventions/sandbox-check/upper'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+requires = ['os:linux']
+summary = 'The command name sandbox.check in upper case.'
+method = "correct"
+program = 'SANDBOX.CHECK'
+
+[case.expect]
+ran = 'sandbox.check'
+corrections = [{ rule = 'L03', class = 'C', from = 'SANDBOX.CHECK', to = 'sandbox.check' }]
 
 [[case]]
 id = 'correction/generated/conventions/schedule-create/upper'

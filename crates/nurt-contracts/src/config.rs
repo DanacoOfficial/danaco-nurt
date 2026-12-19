@@ -1282,6 +1282,8 @@ fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|item| (*item).to_owned()).collect()
 }
 
+mod remote_section;
+pub use self::remote_section::*;
 mod resolution;
 pub use self::resolution::*;
 mod sandbox_section;
