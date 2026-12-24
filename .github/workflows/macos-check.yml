@@ -1,0 +1,251 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/macos-check.yml
+# Responsibility:   Checks a release on macOS and builds its macOS archives.
+# Dependencies:     the environment macos-check
+# Author:           Danaco Official
+# Version:          0.1.14, 2026-12-24
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+
+name: macOS check
+run-name: macOS check ${{ inputs.commit }}
+
+# The workflow runs only on request of the maintainers, and every job waits for an approval
+# in the environment macos-check. The jobs print the name and the result of every step; the
+# output of a failed step is kept encrypted. Nothing is cached, because others can read the
+# caches of a public repository.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit of the release
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-check-${{ inputs.commit }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_RETRY: "10"
+  RUSTUP_MAX_RETRIES: "10"
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+
+jobs:
+  test:
+    name: Tests (part ${{ matrix.part }} of 4)
+    runs-on: macos-latest
+    environment: macos-check
+    timeout-minutes: 90
+    env:
+      LOG_KEY: ${{ secrets.LOG_KEY }}
+      PART: ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - &source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ secrets.SOURCE_REPOSITORY }}
+          ref: ${{ inputs.commit }}
+          ssh-key: ${{ secrets.SOURCE_READ_KEY }}
+          fetch-depth: 0
+          persist-credentials: false
+      - &toolchain
+        run: tools/release/macos-check.sh toolchain
+      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2
+        with:
+          tool: cargo-nextest
+      - run: tools/release/macos-check.sh test "$PART"
+      - &failure
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: failure-${{ github.job }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/macos-logs/*.enc
+          retention-days: 7
+
+  lint:
+    name: Clippy
+    runs-on: macos-latest
+    environment: macos-check
+    timeout-minutes: 60
+    env:
+      LOG_KEY: ${{ secrets.LOG_KEY }}
+    steps:
+      - *source
+      - *toolchain
+      - run: tools/release/macos-check.sh lint
+      - *failure
+
+  checks:
+    name: Documentation tests and undo
+    runs-on: macos-latest
+    environment: macos-check
+    timeout-minutes: 60
+    env:
+      LOG_KEY: ${{ secrets.LOG_KEY }}
+    steps:
+      - *source
+      - *toolchain
+      - run: tools/release/macos-check.sh undo
+      # The step runs after a failed step as well, so one run shows every failure.
+      - if: ${{ !cancelled() }}
+        run: tools/release/macos-check.sh doctest
+      - *failure
+
+  bindings:
+    name: Bindings
+    runs-on: macos-latest
+    environment: macos-check
+    timeout-minutes: 90
+    env:
+      LOG_KEY: ${{ secrets.LOG_KEY }}
+      # The bindings do not measure speed: the release profile is built without the
+      # optimisation of the published program.
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+    steps:
+      - *source
+      - *toolchain
+      - run: tools/release/macos-check.sh programs
+      # The steps below run after a failed step as well, so one run shows every failure.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: ${{ !cancelled() }}
+        with:
+          python-version: |
+            3.9
+            3.13
+      - if: ${{ !cancelled() }}
+        run: tools/release/macos-check.sh python
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ !cancelled() }}
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - if: ${{ !cancelled() }}
+        run: tools/release/macos-check.sh node
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: ${{ !cancelled() }}
+        with:
+          go-version: stable
+          cache: false
+      - if: ${{ !cancelled() }}
+        run: tools/release/macos-check.sh go
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: ${{ !cancelled() }}
+        with:
+          global-json-file: bindings/dotnet/global.json
+      - if: ${{ !cancelled() }}
+        run: tools/release/macos-check.sh dotnet
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: ${{ !cancelled() }}
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+            22
+            25
+      - if: ${{ !cancelled() }}
+        run: tools/release/macos-check.sh java
+      - *failure
+
+  build:
+    name: Build the ${{ matrix.part }} (${{ matrix.target }})
+    runs-on: macos-latest
+    environment: macos-check
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+        part: [program, library]
+    env:
+      LOG_KEY: ${{ secrets.LOG_KEY }}
+      MACOS_TARGET: ${{ matrix.target }}
+      PART: ${{ matrix.part }}
+    steps:
+      - *source
+      - &target
+        run: tools/release/macos-check.sh toolchain "$MACOS_TARGET"
+      - run: tools/release/macos-check.sh build "$PART"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-build-${{ matrix.target }}-${{ matrix.part }}
+          path: built
+          retention-days: 1
+          if-no-files-found: error
+      - *failure
+
+  documents:
+    name: Documents of the archives
+    runs-on: macos-latest
+    environment: macos-check
+    timeout-minutes: 60
+    env:
+      LOG_KEY: ${{ secrets.LOG_KEY }}
+    steps:
+      - *source
+      - *toolchain
+      - run: tools/release/macos-check.sh documents
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-build-documents
+          path: documents.tar
+          retention-days: 1
+          if-no-files-found: error
+      - *failure
+
+  archives:
+    name: Archives (${{ matrix.target }})
+    needs: [build, documents]
+    runs-on: macos-latest
+    environment: macos-check
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    env:
+      LOG_KEY: ${{ secrets.LOG_KEY }}
+      MACOS_TARGET: ${{ matrix.target }}
+    steps:
+      - *source
+      - *target
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: macos-build-${{ matrix.target }}-*
+          path: built
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-build-documents
+          path: built
+      - run: tools/release/macos-check.sh archives
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-archive-${{ matrix.target }}
+          path: archives
+          retention-days: 30
+          if-no-files-found: error
+      - *failure
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
