@@ -1,0 +1,15 @@
+Danaco Nurt, library for Go
+
+Copyright 2026 Danaco Holding Group Sp. z o.o.
+
+This library is licensed under the Apache License, Version 2.0. The text is in
+the file LICENSE and at https://www.apache.org/licenses/LICENSE-2.0.
+
+The library calls the program Danaco Nurt, which is not part of this module and
+is licensed separately under the Danaco Nurt License, Version 1.0:
+https://github.com/DanacoOfficial/danaco-nurt/blob/main/LICENSE
+
+The License does not grant permission to use the names "Danaco", "Danaco Nurt"
+or "Danaco Holding Group", except as required for reasonable and customary use
+in describing the origin of the library and reproducing the content of this
+file.

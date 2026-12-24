@@ -1,0 +1,625 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           docs/cheatsheets/bash.toml
+# Responsibility:   Configuration or catalog data of docs/cheatsheets/bash.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.14, 2026-12-06
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+format = "nurt-correction-table/1"
+shell = "bash"
+title = "Nurt for bash users"
+host = "linux"
+base = "/home/user/app"
+
+[[entry]]
+id = "B01"
+topic = "Files and directories"
+habit = "rm -rf /home/user/app/build"
+canonical = 'remove "/home/user/app/build"'
+outcome = "corrected"
+note = "recursion is implicit and a missing path is skipped"
+
+[[entry]]
+id = "B01b"
+topic = "Files and directories"
+habit = "rm -- /home/user/app/a.txt"
+canonical = 'remove "/home/user/app/a.txt" recursive: false on_missing: error'
+outcome = "corrected"
+note = "`--` ends the options in `rm`, `cp`, `mv`, `mkdir`, `touch` and `cat`; the words after it are paths"
+
+[[entry]]
+id = "B02"
+topic = "Files and directories"
+habit = "rm /home/user/app/build/*.tmp"
+canonical = 'find "/home/user/app/build" glob: "*.tmp" depth: 1 hidden: false type: any |> filter type != "directory" |> remove recursive: false on_missing: error'
+outcome = "corrected"
+note = "the glob is expanded as bash would, without recursion"
+
+[[entry]]
+id = "B03"
+topic = "Files and directories"
+habit = "mv /home/user/a.txt /home/user/archive"
+canonical = 'move "/home/user/a.txt" to: "/home/user/archive"'
+outcome = "corrected"
+
+[[entry]]
+id = "B04"
+topic = "Files and directories"
+habit = "cp -r /home/user/app /home/user/backup"
+canonical = 'copy "/home/user/app" to: "/home/user/backup" preserve: false'
+outcome = "corrected"
+
+[[entry]]
+id = "B05"
+topic = "Files and directories"
+habit = "mkdir -p /home/user/app/out"
+canonical = 'create "/home/user/app/out" type: directory'
+outcome = "corrected"
+
+[[entry]]
+id = "B06"
+topic = "Files and directories"
+habit = "touch /home/user/app/a.txt"
+canonical = 'create "/home/user/app/a.txt" type: file on_exists: touch'
+outcome = "corrected"
+
+[[entry]]
+id = "B07"
+topic = "Files and directories"
+habit = "chmod -R 755 /home/user/app/bin"
+canonical = 'attributes "/home/user/app/bin" mode: "755" recursive: true'
+outcome = "corrected"
+
+[[entry]]
+id = "B09"
+topic = "Files and directories"
+habit = "ln -s /home/user/app/src /home/user/link"
+canonical = 'create "/home/user/link" type: link target: "/home/user/app/src"'
+outcome = "corrected"
+
+[[entry]]
+id = "B13"
+topic = "Files and directories"
+habit = "ls -la /home/user/app"
+canonical = '''list "/home/user/app"
+|> select [mode, owner, group, size, modified, name]'''
+outcome = "corrected"
+
+[[entry]]
+id = "B14"
+topic = "Files and directories"
+habit = "find /home/user/app -name '*.go' -type f"
+canonical = 'find "/home/user/app" glob: "**/*.go" type: file'
+outcome = "corrected"
+
+[[entry]]
+id = "B37"
+topic = "Files and directories"
+habit = "stat /home/user/app/a.txt"
+canonical = 'info "/home/user/app/a.txt"'
+outcome = "corrected"
+
+[[entry]]
+id = "B10"
+topic = "Reading and searching text"
+habit = "cat /home/user/app/a.txt"
+canonical = 'read "/home/user/app/a.txt"'
+outcome = "corrected"
+
+[[entry]]
+id = "B11"
+topic = "Reading and searching text"
+habit = "tail -n 20 /home/user/app/a.log"
+canonical = 'read "/home/user/app/a.log" last: 20'
+outcome = "corrected"
+
+[[entry]]
+id = "B12"
+topic = "Reading and searching text"
+habit = "wc -l /home/user/app/a.txt"
+canonical = 'lines "/home/user/app/a.txt" |> count'
+outcome = "corrected"
+
+[[entry]]
+id = "B15"
+topic = "Reading and searching text"
+habit = "grep -rni 'todo' /home/user/app/src"
+canonical = 'search /todo/ "/home/user/app/src" case_sensitive: false'
+outcome = "corrected"
+note = "a pattern in basic regular expression syntax is converted with an assumption that the report names"
+
+[[entry]]
+id = "B16"
+topic = "Reading and searching text"
+habit = "sed -i 's/oldName/newName/g' /home/user/app/a.go"
+canonical = 'replace /oldName/ "newName" in: ["/home/user/app/a.go"]'
+outcome = "corrected"
+
+[[entry]]
+id = "B17"
+topic = "Reading and searching text"
+habit = "sed -n '10,20p' /home/user/app/a.go"
+canonical = 'read "/home/user/app/a.go" lines: 10..20'
+outcome = "corrected"
+
+[[entry]]
+id = "B19"
+topic = "Writing text"
+habit = "echo \"dist/\" >> /home/user/app/.gitignore"
+canonical = 'write "/home/user/app/.gitignore" "dist/\n" mode: append'
+outcome = "corrected"
+
+[[entry]]
+id = "B37b"
+topic = "Reading and searching text"
+habit = "sha256sum /home/user/app/a.tar.gz"
+canonical = 'hash "/home/user/app/a.tar.gz"'
+outcome = "corrected"
+
+[[entry]]
+id = "B37c"
+topic = "Reading and searching text"
+habit = "diff /home/user/a.txt /home/user/b.txt"
+canonical = 'diff "/home/user/a.txt" "/home/user/b.txt"'
+outcome = "corrected"
+
+[[entry]]
+id = "B37d"
+topic = "Reading and searching text"
+habit = "du -h /home/user/app"
+canonical = 'list "/home/user/app" depth: 1 type: directory view: sizes'
+outcome = "corrected"
+
+[[entry]]
+id = "B34"
+topic = "Archives"
+habit = "tar -xzf /home/user/dl/data.tar.gz -C /home/user/data"
+canonical = 'archive.extract "/home/user/dl/data.tar.gz" into: "/home/user/data"'
+outcome = "corrected"
+
+[[entry]]
+id = "B34b"
+topic = "Archives"
+habit = "gzip /home/user/app/a.log"
+canonical = 'compress "/home/user/app/a.log" keep: false'
+outcome = "corrected"
+
+[[entry]]
+id = "B35a"
+topic = "Processes and system"
+habit = "ps aux"
+canonical = 'processes'
+outcome = "corrected"
+
+[[entry]]
+id = "B35b"
+topic = "Processes and system"
+habit = "df -h"
+canonical = 'disks'
+outcome = "corrected"
+
+[[entry]]
+id = "B35f"
+topic = "Processes and system"
+habit = "df -h /home/user"
+canonical = 'disks "/home/user"'
+outcome = "corrected"
+
+[[entry]]
+id = "B35c"
+topic = "Processes and system"
+habit = "ss -ltnp"
+canonical = 'ports protocol: tcp'
+outcome = "corrected"
+
+[[entry]]
+id = "B35d"
+topic = "Processes and system"
+habit = "printenv"
+canonical = 'environment'
+outcome = "corrected"
+
+[[entry]]
+id = "B35e"
+topic = "Processes and system"
+habit = "which git"
+canonical = 'program.find "git"'
+outcome = "corrected"
+
+[[entry]]
+id = "B36"
+topic = "Processes and system"
+habit = "kill -9 4132"
+canonical = 'processes pid: 4132 |> stop signal: kill'
+outcome = "corrected"
+
+[[entry]]
+id = "B36b"
+topic = "Processes and system"
+habit = "kill -USR1 4132"
+canonical = 'processes pid: 4132 |> signal usr1'
+outcome = "corrected"
+note = "the program goes on after the signal; stop would end it after grace"
+
+[[entry]]
+id = "B36c"
+topic = "Processes and system"
+habit = "kill -l"
+canonical = 'signals'
+outcome = "corrected"
+
+[[entry]]
+id = "B36d"
+topic = "Processes and system"
+habit = "killall -HUP nginx"
+canonical = 'processes name: "nginx" |> stop signal: hangup'
+outcome = "corrected"
+
+[[entry]]
+id = "B36e"
+topic = "Processes and system"
+habit = "renice -n 10 -p 4132"
+canonical = 'processes pid: 4132 |> renice 10'
+outcome = "corrected"
+
+[[entry]]
+id = "B36f"
+topic = "Processes and system"
+habit = "ulimit -n 4096"
+canonical = 'session max_open_files: 4096'
+outcome = "corrected"
+note = "the limit applies to every program of the session"
+
+[[entry]]
+id = "B36g"
+topic = "Processes and system"
+habit = "umask 022"
+canonical = 'session umask: "022"'
+outcome = "corrected"
+
+[[entry]]
+id = "B36h"
+topic = "Processes and system"
+habit = "wait"
+canonical = 'jobs wait: 1h until: all_finished'
+outcome = "corrected"
+note = "the wait ends after the time given, at most run.max_wait"
+
+[[entry]]
+id = "B36i"
+topic = "Processes and system"
+habit = "disown"
+canonical = 'jobs state: running |> disown'
+outcome = "corrected"
+
+[[entry]]
+id = "B29"
+topic = "Running programs"
+habit = "npm run build &"
+canonical = 'run ["npm", "run", "build"] background: true'
+outcome = "corrected"
+note = "`&` becomes background: true; the program runs in the directory of the call"
+
+[[entry]]
+id = "B30"
+topic = "Running programs"
+habit = "timeout 60 make test"
+canonical = 'run ["make", "test"] timeout: 1m'
+outcome = "corrected"
+note = "the limit becomes timeout:; the program runs in the directory of the call"
+
+[[entry]]
+id = "B30b"
+topic = "Running programs"
+habit = "nohup make test"
+canonical = 'run ["make", "test"] background: true'
+outcome = "corrected"
+note = "nohup becomes background: true, a job of a supervisor process that survives the console; the program runs in the directory of the call"
+
+[[entry]]
+id = "B20"
+topic = "Running programs"
+habit = "cd /home/user/app && make"
+canonical = 'run ["make"] cwd: "/home/user/app"'
+outcome = "corrected"
+note = "only a change to an absolute directory in the same line is converted"
+
+[[entry]]
+id = "B31"
+topic = "Running programs"
+habit = "CI=1 npm test"
+canonical = 'run ["npm", "test"] env: {"CI": "1"}'
+outcome = "corrected"
+note = "the assignment becomes env:; the program runs in the directory of the call"
+
+[[entry]]
+id = "B60"
+topic = "Running programs"
+habit = "make test -j4"
+canonical = 'run ["make", "test", "-j4"]'
+outcome = "corrected"
+note = "a program of the system needs neither run nor a list; the words keep the quoting of the shell"
+
+[[entry]]
+id = "B60b"
+topic = "Running programs"
+habit = "^find /home/user/app -name build"
+canonical = 'run ["find", "/home/user/app", "-name", "build"]'
+outcome = "corrected"
+note = "a program of the system runs as written, in the same call; the prefix ^ runs the program although Nurt has a command of that name"
+
+[[entry]]
+id = "B61"
+topic = "Running programs"
+habit = "grep --null-data error /home/user/app/a.log"
+canonical = 'run ["grep", "--null-data", "error", "/home/user/app/a.log"]'
+outcome = "corrected"
+note = "a flag that has no equivalent in Nurt does not stop the call: the program runs as written, without a shell, and the report says fallback: run"
+
+[[entry]]
+id = "B32"
+topic = "Network"
+habit = "curl -s https://example.com/health"
+canonical = 'http.request "https://example.com/health" follow_redirects: false'
+outcome = "corrected"
+
+[[entry]]
+id = "B32c"
+topic = "Network"
+habit = "curl -s https://example.com/a | grep foo"
+canonical = 'http.request "https://example.com/a" follow_redirects: false find: /foo/ find_context: 0'
+outcome = "corrected"
+note = "`find` keeps the paragraphs of the page that match, not single lines"
+
+[[entry]]
+id = "B32b"
+topic = "Network"
+habit = "wget -O /home/user/a.tar.gz https://example.com/a.tar.gz"
+canonical = 'http.download "https://example.com/a.tar.gz" "/home/user/a.tar.gz"'
+outcome = "corrected"
+
+[[entry]]
+id = "B38"
+topic = "Git"
+habit = "git -C /home/user/app status"
+canonical = 'git.status "/home/user/app"'
+outcome = "corrected"
+
+[[entry]]
+id = "B40"
+topic = "Services and packages"
+habit = "systemctl restart nginx"
+canonical = 'services name: "nginx" |> restart'
+outcome = "corrected"
+
+[[entry]]
+id = "B40b"
+topic = "Services and packages"
+habit = "apt install -y ripgrep"
+canonical = 'package.install ["ripgrep"] manager: apt'
+outcome = "corrected"
+
+[[entry]]
+id = "B20b"
+topic = "Running programs"
+habit = "export FOO=bar"
+canonical = 'session env: {"FOO": "bar"}'
+outcome = "corrected"
+note = "alone in the line the variable stays for the programs of the session; before a program in the same line it becomes the parameter env of run"
+
+[[entry]]
+id = "B41"
+topic = "Control flow"
+habit = "while read line; do gzip \"$line\"; done < /home/user/app/files.txt"
+canonical = '''
+each (lines "/home/user/app/files.txt") as line {
+    compress @line.text keep: false
+}'''
+outcome = "corrected"
+note = "the loop is `each (lines \"/home/user/app/files.txt\") as line { compress @line.text keep: false }`: a `read` loop with `done < file` or `cat file |` before it is an `each` over the lines, and the line is the field text"
+
+[[entry]]
+id = "B41b"
+topic = "Control flow"
+habit = "tail -f /home/user/app/a.log"
+canonical = 'run ["tail", "-f", "/home/user/app/a.log"] background: true'
+outcome = "rejected"
+code = "E_UNCORRECTABLE"
+note = "Nurt has no command that follows a file; run the program as a job and read it with `jobs`"
+
+[[entry]]
+id = "B26b"
+topic = "Control flow"
+habit = "echo \"version: $(cat /home/user/app/VERSION)\""
+canonical = 'let version = read "/home/user/app/VERSION"'
+outcome = "rejected"
+code = "E_UNCORRECTABLE"
+note = "the result of a program is not substituted inside text; bind it with `let` and pass `@version`"
+
+[[entry]]
+id = "B22"
+topic = "Control flow"
+habit = "mkdir /home/user/out && cp /home/user/a.txt /home/user/out"
+canonical = 'create "/home/user/out" type: directory parents: false'
+outcome = "error"
+note = "two changing commands are not run in one program; the fix is one call per change, this is the first"
+
+[[entry]]
+id = "B25"
+topic = "Control flow"
+habit = "rm -rf \"$BUILD\"/*"
+canonical = 'find "/home/user/app/build" glob: "*" depth: 1 |> remove'
+outcome = "rejected"
+code = "E_UNCORRECTABLE"
+note = "the variable BUILD is not defined; assign it before (`BUILD=/home/user/app/build`) or write the directory"
+
+[[entry]]
+id = "B28"
+topic = "Control flow"
+habit = "sudo systemctl restart nginx"
+canonical = 'services name: "nginx" |> restart privilege: elevated'
+outcome = "corrected"
+note = "the program runs with the call parameter privilege: elevated; sudo -u NAME gives as_user"
+
+[[entry]]
+id = "B50a"
+topic = "Control flow"
+habit = "for ((i=1; i<=9; i+=2)); do mkdir -p /home/user/out; done"
+canonical = "each 1..9 as i step: 2 {\n    create \"/home/user/out\" type: directory\n}"
+outcome = "corrected"
+
+[[entry]]
+id = "B50b"
+topic = "Control flow"
+habit = "while read line; do mkdir -p /home/user/out; done < /home/user/list.txt"
+canonical = "each (lines \"/home/user/list.txt\") as line {\n    create \"/home/user/out\" type: directory\n}"
+outcome = "corrected"
+
+[[entry]]
+id = "B50c"
+topic = "Control flow"
+habit = 'read -p "Name: " name'
+canonical = 'let name = ask "Name: "'
+outcome = "corrected"
+note = "the answer is the record of the question; $name becomes @name.value"
+
+[[entry]]
+id = "B50d"
+topic = "Control flow"
+habit = "select c in red green; do mkdir -p /home/user/out; break; done"
+canonical = "repeat until: false {\n    let c = ask \"#? \" choices: [\"red\", \"green\"]\n    create \"/home/user/out\" type: directory\n    break\n}"
+outcome = "corrected"
+
+[[entry]]
+id = "B62"
+topic = "Programs of the system"
+habit = "jq -r .name /home/user/app/a.json"
+canonical = 'run ["jq", "-r", ".name", "/home/user/app/a.json"]'
+outcome = "corrected"
+note = "a program that Nurt has no command for runs as written, without a shell; every flag is passed to the program"
+
+[[entry]]
+id = "B62b"
+topic = "Programs of the system"
+habit = "docker ps -a"
+canonical = 'run ["docker", "ps", "-a"]'
+outcome = "corrected"
+
+[[entry]]
+id = "B24"
+topic = "Programs of the system"
+habit = "make test | tail -20"
+canonical = 'run ["make", "test"] tail: 20'
+outcome = "corrected"
+note = "head, tail and grep after a program are the parameters head, tail and filter of run"
+
+[[entry]]
+id = "B17b"
+topic = "Programs of the system"
+habit = "cat /home/user/app/a.log | sed -n '2,4p'"
+canonical = 'lines "/home/user/app/a.log" |> filter no >= 2 and no <= 4'
+outcome = "corrected"
+note = "sed after a command that gives lines is a stage; s/a/b/g is replace, d and p with addresses are filters"
+
+[[entry]]
+id = "B16b"
+topic = "Programs of the system"
+habit = "cat /home/user/app/a.log | sed 's/foo/bar/g'"
+canonical = 'lines "/home/user/app/a.log" |> replace /foo/ "bar"'
+outcome = "corrected"
+note = "without g sed replaces the first match of every line, so the pattern is anchored to the first match of a line"
+
+[[entry]]
+id = "B14b"
+topic = "Programs of the system"
+habit = "find /home/user/app -type f -empty"
+canonical = 'find "/home/user/app" type: file |> filter size == 0b'
+outcome = "corrected"
+note = "-empty is translated for files only"
+
+[[entry]]
+id = "B63e"
+topic = "Programs of the system"
+habit = "cat /home/user/app/a.txt | tr -d '\\r'"
+canonical = 'lines "/home/user/app/a.txt" |> replace /[\r]/ ""'
+outcome = "corrected"
+note = "tr after a command that gives lines is a stage: -d, -s and single characters are replace"
+
+[[entry]]
+id = "B63f"
+topic = "Programs of the system"
+habit = "cat /home/user/app/a.txt | tr a-z A-Z"
+canonical = 'lines "/home/user/app/a.txt" |> select text: upper_ascii(text)'
+outcome = "corrected"
+note = "tr a-z A-Z and tr [:lower:] [:upper:] are upper_ascii(text), and the reverse is lower_ascii(text); like tr they change only the letters a-z, while upper and lower change every letter"
+
+[[entry]]
+id = "B63"
+topic = "Programs of the system"
+habit = "ping -c 3 example.org"
+canonical = 'network.ping "example.org" count: 3'
+outcome = "corrected"
+note = "a program with a command of Nurt is replaced by it"
+
+[[entry]]
+id = "B63b"
+topic = "Programs of the system"
+habit = "journalctl -u nginx -n 50"
+canonical = 'logs unit: "nginx" limit: 50'
+outcome = "corrected"
+
+[[entry]]
+id = "B63c"
+topic = "Programs of the system"
+habit = "xz -d /home/user/app/a.log.xz"
+canonical = 'decompress "/home/user/app/a.log.xz" keep: false'
+outcome = "corrected"
+note = "xz removes the source file unless -k is given"
+
+[[entry]]
+id = "B63d"
+topic = "Programs of the system"
+habit = "cut -d, -f1,3 /home/user/app/a.csv"
+canonical = 'lines "/home/user/app/a.csv" |> select text: choose(contains(text, ","), choose(len(split(text, ",")) >= 3, join([at(split(text, ","), 0), at(split(text, ","), 2)], ","), choose(len(split(text, ",")) >= 1, at(split(text, ","), 0), "")), text)'
+outcome = "corrected"
+note = "cut with a delimiter of one character and a list of columns is split and select; characters, bytes and open ranges run as the program"
+
+[[entry]]
+id = "B01c"
+topic = "Files and directories"
+habit = 'rm -f /home/user/app/{a,b}.tmp'
+canonical = 'remove "/home/user/app/a.tmp" "/home/user/app/b.tmp" recursive: false'
+outcome = "corrected"
+note = "braces are expanded as in the shell; `for i in {1..10}` is `each 1..10 as i { … }`"
+
+[[entry]]
+id = "B26"
+topic = "Control flow"
+habit = 'DIR=/home/user/app'
+canonical = 'let dir = evaluate "/home/user/app"'
+outcome = "corrected"
+note = "`NAME=value` on a line of its own is the statement `let` with the name in lower case; `$DIR` is then `@dir`, and in a text `\"{@dir}/src\"`"
+
+[[entry]]
+id = "B25b"
+topic = "Control flow"
+habit = 'TAG="build-$$"'
+canonical = 'let tag = evaluate format("build-{}", pid())'
+outcome = "corrected"
+note = "`$$`, `$PPID`, `$HOSTNAME` and `$RANDOM` are `pid()`, `parent_pid()`, `hostname()` and `random(0..32767)`, and `$#` in a script is `len(@args)`; `i=$((i + 1))` and `${v#p}`, `${v%p}`, `${v/a/b}`, `${#v}`, `${v^^}`, `${v:-x}` become functions when the variable was assigned before"
+
+[[entry]]
+id = "B31b"
+topic = "Control flow"
+habit = 'export CI=1'
+canonical = 'session env: {"CI": "1"}'
+outcome = "corrected"
+note = "without a program after it `export` sets the variable for the later runs of the session, and `unset NAME` gives `null`; before a program the variable stays in the run (`env:`)"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

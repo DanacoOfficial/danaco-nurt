@@ -1,0 +1,91 @@
+{
+  "nurt": "1.2",
+  "bound": "1.2",
+  "catalog_rev": "sha256:af47f16f48d32a3bdbf6018f03a381ea772dc38e98e766fef117593289a4cd28",
+  "corr_rev": "sha256:8eba0f8f2fd1af22a16bcdf49542bf0af1dbb6d6d4a0850ec24a2208c6e23f68",
+  "program": {
+    "statements": [
+      {
+        "t": "pipeline",
+        "head": {
+          "t": "stage",
+          "name": "ports",
+          "effect": "read",
+          "phase": "source",
+          "args": [
+            {
+              "name": "state",
+              "value": {
+                "t": "enum",
+                "v": "listen"
+              },
+              "span": [
+                1,
+                7,
+                1,
+                20
+              ]
+            },
+            {
+              "name": "protocol",
+              "value": {
+                "t": "enum",
+                "v": "any"
+              },
+              "default": true
+            }
+          ],
+          "span": [
+            1,
+            1,
+            1,
+            20
+          ]
+        },
+        "stages": [
+          {
+            "t": "stage",
+            "name": "filter",
+            "effect": "read",
+            "phase": "transform",
+            "args": [
+              {
+                "name": "condition",
+                "value": {
+                  "t": "bin",
+                  "op": "==",
+                  "l": {
+                    "t": "field",
+                    "name": "port"
+                  },
+                  "r": {
+                    "t": "int",
+                    "v": 8080
+                  }
+                },
+                "span": [
+                  1,
+                  31,
+                  1,
+                  43
+                ]
+              }
+            ],
+            "span": [
+              1,
+              24,
+              1,
+              43
+            ]
+          }
+        ],
+        "span": [
+          1,
+          1,
+          1,
+          43
+        ]
+      }
+    ]
+  }
+}

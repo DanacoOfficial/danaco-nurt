@@ -1,0 +1,1317 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nurt.danaco-group.pl/schema/nurt-bound-1.schema.json",
+  "title": "nurt-bound/1",
+  "description": "Bound syntax tree of a Nurt program: the surface tree bound with a command catalog. Every parameter is present in signature order, defaults are explicit, literals are cast to the type of their place and every stage carries its effect kind.",
+  "type": "object",
+  "required": [
+    "nurt",
+    "bound",
+    "catalog_rev",
+    "corr_rev",
+    "program"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "nurt": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]{0,4})$",
+      "description": "Version of the surface tree format the program was bound from."
+    },
+    "bound": {
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]{0,4})$",
+      "description": "Bound tree format version MAJOR.MINOR."
+    },
+    "catalog_rev": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9:._-]*$",
+      "maxLength": 128,
+      "description": "Revision of the command catalog used for binding."
+    },
+    "corr_rev": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9:._-]*$",
+      "maxLength": 128,
+      "description": "Revision of the correction tables applied before binding."
+    },
+    "program": {
+      "$ref": "#/$defs/program"
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Free-form metadata; excluded from ast_hash."
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "maxLength": 64
+    },
+    "name": {
+      "description": "Identifier that is not a reserved word.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/identifier"
+        },
+        {
+          "not": {
+            "enum": [
+              "let",
+              "true",
+              "false",
+              "null",
+              "and",
+              "or",
+              "not",
+              "in"
+            ]
+          }
+        }
+      ]
+    },
+    "span": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4294967295
+      },
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "Source range of the surface node; excluded from ast_hash."
+    },
+    "program": {
+      "type": "object",
+      "required": [
+        "statements"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "statements": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/statement"
+          }
+        }
+      }
+    },
+    "let": {
+      "type": "object",
+      "required": [
+        "t",
+        "name",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "let"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "value": {
+          "$ref": "#/$defs/pipeline"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "pipeline": {
+      "type": "object",
+      "required": [
+        "t",
+        "head",
+        "stages"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "pipeline"
+        },
+        "head": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/stage"
+            },
+            {
+              "$ref": "#/$defs/ref"
+            },
+            {
+              "$ref": "#/$defs/call"
+            }
+          ]
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/stage"
+          }
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "stage": {
+      "type": "object",
+      "required": [
+        "t",
+        "name",
+        "effect",
+        "phase",
+        "args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "stage"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$",
+          "description": "Canonical command name from the catalog.",
+          "maxLength": 129
+        },
+        "effect": {
+          "enum": [
+            "read",
+            "local",
+            "external",
+            "process"
+          ],
+          "description": "Effect kind taken from the catalog."
+        },
+        "phase": {
+          "enum": [
+            "source",
+            "transform",
+            "check",
+            "mutate",
+            "run",
+            "after",
+            "verify"
+          ],
+          "description": "Execution phase; after marks a stage that works on the records produced by the effect."
+        },
+        "waits": {
+          "type": "boolean",
+          "default": false,
+          "description": "The stage blocks the call by waiting."
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/arg"
+          },
+          "description": "Every parameter of the signature in signature order; the pipeline checked by verify is the value of its parameter check."
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "arg": {
+      "type": "object",
+      "required": [
+        "name",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/identifier"
+        },
+        "value": {
+          "$ref": "#/$defs/value"
+        },
+        "default": {
+          "type": "boolean",
+          "default": false,
+          "description": "The binder inserted the value from the catalog default."
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "ref": {
+      "type": "object",
+      "required": [
+        "t",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "ref"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/identifier"
+          }
+        }
+      }
+    },
+    "spread": {
+      "type": "object",
+      "required": [
+        "t",
+        "x"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "spread"
+        },
+        "x": {
+          "$ref": "#/$defs/value"
+        }
+      }
+    },
+    "value": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "t"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "null"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "v"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "bool"
+            },
+            "v": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "v"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "int"
+            },
+            "v": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "v"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "num"
+            },
+            "v": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "v"
+          ],
+          "additionalProperties": false,
+          "description": "Text.",
+          "properties": {
+            "t": {
+              "const": "text"
+            },
+            "v": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "v"
+          ],
+          "additionalProperties": false,
+          "description": "Canonical absolute path: /a/b, C:/a/b, //server/share/a or provider:/a/b; forward slashes, no empty, . or .. segment, no trailing / except at the root.",
+          "properties": {
+            "t": {
+              "const": "path"
+            },
+            "v": {
+              "type": "string",
+              "pattern": "^(/|[A-Z]:/|//[^/\\\\]+/[^/\\\\]+|[a-z]{2,}:/)[^\\\\]*$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "v"
+          ],
+          "additionalProperties": false,
+          "description": "File name pattern.",
+          "properties": {
+            "t": {
+              "const": "glob"
+            },
+            "v": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "v"
+          ],
+          "additionalProperties": false,
+          "description": "Key path in a structured document, in canonical text form.",
+          "properties": {
+            "t": {
+              "const": "key"
+            },
+            "v": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "v"
+          ],
+          "additionalProperties": false,
+          "description": "Enumeration value.",
+          "properties": {
+            "t": {
+              "const": "enum"
+            },
+            "v": {
+              "$ref": "#/$defs/identifier"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "v"
+          ],
+          "additionalProperties": false,
+          "description": "Instant in RFC 3339 form in UTC with the suffix Z; fractional seconds without trailing zeros.",
+          "properties": {
+            "t": {
+              "const": "instant"
+            },
+            "v": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{0,8}[1-9])?Z$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "v"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "enum": [
+                "size",
+                "dur"
+              ]
+            },
+            "v": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Bytes for size, milliseconds for dur.",
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "v",
+            "flags"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "regex"
+            },
+            "v": {
+              "type": "string",
+              "minLength": 1
+            },
+            "flags": {
+              "type": "string",
+              "pattern": "^i?m?s?x?$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "items"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "list"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/value"
+                  },
+                  {
+                    "$ref": "#/$defs/spread"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "entries"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "map"
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "k",
+                  "v"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "k": {
+                    "type": "string"
+                  },
+                  "v": {
+                    "$ref": "#/$defs/value"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "range"
+            },
+            "lo": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "hi": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/ref"
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "p"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "sub"
+            },
+            "p": {
+              "$ref": "#/$defs/pipeline"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "name"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "field"
+            },
+            "name": {
+              "$ref": "#/$defs/identifier"
+            },
+            "of": {
+              "$ref": "#/$defs/value"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "fn",
+            "args"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "call"
+            },
+            "fn": {
+              "$ref": "#/$defs/identifier"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/value"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "op",
+            "x"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "un"
+            },
+            "op": {
+              "enum": [
+                "not",
+                "neg"
+              ]
+            },
+            "x": {
+              "$ref": "#/$defs/value"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "t",
+            "op",
+            "l",
+            "r"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "t": {
+              "const": "bin"
+            },
+            "op": {
+              "enum": [
+                "==",
+                "!=",
+                "<",
+                "<=",
+                ">",
+                ">=",
+                "~",
+                "!~",
+                "in",
+                "and",
+                "or",
+                "+",
+                "-",
+                "*",
+                "/"
+              ]
+            },
+            "l": {
+              "$ref": "#/$defs/value"
+            },
+            "r": {
+              "$ref": "#/$defs/value"
+            }
+          }
+        }
+      ]
+    },
+    "statement": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/let"
+        },
+        {
+          "$ref": "#/$defs/pipeline"
+        },
+        {
+          "$ref": "#/$defs/when"
+        },
+        {
+          "$ref": "#/$defs/each"
+        },
+        {
+          "$ref": "#/$defs/repeat"
+        },
+        {
+          "$ref": "#/$defs/while"
+        },
+        {
+          "$ref": "#/$defs/break"
+        },
+        {
+          "$ref": "#/$defs/continue"
+        },
+        {
+          "$ref": "#/$defs/steps"
+        },
+        {
+          "$ref": "#/$defs/define"
+        },
+        {
+          "$ref": "#/$defs/params"
+        },
+        {
+          "$ref": "#/$defs/chain"
+        },
+        {
+          "$ref": "#/$defs/try"
+        },
+        {
+          "$ref": "#/$defs/on_exit"
+        },
+        {
+          "$ref": "#/$defs/on_signal"
+        },
+        {
+          "$ref": "#/$defs/return"
+        },
+        {
+          "$ref": "#/$defs/exit"
+        },
+        {
+          "$ref": "#/$defs/with"
+        }
+      ]
+    },
+    "block": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/statement"
+      }
+    },
+    "branch": {
+      "type": "object",
+      "required": [
+        "cond",
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "cond": {
+          "$ref": "#/$defs/value"
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "when": {
+      "type": "object",
+      "required": [
+        "t",
+        "branches"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "when"
+        },
+        "branches": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/branch"
+          }
+        },
+        "otherwise": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "break": {
+      "type": "object",
+      "required": [
+        "t"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "break"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "continue": {
+      "type": "object",
+      "required": [
+        "t"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "continue"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "steps": {
+      "type": "object",
+      "required": [
+        "t",
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "steps"
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "verify": {
+          "$ref": "#/$defs/stage"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "param": {
+      "type": "object",
+      "required": [
+        "name",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/identifier"
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "default": {
+          "$ref": "#/$defs/value"
+        }
+      }
+    },
+    "params": {
+      "type": "object",
+      "required": [
+        "t",
+        "params"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "params"
+        },
+        "params": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/param"
+          }
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "limit": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "n"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "iterations"
+            },
+            "n": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "ms"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "time"
+            },
+            "ms": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "each": {
+      "type": "object",
+      "required": [
+        "t",
+        "source",
+        "name",
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "each"
+        },
+        "source": {
+          "$ref": "#/$defs/value"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "parallel": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "atomic": {
+          "type": "boolean",
+          "default": true
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Distance between the integers of a range source."
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "repeat": {
+      "type": "object",
+      "required": [
+        "t",
+        "until",
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "repeat"
+        },
+        "until": {
+          "$ref": "#/$defs/value"
+        },
+        "every_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "$ref": "#/$defs/limit"
+        },
+        "atomic": {
+          "type": "boolean",
+          "default": true
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "while": {
+      "type": "object",
+      "required": [
+        "t",
+        "cond",
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "while"
+        },
+        "cond": {
+          "$ref": "#/$defs/value"
+        },
+        "limit": {
+          "$ref": "#/$defs/limit"
+        },
+        "atomic": {
+          "type": "boolean",
+          "default": true
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "define": {
+      "type": "object",
+      "required": [
+        "t",
+        "name",
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "define"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/param"
+          }
+        },
+        "returns": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Canonical type of the value the function gives."
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "chain": {
+      "type": "object",
+      "description": "Statements joined with `&&` and `||`; version 1.2.",
+      "required": [
+        "t",
+        "items",
+        "ops"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "chain"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/pipeline"
+              },
+              {
+                "$ref": "#/$defs/break"
+              },
+              {
+                "$ref": "#/$defs/continue"
+              },
+              {
+                "$ref": "#/$defs/return"
+              },
+              {
+                "$ref": "#/$defs/exit"
+              }
+            ]
+          }
+        },
+        "ops": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "and",
+              "or"
+            ]
+          }
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "handler": {
+      "type": "object",
+      "required": [
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "try": {
+      "type": "object",
+      "description": "Error handling; version 1.2. At least one of `on_error` and `finally` is present.",
+      "required": [
+        "t",
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "try"
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "on_error": {
+          "$ref": "#/$defs/handler"
+        },
+        "finally": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "on_exit": {
+      "type": "object",
+      "description": "Cleanup at the end of the program; version 1.2.",
+      "required": [
+        "t",
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "on_exit"
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "on_signal": {
+      "type": "object",
+      "description": "Cleanup on a signal; version 1.2.",
+      "required": [
+        "t",
+        "signal",
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "on_signal"
+        },
+        "signal": {
+          "$ref": "#/$defs/name"
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "return": {
+      "type": "object",
+      "description": "Ends a function with a value; version 1.2.",
+      "required": [
+        "t"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "return"
+        },
+        "value": {
+          "$ref": "#/$defs/value"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "exit": {
+      "type": "object",
+      "description": "Ends the program with an exit code; version 1.2.",
+      "required": [
+        "t"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "exit"
+        },
+        "code": {
+          "$ref": "#/$defs/value"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "with": {
+      "type": "object",
+      "description": "Block with a directory, an environment and a trace; version 1.2. At least one of `cwd`, `env` and `trace` is present.",
+      "required": [
+        "t",
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "with"
+        },
+        "cwd": {
+          "$ref": "#/$defs/value"
+        },
+        "env": {
+          "$ref": "#/$defs/value"
+        },
+        "trace": {
+          "type": "boolean",
+          "description": "Whether the trace of the execution is on (true) or off (false) inside the block; absent when the block does not say."
+        },
+        "body": {
+          "$ref": "#/$defs/block"
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    },
+    "call": {
+      "type": "object",
+      "required": [
+        "t",
+        "name",
+        "args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "t": {
+          "const": "call"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/arg"
+          }
+        },
+        "span": {
+          "$ref": "#/$defs/span"
+        }
+      }
+    }
+  }
+}

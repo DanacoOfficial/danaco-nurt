@@ -1,0 +1,2675 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nurt.danaco-group.pl/schema/nurt-config-1.schema.json",
+  "$defs": {
+    "SyntaxConfig": {
+      "description": "Section `[syntax]`.",
+      "type": "object",
+      "properties": {
+        "variant": {
+          "description": "Key `syntax.variant`, variable `NURT_SYNTAX`: notation variant of the\ntext form (`a`, `b` or `c`). Default `a`.",
+          "$ref": "#/$defs/SyntaxVariant",
+          "default": "a"
+        },
+        "tolerant": {
+          "description": "Key `syntax.tolerant`, variable `NURT_SYNTAX_TOLERANT`: also accept the\nnotation of the other variants. Default `true`.",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "SyntaxVariant": {
+      "description": "Notation variant of the text form of a program.",
+      "oneOf": [
+        {
+          "description": "Variant A, the word notation.",
+          "type": "string",
+          "const": "a"
+        },
+        {
+          "description": "Variant B, the call notation.",
+          "type": "string",
+          "const": "b"
+        },
+        {
+          "description": "Variant C, the named notation.",
+          "type": "string",
+          "const": "c"
+        }
+      ]
+    },
+    "CorrectionConfig": {
+      "description": "Section `[correction]`.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Key `correction.enabled`, variable `NURT_CORRECTION`: correct the\nwritten form of programs. Default `true`.",
+          "type": "boolean",
+          "default": true
+        },
+        "max_read": {
+          "description": "Key `correction.max_read`: correction budget of programs that only\nread. Default `8`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 8
+        },
+        "max_effect": {
+          "description": "Key `correction.max_effect`: correction budget of programs that change\nsomething. Default `4`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 4
+        },
+        "require_first_char": {
+          "description": "Key `correction.require_first_char`: fuzzy correction of names keeps\nthe first character. Default `true`.",
+          "type": "boolean",
+          "default": true
+        },
+        "candidates_ttl": {
+          "description": "Key `correction.candidates_ttl`: lifetime of candidates that can be\naccepted after an ambiguous program. Default `10m`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "10m"
+        },
+        "auto_accept": {
+          "description": "Key `correction.auto_accept`: which ambiguous programs run without\n`accept`. `none` accepts nothing; `case_only` runs a program whose\nonly candidate differs from the written program by the letter case of\ncommand names, and reports the correction. Default `none`.",
+          "$ref": "#/$defs/AutoAccept",
+          "default": "none"
+        }
+      }
+    },
+    "DurationSetting": {
+      "description": "Duration with units ms, s, m, h, d or w, for example \"30m\", \"1500ms\" or \"1h30m\".",
+      "type": "string",
+      "pattern": "^([0-9]+(ms|s|m|h|d|w))+$"
+    },
+    "AutoAccept": {
+      "description": "Ambiguous programs that run without `accept`.",
+      "oneOf": [
+        {
+          "description": "No ambiguous program runs without `accept`.",
+          "type": "string",
+          "const": "none"
+        },
+        {
+          "description": "The only candidate differs from the program by the letter case of\ncommand names.",
+          "type": "string",
+          "const": "case_only"
+        }
+      ]
+    },
+    "ScopeConfig": {
+      "description": "Section `[scope]`.",
+      "type": "object",
+      "properties": {
+        "base": {
+          "description": "Key `scope.base`, variable `NURT_BASE`: absolute directory for\nrelative paths. Default none.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "project_roots": {
+          "description": "Key `scope.project_roots`, variable `NURT_PROJECT_ROOTS` (list\nseparated by `:`, `;` on Windows): project directories; changes outside\nthem are reported as `outside_project`. Default empty.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "trusted_projects": {
+          "description": "Key `scope.trusted_projects`, variable `NURT_TRUSTED_PROJECTS`:\nprojects whose `.nurt.toml` may change `nurt-trash.*` and `nurt-log.*`. Set only in the\nsystem or user file, the `NURT_CONFIG` file or the variable; never in a\nproject file or at run time. Default empty.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "approve_targets": {
+          "description": "Key `scope.approve_targets`: number of targets, summed over the\nprogram, from which the report of a change gets the entry\n`target_count_high`; the change is applied. `0` turns the check off.\nNot a key of a project file. Default `5000`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 5000
+        },
+        "approve_bytes": {
+          "description": "Key `scope.approve_bytes`: size of a change (the larger of the sizes\nbefore and after, summed over the targets) from which the report gets\nthe entry `target_count_high`; the change is applied. `0` turns the\ncheck off. Not a key of a project file. Default `10gib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "10gib"
+        },
+        "zones": {
+          "description": "Key `scope.zones`: the rule of the zones of risk. With `true` a\nprogram needs an approval, whatever its size, when it runs a critical\ncommand (`git.push` with force or delete, `disks.format`,\n`disks.partition`, `directory.remove`, `power.shutdown`, `erase`) or runs with\nelevated rights; `false` turns the approval off. Not a key of a\nproject file. Default `true`.",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "SizeSetting": {
+      "description": "Size with a unit b, kb, mb, gb, tb (powers of 1000) or kib, mib, gib, tib (powers of 1024), for example \"2gib\"; an integer means bytes.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(b|kb|mb|gb|tb|kib|mib|gib|tib)?$"
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        }
+      ]
+    },
+    "NurtTrashConfig": {
+      "description": "Section `[nurt-trash]`: keeping the previous content of changed files in\nthe trash (`nurt.trash`), so that `undo` can restore it.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Key `nurt-trash.enabled`, variable `NURT_TRASH`: keep the previous\ncontent of changes in the trash. Default `true`.",
+          "type": "boolean",
+          "default": true
+        },
+        "max_age": {
+          "description": "Key `nurt-trash.max_age`, variable `NURT_TRASH_MAX_AGE`: how long the\ntrash keeps previous content (`10s..365d` or `unlimited`). Default\n`24h`.",
+          "$ref": "#/$defs/AgeLimit",
+          "default": "1d"
+        },
+        "max_size": {
+          "description": "Key `nurt-trash.max_size`, variable `NURT_TRASH_MAX_SIZE`: size budget\nper volume (size, percentage of capacity, percentage of free space or\n`unlimited`). Default `10%` of the capacity, at least `max_size_min`\nand at most `max_size_max`; the space reserve always applies.",
+          "$ref": "#/$defs/SizeLimit",
+          "default": "10%"
+        },
+        "max_size_min": {
+          "description": "Key `nurt-trash.max_size_min`: lower clamp of percentage budgets.\nDefault `2gib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "2gib"
+        },
+        "max_size_max": {
+          "description": "Key `nurt-trash.max_size_max`: upper clamp of percentage budgets.\nDefault `50gib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "50gib"
+        },
+        "max_size_total": {
+          "description": "Key `nurt-trash.max_size_total`: budget summed over all volumes.\nDefault `unlimited`.",
+          "$ref": "#/$defs/ByteLimit",
+          "default": "unlimited"
+        },
+        "max_op_size": {
+          "description": "Key `nurt-trash.max_op_size`, variable `NURT_TRASH_MAX_OP_SIZE`: limit\nof a single operation. Default `unlimited`.",
+          "$ref": "#/$defs/ByteLimit",
+          "default": "unlimited"
+        },
+        "oversize": {
+          "description": "Key `nurt-trash.oversize`, variable `NURT_TRASH_OVERSIZE`: operation\nlarger than the budget (`skip` or `keep`). Default `skip`.",
+          "$ref": "#/$defs/Oversize",
+          "default": "skip"
+        },
+        "age_clock": {
+          "description": "Key `nurt-trash.age_clock`: clock of entry age (`wall` or `active`).\nDefault `wall`.",
+          "$ref": "#/$defs/AgeClock",
+          "default": "wall"
+        },
+        "floor": {
+          "description": "Keys `nurt-trash.floor.*`: protection floor of the age limit.",
+          "$ref": "#/$defs/NurtTrashFloor",
+          "default": {
+            "max_age": null
+          }
+        },
+        "pin_max_age": {
+          "description": "Key `nurt-trash.pin_max_age`: default duration of `trash.pin`. Default\n`24h`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "1d"
+        },
+        "overwrite": {
+          "description": "Key `nurt-trash.overwrite`, variable `NURT_TRASH_OVERWRITE`: keeping\noverwritten files (`exchange` or `clone_or_copy`). Default `exchange`.",
+          "$ref": "#/$defs/OverwriteStrategy",
+          "default": "exchange"
+        },
+        "dir_name": {
+          "description": "Key `nurt-trash.dir_name`: name of the directory that holds the command\nlog (`nurt.log`) and the trash (`nurt.trash`) on a volume without the\nsystem directories that `nurt setup` prepares. Default `.nurt`.",
+          "type": "string",
+          "default": ".nurt"
+        },
+        "anchors": {
+          "description": "Key `nurt-trash.anchors`, variable `NURT_TRASH_ANCHORS` (list separated\nby `:`, `;` on Windows): directories that hold the command log and the\ntrash instead of the system directories and the highest writable\ndirectory of a volume. The trash of a volume lies in the first listed\ndirectory on that volume, a volume without one keeps no trash, and the\ncommand log lies in the first listed directory on the volume of the\nstate directory, otherwise in the state directory. Test harnesses and\nsandboxes use it to keep their changes apart from the trash of the\naccount. Default empty.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "volumes": {
+          "description": "Keys `nurt-trash.volumes.*`: trash on network and removable volumes.",
+          "$ref": "#/$defs/VolumeClasses",
+          "default": {
+            "network": false,
+            "removable": false
+          }
+        },
+        "volume": {
+          "description": "Keys `nurt-trash.volume.\"<mount point>\".*`: settings of one volume.\nDefault empty.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/VolumeOverride"
+          },
+          "default": {}
+        }
+      }
+    },
+    "AgeLimit": {
+      "description": "Duration 10s..365d (for example \"30m\"), or \"unlimited\".",
+      "type": "string",
+      "pattern": "^(unlimited|([0-9]+(ms|s|m|h|d|w))+)$"
+    },
+    "SizeLimit": {
+      "description": "Size (for example \"20gib\"), percentage of the volume capacity (\"10%\"), percentage of the free space (\"50%free\") or \"unlimited\".",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(unlimited|[0-9]+(\\.[0-9]{1,2})?%(free)?|[0-9]+(\\.[0-9]+)?(b|kb|mb|gb|tb|kib|mib|gib|tib)?)$"
+        },
+        {
+          "type": "integer",
+          "minimum": 1048576
+        }
+      ]
+    },
+    "ByteLimit": {
+      "description": "Size (for example \"256mib\") or \"unlimited\".",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(unlimited|[0-9]+(\\.[0-9]+)?(b|kb|mb|gb|tb|kib|mib|gib|tib)?)$"
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        }
+      ]
+    },
+    "Oversize": {
+      "description": "Handling of an operation larger than the size budget of the trash.",
+      "oneOf": [
+        {
+          "description": "Perform the operation without keeping the previous content; the report\nmarks it as irreversible (`too_large_for_trash`).",
+          "type": "string",
+          "const": "skip"
+        },
+        {
+          "description": "Keep the entry above the budget; other entries expire first.",
+          "type": "string",
+          "const": "keep"
+        }
+      ]
+    },
+    "AgeClock": {
+      "description": "Clock that measures the age of log entries.",
+      "oneOf": [
+        {
+          "description": "Wall-clock time; entries age while the computer sleeps or is off.",
+          "type": "string",
+          "const": "wall"
+        },
+        {
+          "description": "Time the computer is running; sleep and power-off do not count.",
+          "type": "string",
+          "const": "active"
+        }
+      ]
+    },
+    "NurtTrashFloor": {
+      "description": "Section `[nurt-trash.floor]`: lowest age limit that other settings cannot\ngo below. A lower value is raised to the floor and the change is noted in\n`log.status`. A value that comes from a project file is raised at least to\n[`PROJECT_FLOOR_MAX_AGE`].",
+      "type": "object",
+      "properties": {
+        "max_age": {
+          "description": "Key `nurt-trash.floor.max_age`: lowest age limit. Default none.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgeLimit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      }
+    },
+    "OverwriteStrategy": {
+      "description": "Strategy of keeping the previous content of an overwritten file.",
+      "oneOf": [
+        {
+          "description": "Keep the old file by exchanging names (or a backup name or hard link),\nfalling back to a clone or a copy.",
+          "type": "string",
+          "const": "exchange"
+        },
+        {
+          "description": "Keep a clone when the volume supports it, otherwise a copy.",
+          "type": "string",
+          "const": "clone_or_copy"
+        }
+      ]
+    },
+    "VolumeClasses": {
+      "description": "Section `[nurt-trash.volumes]`.",
+      "type": "object",
+      "properties": {
+        "network": {
+          "description": "Key `nurt-trash.volumes.network`, variable `NURT_TRASH_NETWORK`: keep a\ntrash on network volumes. Default `false`.",
+          "type": "boolean",
+          "default": false
+        },
+        "removable": {
+          "description": "Key `nurt-trash.volumes.removable`, variable `NURT_TRASH_REMOVABLE`:\nkeep a log on removable volumes. Default `false`.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "VolumeOverride": {
+      "description": "Table `[nurt-trash.volume.\"<mount point>\"]`: settings of one volume; absent\nkeys are inherited.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Log enabled on this volume.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "reserve": {
+          "description": "Space reserve of this volume.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SizeOrPercent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "soft": {
+          "description": "Soft threshold of this volume.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SizeOrPercent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_ops": {
+          "description": "Step limit on this volume.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StepLimit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_age": {
+          "description": "Age limit on this volume.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgeLimit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "max_size": {
+          "description": "Size budget on this volume.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SizeLimit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      }
+    },
+    "SizeOrPercent": {
+      "description": "Size (for example \"5gib\") or percentage of the volume capacity (for example \"15%\").",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^([0-9]+(\\.[0-9]{1,2})?%|[0-9]+(\\.[0-9]+)?(b|kb|mb|gb|tb|kib|mib|gib|tib)?)$"
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        }
+      ]
+    },
+    "StepLimit": {
+      "description": "Number of steps 1..100000, or \"unlimited\".",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        {
+          "const": "unlimited"
+        }
+      ]
+    },
+    "NurtLogConfig": {
+      "description": "Section `[nurt-log]`: steps of the operation log (`nurt.log`) that `undo`\ncan reverse.",
+      "type": "object",
+      "properties": {
+        "max_ops": {
+          "description": "Key `nurt-log.max_ops`, variable `NURT_LOG_MAX_OPS`: number of recent\nchanging operations that can be undone (`1..100000` or `unlimited`).\nDefault `30`.",
+          "$ref": "#/$defs/StepLimit",
+          "default": 30
+        },
+        "floor": {
+          "description": "Keys `nurt-log.floor.*`: protection floor of the step limit.",
+          "$ref": "#/$defs/NurtLogFloor",
+          "default": {
+            "max_ops": null
+          }
+        },
+        "session_idle": {
+          "description": "Key `nurt-log.session_idle`: time without an operation of a session\nafter which the session counts as ended. The newest\n`nurt-log.session_max_ops` entries of a session that has not ended are\nkept whatever their number and age (`nurt-log.max_ops`,\n`nurt-trash.max_age`); its older entries and the entries of an ended\nsession expire by the limits. The size budget and the need for free\nspace apply to every entry. Default `4h`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "4h"
+        },
+        "session_max_ops": {
+          "description": "Key `nurt-log.session_max_ops`: number of the newest entries of a\nsession that has not ended which the step and age limits do not expire\n(`1..100000` or `unlimited`). Default `500`.",
+          "$ref": "#/$defs/StepLimit",
+          "default": 500
+        },
+        "count_undo_as_op": {
+          "description": "Key `nurt-log.count_undo_as_op`: an undo counts as a step. Default\n`true`.",
+          "type": "boolean",
+          "default": true
+        },
+        "history_keep": {
+          "description": "Key `nurt-log.history_keep`: number of expired entries whose metrics\nare kept for `history`. Default `1000`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 1000
+        }
+      }
+    },
+    "NurtLogFloor": {
+      "description": "Section `[nurt-log.floor]`: lowest step limit that other settings cannot\ngo below. A lower value is raised to the floor and the change is noted in\n`log.status`. A value that comes from a project file is raised at least to\n[`PROJECT_FLOOR_MAX_OPS`].",
+      "type": "object",
+      "properties": {
+        "max_ops": {
+          "description": "Key `nurt-log.floor.max_ops`: lowest step limit. Default none.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StepLimit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      }
+    },
+    "SpaceConfig": {
+      "description": "Section `[space]`.",
+      "type": "object",
+      "properties": {
+        "reserve": {
+          "description": "Key `space.reserve`, variable `NURT_SPACE_RESERVE`: free space that\nthe log never takes (size or percentage of capacity). Default\n`15%`.",
+          "$ref": "#/$defs/SizeOrPercent",
+          "default": "15%"
+        },
+        "reserve_min": {
+          "description": "Key `space.reserve_min`: lower clamp of a percentage reserve. Default\n`5gib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "5gib"
+        },
+        "reserve_max": {
+          "description": "Key `space.reserve_max`: upper clamp of a percentage reserve. Default\n`50gib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "50gib"
+        },
+        "soft": {
+          "description": "Key `space.soft`, variable `NURT_SPACE_SOFT`: soft threshold at which\nthe service starts releasing trash data. Default none: reserve plus\nthe larger of 5 % and 2 GiB, no more than reserve plus 20 GiB.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SizeOrPercent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "margin": {
+          "description": "Key `space.margin`: margin above the reserve. Default none: the\nsmaller of 1 % and 1 GiB.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SizeOrPercent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "warn_below": {
+          "description": "Key `space.warn_below`: free space of the volume of a target below\nwhich a write is reported with the note `low_space`, measured after the\nwrite (size or percentage of capacity). `0` turns the note off.\nDefault `1gib`.",
+          "$ref": "#/$defs/SizeOrPercent",
+          "default": "1gib"
+        },
+        "poll_ms": {
+          "description": "Key `space.poll_ms`, variable `NURT_SPACE_POLL_MS`: period of free\nspace measurement in milliseconds. Default `250`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 250
+        },
+        "poll_fast_ms": {
+          "description": "Key `space.poll_fast_ms`: measurement period near a threshold, in\nmilliseconds. Default `50`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 50
+        },
+        "heartbeat_ms": {
+          "description": "Key `space.heartbeat_ms`: heartbeat period of the service, in\nmilliseconds. Default `500`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 500
+        },
+        "heartbeat_max_age_ms": {
+          "description": "Key `space.heartbeat_max_age_ms`: age after which a heartbeat is stale,\nin milliseconds. Default `2000`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 2000
+        },
+        "sync_budget_ms": {
+          "description": "Key `space.sync_budget_ms`: budget of synchronous release before a\nwrite, in milliseconds. Default `1500`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 1500
+        },
+        "settle_ms": {
+          "description": "Key `space.settle_ms`: wait for free space to grow after a release, in\nmilliseconds. Default `1000`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 1000
+        },
+        "quota_aware": {
+          "description": "Key `space.quota_aware`: take quotas of the account into account.\nDefault `true`.",
+          "type": "boolean",
+          "default": true
+        },
+        "volume_probe_ms": {
+          "description": "Key `space.volume_probe_ms`: time limit for asking the recorded\nvolumes at start, in milliseconds. A volume that does not answer in\ntime is skipped for the session. Default `1500`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 1500
+        }
+      }
+    },
+    "RunConfig": {
+      "description": "Section `[run]`.",
+      "type": "object",
+      "properties": {
+        "timeout": {
+          "description": "Key `run.timeout`, variable `NURT_RUN_TIMEOUT`: time limit of a\nprogram; `0s` is no limit. Default `0s`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "0s"
+        },
+        "wait": {
+          "description": "Key `run.wait`, variable `NURT_RUN_WAIT`: time to wait in the\nforeground before a program continues in the background. Default `3s`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "3s"
+        },
+        "idle_timeout": {
+          "description": "Key `run.idle_timeout`: time without output and processor activity\nafter which a program is reported as stalled. Default `60s`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "1m"
+        },
+        "kill_grace": {
+          "description": "Key `run.kill_grace`: time between the termination request and killing\nthe process group. Default `5s`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "5s"
+        },
+        "env_defaults": {
+          "description": "Table `run.env_defaults`: variables added to the environment of every\nprogram. Default `PYTHONUTF8`, `PYTHONIOENCODING`, `NO_COLOR`, `TERM`,\n`GIT_TERMINAL_PROMPT`, `PAGER`, `GIT_PAGER`, `DEBIAN_FRONTEND`.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {
+            "PYTHONUTF8": "1",
+            "PYTHONIOENCODING": "utf-8",
+            "NO_COLOR": "1",
+            "TERM": "dumb",
+            "GIT_TERMINAL_PROMPT": "0",
+            "PAGER": "cat",
+            "GIT_PAGER": "cat",
+            "DEBIAN_FRONTEND": "noninteractive"
+          }
+        },
+        "track_changes": {
+          "description": "Key `run.track_changes`: detection of file changes (`auto`, `scan`,\n`events` or `none`). Default `auto`.",
+          "$ref": "#/$defs/TrackChanges",
+          "default": "auto"
+        },
+        "track_ignore": {
+          "description": "Key `run.track_ignore`: names excluded from change detection. Default\n`[\".git\"]`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            ".git"
+          ]
+        },
+        "preimage": {
+          "description": "Key `run.preimage`: keep previous content before a program runs\n(`auto` or `off`). Default `auto`.",
+          "$ref": "#/$defs/PreimageMode",
+          "default": "auto"
+        },
+        "preimage_budget": {
+          "description": "Key `run.preimage_budget`: time budget of keeping previous content.\nDefault `1500ms`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "1500ms"
+        },
+        "preimage_max_entries": {
+          "description": "Key `run.preimage_max_entries`: largest number of files kept. Default\n`20000`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 20000
+        },
+        "preimage_copy_max": {
+          "description": "Key `run.preimage_copy_max`: largest amount copied when cloning is not\navailable. Default `256mib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "256mib"
+        },
+        "preimage_exclude": {
+          "description": "Key `run.preimage_exclude`: names never kept. Default `node_modules`,\n`.git`, `target`, `build`, `dist`, `.venv`, `__pycache__`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "node_modules",
+            ".git",
+            "target",
+            "build",
+            "dist",
+            ".venv",
+            "__pycache__"
+          ]
+        },
+        "irreversible_patterns": {
+          "description": "Key `run.irreversible_patterns`: argument patterns added to the\nbuilt-in table of programs with effects outside the computer, for\nexample `\"deploy-tool publish\"`; tokens are separated by spaces, `*`\nmatches any token and `a|b` matches alternatives. The built-in table\ncannot be removed. Default empty.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "parallel": {
+          "description": "Key `run.parallel`: default number of batches run at the same time.\nDefault `1`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 1
+        },
+        "spool_max": {
+          "description": "Key `run.spool_max`: largest output kept per program: its first part\nand, up to a quarter of the limit (at most 64 MiB), its last part; the\nbytes between them are omitted, marked in the file and reported.\n`unlimited` keeps everything. Default `1gib`.",
+          "$ref": "#/$defs/ByteLimit",
+          "default": "1gib"
+        },
+        "supervisor": {
+          "description": "Key `run.supervisor`: supervision of background programs (`auto` or\n`none`). Default `auto`.",
+          "$ref": "#/$defs/Supervisor",
+          "default": "auto"
+        },
+        "waits_threshold": {
+          "description": "Key `run.waits_threshold`: waiting time above which a program is listed\namong the waits of a checked program. Default `3s`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "3s"
+        },
+        "max_wait": {
+          "description": "Key `run.max_wait`: longest time one call of `jobs` waits for jobs\n(`wait` with `until`). A longer `wait` is shortened to it. Default\n`10m`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "10m"
+        },
+        "denied_shells": {
+          "description": "Key `run.denied_shells`, variable `NURT_RUN_DENIED_SHELLS` (an empty\nvalue allows every shell): shells that `run` does not start, by the name\nof the program without its directory and `.exe`; Nurt replaces them, so\na run of one of them (`run [\"bash\", \"-c\", \"...\"]`, `shell: bash`, also\nafter `env`, `sudo`, `timeout` and similar) is refused with\n`E_SHELL_DENIED` before anything runs. An empty list allows every\nshell. Default `bash`, `sh`, `dash`, `ash`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "bash",
+            "sh",
+            "dash",
+            "ash"
+          ]
+        }
+      }
+    },
+    "TrackChanges": {
+      "description": "Detection of file changes made by a program started with `run`.",
+      "oneOf": [
+        {
+          "description": "Scan of the watched paths, accelerated by file system events.",
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "description": "Scan of the watched paths before and after the program.",
+          "type": "string",
+          "const": "scan"
+        },
+        {
+          "description": "File system events only.",
+          "type": "string",
+          "const": "events"
+        },
+        {
+          "description": "No detection.",
+          "type": "string",
+          "const": "none"
+        }
+      ]
+    },
+    "PreimageMode": {
+      "description": "Keeping the previous content of files before a program runs.",
+      "oneOf": [
+        {
+          "description": "Clone or copy the declared and watched files within the configured\nbudget and limits.",
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "description": "Do not keep previous content; changed files are reported as\nirreversible.",
+          "type": "string",
+          "const": "off"
+        }
+      ]
+    },
+    "Supervisor": {
+      "description": "Supervision of programs that continue in the background after the command\nline interface exits.",
+      "oneOf": [
+        {
+          "description": "A long-lived process supervises background programs: the embedding\nprocess, or a detached supervisor started by the command line.",
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "description": "Background programs are available only inside a long-lived process.",
+          "type": "string",
+          "const": "none"
+        }
+      ]
+    },
+    "OutputConfig": {
+      "description": "Section `[output]`.",
+      "type": "object",
+      "properties": {
+        "language": {
+          "description": "Key `output.language`, variable `NURT_LANGUAGE`: language of messages\nand help (`en` or `pl`). Default `en`.",
+          "$ref": "#/$defs/Language",
+          "default": "en"
+        },
+        "color": {
+          "description": "Key `output.color`, variable `NURT_COLOR`: colours for people (`auto`,\n`always` or `never`). Default `auto`.",
+          "$ref": "#/$defs/ColorMode",
+          "default": "auto"
+        },
+        "head": {
+          "description": "Key `output.head`: first lines of program output kept in the record of\na run; `0` is no limit of lines, so that the budget of the response\n(`output.budget_chars`) is the only limit. Default `0`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 0
+        },
+        "tail": {
+          "description": "Key `output.tail`: last lines of program output kept in the record of\na run; `0` is no limit of lines. Default `0`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 0
+        },
+        "max_bytes": {
+          "description": "Key `output.max_bytes`: bytes of text of one program output stream\nkept in the record of a run (the whole output stays in the spool\nfile); `0` is no limit. Default `1048576`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 1048576
+        },
+        "budget_chars": {
+          "description": "Key `output.budget_chars`: characters\nof the text of a response. A text up to the budget is given whole; a\nlonger text is cut at the end of the last line that fits, ends with\n`more: next`, and `next` gives the following budget of the same text\n(`next all` gives the rest). A call overrides it with `budget_chars`;\n`0` is no limit. Default `4000`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 4000
+        },
+        "first_chars": {
+          "description": "Key `output.first_chars`: the earlier name of `output.budget_chars`.\nWhen the key is set it takes the place of the budget; it never cuts\nbelow the budget unless it is set explicitly. Default none.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "spool_ttl": {
+          "description": "Key `output.spool_ttl`: lifetime of files with complete program output.\nDefault `1h`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "1h"
+        },
+        "results_dir": {
+          "description": "Key `output.results_dir`, variable `NURT_RESULTS_DIR`: directory of\ncomplete results saved to files. Default none: `results` in the state\ndirectory.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      }
+    },
+    "Language": {
+      "description": "Language of messages and help.",
+      "oneOf": [
+        {
+          "description": "English.",
+          "type": "string",
+          "const": "en"
+        },
+        {
+          "description": "Polish.",
+          "type": "string",
+          "const": "pl"
+        }
+      ]
+    },
+    "ColorMode": {
+      "description": "Colour output for people.",
+      "oneOf": [
+        {
+          "description": "Colours when the output is a terminal and `NO_COLOR` is not set.",
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "description": "Always colours.",
+          "type": "string",
+          "const": "always"
+        },
+        {
+          "description": "Never colours.",
+          "type": "string",
+          "const": "never"
+        }
+      ]
+    },
+    "ReportConfig": {
+      "description": "Section `[report]`.",
+      "type": "object",
+      "properties": {
+        "mass_threshold": {
+          "description": "Key `report.mass_threshold`: number of targets from which an operation\nis reported as a bulk operation. Default `200`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 200
+        },
+        "diff_max_hunks": {
+          "description": "Key `report.diff_max_hunks`: hunks in the sample of differences.\nDefault `20`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 20
+        },
+        "diff_max_lines": {
+          "description": "Key `report.diff_max_lines`: lines in the sample of differences.\nDefault `200`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 200
+        },
+        "notable": {
+          "description": "Keys `report.notable.*`: thresholds of notable effects.",
+          "$ref": "#/$defs/NotableThresholds",
+          "default": {
+            "mass_files": 100,
+            "mass_bytes": "1gib",
+            "mass_ratio": 0.8,
+            "shrink_ratio": 0.5,
+            "per_file_repl": 100,
+            "targets_high": 500
+          }
+        }
+      }
+    },
+    "NotableThresholds": {
+      "description": "Section `[report.notable]`.",
+      "type": "object",
+      "properties": {
+        "mass_files": {
+          "description": "Key `report.notable.mass_files`: deleted files from which\n`mass_delete` is reported. Default `100`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 100
+        },
+        "mass_bytes": {
+          "description": "Key `report.notable.mass_bytes`: deleted bytes from which\n`mass_delete` is reported. Default `1gib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "1gib"
+        },
+        "mass_ratio": {
+          "description": "Key `report.notable.mass_ratio`: share of a directory deleted from\nwhich `mass_delete` is reported. Default `0.8`.",
+          "type": "number",
+          "format": "double",
+          "default": 0.8
+        },
+        "shrink_ratio": {
+          "description": "Key `report.notable.shrink_ratio`: share of its size by which a file\nof at least 1 KiB shrinks from which `size_shrunk` is reported.\nDefault `0.5`.",
+          "type": "number",
+          "format": "double",
+          "default": 0.5
+        },
+        "per_file_repl": {
+          "description": "Key `report.notable.per_file_repl`: replacements in one file from which\n`many_per_file` is reported. Default `100`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 100
+        },
+        "targets_high": {
+          "description": "Key `report.notable.targets_high`: targets from which\n`target_count_high` is reported. Default `500`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 500
+        }
+      }
+    },
+    "ContinuationConfig": {
+      "description": "Section `[continuation]`.",
+      "type": "object",
+      "properties": {
+        "max_age": {
+          "description": "Key `continuation.max_age`: a continuation older than this expires.\nDefault `1h`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "1h"
+        },
+        "max_count": {
+          "description": "Key `continuation.max_count`: most continuations kept; the oldest is\nremoved first. Default `50`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 50
+        },
+        "max_size": {
+          "description": "Key `continuation.max_size`: most space of all kept results; the\noldest is removed first. Default `256mib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "256mib"
+        }
+      }
+    },
+    "TextConfig": {
+      "description": "Section `[text]`.",
+      "type": "object",
+      "properties": {
+        "legacy_encodings": {
+          "description": "Key `text.legacy_encodings`: legacy encodings considered when a file is\nnot valid UTF-8, in order. Default `windows-1250`, `ibm852`,\n`iso-8859-2`, `windows-1252`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "windows-1250",
+            "ibm852",
+            "iso-8859-2",
+            "windows-1252"
+          ]
+        },
+        "new_file_line_ending": {
+          "description": "Key `text.new_file_line_ending`: line ending of new files (`lf` or\n`crlf`). Default `lf`.",
+          "$ref": "#/$defs/LineEnding",
+          "default": "lf"
+        }
+      }
+    },
+    "LineEnding": {
+      "description": "Line ending of newly created text files.",
+      "oneOf": [
+        {
+          "description": "`\\n`.",
+          "type": "string",
+          "const": "lf"
+        },
+        {
+          "description": "`\\r\\n`.",
+          "type": "string",
+          "const": "crlf"
+        }
+      ]
+    },
+    "LimitsConfig": {
+      "description": "Section `[limits]`.",
+      "type": "object",
+      "properties": {
+        "max_records": {
+          "description": "Key `limits.max_records`, variable `NURT_MAX_RECORDS`: largest number\nof records held in memory by one stage; more is an error, never a\nsilent cut. Default `5000000`.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 5000000
+        },
+        "max_file_bytes_text": {
+          "description": "Key `limits.max_file_bytes_text`: largest file read as text. Default\n`1gib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "1gib"
+        },
+        "threads": {
+          "description": "Key `limits.threads`, variable `NURT_THREADS`: worker threads. Default\nnone: the number of processor cores.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        }
+      }
+    },
+    "LoopConfig": {
+      "description": "Section `[loop]`: limits of a `repeat` or a `while` without `limit`.",
+      "type": "object",
+      "properties": {
+        "max_iterations": {
+          "description": "Key `loop.max_iterations`: largest number of iterations of a loop\nwithout `limit`; reaching it ends the loop with `E_LIMIT` in `repeat`\nand normally in `while`. Default `10000`.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 10000
+        },
+        "max_time": {
+          "description": "Key `loop.max_time`: longest time of a loop without `limit`. Default\n`10m`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "10m"
+        }
+      }
+    },
+    "FunctionConfig": {
+      "description": "Section `[function]`: limits of the functions defined with `define`.",
+      "type": "object",
+      "properties": {
+        "max_depth": {
+          "description": "Key `function.max_depth`: deepest nesting of calls of functions;\ndeeper recursion ends with `E_LIMIT`. From 1 to\n[`FUNCTION_DEPTH_LIMIT`]; default `64`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 1,
+          "maximum": 1024,
+          "default": 64
+        }
+      }
+    },
+    "FsConfig": {
+      "description": "Section `[fs]`.",
+      "type": "object",
+      "properties": {
+        "sharing_retry_ms": {
+          "description": "Key `fs.sharing_retry_ms`: time of retries after a sharing violation\n(Windows), in milliseconds. Default `2000`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 2000
+        }
+      }
+    },
+    "CodeConfig": {
+      "description": "Section `[code]`.",
+      "type": "object",
+      "properties": {
+        "servers": {
+          "description": "Table `code.servers.\"<language>\"`: language servers. Default\n`pyright-langserver --stdio` (Python), `typescript-language-server\n--stdio` (TypeScript and JavaScript), `gopls` (Go), `rust-analyzer`\n(Rust), `clangd` (C and C++).",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/LanguageServerConfig"
+          },
+          "default": {
+            "python": {
+              "command": [
+                "pyright-langserver",
+                "--stdio"
+              ],
+              "init": null
+            },
+            "typescript": {
+              "command": [
+                "typescript-language-server",
+                "--stdio"
+              ],
+              "init": null
+            },
+            "javascript": {
+              "command": [
+                "typescript-language-server",
+                "--stdio"
+              ],
+              "init": null
+            },
+            "go": {
+              "command": [
+                "gopls"
+              ],
+              "init": null
+            },
+            "rust": {
+              "command": [
+                "rust-analyzer"
+              ],
+              "init": null
+            },
+            "c": {
+              "command": [
+                "clangd"
+              ],
+              "init": null
+            },
+            "cpp": {
+              "command": [
+                "clangd"
+              ],
+              "init": null
+            }
+          }
+        },
+        "servers_allow": {
+          "description": "Key `code.servers_allow`: servers that may be started (`all`, `off` or\na list of languages). Default `all`.",
+          "$ref": "#/$defs/ServerAllow",
+          "default": "all"
+        },
+        "server_idle": {
+          "description": "Key `code.server_idle`: time after which an unused server stops.\nDefault `10m`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "10m"
+        },
+        "server_retry": {
+          "description": "Key `code.server_retry`: time before a failed server is started again.\nDefault `5m`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "5m"
+        },
+        "max_servers": {
+          "description": "Key `code.max_servers`: servers running at the same time. Default `4`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 4
+        },
+        "timeout": {
+          "description": "Key `code.timeout`: time limit of a server request. Default `20s`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "20s"
+        },
+        "timeout_max": {
+          "description": "Key `code.timeout_max`: largest time limit a command may request.\nDefault `2m`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "2m"
+        },
+        "index_max_files": {
+          "description": "Key `code.index_max_files`: largest number of files indexed for\nsyntax analysis. Default `20000`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 20000
+        },
+        "file_bytes_max": {
+          "description": "Key `code.file_bytes_max`: largest file analysed. Default `1mib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "1mib"
+        },
+        "diagnostics_quiet": {
+          "description": "Key `code.diagnostics_quiet`: time without new diagnostics after which\ndiagnostics are considered complete (at least `50ms`). Default\n`1500ms`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "1500ms"
+        }
+      }
+    },
+    "LanguageServerConfig": {
+      "description": "Table `[code.servers.\"<language>\"]`: one language server.",
+      "type": "object",
+      "properties": {
+        "command": {
+          "description": "Program and arguments; the program is found in `PATH`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "init": {
+          "description": "Initialization options sent to the server. Default none.",
+          "default": null
+        }
+      }
+    },
+    "ServerAllow": {
+      "description": "Language servers that may be started: all, none, or the listed languages.",
+      "anyOf": [
+        {
+          "description": "`\"all\"` or `\"off\"`.",
+          "$ref": "#/$defs/ServerAllowMode"
+        },
+        {
+          "description": "Names of languages whose servers may be started.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "ServerAllowMode": {
+      "description": "Mode of the language server allowance.",
+      "oneOf": [
+        {
+          "description": "Every configured server may be started.",
+          "type": "string",
+          "const": "all"
+        },
+        {
+          "description": "No server is started; code commands use syntax analysis only.",
+          "type": "string",
+          "const": "off"
+        }
+      ]
+    },
+    "DocumentsConfig": {
+      "description": "Section `[documents]`.",
+      "type": "object",
+      "properties": {
+        "max_bytes": {
+          "description": "Key `documents.max_bytes`: largest structured document read. Default\n`256mib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "256mib"
+        },
+        "yaml_version": {
+          "description": "Key `documents.yaml_version`: YAML version of documents without a\ndirective (`1.1` or `1.2`). Default `1.2`.",
+          "$ref": "#/$defs/YamlVersion",
+          "default": "1.2"
+        },
+        "xml_external_entities": {
+          "description": "Key `documents.xml_external_entities`: resolve external entities of XML\ndocuments. Default `false`.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "YamlVersion": {
+      "description": "YAML version assumed when a document does not declare one.",
+      "oneOf": [
+        {
+          "description": "YAML 1.1 (`yes`, `no`, `on`, `off` are booleans).",
+          "type": "string",
+          "const": "1.1"
+        },
+        {
+          "description": "YAML 1.2.",
+          "type": "string",
+          "const": "1.2"
+        }
+      ]
+    },
+    "SqlConfig": {
+      "description": "Section `[sql]`.",
+      "type": "object",
+      "properties": {
+        "busy_timeout": {
+          "description": "Key `sql.busy_timeout`: wait for a locked SQLite database. Default\n`5s`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "5s"
+        }
+      }
+    },
+    "ProgramsConfig": {
+      "description": "Section `[programs]`.",
+      "type": "object",
+      "properties": {
+        "catalogs": {
+          "description": "Key `programs.catalogs`, variable `NURT_PROGRAMS_CATALOGS`: external\ncatalogs of programs in the format `nurt-program-catalog/1`; without\nthem the commands describe installed programs. Default empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CatalogSource"
+          },
+          "default": []
+        },
+        "index_dir": {
+          "description": "Key `programs.index_dir`: directory of the program index. Default none:\nthe cache directory of the user.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "help_timeout": {
+          "description": "Key `programs.help_timeout`: time limit of reading the help of a\nprogram on request. Default `3s`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "3s"
+        },
+        "sources_disabled": {
+          "description": "Key `programs.sources_disabled`: sources of program information that\nare not used (`path`, `package`, `app`, `man`, `catalog`). Default\nempty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProgramSource"
+          },
+          "default": []
+        }
+      }
+    },
+    "CatalogSource": {
+      "description": "External catalog of programs: a path, or a table with options.",
+      "anyOf": [
+        {
+          "description": "Path of a catalog file or directory.",
+          "type": "string"
+        },
+        {
+          "description": "Catalog with options.",
+          "$ref": "#/$defs/CatalogEntry"
+        }
+      ]
+    },
+    "CatalogEntry": {
+      "description": "External catalog of programs with options.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Path of the catalog file or directory.",
+          "type": "string"
+        },
+        "priority": {
+          "description": "Order among catalogs; a higher priority wins when catalogs describe\nthe same program. Default `0`.",
+          "type": "integer",
+          "format": "int32",
+          "default": 0
+        },
+        "enabled": {
+          "description": "Whether the catalog is used. Default `true`.",
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "ProgramSource": {
+      "description": "Source of information about installed programs.",
+      "oneOf": [
+        {
+          "description": "Programs found in `PATH`.",
+          "type": "string",
+          "const": "path"
+        },
+        {
+          "description": "Databases of package managers.",
+          "type": "string",
+          "const": "package"
+        },
+        {
+          "description": "Applications registered with the operating system.",
+          "type": "string",
+          "const": "app"
+        },
+        {
+          "description": "Manual pages and `whatis`.",
+          "type": "string",
+          "const": "man"
+        },
+        {
+          "description": "External catalogs in the format `nurt-program-catalog/1`.",
+          "type": "string",
+          "const": "catalog"
+        }
+      ]
+    },
+    "HttpConfig": {
+      "description": "Section `[http]`.",
+      "type": "object",
+      "properties": {
+        "proxy": {
+          "description": "Key `http.proxy`, variable `NURT_HTTP_PROXY` (also `HTTP_PROXY`,\n`HTTPS_PROXY`, `NO_PROXY`): proxy of HTTP requests and Git fetches.\nDefault none: the system setting.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      }
+    },
+    "GitConfig": {
+      "description": "Section `[git]`.",
+      "type": "object",
+      "properties": {
+        "trash_refs": {
+          "description": "Key `git.trash_refs`: keep deleted branches under `refs/nurt/trash/`.\nDefault `false`.",
+          "type": "boolean",
+          "default": false
+        },
+        "hooks": {
+          "description": "Keys `git.hooks.*`.",
+          "$ref": "#/$defs/GitHooksConfig",
+          "default": {
+            "timeout": "10m"
+          }
+        },
+        "ssh": {
+          "description": "Keys `git.ssh.*`.",
+          "$ref": "#/$defs/GitSshConfig",
+          "default": {
+            "known_hosts": "strict",
+            "identity_files": []
+          }
+        },
+        "signing": {
+          "description": "Keys `git.signing.*`.",
+          "$ref": "#/$defs/GitSigningConfig",
+          "default": {
+            "key_file": null,
+            "openpgp_source": null
+          }
+        },
+        "checkpoint": {
+          "description": "Keys `git.checkpoint.*`.",
+          "$ref": "#/$defs/GitCheckpointConfig",
+          "default": {
+            "keep": 50
+          }
+        },
+        "status": {
+          "description": "Keys `git.status.*`.",
+          "$ref": "#/$defs/GitStatusConfig",
+          "default": {
+            "limit": 200
+          }
+        },
+        "network": {
+          "description": "Keys `git.network.*`.",
+          "$ref": "#/$defs/GitNetworkConfig",
+          "default": {
+            "timeout": "5m"
+          }
+        }
+      }
+    },
+    "GitHooksConfig": {
+      "description": "Section `[git.hooks]`.",
+      "type": "object",
+      "properties": {
+        "timeout": {
+          "description": "Key `git.hooks.timeout`: time limit of a repository hook. Default\n`10m`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "10m"
+        }
+      }
+    },
+    "GitSshConfig": {
+      "description": "Section `[git.ssh]`.",
+      "type": "object",
+      "properties": {
+        "known_hosts": {
+          "description": "Key `git.ssh.known_hosts`: verification of host keys (`strict` or\n`accept_new`). Default `strict`.",
+          "$ref": "#/$defs/KnownHosts",
+          "default": "strict"
+        },
+        "identity_files": {
+          "description": "Key `git.ssh.identity_files`: private key files. Default empty: the\nstandard identity files of the user.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        }
+      }
+    },
+    "KnownHosts": {
+      "description": "Verification of SSH host keys.",
+      "oneOf": [
+        {
+          "description": "Only hosts present in the known hosts files.",
+          "type": "string",
+          "const": "strict"
+        },
+        {
+          "description": "Unknown hosts are accepted and recorded; changed keys are refused.",
+          "type": "string",
+          "const": "accept_new"
+        }
+      ]
+    },
+    "GitSigningConfig": {
+      "description": "Section `[git.signing]`.",
+      "type": "object",
+      "properties": {
+        "key_file": {
+          "description": "Key `git.signing.key_file`: key file for signing commits when the\nrepository configuration does not name one. Default none.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "openpgp_source": {
+          "description": "Key `git.signing.openpgp_source`: the only holder of the secret key\nused for OpenPGP signatures (`gpg_agent` or `key_file`). Default none:\ngpg-agent first, then the key file.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpenPgpSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      }
+    },
+    "OpenPgpSource": {
+      "description": "Holder of the secret key for OpenPGP signatures.",
+      "oneOf": [
+        {
+          "description": "A running gpg-agent.",
+          "type": "string",
+          "const": "gpg_agent"
+        },
+        {
+          "description": "The key file named by `git.signing.key_file`.",
+          "type": "string",
+          "const": "key_file"
+        }
+      ]
+    },
+    "GitCheckpointConfig": {
+      "description": "Section `[git.checkpoint]`.",
+      "type": "object",
+      "properties": {
+        "keep": {
+          "description": "Key `git.checkpoint.keep`: checkpoints kept per repository. Default\n`50`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 50
+        }
+      }
+    },
+    "GitStatusConfig": {
+      "description": "Section `[git.status]`.",
+      "type": "object",
+      "properties": {
+        "limit": {
+          "description": "Key `git.status.limit`: entries listed by `git.status` before paging.\nDefault `200`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 200
+        }
+      }
+    },
+    "GitNetworkConfig": {
+      "description": "Section `[git.network]`.",
+      "type": "object",
+      "properties": {
+        "timeout": {
+          "description": "Key `git.network.timeout`: time limit of a network operation. Default\n`5m`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "5m"
+        }
+      }
+    },
+    "VerifyConfig": {
+      "description": "Section `[verify]`.",
+      "type": "object",
+      "properties": {
+        "history_max": {
+          "description": "Key `verify.history_max`: test runs kept for comparison. Default `50`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 50
+        }
+      }
+    },
+    "ExtConfig": {
+      "description": "Section `[ext]`.",
+      "type": "object",
+      "properties": {
+        "dir": {
+          "description": "Key `ext.dir`, variable `NURT_EXT_DIR`: directory of extensions.\nDefault none: `ext` in the configuration directory.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "native": {
+          "description": "Key `ext.native`: allow native extension libraries besides WebAssembly.\nDefault `false`.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "ServiceConfig": {
+      "description": "Section `[service]`.",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "description": "Key `service.mode`: installation mode of the service (`user` or\n`system`). Default `user`.",
+          "$ref": "#/$defs/ServiceMode",
+          "default": "user"
+        }
+      }
+    },
+    "ServiceMode": {
+      "description": "Installation mode of the background service.",
+      "oneOf": [
+        {
+          "description": "Service of the user account (on Linux with lingering enabled, so that\nit runs without a login session).",
+          "type": "string",
+          "const": "user"
+        },
+        {
+          "description": "System service; recommended for servers.",
+          "type": "string",
+          "const": "system"
+        }
+      ]
+    },
+    "StateConfig": {
+      "description": "Section `[state]`.",
+      "type": "object",
+      "properties": {
+        "dir": {
+          "description": "Key `state.dir`, variable `NURT_STATE_DIR`: state directory. Default\nnone: the state directory of the operating system.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      }
+    },
+    "LogConfig": {
+      "description": "Section `[log]`.",
+      "type": "object",
+      "properties": {
+        "level": {
+          "description": "Key `log.level`, variable `NURT_LOG`: level of diagnostic logs\n(`error`, `warn`, `info`, `debug`, `trace`). Default `warn`.",
+          "$ref": "#/$defs/LogLevel",
+          "default": "warn"
+        }
+      }
+    },
+    "LogLevel": {
+      "description": "Level of diagnostic logs of the program.",
+      "oneOf": [
+        {
+          "description": "Errors only.",
+          "type": "string",
+          "const": "error"
+        },
+        {
+          "description": "Errors and warnings.",
+          "type": "string",
+          "const": "warn"
+        },
+        {
+          "description": "Informational messages.",
+          "type": "string",
+          "const": "info"
+        },
+        {
+          "description": "Debugging messages.",
+          "type": "string",
+          "const": "debug"
+        },
+        {
+          "description": "All messages.",
+          "type": "string",
+          "const": "trace"
+        }
+      ]
+    },
+    "SessionConfig": {
+      "description": "Section `[session]`.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Key `session.id`, variable `NURT_SESSION`: session identifier recorded\nin the log. Default none.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "ttl": {
+          "description": "Key `session.ttl`: time without calls after which session settings\nexpire. Default `24h`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "1d"
+        },
+        "prompt": {
+          "description": "Key `session.prompt`: format of the left prompt of the interactive\nsession, text with placeholders in braces such as `{dir}`, `{git}`,\n`{code}`, `{time}`, `{user}` and `{host}`. Default none: the prompt\nof the product with the base directory.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      }
+    },
+    "PrivilegeConfig": {
+      "description": "Section `[privilege]`.",
+      "type": "object",
+      "properties": {
+        "default": {
+          "description": "Key `privilege.default`: value of the call parameter `privilege` when\na call does not give it; the embedding engine may set it. Default\n`account`.",
+          "$ref": "#/$defs/Privilege",
+          "default": "account"
+        },
+        "allowed": {
+          "description": "Key `privilege.allowed`: when `false`, `elevated` and `auto` end with\n`E_PRIVILEGE` and the reason `disabled_by_configuration`; the switch\nwith which the embedding engine applies its policy. Default `true`.",
+          "type": "boolean",
+          "default": true
+        },
+        "backends": {
+          "description": "Key `privilege.backends`: allowed elevation backends in order of\ntrial (`self`, `broker`, `sudo`, `doas`, `run0`). Default none: the\nlist of the system, `[\"self\", \"broker\", \"sudo\", \"doas\", \"run0\"]` on\nLinux, `[\"self\", \"broker\", \"sudo\"]` on macOS and `[\"self\", \"broker\"]`\non Windows.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        },
+        "group": {
+          "description": "Key `privilege.group`: group allowed to connect to the service\n`nurt-elevation`. Default none: `sudo` or `wheel` on Linux, `admin` on\nmacOS.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      }
+    },
+    "Privilege": {
+      "description": "Rights with which an operation runs (call option `privilege`).",
+      "oneOf": [
+        {
+          "description": "The rights of the account that runs Nurt.",
+          "type": "string",
+          "const": "account"
+        },
+        {
+          "description": "The rights of the administrator: `root` on Linux and macOS,\n`LocalSystem` on Windows.",
+          "type": "string",
+          "const": "elevated"
+        },
+        {
+          "description": "Runs with `account`; a stage that fails with `E_PERMISSION` or\n`E_PRIVILEGE` is repeated once with `elevated` before any change is\nkept.",
+          "type": "string",
+          "const": "auto"
+        }
+      ]
+    },
+    "McpConfig": {
+      "description": "Section `[mcp]`.",
+      "type": "object",
+      "properties": {
+        "notify_jobs": {
+          "description": "Key `mcp.notify_jobs`: when `true`, the MCP server sends the events\n`job.started` and `job.finished` of the jobs of a session to that\nsession as `notifications/message` (logger `nurt.job`, level\n`notice`), also after the call that started the job has ended.\nDefault `true`.",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "SandboxConfig": {
+      "description": "Section `[sandbox]`: runs of `run` in a copy-on-write layer.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Key `sandbox.enabled`: `false` turns the layers off, and `run` with\n`sandbox` fails with `E_UNSUPPORTED` with the reason `disabled`.\nDefault `true`.",
+          "type": "boolean",
+          "default": true
+        },
+        "mode": {
+          "description": "Key `sandbox.mode`: how a layer is built. Default `auto`.",
+          "$ref": "#/$defs/SandboxMode",
+          "default": "auto"
+        },
+        "net": {
+          "description": "Key `sandbox.net`: network of a program in a layer. Default `block`.",
+          "$ref": "#/$defs/SandboxNet",
+          "default": "block"
+        },
+        "identity": {
+          "description": "Key `sandbox.identity`: identity of a program in a layer. Default\n`user`.",
+          "$ref": "#/$defs/SandboxIdentity",
+          "default": "user"
+        },
+        "store": {
+          "description": "Key `sandbox.store`: where the writes of a layer are kept. Default\n`memory`.",
+          "$ref": "#/$defs/SandboxStore",
+          "default": "memory"
+        },
+        "store_dir": {
+          "description": "Key `sandbox.store_dir`: directory of the stores on disk, used only\nwith `store = \"disk\"`; the writes of a run lie in `<store_dir>/sb<N>`\nwhile it runs, and an empty value keeps them in the directory of the\nlayer. Default empty.",
+          "type": "string",
+          "default": ""
+        },
+        "max_size": {
+          "description": "Key `sandbox.max_size`: largest size of the writes of one layer; the\nprogram gets `ENOSPC` above it. Default `2gib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "2gib"
+        },
+        "max_entries": {
+          "description": "Key `sandbox.max_entries`: largest number of changed entries of one\nlayer after the export. Default `500000`.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 500000
+        },
+        "max_events": {
+          "description": "Key `sandbox.max_events`: largest number of process and network\nevents kept before they are counted only. Default `50000`.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 50000
+        },
+        "export_timeout": {
+          "description": "Key `sandbox.export_timeout`: time for the export of a layer after\nthe program ends. Default `120s`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "2m"
+        },
+        "retention": {
+          "description": "Key `sandbox.retention`: how long committed, discarded, failed and\nlost layers are kept. Default `24h`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "1d"
+        },
+        "pending_max_age": {
+          "description": "Key `sandbox.pending_max_age`: how long layers waiting for a commit\nare kept. Default `7d`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "1w"
+        },
+        "store_max_size": {
+          "description": "Key `sandbox.store_max_size`: largest size of all stores; above it a\nnew layer fails with `E_LIMIT`. Default `8gib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "8gib"
+        },
+        "max_layers": {
+          "description": "Key `sandbox.max_layers`: largest number of kept layers. Default\n`64`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 64
+        },
+        "hardening": {
+          "description": "Key `sandbox.hardening`: profile of the limits of system calls and\ncapabilities. Default `default`.",
+          "$ref": "#/$defs/SandboxHardening",
+          "default": "default"
+        },
+        "unsupported_fs": {
+          "description": "Key `sandbox.unsupported_fs`: behaviour on a file system that cannot\ncarry a layer (FUSE, CIFS, ecryptfs, 9p). Default `readonly`.",
+          "$ref": "#/$defs/SandboxUnsupportedFs",
+          "default": "readonly"
+        },
+        "mask": {
+          "description": "Key `sandbox.mask`: paths replaced by an empty entry that cannot be\nwritten. Default the sockets of system services.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "/run/docker.sock",
+            "/var/run/docker.sock",
+            "/run/containerd/containerd.sock",
+            "/run/podman/podman.sock",
+            "/run/dbus/system_bus_socket",
+            "/run/systemd/private",
+            "/run/snapd.socket"
+          ]
+        },
+        "diff_max_bytes": {
+          "description": "Key `sandbox.diff_max_bytes`: largest file for which a text\ndifference is computed. Default `1mib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "1mib"
+        },
+        "diff_exclude": {
+          "description": "Key `sandbox.diff_exclude`: patterns of files whose report gives only\nhashes. Default the patterns of secrets.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/.env",
+            "**/.env.*",
+            "**/*.pem",
+            "**/*.key",
+            "**/id_rsa*",
+            "**/id_ed25519*",
+            "**/.netrc",
+            "/etc/shadow",
+            "/etc/gshadow"
+          ]
+        },
+        "observe": {
+          "description": "Key `sandbox.observe`: which system calls of a layer are recorded.\nDefault `all`.",
+          "$ref": "#/$defs/SandboxObserve",
+          "default": "all"
+        },
+        "kill_on_exit": {
+          "description": "Key `sandbox.kill_on_exit`: the remaining processes of a layer end\nwhen its main program ends. Default `true`.",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "SandboxMode": {
+      "description": "How a layer is built.",
+      "oneOf": [
+        {
+          "description": "`identity` for the administrator, otherwise `rootless`, otherwise\n`fuse` when `fuse-overlayfs` is installed; `fuse` also when the\nworking directory, or one above it, belongs to another group of the\naccount.",
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "description": "User namespace with the identity of the account mapped.",
+          "type": "string",
+          "const": "rootless"
+        },
+        {
+          "description": "Mount namespace of the administrator with the real identities.",
+          "type": "string",
+          "const": "identity"
+        },
+        {
+          "description": "`fuse-overlayfs` in a user namespace.",
+          "type": "string",
+          "const": "fuse"
+        }
+      ]
+    },
+    "SandboxNet": {
+      "description": "Network of a program in a layer.",
+      "oneOf": [
+        {
+          "description": "Own network namespace with the loopback interface only; attempts to\nconnect are recorded and fail.",
+          "type": "string",
+          "const": "block"
+        },
+        {
+          "description": "Real network; attempts to connect are recorded and pass.",
+          "type": "string",
+          "const": "log"
+        },
+        {
+          "description": "Real network without recording.",
+          "type": "string",
+          "const": "allow"
+        }
+      ]
+    },
+    "SandboxIdentity": {
+      "description": "Identity of a program in a layer.",
+      "oneOf": [
+        {
+          "description": "The identifier of the calling account.",
+          "type": "string",
+          "const": "user"
+        },
+        {
+          "description": "Identifier 0 inside the user namespace.",
+          "type": "string",
+          "const": "root"
+        }
+      ]
+    },
+    "SandboxStore": {
+      "description": "Where the writes of a layer are kept.",
+      "oneOf": [
+        {
+          "description": "A memory file system bounded by `sandbox.max_size`.",
+          "type": "string",
+          "const": "memory"
+        },
+        {
+          "description": "A directory below `sandbox.store_dir`.",
+          "type": "string",
+          "const": "disk"
+        }
+      ]
+    },
+    "SandboxHardening": {
+      "description": "Profile of the limits of system calls and capabilities of a layer.",
+      "oneOf": [
+        {
+          "description": "The calls that change the kernel or other namespaces are denied.",
+          "type": "string",
+          "const": "default"
+        },
+        {
+          "description": "The default profile and the calls of debugging and of new\nnamespaces.",
+          "type": "string",
+          "const": "strict"
+        },
+        {
+          "description": "Only the calls that would leave the layer are denied.",
+          "type": "string",
+          "const": "relaxed"
+        }
+      ]
+    },
+    "SandboxUnsupportedFs": {
+      "description": "Behaviour on a file system that cannot carry a layer.",
+      "oneOf": [
+        {
+          "description": "The file system is visible and cannot be written.",
+          "type": "string",
+          "const": "readonly"
+        },
+        {
+          "description": "Writes reach the real file system and are reported as such.",
+          "type": "string",
+          "const": "passthrough"
+        },
+        {
+          "description": "The run fails with `E_UNSUPPORTED`.",
+          "type": "string",
+          "const": "fail"
+        }
+      ]
+    },
+    "SandboxObserve": {
+      "description": "Which system calls of a layer are recorded.",
+      "oneOf": [
+        {
+          "description": "Starts of programs and attempts to connect.",
+          "type": "string",
+          "const": "all"
+        },
+        {
+          "description": "Attempts to connect only.",
+          "type": "string",
+          "const": "network"
+        },
+        {
+          "description": "Nothing; the network namespace still blocks the network.",
+          "type": "string",
+          "const": "none"
+        }
+      ]
+    },
+    "RemoteConfig": {
+      "description": "Section `[remote]`: the engine of `remote.run` on another host.",
+      "type": "object",
+      "properties": {
+        "engine": {
+          "description": "Key `remote.engine`, variable `NURT_REMOTE_ENGINE`: how `remote.run`\ngets an engine on the host when the call names none. Default `auto`.",
+          "$ref": "#/$defs/RemoteEngine",
+          "default": "auto"
+        },
+        "engine_dir": {
+          "description": "Key `remote.engine_dir`, variable `NURT_REMOTE_ENGINE_DIR`: local\ndirectory with the release archives `nurt-<version>-<target>.tar.gz`\nand their `checksums.txt`, the source of a temporary engine for a host\nwhose target the running program does not serve. Default empty.",
+          "type": "string",
+          "default": ""
+        },
+        "engine_max_bytes": {
+          "description": "Key `remote.engine_max_bytes`: largest temporary engine after\nunpacking. Default `512mib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "512mib"
+        },
+        "stale_after": {
+          "description": "Key `remote.stale_after`: age after which an upload removes the\nabandoned temporary directories of the account on the host. Default\n`1h`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "1h"
+        },
+        "engine_cache": {
+          "description": "Key `remote.engine_cache`: whether `remote.run` keeps a temporary\nengine in the cache of the account on the host when the call names\nnone. Default `none`.",
+          "$ref": "#/$defs/RemoteEngineCache",
+          "default": "none"
+        },
+        "engine_download": {
+          "description": "Key `remote.engine_download`, variable `NURT_REMOTE_ENGINE_DOWNLOAD`:\nwhether `remote.run` may download the release archive of the engine,\ncheck the signature of its sums with `gpg` and upload it, when the\ncall names none. Default `false`.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "RemoteEngine": {
+      "description": "How `remote.run` gets an engine on the host.",
+      "oneOf": [
+        {
+          "description": "The installed `nurt`, or a temporary engine when it is missing.",
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "description": "The installed `nurt` only.",
+          "type": "string",
+          "const": "installed"
+        },
+        {
+          "description": "Always a temporary engine.",
+          "type": "string",
+          "const": "upload"
+        }
+      ]
+    },
+    "RemoteEngineCache": {
+      "description": "Whether `remote.run` keeps a temporary engine on the host.",
+      "oneOf": [
+        {
+          "description": "No cache: every call uploads the engine.",
+          "type": "string",
+          "const": "none"
+        },
+        {
+          "description": "The cache of the account on the host.",
+          "type": "string",
+          "const": "user"
+        }
+      ]
+    }
+  },
+  "title": "Config",
+  "description": "Complete configuration `nurt-config/1`.\n\nEvery key has a built-in default, so an empty file is a valid\nconfiguration. Keys are grouped in sections that correspond to tables of\nthe TOML file.",
+  "type": "object",
+  "properties": {
+    "syntax": {
+      "description": "Text notation of programs.",
+      "$ref": "#/$defs/SyntaxConfig",
+      "default": {
+        "variant": "a",
+        "tolerant": true
+      }
+    },
+    "correction": {
+      "description": "Correction of the written form of programs.",
+      "$ref": "#/$defs/CorrectionConfig",
+      "default": {
+        "enabled": true,
+        "max_read": 8,
+        "max_effect": 4,
+        "require_first_char": true,
+        "candidates_ttl": "10m",
+        "auto_accept": "none"
+      }
+    },
+    "scope": {
+      "description": "Base directory, project directories and trusted projects.",
+      "$ref": "#/$defs/ScopeConfig",
+      "default": {
+        "base": null,
+        "project_roots": [],
+        "trusted_projects": [],
+        "approve_targets": 5000,
+        "approve_bytes": "10gib",
+        "zones": true
+      }
+    },
+    "nurt-trash": {
+      "description": "Keeping previous content in the trash: retention, floor and volumes.",
+      "$ref": "#/$defs/NurtTrashConfig",
+      "default": {
+        "enabled": true,
+        "max_age": "1d",
+        "max_size": "10%",
+        "max_size_min": "2gib",
+        "max_size_max": "50gib",
+        "max_size_total": "unlimited",
+        "max_op_size": "unlimited",
+        "oversize": "skip",
+        "age_clock": "wall",
+        "floor": {
+          "max_age": null
+        },
+        "pin_max_age": "1d",
+        "overwrite": "exchange",
+        "dir_name": ".nurt",
+        "anchors": [],
+        "volumes": {
+          "network": false,
+          "removable": false
+        },
+        "volume": {}
+      }
+    },
+    "nurt-log": {
+      "description": "Steps of the operation log: step limit, floor and sessions.",
+      "$ref": "#/$defs/NurtLogConfig",
+      "default": {
+        "max_ops": 30,
+        "floor": {
+          "max_ops": null
+        },
+        "session_idle": "4h",
+        "session_max_ops": 500,
+        "count_undo_as_op": true,
+        "history_keep": 1000
+      }
+    },
+    "space": {
+      "description": "Free space reserve and the space service.",
+      "$ref": "#/$defs/SpaceConfig",
+      "default": {
+        "reserve": "15%",
+        "reserve_min": "5gib",
+        "reserve_max": "50gib",
+        "soft": null,
+        "margin": null,
+        "warn_below": "1gib",
+        "poll_ms": 250,
+        "poll_fast_ms": 50,
+        "heartbeat_ms": 500,
+        "heartbeat_max_age_ms": 2000,
+        "sync_budget_ms": 1500,
+        "settle_ms": 1000,
+        "quota_aware": true,
+        "volume_probe_ms": 1500
+      }
+    },
+    "run": {
+      "description": "Programs started with `run`.",
+      "$ref": "#/$defs/RunConfig",
+      "default": {
+        "timeout": "0s",
+        "wait": "3s",
+        "idle_timeout": "1m",
+        "kill_grace": "5s",
+        "env_defaults": {
+          "PYTHONUTF8": "1",
+          "PYTHONIOENCODING": "utf-8",
+          "NO_COLOR": "1",
+          "TERM": "dumb",
+          "GIT_TERMINAL_PROMPT": "0",
+          "PAGER": "cat",
+          "GIT_PAGER": "cat",
+          "DEBIAN_FRONTEND": "noninteractive"
+        },
+        "track_changes": "auto",
+        "track_ignore": [
+          ".git"
+        ],
+        "preimage": "auto",
+        "preimage_budget": "1500ms",
+        "preimage_max_entries": 20000,
+        "preimage_copy_max": "256mib",
+        "preimage_exclude": [
+          "node_modules",
+          ".git",
+          "target",
+          "build",
+          "dist",
+          ".venv",
+          "__pycache__"
+        ],
+        "irreversible_patterns": [],
+        "parallel": 1,
+        "spool_max": "1gib",
+        "supervisor": "auto",
+        "waits_threshold": "3s",
+        "max_wait": "10m",
+        "denied_shells": [
+          "bash",
+          "sh",
+          "dash",
+          "ash"
+        ]
+      }
+    },
+    "output": {
+      "description": "Output for people and models.",
+      "$ref": "#/$defs/OutputConfig",
+      "default": {
+        "language": "en",
+        "color": "auto",
+        "head": 0,
+        "tail": 0,
+        "max_bytes": 1048576,
+        "budget_chars": 4000,
+        "first_chars": null,
+        "spool_ttl": "1h",
+        "results_dir": null
+      }
+    },
+    "report": {
+      "description": "Thresholds of the effect report.",
+      "$ref": "#/$defs/ReportConfig",
+      "default": {
+        "mass_threshold": 200,
+        "diff_max_hunks": 20,
+        "diff_max_lines": 200,
+        "notable": {
+          "mass_files": 100,
+          "mass_bytes": "1gib",
+          "mass_ratio": 0.8,
+          "shrink_ratio": 0.5,
+          "per_file_repl": 100,
+          "targets_high": 500
+        }
+      }
+    },
+    "continuation": {
+      "description": "Continuation of shortened results: lifetime and space.",
+      "$ref": "#/$defs/ContinuationConfig",
+      "default": {
+        "max_age": "1h",
+        "max_count": 50,
+        "max_size": "256mib"
+      }
+    },
+    "text": {
+      "description": "Text encodings and line endings.",
+      "$ref": "#/$defs/TextConfig",
+      "default": {
+        "legacy_encodings": [
+          "windows-1250",
+          "ibm852",
+          "iso-8859-2",
+          "windows-1252"
+        ],
+        "new_file_line_ending": "lf"
+      }
+    },
+    "limits": {
+      "description": "Resource limits.",
+      "$ref": "#/$defs/LimitsConfig",
+      "default": {
+        "max_records": 5000000,
+        "max_file_bytes_text": "1gib",
+        "threads": null
+      }
+    },
+    "loop": {
+      "description": "Limits of the loops of the language.",
+      "$ref": "#/$defs/LoopConfig",
+      "default": {
+        "max_iterations": 10000,
+        "max_time": "10m"
+      }
+    },
+    "function": {
+      "description": "Limits of the functions of the language.",
+      "$ref": "#/$defs/FunctionConfig",
+      "default": {
+        "max_depth": 64
+      }
+    },
+    "fs": {
+      "description": "File system behaviour.",
+      "$ref": "#/$defs/FsConfig",
+      "default": {
+        "sharing_retry_ms": 2000
+      }
+    },
+    "code": {
+      "description": "Source code analysis and language servers.",
+      "$ref": "#/$defs/CodeConfig",
+      "default": {
+        "servers": {
+          "python": {
+            "command": [
+              "pyright-langserver",
+              "--stdio"
+            ],
+            "init": null
+          },
+          "typescript": {
+            "command": [
+              "typescript-language-server",
+              "--stdio"
+            ],
+            "init": null
+          },
+          "javascript": {
+            "command": [
+              "typescript-language-server",
+              "--stdio"
+            ],
+            "init": null
+          },
+          "go": {
+            "command": [
+              "gopls"
+            ],
+            "init": null
+          },
+          "rust": {
+            "command": [
+              "rust-analyzer"
+            ],
+            "init": null
+          },
+          "c": {
+            "command": [
+              "clangd"
+            ],
+            "init": null
+          },
+          "cpp": {
+            "command": [
+              "clangd"
+            ],
+            "init": null
+          }
+        },
+        "servers_allow": "all",
+        "server_idle": "10m",
+        "server_retry": "5m",
+        "max_servers": 4,
+        "timeout": "20s",
+        "timeout_max": "2m",
+        "index_max_files": 20000,
+        "file_bytes_max": "1mib",
+        "diagnostics_quiet": "1500ms"
+      }
+    },
+    "documents": {
+      "description": "Structured documents.",
+      "$ref": "#/$defs/DocumentsConfig",
+      "default": {
+        "max_bytes": "256mib",
+        "yaml_version": "1.2",
+        "xml_external_entities": false
+      }
+    },
+    "sql": {
+      "description": "SQLite databases.",
+      "$ref": "#/$defs/SqlConfig",
+      "default": {
+        "busy_timeout": "5s"
+      }
+    },
+    "programs": {
+      "description": "Installed programs and external program catalogs.",
+      "$ref": "#/$defs/ProgramsConfig",
+      "default": {
+        "catalogs": [],
+        "index_dir": null,
+        "help_timeout": "3s",
+        "sources_disabled": []
+      }
+    },
+    "http": {
+      "description": "Proxy used by the HTTP client.",
+      "$ref": "#/$defs/HttpConfig",
+      "default": {
+        "proxy": null
+      }
+    },
+    "git": {
+      "description": "Git repositories.",
+      "$ref": "#/$defs/GitConfig",
+      "default": {
+        "trash_refs": false,
+        "hooks": {
+          "timeout": "10m"
+        },
+        "ssh": {
+          "known_hosts": "strict",
+          "identity_files": []
+        },
+        "signing": {
+          "key_file": null,
+          "openpgp_source": null
+        },
+        "checkpoint": {
+          "keep": 50
+        },
+        "status": {
+          "limit": 200
+        },
+        "network": {
+          "timeout": "5m"
+        }
+      }
+    },
+    "verify": {
+      "description": "Tests and analysis.",
+      "$ref": "#/$defs/VerifyConfig",
+      "default": {
+        "history_max": 50
+      }
+    },
+    "ext": {
+      "description": "Extensions.",
+      "$ref": "#/$defs/ExtConfig",
+      "default": {
+        "dir": null,
+        "native": false
+      }
+    },
+    "service": {
+      "description": "Background service.",
+      "$ref": "#/$defs/ServiceConfig",
+      "default": {
+        "mode": "user"
+      }
+    },
+    "state": {
+      "description": "State directory.",
+      "$ref": "#/$defs/StateConfig",
+      "default": {
+        "dir": null
+      }
+    },
+    "log": {
+      "description": "Diagnostic logs.",
+      "$ref": "#/$defs/LogConfig",
+      "default": {
+        "level": "warn"
+      }
+    },
+    "session": {
+      "description": "Session recorded in the log.",
+      "$ref": "#/$defs/SessionConfig",
+      "default": {
+        "id": null,
+        "ttl": "1d",
+        "prompt": null
+      }
+    },
+    "privilege": {
+      "description": "Privilege elevation.",
+      "$ref": "#/$defs/PrivilegeConfig",
+      "default": {
+        "default": "account",
+        "allowed": true,
+        "backends": null,
+        "group": null
+      }
+    },
+    "mcp": {
+      "description": "Model Context Protocol server.",
+      "$ref": "#/$defs/McpConfig",
+      "default": {
+        "notify_jobs": true
+      }
+    },
+    "sandbox": {
+      "description": "Runs of `run` in a copy-on-write layer.",
+      "$ref": "#/$defs/SandboxConfig",
+      "default": {
+        "enabled": true,
+        "mode": "auto",
+        "net": "block",
+        "identity": "user",
+        "store": "memory",
+        "store_dir": "",
+        "max_size": "2gib",
+        "max_entries": 500000,
+        "max_events": 50000,
+        "export_timeout": "2m",
+        "retention": "1d",
+        "pending_max_age": "1w",
+        "store_max_size": "8gib",
+        "max_layers": 64,
+        "hardening": "default",
+        "unsupported_fs": "readonly",
+        "mask": [
+          "/run/docker.sock",
+          "/var/run/docker.sock",
+          "/run/containerd/containerd.sock",
+          "/run/podman/podman.sock",
+          "/run/dbus/system_bus_socket",
+          "/run/systemd/private",
+          "/run/snapd.socket"
+        ],
+        "diff_max_bytes": "1mib",
+        "diff_exclude": [
+          "**/.env",
+          "**/.env.*",
+          "**/*.pem",
+          "**/*.key",
+          "**/id_rsa*",
+          "**/id_ed25519*",
+          "**/.netrc",
+          "/etc/shadow",
+          "/etc/gshadow"
+        ],
+        "observe": "all",
+        "kill_on_exit": true
+      }
+    },
+    "remote": {
+      "description": "The engine of `remote.run` on another host.",
+      "$ref": "#/$defs/RemoteConfig",
+      "default": {
+        "engine": "auto",
+        "engine_dir": "",
+        "engine_max_bytes": "512mib",
+        "stale_after": "1h",
+        "engine_cache": "none",
+        "engine_download": false
+      }
+    }
+  }
+}

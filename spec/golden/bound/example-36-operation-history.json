@@ -1,0 +1,114 @@
+{
+  "nurt": "1.2",
+  "bound": "1.2",
+  "catalog_rev": "sha256:af47f16f48d32a3bdbf6018f03a381ea772dc38e98e766fef117593289a4cd28",
+  "corr_rev": "sha256:8eba0f8f2fd1af22a16bcdf49542bf0af1dbb6d6d4a0850ec24a2208c6e23f68",
+  "program": {
+    "statements": [
+      {
+        "t": "pipeline",
+        "head": {
+          "t": "stage",
+          "name": "history",
+          "effect": "read",
+          "phase": "source",
+          "args": [
+            {
+              "name": "id",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "limit",
+              "value": {
+                "t": "int",
+                "v": 5
+              },
+              "span": [
+                1,
+                9,
+                1,
+                17
+              ]
+            },
+            {
+              "name": "state",
+              "value": {
+                "t": "enum",
+                "v": "any"
+              },
+              "default": true
+            },
+            {
+              "name": "before",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "since",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "path",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "deleted",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "details",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "agent",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "all_sessions",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            }
+          ],
+          "span": [
+            1,
+            1,
+            1,
+            17
+          ]
+        },
+        "stages": [],
+        "span": [
+          1,
+          1,
+          1,
+          17
+        ]
+      }
+    ]
+  }
+}

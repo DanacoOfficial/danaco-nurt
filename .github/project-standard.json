@@ -1,0 +1,9 @@
+{
+  "schema": "danaco.project-standard/1",
+  "profile": "archiwum",
+  "mode": "report",
+  "host_independent": true,
+  "root_allow": ["README.pl.md", "LICENSE.pl.md", "bench", "bindings", "branding", "editors", "examples", "gallery", "integrations", "packaging", "spec"],
+  "case_exempt": [],
+  "header_exempt": []
+}
