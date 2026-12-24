@@ -13,59 +13,96 @@ Author:           Danaco Official
 Version:          0.1.14, 2026-12-24
 License:          see the LICENSE file or https://www.danaco-group.pl
 
-00:00:01.225 --> 00:00:02.225
+00:00:00.871 --> 00:00:02.087
 Danaco Nurt.
 
-00:00:02.225 --> 00:00:04.450
+00:00:02.087 --> 00:00:04.248
 Nowy model wykonywania poleceń.
 
-00:00:05.254 --> 00:00:07.604
+00:00:04.248 --> 00:00:06.585
 Zwykła powłoka wykonuje polecenie od razu,
 
-00:00:07.604 --> 00:00:10.254
+00:00:06.585 --> 00:00:09.210
 a skutki widać dopiero potem.
 
-00:00:11.058 --> 00:00:13.433
+00:00:09.210 --> 00:00:11.570
 Nurt zmienia sposób, w jaki
 wykonuje się polecenia.
 
-00:00:14.262 --> 00:00:17.362
+00:00:11.570 --> 00:00:14.413
 Najpierw ty albo agent AI
 zapisujecie, co ma się stać.
 
-00:00:18.614 --> 00:00:22.539
+00:00:14.413 --> 00:00:18.196
+Polecenie zamienia production
+na staging w pliku app.conf.
+
+00:00:18.196 --> 00:00:21.903
 Nurt odczytuje program i
 poprawia drobne błędy zapisu.
 
-00:00:23.906 --> 00:00:27.106
+00:00:21.903 --> 00:00:25.310
+Usuwa zbędne przecinki i
+zgłasza jedną poprawkę.
+
+00:00:25.310 --> 00:00:28.294
 Potem sprawdza nazwy,
 parametry i typy wartości.
 
-00:00:27.463 --> 00:00:31.513
-Błędny parametr zatrzymuje wykonanie,
-zanim cokolwiek się zmieni.
+00:00:28.294 --> 00:00:30.772
+Tutaj nazwa parametru
+jest napisana z błędem.
 
-00:00:33.277 --> 00:00:35.677
-Wyznacza pliki i zmiany.
+00:00:30.772 --> 00:00:33.072
+Nurt zatrzymuje się, zanim
+cokolwiek się zmieni,
 
-00:00:35.989 --> 00:00:37.939
-Możesz je zobaczyć przed wykonaniem.
+00:00:33.072 --> 00:00:36.091
+nazywa błąd i pokazuje poprawiony program.
 
-00:00:39.869 --> 00:00:43.694
+00:00:36.091 --> 00:00:38.052
+Plik pozostaje bez zmian.
+
+00:00:38.052 --> 00:00:40.172
+Wyznacza pliki i zmiany,
+
+00:00:40.172 --> 00:00:41.915
+które można zobaczyć przed wykonaniem.
+
+00:00:41.915 --> 00:00:44.439
+Podgląd pokazuje różnice
+i niczego nie zapisuje.
+
+00:00:44.439 --> 00:00:48.014
 Potem wprowadza zmiany i
 zachowuje poprzedni stan plików.
 
-00:00:45.177 --> 00:00:47.302
-Pokazuje dokładnie, co się zmieniło.
+00:00:48.014 --> 00:00:50.120
+Raport kończy się wpisem undo 1.
 
-00:00:48.976 --> 00:00:52.151
+00:00:50.120 --> 00:00:52.040
+Pokazuje dokładnie, co się zmieniło:
+
+00:00:52.040 --> 00:00:54.905
+diff wymienia usunięty i dodany wiersz.
+
+00:00:54.905 --> 00:00:57.860
 Jedno polecenie undo
 przywraca zapisany stan.
 
-00:00:53.825 --> 00:00:55.063
+00:00:57.860 --> 00:00:59.676
+Raport kończy się wpisem redo 2,
+
+00:00:59.676 --> 00:01:01.601
+więc cofnięcie można ponowić.
+
+00:01:01.763 --> 00:01:03.000
+Danaco Nurt.
+
+00:01:03.000 --> 00:01:04.447
 Więcej możliwości.
 
-00:00:55.063 --> 00:00:57.100
+00:01:04.447 --> 00:01:06.522
 Pełna kontrola nad zmianami.
 
 NOTE

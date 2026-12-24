@@ -13,56 +13,117 @@ Author:           Danaco Official
 Version:          0.1.14, 2026-12-24
 License:          see the LICENSE file or https://www.danaco-group.pl
 
-00:00:01.200 --> 00:00:03.425
+00:00:00.856 --> 00:00:03.081
 Full control over every change.
 
-00:00:05.268 --> 00:00:08.918
+00:00:03.087 --> 00:00:06.486
 Every file modification is
 recorded in a change log.
 
-00:00:12.256 --> 00:00:14.469
+00:00:06.486 --> 00:00:09.825
+One command changes every
+file ending in .conf.
+
+00:00:09.825 --> 00:00:12.033
 After each run, Nurt returns a report
 
-00:00:14.469 --> 00:00:15.906
+00:00:12.033 --> 00:00:13.249
 with the differences.
 
-00:00:19.692 --> 00:00:22.342
+00:00:13.249 --> 00:00:16.236
+The first line counts three
+replacements in three files.
+
+00:00:16.236 --> 00:00:18.123
+Each file is listed with its size,
+
+00:00:18.123 --> 00:00:20.223
+and the diff shows every change.
+
+00:00:20.224 --> 00:00:22.622
 The next change is
 recorded in the same way.
 
-00:00:24.161 --> 00:00:27.461
+00:00:22.622 --> 00:00:25.819
+Here app.conf changes
+from staging to testing.
+
+00:00:25.819 --> 00:00:28.888
 The history command lists
 the completed operations.
 
-00:00:30.773 --> 00:00:33.048
+00:00:28.888 --> 00:00:30.844
+Operation two changed one file,
+
+00:00:30.844 --> 00:00:32.960
+and operation one changed three.
+
+00:00:32.960 --> 00:00:34.960
 Undo rolls back one operation.
 
-00:00:36.087 --> 00:00:38.112
+00:00:34.960 --> 00:00:38.030
+Without arguments it reverts
+the latest operation,
+
+00:00:38.030 --> 00:00:40.600
+and app.conf reads staging again.
+
+00:00:40.600 --> 00:00:42.370
 Or the changes to one file.
 
-00:00:41.201 --> 00:00:42.876
+00:00:42.370 --> 00:00:45.505
+Here only db.conf returns to production.
+
+00:00:45.505 --> 00:00:46.954
 Or an entire session.
 
-00:00:46.239 --> 00:00:49.164
+00:00:46.954 --> 00:00:48.936
+The remaining changes are reverted,
+
+00:00:48.936 --> 00:00:51.449
+and every file reads production again.
+
+00:00:51.449 --> 00:00:54.073
 Redo applies a rolled
 back operation again.
 
-00:00:52.451 --> 00:00:54.926
+00:00:54.073 --> 00:00:58.116
+The files app.conf and web.conf
+read staging once more.
+
+00:00:58.116 --> 00:01:00.312
 A command with an error changes nothing.
 
-00:00:58.712 --> 00:01:01.387
+00:01:00.312 --> 00:01:02.427
+Here the parameter in is misspelled,
+
+00:01:02.427 --> 00:01:05.369
+so Nurt reports the error
+and suggests the fix.
+
+00:01:05.369 --> 00:01:07.153
+The files stay as they were.
+
+00:01:07.165 --> 00:01:09.204
+Nurt is built for AI agents.
+
+00:01:09.204 --> 00:01:13.019
+An agent starts Nurt as a
+Model Context Protocol server.
+
+00:01:13.019 --> 00:01:15.678
 An AI agent uses the same validation,
 
-00:01:01.387 --> 00:01:04.412
+00:01:15.678 --> 00:01:18.703
 report and change log as a terminal user.
 
-00:01:07.775 --> 00:01:08.812
+00:01:18.876 --> 00:01:20.113
 Danaco Nurt.
 
-00:01:08.812 --> 00:01:09.925
+00:01:20.113 --> 00:01:21.560
 More possibilities.
 
-00:01:09.925 --> 00:01:11.900
+00:01:21.560 --> 00:01:23.635
 Full control over changes.
 
 NOTE

@@ -13,56 +13,117 @@ Author:           Danaco Official
 Version:          0.1.14, 2026-12-24
 License:          see the LICENSE file or https://www.danaco-group.pl
 
-00:00:01.200 --> 00:00:03.425
+00:00:00.856 --> 00:00:03.081
 Pełna kontrola nad każdą zmianą.
 
-00:00:05.268 --> 00:00:08.918
+00:00:03.087 --> 00:00:06.486
 Każda modyfikacja plików jest
 rejestrowana w dzienniku operacji.
 
-00:00:12.256 --> 00:00:14.469
+00:00:06.486 --> 00:00:09.825
+Jedno polecenie zmienia każdy
+plik z rozszerzeniem .conf.
+
+00:00:09.825 --> 00:00:12.033
 Po każdym wykonaniu Nurt zwraca raport
 
-00:00:14.469 --> 00:00:15.906
+00:00:12.033 --> 00:00:13.249
 z różnicami.
 
-00:00:19.692 --> 00:00:22.342
+00:00:13.249 --> 00:00:16.236
+Pierwszy wiersz podaje trzy
+zamiany w trzech plikach.
+
+00:00:16.236 --> 00:00:18.123
+Każdy plik jest wymieniony z rozmiarem,
+
+00:00:18.123 --> 00:00:20.223
+a diff pokazuje każdą zmianę.
+
+00:00:20.224 --> 00:00:22.622
 Następna zmiana jest
 rejestrowana tak samo.
 
-00:00:24.161 --> 00:00:27.461
+00:00:22.622 --> 00:00:25.819
+Tym razem plik app.conf zmienia
+się ze staging na testing.
+
+00:00:25.819 --> 00:00:28.888
 Polecenie history wyświetla
 wykonane operacje.
 
-00:00:30.773 --> 00:00:33.048
+00:00:28.888 --> 00:00:30.844
+Operacja druga zmieniła jeden plik,
+
+00:00:30.844 --> 00:00:32.960
+a pierwsza trzy.
+
+00:00:32.960 --> 00:00:34.960
 Undo cofa jedną operację.
 
-00:00:36.087 --> 00:00:38.112
+00:00:34.960 --> 00:00:38.030
+Bez argumentów cofa ostatnią operację,
+
+00:00:38.030 --> 00:00:40.600
+więc app.conf znowu zawiera staging.
+
+00:00:40.600 --> 00:00:42.370
 Albo zmiany jednego pliku.
 
-00:00:41.201 --> 00:00:42.876
+00:00:42.370 --> 00:00:45.505
+Tutaj tylko db.conf wraca do production.
+
+00:00:45.505 --> 00:00:46.954
 Albo całą sesję.
 
-00:00:46.239 --> 00:00:49.164
+00:00:46.954 --> 00:00:48.936
+Pozostałe zmiany zostają cofnięte,
+
+00:00:48.936 --> 00:00:51.449
+a każdy plik znowu zawiera production.
+
+00:00:51.449 --> 00:00:54.073
 Redo stosuje cofniętą operację ponownie.
 
-00:00:52.451 --> 00:00:54.926
+00:00:54.073 --> 00:00:58.116
+Pliki app.conf i web.conf
+znowu zawierają staging.
+
+00:00:58.116 --> 00:01:00.312
 Polecenie z błędem niczego nie zmienia.
 
-00:00:58.712 --> 00:01:01.387
+00:01:00.312 --> 00:01:02.427
+Tutaj nazwa parametru in
+jest napisana z błędem,
+
+00:01:02.427 --> 00:01:05.369
+więc Nurt zgłasza błąd
+i podpowiada poprawkę.
+
+00:01:05.369 --> 00:01:07.153
+Pliki pozostają bez zmian.
+
+00:01:07.165 --> 00:01:09.204
+Nurt jest przeznaczony dla agentów AI.
+
+00:01:09.204 --> 00:01:13.019
+Agent uruchamia Nurt jako
+serwer Model Context Protocol.
+
+00:01:13.019 --> 00:01:15.678
 Agent AI korzysta z tej samej walidacji,
 
-00:01:01.387 --> 00:01:04.412
+00:01:15.678 --> 00:01:18.703
 raportu i dziennika operacji
 co użytkownik terminala.
 
-00:01:07.775 --> 00:01:08.812
+00:01:18.876 --> 00:01:20.113
 Danaco Nurt.
 
-00:01:08.812 --> 00:01:09.925
+00:01:20.113 --> 00:01:21.560
 Więcej możliwości.
 
-00:01:09.925 --> 00:01:11.900
+00:01:21.560 --> 00:01:23.635
 Pełna kontrola nad zmianami.
 
 NOTE
