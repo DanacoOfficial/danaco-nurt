@@ -1,0 +1,19 @@
+{
+  "nurt": "1.0",
+  "report": {
+    "nurt": "1.0",
+    "status": "ok",
+    "verdict": "OK",
+    "kind": "remove",
+    "op": 21,
+    "targets": { "count": 1, "files": 1, "bytes": 3277, "listed": 1 },
+    "summary": { "files_deleted": 1, "bytes_freed": 3277 },
+    "changes": [
+      { "path": "/srv/app/build/old.log", "action": "delete", "size_before": 3277 }
+    ]
+  },
+  "rendered": {
+    "format": "text",
+    "text": "OK remove · 1 file · 3.2kib freed · undo 21\n  /srv/app/build/old.log  delete  3.2kib\n"
+  }
+}

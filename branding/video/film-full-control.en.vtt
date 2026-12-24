@@ -1,0 +1,71 @@
+WEBVTT
+
+NOTE
+Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+https://github.com/DanacoOfficial | support@danaco-group.pl
+
+NOTE
+Module:           branding/video/film-full-control.en.vtt
+Responsibility:   Subtitles of film-full-control in English, written by source/build/narration.py from the word timings of the narration.
+Dependencies:     source/data/narration-full-control.json
+Author:           Danaco Official
+Version:          0.1.14, 2026-12-24
+License:          see the LICENSE file or https://www.danaco-group.pl
+
+00:00:01.200 --> 00:00:03.425
+Full control over every change.
+
+00:00:05.268 --> 00:00:08.918
+Every file modification is
+recorded in a change log.
+
+00:00:12.256 --> 00:00:14.469
+After each run, Nurt returns a report
+
+00:00:14.469 --> 00:00:15.906
+with the differences.
+
+00:00:19.692 --> 00:00:22.342
+The next change is
+recorded in the same way.
+
+00:00:24.161 --> 00:00:27.461
+The history command lists
+the completed operations.
+
+00:00:30.773 --> 00:00:33.048
+Undo rolls back one operation.
+
+00:00:36.087 --> 00:00:38.112
+Or the changes to one file.
+
+00:00:41.201 --> 00:00:42.876
+Or an entire session.
+
+00:00:46.239 --> 00:00:49.164
+Redo applies a rolled
+back operation again.
+
+00:00:52.451 --> 00:00:54.926
+A command with an error changes nothing.
+
+00:00:58.712 --> 00:01:01.387
+An AI agent uses the same validation,
+
+00:01:01.387 --> 00:01:04.412
+report and change log as a terminal user.
+
+00:01:07.775 --> 00:01:08.812
+Danaco Nurt.
+
+00:01:08.812 --> 00:01:09.925
+More possibilities.
+
+00:01:09.925 --> 00:01:11.900
+Full control over changes.
+
+NOTE
+Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+Support: support@danaco-group.pl

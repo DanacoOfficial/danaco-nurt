@@ -1,0 +1,28 @@
+{
+  "nurt": "1.2",
+  "program": {
+    "statements": [
+      {
+        "t": "pipeline",
+        "head": {
+          "t": "stage",
+          "name": "trash.space",
+          "args": [],
+          "span": [
+            1,
+            1,
+            1,
+            12
+          ]
+        },
+        "stages": [],
+        "span": [
+          1,
+          1,
+          1,
+          12
+        ]
+      }
+    ]
+  }
+}

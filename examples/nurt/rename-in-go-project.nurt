@@ -1,0 +1,17 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Replaces the text `old` with `new` in every Go file of `project` and keeps
+# the change only when `go build ./...` succeeds afterwards; a failed build
+# rolls every file back.
+#
+#   nurt run rename-in-go-project.nurt project: "/home/user/app" old: "oldName(" new: "newName("
+params {
+    project: path
+    old: text
+    new: text
+}
+search @old @project glob: "**/*.go" mode: literal
+|> replace @new
+|> verify (run ["go", "build", "./..."] cwd: @project |> assert exit_code: 0)

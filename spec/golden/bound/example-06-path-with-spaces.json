@@ -1,0 +1,121 @@
+{
+  "nurt": "1.2",
+  "bound": "1.2",
+  "catalog_rev": "sha256:af47f16f48d32a3bdbf6018f03a381ea772dc38e98e766fef117593289a4cd28",
+  "corr_rev": "sha256:8eba0f8f2fd1af22a16bcdf49542bf0af1dbb6d6d4a0850ec24a2208c6e23f68",
+  "program": {
+    "statements": [
+      {
+        "t": "pipeline",
+        "head": {
+          "t": "stage",
+          "name": "info",
+          "effect": "read",
+          "phase": "source",
+          "args": [
+            {
+              "name": "path",
+              "value": {
+                "t": "list",
+                "items": [
+                  {
+                    "t": "path",
+                    "v": "/srv/data/my file.txt"
+                  }
+                ]
+              },
+              "span": [
+                1,
+                8,
+                1,
+                31
+              ]
+            },
+            {
+              "name": "hash",
+              "value": {
+                "t": "enum",
+                "v": "none"
+              },
+              "default": true
+            },
+            {
+              "name": "details",
+              "value": {
+                "t": "list",
+                "items": []
+              },
+              "default": true
+            },
+            {
+              "name": "known",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            }
+          ],
+          "span": [
+            1,
+            1,
+            1,
+            31
+          ]
+        },
+        "stages": [
+          {
+            "t": "stage",
+            "name": "remove",
+            "effect": "local",
+            "phase": "mutate",
+            "args": [
+              {
+                "name": "path",
+                "value": {
+                  "t": "null"
+                },
+                "default": true
+              },
+              {
+                "name": "on_missing",
+                "value": {
+                  "t": "enum",
+                  "v": "skip"
+                },
+                "default": true
+              },
+              {
+                "name": "recursive",
+                "value": {
+                  "t": "bool",
+                  "v": true
+                },
+                "default": true
+              },
+              {
+                "name": "check_references",
+                "value": {
+                  "t": "bool",
+                  "v": false
+                },
+                "default": true
+              }
+            ],
+            "span": [
+              1,
+              1,
+              1,
+              31
+            ]
+          }
+        ],
+        "span": [
+          1,
+          1,
+          1,
+          31
+        ]
+      }
+    ]
+  }
+}

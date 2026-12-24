@@ -1,0 +1,15 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Removes the log files below `dir` that were last changed more than `days`
+# days ago. With `dry` the result lists the files and removes nothing; the
+# removed files stay in the trash and `undo` brings them back.
+#
+#   nurt run clean-old-logs.nurt dir: "/var/log/app" days: 30 dry
+params {
+    dir: path
+    days: int = 14
+    dry: bool = false
+}
+find @dir glob: "**/*.log" |> filter modified < ago(@days * 1d) |> remove preview: @dry

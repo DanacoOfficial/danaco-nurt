@@ -1,0 +1,2111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AstDocument",
+  "description": "Root of a surface tree document.",
+  "type": "object",
+  "properties": {
+    "nurt": {
+      "description": "Format version, `MAJOR.MINOR`; see [`AST_VERSION`].",
+      "type": "string"
+    },
+    "program": {
+      "description": "The program.",
+      "$ref": "#/$defs/Program"
+    },
+    "meta": {
+      "description": "Free-form metadata; excluded from `ast_hash`.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "nurt",
+    "program"
+  ],
+  "$defs": {
+    "Program": {
+      "description": "A program: statements executed in order.",
+      "type": "object",
+      "properties": {
+        "statements": {
+          "description": "Statements in source order; at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "statements"
+      ]
+    },
+    "Statement": {
+      "description": "A statement of a program.",
+      "oneOf": [
+        {
+          "description": "`let name = pipeline`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "let"
+            }
+          },
+          "$ref": "#/$defs/Let",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "A pipeline.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "pipeline"
+            }
+          },
+          "$ref": "#/$defs/Pipeline",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Conditional, `when … { … } otherwise { … }`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "when"
+            }
+          },
+          "$ref": "#/$defs/When",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Loop over records, `each … as name { … }`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "each"
+            }
+          },
+          "$ref": "#/$defs/Each",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Loop with a condition after the body, `repeat until: … { … }`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "repeat"
+            }
+          },
+          "$ref": "#/$defs/Repeat",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Loop with a condition before the body, `while … { … }`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "while"
+            }
+          },
+          "$ref": "#/$defs/While",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Ends the innermost loop.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "break"
+            }
+          },
+          "$ref": "#/$defs/Jump",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Starts the next iteration of the innermost loop.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "continue"
+            }
+          },
+          "$ref": "#/$defs/Jump",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Several changes in one call, `steps { … }`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "steps"
+            }
+          },
+          "$ref": "#/$defs/Steps",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Definition of a function, `define name(…) { … }`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "define"
+            }
+          },
+          "$ref": "#/$defs/Define",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Parameters of a script, `params { … }`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "params"
+            }
+          },
+          "$ref": "#/$defs/Params",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Statements joined with `&&` and `||`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "chain"
+            }
+          },
+          "$ref": "#/$defs/Chain",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Error handling, `try { … } on_error as e { … } finally { … }`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "try"
+            }
+          },
+          "$ref": "#/$defs/Try",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Cleanup at the end of the program, `on_exit { … }`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "on_exit"
+            }
+          },
+          "$ref": "#/$defs/OnExit",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Cleanup on a signal, `on_signal interrupt { … }`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "on_signal"
+            }
+          },
+          "$ref": "#/$defs/OnSignal",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Ends a function with a value, `return @n`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "return"
+            }
+          },
+          "$ref": "#/$defs/Return",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Ends the program with an exit code, `exit 3`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "exit"
+            }
+          },
+          "$ref": "#/$defs/Exit",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Loads the functions of a script file, `import \"/srv/lib/deploy.nurt\"`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "import"
+            }
+          },
+          "$ref": "#/$defs/Import",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Block with a directory and an environment, `with cwd: \"/srv/app\" { … }`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "with"
+            }
+          },
+          "$ref": "#/$defs/With",
+          "required": [
+            "t"
+          ]
+        }
+      ]
+    },
+    "PipelineNode": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "pipeline"
+            }
+          },
+          "$ref": "#/$defs/Pipeline",
+          "required": [
+            "t"
+          ]
+        }
+      ]
+    },
+    "Head": {
+      "description": "Head of a pipeline.",
+      "oneOf": [
+        {
+          "description": "A command.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "stage"
+            }
+          },
+          "$ref": "#/$defs/Stage",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "A named result, `@recent`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "ref"
+            }
+          },
+          "$ref": "#/$defs/Ref",
+          "required": [
+            "t"
+          ]
+        }
+      ]
+    },
+    "Arg": {
+      "description": "An argument of a stage: positional (`20`) or named (`glob: \"**/*.go\"`).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Parameter name of a named argument; absent for a positional argument.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "description": "Argument value.",
+          "$ref": "#/$defs/Expr"
+        },
+        "span": {
+          "description": "Source range; covers the name and the value of a named argument.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value"
+      ]
+    },
+    "Expr": {
+      "description": "An expression node.\n\nThe parser produces `text` for every quoted string, including paths,\nglobs, instants and keys, and `ident` for every bare identifier; the\nbinder types them by their place in the command signature. The `key` node\nis a structured alternative to a key written as text, accepted from\nproducers that build trees directly.",
+      "oneOf": [
+        {
+          "description": "Reference to a named result.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "ref"
+            }
+          },
+          "$ref": "#/$defs/Ref",
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Text, `\"abc\"` or `r\"abc\"`; the value after escape processing.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "text"
+            },
+            "v": {
+              "description": "Text value.",
+              "type": "string"
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "v"
+          ]
+        },
+        {
+          "description": "Bytes, `b\"abc\\x00\"`; the value after escape processing. The JSON form\nis standard base64.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "bytes"
+            },
+            "v": {
+              "description": "Byte value.",
+              "$ref": "#/$defs/Bytes"
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "v"
+          ]
+        },
+        {
+          "description": "Bare identifier: an enumeration value or a field name (`desc`, `size`).",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "ident"
+            },
+            "v": {
+              "description": "Identifier, `[a-z][a-z0-9_]*`.",
+              "type": "string"
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "v"
+          ]
+        },
+        {
+          "description": "Regular expression, `/oldName\\(/i`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "regex"
+            },
+            "v": {
+              "description": "Pattern; `\\/` of the written form is stored as `/`.",
+              "type": "string"
+            },
+            "flags": {
+              "description": "Flags from `imsx` in this order, possibly empty.",
+              "type": "string"
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "v",
+            "flags"
+          ]
+        },
+        {
+          "description": "Integer, `40`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "int"
+            },
+            "v": {
+              "description": "Value.",
+              "type": "integer",
+              "format": "int64"
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "v"
+          ]
+        },
+        {
+          "description": "Number with a fraction, `3.5`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "num"
+            },
+            "v": {
+              "description": "Value.",
+              "type": "number",
+              "format": "double"
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "v"
+          ]
+        },
+        {
+          "description": "Size, `10mb`, in bytes.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "size"
+            },
+            "v": {
+              "description": "Bytes.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "v"
+          ]
+        },
+        {
+          "description": "Duration, `30s`, in milliseconds.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "dur"
+            },
+            "v": {
+              "description": "Milliseconds.",
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "v"
+          ]
+        },
+        {
+          "description": "`true` or `false`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "bool"
+            },
+            "v": {
+              "description": "Value.",
+              "type": "boolean"
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "v"
+          ]
+        },
+        {
+          "description": "`null`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "null"
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Structured key in a document, an alternative to a key written as text.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "key"
+            },
+            "segs": {
+              "description": "Key segments; at least one.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/KeySeg"
+              }
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "segs"
+          ]
+        },
+        {
+          "description": "List, `[\"a\", \"b\"]`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "list"
+            },
+            "items": {
+              "description": "Elements in order.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              }
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "items"
+          ]
+        },
+        {
+          "description": "Map, `{replace: \"a\", with: \"b\"}`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "map"
+            },
+            "entries": {
+              "description": "Entries in source order.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/MapEntry"
+              }
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "entries"
+          ]
+        },
+        {
+          "description": "Spread of a list into the enclosing list, `...@recent.path`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "spread"
+            },
+            "x": {
+              "description": "Spread expression.",
+              "$ref": "#/$defs/Expr"
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "x"
+          ]
+        },
+        {
+          "description": "Field access, `file.size`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "field"
+            },
+            "name": {
+              "description": "Field name.",
+              "type": "string"
+            },
+            "of": {
+              "description": "Expression whose field is read; absent for a field of the current\nrecord.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expr"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "name"
+          ]
+        },
+        {
+          "description": "Function call, `ago(1h)` or `scale(@n, factor: 2)`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "call"
+            },
+            "fn": {
+              "description": "Function name.",
+              "type": "string"
+            },
+            "args": {
+              "description": "Arguments in order.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expr"
+              }
+            },
+            "names": {
+              "description": "Names of the last `names.len()` arguments, which are named; omitted when every argument is positional.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "fn",
+            "args"
+          ]
+        },
+        {
+          "description": "Unary operation, `not hidden`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "un"
+            },
+            "op": {
+              "description": "Operator.",
+              "$ref": "#/$defs/UnOp"
+            },
+            "x": {
+              "description": "Operand.",
+              "$ref": "#/$defs/Expr"
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "op",
+            "x"
+          ]
+        },
+        {
+          "description": "Binary operation, `size > 1mb`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "bin"
+            },
+            "op": {
+              "description": "Operator.",
+              "$ref": "#/$defs/BinOp"
+            },
+            "l": {
+              "description": "Left operand.",
+              "$ref": "#/$defs/Expr"
+            },
+            "r": {
+              "description": "Right operand.",
+              "$ref": "#/$defs/Expr"
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "op",
+            "l",
+            "r"
+          ]
+        },
+        {
+          "description": "Inclusive integer range, `10..12`, `40..`, `..9`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "range"
+            },
+            "lo": {
+              "description": "Lower bound; absent when open.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            },
+            "hi": {
+              "description": "Upper bound; absent when open.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t"
+          ]
+        },
+        {
+          "description": "Sub-pipeline, `(run […] |> assert exit_code: 0)`.",
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "sub"
+            },
+            "p": {
+              "description": "The pipeline.",
+              "$ref": "#/$defs/PipelineNode"
+            },
+            "span": {
+              "description": "Source range.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Span"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "t",
+            "p"
+          ]
+        }
+      ]
+    },
+    "Span": {
+      "description": "[line, column, end_line, end_column]; 1-based, end exclusive",
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "Ref": {
+      "description": "Reference to a named result: `@recent`, `@recent.path`.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Name of the result, without `@`.",
+          "type": "string"
+        },
+        "fields": {
+          "description": "Field path after the name; omitted when empty.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "name"
+      ]
+    },
+    "Bytes": {
+      "description": "Binary data, standard base64 with padding.",
+      "type": "string",
+      "contentEncoding": "base64",
+      "pattern": "^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
+    },
+    "KeySeg": {
+      "description": "Segment of a structured key.",
+      "anyOf": [
+        {
+          "description": "Member name, `scripts`.",
+          "type": "string"
+        },
+        {
+          "description": "List index, `0`; a negative index counts from the end.",
+          "type": "integer",
+          "format": "int64"
+        },
+        {
+          "description": "Wildcard segment.",
+          "type": "object",
+          "properties": {
+            "wild": {
+              "description": "The wildcard.",
+              "$ref": "#/$defs/Wildcard"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "wild"
+          ]
+        },
+        {
+          "description": "Filter over list elements, `[?name == \"x\"]`.",
+          "type": "object",
+          "properties": {
+            "filter": {
+              "description": "Condition evaluated on each element.",
+              "$ref": "#/$defs/Expr"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "filter"
+          ]
+        }
+      ]
+    },
+    "Wildcard": {
+      "description": "Wildcard of a key segment.",
+      "oneOf": [
+        {
+          "description": "`*`: every member or element of one level.",
+          "type": "string",
+          "const": "*"
+        },
+        {
+          "description": "`**`: every member or element at any depth.",
+          "type": "string",
+          "const": "**"
+        },
+        {
+          "description": "`+`: a new element appended at the end of a list.",
+          "type": "string",
+          "const": "+"
+        }
+      ]
+    },
+    "MapEntry": {
+      "description": "Entry of a map expression.",
+      "type": "object",
+      "properties": {
+        "k": {
+          "description": "Key: an identifier or text.",
+          "type": "string"
+        },
+        "v": {
+          "description": "Value.",
+          "$ref": "#/$defs/Expr"
+        },
+        "span": {
+          "description": "Source range, from the key to the end of the value.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "k",
+        "v"
+      ]
+    },
+    "UnOp": {
+      "description": "Unary operator.",
+      "oneOf": [
+        {
+          "description": "Logical negation, `not`.",
+          "type": "string",
+          "const": "not"
+        },
+        {
+          "description": "Arithmetic negation, `-`.",
+          "type": "string",
+          "const": "neg"
+        }
+      ]
+    },
+    "BinOp": {
+      "description": "Binary operator.",
+      "oneOf": [
+        {
+          "description": "Equality, `==`.",
+          "type": "string",
+          "const": "=="
+        },
+        {
+          "description": "Inequality, `!=`.",
+          "type": "string",
+          "const": "!="
+        },
+        {
+          "description": "Less than, `<`.",
+          "type": "string",
+          "const": "<"
+        },
+        {
+          "description": "Less than or equal, `<=`.",
+          "type": "string",
+          "const": "<="
+        },
+        {
+          "description": "Greater than, `>`.",
+          "type": "string",
+          "const": ">"
+        },
+        {
+          "description": "Greater than or equal, `>=`.",
+          "type": "string",
+          "const": ">="
+        },
+        {
+          "description": "Regular expression match, `~`.",
+          "type": "string",
+          "const": "~"
+        },
+        {
+          "description": "Regular expression non-match, `!~`.",
+          "type": "string",
+          "const": "!~"
+        },
+        {
+          "description": "Membership in a list or range, `in`.",
+          "type": "string",
+          "const": "in"
+        },
+        {
+          "description": "Logical conjunction, `and`.",
+          "type": "string",
+          "const": "and"
+        },
+        {
+          "description": "Logical disjunction, `or`.",
+          "type": "string",
+          "const": "or"
+        },
+        {
+          "description": "Addition or text concatenation, `+`.",
+          "type": "string",
+          "const": "+"
+        },
+        {
+          "description": "Subtraction, `-`.",
+          "type": "string",
+          "const": "-"
+        },
+        {
+          "description": "Multiplication, `*`.",
+          "type": "string",
+          "const": "*"
+        },
+        {
+          "description": "Division, `/`.",
+          "type": "string",
+          "const": "/"
+        }
+      ]
+    },
+    "Stage": {
+      "description": "A command invocation: `filter size > 1mb`.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Command name as written after correction: identifiers joined by `.`\n(`find`, `git.status`).",
+          "type": "string"
+        },
+        "args": {
+          "description": "Arguments in source order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Arg"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "name",
+        "args"
+      ]
+    },
+    "StageNode": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "t": {
+              "type": "string",
+              "const": "stage"
+            }
+          },
+          "$ref": "#/$defs/Stage",
+          "required": [
+            "t"
+          ]
+        }
+      ]
+    },
+    "Pipeline": {
+      "description": "A pipeline: a head followed by stages joined with `|>`.",
+      "type": "object",
+      "properties": {
+        "head": {
+          "description": "First element: a stage or a reference to a named result.",
+          "$ref": "#/$defs/Head"
+        },
+        "stages": {
+          "description": "Stages after the head, in order; possibly empty.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StageNode"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "head",
+        "stages"
+      ]
+    },
+    "Let": {
+      "description": "Named result: `let recent = find … |> filter …`.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Name of the result, `[a-z][a-z0-9_]*`; referenced as `@name`.",
+          "type": "string"
+        },
+        "value": {
+          "description": "Pipeline whose result is bound to the name.",
+          "$ref": "#/$defs/PipelineNode"
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "name",
+        "value"
+      ]
+    },
+    "Branch": {
+      "description": "A branch of a `when`: a condition and the block that runs when it is the\nfirst condition that holds.",
+      "type": "object",
+      "properties": {
+        "cond": {
+          "description": "Condition of the branch; a `bool` expression.",
+          "$ref": "#/$defs/Expr"
+        },
+        "body": {
+          "description": "Statements of the branch, at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range, from the keyword to the closing brace.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "cond",
+        "body"
+      ]
+    },
+    "When": {
+      "description": "Conditional: `when c { … } otherwise when d { … } otherwise { … }`.",
+      "type": "object",
+      "properties": {
+        "branches": {
+          "description": "The `when` branch followed by every `otherwise when` branch.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Branch"
+          }
+        },
+        "otherwise": {
+          "description": "The `otherwise` block; absent when the construct has none.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "branches"
+      ]
+    },
+    "Each": {
+      "description": "Loop over the records of an expression: `each (find …) as f { … }`.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "description": "Expression whose records the loop visits, in input order.",
+          "$ref": "#/$defs/Expr"
+        },
+        "name": {
+          "description": "Name bound to the record of the iteration; referenced as `@name`.",
+          "type": "string"
+        },
+        "options": {
+          "description": "Named options: `parallel`, `atomic`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Arg"
+          }
+        },
+        "body": {
+          "description": "Statements of the body.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "source",
+        "name",
+        "body"
+      ]
+    },
+    "Repeat": {
+      "description": "Loop that tests its condition after each run of the body:\n`repeat until: c every: 5s limit: 2m { … }`.",
+      "type": "object",
+      "properties": {
+        "options": {
+          "description": "Named options: `until` (required), `every`, `limit`, `atomic`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Arg"
+          }
+        },
+        "body": {
+          "description": "Statements of the body.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "options",
+        "body"
+      ]
+    },
+    "While": {
+      "description": "Loop that tests its condition before each run of the body:\n`while c limit: 20 { … }`.",
+      "type": "object",
+      "properties": {
+        "cond": {
+          "description": "Condition; a `bool` expression.",
+          "$ref": "#/$defs/Expr"
+        },
+        "options": {
+          "description": "Named options: `limit`, `atomic`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Arg"
+          }
+        },
+        "body": {
+          "description": "Statements of the body.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "cond",
+        "body"
+      ]
+    },
+    "Jump": {
+      "description": "`break` or `continue`.",
+      "type": "object",
+      "properties": {
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "Steps": {
+      "description": "Several changes in one call: `steps { … }`.",
+      "type": "object",
+      "properties": {
+        "body": {
+          "description": "Steps in order, at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "body"
+      ]
+    },
+    "Param": {
+      "description": "Declaration of a typed parameter of a function or of a script.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Parameter name, `[a-z][a-z0-9_]*`.",
+          "type": "string"
+        },
+        "type": {
+          "description": "Type name, for example `path`, `int`, `bool`, `text`.",
+          "type": "string"
+        },
+        "default": {
+          "description": "Default value; absent for a required parameter.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "type"
+      ]
+    },
+    "Define": {
+      "description": "Definition of a function: `define name(a: path, b: int = 7) { … }`.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Function name, `[a-z][a-z0-9_]*`.",
+          "type": "string"
+        },
+        "params": {
+          "description": "Declared parameters in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Param"
+          }
+        },
+        "returns": {
+          "description": "Type of the value the function gives, `-> int`; absent for a function\nwhose value is the list of records of its last statement.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "body": {
+          "description": "Statements of the body, at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "name",
+        "body"
+      ]
+    },
+    "Params": {
+      "description": "Parameters of a `.nurt` file: `params { dir: path  days: int = 30 }`.",
+      "type": "object",
+      "properties": {
+        "params": {
+          "description": "Declared parameters in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Param"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "params"
+      ]
+    },
+    "ChainOp": {
+      "description": "Connector between two statements of a chain.",
+      "oneOf": [
+        {
+          "description": "`&&`: the next statement runs when the previous one succeeded.",
+          "type": "string",
+          "const": "and"
+        },
+        {
+          "description": "`||`: the next statement runs when the previous one failed.",
+          "type": "string",
+          "const": "or"
+        }
+      ]
+    },
+    "Chain": {
+      "description": "Statements joined with `&&` and `||`: `a && b || c`.\n\nA statement succeeds when it ends without an error and, for a program run,\nwith the exit code 0. The connectors are evaluated from left to right with\nequal precedence. A statement that fails with an error is rolled back\nbefore the next statement runs; a chain that ends with an error rolls\nback the whole construct, as every construct does.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "description": "The joined statements, at least two: pipelines, `break`, `continue`,\n`return` and `exit`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "ops": {
+          "description": "The connectors between the statements; one fewer than `items`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChainOp"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "items",
+        "ops"
+      ]
+    },
+    "Handler": {
+      "description": "The handler of a `try`: `on_error as e { … }`.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Name bound to the error record inside the handler; the record has the\nfields `code`, `message` and `step`, all of type `text`. Absent when\nthe handler does not read the error.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "body": {
+          "description": "Statements of the handler, at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range, from the keyword to the closing brace.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "body"
+      ]
+    },
+    "Try": {
+      "description": "Error handling: `try { … } on_error as e { … } finally { … }`.\n\nThe `try` block is all or nothing: a failure rolls back the reversible\nchanges of the block before the handler runs. The `finally` block runs\nafter the block and the handler, whether they succeeded or not.",
+      "type": "object",
+      "properties": {
+        "body": {
+          "description": "Statements of the guarded block, at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "on_error": {
+          "description": "The handler; absent when the construct has only a `finally` block.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Handler"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finally": {
+          "description": "The block that always runs last; absent when the construct has none.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "body"
+      ]
+    },
+    "OnExit": {
+      "description": "Cleanup that runs when the program ends: `on_exit { … }`.",
+      "type": "object",
+      "properties": {
+        "body": {
+          "description": "Statements of the cleanup, at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "body"
+      ]
+    },
+    "OnSignal": {
+      "description": "Cleanup that runs when the program receives a signal:\n`on_signal interrupt { … }`.",
+      "type": "object",
+      "properties": {
+        "signal": {
+          "description": "Name of the signal: `interrupt`, `terminate` or `hangup`.",
+          "type": "string"
+        },
+        "body": {
+          "description": "Statements of the cleanup, at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "signal",
+        "body"
+      ]
+    },
+    "Return": {
+      "description": "Ends a function and gives its value: `return @n * 2`.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "description": "The value; absent for a function that gives no value.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "Exit": {
+      "description": "Ends the program with an exit code: `exit 3`.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "The exit code, an integer from 0 to 255; absent means 0.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "Import": {
+      "description": "Loads the functions of a script file: `import \"/srv/lib/deploy.nurt\"`.\n\nThe engine replaces the statement with the `define` statements of the\nfile before the program is bound; the file runs no effect. A file that\nholds anything but `define` and `import` statements is refused.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Path of the file, absolute or relative to the importing file.",
+          "type": "string"
+        },
+        "names": {
+          "description": "Names of the functions to load; empty loads every function of the\nfile. The functions keep their own names.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "path"
+      ]
+    },
+    "With": {
+      "description": "Block with a directory and an environment: `with cwd: \"/srv/app\" { … }`.\n\nOptions: `cwd`, the directory of relative paths and of programs, and\n`env`, variables added to every program run in the block. The block is a\nscope: nothing it sets is visible after it.",
+      "type": "object",
+      "properties": {
+        "options": {
+          "description": "Named options: `cwd`, `env`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Arg"
+          }
+        },
+        "body": {
+          "description": "Statements of the block, at least one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Statement"
+          }
+        },
+        "span": {
+          "description": "Source range.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "options",
+        "body"
+      ]
+    }
+  }
+}

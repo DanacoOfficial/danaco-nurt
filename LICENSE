@@ -1,17 +1,100 @@
-Copyright (c) 2026 Danaco Holding Group Sp. z o.o. All rights reserved.
+Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+https://github.com/DanacoOfficial | https://www.danaco-group.pl | support@danaco-group.pl
 
-PROPRIETARY AND CONFIDENTIAL
+DANACO NURT LICENSE, VERSION 1.0
+Identifier: LicenseRef-Danaco-Nurt-1.0
 
-This repository and all of its contents, including source code, documentation,
-configuration, data and graphics, are the exclusive property of Danaco Holding
-Group Sp. z o.o. (Cieszyn, Poland).
+Copyright (c) 2026 Danaco Holding Group Sp. z o.o. (Poland), "Danaco" (including any successor to its rights in the Program). All rights not expressly granted are reserved. This licence applies to Danaco Nurt, version 0.1.15 and later.
 
-No license, express or implied, is granted to any person. Copying, modifying,
-distributing, publishing, sublicensing or using the contents of this repository,
-in whole or in part, is prohibited without the prior written permission of
-Danaco Holding Group Sp. z o.o.
+SUMMARY (the summary does not replace the terms below)
 
-Components of third parties included in this repository remain subject to their
-own licenses.
+- The Program is free of charge for everyone and for any purpose, without registration and without limits.
+- The unmodified Program may be embedded in other products, also in paid products.
+- Modification and reverse engineering are not permitted, except where the law allows them.
+- The source code is closed. Scripts and output belong to their authors.
+- The licence for a released version cannot be revoked while its terms are observed.
 
-Contact: support@danaco-group.pl · https://www.danaco-group.pl
+1. DEFINITIONS
+
+"Program": Danaco Nurt in compiled form, published by Danaco in a release from version 0.1.15: the executables, the installers, the library libnurt with its C header, and the files delivered with them.
+
+"Unmodified": the program code is as published. Renaming, repackaging, and adding, replacing or removing a digital signature do not change it.
+
+"You": any person or entity that uses or distributes the Program.
+
+"Product": software, a service, a device, an image or a distribution of Yours that contains, loads or calls the Program and has functions of its own.
+
+2. LICENCE
+
+Danaco grants You a free, worldwide, perpetual, non-exclusive licence, for each version of the Program and irrevocable except under section 10, covering reproduction, distribution, making available online, loading, running and storing (art. 41 sec. 2 of the Polish Act on Copyright and Related Rights), to:
+
+a) install and run the Program for any purpose, including commercial, in any number of copies, by any number of users and on any number of devices, also by AI agents and automated systems;
+
+b) copy and distribute the unmodified Program, alone or with other software, through any channel;
+
+c) include the unmodified Program in a Product and distribute it with the Product, also for a fee and under any terms You choose for the Product;
+
+d) perform the following acts, which are not modifications: repackage the Program in another archive, installer or package format; include only the executable or only the library; name copies, hard links or symbolic links differently (such as sh, bash or node); configure the Program through its settings, files and environment variables; place it in container images; mirror it; submit it to package managers (such as winget, Homebrew, apt, Chocolatey or Scoop); load or link libnurt dynamically; sign the whole Product or package.
+
+Each recipient receives the licence directly from Danaco on these terms; no right to sublicense is needed.
+
+3. CONDITIONS
+
+When You distribute the Program, alone or in a Product, You must:
+
+a) keep with it this licence and the files NOTICE and THIRD-PARTY-NOTICES, in the archive, in the installation directory, or in the documentation or legal notices of the Product;
+
+b) state there that the Product contains Danaco Nurt and name this licence. Nothing more is required: no logo, no display in the interface and no report to Danaco;
+
+c) not suggest that Danaco created, endorses or supports the Product, and not restrict the rights that this licence gives the recipients in the Program.
+
+4. RESTRICTIONS
+
+Except as section 2 allows, You may not:
+
+a) modify, patch, translate or adapt the Program, or create derivative works of it;
+
+b) decompile, disassemble or otherwise reconstruct its source code;
+
+c) sell, rent or license the Program on its own, or distribute it under another name or as Your own. Charging for a Product, or for delivery, hosting or support, is not selling the Program on its own;
+
+d) remove or alter copyright notices of Danaco or the files named in section 3(a);
+
+e) use the names "Danaco" and "Danaco Nurt" and the marks of Danaco other than to state truthfully that the Program is used or distributed.
+
+Rights that the law grants and a contract cannot exclude remain unaffected, in particular under Directive 2009/24/EC and art. 75 sec. 2 and 3 of the Polish Act on Copyright and Related Rights (backup copy, testing of the functioning, decompilation needed for interoperability).
+
+5. OWNERSHIP AND SOURCE CODE
+
+The Program is licensed, not sold. Danaco and its licensors keep all rights not expressly granted. The source code is closed and is not licensed. Danaco may transfer its rights in the Program and under this licence; a transfer shortens no licence in force, and the successor is bound by it.
+
+6. OUTPUT AND PROGRAMS OF THE USER
+
+The output of the Program and the scripts and programs written in the Nurt language belong to You or to their authors. Danaco claims no rights in them, including fragments of the Program in output, such as messages.
+
+7. PATENTS
+
+Danaco licenses to You the patent claims that it can license and that are necessarily infringed by using or distributing the unmodified Program as released. If You claim in a legal action that the Program infringes a patent, this patent licence ends for You.
+
+8. OTHER MATERIALS AND THIRD PARTIES
+
+Integrations, libraries for other languages and examples are licensed under Apache-2.0; documentation, the specification, training data and test tasks under CC BY 4.0. The name and the mark are governed by separate rules. Third-party components keep their own licences, listed in THIRD-PARTY-NOTICES and NOTICE.
+
+9. VERSIONS
+
+Versions up to 0.1.14 were released under the Apache License, Version 2.0, and remain under it. Later versions may be published on other terms; this does not change or revoke the licence for any version already released.
+
+10. TERMINATION
+
+If You breach this licence, Danaco may give You written notice. If You do not end the breach within 30 days after the notice, Your licence ends; if You do, it continues. Otherwise it cannot be revoked. After it ends You must stop using and distributing the Program. Recipients who received the Program from You keep their licence from Danaco.
+
+11. WARRANTY AND LIABILITY
+
+To the extent the law permits, the Program is provided "as is", without warranty, and Danaco is not liable for damages arising from its use or distribution. This does not exclude liability for damage caused intentionally (art. 473 sec. 2 of the Polish Civil Code), liability for personal injury, or any right of a consumer that cannot be excluded.
+
+12. GOVERNING LAW, LANGUAGE AND CONTACT
+
+Polish law governs this licence; disputes are decided by the court competent for the registered seat of Danaco. A consumer keeps the courts and the law that mandatory consumer protection provides. If the English and Polish versions differ, the English version prevails, except for a consumer in Poland, for whom the Polish version (LICENSE.pl.md) prevails. Using or distributing the Program means acceptance of this licence.
+
+Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+Support: support@danaco-group.pl

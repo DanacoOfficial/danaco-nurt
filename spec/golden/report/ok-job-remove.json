@@ -1,0 +1,9 @@
+{
+  "nurt": "1.0",
+  "status": "ok",
+  "kind": "remove",
+  "targets": { "count": 1, "listed": 1 },
+  "changes": [
+    { "path": "job:j7", "action": "delete", "before": "exited" }
+  ]
+}

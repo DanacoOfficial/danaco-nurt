@@ -1,0 +1,170 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/integrations-containers.yml
+# Responsibility:   Configuration or workflow definition of .github/workflows/integrations-containers.yml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.14, 2026-12-07
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+name: containers
+
+# The workflow runs only on request (workflow_dispatch): once, on the head of
+# the release branch, before the release is merged into main.
+# The event release publishes the packages of a published release.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version to package, without the v prefix.
+        required: true
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+# A newer run for the same pull request or branch cancels the older one. A run
+# for a release or a manual dispatch is never cancelled.
+concurrency:
+  group: containers-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/danacoofficial
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check image definitions
+        run: bash integrations/containers/tests/check-dockerfiles.sh
+      - name: Run hadolint
+        uses: hadolint/hadolint-action@54c9adbab1582c2ef04b2016b760714a4bfde3cf # v3.1.0
+        with:
+          dockerfile: integrations/containers/nurt/Dockerfile
+          config: integrations/containers/.hadolint.yaml
+      - name: Run hadolint on the CI image
+        uses: hadolint/hadolint-action@54c9adbab1582c2ef04b2016b760714a4bfde3cf # v3.1.0
+        with:
+          dockerfile: integrations/containers/ci/Dockerfile
+          config: integrations/containers/.hadolint.yaml
+      - name: Run hadolint on the development container image
+        uses: hadolint/hadolint-action@54c9adbab1582c2ef04b2016b760714a4bfde3cf # v3.1.0
+        with:
+          dockerfile: integrations/containers/devcontainer/Dockerfile
+          config: integrations/containers/.hadolint.yaml
+      - name: Run ShellCheck
+        run: shellcheck --shell=bash integrations/containers/tests/*.sh
+
+  publish:
+    name: Build and publish
+    # Only the public repository may write to ghcr.io/danacoofficial.
+    if: github.event_name == 'release' && github.repository == 'DanacoOfficial/danaco-nurt'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - name: nurt
+            directory: nurt
+          - name: nurt-ci
+            directory: ci
+          - name: nurt-devcontainer
+            directory: devcontainer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve the version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$EVENT" = release ]; then
+            echo "value=${RELEASE_TAG#v}" >>"$GITHUB_OUTPUT"
+          else
+            echo "value=$INPUT_VERSION" >>"$GITHUB_OUTPUT"
+          fi
+      - name: Stage the build context
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+          context="$RUNNER_TEMP/context"
+          downloads="$RUNNER_TEMP/downloads"
+          mkdir -p "$context/amd64" "$context/arm64" "$downloads"
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir "$downloads" \
+            --pattern "nurt-$VERSION-*-unknown-linux-musl.tar.gz" --pattern checksums.txt
+          # checksums.txt also lists nurt-lib-<version>-*-musl archives, which this job does not download.
+          (cd "$downloads" && grep -F -- "nurt-$VERSION-" checksums.txt | grep -F -- "-unknown-linux-musl.tar.gz" | sha256sum --check --strict)
+          tar -xzf "$downloads/nurt-$VERSION-x86_64-unknown-linux-musl.tar.gz" -C "$context/amd64" \
+            --strip-components=1 "nurt-$VERSION-x86_64-unknown-linux-musl/nurt"
+          tar -xzf "$downloads/nurt-$VERSION-aarch64-unknown-linux-musl.tar.gz" -C "$context/arm64" \
+            --strip-components=1 "nurt-$VERSION-aarch64-unknown-linux-musl/nurt"
+          cp LICENSE NOTICE "$context/"
+          echo "CONTEXT=$context" >>"$GITHUB_ENV"
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+      - name: Log in to the registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Collect image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE_PREFIX }}/${{ matrix.image.name }}
+          tags: |
+            type=raw,value=${{ steps.version.outputs.value }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.value }}
+            type=semver,pattern={{major}},value=${{ steps.version.outputs.value }}
+            type=raw,value=latest,enable=${{ !contains(steps.version.outputs.value, '-') }}
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ env.CONTEXT }}
+          file: integrations/containers/${{ matrix.image.directory }}/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          sbom: true
+          provenance: mode=max
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.version.outputs.value }}
+            REVISION=${{ github.sha }}
+      - name: Sign the image
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE: ${{ env.IMAGE_PREFIX }}/${{ matrix.image.name }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+      - name: Smoke test
+        env:
+          IMAGE: ${{ env.IMAGE_PREFIX }}/${{ matrix.image.name }}:${{ steps.version.outputs.value }}
+          KIND: ${{ matrix.image.directory }}
+        run: bash integrations/containers/tests/smoke.sh "$IMAGE" "$KIND"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -1,10 +1,305 @@
-Danaco Nurt
-Copyright (c) 2026 Danaco Holding Group Sp. z o.o. All rights reserved.
+Danaco Nurt — © Danaco Holding Group Sp. z o.o.
 
-This product was created by Danaco Holding Group Sp. z o.o. (Cieszyn, Poland).
-The names Danaco and Danaco Nurt and the marks in this repository are trademarks of
-Danaco Holding Group Sp. z o.o.
+Copyright 2026 Danaco Holding Group Sp. z o.o.
 
-Third-party components: none at the time of creation. When a component of a third
-party is added, its name, version, license and source are listed here, and its
-license text is kept with it.
+This product is licensed under the Danaco Nurt License, Version 1.0
+(LicenseRef-Danaco-Nurt-1.0). The text is in the file LICENSE and, in Polish, in
+the file LICENSE.pl.md. The versions up to 0.1.14 were released under the
+Apache License, Version 2.0, and remain under it.
+
+This file and the file THIRD-PARTY-NOTICES accompany every distribution of the
+product. The names "Danaco", "Danaco Nurt" and "Danaco Holding Group" and the
+marks are the property of Danaco Holding Group Sp. z o.o.
+
+This product includes third-party components distributed under their own
+licenses. The file THIRD-PARTY-NOTICES lists the components with their
+versions, licenses and sources; the components below carry their notice here.
+
+The product contains a copy of pdf-extract 0.12.1,
+https://github.com/jrmuizel/pdf-extract, Copyright (c) Jeff Muizelaar and the
+contributors of pdf-extract, distributed under the MIT license. The license
+text is in THIRD-PARTY-NOTICES. The source was changed to use lopdf 0.47
+instead of lopdf 0.42.
+
+The product contains a modified copy of jaq-json 2.0.3, Copyright Michael
+Färber, distributed under the MIT license (the text is in
+THIRD-PARTY-NOTICES). The change adds a limit on repeated strings.
+
+The product contains locale data (names, symbols and patterns of dates, numbers
+and units) derived from the Unicode Common Locale Data Repository, version 48,
+through the ICU 78.3 of Node.js. The data is licensed as follows:
+
+  UNICODE LICENSE V3
+
+  COPYRIGHT AND PERMISSION NOTICE
+
+  Copyright © 1991-2026 Unicode, Inc.
+
+  NOTICE TO USER: Carefully read the following legal agreement. BY
+  DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+  SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+  TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+  DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of data files and any associated documentation (the "Data Files") or
+  software and any associated documentation (the "Software") to deal in the
+  Data Files or Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, and/or sell
+  copies of the Data Files or Software, and to permit persons to whom the
+  Data Files or Software are furnished to do so, provided that either (a)
+  this copyright and permission notice appear with all copies of the Data
+  Files or Software, or (b) this copyright and permission notice appear in
+  associated Documentation.
+
+  THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+  KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+  THIRD PARTY RIGHTS.
+
+  IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+  BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+  OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+  WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+  ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+  FILES OR SOFTWARE.
+
+  Except as contained in this notice, the name of a copyright holder shall
+  not be used in advertising or otherwise to promote the sale, use or other
+  dealings in these Data Files or Software without prior written
+  authorization of the copyright holder.
+
+The product contains the file lib/internal/deps/undici/undici.js, the bundle
+of undici shipped with Node.js v26.14.0 (the file deps/undici/undici.js of
+https://github.com/nodejs/node, tag v26.14.0, SHA-256
+cf59d63bd9815167f97176c4901fe6641c4754ed9d10fb7357facd8bf1e4dfe4), copied
+without changes. It provides fetch and WebSocket. undici is licensed as follows:
+
+  MIT License
+
+  Copyright (c) Matteo Collina and Undici contributors
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+The files lib/internal/deps/acorn/acorn/dist/acorn.js
+(SHA-256 b95392d79457d0357555c5ed3e56302d074b92dff119bcf3b44179500b10e9df) and
+lib/internal/deps/acorn/acorn-walk/dist/walk.js
+(SHA-256 1aa9615d8ea06e2126a21a4c21eb7b8b97a69e5eda256f06d2c48834a57cbf0e) are the
+parser acorn and its tree walker shipped with Node.js v26.14.0 (the directory
+deps/acorn), copied without changes. The file
+lib/internal/deps/minimatch/index.js (SHA-256
+f96315be454e1579bb685f035b015aca6c33d7275f03707f74d6c82089250c30) is the bundle of
+minimatch shipped with Node.js v26.14.0 (the file deps/minimatch/index.js),
+copied without changes; it contains brace-expansion and balanced-match.
+minimatch is licensed under the Blue Oak Model License 1.0.0, whose text is at
+https://blueoakcouncil.org/license/1.0.0. The other four are licensed as
+follows:
+
+  MIT License
+
+  acorn: Copyright (C) 2012-2022 by various contributors (see AUTHORS)
+  acorn-walk: Copyright (C) 2012-2020 by various contributors (see AUTHORS)
+  brace-expansion: Copyright Julian Gruber <julian@juliangruber.com>,
+    TypeScript port Copyright Isaac Z. Schlueter <i@izs.me>
+  balanced-match: Original code Copyright Julian Gruber
+    <julian@juliangruber.com>, Port to TypeScript Copyright Isaac Z. Schlueter
+    <i@izs.me>
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+The product contains the JavaScript library of Node.js v26.14.0 (the directory lib/ of https://github.com/nodejs/node, tag v26.14.0),
+copied without changes of the files and of their license headers. Node.js is licensed for use as
+follows (the text below is the part of the file LICENSE of Node.js that covers
+Node.js itself; the externally maintained libraries under deps/ of Node.js are
+not part of this product, except undici, acorn, acorn-walk and minimatch,
+described in the paragraphs above):
+
+  Copyright Node.js contributors. All rights reserved.
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to
+  deal in the Software without restriction, including without limitation the
+  rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+  sell copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+  IN THE SOFTWARE.
+
+This license applies to parts of Node.js originating from the
+https://github.com/joyent/node repository:
+
+  Copyright Joyent, Inc. and other Node contributors. All rights reserved.
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to
+  deal in the Software without restriction, including without limitation the
+  rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+  sell copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+  IN THE SOFTWARE.
+
+Six files of that directory originate from other projects and keep their
+license notices, which Node.js lists in its file LICENSE:
+
+- lib/punycode.js (Punycode.js, MIT license):
+
+  Copyright Mathias Bynens <https://mathiasbynens.be/>
+
+  Permission is hereby granted, free of charge, to any person obtaining
+  a copy of this software and associated documentation files (the
+  "Software"), to deal in the Software without restriction, including
+  without limitation the rights to use, copy, modify, merge, publish,
+  distribute, sublicense, and/or sell copies of the Software, and to
+  permit persons to whom the Software is furnished to do so, subject to
+  the following conditions:
+
+  The above copyright notice and this permission notice shall be
+  included in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+  EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+  NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+  LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+  OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+  WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+- lib/internal/freeze_intrinsics.js (adapted from
+  SES/Caja, Copyright (C) 2011 Google Inc. and Copyright (C) 2018 Agoric,
+  Apache License, Version 2.0, http://www.apache.org/licenses/LICENSE-2.0).
+
+- lib/internal/fs/rimraf.js (rimraf, ISC license):
+
+  The ISC License
+
+  Copyright (c) Isaac Z. Schlueter and Contributors
+
+  Permission to use, copy, modify, and/or distribute this software for any
+  purpose with or without fee is hereby granted, provided that the above
+  copyright notice and this permission notice appear in all copies.
+
+  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
+  IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+- lib/internal/fs/cp (node-fs-extra, MIT license):
+
+  (The MIT License)
+
+  Copyright (c) 2011-2017 JP Richardson
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the 'Software'), to
+  deal in the Software without restriction, including without limitation the
+  rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+  sell copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+  FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+  IN THE SOFTWARE.
+
+- lib/internal/process/finalization.js (on-exit-leak-free,
+  MIT license, Copyright (c) 2021 Matteo Collina) and
+  lib/internal/streams/fast-utf8-stream.js (sonic-boom,
+  MIT license, Copyright (c) 2017 Matteo Collina), each under the terms:
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+The test and benchmark data of the project use third-party data under their own
+licenses. Example commands come from the pages of tldr-pages,
+https://github.com/tldr-pages/tldr, Copyright (c) 2014 and later the tldr-pages
+team and contributors, distributed under the Creative Commons Attribution 4.0
+International License, https://creativecommons.org/licenses/by/4.0/; the
+placeholders of the pages are replaced by their content. Commands and scripts
+from Terminal-Bench, https://github.com/laude-institute/terminal-bench, are
+distributed under the Apache License 2.0.
+
+The Linux and macOS binaries link the library liblzma of XZ Utils 5.8.4
+statically (the crate liblzma-sys 0.4.9 with the feature "static" builds the
+bundled source). liblzma is in the public domain and, in the releases 5.6 and
+later, is available under the license 0BSD (BSD Zero Clause License), so that
+no copyright notice is required; it is named here to identify the component.
+
+The Windows binaries link the Microsoft Visual C++ runtime libraries
+statically (the C runtime and the C++ standard library of the MSVC toolchain,
+selected with the compiler option target-feature=+crt-static). The libraries
+are distributed under the Microsoft Software License Terms for Visual Studio
+redistributable files, which permit redistribution as part of an application.

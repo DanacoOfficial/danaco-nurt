@@ -1,0 +1,73 @@
+WEBVTT
+
+NOTE
+Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+https://github.com/DanacoOfficial | support@danaco-group.pl
+
+NOTE
+Module:           branding/video/film-execution-model.en.vtt
+Responsibility:   Subtitles of film-execution-model in English, written by source/build/narration.py from the word timings of the narration.
+Dependencies:     source/data/narration-execution-model.json
+Author:           Danaco Official
+Version:          0.1.14, 2026-12-24
+License:          see the LICENSE file or https://www.danaco-group.pl
+
+00:00:01.225 --> 00:00:02.225
+Danaco Nurt.
+
+00:00:02.225 --> 00:00:04.450
+A new model of running commands.
+
+00:00:05.254 --> 00:00:07.604
+A usual shell runs a command at once,
+
+00:00:07.604 --> 00:00:10.254
+and its effects are seen only afterwards.
+
+00:00:11.058 --> 00:00:13.433
+Nurt changes the way commands are run.
+
+00:00:14.262 --> 00:00:17.362
+First, you or an AI agent
+write what should happen.
+
+00:00:18.614 --> 00:00:22.539
+Nurt reads the program and
+corrects minor notation errors.
+
+00:00:23.906 --> 00:00:27.106
+Then it checks names,
+parameters and value types.
+
+00:00:27.463 --> 00:00:31.513
+An invalid parameter stops the
+run before any change is made.
+
+00:00:33.277 --> 00:00:35.677
+It works out the files and the changes.
+
+00:00:35.989 --> 00:00:37.939
+You can see them before the run.
+
+00:00:39.869 --> 00:00:43.694
+Then it makes the changes and keeps
+the previous state of the files.
+
+00:00:45.177 --> 00:00:47.302
+It shows exactly what changed.
+
+00:00:48.976 --> 00:00:52.151
+One undo command restores
+the recorded state.
+
+00:00:53.825 --> 00:00:55.063
+More possibilities.
+
+00:00:55.063 --> 00:00:57.100
+Full control over changes.
+
+NOTE
+Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+Support: support@danaco-group.pl
