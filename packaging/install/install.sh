@@ -7,7 +7,7 @@
 # Responsibility:   Installs the nurt executable of a Danaco Nurt release.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.14, 2026-12-08
+# Version:          0.1.15, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -eu
@@ -43,6 +43,14 @@ set -eu
 # /usr/local/share/dotnet when it runs as root. The SDK is a part of the
 # installation: when it cannot be downloaded, the script ends with an error and
 # installs nothing. --no-dotnet (NURT_DOTNET=0) leaves the SDK out.
+#
+# The modules tls and https of a Node.js program use the OpenSSL component of the
+# archive. The script installs it into lib/nurt/openssl next to the installation
+# directory ($HOME/.local/lib/nurt/openssl by default). The component is a part of
+# the installation: when the archive lacks it, the script ends with an error and
+# installs nothing. Only the static musl archive has no component, because its
+# executable loads no libraries; there these modules use the TLS engine built into
+# nurt, which has no TLS 1.0, TLS 1.1 and PSK.
 #
 # The checksums.txt file is verified against its detached signature
 # (checksums.txt.asc) when a public key is given and gpg is installed.
@@ -359,6 +367,38 @@ install_dotnet() {
     fail "the .NET SDK could not be downloaded; nurt is not installed. Check the network connection and run the script again"
 }
 
+# find_openssl sets component to the OpenSSL component of the archive. The
+# component is a part of the installation: an archive that should hold it and
+# does not stops the script before anything is installed. The static archive and
+# the versions up to 0.1.15 have none.
+find_openssl() {
+    for component in "${binary%/*}"/openssl/libnurt-openssl.*; do
+        [ -f "$component" ] && return 0
+    done
+    component=
+    case $binary in
+        *-musl/nurt) return 0 ;;
+    esac
+    case $version in
+        0.1.[0-9] | 0.1.1[0-4]) return 0 ;;
+    esac
+    fail "the archive of version $version lacks the OpenSSL component; nurt is not installed"
+}
+
+# install_openssl copies the OpenSSL component next to the installation directory.
+install_openssl() {
+    [ -n "$component" ] || return 0
+    openssl_dir=$(dirname "$bin_dir")/lib/nurt/openssl
+    mkdir -p "$openssl_dir"
+    file=${component##*/}
+    cp "$component" "$openssl_dir/.$file.$$"
+    chmod 755 "$openssl_dir/.$file.$$"
+    mv -f "$openssl_dir/.$file.$$" "$openssl_dir/$file"
+    cp "${component%/*}"/*.txt "$openssl_dir/"
+    say "installed the OpenSSL component into $openssl_dir"
+}
+
+find_openssl
 case $dotnet in
     0) ;;
     *) install_dotnet ;;
@@ -369,6 +409,7 @@ cp "$binary" "$bin_dir/.nurt.$$"
 chmod 755 "$bin_dir/.nurt.$$"
 mv -f "$bin_dir/.nurt.$$" "$bin_dir/nurt"
 say "installed nurt $version to $bin_dir/nurt"
+install_openssl
 
 case $links in
     0) ;;

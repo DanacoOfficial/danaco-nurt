@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Batch interpreter (cmd). -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.14, 2026-12-07 -->
+<!-- Version:          0.1.15, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="cmd"></a>

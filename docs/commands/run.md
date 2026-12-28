@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `run` command: run a program without a shell; after wait it continues as a background job. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.14, 2026-12-21 -->
+<!-- Version:          0.1.15, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # run

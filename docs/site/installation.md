@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Installation of Danaco Nurt: the executable for each operating system, the supported systems and the ways to install it. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.14, 2026-12-18 -->
+<!-- Version:          0.1.15, 2026-12-18 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Installation
 
@@ -18,7 +18,7 @@ Danaco Nurt is one executable for each operating system: `nurt` on Linux and mac
 
 ## Systems and archives
 
-The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.14.
+The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.15.
 
 | System | Architectures of the code | Release archive | Tests |
 |---|---|---|---|
@@ -53,7 +53,7 @@ Every release publishes the SHA-256 sums of its artifacts in `checksums.txt` and
 curl -fsSL https://nurt.danaco-group.pl/install.sh | sh
 ```
 
-The script installs `nurt` into `$HOME/.local/bin` and needs no privileges. Next to `nurt` it creates the symbolic links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx` to it (see the section "Run without bash, PowerShell, cmd and Node.js"); a file of one of those names that is not a link to `nurt` stays as it is. The script names the links it creates and the programs of the system that they take the place of where the installation directory comes first in `PATH`, as `/usr/local/bin` does on most systems. `--no-interpreter-links` creates no links. On Linux it takes the glibc archive, whose executable also loads builtins of bash (`enable -f`), and starts it once; a system that does not run it, and a system with musl, gets the static musl archive. `Add-Type` with C# and the .NET objects of PowerShell need a .NET SDK: when the machine has none, the script downloads the current long-term release with the installation script of Microsoft into `$HOME/.dotnet`, or into `/usr/local/share/dotnet` when it runs as root. The SDK is a part of the installation: when it cannot be downloaded, the script ends with an error and installs nothing. `--no-dotnet` leaves the SDK out. For a system-wide installation run the script as root with `--bin-dir /usr/local/bin`. The option `--public-key` verifies the signature of `checksums.txt` with the given public key; the fingerprints of the signing keys are in the section "Release artifacts".
+The script installs `nurt` into `$HOME/.local/bin` and needs no privileges. Next to `nurt` it creates the symbolic links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx` to it (see the section "Run without bash, PowerShell, cmd and Node.js"); a file of one of those names that is not a link to `nurt` stays as it is. The script names the links it creates and the programs of the system that they take the place of where the installation directory comes first in `PATH`, as `/usr/local/bin` does on most systems. `--no-interpreter-links` creates no links. On Linux it takes the glibc archive, whose executable also loads builtins of bash (`enable -f`), and starts it once; a system that does not run it, and a system with musl, gets the static musl archive. `Add-Type` with C# and the .NET objects of PowerShell need a .NET SDK: when the machine has none, the script downloads the current long-term release with the installation script of Microsoft into `$HOME/.dotnet`, or into `/usr/local/share/dotnet` when it runs as root. The SDK is a part of the installation: when it cannot be downloaded, the script ends with an error and installs nothing. `--no-dotnet` leaves the SDK out. The archive also holds the OpenSSL component (see the section "The OpenSSL component"), which the script installs into `$HOME/.local/lib/nurt/openssl`, that is `lib/nurt/openssl` next to the installation directory. For a system-wide installation run the script as root with `--bin-dir /usr/local/bin`. The option `--public-key` verifies the signature of `checksums.txt` with the given public key; the fingerprints of the signing keys are in the section "Release artifacts".
 
 ## Install on Windows
 
@@ -61,7 +61,7 @@ The script installs `nurt` into `$HOME/.local/bin` and needs no privileges. Next
 irm https://nurt.danaco-group.pl/install.ps1 | iex
 ```
 
-By default the script installs for the current user. `nurt.exe` goes to `%LOCALAPPDATA%\Programs\Nurt\bin`, the documentation to `%LOCALAPPDATA%\Programs\Nurt\doc`, and the directory of the executable is added to the `PATH` of the user. No administrator privileges are needed. `Add-Type` with C# and the .NET objects of PowerShell use an installed .NET SDK or the .NET Framework that Windows contains; when the machine has neither, the script downloads the .NET SDK with the installation script of Microsoft, and installs nothing when the download fails. `NURT_DOTNET=0` leaves the SDK out.
+By default the script installs for the current user. `nurt.exe` goes to `%LOCALAPPDATA%\Programs\Nurt\bin`, the documentation to `%LOCALAPPDATA%\Programs\Nurt\doc`, and the directory of the executable is added to the `PATH` of the user. No administrator privileges are needed. `Add-Type` with C# and the .NET objects of PowerShell use an installed .NET SDK or the .NET Framework that Windows contains; when the machine has neither, the script downloads the .NET SDK with the installation script of Microsoft, and installs nothing when the download fails. `NURT_DOTNET=0` leaves the SDK out. The OpenSSL component goes to the folder `openssl` next to `nurt.exe`.
 
 To install for all users, start PowerShell with "Run as administrator" and set the scope before the call:
 
@@ -94,10 +94,10 @@ The installation folder holds `bin\nurt.exe` with the interpreter names, the tex
 The silent mode installs without a window:
 
 ```text
-nurt-0.1.14-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.14-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.14-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
-nurt-0.1.14-x86_64-pc-windows-msvc-setup.exe /S --undo
+nurt-0.1.15-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.15-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.15-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
+nurt-0.1.15-x86_64-pc-windows-msvc-setup.exe /S --undo
 ```
 
 | Switch | Effect |
@@ -120,6 +120,19 @@ The release signs `nurt.exe` and the setup files with Authenticode. Since 0.1.6 
 ### Administrator rights
 
 `nurt.exe` does not ask for elevation. Its manifest declares the execution level `asInvoker`, so the program runs with the rights of the terminal that starts it. Operations that need administrator rights, such as `nurt service install`, changes in the machine part of the registry and writes to system directories, work in a terminal that runs as administrator. The manifest also declares long path support and UTF-8 as the code page of the process.
+
+## The OpenSSL component
+
+The modules `tls` and `https` of the Node.js programs that `nurt` runs use OpenSSL 3.5.9, as Node.js does. OpenSSL is a separate library and a required part of the installation: every channel places it with the program, and an archive that lacks it is not installed. `nurt` is not linked to it, loads it only for such a program and never uses the OpenSSL of the system. All other parts of `nurt` use the built-in TLS engine rustls.
+
+| Installation | Folder of the component |
+|---|---|
+| `install.sh` | `lib/nurt/openssl` next to the installation directory |
+| `install.ps1`, the setup wizard, Scoop, Chocolatey and winget | `openssl` next to `nurt.exe` |
+| `.deb` and `.rpm` | `/usr/lib/nurt/openssl` |
+| Homebrew | `lib/nurt/openssl` of the formula |
+
+Two builds have no component: the static musl executable, which loads no libraries, and Windows on aarch64. There `tls` and `https` use rustls, which has no TLS 1.0 and 1.1, no PSK and no renegotiation. When you copy the program by hand from an archive, copy the folder `openssl` with it. The variable `NURT_OPENSSL` names another file of the component; the value `0` switches it off. The component is built from the unmodified sources by `packaging/openssl/build-openssl.sh` and is licensed under the Apache License 2.0.
 
 ## The .NET SDK in the packages
 

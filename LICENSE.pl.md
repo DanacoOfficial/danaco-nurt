@@ -6,7 +6,7 @@
 <!-- Responsibility:   States the Danaco Nurt License 1.0 in Polish. -->
 <!-- Dependencies:     LICENSE -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.14, 2026-12-24 -->
+<!-- Version:          0.1.15, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Licencja Danaco Nurt, wersja 1.0
@@ -92,7 +92,7 @@ Integracje, biblioteki dla innych języków i przykłady są udostępniane na li
 
 ## 9. Wersje
 
-Wersje do 0.1.14 włącznie wydano na licencji Apache License, Version 2.0 i pozostają na niej. Późniejsze wersje mogą być opublikowane na innych warunkach; nie zmienia to ani nie odwołuje licencji na żadną wersję już wydaną.
+Wersje do 0.1.15 włącznie wydano na licencji Apache License, Version 2.0 i pozostają na niej. Późniejsze wersje mogą być opublikowane na innych warunkach; nie zmienia to ani nie odwołuje licencji na żadną wersję już wydaną.
 
 ## 10. Wygaśnięcie
 

@@ -10,7 +10,7 @@ Module:           branding/video/film-full-control.pl.vtt
 Responsibility:   Subtitles of film-full-control in Polish, written by source/build/narration.py from the word timings of the narration.
 Dependencies:     source/data/narration-full-control.json
 Author:           Danaco Official
-Version:          0.1.14, 2026-12-24
+Version:          0.1.15, 2026-12-24
 License:          see the LICENSE file or https://www.danaco-group.pl
 
 00:00:00.856 --> 00:00:03.081

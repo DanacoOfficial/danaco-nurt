@@ -6,7 +6,7 @@
 <!-- Responsibility:   Specifies the compatibility of the PowerShell interpreter with PowerShell 7.5. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.14, 2026-12-24 -->
+<!-- Version:          0.1.15, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="powershell-compatibility"></a>

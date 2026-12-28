@@ -6,7 +6,7 @@
 <!-- Responsibility:   Reference measurement of the session 5f04dac1 of the release 0.1.10: the calls by shape and the programs of the shell commands. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.14, 2026-12-21 -->
+<!-- Version:          0.1.15, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Reference measurement: session 5f04dac1

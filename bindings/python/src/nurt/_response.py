@@ -6,7 +6,7 @@
 # Responsibility:   Script _response.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.14, 2026-11-27
+# Version:          0.1.15, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Results of calls."""

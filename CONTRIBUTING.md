@@ -6,7 +6,7 @@
 <!-- Responsibility:   States how users report problems and propose changes in the public repository. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.14, 2026-12-24 -->
+<!-- Version:          0.1.15, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Contributing
