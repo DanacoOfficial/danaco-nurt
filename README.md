@@ -6,7 +6,7 @@
 <!-- Responsibility:   Presents Danaco Nurt on the first page of the public repository. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.14, 2026-12-24 -->
+<!-- Version:          0.1.15, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <p align="right"><b>English</b> · <a href="README.pl.md">Polski</a></p>
@@ -28,7 +28,7 @@
 <p align="center">
   <a href="https://nurt.danaco-group.pl/"><b>Website</b></a> ·
   <a href="https://nurt.danaco-group.pl/docs/"><b>Documentation</b></a> ·
-  <a href="https://github.com/DanacoOfficial/danaco-nurt/releases/latest"><b>Download 0.1.14</b></a> ·
+  <a href="https://github.com/DanacoOfficial/danaco-nurt/releases/latest"><b>Download 0.1.15</b></a> ·
   <a href="CHANGELOG.md"><b>Changelog</b></a>
 </p>
 
@@ -117,7 +117,7 @@ Start with the [integration guide](docs/integrators/README.md), the [examples fo
 | **Security reports** | [Security policy](SECURITY.md) |
 | **Licences and cooperation** | [support@danaco-group.pl](mailto:support@danaco-group.pl) |
 
-The releases up to 0.1.14 were published under the Apache License 2.0 and stay under it.
+The releases up to 0.1.15 were published under the Apache License 2.0 and stay under it.
 
 Copyright © 2026 Danaco Holding Group Sp. z o.o. All rights reserved.
 

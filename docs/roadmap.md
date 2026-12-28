@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the plan of the next releases of Danaco Nurt: the milestones and the issues of the repository. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.14, 2026-12-21 -->
+<!-- Version:          0.1.15, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Plan of the next releases

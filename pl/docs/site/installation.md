@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Installation of Danaco Nurt: the executable for each operating system, the supported systems and the ways to install it. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.14, 2026-12-24 -->
+<!-- Version:          0.1.15, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="installation"></a>
 
@@ -61,7 +61,7 @@ Każde wydanie publikuje sumy SHA-256 swoich artefaktów w pliku `checksums.txt`
 curl -fsSL https://nurt.danaco-group.pl/install.sh | sh
 ```
 
-Skrypt instaluje `nurt` w `$HOME/.local/bin` i nie wymaga uprawnień. Obok `nurt` tworzy dowiązania symboliczne `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` i `npx` do niego (zob. sekcja „Praca bez bash, PowerShell, cmd i Node.js”); plik o jednej z tych nazw, który nie jest dowiązaniem do `nurt`, pozostaje bez zmian. Skrypt wymienia utworzone dowiązania i programy systemowe, które one zastępują, gdy katalog instalacji stoi w `PATH` przed nimi, jak zwykle `/usr/local/bin`. `--no-interpreter-links` nie tworzy dowiązań. W Linuksie pobiera archiwum glibc, którego plik wykonywalny ładuje także polecenia wbudowane bash (`enable -f`), i uruchamia go raz na próbę; system, który go nie uruchamia, oraz system z musl dostaje statyczne archiwum musl. `Add-Type` z kodem C# i obiekty .NET w PowerShell wymagają .NET SDK: gdy komputer go nie ma, skrypt pobiera bieżące wydanie o długim wsparciu skryptem instalacyjnym firmy Microsoft do `$HOME/.dotnet`, a uruchomiony jako root do `/usr/local/share/dotnet`. SDK jest częścią instalacji: gdy nie można go pobrać, skrypt kończy się błędem i niczego nie instaluje. `--no-dotnet` pomija SDK. Aby zainstalować w całym systemie, uruchom skrypt jako root z `--bin-dir /usr/local/bin`. Opcja `--public-key` weryfikuje podpis `checksums.txt` podanym kluczem publicznym; odciski kluczy podpisu podaje sekcja „Artefakty”.
+Skrypt instaluje `nurt` w `$HOME/.local/bin` i nie wymaga uprawnień. Obok `nurt` tworzy dowiązania symboliczne `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` i `npx` do niego (zob. sekcja „Praca bez bash, PowerShell, cmd i Node.js”); plik o jednej z tych nazw, który nie jest dowiązaniem do `nurt`, pozostaje bez zmian. Skrypt wymienia utworzone dowiązania i programy systemowe, które one zastępują, gdy katalog instalacji stoi w `PATH` przed nimi, jak zwykle `/usr/local/bin`. `--no-interpreter-links` nie tworzy dowiązań. W Linuksie pobiera archiwum glibc, którego plik wykonywalny ładuje także polecenia wbudowane bash (`enable -f`), i uruchamia go raz na próbę; system, który go nie uruchamia, oraz system z musl dostaje statyczne archiwum musl. `Add-Type` z kodem C# i obiekty .NET w PowerShell wymagają .NET SDK: gdy komputer go nie ma, skrypt pobiera bieżące wydanie o długim wsparciu skryptem instalacyjnym firmy Microsoft do `$HOME/.dotnet`, a uruchomiony jako root do `/usr/local/share/dotnet`. SDK jest częścią instalacji: gdy nie można go pobrać, skrypt kończy się błędem i niczego nie instaluje. `--no-dotnet` pomija SDK. Archiwum zawiera także składnik OpenSSL (zob. sekcja „Składnik OpenSSL”), który skrypt instaluje w `$HOME/.local/lib/nurt/openssl`, czyli w `lib/nurt/openssl` obok katalogu instalacji. Aby zainstalować w całym systemie, uruchom skrypt jako root z `--bin-dir /usr/local/bin`. Opcja `--public-key` weryfikuje podpis `checksums.txt` podanym kluczem publicznym; odciski kluczy podpisu podaje sekcja „Artefakty”.
 
 <a id="install-on-windows"></a>
 
@@ -71,7 +71,7 @@ Skrypt instaluje `nurt` w `$HOME/.local/bin` i nie wymaga uprawnień. Obok `nurt
 irm https://nurt.danaco-group.pl/install.ps1 | iex
 ```
 
-Domyślnie skrypt instaluje program dla bieżącego użytkownika. `nurt.exe` trafia do `%LOCALAPPDATA%\Programs\Nurt\bin`, dokumentacja do `%LOCALAPPDATA%\Programs\Nurt\doc`, a katalog pliku wykonywalnego jest dodawany do `PATH` użytkownika. Uprawnienia administratora nie są potrzebne. `Add-Type` z kodem C# i obiekty .NET w PowerShell korzystają z zainstalowanego .NET SDK albo z .NET Framework, który zawiera Windows; gdy komputer nie ma żadnego z nich, skrypt pobiera .NET SDK skryptem instalacyjnym firmy Microsoft, a gdy pobieranie się nie powiedzie, niczego nie instaluje. `NURT_DOTNET=0` pomija SDK.
+Domyślnie skrypt instaluje program dla bieżącego użytkownika. `nurt.exe` trafia do `%LOCALAPPDATA%\Programs\Nurt\bin`, dokumentacja do `%LOCALAPPDATA%\Programs\Nurt\doc`, a katalog pliku wykonywalnego jest dodawany do `PATH` użytkownika. Uprawnienia administratora nie są potrzebne. `Add-Type` z kodem C# i obiekty .NET w PowerShell korzystają z zainstalowanego .NET SDK albo z .NET Framework, który zawiera Windows; gdy komputer nie ma żadnego z nich, skrypt pobiera .NET SDK skryptem instalacyjnym firmy Microsoft, a gdy pobieranie się nie powiedzie, niczego nie instaluje. `NURT_DOTNET=0` pomija SDK. Składnik OpenSSL trafia do folderu `openssl` obok `nurt.exe`.
 
 Aby zainstalować dla wszystkich użytkowników, uruchom PowerShell przez „Uruchom jako administrator” i ustaw zakres przed wywołaniem:
 
@@ -134,6 +134,21 @@ Wydanie podpisuje `nurt.exe` i pliki instalatora podpisem Authenticode. Od wersj
 ### Uprawnienia administratora
 
 `nurt.exe` nie żąda podniesienia uprawnień. Jego manifest deklaruje poziom wykonania `asInvoker`, więc program działa z uprawnieniami terminala, który go uruchamia. Operacje wymagające uprawnień administratora, takie jak `nurt service install`, zmiany w części komputerowej rejestru i zapisy do katalogów systemowych, działają w terminalu uruchomionym jako administrator. Manifest deklaruje także obsługę długich ścieżek i UTF-8 jako stronę kodową procesu.
+
+<a id="the-openssl-component"></a>
+
+## Składnik OpenSSL
+
+Moduły `tls` i `https` programów Node.js, które wykonuje `nurt`, korzystają z OpenSSL 3.5.9, tak jak Node.js. OpenSSL jest osobną biblioteką i wymaganą częścią instalacji: każdy kanał umieszcza ją razem z programem, a archiwum bez niej nie zostanie zainstalowane. `nurt` nie jest z nią zlinkowany, ładuje ją tylko dla takiego programu i nigdy nie używa OpenSSL z systemu. Wszystkie pozostałe części `nurt` korzystają z wbudowanego silnika TLS rustls.
+
+| Instalacja | Folder składnika |
+|---|---|
+| `install.sh` | `lib/nurt/openssl` obok katalogu instalacji |
+| `install.ps1`, instalator, Scoop, Chocolatey i winget | `openssl` obok `nurt.exe` |
+| `.deb` i `.rpm` | `/usr/lib/nurt/openssl` |
+| Homebrew | `lib/nurt/openssl` formuły |
+
+Dwie kompilacje nie mają składnika: statyczny plik wykonywalny musl, który nie ładuje bibliotek, oraz Windows na aarch64. Tam `tls` i `https` korzystają z rustls, który nie ma TLS 1.0 i 1.1, PSK ani renegocjacji. Kopiując program ręcznie z archiwum, skopiuj razem z nim folder `openssl`. Zmienna `NURT_OPENSSL` wskazuje inny plik składnika; wartość `0` go wyłącza. Składnik jest budowany z niezmienionych źródeł przez `packaging/openssl/build-openssl.sh` i podlega licencji Apache License 2.0.
 
 <a id="the-net-sdk-in-the-packages"></a>
 

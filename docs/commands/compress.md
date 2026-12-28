@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `compress` command: compress files individually with gzip, zstd, xz, bzip2 or lz4. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.14, 2026-12-21 -->
+<!-- Version:          0.1.15, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # compress

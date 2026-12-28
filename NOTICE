@@ -4,7 +4,7 @@ Copyright 2026 Danaco Holding Group Sp. z o.o.
 
 This product is licensed under the Danaco Nurt License, Version 1.0
 (LicenseRef-Danaco-Nurt-1.0). The text is in the file LICENSE and, in Polish, in
-the file LICENSE.pl.md. The versions up to 0.1.14 were released under the
+the file LICENSE.pl.md. The versions up to 0.1.15 were released under the
 Apache License, Version 2.0, and remain under it.
 
 This file and the file THIRD-PARTY-NOTICES accompany every distribution of the
@@ -24,6 +24,15 @@ instead of lopdf 0.42.
 The product contains a modified copy of jaq-json 2.0.3, Copyright Michael
 Färber, distributed under the MIT license (the text is in
 THIRD-PARTY-NOTICES). The change adds a limit on repeated strings.
+
+The product contains the unmodified source of nghttp2 1.71.0,
+https://github.com/nghttp2/nghttp2, Copyright (c) 2012, 2014, 2015, 2016 Tatsuhiro
+Tsujikawa and nghttp2 contributors, distributed under the MIT license (the text is
+in THIRD-PARTY-NOTICES).
+
+The folder openssl of the installation holds OpenSSL 3.5.9,
+https://www.openssl.org, built from the unmodified source and distributed under
+the Apache License, Version 2.0 (the text is in LICENSE.txt of that folder).
 
 The product contains locale data (names, symbols and patterns of dates, numbers
 and units) derived from the Unicode Common Locale Data Repository, version 48,

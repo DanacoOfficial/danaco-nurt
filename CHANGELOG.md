@@ -6,7 +6,7 @@
 <!-- Responsibility:   Release notes of Danaco Nurt: the notable changes of every version in the Keep a Changelog format. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.14, 2026-12-21 -->
+<!-- Version:          0.1.15, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -19,6 +19,8 @@ The language, the syntax tree, the command catalog and the C interface carry
 their own version numbers, described in the specification.
 
 ## [Unreleased]
+
+## [0.1.15] - 2026-12-28
 
 ### Added
 
@@ -42,6 +44,17 @@ their own version numbers, described in the specification.
   of Node.js, HTTP/2 on both sides, WebAssembly in the contexts of `vm`,
   `ShadowRealm`, the module compile cache, and TLS with session resumption,
   tickets, revocation lists, PKCS#12 and the certificate errors of OpenSSL.
+- `tls` and `https` of `nurt node` run on OpenSSL 3.5.9, a component in the
+  folder `openssl` of the program archives that the installers and the packages
+  place next to Nurt. It adds TLS 1.0 and 1.1, renegotiation, pre-shared keys
+  and every cipher suite of Node.js. The folder is a required part of the
+  installation: an installer stops when an archive does not hold it. The static
+  musl archives and Windows on ARM use rustls, as does `NURT_OPENSSL=0`, and no
+  other part of Nurt uses OpenSSL.
+- `nurt node` has the global `Temporal` with every calendar of Node.js, and
+  `Intl` writes dates, numbers, names and ranges in all locales and calendars of
+  Node.js as its ICU does.
+- `nurt node` has the module `node:ffi` with the option `--experimental-ffi`.
 - `node:crypto` has ML-DSA, SLH-DSA, ML-KEM, Argon2, SPKAC, the curves P-224
   and secp256k1, encrypted keys and the certificate methods of Node.js.
 - The interpreter of CMD reads `AutoRun`, `EnableExtensions` and
@@ -116,8 +129,9 @@ their own version numbers, described in the specification.
   redirect. The Polish catalog of commands declines the word after a count.
 - The version step of a release also sets the version, the date and the revision
   of the website, which were changed by hand.
-- `danaco-release` takes the website of a commit from the workflow
-  `website.yml` and no longer builds it on the deployment server.
+- The website and the change of version of a release are built on a virtual
+  machine of the project, and the check of macOS runs in the public repository
+  on request. The logs of its runs name the steps and their results.
 - The install button of the website downloads the file of the release for the
   system of the visitor at once; on a phone and without JavaScript it opens the
   installation guide.
@@ -6846,7 +6860,8 @@ First release.
   the publisher as unverified until a certificate of a public authority replaces
   it.
 
-[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.14...HEAD
+[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.15...HEAD
+[0.1.15]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.13...v0.1.14
 [0.1.13]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.12...v0.1.13
 [0.1.12]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.11...v0.1.12

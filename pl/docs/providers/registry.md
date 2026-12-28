@@ -6,7 +6,7 @@
 <!-- Responsibility:   Reference of the `registry:` provider: synopsis, paths, values and errors. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.14, 2026-12-05 -->
+<!-- Version:          0.1.15, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="registry"></a>

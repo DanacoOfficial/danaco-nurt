@@ -6,7 +6,7 @@
 # Responsibility:   Script install.ps1.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.14, 2026-12-04
+# Version:          0.1.15, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 <#
@@ -188,10 +188,21 @@ function Install-Nurt {
         $binary = Get-ChildItem -LiteralPath $extract -Filter 'nurt.exe' -File -Recurse | Select-Object -First 1
         if (-not $binary) { throw "$archive does not contain nurt.exe" }
 
+        # The OpenSSL component of the modules tls and https of Node.js programs is a part of the
+        # installation; only the build for ARM64 and the versions up to 0.1.15 have none.
+        $component = Join-Path $binary.Directory.FullName 'openssl'
+        $hasComponent = Test-Path -LiteralPath (Join-Path $component 'nurt-openssl.dll')
+        if (-not $hasComponent -and $arch -eq 'x86_64' -and $version -notmatch '^0\.1\.([0-9]|1[0-4])$') {
+            throw "$archive lacks the OpenSSL component; nurt is not installed"
+        }
+
         if ($env:NURT_DOTNET -ne '0') { Install-NurtDotnet $scope }
 
         New-Item -ItemType Directory -Force -Path $installDir | Out-Null
         Copy-Item -LiteralPath $binary.FullName -Destination (Join-Path $installDir 'nurt.exe') -Force
+        if ($hasComponent) {
+            Copy-Item -LiteralPath $component -Destination $installDir -Recurse -Force
+        }
         $compatScript = Join-Path $binary.Directory.FullName 'nurt-compat.ps1'
         if (Test-Path -LiteralPath $compatScript) {
             Copy-Item -LiteralPath $compatScript -Destination (Join-Path $installDir 'nurt-compat.ps1') -Force
@@ -206,7 +217,7 @@ function Install-Nurt {
             $rootDir = Split-Path -Parent $installDir
             $docDir = Join-Path $rootDir 'doc'
             New-Item -ItemType Directory -Force -Path $docDir | Out-Null
-            foreach ($item in Get-ChildItem -LiteralPath $binary.Directory.FullName -Force | Where-Object { $_.Name -ne 'nurt.exe' -and $_.Name -ne 'nurt-compat.ps1' }) {
+            foreach ($item in Get-ChildItem -LiteralPath $binary.Directory.FullName -Force | Where-Object { $_.Name -ne 'nurt.exe' -and $_.Name -ne 'nurt-compat.ps1' -and $_.Name -ne 'openssl' }) {
                 if ($item.PSIsContainer -and $item.Name -eq 'doc') {
                     Copy-Item -Path (Join-Path $item.FullName '*') -Destination $docDir -Recurse -Force
                 }
