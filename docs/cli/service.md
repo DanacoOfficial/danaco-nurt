@@ -4,7 +4,7 @@ group: schedule
 summary: Run, install, remove and inspect the background service.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `nurt service` command line: synopsis, options and exit codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # service
@@ -28,7 +28,7 @@ nurt service status
 
 ## Description
 
-The privileged elevation service (`nurt service install --elevation`, `uninstall --elevation`, and its line in `nurt service status`) is not part of release 0.1.15; until it is released the elevation backend `broker` is reported as `not_installed` and elevated calls use `sudo`, `doas` or `run0`.
+The privileged elevation service (`nurt service install --elevation`, `uninstall --elevation`, and its line in `nurt service status`) is not part of release 0.1.16; until it is released the elevation backend `broker` is reported as `not_installed` and elevated calls use `sudo`, `doas` or `run0`.
 
 `service` is a subcommand of the `nurt` program, not a command of the
 pipeline language. The background service hosts the free space module of the
@@ -230,6 +230,6 @@ Configuration keys `service.mode`, `space.heartbeat_ms`,
 `space.heartbeat_max_age_ms` and `state.dir`; the commands of the `schedule`
 group; `services`, `logs`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -3,7 +3,7 @@ name: hyperv
 description: Administracja Hyper-V bez modułu PowerShell: maszyny, stan zasilania, punkty kontrolne, dyski, pamięć i procesory.
 commands: [vm.list, vm.power, vm.checkpoint, vm.create, vm.modify, vm.remove]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [vm.list, vm.power, vm.checkpoint, vm.create, vm.modify, vm.remove]
 <!-- Responsibility:   Documents hyperv.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # hyperv
@@ -89,6 +89,6 @@ Podgląd (`preview: true`) wskazuje każdy skutek nieodwracalny, zanim cokolwiek
 
 Testy jednostkowe działają w każdym systemie na atrapie dostawcy. Scenariusz dla hosta Windows 11 lub Windows Server z rolą Hyper-V to `tools/windows/hyperv-check.nurt`, uruchamiany przez `nurt script` w sesji z podniesionymi uprawnieniami: definiuje maszynę, zmienia ją, tworzy i usuwa punkt kontrolny, tworzy dysk, uruchamia i zatrzymuje maszynę, cofa każdą zmianę i usuwa maszynę.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

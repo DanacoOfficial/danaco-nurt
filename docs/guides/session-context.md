@@ -3,7 +3,7 @@ name: session-context
 description: What a session remembers (the last result, the files changed, the calls that failed) and the parameter that it fills in a call that omits it.
 commands: [context, session.changes, session.summary, info, read, find, summarize]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [context, session.changes, session.summary, info, read, find, summariz
 <!-- Responsibility:   Guide: the facts of a session, the conclusions Nurt draws from them and the answer in sentences of a natural-language command. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-10 -->
+<!-- Version:          0.1.16, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # session-context
@@ -78,6 +78,17 @@ rules and without a model of language:
   true` when files changed between the two runs and `context` otherwise. The
   facts keep the durations of the last 20 runs (`timings`).
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+## The base of the session
+
+A session that gave no `base` and wrote absolute paths under one directory in
+three calls in a row is offered that directory once, as the entry
+`session_conclusion` of `notable`: `detail` is the sentence, and after `; next: `
+it holds the program `session base: "/srv/app/api"`. The offer is made for a
+directory with at least three components, so that `/srv` or `/home/user` is
+never proposed, and once for each session. After that program the later calls
+of the session write the paths relative to the base, and the results show the
+paths relative to it.
+
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

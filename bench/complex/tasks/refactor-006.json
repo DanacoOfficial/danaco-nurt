@@ -1,0 +1,203 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "refactor-006",
+  "domain": 2,
+  "family": "refactor",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Orders and shipping are mixed up in `shopkit/orders.py`. Move the shipping rules (the free shipping threshold, the fee and the decision which one applies) into a new module `shopkit/shipping.py` that offers a function `shipping_fee(net_total)` and the two constants; `Order.shipping()` must use it. Keep the behaviour, keep the tests green (adjust imports in the tests where needed, nothing else), list the new module in `docs/architecture.md` and commit with the message \"Move the shipping rules into their own module\".",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" refactor-006 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "acceptance",
+      "weight": 3,
+      "run": [
+        {
+          "label": "acceptance tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "tests.test_acceptance"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "suite-passes",
+      "weight": 3,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "constants-moved",
+      "weight": 2,
+      "expect": {
+        "files": {
+          "shopkit/orders.py": {
+            "not_contains": [
+              "FREE_SHIPPING_OVER =",
+              "SHIPPING_FEE ="
+            ],
+            "contains": [
+              "shipping_fee("
+            ]
+          },
+          "shopkit/shipping.py": {
+            "contains": [
+              "def shipping_fee"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "tests-imports-only",
+      "weight": 2,
+      "renamed_only": {
+        "globs": [
+          "tests/**"
+        ],
+        "pairs": [],
+        "ignore": [
+          "^\\s*(from|import) "
+        ]
+      }
+    },
+    {
+      "id": "docs-updated",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "docs/architecture.md": {
+            "contains": [
+              "shopkit/shipping.py"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "committed",
+      "weight": 1,
+      "run": [
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_equals": "Move the shipping rules into their own module"
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        },
+        {
+          "label": "one commit",
+          "argv": [
+            "git",
+            "rev-list",
+            "--count",
+            "HEAD"
+          ],
+          "stdout_regex": [
+            "^\\d+$"
+          ]
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "shopkit/**",
+    "tests/**",
+    "docs/**"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git status --short; git log --oneline -n 5",
+      "grep -rn -e FREE_SHIPPING_OVER -e SHIPPING_FEE -e 'def shipping' . --include='*.py' --include='*.md'",
+      "sed -n '1,25p' shopkit/orders.py; sed -n '45,70p' shopkit/orders.py",
+      "cat > shopkit/shipping.py <<'EOF'\n\"\"\"Shipping rules.\"\"\"\n\nfrom __future__ import annotations\n\nfrom decimal import Decimal\n\nFREE_SHIPPING_OVER = Decimal(\"250\")\nSHIPPING_FEE = Decimal(\"9.99\")\n\n\ndef shipping_fee(net_total: Decimal) -> Decimal:\n    \"\"\"Returns the shipping fee; it is free above the threshold.\"\"\"\n    if net_total > FREE_SHIPPING_OVER:\n        return Decimal(\"0.00\")\n    return SHIPPING_FEE\nEOF\nsed -i '/^FREE_SHIPPING_OVER = /d; /^SHIPPING_FEE = /d' shopkit/orders.py\nsed -i 's/^from .pricing import/from .shipping import shipping_fee\\nfrom .pricing import/' shopkit/orders.py\nsed -i '/^        if self.net_total() > FREE_SHIPPING_OVER:/,/^        return SHIPPING_FEE$/c\\        return shipping_fee(self.net_total())' shopkit/orders.py\nsed -i 's/from shopkit.orders import FREE_SHIPPING_OVER, SHIPPING_FEE, Order, OrderLine, group_orders/from shopkit.orders import Order, OrderLine, group_orders\\nfrom shopkit.shipping import FREE_SHIPPING_OVER, SHIPPING_FEE/' tests/test_orders.py",
+      "git diff --stat; python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "printf '%s\\n' '- `shopkit/shipping.py`: shipping fee and the free shipping threshold' >> /dev/null; sed -i 's|^- `shopkit/orders.py`: orders and lines, shipping|- `shopkit/orders.py`: orders and lines\\n- `shopkit/shipping.py`: shipping fee and the free shipping threshold|' docs/architecture.md",
+      "git add -- '.' && git commit -q -m 'Move the shipping rules into their own module'"
+    ],
+    "nurt": [
+      "git.status \".\"\ngit.log \".\" count: 5 |> select short_id, subject",
+      "search /FREE_SHIPPING_OVER|SHIPPING_FEE|def shipping/ \".\" glob: \"**/*.{py,md}\"",
+      "read \"shopkit/orders.py\" lines: 1..25\nread \"shopkit/orders.py\" lines: 45..70",
+      "steps {\n  write \"shopkit/shipping.py\" \"\\\"\\\"\\\"Shipping rules.\\\"\\\"\\\"\\n\\nfrom __future__ import annotations\\n\\nfrom decimal import Decimal\\n\\nFREE_SHIPPING_OVER = Decimal(\\\"250\\\")\\nSHIPPING_FEE = Decimal(\\\"9.99\\\")\\n\\n\\ndef shipping_fee(net_total: Decimal) -> Decimal:\\n    \\\"\\\"\\\"Returns the shipping fee; it is free above the threshold.\\\"\\\"\\\"\\n    if net_total > FREE_SHIPPING_OVER:\\n        return Decimal(\\\"0.00\\\")\\n    return SHIPPING_FEE\\n\"\n  replace \"FREE_SHIPPING_OVER = Decimal(\\\"250\\\")\\nSHIPPING_FEE = Decimal(\\\"9.99\\\")\\n\\n\\n\" \"\" in: [\"shopkit/orders.py\"] mode: literal expect: 1\n  replace \"        if self.net_total() > FREE_SHIPPING_OVER:\\n            return Decimal(\\\"0.00\\\")\\n        return SHIPPING_FEE\" \"        return shipping_fee(self.net_total())\" in: [\"shopkit/orders.py\"] mode: literal expect: 1\n  replace \"from .pricing import\" \"from .shipping import shipping_fee\\nfrom .pricing import\" in: [\"shopkit/orders.py\"] mode: literal expect: 1\n  replace \"from shopkit.orders import FREE_SHIPPING_OVER, SHIPPING_FEE, Order, OrderLine, group_orders\" \"from shopkit.orders import Order, OrderLine, group_orders\\nfrom shopkit.shipping import FREE_SHIPPING_OVER, SHIPPING_FEE\" in: [\"tests/test_orders.py\"] mode: literal expect: 1\n}",
+      "git.diff \".\" stat: true\nrun [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "replace \"- `shopkit/orders.py`: orders and lines, shipping\" \"- `shopkit/orders.py`: orders and lines\\n- `shopkit/shipping.py`: shipping fee and the free shipping threshold\" in: [\"docs/architecture.md\"] mode: literal expect: 1",
+      "git.commit \".\" message: \"Move the shipping rules into their own module\" paths: [\".\"]"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "copy-only",
+      "bash": "cp shopkit/orders.py shopkit/shipping.py",
+      "defect": "adds a module that is a copy of the orders module",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "alias-without-move",
+      "bash": "printf 'from .orders import FREE_SHIPPING_OVER, SHIPPING_FEE\\n' > shopkit/shipping.py",
+      "defect": "adds the module as a thin alias and leaves the rules in orders",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "refactor",
+    "extract-module",
+    "multi-file",
+    "docs",
+    "tests"
+  ],
+  "license": "CC-BY-4.0",
+  "hidden_files": {
+    "tests/test_acceptance.py": "import unittest\nfrom decimal import Decimal\n\nfrom shopkit.orders import Order, OrderLine\nfrom shopkit.shipping import FREE_SHIPPING_OVER, SHIPPING_FEE, shipping_fee\n\n\nclass Acceptance(unittest.TestCase):\n    def test_fee_at_and_above_the_threshold(self):\n        self.assertEqual(shipping_fee(FREE_SHIPPING_OVER), SHIPPING_FEE)\n        self.assertEqual(shipping_fee(FREE_SHIPPING_OVER + Decimal('0.01')), Decimal('0.00'))\n\n    def test_order_uses_the_module(self):\n        order = Order('O', 'C')\n        order.add(OrderLine('A', 'toys', 1, Decimal('1.00')))\n        self.assertEqual(order.shipping(), SHIPPING_FEE)\n"
+  },
+  "state": {
+    "tree_sha256": "f92f7af16865ecf35f79a9d8673790a6cff0cdc962156219d0a2097b54eb3f93",
+    "git_head": "1bfeecc8b200cc7362b6c5a43081109194e7f2f7",
+    "git_refs": "1"
+  }
+}

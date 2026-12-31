@@ -1,7 +1,7 @@
 WEBVTT
 
 NOTE
-Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 https://github.com/DanacoOfficial | support@danaco-group.pl
 
@@ -10,7 +10,7 @@ Module:           branding/video/film-full-control.en.vtt
 Responsibility:   Subtitles of film-full-control in English, written by source/build/narration.py from the word timings of the narration.
 Dependencies:     source/data/narration-full-control.json
 Author:           Danaco Official
-Version:          0.1.15, 2026-12-24
+Version:          0.1.16, 2026-12-24
 License:          see the LICENSE file or https://www.danaco-group.pl
 
 00:00:00.856 --> 00:00:03.081
@@ -127,6 +127,6 @@ More possibilities.
 Full control over changes.
 
 NOTE
-Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 Support: support@danaco-group.pl

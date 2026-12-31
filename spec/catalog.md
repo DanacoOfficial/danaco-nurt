@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Command catalog `nurt-catalog/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-05 -->
+<!-- Version:          0.1.16, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Command catalog `nurt-catalog/1`
@@ -140,7 +140,7 @@ command. They apply to every command and are never listed in catalog files.
 | `timeout` | `duration = 120s` | time limit of the whole program, longer than 0 (`0s` is `E_ARG`); `run timeout:` limits one program |
 | `session` | `text` | session identifier recorded in the trash |
 | `language` | `enum(en\|pl) = en` | language of help and hints; codes, fields and keywords are always English |
-| `script` | `bool = false` | script mode: several pipelines, each a separate operation |
+| `script` | `bool = true` | a program may have several pipelines that change the world, each a separate operation with its own trash entry; `false` accepts one |
 | `privilege` | `enum(account\|elevated\|auto) = account` | rights of the operation: the account that runs Nurt; the administrator (`root` on Linux and macOS, `LocalSystem` on Windows); or `auto`, which runs with the account and repeats the whole stage once with `elevated` when a target fails with `E_PERMISSION` or `E_PRIVILEGE` before any change is kept. The default comes from the configuration key `privilege.default`. Valid on every changing command, on `run` and on reading commands. No command is marked "never elevated" |
 | `as_user` | `text` | account that runs the operation (equivalent of `sudo -u NAME`; Linux and macOS); implies elevation for the switch; ends with `E_UNSUPPORTED` on Windows |
 
@@ -530,6 +530,6 @@ parameters whose default keeps the previous behaviour, new enumeration values
 and new optional keys. Removing or renaming a command or a parameter, changing
 a type incompatibly, or changing a default is a change of the major version.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

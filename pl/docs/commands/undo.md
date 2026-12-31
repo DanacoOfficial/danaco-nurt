@@ -4,7 +4,7 @@ group: core
 summary: Cofa operacje z kosza, dopóki kosz przechowuje poprzednią treść (domyślnie 24 godziny, nurt-trash.max_age).
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents undo.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # undo
@@ -44,7 +44,7 @@ Dokładnie jedna forma wybiera operacje:
 
 | Forma | Cofane operacje | Zapisany zakres |
 |---|---|---|
-| brak wyboru | najnowsza dostępna operacja sesji, która sama nie jest cofnięciem; wywołanie bez sesji bierze najnowszą operację wykonaną bez sesji, a nigdy operację innej sesji | `op` |
+| brak wyboru | najnowsza dostępna operacja sesji, która sama nie jest cofnięciem; po zmianie w sesji, która niczego nie zmieniła i dlatego nie ma wpisu, wywołanie kończy się `E_LOG_NOOP`, a jego `fix` podaje wcześniejszą operację z numerem; wywołanie bez sesji bierze najnowszą operację wykonaną bez sesji, a nigdy operację innej sesji | `op` |
 | `id` | operacja `id`, wszystkie jej elementy; operacja zbiorcza jest cofana w całości | `op` |
 | `to` | każda dostępna operacja nowsza niż `to` w sesji, od najnowszej, jako jedna transakcja | `to` |
 | `session` | każda dostępna operacja bieżącej sesji, od najnowszej, jako jedna transakcja | `to` |
@@ -266,6 +266,6 @@ undo session: true preview: true
 
 `redo`, `history`, `session.mark`, `session.changes`, `trash.pin`, `log.status`, `help skill: "trash-undo"`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

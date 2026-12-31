@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.DanacoOfficial/nurt",
+  "title": "Danaco Nurt",
+  "description": "Files, programs and the system for agents: one call runs many steps, every change can be undone.",
+  "websiteUrl": "https://nurt.danaco-group.pl",
+  "repository": {
+    "url": "https://github.com/DanacoOfficial/danaco-nurt",
+    "source": "github"
+  },
+  "version": "0.1.16",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "nurt",
+      "version": "0.1.16",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

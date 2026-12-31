@@ -1,6 +1,6 @@
 {
   "name": "nurt-win32-x64",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "description": "Command shell and language where every change can be undone",
   "homepage": "https://nurt.danaco-group.pl",
   "repository": {
@@ -9,7 +9,7 @@
     "directory": "bindings/node/npm/win32-x64"
   },
   "license": "SEE LICENSE IN LICENSE",
-  "author": "Danaco Holding Group Sp. z o.o. <support@danaco-group.pl>",
+  "author": "Dariusz Naharnowicz <support@danaco-group.pl>",
   "os": ["win32"],
   "cpu": ["x64"],
   "files": ["bin/", "LICENSE", "NOTICE", "README.md"],

@@ -4,7 +4,7 @@ group: archive
 summary: Create an archive from the input entries.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents archive.create. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-11-27 -->
+<!-- Version:          0.1.16, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # archive.create
@@ -27,7 +27,8 @@ entry |> archive.create <to> [name: value]...
 
 `archive.create` writes a new archive `to` with the files, directories and
 links named by the input `entry` records, for example the records of `find`
-or `list`. A directory adds its whole tree. An entry given more than once,
+or `list`. Missing directories above `to` are created and belong to the same
+entry of the log. A directory adds its whole tree. An entry given more than once,
 such as a directory and the files `find` lists inside it, is stored once.
 
 The name of a member is the path of the entry relative to `base`. Without
@@ -110,7 +111,8 @@ find "/srv/app/src" depth: 0 |> archive.create "/srv/out/app.bin" format: tar_zs
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_EXISTS` | `to` exists | Remove it first or choose another name. |
-| `E_NOT_FOUND` | the directory of `to` or an input entry does not exist, or a followed link is dangling | Check the paths. |
+| `E_INVALID_VALUE` | a parent of `to` is a file or a dangling link | Choose another place for the archive. |
+| `E_NOT_FOUND` | an input entry does not exist, or a followed link is dangling | Check the paths. |
 | `E_INVALID_VALUE` | the format cannot be told from the extension of `to`, `level` is outside the range of the format, an entry lies outside `base`, or a name is not valid Unicode | Set `format`, correct `level` or `base`, or rename the entry. |
 | `E_UNKNOWN_VALUE` | the value of `format` is unknown | Use one of the listed values. |
 | `E_STALE` | an input file changed while it was stored, or `to` was created after the plan | Run the command again. |
@@ -122,6 +124,6 @@ find "/srv/app/src" depth: 0 |> archive.create "/srv/out/app.bin" format: tar_zs
 `archive.list` lists the members of the new archive; `archive.extract`
 extracts it; `compress` compresses single files.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

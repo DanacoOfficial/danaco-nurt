@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
@@ -6,7 +6,7 @@
 // Responsibility:   Source file integrations/vscode/test/suite/extension.test.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.15, 2026-11-27
+// Version:          0.1.16, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import * as assert from "assert";
@@ -15,7 +15,7 @@ import * as os from "os";
 import * as path from "path";
 import * as vscode from "vscode";
 
-const EXTENSION_ID = "danaco.nurt";
+const EXTENSION_ID = "DanacoOfficial.nurt";
 
 async function configure(key: string, value: unknown): Promise<void> {
   await vscode.workspace
@@ -87,6 +87,6 @@ suite("extension", () => {
   });
 });
 
-// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

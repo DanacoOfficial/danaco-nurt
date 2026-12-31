@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Effect report and request envelope. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="effect-report-and-request-envelope"></a>
@@ -62,6 +62,7 @@ nigdy nie pojawia się w wyjściu programu.
 | `backend` | `self`, `broker`, `sudo`, `doas`, `run0` | backend podwyższania uprawnień, który wykonał operację; obecne tylko z `elevated` |
 | `as_user` | tekst | konto, jako które wykonała się operacja, gdy wywołanie podało `as_user` |
 | `elevation_reason` | `permission_denied`, `elevated_entry`, `elevated_layer` | dlaczego operacja została wykonana z podwyższonymi uprawnieniami bez takiego żądania: `privilege: auto` powtórzyło etap po odmowie, `undo` lub `redo` wpisu z podwyższonymi uprawnieniami zostało wysłane do backendu albo wywołanie dotyczące warstwy uruchomienia podwyższonego (`sandbox.show`, `sandbox.changes`, `sandbox.commit`, `sandbox.discard`, `run … sandbox: "sb<N>"`) zostało wysłane do backendu warstwy |
+| `verified` | `true` | występuje tylko wtedy, gdy `verify` wykonało się po zmianie i przeszło; pierwszy wiersz wyniku zawiera słowo `verified` |
 | `ast_hash` | `sha256:<64 hex>` | skrót drzewa składni, patrz `syntax-tree.md` |
 | `result_file` | ścieżka | plik zawierający pełny wynik (UTF-8), gdy wynik został zapisany do pliku (`save_to` lub `output.results_dir`) |
 | `corrections` | lista | poprawki zastosowane do tekstu programu: `id`, `rule` (`L`, `T`, `V`, `B` lub `P` i dwie cyfry), `class` (`C`, `S`, `F`, `P`), `at` (`line`, `column`, `length`), `from`, `to`, `kind`, `alternatives` |
@@ -515,7 +516,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `semantic_fallback` | notice | command | operacja na kodzie przeszła na analizę składniową |
 | `references_left` | notice | command | tekstowe odwołania do starej nazwy pozostają |
 | `rename_incomplete` | warning | command | zmiana nazwy nie dotarła do każdego odwołania |
-| `detection_scope` | info | command | po `run`: zmiany poza `watch` nie są wykrywane; przy `track_changes: auto` uwaga wymienia też katalogi innych systemów plików, do których nie wchodzono, albo, gdy wykrywanie pominięto (korzeń systemu plików, ponad 200 000 wpisów, skan dłuższy niż 3 s), przyczynę i co zrobić; w Linuksie z uprawnieniem `CAP_SYS_ADMIN` pomijana jest zmiana, którą zapisały wyłącznie procesy spoza drzewa procesów Nurta; w przeciwnym razie uwaga nie przypisuje zmiany do procesu: moduł śledzenia porównuje obserwowane katalogi, więc zmiany innych procesów w nich zostają na liście (przy `changes_scope: shared` uwaga to mówi), a pomijane i liczone w `other_sessions` są tylko zmiany, które kosz zapisał w operacji innej sesji |
+| `detection_scope` | info | command | po `run`: zmiany poza `watch` nie są wykrywane; przy `track_changes: auto` uwaga wymienia też katalogi innych systemów plików, do których nie wchodzono, albo, gdy wykrywanie pominięto (korzeń systemu plików, ponad 200 000 wpisów, skan dłuższy niż 3 s), przyczynę i co zrobić; w Linuksie z uprawnieniem `CAP_SYS_ADMIN` pomijana jest zmiana, którą zapisały wyłącznie procesy spoza drzewa procesów Nurta; w przeciwnym razie uwaga nie przypisuje zmiany do procesu: moduł śledzenia porównuje obserwowane katalogi, więc zmiany innych procesów w nich zostają na liście (przy `changes_scope: shared` uwaga to mówi); w katalogu tymczasowym systemu i w katalogu o trybie `1777` zostaje tylko zmiana, którą system przypisuje procesowi przebiegu albo której ścieżkę podaje wiersz polecenia lub `watch`, a pomijane i liczone w `other_sessions` są tylko zmiany, które kosz zapisał w operacji innej sesji |
 | `exit_nonzero` | notice | command | program zakończył się kodem innym niż zero; `count` zawiera kod; dla uruchomienia z `retry`, które nie zostało powtórzone, ponieważ próba zmieniła pliki albo jej zmiany nie są wykrywane, `detail` podaje także powód i liczbę powtórzonych prób, które nie zostały wykonane |
 | `post_stages_deferred` | info | command | etapy po skutku zostały pominięte, ponieważ program przeszedł do tła |
 | `rollback_partial` | warning | command | wycofanie przywróciło tylko część zmian |
@@ -550,6 +551,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `stash_kept` | notice | command | wpis schowka został zachowany po konflikcie |
 | `signed` | info | command | zatwierdzenie lub znacznik został podpisany |
 | `amend_published` | alert | command | poprawiane zatwierdzenie jest osiągalne z gałęzi śledzącej zdalnej |
+| `amend_left_staged` | warning | command | poprawienie samego komunikatu pominęło zmiany z poczekalni (`count`, `detail` podaje pierwsze pliki) |
 | `commit_detached_head` | warning | command | zatwierdzenie utworzono na odłączonej `HEAD` |
 | `operation_in_progress` | warning | command | zatwierdzenie utworzono w trakcie rebase, cherry-pick, revert lub bisekcji |
 | `excluded` | info | command | pliki dopasowane przez `exclude` zostały pominięte (`count`) |
@@ -568,7 +570,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `low_space` | warning | command | zapis zostawia na swoim woluminie mniej wolnego miejsca niż `space.warn_below` (`path` wskazuje pierwszy cel na woluminie); zapis jest wykonywany, a nota pozostaje przy szczegółowości `quiet` |
 | `native_fallback` | notice | command | polecenie administracyjne uruchomiło program systemu, ponieważ interfejs natywny (wywołanie systemowe, netlink albo D-Bus) nie jest dostępny w tym systemie (`path` wskazuje cel, `detail` ma postać `fallback: program` z przyczyną) |
 | `approval_needed` | info | command | podgląd zmiany, którą wywołanie zastosuje tylko z opcją wywołania `approve: true`: polecenia krytycznego albo uruchomienia z podniesionymi uprawnieniami; `detail` podaje przyczynę, a pierwszy wiersz tekstu kończy się `next: preview: false approve: true` |
-| `session_conclusion` | info | command | wniosek łączący wynik z faktami sesji (`detail` to jedno zdanie, a po `; next: ` program następnego kroku): przebieg `run`, test albo kontrola, który trwał co najmniej o 50% dłużej niż wcześniejszy tego samego rodzaju w sesji (i co najmniej 2 s), z programem `session.changes diff: true`, gdy między nimi zmieniły się pliki |
+| `session_conclusion` | info | command | wniosek łączący wynik z faktami sesji (`detail` to jedno zdanie, a po `; next: ` program następnego kroku): przebieg `run`, test albo kontrola, który trwał co najmniej o 50% dłużej niż wcześniejszy tego samego rodzaju w sesji (i co najmniej 2 s), z programem `session.changes diff: true`, gdy między nimi zmieniły się pliki; raz w sesji, po trzech kolejnych wywołaniach zapisujących ścieżki bezwzględne w jednym katalogu, propozycja `session base` z tym katalogiem |
 | `lock_skipped` | warning | command | nie wzięto blokady, która wyklucza równoczesne zmiany hosta, bo konto nie może utworzyć jej pliku: `firewall.allow`, `firewall.deny` i `firewall.remove` bez prawa zapisu w `/run` (w Windows: konto niebędące administratorem, które nie wejdzie do prywatnej przestrzeni nazw muteksu `NurtFirewall\Changes`) działają bez blokady hosta; `path` wskazuje plik blokady albo muteks, a `detail` przyczynę |
 | `log_state_not_recorded` | warning | command | dziennik nie zapisał stanu, który operacja nadała wpisowi: `undo` programami odwrotnymi nie oznaczyło wpisu jako `undone` albo wpis bez niczego do przywrócenia nie wygasł jako nieodwracalny; `detail` podaje wpis i błąd, a `history` pokazuje wpis jako `available` do następnego cofnięcia albo przebiegu wygasania |
 | `sandbox_pending` | info | command | uruchomienie w warstwie z kopiowaniem przy zapisie pozostawiło zmiany, których nie ma w systemie; `count` podaje ich liczbę, a `detail` następne kroki (`sandbox.changes <id> diff: true`, `sandbox.discard <id>`) |
@@ -577,6 +579,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `special_permission` | warning | command | wpis warstwy ma bit setuid albo setgid albo jest plikiem specjalnym; `count` podaje ich liczbę, a `detail` pierwsze ścieżki |
 | `sandbox_conflict` | warning | command | `sandbox.commit … on_conflict: skip` pominęło wpisy warstwy sprzeczne ze stanem systemu (`conflict:exists`, `conflict:missing`, `conflict:type_changed`, `conflict:changed_in_system`, `conflict:symlink_in_path`, `conflict:content_not_kept`); `count` podaje ich liczbę, a `detail` pierwsze ścieżki z przyczynami; wpisy pozostają w warstwie jako oczekujące |
 | `network_attempt` | warning | command | programy warstwy próbowały połączyć się z adresami spoza jej interfejsu pętli zwrotnej (`connect`, `sendto`): przy `sandbox_net: block` próby się nie powiodły (`blocked`), przy `sandbox_net: log` dotarły do sieci (`observed`); `count` podaje liczbę prób, a `detail` pierwsze adresy z werdyktami; `sandbox.show <id> part: network` wymienia je wszystkie |
+| `inverse_kept` | info | command | silnik zachował operację odwrotną skutku poza systemem plików, więc wpis nie jest nieodwracalny: odwrotność zmiany bazy danych (`db.sql`, `db.restore`), zmiany kontenera (`container`), wypchnięcia do zdalnego repozytorium albo program podany przez wywołującego w `inverse` polecenia `run` lub `http.request`; `detail` mówi, co robi `undo` i czego wymaga (`approve: true` przy wypchnięciu), a pierwszy wiersz tekstu kończy się `undo <wpis>` |
 | `deprecated_shell` | warning | command | uruchomienie użyło powłoki: parametru `shell` albo wywołania `bash -c`, `sh -c`, `pwsh -Command` lub `cmd /C`; postać pozostaje dla zgodności, a `detail` zawiera `deprecated: shell` oraz zamiennik: gdy wiersz ma tłumaczenie, program Nurt, który go zastępuje, gdy mieści się w jednym wierszu do 120 znaków (w przeciwnym razie wskazanie `help skill: "bash-migration"`), a gdy go nie ma, zamiennik ogólny `use: run ["program", "argument"] or a command of Nurt`; nota jest podawana raz dla sesji, w jednym wierszu |
 
 <a id="7-irreversible-effects-irreversible"></a>
@@ -706,7 +709,7 @@ domyślnej. Opcje wywołania mają pierwszeństwo przed konfiguracją.
 | `timeout` | czas trwania, `120s` | limit czasu całego programu, na przykład `250ms`, `30s`, `5m`, `1h30m` lub `7d`; jest dłuższy niż 0, a `0s` jest odrzucane z `E_ARG` (`zero_timeout`), bo wywołanie zawsze ma limit |
 | `session` | tekst | identyfikator sesji zapisywany w koszu |
 | `language` | `en` lub `pl`, `en` | język komunikatów i pomocy; kody, pola i słowa kluczowe są zawsze angielskie |
-| `script` | bool, `false` | kilka potoków, każdy jako osobna operacja |
+| `script` | bool, `true` | kilka potoków w jednym programie, po jednym w wierszu, każdy jako osobna operacja z własnym `undo`; `false` przyjmuje jedną zmianę |
 | `trace` | bool, `false` | zapisz ślad wykonania w składniku raportu `trace` (opcja `--trace` wiersza poleceń) |
 | `answer` | bool, brak | zacznij tekst wyniku krótką odpowiedzią zdaniami, w języku wywołania, najwyżej 300 znaków; brak oznacza `true` dla polecenia zapisanego jako zdanie w języku naturalnym i `false` dla każdego innego programu |
 
@@ -796,6 +799,6 @@ typów Rust oraz przetrwa bez zmian przejścia w obie strony przez JSON i CBOR.
 Wygenerowane schematy są przechowywane jako zatwierdzone migawki w
 `golden/report/schema/` i `golden/request/schema/`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

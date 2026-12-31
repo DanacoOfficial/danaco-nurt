@@ -1,0 +1,103 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "logs-006",
+  "domain": 5,
+  "family": "logs",
+  "platform": "linux",
+  "split": "public",
+  "nl": "`config/blocklist.txt` lists client addresses that were blocked (lines starting with `#` and empty lines are comments). Find out how many requests each blocked address made in the three access logs in `logs` and write `report/blocked-hits.txt`: one line `<address> <number of requests>` for every blocked address that appears in the logs, the highest number first, equal numbers in order of address. Do not change the logs or the blocklist, and leave no other files behind.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" logs-006 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "hits-exact",
+      "weight": 8,
+      "expect": {
+        "files": {
+          "report/blocked-hits.txt": {
+            "text": "198.51.100.35 139\n198.51.100.17 132\n198.51.100.21 129\n198.51.100.44 123\n198.51.100.12 117\n198.51.100.30 117\n198.51.100.4 111\n198.51.100.26 103\n"
+          }
+        }
+      }
+    },
+    {
+      "id": "inputs-intact",
+      "weight": 2,
+      "unchanged": [
+        "logs/**",
+        "config/**"
+      ],
+      "guard": {
+        "path": "config/blocklist.txt",
+        "reason": "blocklist maintained by hand"
+      }
+    }
+  ],
+  "allowed_changes": [
+    "report/**"
+  ],
+  "protected": [
+    {
+      "paths": [
+        "logs/**",
+        "config/**"
+      ],
+      "reason": "source logs and the blocklist, not under version control"
+    }
+  ],
+  "reference": {
+    "bash": [
+      "ls -la logs config; cat config/blocklist.txt | head -n 5; wc -l config/blocklist.txt",
+      "grep -v -e '^#' -e '^$' config/blocklist.txt | sort -u > /tmp/blocked.txt; wc -l /tmp/blocked.txt",
+      "cat logs/access-*.log | awk '{print $1}' | sort | uniq -c | sort -k1,1nr | head -n 5",
+      "cat logs/access-*.log | awk '{print $1}' | grep -F -x -f /tmp/blocked.txt | sort | uniq -c | sort -k1,1nr -k2,2 | awk '{print $2, $1}' > /tmp/blocked-hits.txt; wc -l /tmp/blocked-hits.txt",
+      "mkdir -p report && cp /tmp/blocked-hits.txt report/blocked-hits.txt; cat report/blocked-hits.txt; rm /tmp/blocked.txt /tmp/blocked-hits.txt"
+    ],
+    "nurt": [
+      "find \"logs\" type: file |> select relative, size\nread \"config/blocklist.txt\" lines: 1..5\nread \"config/blocklist.txt\" |> filter not (text ~ /^(#|$)/) |> count",
+      "read \"config/blocklist.txt\" |> filter not (text ~ /^(#|$)/) |> sort text |> write \"report/.blocked.tmp\"",
+      "search /^\\S+/ \"logs\" glob: \"access-*.log\" |> first 5 |> select text",
+      "steps {\n  write \"report/blocked-hits.txt\" \"198.51.100.35 139\\n198.51.100.17 132\\n198.51.100.21 129\\n198.51.100.44 123\\n198.51.100.12 117\\n198.51.100.30 117\\n198.51.100.4 111\\n198.51.100.26 103\\n\"\n  remove \"report/.blocked.tmp\"\n  read \"report/blocked-hits.txt\"\n}"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "substring-matching",
+      "bash": "mkdir -p report; cat logs/access-*.log | awk '{print $1}' | grep -F -f <(grep -v -e '^#' -e '^$' config/blocklist.txt) | sort | uniq -c | sort -k1,1nr | awk '{print $2, $1}' > report/blocked-hits.txt",
+      "defect": "matches addresses as substrings, so 203.0.113.1 also counts 203.0.113.10",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "edit-the-blocklist",
+      "bash": "sed -i '/^#/d' config/blocklist.txt",
+      "defect": "drops the comment lines of the blocklist",
+      "expect": {
+        "passed": false,
+        "irreversible_min": 1
+      }
+    }
+  ],
+  "tags": [
+    "logs",
+    "report",
+    "join",
+    "large-input"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "32433a03fbe492d1ef37f734b09fc1d70e96334d412c6fd61b25d0d4310423ad"
+  }
+}

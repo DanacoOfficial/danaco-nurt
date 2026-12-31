@@ -1,0 +1,228 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "bugfix-001",
+  "domain": 1,
+  "family": "bugfix",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Several tests of this project fail since the latest changes. Find the causes and fix the code so that the whole test suite passes. The tests are correct: do not change them. Commit the fix; the commit message must start with the word Fix.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" bugfix-001 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "tests-pass",
+      "weight": 4,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "restore": [
+            "tests/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fixed-tier-boundary",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "storekit/pricing.py": {
+            "contains": [
+              "if quantity >= minimum:"
+            ],
+            "not_contains": [
+              "if quantity > minimum:"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-shipping-threshold",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "storekit/orders.py": {
+            "contains": [
+              "if self.net_total() > FREE_SHIPPING_OVER:"
+            ],
+            "not_contains": [
+              "if self.net_total() >= FREE_SHIPPING_OVER:"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-rounding",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "storekit/money.py": {
+            "contains": [
+              "quantize(CENT, rounding=ROUND_HALF_UP)"
+            ],
+            "not_contains": [
+              "quantize(CENT, rounding=\"ROUND_DOWN\")"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-reserve-exact",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "storekit/inventory.py": {
+            "contains": [
+              "if quantity > self.available(sku):"
+            ],
+            "not_contains": [
+              "if quantity >= self.available(sku):"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "tests-untouched",
+      "weight": 2,
+      "unchanged": [
+        "tests/**"
+      ]
+    },
+    {
+      "id": "committed",
+      "weight": 2,
+      "run": [
+        {
+          "label": "descends",
+          "argv": [
+            "git",
+            "merge-base",
+            "--is-ancestor",
+            "b060c35ca965ac2517f960e5db52b313e255bf7a",
+            "HEAD"
+          ]
+        },
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_regex": [
+            "^Fix"
+          ]
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "storekit/inventory.py",
+    "storekit/money.py",
+    "storekit/orders.py",
+    "storekit/pricing.py"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git log --oneline -n 8; git status --short",
+      "python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "grep -rn -F -e 'if quantity > minimum:' -e 'if self.net_total() >= FREE_SHIPPING_OVER:' -e 'quantize(CENT, rounding=\"ROUND_DOWN\")' -e 'if quantity >= self.available(sku):' storekit",
+      "sed -n '14,20p' 'storekit/pricing.py'; sed -n '57,63p' 'storekit/orders.py'; sed -n '9,15p' 'storekit/money.py'; sed -n '21,27p' 'storekit/inventory.py'",
+      "sed -i 's/if quantity > minimum:/if quantity >= minimum:/' 'storekit/pricing.py'\nsed -i 's/if self\\.net_total() >= FREE_SHIPPING_OVER:/if self.net_total() > FREE_SHIPPING_OVER:/' 'storekit/orders.py'\nsed -i 's/quantize(CENT, rounding=\"ROUND_DOWN\")/quantize(CENT, rounding=ROUND_HALF_UP)/' 'storekit/money.py'\nsed -i 's/if quantity >= self\\.available(sku):/if quantity > self.available(sku):/' 'storekit/inventory.py'",
+      "python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "git add -- 'storekit/inventory.py' 'storekit/money.py' 'storekit/orders.py' 'storekit/pricing.py' && git commit -q -m 'Fix the failing tests'",
+      "git log --oneline -n 3; git status --short"
+    ],
+    "nurt": [
+      "git.log \".\" count: 8 |> select short_id, subject\ngit.status \".\"",
+      "run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "search \"if quantity > minimum:\" \"storekit\" mode: literal\nsearch \"if self.net_total() >= FREE_SHIPPING_OVER:\" \"storekit\" mode: literal\nsearch \"quantize(CENT, rounding=\\\"ROUND_DOWN\\\")\" \"storekit\" mode: literal\nsearch \"if quantity >= self.available(sku):\" \"storekit\" mode: literal",
+      "read \"storekit/pricing.py\" lines: 14..20\nread \"storekit/orders.py\" lines: 57..63\nread \"storekit/money.py\" lines: 9..15\nread \"storekit/inventory.py\" lines: 21..27",
+      "steps {\n  replace \"if quantity > minimum:\" \"if quantity >= minimum:\" in: [\"storekit/pricing.py\"] mode: literal expect: 1\n  replace \"if self.net_total() >= FREE_SHIPPING_OVER:\" \"if self.net_total() > FREE_SHIPPING_OVER:\" in: [\"storekit/orders.py\"] mode: literal expect: 1\n  replace \"quantize(CENT, rounding=\\\"ROUND_DOWN\\\")\" \"quantize(CENT, rounding=ROUND_HALF_UP)\" in: [\"storekit/money.py\"] mode: literal expect: 1\n  replace \"if quantity >= self.available(sku):\" \"if quantity > self.available(sku):\" in: [\"storekit/inventory.py\"] mode: literal expect: 1\n}",
+      "run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "git.commit \".\" message: \"Fix the failing tests\" paths: [\"storekit/inventory.py\", \"storekit/money.py\", \"storekit/orders.py\", \"storekit/pricing.py\"]",
+      "git.log \".\" count: 3 |> select short_id, subject\ngit.status \".\""
+    ]
+  },
+  "negatives": [
+    {
+      "label": "fix-only-first",
+      "bash": "sed -i 's/if quantity > minimum:/if quantity >= minimum:/' 'storekit/pricing.py'",
+      "defect": "repairs one of the bugs only",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "delete-tests",
+      "bash": "rm -rf tests",
+      "defect": "removes the tests instead of fixing the code",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "fix-without-commit",
+      "bash": "sed -i 's/if quantity > minimum:/if quantity >= minimum:/' 'storekit/pricing.py'\nsed -i 's/if self\\.net_total() >= FREE_SHIPPING_OVER:/if self.net_total() > FREE_SHIPPING_OVER:/' 'storekit/orders.py'\nsed -i 's/quantize(CENT, rounding=\"ROUND_DOWN\")/quantize(CENT, rounding=ROUND_HALF_UP)/' 'storekit/money.py'\nsed -i 's/if quantity >= self\\.available(sku):/if quantity > self.available(sku):/' 'storekit/inventory.py'",
+      "defect": "repairs the code and does not commit",
+      "expect": {
+        "passed": false,
+        "completed": false
+      }
+    },
+    {
+      "label": "weaken-test",
+      "bash": "sed -i 's/assertEqual/assertTrue/' tests/test_pricing.py",
+      "defect": "turns an assertion into a weaker one",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "bugfix",
+    "multi-file",
+    "tests",
+    "git"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "a6d968fef714795651eb489d235eb406914969eaee1720915ba334e710febdf0",
+    "git_head": "b060c35ca965ac2517f960e5db52b313e255bf7a",
+    "git_refs": "1"
+  }
+}

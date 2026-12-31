@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Response",
-  "description": "Response to a request (`nurt-response/1`).\n\nThe report is always present. The rendered text is present for the\nformats `text`, `markdown` and `compact`; for `json` the report itself is\nthe result. Whether a further page exists follows from\n`report.next_cursor` ([`Response::has_more`]).",
+  "description": "Response to a request (`nurt-response/1`).\n\nThe report is always present. The rendered text is present for the\nformats `text`, `markdown` and `compact`; for `json` the report itself is\nthe result, and only a script, whose records are in `reports`, has a text:\nthe document with `report` and `reports`. Whether a further page exists follows from\n`report.next_cursor` ([`Response::has_more`]).",
   "type": "object",
   "properties": {
     "nurt": {
@@ -96,6 +96,10 @@
             "string",
             "null"
           ]
+        },
+        "verified": {
+          "description": "Whether a `verify` ran after the effect and passed; present only when\n`true`. A `verify` that fails rolls the effect back.",
+          "type": "boolean"
         },
         "ran": {
           "description": "Canonical text of the program that ran; present only when corrections\nwere applied or another program ran in place of the written text: the\nreading of a sentence, an accepted candidate or a filled parameter.",
@@ -1983,6 +1987,11 @@
           "const": "check_step"
         },
         {
+          "description": "Result of a whole task: changes, steps, repairs and commit (`task`).",
+          "type": "string",
+          "const": "task_run"
+        },
+        {
           "description": "Request handed to the pipeline `handler` of `http.serve`.",
           "type": "string",
           "const": "serve_request"
@@ -3029,6 +3038,11 @@
           "const": "amend_published"
         },
         {
+          "description": "An amend of the message left out staged changes; `count` gives the\nnumber of files and `detail` the first ones.",
+          "type": "string",
+          "const": "amend_left_staged"
+        },
+        {
           "description": "A commit was created on a detached `HEAD`.",
           "type": "string",
           "const": "commit_detached_head"
@@ -3177,6 +3191,11 @@
           "description": "Programs of a layer tried to connect to addresses outside its\nloopback interface; `count` is the number of attempts and `detail`\nnames the first addresses with their verdicts.",
           "type": "string",
           "const": "network_attempt"
+        },
+        {
+          "description": "The engine kept an operation that undoes an effect outside the file\nsystem (a database, a container, a remote repository, or the program\nthat the caller gave); `undo` of the entry runs it. `detail` says what\n`undo` does and what it needs, such as `approve: true`.",
+          "type": "string",
+          "const": "inverse_kept"
         }
       ]
     },
@@ -4360,7 +4379,7 @@
       "type": "object",
       "properties": {
         "format": {
-          "description": "Format of the text; never `json`.",
+          "description": "Format of the text; `json` only for a script, see [`Response`].",
           "$ref": "#/$defs/OutputFormat"
         },
         "text": {

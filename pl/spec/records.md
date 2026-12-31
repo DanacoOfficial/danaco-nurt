@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Values and records. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="values-and-records"></a>
@@ -1759,7 +1759,7 @@ Werdykt kontroli projektu.
 | `more` | int | nie | Diagnostyki tego kroku, których nie wymieniono w `first`. |
 | `rerun` | text | nie | Program, który uruchamia ponownie tylko nieudany krok. |
 | `baseline` | text | nie | Wcześniejsza kontrola, z którą porównano diagnostyki. |
-| `op` | int | nie | Operacja kosza dla kontroli. |
+| `op` | int | nie | Wpis logu z plikami, które przepisał krok formatowania; `undo` z tym numerem je przywraca. |
 | `status` | enum(passed\|failed\|incomplete) | nie | Werdykt w trzech stanach; `passed` ma wartość prawda tylko dla `passed`. |
 | `not_run` | list<text> | nie | Kroki, które nie zostały wykonane, każdy w postaci `step: reason`. |
 | `hint` | text | nie | Co zrobić, aby kroki, które nie zostały wykonane, mogły zostać wykonane. |
@@ -2275,6 +2275,6 @@ Postęp operacji o wielu krokach, takiej jak rebase.
 | `done` | int | tak | Wykonane kroki. |
 | `total` | int | tak | Kroki łącznie. |
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

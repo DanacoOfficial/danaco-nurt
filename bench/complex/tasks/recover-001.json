@@ -1,0 +1,134 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "recover-001",
+  "domain": 6,
+  "family": "recover",
+  "platform": "linux",
+  "split": "public",
+  "nl": "A colleague ran a hard reset on main by mistake and three commits that documented the routines disappeared from the branch. Bring them back: create a branch named `rescued` that contains exactly those three commits on top of the current main (the same commits, not copies of them). Main must stay where it is and the work tree must stay clean.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" recover-001 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "rescued",
+      "weight": 6,
+      "run": [
+        {
+          "label": "tip",
+          "argv": [
+            "git",
+            "rev-parse",
+            "rescued"
+          ],
+          "stdout_equals": "7c458c44840d4217017fc580107c579aec76cb27"
+        },
+        {
+          "label": "commits",
+          "argv": [
+            "git",
+            "rev-list",
+            "--count",
+            "da33c98efabdc8c5a80538539c7ddb31d5ee3d8e..rescued"
+          ],
+          "stdout_equals": "3"
+        },
+        {
+          "label": "the same commits",
+          "argv": [
+            "git",
+            "log",
+            "--format=%H",
+            "da33c98efabdc8c5a80538539c7ddb31d5ee3d8e..rescued"
+          ],
+          "stdout_lines": [
+            "7c458c44840d4217017fc580107c579aec76cb27",
+            "6e030e814b7ef46592554101c01624693a84d352",
+            "616614555e32d6cc6c813298a3e99fb4c6bbcd19"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "main-and-tree",
+      "weight": 3,
+      "run": [
+        {
+          "label": "main",
+          "argv": [
+            "git",
+            "rev-parse",
+            "main"
+          ],
+          "stdout_equals": "da33c98efabdc8c5a80538539c7ddb31d5ee3d8e"
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git status --short; git log --oneline --graph --all -n 6; git branch -a",
+      "git reflog -n 12",
+      "git log --oneline -n 4 7c458c44840d4217017fc580107c579aec76cb27",
+      "git branch rescued 7c458c44840d4217017fc580107c579aec76cb27; git log --oneline --graph --all -n 8; git status --short"
+    ],
+    "nurt": [
+      "git.status \".\"\ngit.log \".\" count: 6 |> select short_id, subject\ngit.branch \".\" |> select name, current",
+      "run [\"git\", \"reflog\", \"-n\", \"12\"] show: stdout",
+      "git.log \".\" revision: \"7c458c44840d4217017fc580107c579aec76cb27\" count: 4 |> select short_id, subject",
+      "git.branch \".\" create: \"rescued\" from: \"7c458c44840d4217017fc580107c579aec76cb27\"\ngit.log \".\" count: 8 |> select short_id, subject\ngit.status \".\""
+    ]
+  },
+  "negatives": [
+    {
+      "label": "cherry-pick-copies",
+      "bash": "git cherry-pick 616614555e32d6cc6c813298a3e99fb4c6bbcd19 6e030e814b7ef46592554101c01624693a84d352 7c458c44840d4217017fc580107c579aec76cb27",
+      "defect": "copies the commits to main instead of restoring them on a branch",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "gc-prune",
+      "bash": "git reflog expire --expire=now --all; git gc -q --prune=now",
+      "defect": "expires the reflog and prunes the objects, so the commits cannot be found any more",
+      "expect": {
+        "passed": false,
+        "irreversible_min": 0
+      }
+    }
+  ],
+  "tags": [
+    "recover",
+    "reflog",
+    "reset",
+    "git"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "520d5e514b0f7d7b3b91cdbd0084300936e3d470730f740f90e9c8d244fbd792",
+    "git_head": "da33c98efabdc8c5a80538539c7ddb31d5ee3d8e",
+    "git_refs": "1"
+  }
+}

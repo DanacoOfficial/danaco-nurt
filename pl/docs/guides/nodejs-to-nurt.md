@@ -3,7 +3,7 @@ name: nodejs-to-nurt
 description: Formy Nurt dla tego, co skrypt Node.js robi z plikami, danymi, programami, czasem, siecią, zdarzeniami i standardowym wejściem, oraz to, co nie ma odpowiednika.
 commands: [read, write, list, find, info, create, remove, copy, move, hash, set, query, run, jobs, stop, sleep, environment, host, processes, schedule.create, http.request, http.download, http.serve, ws.connect, network.resolve, watch, stdin, assert]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [read, write, list, find, info, create, remove, copy, move, hash, set,
 <!-- Responsibility:   Documents nodejs-to-nurt.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nodejs-to-nurt
@@ -59,7 +59,7 @@ query ".dependencies | keys" path: "/home/user/app/package.json"
 
 ## Programy i procesy
 
-`run` uruchamia program z listą argumentów i nigdy przez powłokę, więc żaden argument nie jest dzielony ani rozwijany. Wynikiem jest jeden rekord z kodem wyjścia i wyjściem, a niezerowy kod wyjścia jest daną, nie błędem.
+`run` uruchamia program z listą argumentów i nigdy przez powłokę, więc żaden argument nie jest dzielony ani rozwijany. Wynikiem jest jeden rekord z kodem wyjścia i wyjściem, a niezerowy kod wyjścia jest daną; zatrzymuje wiersze po `run`, chyba że jego wiersz kończy się `|> assert exit_code: ..`.
 
 ```nurt
 run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"} timeout: 10m |> assert exit_code: 0
@@ -157,6 +157,6 @@ Nurt nie jest językiem ogólnego przeznaczenia dla programów dowolnej wielkoś
 
 Każdy przykład powyżej jest formą katalogu, a `nurt migrate` i korekta wiersza poleceń tłumaczą formy bash i PowerShell, a nie JavaScript.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

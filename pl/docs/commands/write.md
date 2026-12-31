@@ -4,7 +4,7 @@ group: core
 summary: Zapisuje tekst, bajty lub rekordy do pliku.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents write.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # write
@@ -37,6 +37,9 @@ miejscu. `data` przyjmuje literał bajtów, `b"MZ\x90\x00"`: drukowalne znaki
 ASCII oraz sekwencje `\\`, `\"`, `\n`, `\r`, `\t`, `\0` i `\xNN` (dwie cyfry
 szesnastkowe), po jednym bajcie. Tekst podany dla `data` kończy się błędem
 `E_TYPE`, a jego `fix` to ten sam tekst zapisany jako `b"…"`.
+
+`on_conflict: overwrite`, czyli parametr poleceń `copy` i `move`, jest
+odczytywany jako `mode: overwrite`.
 
 `mode` ma wartość `auto`, gdy nie został podany: brakujący plik jest tworzony,
 a istniejący zastępowany, a wynik zawiera ostrzeżenie `overwrote_existing` z
@@ -78,7 +81,9 @@ używany przez inny proces (Windows) oraz plik, który się zmienił. Błąd nie
 najpoważniejszego problemu i wymienia każdy problem w swoim polu `problems`;
 nic nie jest zmieniane. `mode: overwrite` nie nadpisuje pliku, który inny proces
 zmienił po sporządzeniu planu: wywołanie kończy się błędem `E_STALE` i
-wymienia te pliki. Zmienna środowiska `NURT_CONFLICT` ustawiona na `force`
+wymienia te pliki. Wywołania, które dopisują do tego samego pliku w tym samym czasie, wykonują się
+kolejno, więc każde `mode: append` bez `if_match` się udaje, a cofnięcie zna tekst
+każdego z nich. Zmienna środowiska `NURT_CONFLICT` ustawiona na `force`
 nadpisuje takie pliki; `if_match` nadal porównuje z etagiem, który wskazuje.
 
 Rekordy wejściowe są zapisywane w `format`; `auto` podąża za rozszerzeniem
@@ -219,7 +224,7 @@ write files: [{path: "/home/user/app/a.txt", text: "a\n"}, {path: "/home/user/ap
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_MISSING_PARAM` | brak zarówno `path`, jak i `files` | podaj plik do zapisu |
+| `E_MISSING_PARAM` | brak zarówno `path`, jak i `files` albo brak tekstu dla pliku, który ma treść | podaj plik do zapisu; `""` jako tekst opróżnia plik |
 | `E_EXISTS` | `mode: create`, a plik istnieje | użyj `mode: overwrite` lub `mode: append` albo pomiń `mode` |
 | `E_PARAM_CONFLICT` | dwa źródła zawartości, `path` z `files` albo `offset` bez `data` | podaj jedno źródło zawartości |
 | `E_TYPE` | tekst podany dla `data` | zapisz tekst jako literał bajtów, `b"…"` |
@@ -238,6 +243,6 @@ write files: [{path: "/home/user/app/a.txt", text: "a\n"}, {path: "/home/user/ap
 
 `create`, `replace`, `insert`, `edit`, `convert`, `read`, `undo`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

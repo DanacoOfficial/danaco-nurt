@@ -2,7 +2,7 @@
 title: Bezpieczeństwo
 order: 12
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 12
 <!-- Responsibility:   Security of Danaco Nurt: how to report a vulnerability and the guarantees of the console. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="security"></a>
 
@@ -30,7 +30,7 @@ Podejrzenia podatności zgłasza się e-mailem na adres `support@danaco-group.pl
 |---|---|
 | Sprawdzenie przed skutkiem | Nazwy, parametry i typy są walidowane względem katalogu, zanim nastąpi jakikolwiek skutek |
 | Brak powłoki | Programy nie przechodzą przez powłokę; ścieżka jest jedną wartością i nie jest dzielona ani rozwijana |
-| Jeden skutek na program | Program z więcej niż jednym poleceniem zmieniającym lub uruchamiającym jest odrzucany z `E_ONE_EFFECT` |
+| Jeden skutek na potok | Potok z więcej niż jednym etapem zmieniającym lub uruchamiającym jest odrzucany z `E_ONE_EFFECT`; każdy wiersz programu jest osobną operacją, a parametr wywołania `script: false` dopuszcza jedną |
 | Raport | Każde uruchomienie zgłasza swoje cele, nietypowe skutki i skutki nieodwracalne |
 | Kosz | Zmiany plików są zapisywane i można je cofnąć w granicach limitów retencji |
 | Sekrety | Parametry oznaczone w katalogu jako `secret` są maskowane w koszu, raporcie i wypisywanych drzewach |
@@ -92,6 +92,6 @@ Najbliższe formy zachowujące te właściwości, od najbezpieczniejszej:
 
 Wiązanie deklaruje konto, które instaluje rozszerzenie, w manifeście `nurt-ext.toml`, i obejmuje stały zestaw typów: liczby całkowite, `bool`, `f64`, tekst przekazywany jako `const char *` albo jako wskaźnik i długość oraz wynik będący jednym z nich albo tekstem należącym do biblioteki. Nie ma struktur, funkcji zwrotnych, funkcji o zmiennej liczbie argumentów ani buforów wyjściowych. Sygnatura jest deklaracją konta: funkcja, która jej nie ma, jest wadą rozszerzenia, jak w każdym rozszerzeniu natywnym, dlatego forma jest domyślnie wyłączona, a każde wywołanie jest zgłaszane jako skutek nieodwracalny. Reguły wiązania opisuje [Rozszerzenia](../reference/extensions.md).
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

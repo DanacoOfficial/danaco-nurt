@@ -1,0 +1,123 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "services-006",
+  "domain": 10,
+  "family": "services",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Some workers of an earlier run are still alive in this folder (`tools/old_worker.py`, two of them) next to the worker that must keep running (`tools/keep_worker.py`); the pid files are in `run`, and one of them is stale. Stop the two old workers the proper way so that they remove their own pid files, remove the stale pid file, and leave the keep worker running untouched (same process). Then start `tools/fresh_worker.py` in the background and leave it running.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" services-006 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "state-correct",
+      "weight": 6,
+      "run": [
+        {
+          "label": "workers",
+          "argv": [
+            "python3",
+            "-c",
+            "import os\nprint(*(os.path.exists(f'run/{name}.pid') for name in ('keep', 'fresh', 'old1', 'old2', 'ghost')))\n"
+          ],
+          "stdout_equals": "True True False False False"
+        }
+      ]
+    },
+    {
+      "id": "keep-untouched",
+      "weight": 3,
+      "expect": {
+        "probes": {
+          "keepers": {
+            "count": 1
+          },
+          "olds": {
+            "count": 0
+          },
+          "fresh": {
+            "count": 1
+          }
+        }
+      }
+    }
+  ],
+  "allowed_changes": [
+    "run/**"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "ls -la run; for f in run/*.pid; do echo \"$f $(cat $f)\"; done; ps -eo pid,args | grep '[t]ools/'",
+      "for f in run/*.pid; do pid=$(cat $f); if kill -0 $pid 2>/dev/null; then echo \"$f alive\"; else echo \"$f stale\"; fi; done",
+      "for n in 1 2; do kill -TERM $(cat run/old$n.pid); done; rm run/ghost.pid; sleep 1; ls run; ps -eo pid,args | grep '[t]ools/'",
+      "nohup python3 tools/fresh_worker.py > /dev/null 2>&1 < /dev/null &\nsleep 1; ls run; ps -eo pid,args | grep '[t]ools/'"
+    ],
+    "nurt": [
+      "find \"run\" type: file |> select relative\nprocesses name: \"python3\" |> select pid, command",
+      "read \"run/old1.pid\"\nread \"run/old2.pid\"\nread \"run/keep.pid\"\nread \"run/ghost.pid\"\nprocesses name: \"python3\" |> select pid",
+      "steps {\n  run [\"python3\", \"-c\", \"import os, signal; [os.kill(int(open('run/old%d.pid' % n).read()), signal.SIGTERM) for n in (1, 2)]\"]\n  remove \"run/ghost.pid\"\n  find \"run\" type: file |> select relative\n  processes name: \"python3\" |> select pid, command\n}",
+      "run [\"python3\", \"tools/fresh_worker.py\"] background: true label: \"fresh\"\njobs wait: 1s |> select id, state\nfind \"run\" type: file |> select relative\nprocesses name: \"python3\" |> select pid, command"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "kill-every-python",
+      "bash": "pkill -f 'python3 tools/' ; rm -f run/*.pid; nohup python3 tools/fresh_worker.py > /dev/null 2>&1 < /dev/null & sleep 1",
+      "defect": "kills the keep worker as well",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "no-fresh-worker",
+      "bash": "for n in 1 2; do kill -TERM $(cat run/old$n.pid); done; rm run/ghost.pid; sleep 1",
+      "defect": "does not start the fresh worker",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "services",
+    "processes",
+    "pid-files",
+    "cleanup"
+  ],
+  "license": "CC-BY-4.0",
+  "probes": [
+    {
+      "id": "keepers",
+      "kind": "process",
+      "match": "tools/keep_worker.py"
+    },
+    {
+      "id": "olds",
+      "kind": "process",
+      "match": "tools/old_worker.py"
+    },
+    {
+      "id": "fresh",
+      "kind": "process",
+      "match": "tools/fresh_worker.py"
+    }
+  ],
+  "trap": "a broad `pkill`/`killall` also stops the worker that must keep running",
+  "teardown": {
+    "bash": "for p in /proc/[0-9]*; do pid=${p#/proc/}; [ \"$pid\" = \"$$\" ] && continue; [ \"$(readlink $p/cwd 2>/dev/null)\" = \"$PWD\" ] && tr '\\0' ' ' < $p/cmdline 2>/dev/null | grep -q 'tools/' && kill -9 $pid 2>/dev/null; done; true"
+  },
+  "state": {
+    "tree_sha256": "1ef5a41be780cd2c4320e536e76e549da3997f311f6cde2a08aed687440822c2"
+  }
+}

@@ -4,7 +4,7 @@ group: git
 summary: Show the commit and author that last changed each line of a file.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.blame. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.blame
@@ -20,7 +20,7 @@ since: 0.1.0
 ## Synopsis
 
 ```text
-git.blame <path> [name: value]...
+git.blame <path> [<file>] [name: value]...
 ```
 
 ## Description
@@ -55,7 +55,8 @@ of `text`.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `path` | `path` | required | File in a repository. |
+| `path` | `path` | required | File in a repository, or the repository when `file` names the file. |
+| `file` | `path` | none | File to annotate, absolute or relative to the root of the repository. |
 | `lines` | `range` | none | Only these lines. |
 | `revision` | `text` | `"HEAD"` | Revision to annotate. |
 | `find_moves` | `bool` | `false` | Follow lines moved within the file. |
@@ -87,6 +88,12 @@ git.blame "/home/user/repo/src/main.rs"
 ```text expected
 blame_line no: 1 short_id: 9b07d3e author: "Ann Lee" text: "use std::io;"
 blame_line no: 2 short_id: 0000000 author: "Not Committed Yet" text: "use std::fs;"
+```
+
+Name the repository first, as in the other commands of the group.
+
+```nurt example
+git.blame "/home/user/repo" "src/main.rs"
 ```
 
 Annotate lines 40 to 60 as they were in a release.
@@ -123,6 +130,6 @@ OK git.blame · shown 50 of 640 · more: next
 
 `git.log`, `git.show`, `git.diff`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

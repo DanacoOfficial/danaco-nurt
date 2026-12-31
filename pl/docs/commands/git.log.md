@@ -4,7 +4,7 @@ group: git
 summary: Wyświetla rewizje danej wersji, opcjonalnie ograniczone do plików, autorów, dat lub zawartości.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.log.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.log
@@ -78,7 +78,8 @@ według dnia autora, od najczęstszych.
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
 | `repo` | `path` | wymagany | Repozytorium lub ścieżka wewnątrz niego. |
-| `count` | `int` | `20` | Maksymalna liczba rewizji. |
+| `count` | `int` | `20` | Maksymalna liczba rewizji; gdy nie jest podana, a zostają starsze rewizje, wynik ma uwagę `limit_reached`. |
+| `limit` | `int` | brak | To samo co count. |
 | `skip` | `int` | `0` | Liczba rewizji do pominięcia. |
 | `path` | `list<path>` | brak | Tylko rewizje, które zmieniają te pliki lub katalogi; ścieżka względna jest liczona od korzenia repozytorium. |
 | `revision` | `text` | `"HEAD"` | Wersja lub zakres do wyświetlenia. |
@@ -188,6 +189,6 @@ OK git.log · shown 50 of 900 · more: next
 
 `git.show`, `git.blame`, `git.diff`, `git.branch`, `git.tag`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

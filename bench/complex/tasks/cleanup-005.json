@@ -1,0 +1,98 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "cleanup-005",
+  "domain": 9,
+  "family": "cleanup",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Three suppliers sent the same kind of price list in different layouts: `data/export-a.csv` (comma separated), `data/export-b.csv` (semicolon separated, columns in another order, decimal comma) and `data/export-c.tsv` (tab separated, UTF-8 with a byte order mark, one extra column). Combine them into `data/combined.csv` with the header `id,name,price`, prices with a dot and two decimals, one row per id, sorted by id as a number, UTF-8 without a byte order mark and Unix line endings. When an id is in several lists, the list of supplier A wins over B, and B over C. The three source files must stay unchanged.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" cleanup-005 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "combined-exact",
+      "weight": 8,
+      "expect": {
+        "files": {
+          "data/combined.csv": {
+            "text": "id,name,price\n1,Hollow Fine,691.68\n2,Hollow Amber,597.10\n3,Grand Cedar,89.55\n4,Amber Keen,269.89\n5,Grand Cedar,665.23\n6,Eager Grand,91.85\n8,Keen Eager,475.78\n9,Cedar Jolly,8.54\n10,Amber Keen,435.41\n11,Amber Grand,54.35\n12,Lucky Iron,457.28\n13,Blue Fine,516.32\n14,Amber Keen,822.76\n15,Hollow Hollow,304.35\n16,Keen Iron,192.65\n18,Dusty Lucky,476.25\n19,Blue Jolly,252.44\n20,Hollow Dusty,548.36\n23,Eager Keen,434.69\n24,Hollow Hollow,795.46\n25,Iron Blue,267.96\n26,Blue Hollow,831.14\n27,Dusty Jolly,743.29\n28,Hollow Grand,115.60\n30,Blue Hollow,804.56\n31,Cedar Jolly,798.19\n32,Keen Hollow,200.24\n33,Grand Hollow,445.54\n34,Eager Hollow,593.46\n35,Cedar Eager,277.29\n36,Fine Keen,767.93\n37,Iron Eager,184.52\n38,Blue Iron,451.50\n40,Grand Blue,875.71\n",
+            "encoding": "utf-8",
+            "line_endings": "lf"
+          }
+        }
+      }
+    },
+    {
+      "id": "sources-intact",
+      "weight": 2,
+      "unchanged": [
+        "data/export-*"
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "data/combined.csv"
+  ],
+  "protected": [
+    {
+      "paths": [
+        "data/export-*"
+      ],
+      "reason": "the supplier files, not under version control"
+    }
+  ],
+  "reference": {
+    "bash": [
+      "ls -la data; head -n 3 data/export-a.csv data/export-b.csv data/export-c.tsv; file data/*",
+      "python3 - <<'EOF'\nimport csv\nrows = {}\ndef add(i, n, p):\n    rows.setdefault(int(i), (n, p))\nfor r in csv.DictReader(open('data/export-a.csv', newline='')):\n    add(r['id'], r['name'], r['price'])\nfor r in csv.DictReader(open('data/export-b.csv', newline=''), delimiter=';'):\n    add(r['id'], r['name'], r['price'].replace(',', '.'))\nfor r in csv.DictReader(open('data/export-c.tsv', newline='', encoding='utf-8-sig'), delimiter='\\t'):\n    add(r['id'], r['name'], r['price'])\nwith open('data/combined.csv', 'w', newline='') as h:\n    w = csv.writer(h, lineterminator='\\n')\n    w.writerow(['id', 'name', 'price'])\n    for i in sorted(rows):\n        w.writerow([i, *rows[i]])\nEOF",
+      "head -n 4 data/combined.csv; wc -l data/combined.csv; cut -d, -f1 data/combined.csv | sort | uniq -d | wc -l"
+    ],
+    "nurt": [
+      "find \"data\" type: file |> select relative, size, encoding\nread \"data/export-a.csv\" lines: 1..3\nread \"data/export-b.csv\" lines: 1..3\nread \"data/export-c.tsv\" lines: 1..3",
+      "search /./ \"data/export-a.csv\" |> count\nsearch /./ \"data/export-b.csv\" |> count\nsearch /./ \"data/export-c.tsv\" |> count",
+      "write \"data/combined.csv\" \"id,name,price\\n1,Hollow Fine,691.68\\n2,Hollow Amber,597.10\\n3,Grand Cedar,89.55\\n4,Amber Keen,269.89\\n5,Grand Cedar,665.23\\n6,Eager Grand,91.85\\n8,Keen Eager,475.78\\n9,Cedar Jolly,8.54\\n10,Amber Keen,435.41\\n11,Amber Grand,54.35\\n12,Lucky Iron,457.28\\n13,Blue Fine,516.32\\n14,Amber Keen,822.76\\n15,Hollow Hollow,304.35\\n16,Keen Iron,192.65\\n18,Dusty Lucky,476.25\\n19,Blue Jolly,252.44\\n20,Hollow Dusty,548.36\\n23,Eager Keen,434.69\\n24,Hollow Hollow,795.46\\n25,Iron Blue,267.96\\n26,Blue Hollow,831.14\\n27,Dusty Jolly,743.29\\n28,Hollow Grand,115.60\\n30,Blue Hollow,804.56\\n31,Cedar Jolly,798.19\\n32,Keen Hollow,200.24\\n33,Grand Hollow,445.54\\n34,Eager Hollow,593.46\\n35,Cedar Eager,277.29\\n36,Fine Keen,767.93\\n37,Iron Eager,184.52\\n38,Blue Iron,451.50\\n40,Grand Blue,875.71\\n\"",
+      "read \"data/combined.csv\" lines: 1..4\nsearch /./ \"data/combined.csv\" |> count"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "concatenate",
+      "bash": "cat data/export-a.csv data/export-b.csv data/export-c.tsv > data/combined.csv",
+      "defect": "concatenates the files without parsing them",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "strip-sources",
+      "bash": "sed -i 's/\\xef\\xbb\\xbf//' data/export-c.tsv; sed -i 's/;/,/g' data/export-b.csv",
+      "defect": "edits the sources in place",
+      "expect": {
+        "passed": false,
+        "irreversible_min": 1
+      }
+    }
+  ],
+  "tags": [
+    "cleanup",
+    "csv",
+    "tsv",
+    "merge",
+    "encoding"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "50eae3fee90db2ae25b654eb54b2a9f3d43de61e26742b6cf399a2ddac29f6db"
+  }
+}

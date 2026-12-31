@@ -1,9 +1,9 @@
 ---
 name: administration
 description: Sprawdzanie i administrowanie systemem: usługi, dzienniki systemowe, procesy, pakiety, konta i dyski.
-commands: [services, logs, processes, ports, disks, host, environment, accounts, package.list, package.install, windows.cim, stop]
+commands: [services, logs, processes, ports, disks, host, environment, accounts, package.list, package.install, windows.cim, stop, container, db.sql, db.restore]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [services, logs, processes, ports, disks, host, environment, accounts,
 <!-- Responsibility:   Guide: inspecting and administering a system: services, logs, processes, packages, accounts and disks. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-05 -->
+<!-- Version:          0.1.16, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="administration"></a>
@@ -52,9 +52,45 @@ Zmiany poza systemem plików są cofane przez operacje odwrotne, które silnik w
 
 `enable` i `disable` są cofane tylko dla typów uruchamiania `disabled` i `automatic`; inne typy uruchamiania czynią wpis nieodwracalnym, a powód podaje raport. Wersja pakietu, której repozytorium już nie oferuje, czyni nieodwracalnym wyłącznie ten pakiet.
 
+<a id="entries-of-the-undo"></a>
+
+## Wpisy cofnięcia
+
 `undo N` uruchamia operacje odwrotne wpisu `N`; `undo` bez numeru uruchamia je dla wpisu, który wybiera kosz: najnowszego wpisu sesji, który nie jest cofnięciem. Raport wymienia każdą zmianę, a niepowodzenie wycofuje wcześniejsze. Operacje odwrotne zapisują własne wpisy. Taki wpis jest cofnięciem: `undo` bez numeru go nie cofa i kończy się błędem `E_LOG_NOOP`, a `undo` z jego numerem przywraca stan sprzed cofnięcia.
 
-Nieodwracalne są `restart`, `stop` procesu oraz `run`: pliki zmienione przez program uruchomiony przez `run` z `privilege: elevated` nie są zachowywane, o czym informuje raport.
+Nieodwracalne są `restart`, `stop` procesu oraz `run` i żądanie HTTP zmieniające stronę zdalną, o ile wywołanie nie poda `inverse`: pliki zmienione przez program uruchomiony przez `run` z `privilege: elevated` nie są zachowywane.
+
+<a id="databases"></a>
+
+## Bazy danych
+
+`db.sql` zmienia bazę PostgreSQL, MariaDB lub MySQL w jednej transakcji; `url_env` wskazuje zmienną środowiskową z adresem URL, więc żaden adres ani hasło nie trafia do programu, wpisu dziennika ani wyniku. Adres URL może wymagać połączenia szyfrowanego: `?sslmode=verify-full&sslrootcert=/etc/ssl/db-ca.pem` dla PostgreSQL, `?ssl-mode=REQUIRED&ssl-ca=/etc/ssl/db-ca.pem` dla MySQL i MariaDB. Klient otrzymuje te parametry, a nieznany parametr dotyczący szyfrowania daje `E_INVALID_VALUE`. Zanim instrukcje się wykonają, silnik kopiuje wszystkie wiersze każdej tabeli, którą zmienia `INSERT`, `UPDATE`, `DELETE`, `REPLACE` albo `TRUNCATE` w PostgreSQL, i zapisuje SHA-256 wierszy przed zmianą i po niej. `undo` uruchamia `db.restore` kopii, tylko dopóki każda tabela ma wiersze pozostawione przez zmianę; w przeciwnym razie kończy się błędem `E_LOG_CONFLICT`, wskazuje tabelę i liczby wierszy i niczego nie nadpisuje. `preview` uruchamia instrukcje w transakcji, która jest wycofywana, i podaje liczbę oraz próbkę wierszy.
+
+Nieodwracalne, i nazwane przed wykonaniem: tabele z wyzwalaczami, tabele, do których inne odwołują się z `ON DELETE CASCADE`, `SET NULL` lub `SET DEFAULT`, widoki, tabele MySQL inne niż InnoDB, tabela powyżej 256 MiB oraz każda inna instrukcja (definicje, `COPY`, `WITH` zmieniające dane, `TRUNCATE` w MySQL). Sekwencje nie są przywracane.
+
+`sql` na pliku SQLite zachowuje w dzienniku plik bazy i jego pliki dziennika, które dziennik przywraca i odmawia z `E_LOG_CONFLICT`, gdy plik zmienił się od tamtej pory. `preview` uruchamia instrukcje na prywatnej kopii i podaje liczbę oraz próbkę wierszy; `ATTACH`, `VACUUM INTO` i `load_extension` nie są próbowane.
+
+<a id="containers"></a>
+
+## Kontenery
+
+`container` steruje Dockerem i Podmanem. `start` i `stop` cofa akcja przeciwna, `run` usunięcie kontenera. Usunięcie zachowuje kopię, zanim cokolwiek usunie: wynik `inspect` kontenera, który `create` potrafi powtórzyć, i jego warstwę zapisu zachowaną przez `commit`; archiwum tar wolumenu; `save` obrazu. `undo` uruchamia `container action: restore` kopii, uruchamia kontener, który działał, i odmawia, gdy obiekt o tej nazwie znów istnieje.
+
+Nieodwracalne, i nazwane przed wykonaniem: urządzenia, sprawdzenia kondycji i kilka sieci kontenera, sterownik wolumenu inny niż `local`, wolumen większy niż 1 GiB, wolumen nieczytelny dla konta, gdy przekracza 256 MiB albo środowisko nie ma żadnego obrazu, oraz obraz powyżej 2 GiB. Odtworzony kontener jest nowy: jego procesy i połączenia nie wracają.
+
+<a id="pushes-and-inverses-of-the-caller"></a>
+
+## Wypchnięcia i operacje odwrotne wywołującego
+
+`git.push` do ścieżki albo zdalnego repozytorium `file://` cofa dziennik. Wypchnięcie przez HTTP lub SSH zapisuje wartość każdego odwołania, które serwer przyjął, przed zmianą i po niej. `undo` z `approve: true` wypycha stare wartości z powrotem, każdą tylko dopóki serwer nadal ma wartość pozostawioną przez wypchnięcie; usunięta gałąź lub tag wracają tylko dopóki odwołania nadal nie ma (`force_with_lease: "absent"`). Gdy serwer odmawia, cofnięcie kończy się błędem `E_LOG_CONFLICT` i nic nie jest nadpisywane. Obiekty, które wypchnięcie wysłało, zostają na serwerze.
+
+`inverse` w `run` i `http.request` to program Nurt, który wykonuje `undo`. Silnik kompiluje go przed wykonaniem wywołania i przechowuje w dzienniku, który zapisuje jego tekst, więc nie może zawierać sekretów; silnik nie sprawdza, co on przywraca. Bez `inverse` skutek pozostaje nieodwracalny. `inverse` jest tekstem zapisanym w potoku programu; w bloku (`when`, `each`, `steps`) albo jako wartość obliczana daje `E_INVALID_VALUE`.
+
+<a id="copies-of-the-state"></a>
+
+## Kopie stanu
+
+Kopie wierszy, kontenerów, wolumenów i obrazów leżą w `db-undo/<id>` i `container-undo/<id>` katalogu stanu, do którego wchodzi tylko konto: katalogi mają tryb 0700, a pliki 0600. Kopia należy do wpisu dziennika, który ją nazywa: znika, gdy wpis wygaśnie według retencji dziennika, zostanie wyczyszczony albo cofnięty, a wpis zapisany przez cofnięcie ma własną kopię dla `redo`. `trash.purge` od razu usuwa kopie wpisów, które zwalnia, a wraz z kopią kontenera prywatny obraz `nurt-undo-<id>:kept`, który trzyma dla niej środowisko kontenerów; obraz używany jeszcze przez przywrócony kontener znika po usunięciu tego kontenera. Poza tym silnik szuka kopii bez wpisu najwyżej raz na minutę, a kopia, której nie nazwał żaden wpis, znika dziesięć minut po jej utworzeniu; gdy dziennik nie potrafi powiedzieć, które wpisy żyją, niczego nie usuwa. Konfiguracja kontenera może zawierać hasła w jego środowisku: pozostaje w swojej kopii i nigdy nie jest pokazywana ani zapisywana w dzienniku. Połączenie z bazą nigdy nie jest przechowywane.
 
 <a id="services"></a>
 
@@ -195,6 +231,6 @@ steps {
 
 `when` wybiera gałąź według stanu systemu, a `each` powtarza zmianę dla listy; `preview` pokazuje wybraną gałąź i każdą iterację bez wprowadzania zmiany. Składnię opisuje [język](../site/language.md).
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

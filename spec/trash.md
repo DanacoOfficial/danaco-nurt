@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Trash and file system contract. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Trash and file system contract
@@ -330,7 +330,7 @@ by default.
 | `value` | provider value or key subtree | restores the snapshot, including absence |
 | `append` | append, reference log; previous length and prefix hash | truncates |
 | `rename` | rename within a volume | renames back |
-| `external` | effect outside the file system; always with an irreversible marker | not possible |
+| `external` | effect outside the file system; with an irreversible marker unless the entry keeps an inverse operation | runs the inverse operation, when there is one |
 
 One entry may combine several modes for its targets (for example a hard
 reset: `ref`, `append`, overwrite modes, `moved` and `created`). The undo check
@@ -567,7 +567,13 @@ approval leaves the entry available. The operations and their inverses are:
 | `package.upgrade` | versions before the upgrade | install of the recorded versions when the repository still offers them; otherwise irreversible per package |
 | `start`, `stop` (services) | previous state | the opposite command |
 | `enable`, `disable` | previous start type | the opposite command with the recorded start type |
-| `restart`, `stop` of a process, `run` | none | irreversible; the report states `irreversible` before the change |
+| `restart`, `stop` of a process | none | irreversible; the report states `irreversible` before the change |
+| `run`, `http.request` | the program given as `inverse`, checked before the change | that program; without `inverse` irreversible |
+| `db.sql` | the rows of every changed table and their SHA-256 before and after, below `db-undo/<id>` of the state directory | `db.restore` of the copy while the tables hold the rows that the change left |
+| `db.restore` | the same for the rows that it replaces | `db.restore` of that copy |
+| `container` with `start`, `stop`, `run` | the state before | the opposite action; the removal of the container that `run` created |
+| `container` with `remove` | the `inspect` and the writable layer of a container, an archive of a volume, a `save` of an image, below `container-undo/<id>` of the state directory | `container action: restore` of the copy, when no object has that name |
+| `git.push` over HTTP and SSH | the object that the remote reference named before and after | a push of the earlier object with a lease on the later one; it needs `approve: true` |
 | `firewall.allow`, `firewall.deny` | target `firewall:<rule>`, `absent` to `present` | `firewall.remove` of the rule, in the backend and table that were used |
 | `firewall.remove` | target `firewall:<rule>`, `present` to `absent`, one change per removed rule | `firewall.allow` or `firewall.deny` of every removed rule |
 | `network.route_add`, `network.route_remove` | target `route:<destination>` with `via=<gateway> dev=<interface> metric=<n>` | the opposite command with the recorded route |
@@ -838,6 +844,6 @@ operation and after undo, checks the preserve mode against the table, checks
 the irreversible reasons of `partial` and `none` rows, and detects mutations
 outside a transaction.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

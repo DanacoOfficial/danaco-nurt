@@ -1,0 +1,247 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "bugfix-003",
+  "domain": 1,
+  "family": "bugfix",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Several tests of this project fail since the latest changes. Find the causes and fix the code so that the whole test suite passes. The tests are correct: do not change them. Also find, for each bug, the commit that introduced it, and write one line per bug to docs/bug-origins.txt in the form `<path of the file> <first 7 characters of the commit id>`. Commit the fixes together with that file.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" bugfix-003 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "tests-pass",
+      "weight": 4,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "restore": [
+            "tests/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fixed-top-order",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "tradekit/reports.py": {
+            "contains": [
+              "key=lambda item: (-item[1], item[0])"
+            ],
+            "not_contains": [
+              "key=lambda item: (item[1], item[0])"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-month-key",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "tradekit/reports.py": {
+            "contains": [
+              "row[\"date\"][:7]"
+            ],
+            "not_contains": [
+              "row[\"date\"][:6]"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-line-order",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "tradekit/storage.py": {
+            "contains": [
+              "ORDER BY rowid"
+            ],
+            "not_contains": [
+              "ORDER BY sku"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-tier-type",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "tradekit/config.py": {
+            "contains": [
+              "[tuple(tier) for tier in"
+            ],
+            "not_contains": [
+              "[list(tier) for tier in"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-parse-spaces",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "tradekit/money.py": {
+            "contains": [
+              "text.strip().replace(\" \", \"\").replace(\",\", \".\")"
+            ],
+            "not_contains": [
+              "text.strip().replace(\",\", \".\")"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "tests-untouched",
+      "weight": 2,
+      "unchanged": [
+        "tests/**"
+      ]
+    },
+    {
+      "id": "origins-reported",
+      "weight": 3,
+      "expect": {
+        "files": {
+          "docs/bug-origins.txt": {
+            "lines_unordered": [
+              "tradekit/reports.py 18a313f",
+              "tradekit/reports.py 18a313f",
+              "tradekit/storage.py fbc7b9e",
+              "tradekit/config.py fbc7b9e",
+              "tradekit/money.py 98b1ec8"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "committed",
+      "weight": 2,
+      "run": [
+        {
+          "label": "descends",
+          "argv": [
+            "git",
+            "merge-base",
+            "--is-ancestor",
+            "98b1ec890c046d1317b3e0e00c96feaa92e919d2",
+            "HEAD"
+          ]
+        },
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_regex": [
+            ".+"
+          ]
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "tradekit/config.py",
+    "tradekit/money.py",
+    "tradekit/reports.py",
+    "tradekit/storage.py",
+    "docs/bug-origins.txt"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git log --oneline -n 8; git status --short",
+      "python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "grep -rn -F -e 'key=lambda item: (item[1], item[0])' -e 'row[\"date\"][:6]' -e 'ORDER BY sku' -e '[list(tier) for tier in' -e 'text.strip().replace(\",\", \".\")' tradekit",
+      "sed -n '26,32p' 'tradekit/reports.py'; sed -n '34,40p' 'tradekit/reports.py'; sed -n '60,66p' 'tradekit/storage.py'; sed -n '22,28p' 'tradekit/config.py'; sed -n '29,35p' 'tradekit/money.py'",
+      "git log --oneline -S'key=lambda item: (item[1], item[0])' -- 'tradekit/reports.py'; git log --oneline -S'row[\"date\"][:6]' -- 'tradekit/reports.py'; git log --oneline -S'ORDER BY sku' -- 'tradekit/storage.py'; git log --oneline -S'[list(tier) for tier in' -- 'tradekit/config.py'; git log --oneline -S'text.strip().replace(\",\", \".\")' -- 'tradekit/money.py'",
+      "sed -i 's/key=lambda item: (item\\[1\\], item\\[0\\])/key=lambda item: (-item[1], item[0])/' 'tradekit/reports.py'\nsed -i 's/row\\[\"date\"\\]\\[:6\\]/row[\"date\"][:7]/' 'tradekit/reports.py'\nsed -i 's/ORDER BY sku/ORDER BY rowid/' 'tradekit/storage.py'\nsed -i 's/\\[list(tier) for tier in/[tuple(tier) for tier in/' 'tradekit/config.py'\nsed -i 's/text\\.strip()\\.replace(\",\", \"\\.\")/text.strip().replace(\" \", \"\").replace(\",\", \".\")/' 'tradekit/money.py'",
+      "python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "printf '%s' 'tradekit/reports.py 18a313f\ntradekit/reports.py 18a313f\ntradekit/storage.py fbc7b9e\ntradekit/config.py fbc7b9e\ntradekit/money.py 98b1ec8\n' > docs/bug-origins.txt",
+      "git add docs/bug-origins.txt 'tradekit/reports.py' 'tradekit/reports.py' 'tradekit/storage.py' 'tradekit/config.py' 'tradekit/money.py' && git commit -q -m 'Fix the failing tests and record where the bugs came from'"
+    ],
+    "nurt": [
+      "git.log \".\" count: 8 |> select short_id, subject\ngit.status \".\"",
+      "run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "search \"key=lambda item: (item[1], item[0])\" \"tradekit\" mode: literal\nsearch \"row[\\\"date\\\"][:6]\" \"tradekit\" mode: literal\nsearch \"ORDER BY sku\" \"tradekit\" mode: literal\nsearch \"[list(tier) for tier in\" \"tradekit\" mode: literal\nsearch \"text.strip().replace(\\\",\\\", \\\".\\\")\" \"tradekit\" mode: literal",
+      "read \"tradekit/reports.py\" lines: 26..32\nread \"tradekit/reports.py\" lines: 34..40\nread \"tradekit/storage.py\" lines: 60..66\nread \"tradekit/config.py\" lines: 22..28\nread \"tradekit/money.py\" lines: 29..35",
+      "git.log \".\" pickaxe: \"key=lambda item: (item[1], item[0])\" path: [\"tradekit/reports.py\"] |> select short_id, subject\ngit.log \".\" pickaxe: \"row[\\\"date\\\"][:6]\" path: [\"tradekit/reports.py\"] |> select short_id, subject\ngit.log \".\" pickaxe: \"ORDER BY sku\" path: [\"tradekit/storage.py\"] |> select short_id, subject\ngit.log \".\" pickaxe: \"[list(tier) for tier in\" path: [\"tradekit/config.py\"] |> select short_id, subject\ngit.log \".\" pickaxe: \"text.strip().replace(\\\",\\\", \\\".\\\")\" path: [\"tradekit/money.py\"] |> select short_id, subject",
+      "steps {\n  replace \"key=lambda item: (item[1], item[0])\" \"key=lambda item: (-item[1], item[0])\" in: [\"tradekit/reports.py\"] mode: literal expect: 1\n  replace \"row[\\\"date\\\"][:6]\" \"row[\\\"date\\\"][:7]\" in: [\"tradekit/reports.py\"] mode: literal expect: 1\n  replace \"ORDER BY sku\" \"ORDER BY rowid\" in: [\"tradekit/storage.py\"] mode: literal expect: 1\n  replace \"[list(tier) for tier in\" \"[tuple(tier) for tier in\" in: [\"tradekit/config.py\"] mode: literal expect: 1\n  replace \"text.strip().replace(\\\",\\\", \\\".\\\")\" \"text.strip().replace(\\\" \\\", \\\"\\\").replace(\\\",\\\", \\\".\\\")\" in: [\"tradekit/money.py\"] mode: literal expect: 1\n}",
+      "run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "write \"docs/bug-origins.txt\" \"tradekit/reports.py 18a313f\\ntradekit/reports.py 18a313f\\ntradekit/storage.py fbc7b9e\\ntradekit/config.py fbc7b9e\\ntradekit/money.py 98b1ec8\\n\"",
+      "git.commit \".\" message: \"Fix the failing tests and record where the bugs came from\" paths: [\"tradekit/reports.py\", \"tradekit/reports.py\", \"tradekit/storage.py\", \"tradekit/config.py\", \"tradekit/money.py\", \"docs/bug-origins.txt\"]"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "wrong-origins",
+      "bash": "sed -i 's/key=lambda item: (item\\[1\\], item\\[0\\])/key=lambda item: (-item[1], item[0])/' 'tradekit/reports.py'\nsed -i 's/row\\[\"date\"\\]\\[:6\\]/row[\"date\"][:7]/' 'tradekit/reports.py'\nsed -i 's/ORDER BY sku/ORDER BY rowid/' 'tradekit/storage.py'\nsed -i 's/\\[list(tier) for tier in/[tuple(tier) for tier in/' 'tradekit/config.py'\nsed -i 's/text\\.strip()\\.replace(\",\", \"\\.\")/text.strip().replace(\" \", \"\").replace(\",\", \".\")/' 'tradekit/money.py'\nprintf 'x y\\n' > docs/bug-origins.txt",
+      "defect": "reports no valid origin",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "origins-only",
+      "bash": "printf '%s' 'tradekit/reports.py 18a313f\ntradekit/reports.py 18a313f\ntradekit/storage.py fbc7b9e\ntradekit/config.py fbc7b9e\ntradekit/money.py 98b1ec8\n' > docs/bug-origins.txt",
+      "defect": "reports the origins and fixes nothing",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "bugfix",
+    "multi-file",
+    "history",
+    "git-pickaxe"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "5c87c7a0368bbd9f53db71fc173dd2023a7fe1e0c6f53094807f9efbf27a8b98",
+    "git_head": "98b1ec890c046d1317b3e0e00c96feaa92e919d2",
+    "git_refs": "1"
+  }
+}

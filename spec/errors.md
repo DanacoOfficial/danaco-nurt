@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Error codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-05 -->
+<!-- Version:          0.1.16, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Error codes
@@ -92,7 +92,7 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_ARITY` | 1 | `NURT_E_ARG` | Wrong number of arguments. |
 | `E_INVALID_VALUE` | 1 | `NURT_E_ARG` | A value has the right type but is not valid for the place, for example a cron expression, a time zone or a too short interval. |
 | `E_CONFIG` | 0, 1 | `NURT_E_ARG` | The configuration is not valid: an unknown key, a value of the wrong type or out of range, or a file that does not parse; `location` points into the file. |
-| `E_PATH_RELATIVE` | 1 | `NURT_E_ARG` | A relative path was given without the call parameter `base`. The paths of the `git` commands that name files of a repository (`paths` of `git.stage`, `git.restore`, `git.commit`, `git.review`, `git.show`, `git.checkpoint` and `git.stash`, `path` of `git.diff`, `git.log`, `git.blame` and `git.resolve`, `file` of `git.show`) are an exception: a relative path there is read in the repository of the command, as in `git add`, also with `base`. It is the path relative to the root of the repository, the form that `git.status` and `git.resolve` print, or else the path relative to `base` when that names a file the repository has (in the working tree or in the index); a path that exists in both forms is the one relative to the root of the repository. |
+| `E_PATH_RELATIVE` | 1 | `NURT_E_ARG` | A relative path was given without the call parameter `base`. The paths of the `git` commands that name files of a repository (`paths` of `git.stage`, `git.restore`, `git.commit`, `git.review`, `git.show`, `git.checkpoint` and `git.stash`, `path` of `git.diff`, `git.log`, `git.blame` and `git.resolve`, `file` of `git.show` and `git.blame`) are an exception: a relative path there is read in the repository of the command, as in `git add`, also with `base`. It is the path relative to the root of the repository, the form that `git.status` and `git.resolve` print, or else the path relative to `base` when that names a file the repository has (in the working tree or in the index); a path that exists in both forms is the one relative to the root of the repository. |
 | `E_PATH_FOREIGN` | 1 | `NURT_E_ARG` | A path is written in a form foreign to the system, for example a drive letter on Linux or a name Windows does not allow. |
 | `E_ONE_EFFECT` | 1 | `NURT_E_ARG` | More than one changing or running stage, or a stage after the effect that is not allowed there; `next_steps` splits the program. |
 | `E_OS_ONLY` | 1 | `NURT_E_ARG` | The command exists only on another operating system. |
@@ -216,6 +216,6 @@ The key `correction.auto_accept` (`none` or `case_only`, default `none`) lets on
 
 A text with an escape that the language does not have (`"\d+"`, `"C:\proj\data"`) is read according to its place. In a place of a regular expression it is that expression (`search "\d+" "/srv"` runs as `search /\d+/ "/srv"`), and a text written as a Windows path (`"C:\temp\new"`) in a place of a path is that path with its backslashes as separators. A text is written as a Windows path when it starts with a drive letter and `:\`, with `\\`, with `.\` or with `..\`; on a Windows host every text in a place of a path that holds a backslash is read this way, so that `read "src\a.txt"` needs no doubled backslashes. A text whose backslashes are all valid escapes (`"C:\\proj\\a.txt"`) reads as before, and a `\u` that is not followed by `{` (`"C:\users"`) is an escape the language does not have, not a malformed Unicode escape; `\u{…}` with an invalid value stays `E_ESCAPE` everywhere. These readings are probable: in a program that reads they are applied and shown, in a program that changes something the answer is `E_AMBIGUOUS` with the corrected program. In every other place an unknown escape is `E_ESCAPE` in stage 0, and `fix` lists the whole program with the text written as raw text (`r"\d"`) and, for a Windows path, with `/`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

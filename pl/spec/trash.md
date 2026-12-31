@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Log and file system contract. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="trash-and-file-system-contract"></a>
@@ -352,7 +352,7 @@ wyłączony.
 | `value` | wartość dostawcy lub poddrzewo klucza | przywraca migawkę, łącznie z nieobecnością |
 | `append` | dopisanie, kosz referencji; poprzednia długość i skrót prefiksu | obcina |
 | `rename` | zmiana nazwy w obrębie woluminu | zmienia nazwę z powrotem |
-| `external` | skutek poza systemem plików; zawsze ze znacznikiem nieodwracalności | niemożliwe |
+| `external` | skutek poza systemem plików; ze znacznikiem nieodwracalności, chyba że wpis przechowuje operację odwrotną | wykonuje operację odwrotną, jeżeli istnieje |
 
 Jeden wpis może łączyć kilka trybów dla swoich celów (na przykład twardy reset:
 `ref`, `append`, tryby nadpisania, `moved` i `created`). Sprawdzenie
@@ -600,7 +600,13 @@ pozostawia wpis dostępny. Operacje i ich cofnięcia:
 | `package.upgrade` | wersje sprzed aktualizacji | instalacja zapisanych wersji, gdy repozytorium nadal je oferuje; w przeciwnym razie nieodwracalne dla pakietu |
 | `start`, `stop` (usługi) | poprzedni stan | polecenie przeciwne |
 | `enable`, `disable` | poprzedni typ uruchamiania | polecenie przeciwne z zapisanym typem uruchamiania |
-| `restart`, `stop` procesu, `run` | brak | nieodwracalne; raport podaje `irreversible` przed zmianą |
+| `restart`, `stop` procesu | brak | nieodwracalne; raport podaje `irreversible` przed zmianą |
+| `run`, `http.request` | program podany jako `inverse`, sprawdzony przed zmianą | ten program; bez `inverse` nieodwracalne |
+| `db.sql` | wiersze każdej zmienianej tabeli i ich SHA-256 przed zmianą i po niej, w `db-undo/<id>` katalogu stanu | `db.restore` kopii, dopóki tabele zawierają wiersze pozostawione przez zmianę |
+| `db.restore` | to samo dla wierszy, które zastępuje | `db.restore` tej kopii |
+| `container` z `start`, `stop`, `run` | stan sprzed zmiany | działanie przeciwne; usunięcie kontenera utworzonego przez `run` |
+| `container` z `remove` | `inspect` i zapisywalna warstwa kontenera, archiwum wolumenu, `save` obrazu, w `container-undo/<id>` katalogu stanu | `container action: restore` kopii, gdy żaden obiekt nie ma tej nazwy |
+| `git.push` przez HTTP i SSH | obiekt, który wskazywała zdalna referencja przed zmianą i po niej | wypchnięcie wcześniejszego obiektu z dzierżawą na późniejszy; wymaga `approve: true` |
 | `firewall.allow`, `firewall.deny` | cel `firewall:<rule>`, `absent` na `present` | `firewall.remove` reguły, w backendzie i tabeli, które zostały użyte |
 | `firewall.remove` | cel `firewall:<rule>`, `present` na `absent`, jedna zmiana na usuniętą regułę | `firewall.allow` lub `firewall.deny` każdej usuniętej reguły |
 | `network.route_add`, `network.route_remove` | cel `route:<destination>` z `via=<gateway> dev=<interface> metric=<n>` | polecenie przeciwne z zapisaną trasą |
@@ -890,6 +896,6 @@ cofnięciu, sprawdza tryb zachowania względem tabeli, sprawdza przyczyny
 nieodwracalności wierszy `partial` i `none` oraz wykrywa mutacje poza
 transakcją.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

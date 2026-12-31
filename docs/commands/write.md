@@ -4,7 +4,7 @@ group: core
 summary: Write text, bytes or records to a file.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `write` command: write text, bytes or records to a file. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # write
@@ -33,6 +33,9 @@ bytes in place. `data` takes a bytes literal, `b"MZ\x90\x00"`: printable ASCII
 characters and the escapes `\\`, `\"`, `\n`, `\r`, `\t`, `\0` and `\xNN` (two
 hexadecimal digits), one byte each. A text given for `data` fails with
 `E_TYPE`, and its `fix` is the same text written as `b"…"`.
+
+`on_conflict: overwrite`, the parameter of `copy` and `move`, is read as
+`mode: overwrite`.
 
 `mode` is `auto` when it is not given: a missing file is created and an
 existing one is replaced, and the result carries the warning
@@ -73,6 +76,8 @@ missing or not writable, a read-only file, a file in use by another process
 serious problem and lists every problem in its detail `problems`; nothing is
 changed. `mode: overwrite` does not overwrite a file that another process
 changed after the plan: the call fails with `E_STALE` and names the files.
+Calls that append to the same file at the same time take turns, so every
+`mode: append` without `if_match` succeeds and undo knows what each one added.
 The environment variable `NURT_CONFLICT` set to `force` overwrites such
 files; `if_match` still compares with the etag it names.
 
@@ -204,7 +209,7 @@ write files: [{path: "/home/user/app/a.txt", text: "a\n"}, {path: "/home/user/ap
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_MISSING_PARAM` | both `path` and `files` are missing | give the file to write |
+| `E_MISSING_PARAM` | both `path` and `files` are missing, or no text is given for a file that has content | give the file to write; `""` as the text empties a file |
 | `E_EXISTS` | `mode: create` and the file exists | add `mode: overwrite` or `mode: append`, or leave `mode` out |
 | `E_PARAM_CONFLICT` | two sources of content, `path` with `files`, or `offset` without `data` | give one source of content |
 | `E_TYPE` | a text given for `data` | write the text as a bytes literal, `b"…"` |
@@ -221,6 +226,6 @@ write files: [{path: "/home/user/app/a.txt", text: "a\n"}, {path: "/home/user/ap
 
 `create`, `replace`, `insert`, `edit`, `convert`, `read`, `undo`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

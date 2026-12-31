@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Reference of the `nurt` executable: invocation, interactive session and the protocol servers that it hosts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt
@@ -467,7 +467,7 @@ nurt serve --stdio | --socket <path> [--framing ndjson|content-length] [--stub <
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `--stdio` | flag | none | Serves one client on the standard input and output. |
-| `--socket <path>` | path | none | Reserved for a local socket transport. The option is recognised and ends with exit code 3 in release 0.1.15; connect with `--stdio`. |
+| `--socket <path>` | path | none | Reserved for a local socket transport. The option is recognised and ends with exit code 3 in release 0.1.16; connect with `--stdio`. |
 | `--framing` | `ndjson` or `content-length` | `ndjson` | Framing of the messages. |
 | `--stub <directory>` | path | none | Answers requests from recorded cases instead of the engine. Needs the `stub` feature; without it the command ends with exit code 3. |
 
@@ -549,6 +549,8 @@ A path is written with `/` in the program. A wildcard in the last part of a sour
 A program has no current directory, so its paths are absolute. `--base DIR` names the directory in which the script runs: the relative paths of the script are joined to it. Without the option a relative path is reported as `E_PATH_RELATIVE`, and a command that changes the directory (`cd`, `pushd`, `Set-Location`) with a literal directory makes the report propose that directory as the value of `--base`.
 
 A statement without a translation stays in the program as a comment with its error code, its problem and its fix. The header of the program and the field `untranslated` of the report name the places of these statements (`line 7`, `lines 7, 12`). `nurt migrate` never proposes a shell (`bash`, `pwsh`) as the way to run what it could not translate.
+
+A bash command whose meaning is known only while the script runs (an `eval` of a text that the script builds, a `source` of a file that it names then, `getopts`, a `read` of a terminal, `${!name}`, a background command with redirections) is translated with a fragment: that command alone is run by the built-in interpreter of Nurt (`run ["nurt", "bash", "-c", ...]`, never the shell of the system, so `run.denied_shells` and the log of the changes apply to it). The fragment receives the variables that its text names (every variable for an `eval` or a `source`, up to 256), the functions that it can call, the arguments, the options of the shell and the directory of the program, and what it changes of them comes back to the program. The report gives such a statement the status `interpreted`, lists each fragment (`fragments` of the item, the lines `# interpreted:` of the program) and counts them in the summary (`interpreted`, `fragments`). An `interpreted` statement has a program, so it is not an untranslated one. A function without a form of Nurt stays a text of the shell, and each call of it is a fragment. A statement that changes the shell for those after it (`ulimit`, a `trap` in a function, an associative array, `kill $!`) starts the last fragment, which holds the rest of the script; the report marks each of its statements as `interpreted`. A whole script is never passed to the interpreter. An `eval` of a text that the script gives to a variable once is translated in place, and so is a `source` of a file that exists when the script is translated.
 
 Without the component in the build the command ends with exit code 3.
 
@@ -635,7 +637,7 @@ Syntax:
 nurt sh [arguments of sh]
 ```
 
-Without the component in the build the command ends with exit code 3. The exit code is the exit code of the script.
+Without the component in the build the command ends with exit code 3. The exit code is the exit code of the script. By default a script file or a `-c` line is one operation of the log: `nurt undo` restores the files that the script changed in the working directory, in the directories of `NURT_SHELL_WATCH` and in the files that the script names itself. The shell runs in the process that the caller started, with its terminal and signals. `NURT_SHELL_TRASH=off` or the key `run.shell_undo = false` runs the shell without the log.
 
 Example:
 
@@ -645,7 +647,7 @@ nurt sh -c "test -d /tmp && echo yes"
 
 ## `bash`
 
-Runs the `bash` interpreter of Nurt. Every argument after the name belongs to the interpreter. It is linked by the same feature as `sh`.
+Runs the `bash` interpreter of Nurt. Every argument after the name belongs to the interpreter. It is linked by the same feature as `sh` and records the changes of a script in the same way.
 
 Syntax:
 
@@ -820,6 +822,6 @@ before any other argument and only as the single argument, because the
 helper must start with one thread. On a system other than Linux and in a
 build without the group `sandbox` it ends with code 125.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

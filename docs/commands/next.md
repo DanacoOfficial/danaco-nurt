@@ -4,7 +4,7 @@ group: core
 summary: Read the next part of a shortened result.
 since: 0.1.1
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Reference of the `next` command: read the next part of a shortened result. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # next
@@ -87,7 +87,7 @@ The hint is "more: next" when the continuation is the latest one and
 |---|---|---|
 | `next` | `next` | next part of the latest continuation |
 | `next id: c3` | `next c3` | next part of the continuation `c3` |
-| `next count: 200` | `next 200` | a part of 200 units; the default is the size of the first response |
+| `next count: 200` | `next 200` | a part of 200 units of the field `unit`: characters of a cut text (200 characters are about two lines), records of a list, lines of an output; the default is the size of the first response |
 | `next c3 count: 200` | `next c3 200` | both |
 | `next id: c3 all: true` | `next c3 all` | everything that is left of `c3` |
 | `next id: c3 full_lines: true` | `next c3 full` | the cut lines of `c3`, whole |
@@ -155,8 +155,8 @@ and the results are removed at the end of the session of the console.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `id` | `int \| field \| text` | the latest continuation | Continuation to read, `c3`; also a count (`next 200`) or the words `all` and `full`. |
-| `count` | `int \| field \| text` | the size of the first response | Units in the part. |
+| `id` | `int \| field \| text` | the latest continuation | Continuation to read, `c3`; also a length (`next 2000`, characters of a text) or the words `all` and `full`. |
+| `count` | `int \| field \| text` | the size of the first response | Length of the part in the unit of the continuation: characters of a text, records of a list, lines of an output. |
 | `all` | `bool` | `false` | Read everything that is left. |
 | `full_lines` | `bool` | `false` | Read the lines of the last shown part that were cut, whole. |
 
@@ -211,6 +211,6 @@ next all |> count
 
 `run`, `search`, `find`, `list`, `logs`, `help skill: "large-results"`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

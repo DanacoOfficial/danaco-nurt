@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Reference of the `nurt` executable: invocation, interactive session and the protocol servers that it hosts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="nurt"></a>
@@ -598,6 +598,8 @@ Program nie ma katalogu bieżącego, więc jego ścieżki są bezwzględne. `--b
 
 Instrukcja bez tłumaczenia pozostaje w programie jako komentarz z kodem błędu, problemem i poprawką. Nagłówek programu i pole `untranslated` raportu nazywają miejsca tych instrukcji (`line 7`, `lines 7, 12`). `nurt migrate` nigdy nie proponuje powłoki (`bash`, `pwsh`) jako sposobu uruchomienia tego, czego nie udało się przetłumaczyć.
 
+Polecenie basha, którego znaczenie jest znane dopiero w trakcie pracy skryptu (`eval` tekstu budowanego przez skrypt, `source` pliku wskazanego dopiero wtedy, `getopts`, `read` z terminala, `${!name}`, polecenie w tle z przekierowaniami), jest tłumaczone fragmentem: samo to polecenie uruchamia wbudowany interpreter Nurta (`run ["nurt", "bash", "-c", ...]`, nigdy powłoka systemu, więc obowiązują go `run.denied_shells` i dziennik zmian). Fragment dostaje zmienne, które wymienia jego tekst (przy `eval` i `source` wszystkie, do 256), funkcje, które może wywołać, argumenty, opcje powłoki i katalog programu, a to, co z nich zmienia, wraca do programu. Raport nadaje takiej instrukcji status `interpreted`, wylicza każdy fragment (`fragments` pozycji, wiersze `# interpreted:` programu) i liczy je w podsumowaniu (`interpreted`, `fragments`). Instrukcja `interpreted` ma program, więc nie jest nieprzetłumaczona. Funkcja bez formy w Nurt pozostaje tekstem powłoki, a każde jej wywołanie jest fragmentem. Instrukcja, która zmienia powłokę dla następnych (`ulimit`, `trap` w funkcji, tablica asocjacyjna, `kill $!`), zaczyna ostatni fragment z resztą skryptu; raport oznacza każdą jego instrukcję jako `interpreted`. Cały skrypt nigdy nie trafia do interpretera. `eval` tekstu, który skrypt nadaje zmiennej jeden raz, jest tłumaczony na miejscu, tak samo `source` pliku, który istnieje w chwili tłumaczenia skryptu.
+
 Bez komponentu w kompilacji polecenie kończy działanie z kodem wyjścia 3.
 
 Przykład:
@@ -691,7 +693,7 @@ Składnia:
 nurt sh [arguments of sh]
 ```
 
-Bez komponentu w kompilacji polecenie kończy działanie z kodem wyjścia 3. Kod wyjścia jest kodem wyjścia skryptu.
+Bez komponentu w kompilacji polecenie kończy działanie z kodem wyjścia 3. Kod wyjścia jest kodem wyjścia skryptu. Domyślnie plik skryptu albo wiersz `-c` jest jedną operacją dziennika: `nurt undo` przywraca pliki, które skrypt zmienił w katalogu roboczym, w katalogach zmiennej `NURT_SHELL_WATCH` i w plikach, które skrypt sam nazywa. Powłoka działa w procesie, który uruchomił wywołujący, z jego terminalem i sygnałami. `NURT_SHELL_TRASH=off` albo klucz `run.shell_undo = false` uruchamia powłokę bez dziennika.
 
 Przykład:
 
@@ -703,7 +705,7 @@ nurt sh -c "test -d /tmp && echo yes"
 
 ## `bash`
 
-Uruchamia interpreter `bash` Nurt. Każdy argument po nazwie należy do interpretera. Jest dołączany tą samą funkcją co `sh`.
+Uruchamia interpreter `bash` Nurt. Każdy argument po nazwie należy do interpretera. Jest dołączany tą samą funkcją co `sh` i zapisuje zmiany skryptu w ten sam sposób.
 
 Składnia:
 
@@ -875,6 +877,6 @@ nurt version
 
 `nurt sandbox-init` nie jest wymienione w `--help` i nie jest przeznaczone do wpisywania. Silnik uruchamia je zamiast programu `run` z `sandbox: true`, ze zmienną `NURT_SANDBOX_SPEC` wskazującą opis uruchomienia, plik `spec.json` z prawami 0600 w katalogu warstwy `<state>/sandbox/sb<N>/`. Pomocnik odczytuje opis i usuwa go, uruchamia program w warstwie kopiowanej przy zapisie nad systemami plików hosta i zapisuje zmiany warstwy do `entries.jsonl` i `files/` tego samego katalogu. Kończy się kodem wyjścia programu albo sygnałem, który program zakończył; nieudany krok pomocnika kończy go kodem 125, a warstwa przechodzi w stan `failed`. Podpolecenie jest rozpoznawane przed każdym innym argumentem i tylko jako jedyny argument, ponieważ pomocnik musi startować z jednym wątkiem. W systemie innym niż Linux i w kompilacji bez grupy `sandbox` kończy się kodem 125.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

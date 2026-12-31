@@ -4,7 +4,7 @@ group: git
 summary: Create a repository in a new directory or in an existing one that has none.
 since: 0.1.8
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.8
 <!-- Responsibility:   Documents git.init. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-05 -->
+<!-- Version:          0.1.16, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.init
@@ -30,8 +30,8 @@ Git writes: `HEAD`, `config`, `description`, `info/exclude`, `hooks` with the
 sample hooks, `objects` and `refs`. The repository has no commits; `HEAD`
 points to the unborn branch `initial_branch`.
 
-`path` may be a directory that does not exist, if its parent does, or an
-existing directory without a repository. The files of an existing directory
+`path` may be a directory that does not exist, whose missing parent directories
+are created with it, or an existing directory without a repository. The files of an existing directory
 stay as they are; only `.git` is created in it. A repository with a working
 tree is made unless `bare: true` is given. A bare repository needs a path that
 does not exist, because its files are written into the directory itself.
@@ -96,13 +96,13 @@ git.init "/srv/git/app.git" bare: true
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_EXISTS` | `path` holds a repository (`already_repository`), is not a directory (`destination_not_directory`), or exists while `bare` is true (`destination_exists`). | Use another path, or work in the repository that is there. |
-| `E_NOT_FOUND` | The parent directory of `path` does not exist (`parent_missing`). | Create the parent directory first. |
+| `E_NOT_FOUND` | A part of `path` is not a directory (`parent_missing`). | Give a path below a directory. |
 | `E_INVALID_VALUE` | `initial_branch` is not a valid branch name (`invalid_branch_name`). | Pass a name such as `main`. |
 
 ## Related
 
 `git.clone`, `git.status`, `git.commit`, `git.branch`, `undo`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

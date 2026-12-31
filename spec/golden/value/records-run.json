@@ -300,5 +300,32 @@
       "command": ["cargo", "build", "--workspace", "--message-format=short"],
       "output_file": "/home/user/.local/state/nurt/verify/checks/ck-5-build.txt"
     }
+  },
+  {
+    "kind": "task_run",
+    "record": {
+      "id": "tk-3",
+      "reached": false,
+      "state": "failed",
+      "goal": "tested",
+      "cwd": "/home/user/project",
+      "steps": "install ok · build ok · test failed",
+      "rounds": 2,
+      "remedies": ["install-lockfile: install the dependencies as the lock file names them"],
+      "files": [{"path": "/home/user/project/src/a.ts", "added": 4, "removed": 1}],
+      "failure": {
+        "step": "test",
+        "cause": "an assertion of the test failed",
+        "file": "/home/user/project/src/a.test.ts",
+        "line": 18,
+        "evidence": ["expected 3 but got 2"]
+      },
+      "decisions": [{"id": "update-snapshot", "summary": "rewrite the snapshot of the test", "program": "run [\"npm\", \"test\", \"--\", \"-u\"] cwd: \"/home/user/project\""}],
+      "next": "task \"/home/user/project\" goal: tested",
+      "output_files": ["/home/user/.local/state/nurt/task/tk-3-test.txt"],
+      "op": 41,
+      "started": "2026-11-21T10:14:07Z",
+      "duration": 9400
+    }
   }
 ]

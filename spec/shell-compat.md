@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the POSIX sh and bash compatibility interpreter. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-23 -->
+<!-- Version:          0.1.16, 2026-12-23 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="shell-compatibility-interpreter"></a>
@@ -422,6 +422,53 @@ of the system, the maintainer scripts of `dpkg` and `rpm`, `initramfs-tools`,
 | restricted shell `rbash`, `-r` | the option sets `restricted_shell` and the restrictions of bash are enforced |
 | translations by `$"..."` | the string is used unchanged (no message catalogues) |
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<a id="7-log-and-undo"></a>
+
+## 7. Log and undo
+
+By default `nurt sh` and `nurt bash` record a script file or a command line
+(`-c`) as one entry of the log, so that one `nurt undo` restores the files that
+the script changed. The shell runs in the process that the caller started: its
+standard descriptors, terminal, process group, signals and exit status are those
+of the caller, and a shell that a signal ended gives the exit status 128 and the
+number of the signal. The entry is kept by a recorder process, a hidden start of
+the executable (`nurt shell-recorder`) in a process group of its own, that holds
+one end of a connected socket; the interpreter holds the other end. A copy of
+the interpreter that is forked does not use the socket.
+
+The interpreter calls an observer of the host before every step that can change
+a file, and goes on only after the recorder has answered:
+
+| Step | What the recorder does |
+|---|---|
+| a redirection opens a file for writing (`>`, `>|`, `>>`, `<>`, `&>`) | keeps the previous content of the file, when the file lies outside the scanned directories or below a name that the scan leaves out; scans first when it did not scan yet |
+| a program that is not in the list of programs that cannot write starts (`echo`, `cat`, `grep`, `wc`, `head`, `tail`, `test` and the like are in it) | scans first when it did not scan yet; for `rm`, `rmdir`, `unlink`, `touch`, `mkdir`, `chmod`, `chown`, `chgrp`, `truncate`, `shred`, `tee`, `mv`, `ln`, `install`, `patch`, `cp` (its last operand), `sed -i` and `perl -i` (the files) and `dd` (`of=`) keeps the previous content of the files they name that lie outside the scanned directories or below a name that the scan leaves out |
+| a copy of the interpreter is forked (a subshell, a pipeline element, a command or process substitution, an asynchronous list) | scans first when it did not scan yet, and keeps the working directory when it lies outside the scanned directories |
+| a process becomes a program in place (`exec`) | the same as for a program; the entry is closed when that process ends |
+
+The scan is made once, before the first step that needs it. It covers the
+working directory and the directories of the variable `NURT_SHELL_WATCH`
+(joined as `PATH` is; absolute directories that exist), with the bounds of the
+automatic detection of `run`: a directory of more than 200 000 entries, or a
+scan of more than 3 s, skips the scan, narrows the record to the files that the
+script names, and says so in one line on the standard error. A script that
+starts only programs that cannot write scans nothing and starts no recorder.
+When the script ends, the interpreter waits up to `NURT_SHELL_SETTLE_MS`
+(default `2000`) for children that it left in the background before it asks the
+recorder to close the entry.
+
+The record is off when the variable `NURT_SHELL_TRASH` is `off` or the key
+`run.shell_undo` is `false`. The shell runs without a record when it is
+interactive (`-i`, `-s`, or no script and no `-c`), prints its version or help,
+when the executable was started as `sh`, `bash`, `dash` or `ash` (it stands in
+for the shell of the system; the name is the first argument of the process, not
+the file it links to), when a run of Nurt already watches the working directory
+(`NURT_RUN_WATCH`) and when an argument is not Unicode. A recorder that cannot
+start, or ends, never stops the script: the script runs on, and one line on the
+standard error says that `nurt undo` does not restore all of its changes. A
+script that the shell ended with a signal, or that `exec` replaced, is closed
+when its process is gone.
+
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

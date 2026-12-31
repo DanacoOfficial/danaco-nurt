@@ -3,7 +3,7 @@ name: powershell-migration
 description: Nawyki z PowerShell i sposób, w jaki Nurt je poprawia, tłumaczy lub odrzuca.
 commands: [list, find, read, write, search, copy, move, remove, create, rename, info, filter, select, sort, first, group, summarize, run, services, evaluate, describe, windows.cim]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [list, find, read, write, search, copy, move, remove, create, rename, 
 <!-- Responsibility:   Guide: habits from PowerShell and how Nurt corrects, translates or rejects them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-05 -->
+<!-- Version:          0.1.16, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="powershell-migration"></a>
@@ -403,6 +403,6 @@ Cmdlety plików, procesów i usług działają przez silnik Nurt. Każda zmiana 
 
 Interpreter sprawia, że migracja jest opcjonalna. `nurt migrate script.ps1` nadal tłumaczy skrypt na program Nurt, co daje krótsze wyjście Nurt i transakcje `steps`, jak opisują wcześniejsze sekcje.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

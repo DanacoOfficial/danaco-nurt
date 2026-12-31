@@ -4,7 +4,7 @@ group: git
 summary: Save uncommitted changes in the stash, or list, show, apply, pop, drop or clear stash entries.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.stash. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-05 -->
+<!-- Version:          0.1.16, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.stash
@@ -50,7 +50,8 @@ after the change is applied.
 
 `drop` removes one entry and `clear` removes all of them by rewriting the
 reflog of `refs/stash`; the stashed objects stay in the repository. `list`
-and `show` only read.
+and `show` only read: `list` gives the entries, and `show` one entry and the
+hunks of its changes against the commit that it was made on.
 
 Entries are named `stash@{N}` or `N`, 0 being the newest; `apply` and `show`
 also accept a commit. Configured filter drivers are not run.
@@ -148,6 +149,6 @@ git.stash "/home/user/repo" action: drop stash: "stash@{1}"
 
 `git.reset`, `git.restore`, `git.status`, `git.checkpoint`, `undo`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

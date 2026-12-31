@@ -4,7 +4,7 @@ group: core
 summary: Undo operations from the log while the trash keeps their previous content (24 hours by default, nurt-trash.max_age).
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `undo` command: undo operations from the log. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # undo
@@ -40,7 +40,7 @@ Exactly one form selects the operations:
 
 | Form | Operations undone | Scope recorded |
 |---|---|---|
-| no selection | the latest available operation of the session that is not itself an undo; a call without a session takes the latest operation made without one and never an operation of a session | `op` |
+| no selection | the latest available operation of the session that is not itself an undo; after a change of the session that changed nothing, and so has no entry, the call is `E_LOG_NOOP` and its `fix` names the earlier operation by its number; a call without a session takes the latest operation made without one and never an operation of a session | `op` |
 | `id` | operation `id`, all its items; a bulk operation is undone as a whole | `op` |
 | `to` | every available operation newer than `to` in the session, latest first, as one transaction | `to` |
 | `session` | every available operation of the current session, latest first, as one transaction | `to` |
@@ -252,6 +252,6 @@ undo session: true preview: true
 
 `redo`, `history`, `session.mark`, `session.changes`, `trash.pin`, `log.status`, `help skill: "trash-undo"`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

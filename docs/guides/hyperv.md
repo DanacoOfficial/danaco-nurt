@@ -3,7 +3,7 @@ name: hyperv
 description: Administering Hyper-V without the PowerShell module: machines, power state, checkpoints, disks, memory and processors.
 commands: [vm.list, vm.power, vm.checkpoint, vm.create, vm.modify, vm.remove]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [vm.list, vm.power, vm.checkpoint, vm.create, vm.modify, vm.remove]
 <!-- Responsibility:   Guide: administering Hyper-V without the PowerShell module: machines, power state, checkpoints, disks, memory and processors. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # hyperv
@@ -77,6 +77,6 @@ The preview (`preview: true`) names every irreversible effect before anything ru
 
 The unit tests run on every system against a fake provider. The scenario for a Windows 11 or Windows Server host with the Hyper-V role is in `tools/windows/hyperv-check.nurt`, run with `nurt script` in an elevated session: it defines a machine, changes it, takes and removes a checkpoint, creates a disk, starts and stops the machine, undoes each change and removes the machine.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

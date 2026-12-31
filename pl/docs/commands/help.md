@@ -4,7 +4,7 @@ group: core
 summary: Opisuje polecenia, grupy, błędy, przewodniki, składnię i poprawki.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents help.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # help
@@ -75,6 +75,14 @@ katalogu. Sygnatura, która pomija parametry, kończy się znakiem `…`;
 Tematy `group`, `skill` i `search` wzajemnie się wykluczają i wykluczają temat
 pozycyjny. Nieznany temat kończy się błędem `E_UNKNOWN_NAME`; błąd wymienia w
 `expected` do ośmiu najbliższych nazw.
+
+Długi przewodnik jest podzielony na rozdziały. `help skill: "bash-migration"`
+daje jego stronę startową, krótki tekst z nazwami rozdziałów; `help skill:
+"bash-migration/translation"` (albo `help "bash-migration/translation"`) daje
+jeden rozdział, a `help skill: "bash-migration/all"` cały przewodnik, taki jak
+przed podziałem. Przewodnik bez rozdziałów jest podawany w całości. Nieistniejący
+rozdział kończy się błędem `E_UNKNOWN_NAME` i wymienia rozdziały w `expected`.
+Odpowiedź JSON przewodnika wymienia jego rozdziały w polu `chapters`.
 
 Odpowiedź jest tekstem. Z parametrem wywołania `format: json` odpowiedź jest
 dokumentem JSON o tej samej zawartości. `help "commands"` wyświetla polecenia
@@ -211,6 +219,6 @@ code.rename
 
 `describe`, `evaluate`, `help skill: "bash-migration"`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

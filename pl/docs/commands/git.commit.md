@@ -4,7 +4,7 @@ group: git
 summary: Zapisuje rewizję i zgłasza jej gałąź oraz pliki.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.commit.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.commit
@@ -32,7 +32,8 @@ git.commit <repo> message: <text> [name: value]...
 Zapisuje rewizję na gałęzi, na którą wskazuje `HEAD`, albo na samym `HEAD`, gdy
 jest odłączony, i zgłasza nową rewizję wraz z jej plikami.
 
-Dokładnie jeden z parametrów `staged`, `all` i `paths` wybiera zawartość:
+Jeden z parametrów `staged`, `all` i `paths` wybiera zawartość; bez żadnego z nich
+zatwierdzany jest indeks, tak jak przy `staged: true`:
 
 - `staged: true` zatwierdza indeks w takiej postaci, w jakiej jest. Gdy trwa
   scalanie (istnieje `MERGE_HEAD`), rewizja kończy scalanie: jej rodzicami są
@@ -50,7 +51,9 @@ Dokładnie jeden z parametrów `staged`, `all` i `paths` wybiera zawartość:
   indeksu, jest błędem.
 
 `amend: true` bez wyboru zawartości zastępuje tylko komunikat ostatniej
-rewizji: drzewo i rodzice pozostają, a autor i czas autora są zachowane. Z
+rewizji: drzewo i rodzice pozostają, a autor i czas autora są zachowane. Gdy
+w poczekalni są zmiany, wynik wymienia je w uwadze `amend_left_staged`;
+`staged: true` włącza je do rewizji. Z
 wyborem zawartości `amend` zastępuje ostatnią rewizję rewizją o wybranej
 zawartości z tymi samymi rodzicami. Poprawianie jest odrzucane, gdy trwa
 scalanie.
@@ -128,7 +131,7 @@ zmienia wyniku.
 | `message` | `text` | wymagany | Komunikat rewizji. |
 | `paths` | `list<path>` | brak | Pliki do dodania do poczekalni przed zapisaniem rewizji. |
 | `all` | `bool` | `false` | Dodaje do poczekalni wszystkie zmiany plików śledzonych przed zapisaniem rewizji. |
-| `staged` | `bool` | `false` | Zatwierdza dokładnie zawartość indeksu. |
+| `staged` | `bool` | `false` | Zatwierdza dokładnie zawartość indeksu; domyślnie, gdy nie podano paths, all ani amend. |
 | `amend` | `bool` | `false` | Zastępuje ostatnią rewizję. |
 | `trailers` | `list<text>` | `[]` | Stopki dołączane do komunikatu, takie jak wiersze Co-Authored-By. |
 | `sign_off` | `bool` | `false` | Dołącza stopkę Signed-off-by. |
@@ -199,10 +202,9 @@ git.commit "/home/user/repo" message: "fix: handle empty input files" amend: tru
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_MISSING_PARAM` | Nie podano żadnego z `staged`, `all` i `paths` bez `amend` (problem `missing_selection`). | Podaj jeden wybór |
 | `E_PARAM_CONFLICT` | Podano więcej niż jeden z `staged`, `all`, `paths` (problem `selection_conflict`), albo użyto `amend` lub `paths` podczas scalania. | Podaj jeden wybór; zakończ scalanie za pomocą `staged: true` |
 | `E_GIT_NOTHING_TO_COMMIT` | Rewizja nie zapisałaby żadnej zmiany (problem `nothing_to_commit`, `amend_empty`). | Dodaj zmiany do poczekalni, użyj `all: true` lub `allow_empty: true` |
-| `E_GIT_IN_PROGRESS` | Indeks ma nierozwiązane konflikty (problem `unmerged_paths`). | Rozwiąż konflikty i dodaj pliki do poczekalni poleceniem `git.stage` |
+| `E_GIT_IN_PROGRESS` | Indeks ma nierozwiązane konflikty albo przy `all: true` plik nadal zawiera znaczniki konfliktu (problem `unmerged_paths`). | Rozwiąż konflikty i dodaj pliki do poczekalni poleceniem `git.stage` |
 | `E_CONFIG` | Brak tożsamości autora lub wprowadzającego rewizję (problem `missing_identity`) albo `commit.cleanup` ma nieprawidłową wartość. | Ustaw `user.name` i `user.email` albo podaj `author` |
 | `E_INVALID_VALUE` | `author` nie ma postaci `Name <email>`, stopka jest niepoprawna, zmienna daty jest nieprawidłowa albo komunikat jest pusty po oczyszczeniu. | Popraw wartość |
 | `E_NOT_FOUND` | Ścieżka z `paths` nie pasuje do żadnego pliku (problem `path_not_found`). | Sprawdź pisownię poleceniem `git.status` |
@@ -220,6 +222,6 @@ git.commit "/home/user/repo" message: "fix: handle empty input files" amend: tru
 
 `git.status`, `git.stage`, `git.review`, `git.log`, `undo`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

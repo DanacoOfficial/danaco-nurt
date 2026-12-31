@@ -4,7 +4,7 @@ group: core
 summary: Odczytuje następną część skróconego wyniku.
 since: 0.1.1
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Documents next.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # next
@@ -88,7 +88,7 @@ razie „more: next c3”. Formy wywołania to:
 |---|---|---|
 | `next` | `next` | następna część najnowszej kontynuacji |
 | `next id: c3` | `next c3` | następna część kontynuacji `c3` |
-| `next count: 200` | `next 200` | część o 200 jednostkach; wartość domyślna to rozmiar pierwszej odpowiedzi |
+| `next count: 200` | `next 200` | część o 200 jednostkach z pola `unit`: znakach uciętego tekstu (200 znaków to około dwóch wierszy), rekordach listy albo wierszach wyjścia; wartość domyślna to rozmiar pierwszej odpowiedzi |
 | `next c3 count: 200` | `next c3 200` | oba |
 | `next id: c3 all: true` | `next c3 all` | wszystko, co zostało z `c3` |
 | `next id: c3 full_lines: true` | `next c3 full` | skrócone wiersze `c3`, w całości |
@@ -148,8 +148,8 @@ najpierw, a wyniki są usuwane po zakończeniu sesji konsoli.
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `id` | `int \| field \| text` | najnowsza kontynuacja | Kontynuacja do odczytu, `c3`; także liczba (`next 200`) lub słowa `all` i `full`. |
-| `count` | `int \| field \| text` | rozmiar pierwszej odpowiedzi | Jednostki w części. |
+| `id` | `int \| field \| text` | najnowsza kontynuacja | Kontynuacja do odczytu, `c3`; także długość (`next 2000`, znaki tekstu) lub słowa `all` i `full`. |
+| `count` | `int \| field \| text` | rozmiar pierwszej odpowiedzi | Długość części w jednostce kontynuacji: znaki tekstu, rekordy listy, wiersze wyjścia. |
 | `all` | `bool` | `false` | Odczytuje wszystko, co zostało. |
 | `full_lines` | `bool` | `false` | Odczytuje w całości wiersze ostatnio pokazanej części, które zostały skrócone. |
 
@@ -214,6 +214,6 @@ next all |> count
 
 `run`, `search`, `find`, `list`, `logs`, `help skill: "large-results"`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

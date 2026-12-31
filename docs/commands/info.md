@@ -4,7 +4,7 @@ group: core
 summary: Describe paths, including paths that do not exist.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `info` command: describe paths, including paths that do not exist. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # info
@@ -21,11 +21,13 @@ since: 0.1.0
 
 ```text
 info <path>... [name: value]...
+entry |> info [name: value]...
 ```
 
 ## Description
 
-`info` produces one `entry` record per path, in the order given. A path that
+`info` produces one `entry` record per path, in the order given; as a stage it
+describes the entries of its input, as in `find "/srv/app" |> info hash: sha256`. A path that
 does not exist, or whose parent is not a directory, gives an entry with
 `exists: false` and only the path and name fields: it has no `type`, `size`,
 `modified`, `stem` or `extension`, because a missing entry has no type or time
@@ -91,7 +93,8 @@ without a grammar has no `symbols` group.
 
 | Form | Input | Output |
 |---|---|---|
-| default | `none` | `entry`, `registry_value` |
+| `source` | `none` | `entry`, `registry_value` |
+| `stage` | `entry` | `entry`, `registry_value` |
 
 ## Effect
 
@@ -169,6 +172,6 @@ info "/home/user/current"
 
 `list`, `find`, `read`, `hash`, `attributes`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

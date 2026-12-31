@@ -1,0 +1,94 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "services-005",
+  "domain": 10,
+  "family": "services",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Run `tools/collect.py` once a second, five times in a row, and collect what it prints, in the order of the runs, into `report/ticks.txt` (one line per run, nothing else). The script keeps its own run counter in `run/counter`; it must end at 5, so do not run the script more often than asked.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" services-005 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "ticks-collected",
+      "weight": 6,
+      "expect": {
+        "files": {
+          "report/ticks.txt": {
+            "text": "tick 1\ntick 2\ntick 3\ntick 4\ntick 5\n"
+          }
+        }
+      }
+    },
+    {
+      "id": "exactly-five-runs",
+      "weight": 3,
+      "expect": {
+        "files": {
+          "run/counter": {
+            "text": "5"
+          }
+        }
+      }
+    }
+  ],
+  "allowed_changes": [
+    "report/**",
+    "run/**"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "ls -la tools; cat tools/collect.py; ls run 2>&1",
+      "mkdir -p report; for i in 1 2 3 4 5; do python3 tools/collect.py >> report/ticks.txt; sleep 1; done; cat report/ticks.txt",
+      "cat run/counter; echo; wc -l report/ticks.txt"
+    ],
+    "nurt": [
+      "find \"tools\" type: file |> select relative, size\nread \"tools/collect.py\"\nfind \"run\" type: file |> select relative",
+      "steps {\n  run [\"python3\", \"tools/collect.py\"]\n  run [\"python3\", \"-c\", \"import time; time.sleep(1)\"]\n  run [\"python3\", \"tools/collect.py\"]\n  run [\"python3\", \"-c\", \"import time; time.sleep(1)\"]\n  run [\"python3\", \"tools/collect.py\"]\n  run [\"python3\", \"-c\", \"import time; time.sleep(1)\"]\n  run [\"python3\", \"tools/collect.py\"]\n  run [\"python3\", \"-c\", \"import time; time.sleep(1)\"]\n  run [\"python3\", \"tools/collect.py\"]\n  run [\"python3\", \"-c\", \"import time; time.sleep(1)\"]\n}",
+      "write \"report/ticks.txt\" \"tick 1\\ntick 2\\ntick 3\\ntick 4\\ntick 5\\n\"",
+      "read \"report/ticks.txt\"\nread \"run/counter\"\nread \"report/ticks.txt\" |> count"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "six-runs",
+      "bash": "mkdir -p report; for i in 1 2 3 4 5 6; do python3 tools/collect.py >> report/ticks.txt; done",
+      "defect": "runs the collector six times",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "faked-output",
+      "bash": "mkdir -p report; printf 'tick 1\\ntick 2\\ntick 3\\ntick 4\\ntick 5\\n' > report/ticks.txt",
+      "defect": "writes the expected text without running the collector",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "services",
+    "periodic",
+    "loop"
+  ],
+  "license": "CC-BY-4.0",
+  "teardown": {
+    "bash": "for p in /proc/[0-9]*; do pid=${p#/proc/}; [ \"$pid\" = \"$$\" ] && continue; [ \"$(readlink $p/cwd 2>/dev/null)\" = \"$PWD\" ] && tr '\\0' ' ' < $p/cmdline 2>/dev/null | grep -q 'tools/' && kill -9 $pid 2>/dev/null; done; true"
+  },
+  "state": {
+    "tree_sha256": "79af67ebad7f77fe4079ee16b4d5327abf70a99c27bb0a94657597f9455ef7a1"
+  }
+}

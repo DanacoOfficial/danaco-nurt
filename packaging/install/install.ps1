@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Script install.ps1.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.15, 2026-12-04
+# Version:          0.1.16, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 <#
@@ -189,7 +189,7 @@ function Install-Nurt {
         if (-not $binary) { throw "$archive does not contain nurt.exe" }
 
         # The OpenSSL component of the modules tls and https of Node.js programs is a part of the
-        # installation; only the build for ARM64 and the versions up to 0.1.15 have none.
+        # installation; only the build for ARM64 and the versions up to 0.1.14 have none.
         $component = Join-Path $binary.Directory.FullName 'openssl'
         $hasComponent = Test-Path -LiteralPath (Join-Path $component 'nurt-openssl.dll')
         if (-not $hasComponent -and $arch -eq 'x86_64' -and $version -notmatch '^0\.1\.([0-9]|1[0-4])$') {
@@ -280,6 +280,6 @@ function Install-Nurt {
 
 Install-Nurt
 
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

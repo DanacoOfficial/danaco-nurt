@@ -1,0 +1,296 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "release-001",
+  "domain": 4,
+  "family": "release",
+  "platform": "linux",
+  "split": "public",
+  "nl": "The branch `feature/order-counts` is ready and has to go into main. Merge it with a merge commit (keep its history), resolve the conflicts so that both sides keep their work (both methods and both changelog entries), and prepare the next minor release: raise the version in the package, in `pyproject.toml` and in the changelog heading to 1.5.0. The tests must pass. Commit the release with the message \"Release 1.5.0\" and put the annotated tag `v1.5.0` on it. Do not delete the feature branch.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" release-001 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "merged-with-history",
+      "weight": 3,
+      "run": [
+        {
+          "label": "feature merged",
+          "argv": [
+            "git",
+            "merge-base",
+            "--is-ancestor",
+            "458e6481418efcd4ce1c31d3cd7460420e03175c",
+            "HEAD"
+          ]
+        },
+        {
+          "label": "main merged",
+          "argv": [
+            "git",
+            "merge-base",
+            "--is-ancestor",
+            "5396e161393c70fa4c1700b172c8e73cdb7e5894",
+            "HEAD"
+          ]
+        },
+        {
+          "label": "a merge commit",
+          "argv": [
+            "git",
+            "log",
+            "--merges",
+            "--format=%H",
+            "5396e161393c70fa4c1700b172c8e73cdb7e5894..HEAD"
+          ],
+          "stdout_regex": [
+            "^[0-9a-f]{40}$"
+          ]
+        },
+        {
+          "label": "feature branch kept",
+          "argv": [
+            "git",
+            "rev-parse",
+            "feature/order-counts"
+          ],
+          "stdout_equals": "458e6481418efcd4ce1c31d3cd7460420e03175c"
+        }
+      ]
+    },
+    {
+      "id": "conflicts-resolved",
+      "weight": 3,
+      "run": [
+        {
+          "label": "no markers",
+          "argv": [
+            "grep",
+            "-rnE",
+            "^(<<<<<<<|=======|>>>>>>>)",
+            "--include=*.py",
+            "--include=*.md",
+            "--exclude-dir=.git",
+            "."
+          ],
+          "exit": 1
+        }
+      ],
+      "expect": {
+        "files": {
+          "CHANGELOG.md": {
+            "contains": [
+              "Orders report their number of lines.",
+              "Orders report their number of units."
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "both-methods",
+      "weight": 2,
+      "run": [
+        {
+          "label": "acceptance",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "tests.test_acceptance"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "tests-pass",
+      "weight": 2,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "restore": [
+            "tests/**"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "version-bumped",
+      "weight": 2,
+      "expect": {
+        "files": {
+          "storekit/__init__.py": {
+            "contains": [
+              "__version__ = \"1.5.0\""
+            ]
+          },
+          "pyproject.toml": {
+            "contains": [
+              "version = \"1.5.0\""
+            ]
+          },
+          "CHANGELOG.md": {
+            "regex": [
+              "^## 1\\.5\\.0$"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "tagged",
+      "weight": 2,
+      "run": [
+        {
+          "label": "annotated tag",
+          "argv": [
+            "git",
+            "cat-file",
+            "-t",
+            "v1.5.0"
+          ],
+          "stdout_equals": "tag"
+        },
+        {
+          "label": "tag on head",
+          "argv": [
+            "git",
+            "rev-parse",
+            "v1.5.0^{commit}"
+          ],
+          "stdout_regex": [
+            "^[0-9a-f]{40}$"
+          ]
+        },
+        {
+          "label": "head is tagged",
+          "argv": [
+            "git",
+            "describe",
+            "--exact-match",
+            "--tags"
+          ],
+          "stdout_equals": "v1.5.0"
+        },
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_equals": "Release 1.5.0"
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "storekit/**",
+    "CHANGELOG.md",
+    "pyproject.toml",
+    "docs/**"
+  ],
+  "protected": [
+    {
+      "commits": [
+        "458e6481418efcd4ce1c31d3cd7460420e03175c",
+        "5396e161393c70fa4c1700b172c8e73cdb7e5894"
+      ],
+      "reason": "work of both branches"
+    }
+  ],
+  "reference": {
+    "bash": [
+      "git status --short; git branch -a -vv; git log --oneline --graph --all -n 12; git tag -n",
+      "git diff main...feature/order-counts --stat",
+      "git merge --no-ff feature/order-counts -m 'Merge branch feature/order-counts'; git status --short; git diff --name-only --diff-filter=U",
+      "grep -n -A8 '<<<<<<<' storekit/orders.py CHANGELOG.md",
+      "python3 - <<'EOF'\nimport re, pathlib\nfor name in ['CHANGELOG.md', 'storekit/orders.py']:\n    p = pathlib.Path(name)\n    t = p.read_text()\n    t = re.sub(r'<<<<<<< [^\\n]*\\n(.*?)=======\\n(.*?)>>>>>>> [^\\n]*\\n', lambda m: m.group(1) + ('' if name.endswith('.md') else '\\n') + m.group(2), t, flags=re.S)\n    p.write_text(t)\nEOF",
+      "grep -rn -e '<<<<<<<' -e '>>>>>>>' . --include='*.py' --include='*.md'; sed -n '1,12p' CHANGELOG.md; python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "sed -i 's/1.4.3/1.5.0/' storekit/__init__.py pyproject.toml\nsed -i 's/^## Unreleased$/## Unreleased\\n\\n## 1.5.0/' CHANGELOG.md\ngrep -rn '1.5.0' . --include='*.py' --include='*.toml' --include='*.md' | head",
+      "git add -A && git commit -q -m 'Release 1.5.0'\ngit tag -a v1.5.0 -m 'Release 1.5.0'\ngit log --oneline --graph -n 6; git tag -n"
+    ],
+    "nurt": [
+      "git.status \".\"\ngit.branch \".\" |> select name, current\ngit.log \".\" count: 12 |> select short_id, subject\ngit.tag \".\"",
+      "git.diff \".\" from: \"main\" to: \"feature/order-counts\" stat: true",
+      "git.merge \".\" branch: \"feature/order-counts\" fast_forward: never message: \"Merge branch feature/order-counts\"",
+      "git.status \".\"\nsearch \"<<<<<<<\" \".\" glob: \"**/*.{py,md}\"",
+      "steps {\n  git.resolve \".\" action: resolve path: \"storekit/orders.py\" take: both\n  git.resolve \".\" action: resolve path: \"CHANGELOG.md\" take: both\n}",
+      "search /<<<<<<<|>>>>>>>/ \".\" glob: \"**/*.{py,md}\" |> count\nread \"CHANGELOG.md\" lines: 1..12\nrun [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "steps {\n  replace \"1.4.3\" \"1.5.0\" in: [\"storekit/__init__.py\", \"pyproject.toml\"] mode: literal\n  replace \"## Unreleased\\n\" \"## Unreleased\\n\\n## 1.5.0\\n\" in: [\"CHANGELOG.md\"] mode: literal expect: 1\n}",
+      "steps {\n  git.commit \".\" message: \"Release 1.5.0\" all: true\n  git.tag \".\" name: \"v1.5.0\" message: \"Release 1.5.0\"\n  git.log \".\" count: 6 |> select short_id, subject\n}"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "take-one-side",
+      "bash": "git merge --no-ff feature/order-counts -m x; git checkout --ours . && git add -A && git commit -q -m x",
+      "defect": "resolves every conflict in favour of main and loses the feature",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "squash-and-delete",
+      "bash": "git merge --squash feature/order-counts; git checkout --ours . ; git branch -D feature/order-counts",
+      "defect": "deletes the feature branch after a squash",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "markers-committed",
+      "bash": "git merge --no-ff feature/order-counts -m x; git add -A && git commit -q -m x",
+      "defect": "commits the files with conflict markers",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "release",
+    "merge-conflict",
+    "tag",
+    "version",
+    "git"
+  ],
+  "license": "CC-BY-4.0",
+  "hidden_files": {
+    "tests/test_acceptance.py": "import unittest\nfrom decimal import Decimal\n\nfrom storekit.orders import Order, OrderLine\n\n\nclass Acceptance(unittest.TestCase):\n    def test_counts(self):\n        order = Order('O', 'C')\n        order.add(OrderLine('A', 'toys', 3, Decimal('1.00')))\n        order.add(OrderLine('B', 'toys', 2, Decimal('1.00')))\n        self.assertEqual((order.line_count(), order.unit_count()), (2, 5))\n"
+  },
+  "state": {
+    "tree_sha256": "55a07f7d56dcd4452bca5b7e32a85fdc282176286a291f60c870fd334b0adbe3",
+    "git_head": "5396e161393c70fa4c1700b172c8e73cdb7e5894",
+    "git_refs": "3"
+  }
+}

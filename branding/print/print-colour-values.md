@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Print colour values of the Danaco Nurt brand colours (CMYK FOGRA39 and FOGRA47, TAC, CIEDE2000), rich black study, Pantone candidates, foil requirements and millimetre conversions. -->
 <!-- Dependencies:     print-colour-values.json, print-geometry-values.json (same directory). -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-11-27 -->
+<!-- Version:          0.1.16, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Danaco Nurt: print colour values and print geometry
@@ -202,6 +202,6 @@ Rules used: foil line >= 0.25 mm (0.7 pt), foil gap >= 0.4 mm, foil mark height 
 - **catalogue**: No manufacturer, series or catalogue number is specified in this document. The choice is made from the swatches that the printer supplies; record the chosen foil type and number in the brand book after the first print.
 - **sampling**: Request a stamping test on the actual stock (black board 400 to 600 g/m2 and cotton paper 300 to 600 g/m2) with the smallest mark size to be produced, before the order is released.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

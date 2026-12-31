@@ -4,7 +4,7 @@ group: git
 summary: Tworzy repozytorium w nowym katalogu albo w istniejącym katalogu bez repozytorium.
 since: 0.1.8
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.8
 <!-- Responsibility:   Documents git.init.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.init
@@ -34,8 +34,8 @@ zapisywanym przez Git: `HEAD`, `config`, `description`, `info/exclude`,
 `hooks` z przykładowymi hakami, `objects` i `refs`. Repozytorium nie ma
 rewizji; `HEAD` wskazuje nienarodzoną gałąź `initial_branch`.
 
-`path` może być katalogiem, który nie istnieje, jeśli istnieje jego katalog
-nadrzędny, albo istniejącym katalogiem bez repozytorium. Pliki istniejącego
+`path` może być katalogiem, który nie istnieje, a brakujące katalogi nadrzędne
+powstają razem z nim, albo istniejącym katalogiem bez repozytorium. Pliki istniejącego
 katalogu pozostają bez zmian; powstaje w nim tylko `.git`. Repozytorium z
 drzewem roboczym powstaje, chyba że podano `bare: true`. Repozytorium bare
 wymaga ścieżki, która nie istnieje, bo jego pliki trafiają bezpośrednio do
@@ -111,7 +111,7 @@ git.init "/srv/git/app.git" bare: true
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_EXISTS` | `path` zawiera repozytorium (`already_repository`), nie jest katalogiem (`destination_not_directory`) albo istnieje przy `bare` równym true (`destination_exists`). | Użyj innej ścieżki albo pracuj w istniejącym repozytorium. |
-| `E_NOT_FOUND` | Katalog nadrzędny `path` nie istnieje (`parent_missing`). | Najpierw utwórz katalog nadrzędny. |
+| `E_NOT_FOUND` | Część ścieżki `path` nie jest katalogiem (`parent_missing`). | Podaj ścieżkę poniżej katalogu. |
 | `E_INVALID_VALUE` | `initial_branch` nie jest poprawną nazwą gałęzi (`invalid_branch_name`). | Przekaż nazwę, na przykład `main`. |
 
 <a id="related"></a>
@@ -120,6 +120,6 @@ git.init "/srv/git/app.git" bare: true
 
 `git.clone`, `git.status`, `git.commit`, `git.branch`, `undo`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

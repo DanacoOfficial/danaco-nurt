@@ -2,7 +2,7 @@
 title: Danaco Nurt
 order: 1
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 1
 <!-- Responsibility:   Documents Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-05 -->
+<!-- Version:          0.1.16, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="danaco-nurt"></a>
 
@@ -36,11 +36,13 @@ Program wiersza poleceń `nurt` uruchamia programy w terminalu i w skryptach. In
 | [Kosz i cofanie](trash.md) | Zapisywanie, cofanie i ponawianie zmian |
 | [Konfiguracja](configuration.md) | Pliki, poziomy i klucze |
 | [Integracja](integration.md) | Definicje narzędzi, MCP i biblioteki |
-| [Polecenia](../commands/README.md) | Jedna strona dla każdego z 237 poleceń |
+| [Polecenia](../commands/README.md) | Jedna strona dla każdego z 242 poleceń |
 | [Receptury](../cookbook/README.md) | Programy do typowych zadań |
 | [Ściągawki](../cheatsheets/nurt-for-bash-users.md) | Nawyki bash i PowerShell oraz ich postać w Nurt |
 | [Node.js do Nurt](../guides/nodejs-to-nurt.md) | Co robi skrypt Node.js i forma Nurt, która robi to samo |
 | [Specyfikacja](../../spec/catalog.md) | Język, katalog, raport, kosz i konfiguracja |
+| [Skrypty powłoki](shell-scripts.md) | Skrypty uruchamiane bez zmian przez `nurt bash` i `nurt sh`: wynik, metoda, cofanie i znane różnice |
+| [Pakiety npm](npm-compatibility.md) | Pakiety i projekty działające bez zmian w `nurt node` i `nurt npm`: wynik, metoda i znane różnice |
 | [Zgodność](compatibility.md) | Nazwy i program Danaco Nurt Compatible |
 | [Wersjonowanie i wsparcie](versioning.md) | Wersje, wycofywanie i obsługiwane systemy |
 | [Bezpieczeństwo](security.md) | Zgłaszanie podatności i model bezpieczeństwa |
@@ -49,8 +51,8 @@ Program wiersza poleceń `nurt` uruchamia programy w terminalu i w skryptach. In
 
 ## Polecenia
 
-Katalog zawiera 237 poleceń. 38 poleceń podstawowych obejmuje pliki, tekst, rekordy, programy, kosz i pomoc. Pozostałe polecenia należą do 22 opcjonalnych grup, takich jak `git`, `code`, `archive` i `network`.
+Katalog zawiera 242 poleceń. 38 poleceń podstawowych obejmuje pliki, tekst, rekordy, programy, kosz i pomoc. Pozostałe polecenia należą do 22 opcjonalnych grup, takich jak `git`, `code`, `archive` i `network`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

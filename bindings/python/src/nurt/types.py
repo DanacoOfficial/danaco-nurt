@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Script types.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.15, 2026-12-05
+# Version:          0.1.16, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Types of the JSON formats ``nurt-request/1``, ``nurt-response/1`` and ``nurt-report/1``.
@@ -434,6 +434,7 @@ NotableCode = Literal[
     "stash_kept",
     "signed",
     "amend_published",
+    "amend_left_staged",
     "commit_detached_head",
     "operation_in_progress",
     "excluded",
@@ -464,6 +465,7 @@ NotableCode = Literal[
     "special_permission",
     "sandbox_conflict",
     "network_attempt",
+    "inverse_kept",
 ]
 
 
@@ -833,6 +835,7 @@ _ReportOptional = TypedDict(
         "backend": Literal["self", "broker", "sudo", "doas", "run0"],
         "as_user": str,
         "elevation_reason": Literal["permission_denied", "elevated_entry", "elevated_layer"],
+        "verified": Any,
         "ran": str,
         "ast_hash": str,
         "result_file": str,
@@ -998,6 +1001,6 @@ REQUEST_OPTIONS: Tuple[str, ...] = (
 )
 """Names of the options of ``nurt-request/1``."""
 
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

@@ -4,7 +4,7 @@ group: core
 summary: Run a program without a shell; after wait it continues as a background job.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `run` command: run a program without a shell; after wait it continues as a background job. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # run
@@ -508,7 +508,8 @@ when the watched directories hold more than 200 000 entries or one scan takes
 longer than 3 s. The program then runs without detection and the report
 carries a `detection_scope` note that gives the reason and says what to do:
 name the directories the program changes in `watch`, or use
-`track_changes: scan`. `watch: []` turns the detection off as
+`track_changes: scan`. A session shows this note once for the same directories;
+later reports keep it for the verbosity `detailed`. `watch: []` turns the detection off as
 `track_changes: none` does: no directory is scanned or watched, the result has
 no list of changes and no `detection_scope` note. A tracked run carries a
 `detection_scope` note that
@@ -552,9 +553,14 @@ job in the background), is left out of the list and is not recorded in the
 entry of the run; the report counts them in `other_sessions` and writes one
 line `N changes by other sessions not shown`. The operations of the run itself
 are not counted. A report with `changes_scope: shared`
-carries a warning note `detection_scope` that says the list may hold changes of
-other processes and advises narrowing `watch` to the working directory of the
-program, for example `watch: ["/home/user/project"]`. Changes of other
+carries a warning note `detection_scope` when it left changes out, with their
+number and the advice to narrow `watch` to the directory of the program, for
+example `watch: ["/home/user/project"]`. In the temporary directory of the
+system and in a directory that every account may write to (mode `1777`) a change
+counts as one of the program only when something shows it: the system names a
+process of the run as the writer, or the command line or `watch` names the path
+or a directory above it. Any other change there is not in the list and not in
+the log, so `undo` never touches the files of another process. Changes of other
 processes that the trash does not record, such as those of a program run
 outside Nurt, cannot be told apart and stay in the list.
 
@@ -566,10 +572,18 @@ existed before the program ran are not recorded and `undo` does not revert
 them; when the change tracker saw such changes, the report carries the note
 `ignored` that says so.
 
-An exit code other than zero is a result, not an error: the status is `ok`,
-`exec.exit_code` holds the code and the report notes `exit_nonzero`. Use
-`|> assert exit_code: 0` to fail on it; inside `steps` the same assertion fails
-the step and rolls the earlier steps back, and without it the block goes on.
+An exit code other than zero of the last or only line of a program is a result,
+not an error: the status is `ok`, `exec.exit_code` holds the code and the report
+notes `exit_nonzero`. In a line that other lines follow it stops the program: the
+lines after it do not run and the error `E_ASSERT` names the command, its exit
+code, the end of its output (`details.exec`) and the lines that did not run
+(`details.skipped_lines`). The program goes on when the line states the codes it
+accepts, `|> assert exit_code: 0..1` or `..` for any code and an end by a signal, and when a later line
+reads `exit_code` before another program runs, as `when exit_code != 0 { … }`
+does; `A || B` runs `B` after a failure of `A`. Use `|> assert exit_code: 0` to
+fail on the code in the last line too; inside `steps`, `each` and the other
+constructs the same assertion fails the step and rolls the earlier steps back,
+and without it the block and the lines after the block go on.
 A program that the console ends
 because of `timeout` or `idle_timeout` fails with `E_TIMEOUT`, one ended by
 `max_cpu` or `max_memory` with `E_LIMIT`, and one ended by cancellation with
@@ -816,6 +830,7 @@ run ["bc", "-l"] coproc: "calc" close: true
 | `wait` | `duration \| enum(forever)` | `3s` | Time to wait for the program before it continues as a job; forever waits until timeout. |
 | `background` | `bool` | `false` | Start as a job at once, the same as wait: 0s. |
 | `merge_stderr` | `bool` | `false` | Merge standard error into standard output. |
+| `inverse` | `text` | none | Program of Nurt that undoes the effects of the run outside the file system. The engine checks it before the run and keeps it in the log with the entry, and `undo` of the entry runs it; without it those effects stay irreversible. It does not undo the changes of files, which the log restores. |
 | `show` | `enum(auto\|both\|stdout\|stderr\|errors\|summary\|none)` | `auto` | Output returned in the result; the full output is always kept in a file. |
 | `head` | `int` | none | Number of first output lines returned; without head and tail every line is returned and the budget of the response cuts the text. |
 | `tail` | `int` | none | Number of last output lines returned; without head and tail every line is returned and the budget of the response cuts the text. |
@@ -1113,6 +1128,6 @@ ERROR run · exit_code 1 · 41.2s · more: next
 `jobs`, `stop`, `retry`, `suspend`, `resume`, `assert`, `verify`, `undo`,
 `test.run`, `analyze.check`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -3,7 +3,7 @@ name: notebooks
 description: Odczyt i zmiana notatników Jupyter komórka po komórce.
 commands: [notebook.cells, notebook.insert, notebook.replace, notebook.move, notebook.remove, notebook.clear_outputs, notebook.export, notebook.normalize, notebook.ops]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [notebook.cells, notebook.insert, notebook.replace, notebook.move, not
 <!-- Responsibility:   Guide: reading and changing Jupyter notebooks cell by cell. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-11-30 -->
+<!-- Version:          0.1.16, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="notebooks"></a>
@@ -70,6 +70,6 @@ notebook.clear_outputs "/srv/a.ipynb"
 notebook.export "/srv/a.ipynb" to: "/srv/a.py" format: script
 ```
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

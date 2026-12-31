@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Configuration `nurt-config/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="configuration-nurt-config1"></a>
@@ -323,6 +323,7 @@ Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, pla
 | `run.waits_threshold` | czas trwania | `3s` | czas oczekiwania, powyżej którego program jest wymieniany wśród oczekiwań sprawdzanego programu |
 | `run.max_wait` | czas trwania | `10m` | najdłuższy czas, przez który jedno wywołanie `jobs` czeka na zadania (`wait` z `until`); dłuższy `wait` jest skracany do tej wartości, a wynik zawiera notatkę |
 | `run.denied_shells` | lista nazw | `["bash", "sh", "dash", "ash"]` | powłoki, których `run` nie uruchamia, według nazwy programu bez katalogu i `.exe`; uruchomienie jednej z nich (`run ["bash", "-c", "…"]`, skrypt `run ["sh", "build.sh"]`, `shell: bash`, także po `env`, `sudo`, `doas`, `nice`, `nohup`, `timeout`, `stdbuf`, `setsid`, `time`) jest odrzucane błędem `E_SHELL_DENIED`, zanim cokolwiek się uruchomi, a `fix` zawiera program Nurt zastępujący wiersz, gdy korekta go zna; Nurt zastępuje te powłoki; `[]` dopuszcza każdą powłokę |
+| `run.shell_undo` | `true`, `false` | `true` | `nurt sh` i `nurt bash` zapisują skrypt albo wiersz poleceń (`-c`) jako jeden wpis dziennika, więc jedno `undo` przywraca pliki, które zmienił; powłoka interaktywna, plik wykonywalny zastępujący systemowe `sh` i `bash` oraz przebieg wewnątrz programu `run` Nurt nigdy nie są zapisywane; zmienna środowiskowa `NURT_SHELL_TRASH=off` wyłącza zapis dla jednego przebiegu |
 
 <a id="77-output"></a>
 
@@ -559,6 +560,6 @@ względem zatwierdzonego pliku, każdy plik wzorcowy względem schematu,
 pierwszeństwo siedmiu poziomów dla trzech limitów retencji, reguły zaufania
 oraz poziom środowiska.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

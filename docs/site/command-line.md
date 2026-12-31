@@ -2,7 +2,7 @@
 title: Command line
 order: 5
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 5
 <!-- Responsibility:   Documents Command line. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-05 -->
+<!-- Version:          0.1.16, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Command line
 
@@ -62,7 +62,7 @@ The output of `--version` has three lines. The part in parentheses is omitted wh
 
 ```text
 nurt <version> (<commit> <date>)
-Copyright (c) 2026 Danaco Holding Group Sp. z o.o. All rights reserved.
+Copyright (c) 2026 Dariusz Naharnowicz. All rights reserved.
 License: Danaco Nurt License 1.0
 ```
 
@@ -105,6 +105,6 @@ The system, user and project configuration files and the state directory are lis
 
 `nurt-commands(7)`, `nurt-<command>(1)`
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

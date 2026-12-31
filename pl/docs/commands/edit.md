@@ -4,7 +4,7 @@ group: core
 summary: Stosuje listę zmian do jednego pliku, wszystkie albo żadną.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents edit.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # edit
@@ -22,7 +22,7 @@ since: 0.1.0
 ## Składnia
 
 ```text
-edit <path> changes: <list<map<any>>> [name: value]...
+edit <path> <changes> [name: value]...
 ```
 
 <a id="description"></a>
@@ -38,6 +38,13 @@ jest mapą jednego z trzech rodzajów:
 | zastąpienie | `replace` (tekst lub wyrażenie regularne), `with` oraz opcjonalnie `occurrence`, `whole_word`, `whitespace`, `on_missing`, `expect` | zastępuje dopasowania wzorca, tak jak `replace` |
 | wstawienie | `insert` (tekst) oraz opcjonalnie `line` i `position` | wstawia wiersze przed `line` lub po nim, albo na początku (`start`) lub na końcu (`end`) pliku, tak jak `insert` |
 | usunięcie | `delete_lines` (zakres lub numer wiersza) | usuwa wiersze zakresu |
+
+Przyjmowane są nazwy, których inne narzędzia używają dla obu tekstów
+zastąpienia: `old`, `old_string`, `old_str`, `old_text`, `search` i `find`
+zamiast `replace` oraz `new`, `new_string`, `new_str`, `new_text`
+i `replacement` zamiast `with`, także we własnej mapie pod
+`replace`. Obok nazwy tekstu szukanego `replace` jest nowym tekstem:
+`{find: "a", replace: "b"}`. Listę można zapisać bez nazwy, jako drugi argument.
 
 Każda zmiana jest lokalizowana w pliku w postaci sprzed edycji: numery wierszy
 i dopasowania zmiany odnoszą się do oryginalnego tekstu, a nigdy do tekstu
@@ -75,7 +82,7 @@ wierszy; wstawione i zastąpione wiersze przyjmują zakończenia wierszy pliku.
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
 | `path` | `path` | wymagany | Plik do zmiany. |
-| `changes` | `list<map<any>>` | wymagany | Zmiany: replace i with, insert z line i position albo delete_lines. |
+| `changes` | `list<map<any>>` | wymagany | Zmiany: replace i with (przyjmowane są też old i new), insert z line i position albo delete_lines. |
 | `expect` | `range` | brak | Oczekiwana liczba zastąpień każdej zmiany; zmiana bez expect i occurrence wymaga dokładnie jednego dopasowania. |
 | `if_match` | `text` | brak | Oczekiwany etag pliku. |
 | `whitespace` | `enum(exact\|trailing\|indent\|normalize)` | `normalize` | Tolerancja różnic w białych znakach. |
@@ -164,6 +171,6 @@ edit "/home/user/app/Cargo.toml" changes: [{replace: /version = "(\d+)\.(\d+)\.\
 
 `replace`, `insert`, `write`, `patch`, `read`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

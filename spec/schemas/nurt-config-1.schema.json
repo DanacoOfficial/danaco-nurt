@@ -768,6 +768,11 @@
             "dash",
             "ash"
           ]
+        },
+        "shell_undo": {
+          "description": "Key `run.shell_undo`: `nurt sh` and `nurt bash` record a script or a\ncommand line (`-c`) as one entry of the log, so that one `undo` restores\nthe files it changed. An interactive shell, the executable that stands in\nfor the system `sh` and `bash`, and a run inside a program `run` of Nurt\nare never recorded. The environment variable `NURT_SHELL_TRASH=off`\nturns the record off for one run. Default `true`.",
+          "type": "boolean",
+          "default": true
         }
       }
     },
@@ -2342,7 +2347,8 @@
           "sh",
           "dash",
           "ash"
-        ]
+        ],
+        "shell_undo": true
       }
     },
     "output": {

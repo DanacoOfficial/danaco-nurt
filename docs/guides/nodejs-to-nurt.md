@@ -3,7 +3,7 @@ name: nodejs-to-nurt
 description: The forms of Nurt for what a Node.js script does with files, data, programs, time, the network, events and the standard input, and what has no counterpart.
 commands: [read, write, list, find, info, create, remove, copy, move, hash, set, query, run, jobs, stop, sleep, environment, host, processes, schedule.create, http.request, http.download, http.serve, ws.connect, network.resolve, watch, stdin, assert]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [read, write, list, find, info, create, remove, copy, move, hash, set,
 <!-- Responsibility:   Guide: the forms of Nurt for what a Node.js script does with files, data, programs, time, the network, events and the standard input, and what has no counterpart. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nodejs-to-nurt
@@ -53,7 +53,7 @@ query ".dependencies | keys" path: "/home/user/app/package.json"
 
 ## Programs and processes
 
-`run` starts a program with a list of arguments and never through a shell, so no argument is split or expanded. The result is one record with the exit code and the output, and a non-zero exit code is data, not an error.
+`run` starts a program with a list of arguments and never through a shell, so no argument is split or expanded. The result is one record with the exit code and the output, and a non-zero exit code is data; it stops the lines after the `run`, unless its line ends with `|> assert exit_code: ..`.
 
 ```nurt
 run ["npm", "test"] cwd: "/home/user/app" env: {"CI": "1"} timeout: 10m |> assert exit_code: 0
@@ -141,6 +141,6 @@ Nurt is not a general language for programs of any size, and the forms below do 
 
 Every example above is a form of the catalog, and `nurt migrate` and the correction of the command line translate the forms of bash and PowerShell, not those of JavaScript.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

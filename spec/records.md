@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Values and records. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Values and records
@@ -1610,7 +1610,7 @@ Verdict of a project check.
 | `more` | int | no | Diagnostics of that step that are not listed in `first`. |
 | `rerun` | text | no | Program that runs only the failed step again. |
 | `baseline` | text | no | Earlier check the diagnostics were compared with. |
-| `op` | int | no | Trash operation of the check. |
+| `op` | int | no | Entry of the log with the files that the format step rewrote; `undo` with this number restores them. |
 | `status` | enum(passed\|failed\|incomplete) | no | Verdict in three states; `passed` is true only for `passed`. |
 | `not_run` | list<text> | no | Steps that did not run, each as `step: reason`. |
 | `hint` | text | no | What to do so that the steps that did not run can run. |
@@ -2060,6 +2060,6 @@ Progress of an operation with several steps, such as a rebase.
 | `done` | int | yes | Steps done. |
 | `total` | int | yes | Steps in total. |
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

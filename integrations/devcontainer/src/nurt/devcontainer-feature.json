@@ -15,7 +15,7 @@
   },
   "customizations": {
     "vscode": {
-      "extensions": ["danaco.nurt"]
+      "extensions": ["DanacoOfficial.nurt"]
     }
   },
   "installsAfter": ["ghcr.io/devcontainers/features/common-utils"]

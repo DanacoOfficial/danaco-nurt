@@ -3,7 +3,7 @@ name: bash-migration
 description: Habits from bash and how Nurt corrects or translates them, including conditions, loops, functions, script parameters and administration commands.
 commands: [remove, move, copy, create, read, find, search, replace, write, run, list, lines, attributes]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,12 +11,56 @@ commands: [remove, move, copy, create, read, find, search, replace, write, run, 
 <!-- Responsibility:   Guide: habits from bash and how Nurt corrects or translates them, including conditions, loops, functions, script parameters and administration commands. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # bash-migration
 
+## Start
+
+<!-- chapter: start -->
+
+A line that starts with a bash command is corrected before it runs; the result shows `corrected` and `ran`, the program that was executed. A translation that rests on an assumption and touches the target of a change is not applied: the answer is `E_AMBIGUOUS` with ready programs. A line with `|>` or a named argument such as `glob:` is always a Nurt program.
+
+The habits of the shell that Nurt does not have: there is no `cd`, so a path is absolute and quoted, or relative to `session base: "/dir"`; there is no `$NAME`, so `let name = ...` and `@name`; there are no flags, so a named argument `name: value`; `A && B` and `A || B` run `B` after a success or a failure of `A`; a line is one command.
+
+## The common lines
+
+| Bash | Nurt |
+|---|---|
+| `rm -rf D` | `remove "D"` |
+| `mv A B`, `cp -r A B` | `move "A" to: "B"`, `copy "A" to: "B"` |
+| `mkdir -p D` | `create "D" type: directory` |
+| `cat F`, `head -n 20 F` | `read "F"`, `read "F" lines: 1..20` |
+| `ls D` | `list "D" hidden: false` |
+| `find D -name '*.go'` | `find "D" glob: "**/*.go"` |
+| `grep -rn re D` | `search /re/ "D"` |
+| `sed -i 's/a/b/g' F` | `replace /a/ "b" in: "F"` |
+| `echo x > F` | `write "F" "x\n"` |
+| `make test \| tail -20` | `run ["make", "test"] tail: 20` |
+| `sudo CMD` | `CMD` with the call parameter `privilege: elevated` |
+
+## Rules that surprise
+
+One changing stage per pipeline, placed last. A call takes a whole task, one pipeline in each line, and every line has its own `undo`; `steps { ... }` makes its lines all or nothing with one `undo`. `preview: true` shows the targets and the effect before anything changes, `assert exit_code: 0` checks a program, and `history` with `undo ID` reverts a change. A program that Nurt has no command for runs without a shell as `run ["program", "argument"]`; `bash -c 'line'` keeps working, and the note `deprecated_shell` gives the program that replaces the line.
+
+## Where to look
+
+| Chapter | Content |
+|---|---|
+| `translation` | how a line is read, flags, programs of the system, shortening the output |
+| `text-tools` | `sed`, `tr`, `awk`, `cut`, `xargs`, dates, disks, `ping`, `dig` |
+| `privileges-jobs` | `sudo`, terminal programs, `jobs`, `fg`, `bg` |
+| `redirection-variables` | `>`, `<`, descriptors, sockets, variables, arithmetic |
+| `pipes-processes` | pipes, lists, `kill`, `nice`, `ulimit`, detached programs |
+| `control-flow` | `if`, `case`, loops, functions, script parameters |
+| `servers-events-input` | HTTP server, file events, standard input |
+| `administration` | accounts, mounts, kernel, firewall, routes, clock, background jobs |
+| `shell-scripts` | `exit`, `trap`, options of the shell, `nurt migrate`, history |
+
 ## What is corrected
+
+<!-- chapter: translation -->
 
 A line that starts with a bash command is read with the rules of the POSIX shell and translated to a Nurt program. The result shows `corrected` and `ran`, the program that was executed. A translation that rests on an assumption and touches the target of a change is not applied: the answer is E_AMBIGUOUS with ready programs.
 
@@ -58,6 +102,8 @@ The table knows the following programs and runs them as written (`B62`), so that
 
 ## `sed` over lines
 
+<!-- chapter: text-tools -->
+
 `sed` after a command that gives lines (`cat F | sed …`) is a stage over the lines (`B16`, `B17`): `s/a/b/g` is `replace /a/ "b"` (without `g` the pattern is anchored to the first match of each line), `-n '5p'` is `filter no == 5`, `-n '2,4p'` is `filter no >= 2 and no <= 4`, `-n '$p'` is `last 1`, `-n '/re/p'` is `filter text ~ /re/`, `5d`, `2,4d` and `3,$d` are the filters of the other lines, and `/re/d` is `filter text !~ /re/`. A script with several commands, `-i`, a file operand and `$d` have no stage form. `find DIR -type f -empty` is `find "DIR" type: file |> filter size == 0`; `-empty` without `-type f` has no translation, because the size of a directory says nothing about its entries, and runs as the program when the system has it (`B61`).
 
 ## Programs with a command of Nurt
@@ -92,6 +138,8 @@ For some programs Nurt has a command, and the table translates their usual flags
 
 ## Privilege elevation
 
+<!-- chapter: privileges-jobs -->
+
 `sudo CMD`, `doas CMD` and `run0 CMD` become the translation of `CMD` with the call parameter `privilege: elevated`, and `sudo -u NAME CMD` (also `--user NAME`, `--user=NAME`) becomes the translation of `CMD` with `as_user: "NAME"`. The options `-n`, `-H`, `-E`, `-k`, `-b` and `--` are dropped. `sudo systemctl restart nginx` becomes `services name: "nginx" |> restart` with `privilege: elevated`; `sudo PROGRAM ARGS` where `PROGRAM` has no counterpart becomes `run ["PROGRAM", ARGS...] cwd: "..."` with `privilege: elevated`. `sudo -i`, `sudo -s`, `su` and `su -` open an elevated session, which is not a command: they end with `E_AMBIGUOUS` and a next step that gives the command with `privilege: elevated`. A group (`sudo -g`) and other options without a counterpart are reported with the option. The correction `run ["sudo", ...]` written in Nurt is replaced by the same `run` without `sudo` and with `privilege: elevated`.
 
 ## Terminal programs and jobs
@@ -114,6 +162,8 @@ The jobs of the shell have the same words in the session, and in a script they b
 `wait PID` and `kill PID` name a process, not a job, and keep their translation with `processes`. `wait 1234` has no job and ends with an error.
 
 ## Redirection and variables
+
+<!-- chapter: redirection-variables -->
 
 `echo "x" > F` becomes `write "F" "x\n" mode: overwrite` and `>>` becomes `mode: append`. A here-document written to a file becomes `write` with a raw text.
 
@@ -217,6 +267,8 @@ A connection that is opened and never read from sends what was written to it and
 
 ## Pipes, lists and sequences
 
+<!-- chapter: pipes-processes -->
+
 A pipe `A | B` becomes `A |> B` when both sides translate. `find D -name P -delete` becomes `find "D" glob: "**/P" |> remove`. `xargs` and `find -exec` become a changing stage after `find`, or a `run` that receives `...@files.path`.
 
 A command substitution `$(CMD)` in an argument is a pipeline in parentheses: `git tag v1 "$(git rev-parse HEAD)"` is `run ["git", "tag", "v1", (run ["git", "rev-parse", "HEAD"])]`. The output is one word without the line breaks at its end, as in `"$(…)"`, and it is never split at spaces; an inner program that fails stops the outer one, where bash would continue with an empty word. The translator does not write this form yet.
@@ -225,7 +277,7 @@ A command substitution `$(CMD)` in an argument is a pipeline in parentheses: `gi
 
 ## Lists as one block of steps
 
-A list `A && B && C` or `A ; B` with several changing commands becomes one `steps` block: the steps run in order, the block is one trash entry, and a failure in any step rolls back the earlier ones (a `run` step is listed as not reversible). In a single call, the answer is `E_ONE_EFFECT`; `candidates` has the `steps` block as the first program and `next_steps` has the separate calls.
+A list `A && B && C` or `A ; B` with several changing commands becomes one `steps` block: the steps run in order, the block is one trash entry, and a failure in any step rolls back the earlier ones (a `run` step is listed as not reversible). For two changing commands in one pipeline the answer is `E_ONE_EFFECT`; `candidates` has the `steps` block as the first program and `next_steps` has the separate calls.
 
 ```text
 mkdir -p /srv/out && cp -a /srv/in/data.csv /srv/out/
@@ -279,6 +331,8 @@ parameters.
 
 ## Conditions
 
+<!-- chapter: control-flow -->
+
 `if`, `elif` and `else` become `when`, `otherwise when` and `otherwise`. The tests `[ … ]`, `[[ … ]]` and `test` become a `bool` expression: `-e`, `-f`, `-d`, `-L`, `-s` (file tests, checked with `exists` and `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (a regular expression), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, with `!`, `-a`, `-o`, `&&` and `||` as `not`, `and` and `or`. A command used as a condition (`if systemctl is-active x`) has a translation only when it is a `run`; its exit code is `@r.exit_code == 0` after `let r = run …`, and the translation puts both in a `steps` block, because a `let` that binds a `run` is allowed only inside `steps { … }`; at the top level the same `let` is `E_ONE_EFFECT`.
 
 ```text
@@ -329,6 +383,8 @@ remove @dir
 
 ## HTTP server and WebSocket
 
+<!-- chapter: servers-events-input -->
+
 | Bash | Nurt |
 |---|---|
 | `python3 -m http.server 8080` | `http.serve 8080 root: "/home/user/www"` |
@@ -360,6 +416,8 @@ The command only reads and ends after `count` records or `duration`.
 The command refuses a terminal unless `terminal: true` and reads at most `max_bytes`.
 
 ## Administration of accounts, mounts and the kernel
+
+<!-- chapter: administration -->
 
 | Bash | Nurt |
 |---|---|
@@ -414,6 +472,8 @@ See [parallel-tasks](parallel-tasks.md).
 
 ## Exit, return, source and trap
 
+<!-- chapter: shell-scripts -->
+
 `exit N` is `exit N`: the exit code of the process `nurt`, which the cleanups below do not change. `exit` inside a function ends the script in bash and is refused here; end the function with `return`. `return N` is `return N`, the value of the function and not an exit status that fails the caller, so the translation is probable and names the assumption. `source F` and `. F` with a written-out file are `import "F"`: the functions of the file are loaded before the program is bound.
 
 ## Traps, groups and options of the shell
@@ -442,6 +502,51 @@ The command `nurt migrate` translates a script to a Nurt program with conditions
 
 The parameter `shell` of `run` and the calls `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Command", …]` and `run ["cmd", "/C", …]` remain only as a mode of compatibility; no translation, error or report proposes them, and the shells of `run.denied_shells` (by default `bash`, `sh`, `dash` and `ash`) are refused with `E_SHELL_DENIED`.
 
+## Script state
+
+`nurt migrate` follows the state that the script builds. A variable that is assigned a literal (`out=build`, `n=$((a + b))` with known `a` and `b`) is replaced by its value where the shell would expand it; the quoting keeps the meaning, and a value that would change how the shell splits a word is not placed, so the variable keeps its error. A variable that is assigned from a command, in a branch, in a loop or by `read` is not known from there on and is never guessed. Inside a condition, a loop or a function only a variable that the whole script assigns once is read as known.
+
+A lone `cd D` with a literal directory moves the directory in which the next statements are read, and a program without `cd` runs in the directory of `--base` (`cwd`). Any other `cd` makes the directory unknown, and a relative path is then refused.
+
+## Whole scripts
+
+When this reading leaves a statement without a translation, the compiler of `nurt migrate` takes over the whole script. A variable becomes a named value that is read when the program runs (`let home = evaluate default(env("HOME"), "")`), `$(CMD)` a value with the output of the command, `cd` the `cwd` of the commands after it, `set -e` an `|| exit exit_code`, and the body of a function stands where the function is called. The arguments of the script are the parameter `args`: `nurt run FILE args: '["a", "b"]'`. Each command of the script is then a `run`, so the program does what the script did and is longer than one written by hand. `source` reads the files that only set variables: the `activate` of a virtual environment, `~/.local/bin/env`, `~/.cargo/env` and `/etc/os-release`. A statement that has no translation leaves what it would set unknown: a later statement that reads the variable, runs in the directory or calls the function is not translated either, so no command runs with an old or an empty value.
+
+## Fragments of the interpreter
+
+A command whose meaning is known only when the script runs is passed alone to the built-in interpreter of Nurt, `run ["nurt", "bash", "-c", …]`; the shell of the system stays denied. The report names it: the status `interpreted`, the field `fragments` and the lines `# interpreted:` of the program.
+
+| Bash | Translation |
+|---|---|
+| `eval $text` of a value that the script gave once, at its top level | the text, translated in place |
+| `eval "$text"` of any other value | a fragment that sees every variable and function |
+| `source F`, `. F` of a file that exists when the script is translated | the file, translated in place: its variables, functions and directory are those of the program |
+| `source F` of a file that the script names when it runs | a fragment that sees every variable and function; the functions that the file defines are not known to the program, so when a later command is neither a command of the shell nor a function of the script, the last fragment starts at the `source` |
+| `getopts SPEC NAME` | a fragment; `OPTIND`, `OPTARG` and `NAME` come back |
+| `read` of a terminal, `-n`, `-t`, `-d` or a prompt | a fragment; the names that it reads come back, `REPLY` without a name, and the array of `read -a` |
+| `${!name}` | a fragment that prints the value |
+
+## State that the interpreter keeps
+
+| Bash | Translation |
+|---|---|
+| `umask go-w` | the interpreter works out the mask and `session umask` sets it |
+| `exec 3>&1`, later `>&3` | `>&3` writes to the standard output of the script, also inside `$( … )` |
+| `${PIPESTATUS[n]}` | the field `pipe_status` of the pipe before |
+| `CMD > F 2>&1 &` | the interpreter runs the command with its redirections as the job; `$!` is the identifier of the job |
+| `wait`, `wait $!` | `jobs wait: 1h until: all_finished`, `jobs "j1" wait: 1h` |
+| any other statement without a form of Nurt, such as a `case` with `;;&` | a fragment; the variables and arrays that it sets come back |
+| a function without a form of Nurt | the function stays a text of the shell, and each call of it is a fragment |
+| a statement that changes the shell for the statements after it (`ulimit`, a `trap` for a signal or in a function, `declare -A`, `kill $!`), a file of functions named when the script runs | the last fragment: this statement and the rest of the script, with the state so far; the program ends with its exit code |
+
+## What a fragment sees
+
+A fragment sees only the variables that its text names, except an `eval` and a `source` of a text or a file that is not known, which see every variable (up to 256; a script with more is refused as `fragment_state`). Its changes of the variables, of the directory and an `exit` come back to the program. A fragment never holds the whole script: when no statement before it was translated, the statement is refused. The programs that a fragment starts have the same blocks and the same log as the rest of the program. The report marks each statement that the last fragment holds as `interpreted` and says why the fragment starts where it does.
+
+## Script output
+
+A text of `echo` or `printf` with a value known only at run time (a loop variable, a parameter) is written with `format`. `A > F` writes a file only where the bytes equal those of the shell: `cat F > G` is `copy`, and the count of a pipe is `count`; `ls`, `grep`, `head` and the like show a table in Nurt, so their redirection is refused. The result of a command (`v=$(cat file)`) is a list, not a text, and does not enter a text. The measured coverage is in `docs/conventions/migration-measures.md`.
+
 ## Configuring the shell
 
 The statements of `~/.bashrc` and `~/.inputrc` that configure an interactive shell have a word of the shell of `nurt`. In a session or in `init.nurt` they are translated when they are written in bash notation, and `source ~/.bashrc` translates the whole file statement by statement, skips the compound commands and names the number of statements it could not translate. See [interactive-shell](interactive-shell.md).
@@ -466,6 +571,6 @@ The statements of `~/.bashrc` and `~/.inputrc` that configure an interactive she
 
 A completion function (`complete -F`), a key bound to a shell command (`bind -x`) and a prompt that runs commands are not translated.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

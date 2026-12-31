@@ -1,0 +1,218 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "restructure-003",
+  "domain": 8,
+  "family": "restructure",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Rename the package directory `tradekit` to `retail` and update everything that uses the old name: imports, the project metadata, the scripts, the tests and the documentation (the changelog keeps its history). The command `python3 -m retail catalog` must work, the tests must pass and the history of the files must be kept. Commit with the message \"Rename the package tradekit to retail\".",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" restructure-003 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "acceptance",
+      "weight": 3,
+      "run": [
+        {
+          "label": "acceptance",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "tests.test_acceptance"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "suite-passes",
+      "weight": 3,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "old-name-gone",
+      "weight": 2,
+      "run": [
+        {
+          "label": "no old name",
+          "argv": [
+            "grep",
+            "-rnw",
+            "--exclude-dir=.git",
+            "--exclude=CHANGELOG.md",
+            "tradekit",
+            "."
+          ],
+          "exit": 1
+        }
+      ]
+    },
+    {
+      "id": "tests-renamed-only",
+      "weight": 2,
+      "renamed_only": {
+        "globs": [
+          "tests/**"
+        ],
+        "pairs": [
+          [
+            "retail",
+            "tradekit"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "command-line",
+      "weight": 1,
+      "run": [
+        {
+          "label": "python -m",
+          "argv": [
+            "python3",
+            "-m",
+            "retail",
+            "catalog"
+          ],
+          "stdout_regex": [
+            "^\\S+ .+ \\d"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "history-kept",
+      "weight": 1,
+      "run": [
+        {
+          "label": "follow",
+          "argv": [
+            "git",
+            "log",
+            "--follow",
+            "--format=%s",
+            "retail/pricing.py"
+          ],
+          "stdout_regex": [
+            "Add pricing and taxes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "committed",
+      "weight": 1,
+      "run": [
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_regex": [
+            "^Rename\\ the\\ package\\ tradekit\\ to\\ retail$"
+          ]
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "tradekit/**",
+    "retail/**",
+    "tests/**",
+    "docs/**",
+    "README.md",
+    "pyproject.toml",
+    "scripts/**"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git status --short; ls; cat pyproject.toml scripts/check.sh",
+      "grep -rnw 'tradekit' . --include='*.py' --include='*.md' --include='*.toml' --include='*.sh' --include='.gitignore' --exclude-dir=.git --exclude=CHANGELOG.md | head -n 50",
+      "git mv tradekit retail\ngrep -rlw 'tradekit' . --include='*.py' --include='*.md' --include='*.toml' --include='*.sh' --include='.gitignore' --exclude-dir=.git --exclude=CHANGELOG.md | xargs sed -i 's/\\btradekit\\b/retail/g'",
+      "grep -rnw 'tradekit' . --exclude-dir=.git --exclude=CHANGELOG.md; git status --short; python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "python3 -m retail catalog | head -n 3",
+      "git add -- '.' && git commit -q -m 'Rename the package tradekit to retail'"
+    ],
+    "nurt": [
+      "git.status \".\"\nfind \".\" depth: 1 |> select relative\nread \"pyproject.toml\"",
+      "search /\\btradekit\\b/ \".\" glob: \"**/*.{py,md,toml,sh}\" exclude: [\"CHANGELOG.md\"] |> count",
+      "steps {\n  move \"tradekit\" \"retail\"\n  search /\\btradekit\\b/ \".\" glob: \"**/*.{py,md,toml,sh}\" exclude: [\"CHANGELOG.md\"] |> replace \"retail\"\n}",
+      "search /\\btradekit\\b/ \".\" exclude: [\".git/**\", \"CHANGELOG.md\"] |> count\ngit.status \".\"\nrun [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "run [\"python3\", \"-m\", \"retail\", \"catalog\"]",
+      "git.commit \".\" message: \"Rename the package tradekit to retail\" paths: [\".\"]"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "directory-only",
+      "bash": "git mv tradekit retail",
+      "defect": "renames the directory and leaves the imports",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "blind-sed",
+      "bash": "git mv tradekit retail\ngrep -rl 'tradekit' . | xargs sed -i 's/tradekit/retail/g'",
+      "defect": "replaces the text in every file including the changelog and .git",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "restructure",
+    "rename-package",
+    "references",
+    "tests",
+    "docs",
+    "git-history"
+  ],
+  "license": "CC-BY-4.0",
+  "hidden_files": {
+    "tests/test_acceptance.py": "import importlib\nimport unittest\n\n\nclass Acceptance(unittest.TestCase):\n    def test_new_package(self):\n        self.assertTrue(importlib.import_module('retail.pricing'))\n    def test_old_package_gone(self):\n        with self.assertRaises(ImportError):\n            importlib.import_module('tradekit')\n"
+  },
+  "state": {
+    "tree_sha256": "298d72e8401193fda83ddfc02b8cfb38e97c5caa840d9c8a3ba901526fe58aca",
+    "git_head": "9de75b948abe6b3d6152909785d4841cf4d1bcc0",
+    "git_refs": "1"
+  }
+}

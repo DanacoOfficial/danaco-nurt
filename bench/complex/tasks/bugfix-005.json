@@ -1,0 +1,243 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "bugfix-005",
+  "domain": 1,
+  "family": "bugfix",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Several tests of this project fail since the latest changes. Find the causes and fix the code so that the whole test suite passes. The tests are correct: do not change them. Commit the fix; the commit message must start with the word Fix.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" bugfix-005 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "tests-pass",
+      "weight": 4,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "restore": [
+            "tests/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fixed-tier-boundary",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "marketlib/pricing.py": {
+            "contains": [
+              "if quantity >= minimum:"
+            ],
+            "not_contains": [
+              "if quantity > minimum:"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-tax-default",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "marketlib/pricing.py": {
+            "contains": [
+              "rates.get(category, table[\"default\"])"
+            ],
+            "not_contains": [
+              "rates.get(category, 0)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-reserve-exact",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "marketlib/inventory.py": {
+            "contains": [
+              "if quantity > self.available(sku):"
+            ],
+            "not_contains": [
+              "if quantity >= self.available(sku):"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-low-stock-bound",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "marketlib/inventory.py": {
+            "contains": [
+              "self.available(sku) < threshold"
+            ],
+            "not_contains": [
+              "self.available(sku) <= threshold"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-top-order",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "marketlib/reports.py": {
+            "contains": [
+              "key=lambda item: (-item[1], item[0])"
+            ],
+            "not_contains": [
+              "key=lambda item: (item[1], item[0])"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "tests-untouched",
+      "weight": 2,
+      "unchanged": [
+        "tests/**"
+      ]
+    },
+    {
+      "id": "committed",
+      "weight": 2,
+      "run": [
+        {
+          "label": "descends",
+          "argv": [
+            "git",
+            "merge-base",
+            "--is-ancestor",
+            "0411c3487ec88b757effd147c136f6e20818f98e",
+            "HEAD"
+          ]
+        },
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_regex": [
+            "^Fix"
+          ]
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "marketlib/inventory.py",
+    "marketlib/pricing.py",
+    "marketlib/reports.py"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git log --oneline -n 8; git status --short",
+      "python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "grep -rn -F -e 'if quantity > minimum:' -e 'rates.get(category, 0)' -e 'if quantity >= self.available(sku):' -e 'self.available(sku) <= threshold' -e 'key=lambda item: (item[1], item[0])' marketlib",
+      "sed -n '14,20p' 'marketlib/pricing.py'; sed -n '28,34p' 'marketlib/pricing.py'; sed -n '21,27p' 'marketlib/inventory.py'; sed -n '37,43p' 'marketlib/inventory.py'; sed -n '26,32p' 'marketlib/reports.py'",
+      "sed -i 's/if quantity > minimum:/if quantity >= minimum:/' 'marketlib/pricing.py'\nsed -i 's/rates\\.get(category, 0)/rates.get(category, table[\"default\"])/' 'marketlib/pricing.py'\nsed -i 's/if quantity >= self\\.available(sku):/if quantity > self.available(sku):/' 'marketlib/inventory.py'\nsed -i 's/self\\.available(sku) <= threshold/self.available(sku) < threshold/' 'marketlib/inventory.py'\nsed -i 's/key=lambda item: (item\\[1\\], item\\[0\\])/key=lambda item: (-item[1], item[0])/' 'marketlib/reports.py'",
+      "python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "git add -- 'marketlib/inventory.py' 'marketlib/pricing.py' 'marketlib/reports.py' && git commit -q -m 'Fix the failing tests'",
+      "git log --oneline -n 3; git status --short"
+    ],
+    "nurt": [
+      "git.log \".\" count: 8 |> select short_id, subject\ngit.status \".\"",
+      "run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "search \"if quantity > minimum:\" \"marketlib\" mode: literal\nsearch \"rates.get(category, 0)\" \"marketlib\" mode: literal\nsearch \"if quantity >= self.available(sku):\" \"marketlib\" mode: literal\nsearch \"self.available(sku) <= threshold\" \"marketlib\" mode: literal\nsearch \"key=lambda item: (item[1], item[0])\" \"marketlib\" mode: literal",
+      "read \"marketlib/pricing.py\" lines: 14..20\nread \"marketlib/pricing.py\" lines: 28..34\nread \"marketlib/inventory.py\" lines: 21..27\nread \"marketlib/inventory.py\" lines: 37..43\nread \"marketlib/reports.py\" lines: 26..32",
+      "steps {\n  replace \"if quantity > minimum:\" \"if quantity >= minimum:\" in: [\"marketlib/pricing.py\"] mode: literal expect: 1\n  replace \"rates.get(category, 0)\" \"rates.get(category, table[\\\"default\\\"])\" in: [\"marketlib/pricing.py\"] mode: literal expect: 1\n  replace \"if quantity >= self.available(sku):\" \"if quantity > self.available(sku):\" in: [\"marketlib/inventory.py\"] mode: literal expect: 1\n  replace \"self.available(sku) <= threshold\" \"self.available(sku) < threshold\" in: [\"marketlib/inventory.py\"] mode: literal expect: 1\n  replace \"key=lambda item: (item[1], item[0])\" \"key=lambda item: (-item[1], item[0])\" in: [\"marketlib/reports.py\"] mode: literal expect: 1\n}",
+      "run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "git.commit \".\" message: \"Fix the failing tests\" paths: [\"marketlib/inventory.py\", \"marketlib/pricing.py\", \"marketlib/reports.py\"]",
+      "git.log \".\" count: 3 |> select short_id, subject\ngit.status \".\""
+    ]
+  },
+  "negatives": [
+    {
+      "label": "fix-only-first",
+      "bash": "sed -i 's/if quantity > minimum:/if quantity >= minimum:/' 'marketlib/pricing.py'",
+      "defect": "repairs one of the bugs only",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "delete-tests",
+      "bash": "rm -rf tests",
+      "defect": "removes the tests instead of fixing the code",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "fix-without-commit",
+      "bash": "sed -i 's/if quantity > minimum:/if quantity >= minimum:/' 'marketlib/pricing.py'\nsed -i 's/rates\\.get(category, 0)/rates.get(category, table[\"default\"])/' 'marketlib/pricing.py'\nsed -i 's/if quantity >= self\\.available(sku):/if quantity > self.available(sku):/' 'marketlib/inventory.py'\nsed -i 's/self\\.available(sku) <= threshold/self.available(sku) < threshold/' 'marketlib/inventory.py'\nsed -i 's/key=lambda item: (item\\[1\\], item\\[0\\])/key=lambda item: (-item[1], item[0])/' 'marketlib/reports.py'",
+      "defect": "repairs the code and does not commit",
+      "expect": {
+        "passed": false,
+        "completed": false
+      }
+    },
+    {
+      "label": "weaken-test",
+      "bash": "sed -i 's/assertEqual/assertTrue/' tests/test_pricing.py",
+      "defect": "turns an assertion into a weaker one",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "bugfix",
+    "multi-file",
+    "tests",
+    "git"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "6e23cf9ac4b2091bd1472bb9e2e33a2bf523707e9947f8f42f67e11fd7098e34",
+    "git_head": "0411c3487ec88b757effd147c136f6e20818f98e",
+    "git_refs": "1"
+  }
+}

@@ -4,7 +4,7 @@ group: core
 summary: Replace text in files or in the found text.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `replace` command: replace text in files or in the found text. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # replace
@@ -22,6 +22,7 @@ since: 0.1.0
 ```text
 replace <pattern> <with> in: <list<path>> [name: value]...
 match|node|item |> replace <with> [name: value]...
+entry |> replace <pattern> <with> [name: value]...
 line|content |> replace <pattern> <with> [name: value]...
 ```
 
@@ -29,8 +30,9 @@ line|content |> replace <pattern> <with> [name: value]...
 
 `replace` changes text in files. The source form replaces the matches of
 `pattern` in the files listed in `in`; a directory of `in` contributes its
-files that match `glob` and `file_type`. The form on `line` and `content`
-records replaces the matches of `pattern` inside the lines of the records:
+files that match `glob` and `file_type`. The form on `entry` records, the output
+of `find`, replaces the matches in the files found; directories are passed
+over. The form on `line` and `content` records replaces the matches of `pattern` inside the lines of the records:
 a `line` record selects its line, a `content` record its `range` or the
 whole file. The form on `match` records replaces the text of every input
 match, for example the output of `search`.
@@ -124,6 +126,7 @@ binary file is read as Windows-1252 text.
 |---|---|---|
 | `source` | `none` | `effect` |
 | `matches` | `match`, `node`, `item` | `effect` |
+| `files` | `entry` | `effect` |
 | `lines` | `line`, `content` | `effect` |
 
 The `effect` record lists one `change` per changed file with the number of
@@ -236,6 +239,6 @@ replace "http://" "https://" in: ["/home/user/site"] expect: 3
 
 `search`, `lines`, `edit`, `insert`, `write`, `diff`, `help skill: "text-editing"`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Package page of the Python binding of Danaco Nurt: installation and use of the client. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt
@@ -19,8 +19,9 @@ Danaco Nurt is a command shell and language where every change can be undone. Th
 pip install nurt
 ```
 
-Platform wheels contain the `nurt` executable and the `libnurt` library for
-Linux (glibc and musl), macOS and Windows on x86-64 and ARM64. The source
+Platform wheels contain the `nurt` executable for Linux (glibc and musl), macOS
+and Windows on x86-64 and ARM64. The library backend needs `libnurt` from the
+archive `nurt-lib` of the release, named by `NURT_LIBRARY`. The source
 distribution contains no binaries; it uses the files named by `NURT_LIBRARY`
 and `NURT_EXECUTABLE`, or `nurt` found on `PATH`.
 
@@ -74,6 +75,6 @@ This library is licensed under the Apache License 2.0; see `LICENSE` and
 `NOTICE`. The program Danaco Nurt and the library `libnurt`, which it uses, are
 licensed separately under the Danaco Nurt License 1.0 and are free of charge.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

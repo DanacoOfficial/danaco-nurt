@@ -4,7 +4,7 @@ group: archive
 summary: Tworzy archiwum z wpisów wejściowych.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents archive.create.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # archive.create
@@ -31,7 +31,8 @@ entry |> archive.create <to> [name: value]...
 
 `archive.create` zapisuje nowe archiwum `to` zawierające pliki, katalogi
 i dowiązania wskazane przez wejściowe rekordy `entry`, na przykład rekordy
-polecenia `find` lub `list`. Katalog dodaje całe swoje drzewo. Wpis podany
+polecenia `find` lub `list`. Brakujące katalogi nad `to` są tworzone i należą
+do tego samego wpisu dziennika. Katalog dodaje całe swoje drzewo. Wpis podany
 więcej niż raz, na przykład katalog i pliki, które `find` wymienia w jego
 wnętrzu, jest zapisywany jeden raz.
 
@@ -125,7 +126,8 @@ find "/srv/app/src" depth: 0 |> archive.create "/srv/out/app.bin" format: tar_zs
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_EXISTS` | `to` istnieje | Najpierw je usuń albo wybierz inną nazwę |
-| `E_NOT_FOUND` | katalog `to` lub wpis wejściowy nie istnieje albo śledzone dowiązanie jest zerwane | Sprawdź ścieżki |
+| `E_INVALID_VALUE` | katalog nadrzędny `to` jest plikiem albo zerwanym dowiązaniem | Wybierz inne miejsce dla archiwum |
+| `E_NOT_FOUND` | wpis wejściowy nie istnieje albo śledzone dowiązanie jest zerwane | Sprawdź ścieżki |
 | `E_INVALID_VALUE` | formatu nie można ustalić na podstawie rozszerzenia `to`, `level` jest poza zakresem formatu, wpis leży poza `base` albo nazwa nie jest poprawnym Unicode | Ustaw `format`, popraw `level` lub `base` albo zmień nazwę wpisu |
 | `E_UNKNOWN_VALUE` | wartość `format` jest nieznana | Użyj jednej z wymienionych wartości |
 | `E_STALE` | plik wejściowy zmienił się w trakcie zapisu albo `to` został utworzony po sporządzeniu planu | Uruchom polecenie ponownie |
@@ -139,6 +141,6 @@ find "/srv/app/src" depth: 0 |> archive.create "/srv/out/app.bin" format: tar_zs
 `archive.list` wyświetla składniki nowego archiwum; `archive.extract`
 je rozpakowuje; `compress` kompresuje pojedyncze pliki.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

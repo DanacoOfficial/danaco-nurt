@@ -3,7 +3,7 @@ name: git-workflow
 description: Praca z repozytoriami git za pomocą wbudowanych poleceń git.*.
 commands: [git.status, git.diff, git.log, git.stage, git.commit, git.review, git.checkpoint, git.branch, git.switch, git.merge, git.push, git.fetch, undo]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [git.status, git.diff, git.log, git.stage, git.commit, git.review, git
 <!-- Responsibility:   Guide: working with git repositories through the built-in git.* commands. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-05 -->
+<!-- Version:          0.1.16, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="git-workflow"></a>
@@ -72,6 +72,6 @@ git.switch "/srv/app" branch: "feature/parser" create: true
 git.push "/srv/app" remote: "origin" branch: "feature/parser" set_upstream: true
 ```
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

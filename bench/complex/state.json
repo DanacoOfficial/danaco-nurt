@@ -1,0 +1,145 @@
+{
+  "plan:1:tier-boundary+shipping-threshold+rounding+reserve-exact": [
+    "da33c98efabdc8c5a80538539c7ddb31d5ee3d8e",
+    "2235f1e36fa77c0877f8115f7a6b475c2e8d9f8a",
+    "b060c35ca965ac2517f960e5db52b313e255bf7a"
+  ],
+  "plan:2:search-case+category-sort+invoice-year+low-stock-bound+release-floor": [
+    "54c77592ac998d9379659a5cd5bd744e8e7e88cf",
+    "8515eb6c2e1cf23e37663e36dbda4a3347037a7e",
+    "043cffbe00f469a8c8568dcf40d30cc6cd1856ac",
+    "a08c6a0d3ff27223c8438f1a20a9147422a64f01"
+  ],
+  "plan:3:top-order+month-key+line-order+tier-type+parse-spaces": [
+    "9de75b948abe6b3d6152909785d4841cf4d1bcc0",
+    "18a313f30fb8b0f1a67633d0c4a9e1180aae7250",
+    "fbc7b9eb4807fc732dd573d4ae35e4b078bbc238",
+    "98b1ec890c046d1317b3e0e00c96feaa92e919d2"
+  ],
+  "plan:4:merge-lines+tax-category+chunk-size+clamp-order": [
+    "bcd60b40fbd577061ac0c68359f17ddd34a8cea9",
+    "86c8781714bf18c8001f26e2bcdd300ce0def64e",
+    "acaff58619f9486e057ef4e7d4a92a47f9811679"
+  ],
+  "plan:5:tier-boundary+tax-default+reserve-exact+low-stock-bound+top-order": [
+    "1e0f9da01f488783cf32e400bb6ac350d399a8da",
+    "be759060011a03d256b946cfcc8e17f697f8cbf8",
+    "2e13231316f706cf2fdba221db3d8ec165f6a4d9",
+    "0411c3487ec88b757effd147c136f6e20818f98e"
+  ],
+  "plan:6:shipping-threshold+merge-lines+search-case+rounding+release-floor+chunk-size": [
+    "1bfeecc8b200cc7362b6c5a43081109194e7f2f7",
+    "4929e038bd116fb465508adc4bf98bc1d06e63f3",
+    "94ce1de13bc039147a3bfcddcfafe72382d44752",
+    "e8c0efc404bbc2fbcaa937f5807ec8446c660fdc"
+  ],
+  "release:branches:6": {
+    "tips": {
+      "experiment/cli-colors": "58ce01cb8bdf0d4f9648aa641a0ae9897a2a0462",
+      "feature/catalog-sort": "136bca2b9d8a79761816d6a1d09218a696d2eec6",
+      "feature/stock-report": "f7193e827acb8206390a80ee5f91c1107ec48240",
+      "feature/wip-pricing": "f9a311b85ad8f36d72febe1b3633c2f163fc8c65",
+      "hotfix/shipping-note": "31965e4acab7d4c0a589dec0b597c2ff80791cfc"
+    },
+    "unmerged": {
+      "experiment/cli-colors": "58ce01cb8bdf0d4f9648aa641a0ae9897a2a0462",
+      "feature/wip-pricing": "f9a311b85ad8f36d72febe1b3633c2f163fc8c65"
+    }
+  },
+  "release:hotfix:2": {
+    "base": "9c44b9f3dd6cc6cc9506c0810b606f598e1c7f39",
+    "feature": "c820c3355f5a019e8a81e499b277691df39217b7",
+    "fix_clamp": "e58655ad9ac71224dc333464d0733c0ba0cbf643",
+    "fix_month": "493fd5def0d12fbdd0e053a83d8240f610bb75bb",
+    "main": "493fd5def0d12fbdd0e053a83d8240f610bb75bb",
+    "release": "release/1.6"
+  },
+  "release:merge:1": {
+    "feature": "458e6481418efcd4ce1c31d3cd7460420e03175c",
+    "main": "5396e161393c70fa4c1700b172c8e73cdb7e5894"
+  },
+  "release:merged_break:5": {
+    "base": "1e0f9da01f488783cf32e400bb6ac350d399a8da",
+    "feature": [
+      "fa1b19e3868ffae2746f47a93971a7507a2787f3",
+      "84bf08312932b1daa4e4a9cb6dca6cecebc5c9ad"
+    ],
+    "later": [
+      "072b15232e57b17427ba40ff08f5bdf2f2b9b12d",
+      "639142f1372b8b565d87428be2b393da8523d380"
+    ],
+    "m0": "8cda45ce157a4e6e7442a0179c77a6a6d66f63b3",
+    "merge": "85973c62cb319a8d1c4513ed73729e9d4f95e68f"
+  },
+  "release:notes:3": {
+    "subjects": [
+      "feat: add the number of lines of an order",
+      "fix: reject a negative quantity",
+      "chore: update the check script",
+      "fix: keep the order of lines in the database",
+      "docs: describe the operations",
+      "feat: report low stock in the command line",
+      "refactor: simplify the invoice text",
+      "fix: round shipping fees to cents",
+      "feat: search products by category",
+      "test: cover the report totals"
+    ]
+  },
+  "release:rebase:4": {
+    "feature": [
+      "7c744a29eb569dcaa60bb1e7b7f60d035c141bd8",
+      "34988d54162b8d9a616765ea09a809db039a0d86",
+      "625ee8fa86477ad1e235e2c77fcf2029ea497a2c"
+    ],
+    "main": "2bd6066b94d199dc35cc5cecfb9bd5837e7ce5c3"
+  },
+  "state:build_artifacts:5": {
+    "head": "bae9506180d5b9a789d1f78965678434533c4a93"
+  },
+  "state:build_corrupted:4": {
+    "blob": "5febda60577828dc5ef5c1329f2b2ab852b4fb98",
+    "head": "48cc66daa246497b53d78f39148e8e92f449e5d5"
+  },
+  "state:build_deleted_branch:2": {
+    "base": "54c77592ac998d9379659a5cd5bd744e8e7e88cf",
+    "first": "647b0a0dc93d49fd551d239209b154f99998cf38",
+    "tip": "6ee3b7f92f391cb02bafbab6131c560c0228cfe1"
+  },
+  "state:build_detached:2": {
+    "base": "54c77592ac998d9379659a5cd5bd744e8e7e88cf",
+    "first": "153e3dab935a67fc4872ebef03d8423027d50124",
+    "tip": "26aa9bc012a6bbd15aab45de3f637390bc9ecdda"
+  },
+  "state:build_dropped_stash:5": {
+    "head": "1e0f9da01f488783cf32e400bb6ac350d399a8da",
+    "stash": "f8aac7e31cf1c0fdd8a1da4759032390b1a57869"
+  },
+  "state:build_merge_stopped:3": {
+    "main": "727b1da9f34ec6c5a62e616a05b76ceca539f440"
+  },
+  "state:build_mixed:1": {
+    "head": "da33c98efabdc8c5a80538539c7ddb31d5ee3d8e"
+  },
+  "state:build_rebase_stopped:6": {
+    "first": "6768f878dfdba6f224bbfce31968762e11e5960d",
+    "main": "a6c6192aa03e4411916ddb09e5fd3d5149d4617b",
+    "tip": "b9fe8803dc22aeda521702f5860e5d7404d91ebe"
+  },
+  "state:build_renamed:3": {
+    "head": "9de75b948abe6b3d6152909785d4841cf4d1bcc0"
+  },
+  "state:build_reset:1": {
+    "base": "da33c98efabdc8c5a80538539c7ddb31d5ee3d8e",
+    "lost": [
+      "616614555e32d6cc6c813298a3e99fb4c6bbcd19",
+      "6e030e814b7ef46592554101c01624693a84d352",
+      "7c458c44840d4217017fc580107c579aec76cb27"
+    ]
+  },
+  "state:build_secret_commit:6": {
+    "export": "sku,stock\nBOO-001,12\nFOO-002,7\n",
+    "head": "5f68b9c2a4549c5d07d7ef1a4225338f5b53e92f",
+    "parent": "1bfeecc8b200cc7362b6c5a43081109194e7f2f7",
+    "secret": "SUPPLIER_API_KEY=demo-0000-not-a-real-key\nSUPPLIER_URL=https://supplier.example.org/api\n"
+  }
+}

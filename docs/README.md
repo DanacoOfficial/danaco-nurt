@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Contents of the documentation in the public repository. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-24 -->
+<!-- Version:          0.1.16, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Documentation
@@ -41,7 +41,8 @@
 | | |
 |---|---|
 | [Compatibility](site/compatibility.md) | bash, PowerShell, cmd and Node.js |
-| [Node.js programs](site/node.md) | also [TypeScript](site/node-typescript.md) and [npm packages](site/npm.md) |
+| [Node.js programs](site/node.md) | also [TypeScript](site/node-typescript.md) and [npm packages](site/npm.md); [measured compatibility](site/npm-compatibility.md) |
+| [Shell scripts](site/shell-scripts.md) | scripts of bash and sh that run unchanged |
 | [Batch files](site/cmd.md) | the cmd interpreter |
 
 ## Integration
@@ -54,6 +55,6 @@
 | [C library](reference/c-abi.md) | the functions of `libnurt` |
 | [Extensions](reference/extensions.md) | own commands |
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

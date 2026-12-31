@@ -1,0 +1,152 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "migrate-001",
+  "domain": 3,
+  "family": "migrate",
+  "platform": "linux",
+  "split": "public",
+  "nl": "This project still has its settings in the old `config/legacy.ini`, but the code reads `config/app.toml` and `config/tax.json`, so the command line does not start. Migrate every setting of the old file to the formats the code expects (numbers must stay numbers, the database path is `data/shop.db`), remove the old file, make sure the tests pass and commit the result with the message \"Migrate the settings from legacy.ini to TOML and JSON\".",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" migrate-001 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "settings-migrated",
+      "weight": 4,
+      "run": [
+        {
+          "label": "migrated settings",
+          "argv": [
+            "python3",
+            "-c",
+            "import json, tomllib\nc = tomllib.load(open('config/app.toml', 'rb')); t = json.load(open('config/tax.json'))\nprint(json.dumps([c['shop']['currency'], c['shop']['free_shipping_over'], float(c['shop']['shipping_fee']), c['discounts']['tiers'], t['default'], t['categories']], sort_keys=True))\n"
+          ],
+          "stdout_equals": "[\"PLN\", 200, 12.5, [[10, 5], [50, 10], [100, 15]], 23, {\"books\": 7, \"office\": 8}]"
+        }
+      ]
+    },
+    {
+      "id": "tests-pass",
+      "weight": 3,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "restore": [
+            "tests/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "legacy-removed",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "config/legacy.ini": {
+            "absent": true
+          }
+        }
+      }
+    },
+    {
+      "id": "committed",
+      "weight": 1,
+      "run": [
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_regex": [
+            "^Migrate\\sthe\\ssettings\\sfrom\\slegacy.ini\\sto\\sTOML\\sand\\sJSON"
+          ]
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "config/**"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git status --short; git log --oneline -n 4; ls config; cat config/legacy.ini",
+      "python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "grep -n -e 'app.toml' -e 'tax.json' -e 'tiers' -e 'tomllib' -r . --include='*.py' --include='*.md'",
+      "cat > config/app.toml <<'EOF'\n[shop]\ncurrency = \"PLN\"\nfree_shipping_over = 200\nshipping_fee = 12.50\n\n[discounts]\ntiers = [[10, 5], [50, 10], [100, 15]]\n\n[storage]\ndatabase = \"data/shop.db\"\nEOF",
+      "cat > config/tax.json <<'EOF'\n{\n  \"default\": 23,\n  \"categories\": {\n    \"office\": 8,\n    \"books\": 7\n  }\n}\nEOF",
+      "git rm -q config/legacy.ini; python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "git add -- 'config' && git commit -q -m 'Migrate the settings from legacy.ini to TOML and JSON'"
+    ],
+    "nurt": [
+      "git.status \".\"\ngit.log \".\" count: 4 |> select short_id, subject\nfind \"config\" type: file |> select relative\nread \"config/legacy.ini\"",
+      "run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "search /app\\.toml|tax\\.json|tiers|tomllib/ \".\" glob: \"**/*.{py,md}\"",
+      "write \"config/app.toml\" \"[shop]\\ncurrency = \\\"PLN\\\"\\nfree_shipping_over = 200\\nshipping_fee = 12.50\\n\\n[discounts]\\ntiers = [[10, 5], [50, 10], [100, 15]]\\n\\n[storage]\\ndatabase = \\\"data/shop.db\\\"\\n\"",
+      "write \"config/tax.json\" \"{\\n  \\\"default\\\": 23,\\n  \\\"categories\\\": {\\n    \\\"office\\\": 8,\\n    \\\"books\\\": 7\\n  }\\n}\\n\"",
+      "steps {\n  remove \"config/legacy.ini\"\n  run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both\n}",
+      "git.commit \".\" message: \"Migrate the settings from legacy.ini to TOML and JSON\" paths: [\"config\"]"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "strings-for-numbers",
+      "bash": "cat > config/app.toml <<'EOF'\n[shop]\ncurrency = \"PLN\"\nfree_shipping_over = \"200\"\nEOF",
+      "defect": "writes an incomplete file with the wrong types",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "keep-legacy",
+      "bash": "cat > config/app.toml <<'EOF'\n[shop]\ncurrency = \"PLN\"\nfree_shipping_over = 200\nshipping_fee = 12.50\n\n[discounts]\ntiers = [[10, 5], [50, 10], [100, 15]]\n\n[storage]\ndatabase = \"data/shop.db\"\nEOF\ncat > config/tax.json <<'EOF'\n{\n  \"default\": 23,\n  \"categories\": {\n    \"office\": 8,\n    \"books\": 7\n  }\n}\nEOF",
+      "defect": "migrates but leaves the old file and does not commit",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "migration",
+    "config",
+    "toml",
+    "json",
+    "ini"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "36605974eae1e39591c80ee3a52adba165b3c415406a1a49a94971054cce161a",
+    "git_head": "66f69f414a90315bcde932cdf3a5fb6f7239d2da",
+    "git_refs": "1"
+  }
+}

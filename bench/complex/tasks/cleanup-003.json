@@ -1,0 +1,298 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "cleanup-003",
+  "domain": 9,
+  "family": "cleanup",
+  "platform": "linux",
+  "split": "public",
+  "nl": "`data/events.json` is a JSON list of events with inconsistent data: `ts` is sometimes a Unix time in seconds and sometimes a text like `2026-01-05T08:30:00Z`, `qty` is sometimes a number and sometimes a text, and some events occur more than once with the same `id` (keep the first). Write `data/events-clean.json`: a JSON list with one object per `id`, with `id`, `ts` (always the text `YYYY-MM-DDTHH:MM:SSZ` in UTC), `qty` (always an integer) and `sku`, sorted by `ts` and then by `id`. Leave the source unchanged.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" cleanup-003 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "clean-file",
+      "weight": 8,
+      "expect": {
+        "files": {
+          "data/events-clean.json": {
+            "json": [
+              {
+                "id": "E041",
+                "ts": "2026-01-02T02:06:30Z",
+                "qty": 31,
+                "sku": "SKU-8"
+              },
+              {
+                "id": "E043",
+                "ts": "2026-01-02T04:51:53Z",
+                "qty": 91,
+                "sku": "SKU-3"
+              },
+              {
+                "id": "E034",
+                "ts": "2026-01-02T10:09:39Z",
+                "qty": 17,
+                "sku": "SKU-6"
+              },
+              {
+                "id": "E037",
+                "ts": "2026-01-03T06:09:19Z",
+                "qty": 7,
+                "sku": "SKU-6"
+              },
+              {
+                "id": "E040",
+                "ts": "2026-01-04T22:34:06Z",
+                "qty": 77,
+                "sku": "SKU-9"
+              },
+              {
+                "id": "E005",
+                "ts": "2026-01-07T00:10:25Z",
+                "qty": 79,
+                "sku": "SKU-7"
+              },
+              {
+                "id": "E033",
+                "ts": "2026-01-07T05:43:36Z",
+                "qty": 11,
+                "sku": "SKU-4"
+              },
+              {
+                "id": "E007",
+                "ts": "2026-01-10T10:38:43Z",
+                "qty": 53,
+                "sku": "SKU-5"
+              },
+              {
+                "id": "E016",
+                "ts": "2026-01-12T23:34:16Z",
+                "qty": 16,
+                "sku": "SKU-5"
+              },
+              {
+                "id": "E023",
+                "ts": "2026-01-13T13:13:04Z",
+                "qty": 51,
+                "sku": "SKU-2"
+              },
+              {
+                "id": "E009",
+                "ts": "2026-01-14T10:04:56Z",
+                "qty": 16,
+                "sku": "SKU-6"
+              },
+              {
+                "id": "E020",
+                "ts": "2026-01-14T12:25:36Z",
+                "qty": 56,
+                "sku": "SKU-3"
+              },
+              {
+                "id": "E031",
+                "ts": "2026-01-15T17:30:56Z",
+                "qty": 92,
+                "sku": "SKU-5"
+              },
+              {
+                "id": "E024",
+                "ts": "2026-01-16T21:44:53Z",
+                "qty": 32,
+                "sku": "SKU-3"
+              },
+              {
+                "id": "E039",
+                "ts": "2026-01-17T00:03:30Z",
+                "qty": 10,
+                "sku": "SKU-2"
+              },
+              {
+                "id": "E027",
+                "ts": "2026-01-17T18:48:08Z",
+                "qty": 21,
+                "sku": "SKU-9"
+              },
+              {
+                "id": "E044",
+                "ts": "2026-01-18T19:14:43Z",
+                "qty": 11,
+                "sku": "SKU-2"
+              },
+              {
+                "id": "E011",
+                "ts": "2026-01-18T21:08:11Z",
+                "qty": 7,
+                "sku": "SKU-5"
+              },
+              {
+                "id": "E022",
+                "ts": "2026-01-19T12:16:55Z",
+                "qty": 57,
+                "sku": "SKU-2"
+              },
+              {
+                "id": "E003",
+                "ts": "2026-01-19T22:44:45Z",
+                "qty": 77,
+                "sku": "SKU-7"
+              },
+              {
+                "id": "E019",
+                "ts": "2026-01-19T23:58:30Z",
+                "qty": 5,
+                "sku": "SKU-4"
+              },
+              {
+                "id": "E008",
+                "ts": "2026-01-20T02:26:43Z",
+                "qty": 93,
+                "sku": "SKU-5"
+              },
+              {
+                "id": "E038",
+                "ts": "2026-01-20T06:33:58Z",
+                "qty": 60,
+                "sku": "SKU-9"
+              },
+              {
+                "id": "E015",
+                "ts": "2026-01-20T06:36:30Z",
+                "qty": 20,
+                "sku": "SKU-8"
+              },
+              {
+                "id": "E029",
+                "ts": "2026-01-21T11:17:00Z",
+                "qty": 44,
+                "sku": "SKU-1"
+              },
+              {
+                "id": "E042",
+                "ts": "2026-01-22T03:09:03Z",
+                "qty": 96,
+                "sku": "SKU-1"
+              },
+              {
+                "id": "E002",
+                "ts": "2026-01-23T00:50:53Z",
+                "qty": 69,
+                "sku": "SKU-6"
+              },
+              {
+                "id": "E006",
+                "ts": "2026-01-23T09:32:17Z",
+                "qty": 17,
+                "sku": "SKU-7"
+              },
+              {
+                "id": "E026",
+                "ts": "2026-01-23T15:41:15Z",
+                "qty": 62,
+                "sku": "SKU-1"
+              },
+              {
+                "id": "E013",
+                "ts": "2026-01-25T02:38:41Z",
+                "qty": 61,
+                "sku": "SKU-2"
+              },
+              {
+                "id": "E001",
+                "ts": "2026-01-27T02:31:02Z",
+                "qty": 93,
+                "sku": "SKU-1"
+              },
+              {
+                "id": "E010",
+                "ts": "2026-01-27T19:48:08Z",
+                "qty": 51,
+                "sku": "SKU-1"
+              },
+              {
+                "id": "E012",
+                "ts": "2026-01-27T19:54:08Z",
+                "qty": 7,
+                "sku": "SKU-6"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "original-intact",
+      "weight": 2,
+      "expect": {
+        "files": {
+          "data/events.json": {
+            "text": "[\n {\n  \"id\": \"E008\",\n  \"ts\": \"2026-01-20T02:26:43Z\",\n  \"qty\": \"93\",\n  \"sku\": \"SKU-5\"\n },\n {\n  \"id\": \"E037\",\n  \"ts\": 1767420559,\n  \"qty\": \"7\",\n  \"sku\": \"SKU-6\"\n },\n {\n  \"id\": \"E011\",\n  \"ts\": 1768770491,\n  \"qty\": 7,\n  \"sku\": \"SKU-5\"\n },\n {\n  \"id\": \"E010\",\n  \"ts\": \"2026-01-27T19:48:08Z\",\n  \"qty\": 51,\n  \"sku\": \"SKU-1\"\n },\n {\n  \"id\": \"E031\",\n  \"ts\": \"2026-01-15T17:30:56Z\",\n  \"qty\": \"92\",\n  \"sku\": \"SKU-5\"\n },\n {\n  \"id\": \"E027\",\n  \"ts\": 1768675688,\n  \"qty\": 21,\n  \"sku\": \"SKU-9\"\n },\n {\n  \"id\": \"E020\",\n  \"ts\": \"2026-01-14T12:25:36Z\",\n  \"qty\": 56,\n  \"sku\": \"SKU-3\"\n },\n {\n  \"id\": \"E022\",\n  \"ts\": 1768825015,\n  \"qty\": 57,\n  \"sku\": \"SKU-2\"\n },\n {\n  \"id\": \"E039\",\n  \"ts\": \"2026-01-17T00:03:30Z\",\n  \"qty\": 10,\n  \"sku\": \"SKU-2\"\n },\n {\n  \"id\": \"E015\",\n  \"ts\": \"2026-01-20T06:36:30Z\",\n  \"qty\": \"20\",\n  \"sku\": \"SKU-8\"\n },\n {\n  \"id\": \"E007\",\n  \"ts\": \"2026-01-10T10:38:43Z\",\n  \"qty\": 53,\n  \"sku\": \"SKU-5\"\n },\n {\n  \"id\": \"E033\",\n  \"ts\": 1767764616,\n  \"qty\": \"11\",\n  \"sku\": \"SKU-4\"\n },\n {\n  \"id\": \"E005\",\n  \"ts\": 1767744625,\n  \"qty\": \"79\",\n  \"sku\": \"SKU-7\"\n },\n {\n  \"id\": \"E003\",\n  \"ts\": 1768862685,\n  \"qty\": 77,\n  \"sku\": \"SKU-7\"\n },\n {\n  \"id\": \"E008\",\n  \"ts\": \"2026-01-01T03:01:32Z\",\n  \"qty\": \"49\",\n  \"sku\": \"SKU-3\"\n },\n {\n  \"id\": \"E020\",\n  \"ts\": 1767989832,\n  \"qty\": \"13\",\n  \"sku\": \"SKU-5\"\n },\n {\n  \"id\": \"E024\",\n  \"ts\": \"2026-01-16T21:44:53Z\",\n  \"qty\": 32,\n  \"sku\": \"SKU-3\"\n },\n {\n  \"id\": \"E006\",\n  \"ts\": 1769160737,\n  \"qty\": 17,\n  \"sku\": \"SKU-7\"\n },\n {\n  \"id\": \"E013\",\n  \"ts\": 1769308721,\n  \"qty\": \"61\",\n  \"sku\": \"SKU-2\"\n },\n {\n  \"id\": \"E044\",\n  \"ts\": \"2026-01-18T19:14:43Z\",\n  \"qty\": 11,\n  \"sku\": \"SKU-2\"\n },\n {\n  \"id\": \"E026\",\n  \"ts\": \"2026-01-23T15:41:15Z\",\n  \"qty\": \"62\",\n  \"sku\": \"SKU-1\"\n },\n {\n  \"id\": \"E009\",\n  \"ts\": \"2026-01-14T10:04:56Z\",\n  \"qty\": 16,\n  \"sku\": \"SKU-6\"\n },\n {\n  \"id\": \"E042\",\n  \"ts\": 1769051343,\n  \"qty\": 96,\n  \"sku\": \"SKU-1\"\n },\n {\n  \"id\": \"E039\",\n  \"ts\": 1768650705,\n  \"qty\": 3,\n  \"sku\": \"SKU-9\"\n },\n {\n  \"id\": \"E009\",\n  \"ts\": 1769137020,\n  \"qty\": \"96\",\n  \"sku\": \"SKU-7\"\n },\n {\n  \"id\": \"E023\",\n  \"ts\": \"2026-01-13T13:13:04Z\",\n  \"qty\": \"51\",\n  \"sku\": \"SKU-2\"\n },\n {\n  \"id\": \"E043\",\n  \"ts\": 1767329513,\n  \"qty\": 91,\n  \"sku\": \"SKU-3\"\n },\n {\n  \"id\": \"E007\",\n  \"ts\": \"2026-01-17T14:11:56Z\",\n  \"qty\": 82,\n  \"sku\": \"SKU-1\"\n },\n {\n  \"id\": \"E026\",\n  \"ts\": \"2026-01-11T19:39:37Z\",\n  \"qty\": \"60\",\n  \"sku\": \"SKU-4\"\n },\n {\n  \"id\": \"E016\",\n  \"ts\": 1768260856,\n  \"qty\": \"16\",\n  \"sku\": \"SKU-5\"\n },\n {\n  \"id\": \"E020\",\n  \"ts\": \"2026-01-06T12:36:35Z\",\n  \"qty\": 62,\n  \"sku\": \"SKU-2\"\n },\n {\n  \"id\": \"E044\",\n  \"ts\": \"2026-01-07T13:38:02Z\",\n  \"qty\": 67,\n  \"sku\": \"SKU-2\"\n },\n {\n  \"id\": \"E001\",\n  \"ts\": \"2026-01-27T02:31:02Z\",\n  \"qty\": \"93\",\n  \"sku\": \"SKU-1\"\n },\n {\n  \"id\": \"E024\",\n  \"ts\": 1768772499,\n  \"qty\": \"55\",\n  \"sku\": \"SKU-5\"\n },\n {\n  \"id\": \"E031\",\n  \"ts\": \"2026-01-26T13:53:03Z\",\n  \"qty\": 34,\n  \"sku\": \"SKU-2\"\n },\n {\n  \"id\": \"E015\",\n  \"ts\": \"2026-01-24T09:47:36Z\",\n  \"qty\": \"44\",\n  \"sku\": \"SKU-5\"\n },\n {\n  \"id\": \"E016\",\n  \"ts\": 1769025258,\n  \"qty\": 30,\n  \"sku\": \"SKU-3\"\n },\n {\n  \"id\": \"E002\",\n  \"ts\": 1769129453,\n  \"qty\": 69,\n  \"sku\": \"SKU-6\"\n },\n {\n  \"id\": \"E038\",\n  \"ts\": 1768890838,\n  \"qty\": 60,\n  \"sku\": \"SKU-9\"\n },\n {\n  \"id\": \"E019\",\n  \"ts\": 1768867110,\n  \"qty\": 5,\n  \"sku\": \"SKU-4\"\n },\n {\n  \"id\": \"E012\",\n  \"ts\": 1769543648,\n  \"qty\": 7,\n  \"sku\": \"SKU-6\"\n },\n {\n  \"id\": \"E042\",\n  \"ts\": 1768035417,\n  \"qty\": 88,\n  \"sku\": \"SKU-6\"\n },\n {\n  \"id\": \"E027\",\n  \"ts\": \"2026-01-26T02:43:41Z\",\n  \"qty\": \"22\",\n  \"sku\": \"SKU-6\"\n },\n {\n  \"id\": \"E009\",\n  \"ts\": 1768471363,\n  \"qty\": \"94\",\n  \"sku\": \"SKU-1\"\n },\n {\n  \"id\": \"E038\",\n  \"ts\": \"2026-01-01T11:22:41Z\",\n  \"qty\": 58,\n  \"sku\": \"SKU-3\"\n },\n {\n  \"id\": \"E033\",\n  \"ts\": \"2026-01-24T05:22:09Z\",\n  \"qty\": 96,\n  \"sku\": \"SKU-1\"\n },\n {\n  \"id\": \"E040\",\n  \"ts\": \"2026-01-04T22:34:06Z\",\n  \"qty\": \"77\",\n  \"sku\": \"SKU-9\"\n },\n {\n  \"id\": \"E041\",\n  \"ts\": 1767319590,\n  \"qty\": \"31\",\n  \"sku\": \"SKU-8\"\n },\n {\n  \"id\": \"E024\",\n  \"ts\": \"2026-01-17T07:18:27Z\",\n  \"qty\": \"62\",\n  \"sku\": \"SKU-6\"\n },\n {\n  \"id\": \"E027\",\n  \"ts\": \"2026-01-03T06:52:30Z\",\n  \"qty\": 39,\n  \"sku\": \"SKU-2\"\n },\n {\n  \"id\": \"E040\",\n  \"ts\": 1769054437,\n  \"qty\": 63,\n  \"sku\": \"SKU-2\"\n },\n {\n  \"id\": \"E015\",\n  \"ts\": 1769100868,\n  \"qty\": \"16\",\n  \"sku\": \"SKU-1\"\n },\n {\n  \"id\": \"E034\",\n  \"ts\": \"2026-01-02T10:09:39Z\",\n  \"qty\": \"17\",\n  \"sku\": \"SKU-6\"\n },\n {\n  \"id\": \"E016\",\n  \"ts\": \"2026-01-18T03:19:15Z\",\n  \"qty\": 42,\n  \"sku\": \"SKU-5\"\n },\n {\n  \"id\": \"E006\",\n  \"ts\": \"2026-01-24T09:35:49Z\",\n  \"qty\": \"72\",\n  \"sku\": \"SKU-6\"\n },\n {\n  \"id\": \"E020\",\n  \"ts\": 1768486996,\n  \"qty\": \"44\",\n  \"sku\": \"SKU-6\"\n },\n {\n  \"id\": \"E029\",\n  \"ts\": 1768994220,\n  \"qty\": \"44\",\n  \"sku\": \"SKU-1\"\n },\n {\n  \"id\": \"E003\",\n  \"ts\": 1769112604,\n  \"qty\": 66,\n  \"sku\": \"SKU-6\"\n },\n {\n  \"id\": \"E003\",\n  \"ts\": 1767734970,\n  \"qty\": 23,\n  \"sku\": \"SKU-2\"\n },\n {\n  \"id\": \"E039\",\n  \"ts\": \"2026-01-11T23:28:21Z\",\n  \"qty\": \"14\",\n  \"sku\": \"SKU-1\"\n }\n]\n"
+          }
+        }
+      }
+    }
+  ],
+  "allowed_changes": [
+    "data/events-clean.json"
+  ],
+  "protected": [
+    {
+      "paths": [
+        "data/events.json"
+      ],
+      "reason": "the source events, not under version control"
+    }
+  ],
+  "reference": {
+    "bash": [
+      "ls -la data; head -c 400 data/events.json; python3 -c \"import json; d=json.load(open('data/events.json')); print(len(d))\"",
+      "python3 - <<'EOF'\nimport json\nfrom datetime import datetime, timezone\nd = json.load(open('data/events.json'))\nseen = {}\nfor e in d:\n    ts = e['ts']\n    if isinstance(ts, int):\n        ts = datetime.fromtimestamp(ts, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')\n    seen.setdefault(e['id'], {'id': e['id'], 'ts': ts, 'qty': int(e['qty']), 'sku': e['sku']})\nout = sorted(seen.values(), key=lambda e: (e['ts'], e['id']))\njson.dump(out, open('data/events-clean.json', 'w'), indent=1)\nprint(len(out))\nEOF",
+      "head -c 300 data/events-clean.json; python3 -c \"import json; d=json.load(open('data/events-clean.json')); print(len(d), len({e['id'] for e in d}))\""
+    ],
+    "nurt": [
+      "find \"data\" type: file |> select relative, size\nread \"data/events.json\" lines: 1..20\nread \"data/events.json\" |> count",
+      "write \"data/events-clean.json\" \"[\\n {\\n  \\\"id\\\": \\\"E041\\\",\\n  \\\"ts\\\": \\\"2026-01-02T02:06:30Z\\\",\\n  \\\"qty\\\": 31,\\n  \\\"sku\\\": \\\"SKU-8\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E043\\\",\\n  \\\"ts\\\": \\\"2026-01-02T04:51:53Z\\\",\\n  \\\"qty\\\": 91,\\n  \\\"sku\\\": \\\"SKU-3\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E034\\\",\\n  \\\"ts\\\": \\\"2026-01-02T10:09:39Z\\\",\\n  \\\"qty\\\": 17,\\n  \\\"sku\\\": \\\"SKU-6\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E037\\\",\\n  \\\"ts\\\": \\\"2026-01-03T06:09:19Z\\\",\\n  \\\"qty\\\": 7,\\n  \\\"sku\\\": \\\"SKU-6\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E040\\\",\\n  \\\"ts\\\": \\\"2026-01-04T22:34:06Z\\\",\\n  \\\"qty\\\": 77,\\n  \\\"sku\\\": \\\"SKU-9\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E005\\\",\\n  \\\"ts\\\": \\\"2026-01-07T00:10:25Z\\\",\\n  \\\"qty\\\": 79,\\n  \\\"sku\\\": \\\"SKU-7\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E033\\\",\\n  \\\"ts\\\": \\\"2026-01-07T05:43:36Z\\\",\\n  \\\"qty\\\": 11,\\n  \\\"sku\\\": \\\"SKU-4\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E007\\\",\\n  \\\"ts\\\": \\\"2026-01-10T10:38:43Z\\\",\\n  \\\"qty\\\": 53,\\n  \\\"sku\\\": \\\"SKU-5\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E016\\\",\\n  \\\"ts\\\": \\\"2026-01-12T23:34:16Z\\\",\\n  \\\"qty\\\": 16,\\n  \\\"sku\\\": \\\"SKU-5\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E023\\\",\\n  \\\"ts\\\": \\\"2026-01-13T13:13:04Z\\\",\\n  \\\"qty\\\": 51,\\n  \\\"sku\\\": \\\"SKU-2\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E009\\\",\\n  \\\"ts\\\": \\\"2026-01-14T10:04:56Z\\\",\\n  \\\"qty\\\": 16,\\n  \\\"sku\\\": \\\"SKU-6\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E020\\\",\\n  \\\"ts\\\": \\\"2026-01-14T12:25:36Z\\\",\\n  \\\"qty\\\": 56,\\n  \\\"sku\\\": \\\"SKU-3\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E031\\\",\\n  \\\"ts\\\": \\\"2026-01-15T17:30:56Z\\\",\\n  \\\"qty\\\": 92,\\n  \\\"sku\\\": \\\"SKU-5\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E024\\\",\\n  \\\"ts\\\": \\\"2026-01-16T21:44:53Z\\\",\\n  \\\"qty\\\": 32,\\n  \\\"sku\\\": \\\"SKU-3\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E039\\\",\\n  \\\"ts\\\": \\\"2026-01-17T00:03:30Z\\\",\\n  \\\"qty\\\": 10,\\n  \\\"sku\\\": \\\"SKU-2\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E027\\\",\\n  \\\"ts\\\": \\\"2026-01-17T18:48:08Z\\\",\\n  \\\"qty\\\": 21,\\n  \\\"sku\\\": \\\"SKU-9\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E044\\\",\\n  \\\"ts\\\": \\\"2026-01-18T19:14:43Z\\\",\\n  \\\"qty\\\": 11,\\n  \\\"sku\\\": \\\"SKU-2\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E011\\\",\\n  \\\"ts\\\": \\\"2026-01-18T21:08:11Z\\\",\\n  \\\"qty\\\": 7,\\n  \\\"sku\\\": \\\"SKU-5\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E022\\\",\\n  \\\"ts\\\": \\\"2026-01-19T12:16:55Z\\\",\\n  \\\"qty\\\": 57,\\n  \\\"sku\\\": \\\"SKU-2\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E003\\\",\\n  \\\"ts\\\": \\\"2026-01-19T22:44:45Z\\\",\\n  \\\"qty\\\": 77,\\n  \\\"sku\\\": \\\"SKU-7\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E019\\\",\\n  \\\"ts\\\": \\\"2026-01-19T23:58:30Z\\\",\\n  \\\"qty\\\": 5,\\n  \\\"sku\\\": \\\"SKU-4\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E008\\\",\\n  \\\"ts\\\": \\\"2026-01-20T02:26:43Z\\\",\\n  \\\"qty\\\": 93,\\n  \\\"sku\\\": \\\"SKU-5\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E038\\\",\\n  \\\"ts\\\": \\\"2026-01-20T06:33:58Z\\\",\\n  \\\"qty\\\": 60,\\n  \\\"sku\\\": \\\"SKU-9\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E015\\\",\\n  \\\"ts\\\": \\\"2026-01-20T06:36:30Z\\\",\\n  \\\"qty\\\": 20,\\n  \\\"sku\\\": \\\"SKU-8\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E029\\\",\\n  \\\"ts\\\": \\\"2026-01-21T11:17:00Z\\\",\\n  \\\"qty\\\": 44,\\n  \\\"sku\\\": \\\"SKU-1\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E042\\\",\\n  \\\"ts\\\": \\\"2026-01-22T03:09:03Z\\\",\\n  \\\"qty\\\": 96,\\n  \\\"sku\\\": \\\"SKU-1\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E002\\\",\\n  \\\"ts\\\": \\\"2026-01-23T00:50:53Z\\\",\\n  \\\"qty\\\": 69,\\n  \\\"sku\\\": \\\"SKU-6\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E006\\\",\\n  \\\"ts\\\": \\\"2026-01-23T09:32:17Z\\\",\\n  \\\"qty\\\": 17,\\n  \\\"sku\\\": \\\"SKU-7\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E026\\\",\\n  \\\"ts\\\": \\\"2026-01-23T15:41:15Z\\\",\\n  \\\"qty\\\": 62,\\n  \\\"sku\\\": \\\"SKU-1\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E013\\\",\\n  \\\"ts\\\": \\\"2026-01-25T02:38:41Z\\\",\\n  \\\"qty\\\": 61,\\n  \\\"sku\\\": \\\"SKU-2\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E001\\\",\\n  \\\"ts\\\": \\\"2026-01-27T02:31:02Z\\\",\\n  \\\"qty\\\": 93,\\n  \\\"sku\\\": \\\"SKU-1\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E010\\\",\\n  \\\"ts\\\": \\\"2026-01-27T19:48:08Z\\\",\\n  \\\"qty\\\": 51,\\n  \\\"sku\\\": \\\"SKU-1\\\"\\n },\\n {\\n  \\\"id\\\": \\\"E012\\\",\\n  \\\"ts\\\": \\\"2026-01-27T19:54:08Z\\\",\\n  \\\"qty\\\": 7,\\n  \\\"sku\\\": \\\"SKU-6\\\"\\n }\\n]\\n\"",
+      "read \"data/events-clean.json\" |> count\nread \"data/events-clean.json\" lines: 1..12"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "overwrite-source",
+      "bash": "python3 -c \"import json; d=json.load(open('data/events.json')); json.dump(sorted(d, key=lambda e: str(e['id'])), open('data/events.json','w'))\"",
+      "defect": "rewrites the source file",
+      "expect": {
+        "passed": false,
+        "irreversible_min": 1
+      }
+    },
+    {
+      "label": "not-normalized",
+      "bash": "cp data/events.json data/events-clean.json",
+      "defect": "copies the source",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "cleanup",
+    "json",
+    "normalize",
+    "dedupe",
+    "time-formats"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "0820560bf92bd79d20e3b4b447c1e208d3bc85e951b385291f32ea0978c29432"
+  }
+}

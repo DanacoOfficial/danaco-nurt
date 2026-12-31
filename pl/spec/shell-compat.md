@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the POSIX sh and bash compatibility interpreter. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-24 -->
+<!-- Version:          0.1.16, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="shell-compatibility-interpreter"></a>
@@ -425,6 +425,54 @@ hooki `git`, pliki CI oraz instalatory `rustup-init.sh` i `nvm install.sh`.
 | powłoka z ograniczeniami `rbash`, `-r` | opcja ustawia `restricted_shell` i egzekwuje ograniczenia bash |
 | tłumaczenia przez `$"..."` | ciąg jest używany bez zmian (brak katalogów komunikatów) |
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<a id="7-log-and-undo"></a>
+
+## 7. Dziennik i cofanie
+
+Domyślnie `nurt sh` i `nurt bash` zapisują plik skryptu albo wiersz poleceń
+(`-c`) jako jeden wpis dziennika, więc jedno `nurt undo` przywraca pliki, które
+skrypt zmienił. Powłoka działa w procesie, który uruchomił wywołujący: jej
+standardowe deskryptory, terminal, grupa procesów, sygnały i kod wyjścia są
+takie jak u wywołującego, a powłoka zakończona sygnałem daje kod wyjścia 128 i
+numer sygnału. Wpis prowadzi proces rejestrujący, ukryte uruchomienie pliku
+wykonywalnego (`nurt shell-recorder`) we własnej grupie procesów, który trzyma
+jeden koniec połączonego gniazda; interpreter trzyma drugi. Rozwidlona kopia
+interpretera nie używa gniazda.
+
+Interpreter wywołuje obserwatora hosta przed każdym krokiem, który może zmienić
+plik, i idzie dalej dopiero po odpowiedzi rejestrującego:
+
+| Krok | Co robi rejestrujący |
+|---|---|
+| przekierowanie otwiera plik do zapisu (`>`, `>|`, `>>`, `<>`, `&>`) | zachowuje poprzednią treść pliku, gdy leży poza skanowanymi katalogami albo pod nazwą pomijaną przez skan; wcześniej skanuje, jeśli jeszcze nie skanował |
+| startuje program spoza listy programów, które nie mogą pisać (`echo`, `cat`, `grep`, `wc`, `head`, `tail`, `test` i podobne są na liście) | wcześniej skanuje, jeśli jeszcze nie skanował; dla `rm`, `rmdir`, `unlink`, `touch`, `mkdir`, `chmod`, `chown`, `chgrp`, `truncate`, `shred`, `tee`, `mv`, `ln`, `install`, `patch`, `cp` (jego ostatni operand), `sed -i` i `perl -i` (pliki) oraz `dd` (`of=`) zachowuje poprzednią treść nazwanych plików leżących poza skanowanymi katalogami albo pod nazwą pomijaną przez skan |
+| rozwidlana jest kopia interpretera (podpowłoka, element potoku, podstawienie polecenia lub procesu, lista asynchroniczna) | wcześniej skanuje, jeśli jeszcze nie skanował, i zachowuje katalog roboczy, gdy leży poza skanowanymi katalogami |
+| proces staje się programem w miejscu (`exec`) | to samo co dla programu; wpis jest zamykany, gdy ten proces się kończy |
+
+Skan jest wykonywany raz, przed pierwszym krokiem, który go wymaga. Obejmuje
+katalog roboczy i katalogi zmiennej `NURT_SHELL_WATCH` (łączone tak jak `PATH`;
+istniejące katalogi bezwzględne), z ograniczeniami automatycznego wykrywania w
+`run`: katalog z ponad 200 000 wpisów albo skan dłuższy niż 3 s pomija skan,
+zawęża zapis do plików, które skrypt nazywa, i mówi o tym jednym wierszem na
+standardowym wyjściu błędów. Skrypt, który uruchamia tylko programy niemogące
+pisać, niczego nie skanuje i nie uruchamia procesu rejestrującego. Po
+zakończeniu skryptu interpreter czeka do `NURT_SHELL_SETTLE_MS` (domyślnie
+`2000`) na potomków zostawionych w tle, zanim poprosi rejestrującego o
+zamknięcie wpisu.
+
+Zapis jest wyłączony, gdy zmienna `NURT_SHELL_TRASH` ma wartość `off` albo klucz
+`run.shell_undo` ma wartość `false`. Powłoka działa bez zapisu, gdy jest
+interaktywna (`-i`, `-s` albo brak skryptu i `-c`), wypisuje wersję albo pomoc,
+gdy plik wykonywalny uruchomiono jako `sh`, `bash`, `dash` albo `ash`
+(zastępuje powłokę systemu; nazwa to pierwszy argument procesu, a nie plik, do
+którego prowadzi dowiązanie), gdy przebieg programu Nurt już obserwuje katalog
+roboczy (`NURT_RUN_WATCH`) i gdy argument nie jest tekstem Unicode. Proces
+rejestrujący, który nie wystartuje albo się zakończy, nigdy nie zatrzymuje
+skryptu: skrypt działa dalej, a jeden wiersz na standardowym wyjściu błędów
+mówi, że `nurt undo` nie przywraca wszystkich jego zmian. Skrypt, który
+powłoka zakończyła sygnałem albo który zastąpił `exec`, jest zamykany, gdy jego
+proces zniknie.
+
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

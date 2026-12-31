@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,10 +6,12 @@
 <!-- Responsibility:   Specification of the production identity of Danaco Nurt: decisions, values, rules of use, inventory of the branding folder. -->
 <!-- Dependencies:     the files of the branding folder. -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-04 -->
+<!-- Version:          0.1.16, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
-# Danaco Nurt: production identity 1.0.0
+# Danaco Nurt: identity 1.1.0
+
+The identity 1.1.0 keeps the mark, the wordmark, the lockups and the ten colours of the production identity 1.0.0 without a change; every file of 1.0.0 stays valid. It adds the interface with two themes, the cut corner, motion, the films and one colour, the gold `#8A5E1F` for small text on light grounds. Sections 1 to 12 describe the mark and its use, section 13 the additions.
 
 Date 2026-11-26. The idea and the silhouette of the mark are unchanged: two chevrons, a silver `<` (a step back) and a gold `>` (a step forward), the second one being the first turned by 180 degrees about the centre of a 96 x 96 grid. This version corrects the optics of the mark, replaces the typeface of the name and draws the system around it: layouts, grounds, finishing, icons, print specification and applications. The assets are produced from the design pack of Danaco Official and are not regenerated in this repository; the numbers below are read from the same source. Studies, mockups, separation PDFs and build scripts stay in the design pack and are not part of this folder.
 
@@ -97,7 +99,7 @@ Tokens (file `identity.json`, key `tokens`; names describe the function):
 
 CMYK is computed with `transicc` (LittleCMS 2.17), relative colorimetric intent with black point compensation, profiles ISO Coated v2 (FOGRA39, TAC limit 300) and PSO Uncoated ISO12647 (FOGRA47, TAC limit 260); the commands, the colour difference (CIEDE2000) of every recipe and the rich-black study are in `print/print-colour-values.md`. Pantone entries are candidates to be confirmed against a swatch book at the first print; none is certain and none is quoted as a decision. Graphite prints as rich black: 60 / 50 / 50 / 100 (TAC 260) on coated, 50 / 40 / 40 / 100 (TAC 230) on uncoated.
 
-Additional lettering tones: Danaco on dark `#C9CED5`, Nurt on dark `#F6F7F8`, Danaco on light `#4A515C`, Nurt on light `#0B0C0E`. Cyan `#4FD1F5` is reserved for the pipe `|>` in the terminal and in code samples.
+Additional lettering tones: Danaco on dark `#C9CED5`, Nurt on dark `#F6F7F8`, Danaco on light `#4A515C`, Nurt on light `#0B0C0E`. Cyan `#4FD1F5` is a colour of code: the strings and the pipe `|>` in the terminal and in code samples. Gold text below 24 px on a light ground is `#8A5E1F`, contrast 5.2 : 1 on `#F6F7F8`.
 
 Metal gradients (screen, from 128 px; `identity.json` does not carry them):
 
@@ -296,8 +298,8 @@ Every SVG starts with the full Danaco header as XML comments and ends with the f
 3. Clear space: x = cap height of the wordmark in lockups, a quarter of the box height around the mark alone.
 4. Below 48 px use the drawings S32, S24, S16; never scale the main drawing down below 48 px.
 5. The silver chevron is always left and raised, the gold one right and lowered; the tones are never swapped.
-6. Gold appears in tint only as the deep gold (#A3722A) on light grounds, never as text on #F6F7F8.
-7. Cyan is for the pipe `|>`, not for the logo.
+6. On light grounds the gold of the mark, of lines and of titles from 24 px is the deep gold `#A3722A`; gold text below 24 px is `#8A5E1F`. The light gold is never text on a light ground.
+7. Cyan is a colour of code: the strings and the pipe `|>`. It is never a colour of the logo, of a button or of a link.
 
 ## 12. Decisions of Danaco Official
 
@@ -306,6 +308,20 @@ Every SVG starts with the full Danaco header as XML comments and ends with the f
 3. Pantone numbers stay candidates until the first print; they are quoted as candidates.
 4. The Windows tile of 150 px is used only with a dark ground declared in a manifest; without a manifest it is not shipped.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+## 13. Interface, motion and films (identity 1.1.0)
+
+The values are in `tokens.css` as `--ui-*` and in `identity.json` under `interface`; the book shows them in chapters 11 and 12.
+
+| Area | Decision |
+|---|---|
+| Themes | one set of names, two sets of values, dark and light; the theme follows the setting of the system until the reader chooses one |
+| Gold in the interface | one gold element leads a view; text on gold is graphite; gold text below 24 px on a light ground is `#8A5E1F` |
+| Corner | buttons, cards and figures have the top right and the bottom left corner cut at the slope 3 : 4 of the arms of the mark |
+| Typefaces | Geist for text, Geist Mono for code; eight sizes from 13 px to 76 px that grow with the window |
+| Motion | two curves and five durations from 120 ms to 1100 ms; with the setting for reduced motion everything stands still and all content is visible |
+| Stream | a bundle of thin waving lines from the silver to the gold chevron; the sign of the product in films, animations and on the home page |
+| Films | four films with one opening and one closing board, English narration, English and Polish subtitles; two silent animations of 15 seconds |
+
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

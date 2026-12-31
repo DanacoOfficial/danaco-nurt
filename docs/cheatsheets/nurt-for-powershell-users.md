@@ -1,7 +1,7 @@
 ---
 title: Nurt for PowerShell users
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -9,7 +9,7 @@ title: Nurt for PowerShell users
 <!-- Responsibility:   Documents Nurt for PowerShell users. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-04 -->
+<!-- Version:          0.1.16, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Nurt for PowerShell users
 
@@ -118,6 +118,6 @@ The paths are those of a Windows host, and the call parameter `base` is `C:/User
 | P32 | `$total = 2 * 21 + 1` | `let total = evaluate 2 * 21 + 1` | corrected automatically: the expression is read by the precedence of PowerShell; the guide powershell-migration describes `-f`, `-replace`, `-split`, `-join`, the methods of a text and `[math]::` |
 | P32b | `$tag = "run-$PID"` | `let tag = evaluate format("run-{}", pid())` | corrected automatically: `$PID`, `$env:NAME` in an expression, `[Environment]::MachineName` and `GetEnvironmentVariable` are `pid()`, `env("NAME")`, `hostname()` and `env(name)` |
 | P31b | `$env:CI = '1'` | `session env: {"CI": "1"}` | corrected automatically: the variable is set for the later runs of the session; `$env:NAME = $null` and `Remove-Item Env:NAME` give `null` |
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

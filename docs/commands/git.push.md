@@ -4,7 +4,7 @@ group: git
 summary: Update references on a remote with local commits.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.push. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-11-27 -->
+<!-- Version:          0.1.16, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.push
@@ -85,7 +85,7 @@ transports start programs and are not supported.
 | `branch` | `text` | required | Branch to push. |
 | `remote` | `text` | `"origin"` | Remote to push to. |
 | `force` | `bool \| enum(no\|lease\|yes)` | `false` | Overwrite a remote branch that is not an ancestor: lease or true only while it is unchanged since the last fetch, yes always. |
-| `force_with_lease` | `text` | none | Overwrite the remote branch only while it still points to this revision. |
+| `force_with_lease` | `text` | none | Overwrite the remote branch only while it still points to this revision; `absent` pushes only while the remote reference does not exist. |
 | `tags` | `bool` | `false` | Also push tags. |
 | `set_upstream` | `bool` | `false` | Set the pushed branch as the upstream of the local branch. |
 | `delete` | `bool` | `false` | Delete the branch on the remote. |
@@ -105,6 +105,7 @@ transports start programs and are not supported.
 | Effect | `external` |
 | Reversibility | `irreversible` |
 | Implementation | `builtin` |
+| Reversibility conditions | A push to a repository on the local file system is undone by the log. A push over HTTP or SSH records the value of every reference that the remote accepted, before and after; undo with approve: true pushes the old values back, each only while the remote still holds the value that the push left, and the remote refuses it when someone changed the reference since. The objects that the push sent stay on the remote, and the hooks of the remote have run. |
 | External use | `user_program`; Runs the pre-push hook of the repository, and the pre-receive, update and post-receive hooks of a remote on the local file system, as user programs. |
 
 ## Examples
@@ -175,6 +176,6 @@ git.push "/home/user/repo" remote: "https://git.example.com/team/app.git" branch
 
 .
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

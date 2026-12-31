@@ -4,7 +4,7 @@ group: sandbox
 summary: Przenosi zmiany warstwy do systemu jedną transakcją kosza, tak że jedno undo je cofa: wszystkie oczekujące zmiany albo wskazane ścieżki; wpisy sprzeczne ze stanem systemu zatrzymują zatwierdzenie, są pomijane albo nadpisują system.
 since: 0.1.14
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.14
 <!-- Responsibility:   Documents sandbox.commit.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 
@@ -116,6 +116,6 @@ sandbox.commit "sb3" exclude: ["**/.cache/**"] on_conflict: skip
 
 `sandbox.changes`, `sandbox.discard`, `undo`, `run`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

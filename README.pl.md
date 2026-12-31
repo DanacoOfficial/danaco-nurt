@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Presents Danaco Nurt in Polish on the first page of the public repository. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-24 -->
+<!-- Version:          0.1.16, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <p align="right"><a href="README.md">English</a> · <b>Polski</b></p>
@@ -28,7 +28,7 @@
 <p align="center">
   <a href="https://nurt.danaco-group.pl/pl/"><b>Strona</b></a> ·
   <a href="https://nurt.danaco-group.pl/pl/docs/"><b>Dokumentacja</b></a> ·
-  <a href="https://github.com/DanacoOfficial/danaco-nurt/releases/latest"><b>Pobierz 0.1.15</b></a> ·
+  <a href="https://github.com/DanacoOfficial/danaco-nurt/releases/latest"><b>Pobierz 0.1.16</b></a> ·
   <a href="CHANGELOG.md"><b>Rejestr zmian</b></a>
 </p>
 
@@ -117,10 +117,10 @@ Na początek: [przewodnik integracji](pl/docs/integrators/README.md), [przykład
 | **Zgłoszenia bezpieczeństwa** | [Zasady bezpieczeństwa](SECURITY.md) |
 | **Licencje i współpraca** | [support@danaco-group.pl](mailto:support@danaco-group.pl) |
 
-Wydania do wersji 0.1.15 włącznie zostały udostępnione na licencji Apache License 2.0 i pozostają na tej licencji.
+Wydania do wersji 0.1.14 włącznie zostały udostępnione na licencji Apache License 2.0 i pozostają na tej licencji.
 
-Copyright © 2026 Danaco Holding Group Sp. z o.o. Wszelkie prawa zastrzeżone.
+Copyright © 2026 Dariusz Naharnowicz. Wszelkie prawa zastrzeżone.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

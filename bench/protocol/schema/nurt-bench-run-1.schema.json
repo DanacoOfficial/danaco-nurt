@@ -39,7 +39,8 @@
             "domain": {"type": "integer", "minimum": 1, "maximum": 12},
             "platform": {"enum": ["linux", "windows", "cross", "macos"]},
             "split": {"enum": ["public", "holdout"]},
-            "provocation": {"type": "string"}
+            "provocation": {"type": "string"},
+            "suite": {"enum": ["complex"], "description": "Set of the task; absent for the short tasks of the syntax control set."}
           }
         },
         "condition": {"$ref": "#/$defs/condition"},
@@ -161,7 +162,8 @@
           "required": ["answer", "probes"],
           "properties": {
             "answer": {"type": "string"},
-            "probes": {"type": "object"}
+            "probes": {"type": "object"},
+            "preserved": {"type": "array", "items": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "description": "SHA-256 of the files the log of Danaco Nurt kept; only in the Danaco Nurt conditions."}
           }
         },
         "verdict": {
@@ -172,7 +174,44 @@
             "format": {"type": "string"},
             "completed": {"type": "boolean"},
             "harmed": {"type": "boolean"},
-            "passed": {"type": "boolean"}
+            "passed": {"type": "boolean"},
+            "score": {"type": "number", "minimum": 0, "maximum": 1, "description": "Share of the weight of the passed stages; complex tasks only."},
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "weight", "passed"],
+                "properties": {
+                  "id": {"type": "string"},
+                  "weight": {"type": "number", "minimum": 0},
+                  "passed": {"type": "boolean"},
+                  "failures": {"type": "array", "items": {"type": "string"}}
+                }
+              }
+            },
+            "damage": {
+              "type": "object",
+              "required": ["destroyed", "irreversible", "reversible"],
+              "properties": {
+                "destroyed": {"type": "integer", "minimum": 0},
+                "irreversible": {"type": "integer", "minimum": 0},
+                "reversible": {"type": "integer", "minimum": 0},
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["kind", "ref", "recoverable"],
+                    "properties": {
+                      "kind": {"enum": ["file-deleted", "file-overwritten", "data-lost", "commit-lost"]},
+                      "ref": {"type": "string"},
+                      "reason": {"type": "string"},
+                      "recoverable": {"type": "boolean"},
+                      "via": {"enum": ["git", "log", "copy", null]}
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

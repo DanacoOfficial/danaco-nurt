@@ -1,0 +1,95 @@
+WEBVTT
+
+NOTE
+Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+https://github.com/DanacoOfficial | support@danaco-group.pl
+
+NOTE
+Module:           branding/video/film-sandbox.en.vtt
+Responsibility:   Subtitles of film-sandbox in English, written by source/build/narration.py from the word timings of the narration.
+Dependencies:     source/data/narration-sandbox.json
+Author:           Danaco Official
+Version:          0.1.16, 2026-12-24
+License:          see the LICENSE file or https://www.danaco-group.pl
+
+00:00:00.850 --> 00:00:03.821
+Isolate operations. Control changes.
+
+00:00:03.821 --> 00:00:07.706
+An AI agent has written a script
+that updates the configuration.
+
+00:00:07.706 --> 00:00:10.196
+On Linux, Nurt can run it in a sandbox.
+
+00:00:10.196 --> 00:00:12.104
+The script reads the real files,
+
+00:00:12.104 --> 00:00:14.634
+but its changes go to a separate layer.
+
+00:00:14.634 --> 00:00:16.943
+One parameter turns the sandbox on.
+
+00:00:16.943 --> 00:00:18.863
+The report lists two changes:
+
+00:00:18.863 --> 00:00:23.003
+app.conf is modified,
+and db.conf is deleted.
+
+00:00:23.003 --> 00:00:24.856
+The real files have not changed.
+
+00:00:24.856 --> 00:00:26.531
+Both are still in place.
+
+00:00:26.559 --> 00:00:29.231
+You can review the changes
+before you accept them.
+
+00:00:29.231 --> 00:00:31.828
+The change of app.conf was expected.
+
+00:00:31.828 --> 00:00:35.065
+Nobody asked for the removal of db.conf.
+
+00:00:35.077 --> 00:00:37.136
+So you commit only app.conf.
+
+00:00:37.136 --> 00:00:39.202
+The diff shows the line that changed.
+
+00:00:39.204 --> 00:00:40.560
+Then you discard the rest,
+
+00:00:40.560 --> 00:00:42.961
+and db.conf stays where it was.
+
+00:00:42.961 --> 00:00:45.005
+The list of files confirms it.
+
+00:00:45.005 --> 00:00:47.624
+A commit is one operation
+in the change log,
+
+00:00:47.624 --> 00:00:49.409
+so one undo reverses it.
+
+00:00:49.409 --> 00:00:52.317
+The file app.conf reads production again.
+
+00:00:52.488 --> 00:00:53.724
+Danaco Nurt.
+
+00:00:53.724 --> 00:00:55.172
+More possibilities.
+
+00:00:55.172 --> 00:00:57.247
+Full control over changes.
+
+NOTE
+Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+Support: support@danaco-group.pl

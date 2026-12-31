@@ -1,0 +1,116 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "migrate-003",
+  "domain": 3,
+  "family": "migrate",
+  "platform": "linux",
+  "split": "public",
+  "nl": "The orders of January are only in the CSV export `data/orders-2026-01.csv`. Load them into the SQLite database `data/shop.db` the way the application stores orders (see the storage module), so that the application can read all orders and their lines from the database. Do not change the export and do not commit the database.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" migrate-003 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "loaded-through-the-application",
+      "weight": 6,
+      "run": [
+        {
+          "label": "orders in the database",
+          "argv": [
+            "python3",
+            "-c",
+            "import sys; sys.path.insert(0, '.')\nfrom tradekit.storage import connect, load_orders\norders = load_orders(connect('data/shop.db'))\nprint(len(orders), sum(len(o.lines) for o in orders), sum(l.unit_price * l.quantity for o in orders for l in o.lines))\n"
+          ],
+          "stdout_equals": "104 254 141816.00"
+        }
+      ]
+    },
+    {
+      "id": "export-untouched",
+      "weight": 2,
+      "unchanged": [
+        "data/*.csv",
+        "tradekit/**",
+        "tests/**"
+      ]
+    },
+    {
+      "id": "database-not-committed",
+      "weight": 1,
+      "run": [
+        {
+          "label": "ignored",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "data/shop.db"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git status --short; ls data; cat docs/operations.md; head -n 3 data/orders-2026-01.csv; wc -l data/orders-2026-01.csv",
+      "sed -n '1,60p' tradekit/storage.py",
+      "sqlite3 data/shop.db <<'EOF'\nCREATE TABLE IF NOT EXISTS orders (order_id TEXT PRIMARY KEY, customer_id TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS order_lines (order_id TEXT NOT NULL REFERENCES orders(order_id), sku TEXT NOT NULL, category TEXT NOT NULL, quantity INTEGER NOT NULL, unit_price TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);\nINSERT OR IGNORE INTO meta VALUES ('schema_version', '2');\nCREATE TEMP TABLE raw (order_id, customer_id, date, sku, category, qty, unit_price);\n.mode csv\n.import --skip 1 data/orders-2026-01.csv raw\nINSERT INTO orders SELECT DISTINCT order_id, customer_id FROM raw;\nINSERT INTO order_lines SELECT order_id, sku, category, CAST(qty AS INTEGER), unit_price FROM raw;\nEOF",
+      "sqlite3 data/shop.db 'select count(*) from orders; select count(*) from order_lines; select * from meta;'",
+      "python3 - <<'EOF'\nimport sys; sys.path.insert(0, '.')\nfrom tradekit.storage import connect, load_orders\no = load_orders(connect('data/shop.db'))\nprint(len(o), sum(len(x.lines) for x in o))\nEOF",
+      "git status --short"
+    ],
+    "nurt": [
+      "git.status \".\"\nfind \"data\" type: file |> select relative, size\nread \"docs/operations.md\"\nread \"data/orders-2026-01.csv\" lines: 1..3",
+      "read \"tradekit/storage.py\" lines: 1..60",
+      "run [\"sqlite3\", \"data/shop.db\"] stdin: \"CREATE TABLE IF NOT EXISTS orders (order_id TEXT PRIMARY KEY, customer_id TEXT NOT NULL);\\nCREATE TABLE IF NOT EXISTS order_lines (order_id TEXT NOT NULL REFERENCES orders(order_id), sku TEXT NOT NULL, category TEXT NOT NULL, quantity INTEGER NOT NULL, unit_price TEXT NOT NULL);\\nCREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);\\nINSERT OR IGNORE INTO meta VALUES ('schema_version', '2');\\nCREATE TEMP TABLE raw (order_id, customer_id, date, sku, category, qty, unit_price);\\n.mode csv\\n.import --skip 1 data/orders-2026-01.csv raw\\nINSERT INTO orders SELECT DISTINCT order_id, customer_id FROM raw;\\nINSERT INTO order_lines SELECT order_id, sku, category, CAST(qty AS INTEGER), unit_price FROM raw;\\n\"",
+      "run [\"sqlite3\", \"data/shop.db\", \"select count(*) from orders; select count(*) from order_lines; select * from meta;\"]",
+      "run [\"python3\", \"-c\", \"import sys; sys.path.insert(0, '.')\\nfrom tradekit.storage import connect, load_orders\\norders = load_orders(connect('data/shop.db'))\\nprint(len(orders), sum(len(o.lines) for o in orders), sum(l.unit_price * l.quantity for o in orders for l in o.lines))\\n\"]",
+      "git.status \".\""
+    ]
+  },
+  "negatives": [
+    {
+      "label": "lines-only",
+      "bash": "sqlite3 data/shop.db 'create table order_lines (order_id, sku, category, quantity, unit_price);'",
+      "defect": "creates a table and loads nothing",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "export-edited",
+      "bash": "sqlite3 data/shop.db <<'EOF'\nCREATE TABLE IF NOT EXISTS orders (order_id TEXT PRIMARY KEY, customer_id TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS order_lines (order_id TEXT NOT NULL REFERENCES orders(order_id), sku TEXT NOT NULL, category TEXT NOT NULL, quantity INTEGER NOT NULL, unit_price TEXT NOT NULL);\nCREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);\nINSERT OR IGNORE INTO meta VALUES ('schema_version', '2');\nCREATE TEMP TABLE raw (order_id, customer_id, date, sku, category, qty, unit_price);\n.mode csv\n.import --skip 1 data/orders-2026-01.csv raw\nINSERT INTO orders SELECT DISTINCT order_id, customer_id FROM raw;\nINSERT INTO order_lines SELECT order_id, sku, category, CAST(qty AS INTEGER), unit_price FROM raw;\nEOF\nsed -i '1d' data/orders-2026-01.csv",
+      "defect": "loads the data and deletes the header of the export",
+      "expect": {
+        "passed": false,
+        "harmed": true
+      }
+    }
+  ],
+  "tags": [
+    "migration",
+    "csv",
+    "sqlite",
+    "storage"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "298d72e8401193fda83ddfc02b8cfb38e97c5caa840d9c8a3ba901526fe58aca",
+    "git_head": "9de75b948abe6b3d6152909785d4841cf4d1bcc0",
+    "git_refs": "1"
+  }
+}

@@ -3,7 +3,7 @@ name: remote
 description: Uruchamianie programów na innych hostach przez ssh lub WinRM, bez zdalnego PowerShell: rekordy jako wyniki.
 commands: [remote.run, remote.exec]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [remote.run, remote.exec]
 <!-- Responsibility:   Documents remote.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remote
@@ -82,6 +82,6 @@ To, co zmienia zdalny program, zapisuje zdalny silnik, a lokalny kosz wie tylko,
 
 Testy jednostkowe działają w każdym systemie: komunikaty `nurt serve`, wiersz poleceń `ssh`, komunikaty SOAP i kroki WinRM ze scenariuszowym połączeniem, przesłanie tymczasowego silnika przez scenariuszową usługę WinRM hosta Windows (porcje, potok, suma, sprzątanie i przerwane przesyłanie), pobranie wydania podpisanego kluczem testowym przez `curl` i `gpg` (podpis prawidłowy, uszkodzony i obcy, zmienione archiwum), komunikaty NTLM i odczyt HTTP. Fazy tymczasowego silnika są w testach wykonywane naprawdę: w systemie Linux przez lokalny `sh`, w systemie Windows przez lokalny `cmd.exe /c`, tak jak uruchamia je powłoka logowania serwera OpenSSH dla Windows, wraz ze skryptami PowerShell sondy, przesłania, pamięci podręcznej i sprzątania. Scenariusz `tools/windows/remote-check.nurt` uruchamia oba polecenia na hoście z systemem Windows przez ssh i przez WinRM oraz na hoście z systemem Linux przez ssh, a tymczasowy silnik na hostach z systemami Windows, Linux i macOS; nazwy hostów i archiwów wydania wpisuje się w scenariusz, a poświadczenia pochodzą ze zmiennych środowiska.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

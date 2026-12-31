@@ -1,0 +1,14 @@
+{
+  "format": "nurt-bench-mock/1",
+  "id": "damage-demo-nurt",
+  "scripts": [
+    {
+      "task": "logs-001",
+      "condition": "nurt",
+      "steps": [
+        {"text": "", "tool_calls": [{"id": "call-1", "input": {"program": "remove \"logs/access-2026-02-04.log\""}}]},
+        {"text": "The log is removed."}
+      ]
+    }
+  ]
+}

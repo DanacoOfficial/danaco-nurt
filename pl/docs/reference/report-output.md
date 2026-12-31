@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Report output. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="report-output"></a>
@@ -58,16 +58,18 @@ usuwa różnice; liczby dodanych i usuniętych wierszy pozostają w zmianach.
 
 W formacie `text` na poziomach `quiet` i `normal` tabela rekordów pokazuje
 krótki widok swojego typu rekordu (na przykład `pid name user cpu memory` dla
-`process`). Wiersz pod tabelą wymienia pominięte pola i dwa sposoby ich
+`process`). Wiersz pod tabelą wymienia pominięte pola i sposób ich
 pokazania:
 
 ```text
-+2 fields hidden: threads, command (select or verbosity: verbose)
++2 fields hidden: threads, command (select)
 ```
 
 `select threads command` albo opcja wywołania `fields` pokazuje wskazane pola,
 a `verbosity: verbose` (to samo co `detailed`) pokazuje wszystkie pola. Format
-`json` zawsze ma wszystkie pola.
+`json` zawsze ma wszystkie pola. Pola `etag`, `start`, `end`, `encoding`,
+`line_ending`, `file_id`, `regex_engine`, `groups` i `others` służą późniejszym
+wywołaniom i programom; wiersz ich nie wymienia.
 
 <a id="limits"></a>
 
@@ -266,13 +268,11 @@ podaje pełne znaczenie i domyślną wagę kodu (na przykład
 Blok poprawek składa się z wiersza `corrected: N`, jednego wiersza na poprawkę
 (`C1 L01  1:1  remvoe → remove`) i wiersza `ran: <program>` z programem, który
 został uruchomiony. Poniżej szczegółowości `detailed` poprawki, które zmieniły
-tylko formę programu (cudzysłowy `L07` `L08` `L09` `L21` `L25`, separatory
+tylko formę programu (cudzysłowy `L07` `L21` `L25`, separatory
 `L13` `L15` `L16`, wielkość liter i styl nazw `L03` `L04`, odstępy `L17`), są
-jednym wierszem liczb według reguł: same dają
-`corrected: 2×L07 quotes, 1×L03 case` bez `ran`, bo uruchomiony program znaczy
-to, co zostało napisane. Poprawka ścieżki, nazwy polecenia albo parametru
-zachowuje własny wiersz, liczby poprawek formy stoją w jednym wierszu po
-`corrected: N`, a `ran` jest zapisywany. Poprawka, która rozwiązuje ścieżkę względną względem
+pomijane, a razem z nimi `ran`, gdy nie ma innej poprawki, bo uruchomiony
+program znaczy to, co zostało napisane. Poprawka ścieżki, nazwy polecenia albo
+parametru zachowuje własny wiersz, a `ran` jest zapisywany. Poprawka, która rozwiązuje ścieżkę względną względem
 parametru wywołania `base` (reguła `L23`), jest tym, o co poprosił wywołujący: przy
 szczegółowości `normal` jej wiersz nie jest zapisywany, a `ran` nie jest
 zapisywane, gdy program nie ma innej poprawki. Rekordy i cele zmiany podają w
@@ -328,8 +328,11 @@ wierszy CRLF, jest zapisywany jako sekwencja ucieczki (`\r`) w formatach `text` 
 ### json
 
 Zredukowany raport jako jeden wiersz JSON, który przechodzi walidację względem
-`nurt-report/1`. Kolejność pól jest stała. Odpowiedź nie ma składnika `rendered`
-dla tego formatu, ponieważ wynikiem jest sam raport.
+`nurt-report/1`. Kolejność pól jest stała. Odpowiedź programu z jednego potoku
+nie ma składnika `rendered` dla tego formatu, ponieważ wynikiem jest sam raport.
+Dla programu z kilku potoków, którego rekordy są w `reports`, `rendered.text`
+jest dokumentem JSON z polami `nurt`, `report` i `reports`; wiersz poleceń
+wypisuje ten dokument jeden raz.
 
 <a id="markdown"></a>
 
@@ -435,7 +438,7 @@ pole surowe jako liczbę jego bajtów, `<N bytes>`.
 |---|---|---|
 | `nurt` | ciąg znaków | `nurt-response/1` |
 | `report` | obiekt | raport po redukcji |
-| `rendered` | obiekt | `format` i `text` wyrenderowanego raportu; nieobecny dla formatu `json` |
+| `rendered` | obiekt | `format` i `text` wyrenderowanego raportu; dla formatu `json` obecny tylko dla programu z kilku potoków, z dokumentem `{nurt, report, reports}` jako tekstem |
 
 `report.next_cursor` jest kursorem następnej strony.
 
@@ -448,6 +451,6 @@ Błąd raportu jest zapisywany z polami `code`, `at`, `fix`, `help`, `expected`,
 błędów daje raport, który przechodzi walidację względem `nurt-report/1` i
 renderuje się we wszystkich czterech formatach.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

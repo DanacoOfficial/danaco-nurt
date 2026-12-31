@@ -3,7 +3,7 @@ name: iis
 description: Administracja IIS bez modułów PowerShell: witryny, pule aplikacji, powiązania, aplikacje, katalogi wirtualne i ich stan.
 commands: [iis.list, iis.site, iis.pool, iis.binding, iis.app, iis.state]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [iis.list, iis.site, iis.pool, iis.binding, iis.app, iis.state]
 <!-- Responsibility:   Documents iis.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # iis
@@ -87,6 +87,6 @@ Podgląd (`preview: true`) pokazuje zmianę celu i katalogi, które pozostają. 
 
 Testy jednostkowe działają w każdym systemie: skaner i edytor XML na próbkach pliku, polecenia na atrapie systemu. Scenariusz dla hosta z systemem Windows i rolą Web-Server to `tools/windows/iis-check.nurt`, uruchamiany przez `nurt script` w sesji z podniesionymi uprawnieniami: tworzy pulę, witrynę, powiązanie, aplikację i katalog, zatrzymuje i uruchamia witrynę, recykluje pulę, cofa każdą zmianę i usuwa to, co utworzył.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

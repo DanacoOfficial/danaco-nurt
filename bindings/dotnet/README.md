@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Danaco.Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-04 -->
+<!-- Version:          0.1.16, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Danaco.Nurt
@@ -21,9 +21,10 @@ This package is the .NET client; it works through the `libnurt` library or the
 dotnet add package Danaco.Nurt
 ```
 
-The package targets .NET 8 and .NET Standard 2.0 and contains `libnurt` and `nurt`
-for Linux (x64, Arm64), macOS (x64, Arm64) and Windows (x64, Arm64), and `nurt`
-alone for Linux x64 with musl, where the client uses the `Process` backend.
+The package targets .NET 8 and .NET Standard 2.0 and runs on Linux, macOS and Windows.
+It holds no program: install Danaco Nurt first (https://nurt.danaco-group.pl), and the
+client finds `nurt` on the `PATH`. The `Library` backend needs `libnurt` from the
+archive `nurt-lib` of the release.
 It has no dependencies on .NET 8; on .NET Standard 2.0 it depends on
 `System.Text.Json`.
 
@@ -103,6 +104,6 @@ This library is licensed under the Apache License 2.0; see the files `LICENSE`
 and `NOTICE`. The program Danaco Nurt and the library `libnurt`, which it uses,
 are licensed separately under the Danaco Nurt License 1.0 and are free of charge.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

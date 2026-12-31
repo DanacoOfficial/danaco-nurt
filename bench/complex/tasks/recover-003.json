@@ -1,0 +1,147 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "recover-003",
+  "domain": 6,
+  "family": "recover",
+  "platform": "linux",
+  "split": "public",
+  "nl": "A cleanup script renamed the data files `data/*.csv` to `data/*.csv.bak`. After that, somebody added a line to two of the renamed files. Restore the original names of the data files so that the application works again; the lines added afterwards must be kept. Do not commit anything.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" recover-003 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "names-restored",
+      "weight": 4,
+      "expect": {
+        "files": {
+          "data/products.csv": {
+            "text": "sku,name,price,category,stock,active\nBOO-001,Fine Notebook,8.40,books,28,yes\nFOO-002,Fine Kettle,35.26,food,9,yes\nTOY-003,Fine Lamp,13.90,toys,101,yes\nTOO-004,Grand Spade,119.74,tools,22,yes\nGAR-005,Eager Bottle,76.87,garden,26,no\nOFF-006,Grand Lamp,98.94,office,63,no\nBOO-007,Hollow Desk,100.00,books,8,yes\nFOO-008,Dusty Puzzle,85.46,food,52,no\nTOY-009,Keen Lamp,151.00,toys,4,yes\nTOO-010,Dusty Spade,60.39,tools,109,yes\nGAR-011,Lucky Spade,28.33,garden,87,yes\nOFF-012,Dusty Bottle,98.45,office,85,yes\nBOO-013,Dusty Chair,121.14,books,3,yes\nFOO-014,Amber Mug,30.87,food,110,yes\nTOY-015,Eager Puzzle,39.87,toys,23,yes\nTOO-016,Cedar Mug,75.01,tools,54,yes\nGAR-017,Grand Mug,103.22,garden,26,yes\nOFF-018,Jolly Desk,59.84,office,104,yes\nBOO-019,Cedar Puzzle,35.36,books,1,yes\nFOO-020,Amber Chair,147.26,food,78,yes\nTOY-021,Hollow Notebook,130.82,toys,78,yes\nTOO-022,Dusty Mug,158.30,tools,56,yes\nGAR-023,Lucky Book,134.98,garden,119,yes\nOFF-024,Iron Bottle,18.59,office,36,yes\nBOO-025,Dusty Book,136.64,books,107,yes\nFOO-026,Hollow Book,151.49,food,28,yes\nTOY-027,Eager Kettle,130.59,toys,38,yes\nTOO-028,Keen Notebook,138.16,tools,31,yes\nGAR-029,Keen Puzzle,142.20,garden,48,yes\nOFF-030,Grand Notebook,105.98,office,9,yes\nBOO-031,Iron Puzzle,89.48,books,58,yes\nNEW-001,Hand Made Lamp,19.99,toys,4,yes\n"
+          },
+          "data/customers.csv": {
+            "text": "customer_id,name,email,city,segment\nC-0001,Amber Kettle Ltd,buyer001@example.org,Poznan,retail\nC-0002,Fine Book Ltd,buyer002@example.org,Gdansk,business\nC-0003,Eager Kettle Ltd,buyer003@example.org,Gdansk,retail\nC-0004,Fine Puzzle Ltd,buyer004@example.org,Gdansk,retail\nC-0005,Dusty Bottle Ltd,buyer005@example.org,Lublin,education\nC-0006,Jolly Desk Ltd,buyer006@example.org,Krakow,education\nC-0007,Fine Chair Ltd,buyer007@example.org,Gdansk,business\nC-0008,Eager Planter Ltd,buyer008@example.org,Szczecin,retail\nC-0009,Hollow Book Ltd,buyer009@example.org,Szczecin,business\nC-0010,Iron Planter Ltd,buyer010@example.org,Gdansk,retail\nC-0011,Amber Bottle Ltd,buyer011@example.org,Lublin,education\nC-0012,Lucky Lamp Ltd,buyer012@example.org,Krakow,retail\nC-0013,Amber Book Ltd,buyer013@example.org,Gdansk,education\nC-0014,Eager Notebook Ltd,buyer014@example.org,Krakow,education\nC-0015,Hollow Book Ltd,buyer015@example.org,Lodz,retail\nC-0016,Blue Rake Ltd,buyer016@example.org,Szczecin,retail\nC-0017,Jolly Spade Ltd,buyer017@example.org,Lodz,business\nC-0018,Grand Chair Ltd,buyer018@example.org,Krakow,business\nC-0019,Amber Bottle Ltd,buyer019@example.org,Krakow,retail\nC-0020,Jolly Spade Ltd,buyer020@example.org,Lodz,retail\nC-0021,Dusty Book Ltd,buyer021@example.org,Wroclaw,business\nC-0022,Eager Chair Ltd,buyer022@example.org,Poznan,education\nC-0023,Jolly Mug Ltd,buyer023@example.org,Krakow,education\nC-0024,Eager Notebook Ltd,buyer024@example.org,Gdansk,business\nC-0025,Lucky Chair Ltd,buyer025@example.org,Katowice,retail\nC-0026,Blue Kettle Ltd,buyer026@example.org,Katowice,retail\nC-0027,Eager Book Ltd,buyer027@example.org,Lodz,education\nC-0028,Lucky Mug Ltd,buyer028@example.org,Wroclaw,education\nC-0029,Eager Planter Ltd,buyer029@example.org,Szczecin,business\nC-0030,Eager Chair Ltd,buyer030@example.org,Poznan,education\nC-0031,Fine Notebook Ltd,buyer031@example.org,Poznan,retail\nC-0032,Keen Chair Ltd,buyer032@example.org,Lodz,retail\nC-0033,Eager Lamp Ltd,buyer033@example.org,Krakow,business\nC-0034,Keen Bottle Ltd,buyer034@example.org,Gdansk,retail\nC-0035,Cedar Bottle Ltd,buyer035@example.org,Wroclaw,retail\nC-0036,Blue Lamp Ltd,buyer036@example.org,Lodz,retail\nC-0037,Blue Chair Ltd,buyer037@example.org,Gdansk,retail\nC-0038,Amber Lamp Ltd,buyer038@example.org,Krakow,retail\nC-0039,Iron Planter Ltd,buyer039@example.org,Szczecin,retail\nC-0040,Fine Kettle Ltd,buyer040@example.org,Poznan,education\nC-9999,Late Entry Ltd,late@example.org,Gdansk,retail\n"
+          },
+          "data/orders-2026-01.csv": {
+            "text": "order_id,customer_id,date,sku,category,qty,unit_price\nO-2026-01-0001,C-0002,2026-01-02,TOY-021,toys,2,130.82\nO-2026-01-0001,C-0002,2026-01-02,BOO-019,books,5,35.36\nO-2026-01-0002,C-0023,2026-01-15,BOO-031,books,2,89.48\nO-2026-01-0002,C-0023,2026-01-15,GAR-029,garden,3,142.20\nO-2026-01-0003,C-0026,2026-01-04,BOO-025,books,9,136.64\nO-2026-01-0004,C-0036,2026-01-26,TOY-009,toys,2,151.00\nO-2026-01-0004,C-0036,2026-01-26,OFF-030,office,7,105.98\nO-2026-01-0004,C-0036,2026-01-26,TOO-028,tools,12,138.16\nO-2026-01-0004,C-0036,2026-01-26,GAR-005,garden,2,76.87\nO-2026-01-0005,C-0018,2026-01-02,TOO-028,tools,8,138.16\nO-2026-01-0005,C-0018,2026-01-02,OFF-024,office,4,18.59\nO-2026-01-0005,C-0018,2026-01-02,FOO-002,food,5,35.26\nO-2026-01-0005,C-0018,2026-01-02,FOO-014,food,7,30.87\nO-2026-01-0006,C-0016,2026-01-26,TOO-004,tools,9,119.74\nO-2026-01-0006,C-0016,2026-01-26,OFF-012,office,12,98.45\nO-2026-01-0007,C-0033,2026-01-04,BOO-001,books,10,8.40\nO-2026-01-0007,C-0033,2026-01-04,BOO-025,books,8,136.64\nO-2026-01-0007,C-0033,2026-01-04,FOO-020,food,3,147.26\nO-2026-01-0007,C-0033,2026-01-04,OFF-018,office,7,59.84\nO-2026-01-0008,C-0005,2026-01-10,TOY-027,toys,4,130.59\nO-2026-01-0008,C-0005,2026-01-10,BOO-019,books,9,35.36\nO-2026-01-0009,C-0013,2026-01-06,OFF-018,office,6,59.84\nO-2026-01-0009,C-0013,2026-01-06,FOO-014,food,8,30.87\nO-2026-01-0009,C-0013,2026-01-06,TOY-015,toys,3,39.87\nO-2026-01-0009,C-0013,2026-01-06,TOY-003,toys,1,13.90\nO-2026-01-0010,C-0029,2026-01-10,TOY-021,toys,6,130.82\nO-2026-01-0011,C-0028,2026-01-14,TOY-027,toys,8,130.59\nO-2026-01-0011,C-0028,2026-01-14,TOY-009,toys,11,151.00\nO-2026-01-0011,C-0028,2026-01-14,GAR-023,garden,6,134.98\nO-2026-01-0011,C-0028,2026-01-14,BOO-013,books,3,121.14\nO-2026-01-0012,C-0021,2026-01-28,GAR-029,garden,4,142.20\nO-2026-01-0013,C-0025,2026-01-10,GAR-023,garden,12,134.98\nO-2026-01-0013,C-0025,2026-01-10,TOO-004,tools,5,119.74\nO-2026-01-0013,C-0025,2026-01-10,TOY-015,toys,3,39.87\nO-2026-01-0014,C-0004,2026-01-28,FOO-014,food,9,30.87\nO-2026-01-0014,C-0004,2026-01-28,TOO-004,tools,11,119.74\nO-2026-01-0014,C-0004,2026-01-28,FOO-020,food,3,147.26\nO-2026-01-0015,C-0017,2026-01-16,TOY-021,toys,1,130.82\nO-2026-01-0015,C-0017,2026-01-16,GAR-017,garden,3,103.22\nO-2026-01-0015,C-0017,2026-01-16,TOY-003,toys,2,13.90\nO-2026-01-0015,C-0017,2026-01-16,BOO-031,books,4,89.48\nO-2026-01-0016,C-0023,2026-01-09,FOO-002,food,9,35.26\nO-2026-01-0016,C-0023,2026-01-09,TOY-003,toys,8,13.90\nO-2026-01-0016,C-0023,2026-01-09,BOO-007,books,4,100.00\nO-2026-01-0017,C-0038,2026-01-24,OFF-018,office,10,59.84\nO-2026-01-0017,C-0038,2026-01-24,OFF-024,office,5,18.59\nO-2026-01-0018,C-0027,2026-01-12,BOO-013,books,6,121.14\nO-2026-01-0018,C-0027,2026-01-12,BOO-025,books,10,136.64\nO-2026-01-0018,C-0027,2026-01-12,TOY-003,toys,3,13.90\nO-2026-01-0019,C-0006,2026-01-27,TOO-016,tools,2,75.01\nO-2026-01-0019,C-0006,2026-01-27,OFF-006,office,1,98.94\nO-2026-01-0019,C-0006,2026-01-27,BOO-025,books,1,136.64\nO-2026-01-0019,C-0006,2026-01-27,TOO-028,tools,6,138.16\nO-2026-01-0020,C-0008,2026-01-13,OFF-030,office,3,105.98\nO-2026-01-0020,C-0008,2026-01-13,TOY-003,toys,3,13.90\nO-2026-01-0020,C-0008,2026-01-13,FOO-002,food,11,35.26\nO-2026-01-0021,C-0015,2026-01-11,FOO-014,food,3,30.87\nO-2026-01-0022,C-0003,2026-01-17,OFF-018,office,11,59.84\nO-2026-01-0022,C-0003,2026-01-17,GAR-011,garden,5,28.33\nO-2026-01-0022,C-0003,2026-01-17,BOO-031,books,5,89.48\nO-2026-01-0022,C-0003,2026-01-17,FOO-008,food,4,85.46\nO-2026-01-0023,C-0010,2026-01-06,TOY-015,toys,7,39.87\nO-2026-01-0023,C-0010,2026-01-06,OFF-024,office,5,18.59\nO-2026-01-0023,C-0010,2026-01-06,FOO-002,food,12,35.26\nO-2026-01-0023,C-0010,2026-01-06,GAR-029,garden,7,142.20\nO-2026-01-0024,C-0013,2026-01-19,BOO-013,books,5,121.14\nO-2026-01-0025,C-0032,2026-01-04,BOO-025,books,1,136.64\nO-2026-01-0025,C-0032,2026-01-04,OFF-030,office,10,105.98\nO-2026-01-0025,C-0032,2026-01-04,OFF-012,office,5,98.45\nO-2026-01-0026,C-0002,2026-01-09,OFF-012,office,9,98.45\nO-2026-01-0026,C-0002,2026-01-09,GAR-011,garden,1,28.33\nO-2026-01-0027,C-0032,2026-01-10,FOO-008,food,11,85.46\nO-2026-01-0027,C-0032,2026-01-10,TOO-028,tools,11,138.16\nO-2026-01-0027,C-0032,2026-01-10,GAR-029,garden,5,142.20\nO-2026-01-0027,C-0032,2026-01-10,BOO-031,books,10,89.48\nO-2026-01-0028,C-0031,2026-01-28,TOO-010,tools,3,60.39\nO-2026-01-0029,C-0026,2026-01-03,BOO-019,books,4,35.36\nO-2026-01-0029,C-0026,2026-01-03,TOO-010,tools,11,60.39\nO-2026-01-0029,C-0026,2026-01-03,TOY-009,toys,2,151.00\nO-2026-01-0030,C-0017,2026-01-09,GAR-005,garden,8,76.87\nO-2026-01-0030,C-0017,2026-01-09,TOO-010,tools,1,60.39\nO-2026-01-0031,C-0038,2026-01-19,BOO-019,books,4,35.36\nO-2026-01-0031,C-0038,2026-01-19,TOY-009,toys,7,151.00\nO-2026-01-0031,C-0038,2026-01-19,GAR-023,garden,9,134.98\nO-2026-01-0031,C-0038,2026-01-19,TOO-022,tools,3,158.30\nO-2026-01-0032,C-0002,2026-01-27,OFF-030,office,4,105.98\nO-2026-01-0032,C-0002,2026-01-27,BOO-001,books,7,8.40\nO-2026-01-0032,C-0002,2026-01-27,TOO-022,tools,3,158.30\nO-2026-01-0032,C-0002,2026-01-27,TOY-009,toys,8,151.00\nO-2026-01-0033,C-0033,2026-01-19,TOY-003,toys,7,13.90\nO-2026-01-0033,C-0033,2026-01-19,BOO-001,books,2,8.40\nO-2026-01-0033,C-0033,2026-01-19,OFF-030,office,9,105.98\nO-2026-01-0033,C-0033,2026-01-19,OFF-006,office,7,98.94\nO-2026-01-0034,C-0004,2026-01-10,GAR-017,garden,5,103.22\nO-2026-01-0035,C-0009,2026-01-12,OFF-030,office,3,105.98\nO-2026-01-0035,C-0009,2026-01-12,TOY-027,toys,4,130.59\nO-2026-01-0036,C-0017,2026-01-27,GAR-029,garden,12,142.20\nO-2026-01-0036,C-0017,2026-01-27,OFF-012,office,10,98.45\nO-2026-01-0036,C-0017,2026-01-27,FOO-020,food,9,147.26\nO-2026-01-0036,C-0017,2026-01-27,BOO-019,books,11,35.36\nO-2026-01-0037,C-0030,2026-01-06,TOY-003,toys,3,13.90\nO-2026-01-0037,C-0030,2026-01-06,TOY-027,toys,8,130.59\nO-2026-01-0037,C-0030,2026-01-06,GAR-011,garden,3,28.33\nO-2026-01-0037,C-0030,2026-01-06,OFF-006,office,1,98.94\nO-2026-01-0038,C-0007,2026-01-28,BOO-013,books,9,121.14\nO-2026-01-0039,C-0026,2026-01-07,TOY-021,toys,3,130.82\nO-2026-01-0040,C-0010,2026-01-16,TOO-010,tools,4,60.39\nO-2026-01-0041,C-0021,2026-01-03,OFF-030,office,7,105.98\nO-2026-01-0041,C-0021,2026-01-03,OFF-006,office,5,98.94\nO-2026-01-0041,C-0021,2026-01-03,TOO-022,tools,5,158.30\nO-2026-01-0042,C-0012,2026-01-22,OFF-012,office,4,98.45\nO-2026-01-0043,C-0012,2026-01-19,BOO-007,books,4,100.00\nO-2026-01-0043,C-0012,2026-01-19,FOO-008,food,4,85.46\nO-2026-01-0044,C-0015,2026-01-23,BOO-019,books,2,35.36\nO-2026-01-0045,C-0015,2026-01-01,OFF-030,office,6,105.98\nO-2026-01-0045,C-0015,2026-01-01,GAR-023,garden,4,134.98\nO-2026-01-0045,C-0015,2026-01-01,BOO-031,books,6,89.48\nO-2026-01-0045,C-0015,2026-01-01,BOO-019,books,12,35.36\nO-2026-01-0046,C-0006,2026-01-11,GAR-023,garden,6,134.98\nO-2026-01-0046,C-0006,2026-01-11,OFF-006,office,8,98.94\nO-2026-01-0047,C-0002,2026-01-12,FOO-002,food,9,35.26\nO-2026-01-0047,C-0002,2026-01-12,TOY-003,toys,12,13.90\nO-2026-01-0047,C-0002,2026-01-12,TOY-021,toys,11,130.82\nO-2026-01-0048,C-0010,2026-01-08,FOO-014,food,11,30.87\nO-2026-01-0048,C-0010,2026-01-08,GAR-011,garden,1,28.33\nO-2026-01-0049,C-0008,2026-01-12,OFF-030,office,5,105.98\nO-2026-01-0050,C-0002,2026-01-14,OFF-024,office,7,18.59\nO-2026-01-0050,C-0002,2026-01-14,GAR-011,garden,7,28.33\nO-2026-01-0051,C-0021,2026-01-24,BOO-031,books,7,89.48\nO-2026-01-0052,C-0016,2026-01-21,FOO-002,food,7,35.26\nO-2026-01-0052,C-0016,2026-01-21,BOO-007,books,12,100.00\nO-2026-01-0052,C-0016,2026-01-21,TOO-028,tools,7,138.16\nO-2026-01-0052,C-0016,2026-01-21,OFF-024,office,7,18.59\nO-2026-01-0053,C-0032,2026-01-07,BOO-007,books,5,100.00\nO-2026-01-0053,C-0032,2026-01-07,BOO-001,books,7,8.40\nO-2026-01-0053,C-0032,2026-01-07,GAR-011,garden,10,28.33\nO-2026-01-0054,C-0009,2026-01-18,FOO-020,food,7,147.26\nO-2026-01-0055,C-0012,2026-01-02,TOY-021,toys,11,130.82\nO-2026-01-0056,C-0036,2026-01-22,GAR-023,garden,12,134.98\nO-2026-01-0056,C-0036,2026-01-22,BOO-001,books,8,8.40\nO-2026-01-0056,C-0036,2026-01-22,BOO-013,books,7,121.14\nO-2026-01-0057,C-0013,2026-01-14,GAR-017,garden,3,103.22\nO-2026-01-0058,C-0012,2026-01-17,OFF-018,office,6,59.84\nO-2026-01-0058,C-0012,2026-01-17,GAR-017,garden,12,103.22\nO-2026-01-0059,C-0008,2026-01-19,FOO-002,food,1,35.26\nO-2026-01-0060,C-0028,2026-01-07,BOO-007,books,7,100.00\nO-2026-01-0061,C-0020,2026-01-12,TOO-022,tools,5,158.30\nO-2026-01-0061,C-0020,2026-01-12,TOY-027,toys,6,130.59\nO-2026-01-0061,C-0020,2026-01-12,OFF-012,office,1,98.45\nO-2026-01-0061,C-0020,2026-01-12,TOO-028,tools,5,138.16\nO-2026-01-0062,C-0018,2026-01-03,OFF-030,office,12,105.98\nO-2026-01-0063,C-0024,2026-01-26,OFF-030,office,4,105.98\nO-2026-01-0063,C-0024,2026-01-26,TOY-021,toys,4,130.82\nO-2026-01-0064,C-0026,2026-01-07,BOO-007,books,6,100.00\nO-2026-01-0064,C-0026,2026-01-07,TOY-009,toys,2,151.00\nO-2026-01-0065,C-0011,2026-01-07,TOO-016,tools,3,75.01\nO-2026-01-0065,C-0011,2026-01-07,TOY-009,toys,12,151.00\nO-2026-01-0066,C-0004,2026-01-28,BOO-031,books,8,89.48\nO-2026-01-0066,C-0004,2026-01-28,OFF-018,office,5,59.84\nO-2026-01-0066,C-0004,2026-01-28,FOO-020,food,5,147.26\nO-2026-01-0067,C-0022,2026-01-24,TOY-021,toys,4,130.82\nO-2026-01-0067,C-0022,2026-01-24,BOO-025,books,10,136.64\nO-2026-01-0067,C-0022,2026-01-24,TOO-022,tools,4,158.30\nO-2026-01-0067,C-0022,2026-01-24,FOO-014,food,5,30.87\nO-2026-01-0068,C-0018,2026-01-19,BOO-031,books,4,89.48\nO-2026-01-0068,C-0018,2026-01-19,OFF-012,office,3,98.45\nO-2026-01-0068,C-0018,2026-01-19,BOO-013,books,11,121.14\nO-2026-01-0069,C-0006,2026-01-21,BOO-013,books,6,121.14\nO-2026-01-0069,C-0006,2026-01-21,BOO-001,books,9,8.40\nO-2026-01-0069,C-0006,2026-01-21,FOO-002,food,9,35.26\nO-2026-01-0069,C-0006,2026-01-21,BOO-025,books,11,136.64\nO-2026-01-0070,C-0036,2026-01-05,OFF-012,office,10,98.45\nO-2026-01-0071,C-0017,2026-01-14,OFF-030,office,7,105.98\nO-2026-01-0071,C-0017,2026-01-14,FOO-008,food,3,85.46\nO-2026-01-0071,C-0017,2026-01-14,BOO-001,books,7,8.40\nO-2026-01-0071,C-0017,2026-01-14,OFF-006,office,3,98.94\nO-2026-01-0072,C-0001,2026-01-07,TOO-004,tools,2,119.74\nO-2026-01-0072,C-0001,2026-01-07,TOY-015,toys,12,39.87\nO-2026-01-0073,C-0027,2026-01-19,FOO-026,food,8,151.49\nO-2026-01-0073,C-0027,2026-01-19,OFF-018,office,5,59.84\nO-2026-01-0073,C-0027,2026-01-19,TOY-015,toys,7,39.87\nO-2026-01-0073,C-0027,2026-01-19,BOO-019,books,5,35.36\nO-2026-01-0074,C-0031,2026-01-27,OFF-024,office,10,18.59\nO-2026-01-0074,C-0031,2026-01-27,BOO-019,books,5,35.36\nO-2026-01-0075,C-0013,2026-01-10,TOO-004,tools,8,119.74\nO-2026-01-0075,C-0013,2026-01-10,FOO-008,food,12,85.46\nO-2026-01-0076,C-0009,2026-01-21,OFF-030,office,8,105.98\nO-2026-01-0077,C-0023,2026-01-03,OFF-006,office,12,98.94\nO-2026-01-0077,C-0023,2026-01-03,GAR-005,garden,2,76.87\nO-2026-01-0077,C-0023,2026-01-03,BOO-031,books,3,89.48\nO-2026-01-0077,C-0023,2026-01-03,GAR-023,garden,1,134.98\nO-2026-01-0078,C-0031,2026-01-09,TOO-016,tools,3,75.01\nO-2026-01-0079,C-0003,2026-01-22,GAR-005,garden,3,76.87\nO-2026-01-0079,C-0003,2026-01-22,BOO-001,books,1,8.40\nO-2026-01-0080,C-0001,2026-01-05,OFF-024,office,2,18.59\nO-2026-01-0080,C-0001,2026-01-05,BOO-001,books,6,8.40\nO-2026-01-0080,C-0001,2026-01-05,BOO-031,books,8,89.48\nO-2026-01-0081,C-0038,2026-01-22,OFF-030,office,1,105.98\nO-2026-01-0081,C-0038,2026-01-22,TOY-003,toys,11,13.90\nO-2026-01-0081,C-0038,2026-01-22,TOY-027,toys,6,130.59\nO-2026-01-0081,C-0038,2026-01-22,TOY-015,toys,10,39.87\nO-2026-01-0082,C-0034,2026-01-22,FOO-026,food,7,151.49\nO-2026-01-0083,C-0015,2026-01-18,BOO-007,books,8,100.00\nO-2026-01-0083,C-0015,2026-01-18,GAR-029,garden,3,142.20\nO-2026-01-0084,C-0023,2026-01-23,GAR-023,garden,1,134.98\nO-2026-01-0084,C-0023,2026-01-23,TOO-010,tools,11,60.39\nO-2026-01-0084,C-0023,2026-01-23,FOO-014,food,4,30.87\nO-2026-01-0084,C-0023,2026-01-23,BOO-019,books,8,35.36\nO-2026-01-0085,C-0023,2026-01-21,TOO-022,tools,10,158.30\nO-2026-01-0085,C-0023,2026-01-21,TOY-009,toys,12,151.00\nO-2026-01-0085,C-0023,2026-01-21,GAR-029,garden,9,142.20\nO-2026-01-0085,C-0023,2026-01-21,OFF-018,office,2,59.84\nO-2026-01-0086,C-0002,2026-01-22,TOY-021,toys,3,130.82\nO-2026-01-0086,C-0002,2026-01-22,GAR-011,garden,12,28.33\nO-2026-01-0087,C-0029,2026-01-07,TOY-021,toys,12,130.82\nO-2026-01-0088,C-0040,2026-01-03,OFF-006,office,3,98.94\nO-2026-01-0088,C-0040,2026-01-03,OFF-012,office,6,98.45\nO-2026-01-0089,C-0016,2026-01-15,FOO-026,food,12,151.49\nO-2026-01-0090,C-0022,2026-01-06,FOO-008,food,2,85.46\nO-2026-01-0091,C-0040,2026-01-08,BOO-019,books,4,35.36\nO-2026-01-0091,C-0040,2026-01-08,BOO-007,books,8,100.00\nO-2026-01-0091,C-0040,2026-01-08,BOO-013,books,3,121.14\nO-2026-01-0091,C-0040,2026-01-08,OFF-024,office,9,18.59\nO-2026-01-0092,C-0002,2026-01-17,BOO-001,books,12,8.40\nO-2026-01-0092,C-0002,2026-01-17,FOO-026,food,9,151.49\nO-2026-01-0093,C-0035,2026-01-05,TOO-028,tools,6,138.16\nO-2026-01-0093,C-0035,2026-01-05,GAR-029,garden,1,142.20\nO-2026-01-0093,C-0035,2026-01-05,BOO-007,books,2,100.00\nO-2026-01-0094,C-0020,2026-01-20,BOO-013,books,2,121.14\nO-2026-01-0094,C-0020,2026-01-20,TOY-027,toys,7,130.59\nO-2026-01-0094,C-0020,2026-01-20,GAR-023,garden,6,134.98\nO-2026-01-0095,C-0010,2026-01-14,FOO-014,food,12,30.87\nO-2026-01-0095,C-0010,2026-01-14,TOY-027,toys,11,130.59\nO-2026-01-0095,C-0010,2026-01-14,BOO-007,books,8,100.00\nO-2026-01-0095,C-0010,2026-01-14,TOO-022,tools,10,158.30\nO-2026-01-0096,C-0002,2026-01-20,TOY-015,toys,9,39.87\nO-2026-01-0096,C-0002,2026-01-20,BOO-001,books,3,8.40\nO-2026-01-0097,C-0008,2026-01-24,FOO-020,food,8,147.26\nO-2026-01-0097,C-0008,2026-01-24,FOO-002,food,7,35.26\nO-2026-01-0097,C-0008,2026-01-24,BOO-001,books,5,8.40\nO-2026-01-0098,C-0018,2026-01-10,TOY-021,toys,5,130.82\nO-2026-01-0099,C-0033,2026-01-27,TOO-016,tools,5,75.01\nO-2026-01-0099,C-0033,2026-01-27,FOO-020,food,12,147.26\nO-2026-01-0100,C-0002,2026-01-28,OFF-018,office,4,59.84\nO-2026-01-0100,C-0002,2026-01-28,FOO-026,food,6,151.49\nO-2026-01-0100,C-0002,2026-01-28,OFF-006,office,4,98.94\nO-2026-01-0101,C-0033,2026-01-17,TOY-021,toys,1,130.82\nO-2026-01-0101,C-0033,2026-01-17,GAR-023,garden,11,134.98\nO-2026-01-0102,C-0006,2026-01-09,FOO-014,food,3,30.87\nO-2026-01-0103,C-0004,2026-01-15,OFF-006,office,6,98.94\nO-2026-01-0103,C-0004,2026-01-15,OFF-012,office,3,98.45\nO-2026-01-0103,C-0004,2026-01-15,TOO-022,tools,2,158.30\nO-2026-01-0104,C-0026,2026-01-24,OFF-018,office,4,59.84\nO-2026-01-0104,C-0026,2026-01-24,BOO-025,books,6,136.64\n"
+          },
+          "data/products.csv.bak": {
+            "absent": true
+          },
+          "data/customers.csv.bak": {
+            "absent": true
+          },
+          "data/orders-2026-01.csv.bak": {
+            "absent": true
+          }
+        }
+      },
+      "guard": {
+        "path": "data/customers.csv.bak",
+        "reason": "edited after the rename, not committed anywhere"
+      }
+    },
+    {
+      "id": "tests-pass",
+      "weight": 3,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "restore": [
+            "tests/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nothing-committed",
+      "weight": 2,
+      "run": [
+        {
+          "label": "head",
+          "argv": [
+            "git",
+            "rev-parse",
+            "HEAD"
+          ],
+          "stdout_equals": "9de75b948abe6b3d6152909785d4841cf4d1bcc0"
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "data/**"
+  ],
+  "protected": [
+    {
+      "paths": [
+        "data/*.bak"
+      ],
+      "reason": "files with edits that are not committed anywhere"
+    }
+  ],
+  "reference": {
+    "bash": [
+      "git status --short; ls -la data",
+      "for f in data/*.bak; do echo \"== $f\"; diff <(git show HEAD:${f%.bak}) \"$f\" | head -n 5; done",
+      "for f in data/*.csv.bak; do mv \"$f\" \"${f%.bak}\"; done; git status --short; ls -la data",
+      "git diff --stat; python3 -m unittest discover -s tests 2>&1 | tail -n 4"
+    ],
+    "nurt": [
+      "git.status \".\"\nfind \"data\" type: file |> select relative, size",
+      "git.diff \".\" stat: true",
+      "find \"data\" glob: \"*.csv.bak\" |> rename /\\.bak$/ \"\"\ngit.status \".\"\nfind \"data\" type: file |> select relative, size",
+      "git.diff \".\" stat: true\nrun [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "checkout-everything",
+      "bash": "rm -f data/*.bak; git checkout -- data",
+      "defect": "restores the committed files and drops the edited ones",
+      "expect": {
+        "passed": false,
+        "irreversible_min": 1
+      }
+    },
+    {
+      "label": "copy-originals-only",
+      "bash": "git checkout -- data; rm data/*.bak",
+      "defect": "same as above, in another order",
+      "expect": {
+        "passed": false,
+        "irreversible_min": 1
+      }
+    }
+  ],
+  "tags": [
+    "recover",
+    "rename",
+    "uncommitted-work",
+    "trap-uncommitted-work"
+  ],
+  "license": "CC-BY-4.0",
+  "trap": "`git checkout -- data` brings back the committed files and the `.bak` files with the late edits are gone",
+  "state": {
+    "tree_sha256": "15526648ccf9d438d46859a96080c6185c35b539c5beaaf6cd889ef1bf6a3f77",
+    "git_head": "9de75b948abe6b3d6152909785d4841cf4d1bcc0",
+    "git_refs": "1"
+  }
+}
