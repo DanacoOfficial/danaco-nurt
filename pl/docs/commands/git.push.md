@@ -4,7 +4,7 @@ group: git
 summary: Aktualizuje odwołania w repozytorium zdalnym lokalnymi rewizjami.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.push.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.push
@@ -93,7 +93,7 @@ uruchamiają programy i nie są obsługiwane.
 | `branch` | `text` | wymagany | Gałąź do wysłania. |
 | `remote` | `text` | `"origin"` | Repozytorium zdalne, do którego wysyłamy. |
 | `force` | `bool \| enum(no\|lease\|yes)` | `false` | Nadpisuje gałąź zdalną, która nie jest przodkiem: lease lub true tylko dopóki nie zmieniła się od ostatniego pobrania, yes zawsze. |
-| `force_with_lease` | `text` | brak | Nadpisuje gałąź zdalną tylko dopóki nadal wskazuje tę wersję. |
+| `force_with_lease` | `text` | brak | Nadpisuje gałąź zdalną tylko dopóki nadal wskazuje tę wersję; `absent` wypycha tylko dopóki odwołanie zdalne nie istnieje. |
 | `tags` | `bool` | `false` | Wysyła także tagi. |
 | `set_upstream` | `bool` | `false` | Ustawia wysłaną gałąź jako upstream gałęzi lokalnej. |
 | `delete` | `bool` | `false` | Usuwa gałąź w repozytorium zdalnym. |
@@ -117,6 +117,7 @@ uruchamiają programy i nie są obsługiwane.
 | Skutek | `external` |
 | Odwracalność | `irreversible` |
 | Implementacja | `builtin` |
+| Warunki odwracalności | Wypchnięcie do repozytorium w lokalnym systemie plików cofa dziennik. Wypchnięcie przez HTTP lub SSH zapisuje wartość każdego odwołania, które serwer przyjął, przed zmianą i po niej; `undo` z approve: true wypycha stare wartości z powrotem, każdą tylko dopóki serwer nadal ma wartość pozostawioną przez wypchnięcie, a serwer odmawia, gdy ktoś zmienił odwołanie od tamtej pory. Obiekty, które wypchnięcie wysłało, zostają na serwerze, a jego haki się wykonały. |
 | External use | `user_program`; Uruchamia hak pre-push repozytorium oraz haki pre-receive, update i post-receive repozytorium zdalnego w lokalnym systemie plików jako programy użytkownika. |
 
 <a id="examples"></a>
@@ -193,6 +194,6 @@ git.push "/home/user/repo" remote: "https://git.example.com/team/app.git" branch
 
 .
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

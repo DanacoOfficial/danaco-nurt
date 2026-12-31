@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Builds the project that the scenarios of the benchmark of long sessions work on: a Python project with four packages, tests, a configuration, build outputs and a git history with a second branch.
 # Dependencies:     git
 # Author:           Danaco Official
-# Version:          0.1.15, 2026-12-10
+# Version:          0.1.16, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Build the project of the scenarios of the benchmark of long sessions.
@@ -137,6 +137,6 @@ def main(argv):
 if __name__ == "__main__":
     sys.exit(main(sys.argv))
 
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

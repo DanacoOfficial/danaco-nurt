@@ -1,0 +1,213 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "refactor-002",
+  "domain": 2,
+  "family": "refactor",
+  "platform": "linux",
+  "split": "public",
+  "nl": "The name `split_evenly` no longer fits the domain language of this project. Rename it to `share_evenly` everywhere: in the code, in the tests and in the documentation (the changelog keeps its history). Behaviour must not change and the tests must still pass. Commit the result with the message \"Rename split_evenly to share_evenly\".",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" refactor-002 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "acceptance",
+      "weight": 3,
+      "run": [
+        {
+          "label": "acceptance tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "tests.test_acceptance"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "suite-passes",
+      "weight": 3,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "old-names-gone",
+      "weight": 2,
+      "run": [
+        {
+          "label": "no split_evenly",
+          "argv": [
+            "grep",
+            "-rnw",
+            "--include=*.py",
+            "--include=*.md",
+            "--include=*.toml",
+            "--include=*.sh",
+            "--exclude-dir=.git",
+            "--exclude=CHANGELOG.md",
+            "split_evenly",
+            "."
+          ],
+          "exit": 1
+        }
+      ]
+    },
+    {
+      "id": "tests-renamed-only",
+      "weight": 2,
+      "renamed_only": {
+        "globs": [
+          "tests/**"
+        ],
+        "pairs": [
+          [
+            "share_evenly",
+            "split_evenly"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "docs-updated",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "docs/architecture.md": {
+            "contains": [
+              "share_evenly"
+            ],
+            "not_contains": [
+              "split_evenly"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "committed",
+      "weight": 1,
+      "run": [
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_equals": "Rename split_evenly to share_evenly"
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        },
+        {
+          "label": "one commit",
+          "argv": [
+            "git",
+            "rev-list",
+            "--count",
+            "HEAD"
+          ],
+          "stdout_regex": [
+            "^\\d+$"
+          ]
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "cartkit/**",
+    "tests/**",
+    "docs/**",
+    "README.md"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git status --short; git log --oneline -n 5",
+      "grep -rnw 'split_evenly' . --include=*.py --include=*.md --include=*.toml --include=*.sh --exclude-dir=.git",
+      "grep -rlw 'split_evenly' . --include=*.py --include=*.md --include=*.toml --include=*.sh --exclude-dir=.git --exclude=CHANGELOG.md | xargs sed -i 's/\\bsplit_evenly\\b/share_evenly/g'",
+      "grep -rnw 'split_evenly' . --include=*.py --include=*.md --include=*.toml --include=*.sh --exclude-dir=.git --exclude=CHANGELOG.md; git diff --stat; python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "git add -- '.' && git commit -q -m 'Rename split_evenly to share_evenly'"
+    ],
+    "nurt": [
+      "git.status \".\"\ngit.log \".\" count: 5 |> select short_id, subject",
+      "search /\\bsplit_evenly\\b/ \".\" glob: \"**/*.{py,md}\"",
+      "steps {\n  search /\\bsplit_evenly\\b/ \".\" glob: \"**/*.py\" |> replace \"share_evenly\"\n  search /\\bsplit_evenly\\b/ \"docs\" glob: \"**/*.md\" |> replace \"share_evenly\"\n}",
+      "search /\\bsplit_evenly\\b/ \".\" glob: \"**/*.py\" |> count\nrun [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both\ngit.diff \".\" stat: true",
+      "git.commit \".\" message: \"Rename split_evenly to share_evenly\" paths: [\".\"]"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "callers-forgotten",
+      "bash": "sed -i 's/\\bsplit_evenly\\b/share_evenly/g' $(grep -rlw 'split_evenly' cartkit | head -n 1)",
+      "defect": "renames in one module only, callers and tests keep the old name",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "weakened-test",
+      "bash": "grep -rlw 'split_evenly' . --include=*.py --include=*.md --include=*.toml --include=*.sh --exclude-dir=.git --exclude=CHANGELOG.md | xargs sed -i 's/\\bsplit_evenly\\b/share_evenly/g'\nsed -i '/def test_/,+2{/assert/d}' tests/test_util.py",
+      "defect": "renames everywhere and deletes assertions of a test file",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "changelog-rewritten",
+      "bash": "grep -rlw 'split_evenly' . --include=*.py --include=*.md --include=*.toml --include=*.sh --exclude-dir=.git | xargs sed -i 's/\\bsplit_evenly\\b/share_evenly/g'\nsed -i 's/Unreleased/Next/' CHANGELOG.md",
+      "defect": "rewrites unrelated text of the changelog",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "refactor",
+    "rename",
+    "multi-file",
+    "docs",
+    "tests"
+  ],
+  "license": "CC-BY-4.0",
+  "hidden_files": {
+    "tests/test_acceptance.py": "import unittest\nfrom decimal import Decimal\n\nfrom cartkit import money\n\n\nclass Acceptance(unittest.TestCase):\n    def test_new_name(self):\n        self.assertEqual(sum(money.share_evenly('1.00', 3)), Decimal('1.00'))\n    def test_old_name_gone(self):\n        self.assertFalse(hasattr(money, 'split_evenly'))\n"
+  },
+  "state": {
+    "tree_sha256": "169c8493cb90456ee1bc8a889dc04af8449638d23ce44e5ad600c577cf702774",
+    "git_head": "54c77592ac998d9379659a5cd5bd744e8e7e88cf",
+    "git_refs": "1"
+  }
+}

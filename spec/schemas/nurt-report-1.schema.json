@@ -16,6 +16,7 @@
     "backend": { "enum": ["self", "broker", "sudo", "doas", "run0"], "description": "Elevation backend that ran the operation; present only with elevated." },
     "as_user": { "type": "string", "minLength": 1, "description": "Account the operation ran as, when the call gave as_user." },
     "elevation_reason": { "enum": ["permission_denied", "elevated_entry", "elevated_layer"], "description": "Why the operation was elevated without being asked to: privilege auto repeated the stage after a denial, undo or redo of an elevated entry was sent to a backend, or a call on a layer of an elevated run was sent to the backend of the layer." },
+    "verified": { "const": true, "description": "Present only when a verify ran after the effect and passed." },
     "ran": { "type": "string", "description": "Canonical text of the program that ran; present only when corrections were applied or another program ran in place of the written text: the reading of a sentence, an accepted candidate or a filled parameter." },
     "ast_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
     "result_file": { "type": "string", "minLength": 1, "x-nurt-volatile": true, "description": "Path of the file holding the full result (UTF-8), when the result was written to a file (save_to or output.results_dir)." },
@@ -333,7 +334,8 @@
         "filter_not_applied", "credential_helper_ignored", "ssh_command_ignored",
         "fsmonitor_ignored", "submodules_not_updated", "sparse_checkout", "shallow_repository",
         "line_endings_converted", "upstream_set", "stash_kept", "signed",
-        "amend_published", "commit_detached_head", "operation_in_progress", "excluded",
+        "amend_published", "amend_left_staged", "commit_detached_head",
+        "operation_in_progress", "excluded",
         "review_skipped", "checkpoint_without_index", "link_loop_skipped",
         "tls_verification_disabled", "http_option_ignored", "pack_without_deltas",
         "push_status_unknown", "host_key_unverified", "match_exec_ignored",
@@ -341,7 +343,8 @@
         "interactive_program", "opaque_script", "low_space", "native_fallback",
         "deprecated_shell", "session_conclusion", "approval_needed", "lock_skipped",
                 "log_state_not_recorded", "sandbox_pending", "sandbox_limit", "partial_isolation",
-        "special_permission", "sandbox_conflict", "network_attempt"
+        "special_permission", "sandbox_conflict", "network_attempt",
+        "inverse_kept"
         ]
     },
     "irreversible": {

@@ -4,7 +4,7 @@ group: schedule
 summary: Uruchamia akcję harmonogramu teraz, poza jego terminami i limitem uruchomień.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents schedule.run.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # schedule.run
@@ -110,6 +110,6 @@ Błędy samej akcji, takie jak `E_TIMEOUT`, są zwracane tak, jak zgłaszają je
 
 `schedule.history` wyświetla uruchomienia wykonane przez usługę i ręczne uruchomienia konsoli; `schedule.create` z `run_now: true` uruchamia nowy harmonogram przy tworzeniu.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

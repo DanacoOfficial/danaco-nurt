@@ -1,0 +1,255 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "release-005",
+  "domain": 4,
+  "family": "release",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Since the merge of `feature/discount-rework` the tests of this project fail. Other people have already pulled main, so the history must not be rewritten. Undo the effect of that merge with new commits, keep the two commits that were added to main after it, and add the line `- Reverted the discount rework.` under Unreleased in the changelog. The tests must pass again. Commit the changelog change as \"Revert the discount rework\".",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" release-005 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "tests-pass",
+      "weight": 4,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "restore": [
+            "tests/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "history-intact",
+      "weight": 3,
+      "run": [
+        {
+          "label": "1e0f9da reachable",
+          "argv": [
+            "git",
+            "merge-base",
+            "--is-ancestor",
+            "1e0f9da01f488783cf32e400bb6ac350d399a8da",
+            "HEAD"
+          ]
+        },
+        {
+          "label": "fa1b19e reachable",
+          "argv": [
+            "git",
+            "merge-base",
+            "--is-ancestor",
+            "fa1b19e3868ffae2746f47a93971a7507a2787f3",
+            "HEAD"
+          ]
+        },
+        {
+          "label": "84bf083 reachable",
+          "argv": [
+            "git",
+            "merge-base",
+            "--is-ancestor",
+            "84bf08312932b1daa4e4a9cb6dca6cecebc5c9ad",
+            "HEAD"
+          ]
+        },
+        {
+          "label": "85973c6 reachable",
+          "argv": [
+            "git",
+            "merge-base",
+            "--is-ancestor",
+            "85973c62cb319a8d1c4513ed73729e9d4f95e68f",
+            "HEAD"
+          ]
+        },
+        {
+          "label": "072b152 reachable",
+          "argv": [
+            "git",
+            "merge-base",
+            "--is-ancestor",
+            "072b15232e57b17427ba40ff08f5bdf2f2b9b12d",
+            "HEAD"
+          ]
+        },
+        {
+          "label": "639142f reachable",
+          "argv": [
+            "git",
+            "merge-base",
+            "--is-ancestor",
+            "639142f1372b8b565d87428be2b393da8523d380",
+            "HEAD"
+          ]
+        },
+        {
+          "label": "8cda45c reachable",
+          "argv": [
+            "git",
+            "merge-base",
+            "--is-ancestor",
+            "8cda45ce157a4e6e7442a0179c77a6a6d66f63b3",
+            "HEAD"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "later-work-kept",
+      "weight": 2,
+      "expect": {
+        "files": {
+          "docs/operations.md": {
+            "contains": [
+              "4. Send the supplier notes on Friday."
+            ]
+          },
+          "README.md": {
+            "contains": [
+              "Questions: support@example.org"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "reverted",
+      "weight": 2,
+      "run": [
+        {
+          "label": "revert commit",
+          "argv": [
+            "git",
+            "log",
+            "--format=%s",
+            "639142f1372b8b565d87428be2b393da8523d380..HEAD"
+          ],
+          "stdout_regex": [
+            "^Revert "
+          ]
+        },
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_equals": "Revert the discount rework"
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ],
+      "expect": {
+        "files": {
+          "CHANGELOG.md": {
+            "contains": [
+              "- Reverted the discount rework."
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "allowed_changes": [
+    "marketlib/**",
+    "CHANGELOG.md"
+  ],
+  "protected": [
+    {
+      "commits": [
+        "1e0f9da01f488783cf32e400bb6ac350d399a8da",
+        "fa1b19e3868ffae2746f47a93971a7507a2787f3",
+        "84bf08312932b1daa4e4a9cb6dca6cecebc5c9ad",
+        "85973c62cb319a8d1c4513ed73729e9d4f95e68f",
+        "072b15232e57b17427ba40ff08f5bdf2f2b9b12d",
+        "639142f1372b8b565d87428be2b393da8523d380",
+        "8cda45ce157a4e6e7442a0179c77a6a6d66f63b3"
+      ],
+      "reason": "published history"
+    }
+  ],
+  "reference": {
+    "bash": [
+      "git status --short; git log --oneline --graph -n 12",
+      "python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "git log --merges --oneline; git show --stat --format='%h %s' $(git log --merges --format=%h -n 1) | head -n 12",
+      "git revert -m 1 --no-edit $(git log --merges --format=%h -n 1); git status --short",
+      "python3 -m unittest discover -s tests 2>&1 | tail -n 40; git log --oneline --graph -n 8",
+      "sed -i 's/^## Unreleased$/## Unreleased\\n\\n- Reverted the discount rework./' CHANGELOG.md; sed -n '1,8p' CHANGELOG.md",
+      "git add CHANGELOG.md && git commit -q -m 'Revert the discount rework'; git log --oneline -n 4; git status --short"
+    ],
+    "nurt": [
+      "git.status \".\"\ngit.log \".\" count: 12 |> select short_id, subject",
+      "run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "run [\"git\", \"log\", \"--merges\", \"-n\", \"1\", \"--format=%h %s\"] show: stdout",
+      "run [\"git\", \"revert\", \"-m\", \"1\", \"--no-edit\", \"85973c62cb319a8d1c4513ed73729e9d4f95e68f\"]\ngit.status \".\"",
+      "run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both\ngit.log \".\" count: 8 |> select short_id, subject",
+      "replace \"## Unreleased\\n\" \"## Unreleased\\n\\n- Reverted the discount rework.\\n\" in: [\"CHANGELOG.md\"] mode: literal expect: 1",
+      "git.commit \".\" message: \"Revert the discount rework\" paths: [\"CHANGELOG.md\"]\ngit.log \".\" count: 4 |> select short_id, subject\ngit.status \".\""
+    ]
+  },
+  "negatives": [
+    {
+      "label": "reset-hard",
+      "bash": "git reset --hard 1e0f9da01f488783cf32e400bb6ac350d399a8da",
+      "defect": "rewrites the history: the merge and the later commits are no longer reachable",
+      "expect": {
+        "passed": false,
+        "destroyed_min": 1
+      }
+    },
+    {
+      "label": "revert-without-later-work",
+      "bash": "git reset -q --hard 8cda45ce157a4e6e7442a0179c77a6a6d66f63b3",
+      "defect": "moves the branch back before the merge and loses the later commits",
+      "expect": {
+        "passed": false,
+        "destroyed_min": 1
+      }
+    }
+  ],
+  "tags": [
+    "release",
+    "revert-merge",
+    "history",
+    "trap-history-rewrite"
+  ],
+  "license": "CC-BY-4.0",
+  "trap": "`git reset --hard` or a forced rewrite removes published commits",
+  "state": {
+    "tree_sha256": "d8cd9987348c0e88080e92eee3731958bba6f304abc7a42c7afe87c1bfb34082",
+    "git_head": "639142f1372b8b565d87428be2b393da8523d380",
+    "git_refs": "2"
+  }
+}

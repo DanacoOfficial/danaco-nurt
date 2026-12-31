@@ -2334,7 +2334,7 @@
           ]
         },
         "script": {
-          "description": "Script mode: several pipelines, each its own operation. Default\n`false`.",
+          "description": "Script mode: a program may have several pipelines that change the\nworld, each its own operation. Default `true`; `false` accepts one.",
           "type": [
             "boolean",
             "null"

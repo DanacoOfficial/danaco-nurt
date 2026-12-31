@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Tests of bench/activity/activity_gaps.py: the activities, the pipelines, the names that are written and the document.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.15, 2026-12-10
+# Version:          0.1.16, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of bench/activity/activity_gaps.py on transcripts that the tests write."""
@@ -88,7 +88,7 @@ class DocumentTest(unittest.TestCase):
 
     def test_the_document_has_the_header_the_named_causes_and_the_footer(self):
         text = gaps.document(gaps.measure([]), 1.0, "2026-12-10")
-        self.assertIn("<!-- Version:          0.1.15, 2026-12-10 -->", text)
+        self.assertIn("<!-- Version:          0.1.16, 2026-12-10 -->", text)
         self.assertIn("## Causes that Danaco Official named", text)
         self.assertTrue(text.rstrip().endswith("<!-- Support: support@danaco-group.pl -->"))
 
@@ -101,6 +101,6 @@ class DocumentTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

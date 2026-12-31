@@ -4,7 +4,7 @@ group: network
 summary: Łączy się z serwerem WebSocket, wysyła wiadomości i zwraca wiadomości, które serwer odsyła.
 since: 0.1.6
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents ws.connect.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # ws.connect
@@ -166,6 +166,6 @@ ws.connect "wss://intranet.example.org/ws" ca: "/home/user/tls/ca.pem" send: "st
 
 `http.serve`, `http.request`, `select`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

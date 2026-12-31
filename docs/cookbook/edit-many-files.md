@@ -2,7 +2,7 @@
 category: edit-many-files
 title: Editing many files
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ title: Editing many files
 <!-- Responsibility:   Documents Editing many files. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-11-27 -->
+<!-- Version:          0.1.16, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Editing many files
 
@@ -526,6 +526,6 @@ patch from: "/home/user/dl/change.diff" root: "/home/user/app" strip: 1
 /home/user/app/a.txt
 ```
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

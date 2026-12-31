@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Integrator guide. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-18 -->
+<!-- Version:          0.1.16, 2026-12-18 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Integrator guide
@@ -29,7 +29,7 @@ Examples for model SDKs and agent frameworks: `integrations/examples/`.
 | Interface | Transport | Use | Events | Isolation |
 |---|---|---|---|---|
 | `nurt serve --stdio` | JSON-RPC 2.0 (`nurt-rpc/1`) over standard input and output of a child process | agent runtimes and services; one process per session or workspace | notifications `nurt/event` in the same stream | separate process; a crash of the console does not stop the host |
-| `nurt serve --socket <path>` | reserved for a transport over a Unix domain socket or a named pipe; the option is recognised and ends with exit code 3 in every build of release <!-- current-version -->0.1.15<!-- /current-version --> | none; connect with `nurt serve --stdio` | none | none |
+| `nurt serve --socket <path>` | reserved for a transport over a Unix domain socket or a named pipe; the option is recognised and ends with exit code 3 in every build of release <!-- current-version -->0.1.16<!-- /current-version --> | none; connect with `nurt serve --stdio` | none | none |
 | `libnurt` (`nurt.h`) | C ABI in the host process | short calls without effects: `nurt_check`, `nurt_describe`, `nurt_correct`; hosts without child processes | callback `nurt_event_cb` | none; a fault in the library stops the host |
 | `nurt mcp --stdio` | Model Context Protocol over standard input and output | MCP clients: desktop and editor assistants, frameworks with MCP support | MCP notifications | separate process |
 | `nurt mcp --http <address>` | Model Context Protocol, streamable HTTP | a server shared over the network | MCP notifications | separate process |
@@ -85,6 +85,6 @@ A call error replaces the result with the `error` object; the codes and their ma
 {"jsonrpc": "2.0", "id": 2, "error": {"code": -32002, "message": "the call was cancelled", "data": {"status": "NURT_E_CANCELLED"}}}
 ```
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

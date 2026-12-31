@@ -2,7 +2,7 @@
 title: Danaco Nurt
 order: 1
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 1
 <!-- Responsibility:   Documents Danaco Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-05 -->
+<!-- Version:          0.1.16, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Danaco Nurt
 
@@ -32,19 +32,21 @@ The command line program `nurt` runs programs in a terminal and in scripts. Othe
 | [Trash and undo](trash.md) | Recording, undoing and redoing changes |
 | [Configuration](configuration.md) | Files, levels and keys |
 | [Integration](integration.md) | Tool definitions, MCP and libraries |
-| [Commands](../commands/README.md) | One page for each of the 237 commands |
+| [Commands](../commands/README.md) | One page for each of the 242 commands |
 | [Cookbook](../cookbook/README.md) | Programs for common tasks |
 | [Cheat sheets](../cheatsheets/nurt-for-bash-users.md) | Habits of bash and PowerShell and their forms in Nurt |
 | [Node.js to Nurt](../guides/nodejs-to-nurt.md) | What a Node.js script does and the form of Nurt that does the same |
 | [Specification](../../spec/catalog.md) | Language, catalog, report, trash and configuration |
+| [Shell scripts](shell-scripts.md) | Scripts that run unchanged through `nurt bash` and `nurt sh`: result, method, undo and known differences |
+| [npm packages](npm-compatibility.md) | Packages and projects that run unchanged in `nurt node` and `nurt npm`: result, method and known differences |
 | [Compatibility](compatibility.md) | Names and the Danaco Nurt Compatible program |
 | [Versioning and support](versioning.md) | Versions, deprecation and supported systems |
 | [Security](security.md) | Reporting vulnerabilities and the security model |
 
 ## Commands
 
-The catalog has 237 commands. The 38 core commands cover files, text, records, programs, the log, the trash and help. The other commands belong to 22 optional groups such as `git`, `code`, `archive` and `network`.
+The catalog has 242 commands. The 38 core commands cover files, text, records, programs, the log, the trash and help. The other commands belong to 22 optional groups such as `git`, `code`, `archive` and `network`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

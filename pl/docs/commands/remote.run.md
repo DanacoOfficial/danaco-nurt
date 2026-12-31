@@ -4,7 +4,7 @@ group: remote
 summary: Uruchamia program języka na innym hoście i zwraca jego rekordy.
 since: 0.1.6
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents remote.run.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remote.run
@@ -197,6 +197,6 @@ remote.run "win02" "services" via: winrm user: "admin" engine: upload engine_fil
 
 `remote.exec` uruchamia wiersz poleceń hosta i działa tam, gdzie nie zainstalowano silnika; polecenia grup `hyperv` i `iis` uruchamia się na hoście z systemem Windows przez `remote.run`, na przykład `remote.run "win01" "vm.list" via: winrm user: "admin"`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

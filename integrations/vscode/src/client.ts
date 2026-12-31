@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
@@ -6,7 +6,7 @@
 // Responsibility:   Source file integrations/vscode/src/client.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.15, 2026-11-27
+// Version:          0.1.16, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import * as vscode from "vscode";
@@ -14,7 +14,6 @@ import {
   LanguageClient,
   LanguageClientOptions,
   ServerOptions,
-  TransportKind,
 } from "vscode-languageclient/node";
 import { serverArguments } from "./executable";
 import { CONFIGURATION_SECTION, readSettings } from "./settings";
@@ -35,10 +34,11 @@ export class LanguageServer implements vscode.Disposable {
     if (!settings.languageServerEnabled) {
       return;
     }
+    // Without a transport the client uses the standard streams; with one it adds the
+    // argument --stdio, which `nurt lsp` refuses.
     const serverOptions: ServerOptions = {
       command: settings.executable,
       args: serverArguments(),
-      transport: TransportKind.stdio,
     };
     const clientOptions: LanguageClientOptions = {
       documentSelector: [
@@ -95,6 +95,6 @@ export class LanguageServer implements vscode.Disposable {
   }
 }
 
-// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

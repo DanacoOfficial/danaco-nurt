@@ -4,7 +4,7 @@ group: network
 summary: Wysyła żądanie HTTP i zwraca odpowiedź, opcjonalnie jako tekst lub Markdown.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents http.request.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # http.request
@@ -123,6 +123,7 @@ połączeń, zanim zostaną otwarte.
 | `offset` | `int` | `0` | Liczba znaków treści do pominięcia. |
 | `cache` | `enum(bypass\|use\|revalidate\|only)` | `bypass` | Ignoruje pamięć podręczną odpowiedzi, używa jej, ponownie weryfikuje odpowiedzi z pamięci podręcznej albo odpowiada tylko z pamięci podręcznej bez sieci. |
 | `unchanged_since` | `text` | brak | Etag znanej wersji; niezmieniona odpowiedź nie zwraca treści. |
+| `inverse` | `text` | brak | Program Nurt, który cofa żądanie zmieniające stronę zdalną (post, put, patch, delete). Silnik sprawdza go przed żądaniem i przechowuje w dzienniku razem z wpisem, a `undo` wpisu go wykonuje; bez niego takie żądanie pozostaje nieodwracalne. Nie może zawierać sekretów: dziennik przechowuje jego tekst. |
 | `timeout` | `duration` | `30s` | Limit czasu żądania. |
 | `follow_redirects` | `bool` | `true` | Wykonuje przekierowania. |
 | `max_redirects` | `int` | `10` | Maksymalna liczba wykonywanych przekierowań. |
@@ -231,6 +232,6 @@ http.request "https://api.example.com/items" method: post json: {name: "demo"} |
 
 `http.download`, `network.resolve`, `undo`, `help group: "network"`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

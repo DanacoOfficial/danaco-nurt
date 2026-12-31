@@ -3,7 +3,7 @@ name: session-context
 description: Co sesja pamięta (ostatni wynik, zmienione pliki, nieudane wywołania) i parametr, który uzupełnia w wywołaniu, które go pomija.
 commands: [context, session.changes, session.summary, info, read, find, summarize]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [context, session.changes, session.summary, info, read, find, summariz
 <!-- Responsibility:   Guide: the facts of a session, the conclusions Nurt draws from them and the answer in sentences of a natural-language command. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-10 -->
+<!-- Version:          0.1.16, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="session-context"></a>
@@ -87,6 +87,19 @@ reguł i bez modelu języka:
   zmieniły się pliki, albo `context`. Fakty trzymają czasy 20 ostatnich
   przebiegów (`timings`).
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<a id="the-base-of-the-session"></a>
+
+## Katalog bazowy sesji
+
+Sesja, która nie podała `base` i w trzech kolejnych wywołaniach pisała
+bezwzględne ścieżki pod jednym katalogiem, dostaje ten katalog jako
+propozycję, raz, we wpisie `session_conclusion` w `notable`: `detail` to zdanie,
+a po `; next: ` program `session base: "/srv/app/api"`. Propozycja dotyczy
+katalogu o co najmniej trzech składnikach, więc `/srv` ani `/home/user` nigdy
+nie jest proponowany, i jest składana raz na sesję. Po tym programie dalsze
+wywołania sesji piszą ścieżki względem katalogu bazowego, a wyniki pokazują
+ścieżki względem niego.
+
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

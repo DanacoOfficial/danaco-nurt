@@ -4,7 +4,7 @@ group: core
 summary: Check a change with a pipeline and roll the change back when the check fails.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `verify` command: check a change with a pipeline and roll the change back when the check fails. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # verify
@@ -87,7 +87,7 @@ steps {
 A script, a program of several statements, that ends with a `verify` statement
 is the same block: the statements after the leading `params` and `define`
 statements are its steps, so that a script of several pipelines needs no
-`steps` and no `script: true`. `verify` ends only a block or a script at the
+`steps`. `verify` ends only a block or a script at the
 top of the program; it is an error (`E_ARG`) in a block inside another
 construct and in a block that has no step before it.
 
@@ -228,6 +228,6 @@ verify allow_incomplete: true
 
 `assert`, `project.check`, `undo`, `history`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

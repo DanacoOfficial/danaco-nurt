@@ -2,7 +2,7 @@
 title: Security
 order: 12
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 12
 <!-- Responsibility:   Security of Danaco Nurt: how to report a vulnerability and the guarantees of the console. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Security
 
@@ -24,7 +24,7 @@ Suspected vulnerabilities are reported by e-mail to `support@danaco-group.pl` wi
 |---|---|
 | Check before effect | Names, parameters and types are validated against the catalog before any effect takes place |
 | No shell | Programs do not pass through a shell; a path is one value and is not split or expanded |
-| One effect per program | A program with more than one changing or running command is rejected with `E_ONE_EFFECT` |
+| One effect per pipeline | A pipeline with more than one changing or running stage is rejected with `E_ONE_EFFECT`; every line of a program is an operation of its own, and the call parameter `script: false` accepts one |
 | Report | Each run reports its targets, unusual effects and irreversible effects |
 | Trash | Changes to files are recorded and can be undone within the retention limits |
 | Secrets | Parameters marked `secret` in the catalog are masked in the log, the report and printed trees |
@@ -80,6 +80,6 @@ The nearest forms that keep the properties are, from the safest:
 
 The binding is declared by the account that installs the extension, in the manifest `nurt-ext.toml`, and covers a fixed set of types: integers, `bool`, `f64`, a text passed as a `const char *` or as a pointer and a length, and a result that is one of these or a text that the library owns. It has no structures, callbacks, variadic functions or output buffers. The signature is the declaration of the account: a function that does not have it is a defect of the extension, as in any native extension, which is why the form is off by default and every call is reported as an irreversible effect. The rules of the binding are in [Extensions](../reference/extensions.md).
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

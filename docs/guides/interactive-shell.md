@@ -3,7 +3,7 @@ name: interactive-shell
 description: The interactive session as the daily shell: the startup file, aliases, functions, the prompt, edit modes and key bindings, history references, fc, and the completion of the arguments of other programs.
 commands: [run, write, read]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [run, write, read]
 <!-- Responsibility:   Guide: the interactive session as the daily shell: the startup file, aliases, functions, the prompt, edit modes and key bindings, history references, fc, and the completion of the arguments of other programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # interactive-shell
@@ -52,7 +52,7 @@ A function defined in the startup file, or typed in the session, is available in
 |---|---|
 | `source "file"` | Run the statements of a file; a file that is not `.nurt` is translated. |
 | `export NAME=value ...`, `export`, `unset NAME ...` | Set, list and remove the variables that the programs started by the shell without the engine receive. In a call of `nurt -c` with a session name they are kept for the next call. |
-| `cd [directory]` | Make a directory the base directory of the session; without a directory, write it. A call of `nurt -c` with a session name keeps it for the next call. |
+| `cd [directory]`, `cd -`, `pwd` | Make a directory the base directory of the session; `~` is the home directory and `cd -` returns to the directory before the last `cd`. Without a directory `cd` writes the base directory, as `pwd` does. A call of `nurt -c` with a session name keeps it for the next call. |
 | `shell_history [count]` | List the lines of the session with their numbers. |
 | `fc [-e editor] [-lnr] [first [last]]`, `fc -s [old=new] [line]` | List lines, edit them in an editor and run the result, or run a line again. |
 | `complete ...` | Declare, import, list or remove the completion of the arguments of other programs. |
@@ -61,7 +61,7 @@ An alias is expanded in the first word of every stage of a line, once in a chain
 
 ## The prompt
 
-`session.prompt` of the configuration and `prompt "format"` set the format of the left prompt. A format is text with placeholders in braces; `{{` and `}}` write the braces.
+The prompt of the product shows the base directory, the branch of its git repository, and after a line that failed the exit code in brackets: `Nurt /srv/app (main) [1]>`. `session.prompt` of the configuration and `prompt "format"` set the format of the left prompt. A format is text with placeholders in braces; `{{` and `}}` write the braces.
 
 | Placeholder | Value |
 |---|---|
@@ -71,6 +71,8 @@ An alias is expanded in the first word of every stage of a line, once in a chain
 | `{time}`, `{time:+02:00}` | The time of day `HH:MM:SS` in UTC, or with a fixed offset. |
 | `{user}`, `{host}`, `{jobs}`, `{sigil}`, `{shell}`, `{nl}` | The account, the host, the number of background jobs, `$` or `#` for an administrator, `Nurt`, a line break. |
 | `{red}`, `{green}`, `{yellow}`, `{blue}`, `{magenta}`, `{cyan}`, `{white}`, `{black}`, `{gray}`, `{gold}`, `{silver}`, `{bold}`, `{dim}`, `{reset}` | Colours and weight; nothing when the output has no colours. |
+
+## A prompt from a function
 
 A function gives the prompt when it is named `prompt`, is defined in the session or in the startup file, and `prompt "format"` has not been given. It receives the facts it declares as parameters (`code`, `dir`, `git`, `jobs`, `time`, `user`, `host`), and the text it returns is the prompt:
 
@@ -84,7 +86,18 @@ A function that fails is reported once and the default prompt returns.
 
 ## Editing a line
 
-The edit mode is `emacs` (default) or `vi`. A statement is complete when its brackets, texts and the pipe `|>` at the end of the line are closed; Enter before that inserts a line break, so a statement of many lines is edited as one. Ctrl-R searches the history backwards; the history is the file `history.txt` of the state directory. In the emacs mode `Alt-e` opens the line in the editor named by `VISUAL` or `EDITOR` (`vi`, `notepad` on Windows).
+The edit mode is `emacs` (default) or `vi`. A statement is complete when its brackets, texts and the pipe `|>` at the end of the line are closed; Enter before that inserts a line break, so a statement of many lines is edited as one. Ctrl-R searches the history backwards; the history is the file `history.txt` of the state directory. `Ctrl-_` takes back the last edit of the line. In the emacs mode `Alt-e` opens the line in the editor named by `VISUAL` or `EDITOR` (`vi`, `notepad` on Windows).
+
+While a line is typed, the rest of the last line of the history with the same start stands behind the cursor in grey; the right arrow accepts it. The first word of a stage shows whether it runs something: a command of Nurt is gold and bold, a word of another shell, an alias, a function or a program of `PATH` is gold, and a word that runs nothing is red. When a line with such a word fails, the session names the word that was probably meant:
+
+```text
+Nurt /srv/app> cta notes.txt
+nurt: `cta` is not a command or a program; did you mean `cat`?
+```
+
+## Completion and keys
+
+`Tab` completes the word at once when one choice is left, completes the common start of several choices, and shows them in a menu with their meaning. The first word completes to commands, words of the session, aliases, functions and programs, a later word of a command to its parameters or to a path in quotes. A path with a space is put in quotes. The result of a program that is one text, such as that of `echo`, is written without a table.
 
 `bind "key" action` takes a key written as `ctrl-x`, `alt-f`, `shift-tab`, `f5`, `up`, `ctrl-right` (`+` may replace `-`) and one of the actions: `accept`, `newline`, `clear-line`, `clear-screen`, `complete`, `history-search`, `history-previous`, `history-next`, `hint-accept`, `left`, `right`, `line-start`, `line-end`, `word-left`, `word-right`, `delete-word-left`, `delete-word-right`, `kill-line`, `kill-line-start`, `kill-word-left`, `kill-word-right`, `yank`, `undo`, `redo`, `edit-in-editor`, `cancel`, `eof` and `none`, or `insert "text"`.
 
@@ -105,7 +118,7 @@ References are read outside texts and comments; `\!` keeps the mark. A reference
 
 ## Completion of the arguments of other programs
 
-The commands of the language complete from the catalog. For other programs the shell completes from rules.
+The commands of the language complete from the catalog. For other programs the shell completes from rules. The shell brings rules for `git` (subcommands, branches, tags and remotes), `cargo`, `npm`, `docker`, `podman`, `systemctl`, `ssh`, `scp`, `sftp`, `man`, `which`, `sudo`, `mkdir` and `rmdir`; a declared rule that offers a word for the same place replaces them.
 
 ```text
 complete git words: "status commit checkout"
@@ -116,6 +129,8 @@ complete import "/usr/share/fish/vendor_completions.d/git.fish"
 complete learn rg
 complete list args: git-branches prefix: "ma"
 ```
+
+## Forms of complete
 
 | Form | Meaning |
 |---|---|
@@ -132,6 +147,27 @@ The sources of `args:` are `files`, `directories`, `commands` (the programs of `
 
 When the word is a flag and the program has no rule, the shell runs `PROGRAM --help` once, for a program that is a file of a directory of `PATH`, without a terminal and without input, for at most two seconds, reads at most 256 KiB of the output and keeps the flags it finds. `complete learn off` turns that off.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+## Comparison with fish and nushell
+
+`tests/system/interactive-terminal/terminal_compare.py` types the same keys into every shell in an emulated terminal of 100 columns and reads the screen. Each shell starts without settings of the user. Measured on 30 December 2026 on Debian 13 with fish 4.0.2 and nushell 0.118.0; the cases were chosen by the authors of Nurt.
+
+| Result | Nurt | fish | nushell |
+|---|---|---|---|
+| Cases passed, of 26 | 25 | 25 | 21 |
+| Start to the first key, median | 44 ms | 31 ms | 12 ms |
+| Key to its picture, median | 0.5 ms | 0.4 ms | 1.5 ms |
+
+## Cases of the comparison
+
+The cases cover suggestions from the history, `Tab`, colours, the search of the history, unfinished and pasted lines, Ctrl+C and Ctrl+Z, full-screen programs, the change of the window size, wide letters, words, undo of an edit, the prompt and `cd`. These cases differ:
+
+| Case | Nurt | fish | nushell |
+|---|---|---|---|
+| `Tab` completes the subcommands of git | yes | yes | no |
+| `Tab` completes the branches of the repository | yes | yes | no |
+| A known and an unknown command have different colours while typing | yes | yes | no |
+| A misspelled command is answered with the right name | yes | no | no |
+
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -3,7 +3,7 @@ name: remote
 description: Running programs on other hosts through ssh or WinRM, without PowerShell remoting: records as results.
 commands: [remote.run, remote.exec]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [remote.run, remote.exec]
 <!-- Responsibility:   Guide: running programs on other hosts through ssh or WinRM, without PowerShell remoting: records as results. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remote
@@ -68,6 +68,6 @@ What a remote program changes is recorded by the remote engine, and the local tr
 
 The unit tests run on every system: the messages of `nurt serve`, the command line of `ssh`, the SOAP messages and the steps of WinRM with a scripted connection, the upload of a temporary engine over a scripted WinRM service of a Windows host (the portions, the pipe, the sum, the cleanup and a transfer that breaks), the download of a release signed with a key of the test through `curl` and `gpg` (a valid, a broken and a foreign signature, a changed archive), the NTLM messages, and the reading of HTTP. The phases of a temporary engine run for real in the tests: on Linux through the local `sh`, on Windows through the local `cmd.exe /c`, as the login shell of OpenSSH for Windows runs them, with the PowerShell scripts of the probe, the upload, the cache and the cleanup. The scenario `tools/windows/remote-check.nurt` runs both commands against a Windows host over ssh and over WinRM and against a Linux host over ssh, and a temporary engine against Windows, Linux and macOS; the names of the hosts and of the release archives are written into it, the credentials come from the variables of the environment.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -2,7 +2,7 @@
 title: Packages (npm and npx)
 order: 15
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 15
 <!-- Responsibility:   Documents the npm and npx personalities of Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-05 -->
+<!-- Version:          0.1.16, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Packages (npm and npx)
 
@@ -60,6 +60,8 @@ command belongs to the command.
 | `--omit=optional` | leaves the optional dependencies out |
 | `--ignore-scripts` | runs no lifecycle scripts |
 | `--offline` | uses only the cache and local files |
+| `--prefer-offline` | takes a package document from the cache at any age and asks the registry only for a missing one |
+| `--prefer-online` | asks the registry whether each package document in the cache is current |
 
 A specifier is `name`, `name@<range>`, `name@<tag>`, `@scope/name@<range>`,
 `alias@npm:name@<range>`, a folder (`./lib`, `file:../lib`, linked into
@@ -75,13 +77,33 @@ installed without asking the registry for package documents.
 
 Every tarball is checked against its `integrity` (SHA-512, SHA-384, SHA-256 or
 SHA-1) before it is unpacked; a mismatch stops the installation with
-`EINTEGRITY`. Tarballs are kept in the cache under their SHA-512. Packages whose
-`os` or `cpu` exclude the computer are skipped when optional and refused with
+`EINTEGRITY`. Tarballs are kept in the cache under their SHA-512. Package
+documents are kept there too: a document is used without a request for as long as
+the registry allows (`max-age`), later the registry is asked whether it changed
+(`ETag`). A version that a kept document lacks is looked up in a new one, and
+`view` always asks the registry. Packages whose
+`os`, `cpu` or `libc` (`glibc` or `musl`, told on Linux by the dynamic loader of
+the system) exclude the computer are skipped when optional and refused with
 `EBADPLATFORM` otherwise.
 
 The lockfile is `package-lock.json` version 3 (`npm-shrinkwrap.json` is read
 when present); the placed tree is also recorded in
 `node_modules/.package-lock.json`.
+
+## Workspaces
+
+The field `workspaces` of the root `package.json` (a list of patterns, or an
+object whose `packages` is such a list) names the folders of the workspaces: a
+literal path, a path with `*` or `?` inside a segment, `**` for any depth, and
+`!` in front of a pattern to remove folders. A folder with a `package.json` is a
+workspace. `install` and `ci` link every workspace into the root `node_modules`
+under its name, place the dependencies of all the workspaces in the root
+`node_modules` (a conflicting version goes to the `node_modules` of the
+workspace that needs it) and record the workspaces in `package-lock.json` as
+`packages/<folder>` entries and as `link` entries. A folder that leaves the
+list is never deleted. `--workspace=<name or folder>` (`-w`, repeatable) and
+`--workspaces` run `run-script` and `test` in the selected workspaces, in the
+order of their folders; the exit code is the first non-zero code.
 
 ## Trash and undo
 
@@ -139,6 +161,11 @@ arguments and `npm ci` run the scripts `preinstall`, `install`, `postinstall`,
 gets a warning: native addons are built by `node-gyp`, which is not part of
 Nurt.
 
+A script of the project prints a banner on the standard output before it runs: a
+blank line, `> name@version event`, the command (every line after `> `) and a
+line break. `npx`, `npm exec` and the scripts of dependencies print none, and the
+setting `loglevel=silent` turns the banner off.
+
 A script runs in the folder of its package through `/bin/sh -c` on Unix and
 `%ComSpec% /d /s /c` on Windows; the setting `script-shell` names another
 shell, and the shell of Nurt is used when neither exists. `PATH` starts with the
@@ -172,7 +199,7 @@ The settings come, from the weakest to the strongest, from the user file
 | `registry` | `https://registry.npmjs.org/` | the registry |
 | `@<scope>:registry` | `registry` | the registry of a scope |
 | `//<host>/<path>/:_authToken` | none | the token sent as `Authorization: Bearer` to that registry |
-| `cache` | `$HOME/.npm/_nurt` | the cache of tarballs, of npx packages and of the links |
+| `cache` | `$HOME/.npm/_nurt` | the cache of tarballs, of package documents, of npx packages and of the links |
 | `prefix` | `$HOME/.npm-global` | the target of `--global` |
 | `save-exact` | `false` | records exact versions |
 | `save-prefix` | `^` | the prefix of a recorded version |
@@ -191,6 +218,6 @@ The settings come, from the weakest to the strongest, from the user file
 | 1 | a failure, with a message `npm error ...` on the error stream; `ls` with missing or invalid dependencies; `outdated` with outdated packages; `audit` with advisories at or above `audit-level` |
 | other | the exit code of the script or command run by `run`, `test`, `exec`, `npx` |
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

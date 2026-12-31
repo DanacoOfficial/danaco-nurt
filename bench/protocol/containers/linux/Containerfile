@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,11 +6,12 @@
 # Responsibility:   Container image of the Linux tasks of nurt-bench.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.15, 2026-11-28
+# Version:          0.1.16, 2026-11-28
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Image of the Linux tasks of nurt-bench: bash with the usual command line
-# programs, Python for the oracle, Git, and the executables under test.
+# programs, Python 3.12 (the oracle of the complex set needs 3.12 or later),
+# Git, SQLite for the data tasks, and the executables under test.
 # Build context: a directory holding the release executables `nurt` and
 # `nurt-bench` for x86_64-unknown-linux-musl and the directory `bench/`.
 # The base image is named by its digest, so that a build on another day starts
@@ -26,7 +27,7 @@ RUN apt-get update \
  && apt-get install --yes --no-install-recommends \
       bash coreutils findutils grep sed gawk diffutils patch file \
       tar gzip bzip2 xz-utils zstd zip unzip \
-      git ca-certificates curl jq python3 procps psmisc \
+      git ca-certificates curl jq python3 sqlite3 procps psmisc \
  && rm -rf /var/lib/apt/lists/*
 
 COPY nurt nurt-bench /usr/local/bin/
@@ -38,6 +39,6 @@ WORKDIR /opt/nurt-bench
 
 ENTRYPOINT ["/usr/local/bin/nurt-bench"]
 
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

@@ -4,7 +4,7 @@ group: core
 summary: Przeszukuje zawartość plików w poszukiwaniu tekstu, wyrażeń regularnych lub wzorców składni.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents search.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # search
@@ -50,7 +50,16 @@ Pliki binarne są pomijane i liczone (godne uwagi `binary_skipped`), chyba że p
 
 `sort: path` zachowuje kolejność przejścia (korzenie w podanej kolejności, następnie w głąb według nazwy) lub rekordów wejściowych i tworzy rekordy w miarę przeszukiwania plików. `sort: modified` umieszcza najpierw ostatnio zmodyfikowane pliki, `sort: count` pliki z największą liczbą dopasowań, a `sort: rank` pliki pasujące do największej liczby wzorców, następnie z największą liczbą dopasowań, następnie o najpłytszych ścieżkach; te kolejności najpierw przeszukują każdy plik. Z `adaptive: true` i limitem liczby rekordów (na przykład `|> first 50`) pliki z największą liczbą dopasowań są pokazywane w całości, dopóki rekordy mieszczą się w limicie, a pozostałe pliki są podawane jako jeden rekord `match` z `count` i `summarized: true`.
 
-`scope`, `enclosing` i `mode: syntax` używają grupy poleceń code. `scope` zachowuje dopasowania w kodzie, komentarzach lub literałach tekstowych; plik języka bez gramatyki jest liczony wyłącznie jako kod. `enclosing` dodaje `container`, czyli kwalifikowaną nazwę, rodzaj i wiersze najbardziej wewnętrznej definicji wokół każdego dopasowania; bez grupy code pole jest pomijane. Z `mode: syntax` wzorzec jest wzorcem kodu języka ze zmiennymi meta, takimi jak `$X`; przechwycone zmienne meta znajdują się w `named`.
+`scope`, `enclosing` i `mode: syntax` używają grupy poleceń code. `scope` zachowuje dopasowania w kodzie, komentarzach lub literałach tekstowych; plik języka bez gramatyki jest liczony wyłącznie jako kod. `enclosing` dodaje `container`, czyli kwalifikowaną nazwę, rodzaj i wiersze najbardziej wewnętrznej definicji wokół każdego dopasowania; bez grupy code pole jest pomijane. Z `mode: syntax` wzorzec jest wzorcem kodu języka ze zmiennymi meta; przechwycone zmienne meta znajdują się w `named`.
+
+| Zmienna meta | Dopasowuje |
+|---|---|
+| `$NAME` | dokładnie jeden węzeł, przechwycony jako `NAME`; ta sama nazwa użyta dwa razy dopasowuje jednakowy kod |
+| `$$NAME` | jeden węzeł lub operator, przechwycony jako `NAME` |
+| `$$$NAME` | dowolną liczbę sąsiednich węzłów, także zero, przechwyconych jako `NAME` |
+| `$_`, `$$$` | to samo bez przechwytywania |
+
+Nazwy zapisuje się wielkimi literami. Wzorzec jest całą konstrukcją języka, więc definicja zawiera swoją treść: `fn $NAME($$$ARGS) { $$$BODY }`. W Pythonie nagłówek zakończony dwukropkiem, `def $NAME($A, $B):`, oznacza instrukcję z dowolną treścią. Wyszukiwanie składniowe, które nic nie znalazło, podaje uwagę `nothing_matched` z tymi zasadami.
 
 Pliki są przeszukiwane równolegle w granicach limitu wątków wykonania; kolejność wyniku nie zależy od liczby wątków.
 
@@ -193,6 +202,6 @@ OK search · shown 50 of 212 · more: next
 
 `find`, `read`, `lines`, `replace`, `help skill: "text-editing"`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -3,7 +3,7 @@ name: comparisons
 description: Compare directories, branches, versions of a file and two runs, and compute sums and distributions, in one call whose result starts with a conclusion.
 commands: [diff, git.diff, summarize, group, search, find, project.check]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [diff, git.diff, summarize, group, search, find, project.check]
 <!-- Responsibility:   Guide: compare directories, branches, versions of a file and two runs, and compute statistics, with a conclusion in the first line. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-10 -->
+<!-- Version:          0.1.16, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # comparisons
@@ -85,6 +85,6 @@ path.
 search /^/ "/home/user/project/src" glob: "**/*.rs" |> summarize by: directory
 ```
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

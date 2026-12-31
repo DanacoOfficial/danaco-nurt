@@ -1,0 +1,152 @@
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/integrations-vscode.yml
+# Responsibility:   Configuration or workflow definition of .github/workflows/integrations-vscode.yml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.16, 2026-12-07
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+name: vscode-extension
+
+# The workflow runs only on request (workflow_dispatch): once, on the head of
+# the release branch, before the release is merged into main.
+# The event release publishes the packages of a published release.
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+# A newer run for the same pull request or branch cancels the older one. A run
+# for a release is never cancelled.
+concurrency:
+  group: vscode-extension-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' }}
+
+defaults:
+  run:
+    working-directory: integrations/vscode
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+          - windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # @vscode/test-electron 3 requires Node.js 22 and starts the macOS
+      # executable that VS Code 1.110 renamed from Electron to Code.
+      - name: Test the grammar copy script
+        shell: bash
+        run: bash scripts/test-copy-grammar.sh
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Copy the grammar and compile
+        shell: bash
+        run: npm run build:grammar && npm run compile
+      - name: Run unit tests
+        run: npm run test:unit
+      - name: Run extension tests
+        if: runner.os != 'Linux'
+        run: node ./out/test/runTest.js
+      - name: Run extension tests under a virtual display
+        if: runner.os == 'Linux'
+        run: xvfb-run --auto-servernum node ./out/test/runTest.js
+
+  package:
+    name: Package
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build:grammar && npm run compile
+      # The extension carries the version of the release that publishes it.
+      - name: Set the version of the release
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: npm version --no-git-tag-version --allow-same-version "${TAG#v}"
+      - run: npm run package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nurt-vscode-extension
+          path: integrations/vscode/dist/*.vsix
+          if-no-files-found: error
+
+  publish-marketplace:
+    name: Publish to the Visual Studio Marketplace
+    if: github.event_name == 'release'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The Marketplace trusts this workflow of this repository (the policy
+    # "Trusted Publishing" of the publisher DanacoOfficial), so no token is stored.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nurt-vscode-extension
+          path: integrations/vscode/dist
+      - name: Install the publishing tool
+        run: npm install --global --no-audit --no-fund --ignore-scripts @vscode/vsce@4.1.1
+      - run: vsce publish --oidc --skip-duplicate --packagePath dist/*.vsix
+
+  publish-openvsx:
+    name: Publish to Open VSX
+    if: github.event_name == 'release'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nurt-vscode-extension
+          path: integrations/vscode/dist
+      - name: Install the publishing tool
+        run: npm install --global --no-audit --no-fund --ignore-scripts ovsx@1.5.0
+      - name: Publish
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: ovsx publish --skip-duplicate dist/*.vsix
+
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

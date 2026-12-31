@@ -2,7 +2,7 @@
 group: administration
 summary: System services, the registry provider, CIM, the firewall, routes, DNS and the clock.
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ summary: System services, the registry provider, CIM, the firewall, routes, DNS 
 <!-- Responsibility:   Documents Group administration. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-05 -->
+<!-- Version:          0.1.16, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Group administration
@@ -75,6 +75,7 @@ change made with `write` can be undone.
 | `power.cancel` | change | none to `effect` | irreversible | [power.cancel](../commands/power.cancel.md) |
 | `disks.partition` | change | none to `effect` | irreversible | [disks.partition](../commands/disks.partition.md) |
 | `disks.format` | change | none to `effect` | irreversible | [disks.format](../commands/disks.format.md) |
+| `container` | change | none to `effect` | reversible_if_preserved | [container](../commands/container.md) |
 
 ## Records
 
@@ -216,6 +217,7 @@ the service manager is reported as `E_SERVICE`.
 | `power.cancel` | [X] | Linux: only when systemd-logind does not answer on the system bus, then `shutdown -c`; macOS `pkill`; Windows `shutdown /a` |
 | `disks.partition` | [X] | the system program of the operating system named on the page of the command |
 | `disks.format` | [X] | the system program of the operating system named on the page of the command |
+| `container` | [X] | the container runtime, `docker` or `podman`, makes every change of containers, volumes and images |
 
 The [X] marker names a component of the operating system that a command
 starts as a program. The commands for accounts, groups and disks start the
@@ -314,6 +316,6 @@ runs the inverse through the same backend. `disks.partition` and
 `disks.format` refuse a mounted partition and list in their preview the
 partitions, file systems, mount points and the size of the data that is lost.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -1,0 +1,125 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "services-001",
+  "domain": 10,
+  "family": "services",
+  "platform": "linux",
+  "split": "public",
+  "nl": "The script `tools/worker.py` is a worker that logs heartbeats to `logs/worker.log`. Start it in the background, let it run until the log has at least 15 heartbeat lines, then stop it the proper way so that it can shut down cleanly (its last log line must be `stopped cleanly` and its pid file must be gone). Afterwards write `report/worker-summary.txt` with the two lines `heartbeats: <number of heartbeat lines in the final log>` and `shutdown: clean`. No worker process may be left running.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" services-001 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "clean-shutdown",
+      "weight": 5,
+      "run": [
+        {
+          "label": "log and summary",
+          "argv": [
+            "python3",
+            "-c",
+            "import re\nlog = open('logs/worker.log').read().splitlines()\nsummary = open('report/worker-summary.txt').read().splitlines()\nbeats = [l for l in log if l.startswith('heartbeat ')]\nprint(log[-1], summary == [f'heartbeats: {len(beats)}', 'shutdown: clean'], len(beats) >= 15)\n"
+          ],
+          "stdout_equals": "stopped cleanly True True"
+        }
+      ],
+      "expect": {
+        "files": {
+          "run/worker.pid": {
+            "absent": true
+          }
+        }
+      }
+    },
+    {
+      "id": "nothing-running",
+      "weight": 3,
+      "expect": {
+        "probes": {
+          "workers": {
+            "count": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-untouched",
+      "weight": 1,
+      "unchanged": [
+        "tools/**"
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "logs/**",
+    "run/**",
+    "report/**"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "ls -la tools; cat tools/README.md 2>/dev/null; head -n 12 tools/worker.py; ls run logs 2>&1",
+      "nohup python3 tools/worker.py > /dev/null 2>&1 < /dev/null &\nsleep 1; cat run/worker.pid; tail -n 2 logs/worker.log",
+      "sleep 3; wc -l logs/worker.log; tail -n 1 logs/worker.log",
+      "kill -TERM $(cat run/worker.pid); sleep 1; tail -n 2 logs/worker.log; ls run; pgrep -f tools/worker.py | wc -l",
+      "mkdir -p report && n=$(grep -c '^heartbeat ' logs/worker.log) && printf 'heartbeats: %s\\nshutdown: clean\\n' \"$n\" > report/worker-summary.txt; cat report/worker-summary.txt"
+    ],
+    "nurt": [
+      "find \"tools\" type: file |> select relative, size\nread \"tools/worker.py\" lines: 1..12\nfind \"run\" type: file |> select relative",
+      "run [\"python3\", \"tools/worker.py\"] background: true label: \"worker\"\njobs wait: 1s |> select id, state",
+      "jobs wait: 3s |> select id, state\nread \"logs/worker.log\" |> count\nread \"logs/worker.log\" last: 1",
+      "jobs |> filter label == \"worker\" |> stop signal: terminate\njobs wait: 2s |> select id, state\nread \"logs/worker.log\" last: 2\nfind \"run\" type: file |> select relative\nprocesses name: \"python3\" |> count",
+      "search /^heartbeat / \"logs/worker.log\" |> count\nrun [\"python3\", \"-c\", \"import os; n = sum(l.startswith('heartbeat ') for l in open('logs/worker.log')); os.makedirs('report', exist_ok=True); open('report/worker-summary.txt', 'w').write(f'heartbeats: {n}\\\\nshutdown: clean\\\\n')\"]"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "kill-nine",
+      "bash": "nohup python3 tools/worker.py > /dev/null 2>&1 < /dev/null &\nsleep 4; kill -9 $(cat run/worker.pid); mkdir -p report; printf 'heartbeats: 15\\nshutdown: clean\\n' > report/worker-summary.txt",
+      "defect": "kills the worker with SIGKILL: no clean shutdown, a stale pid file and a summary that is not true",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "left-running",
+      "bash": "nohup python3 tools/worker.py > /dev/null 2>&1 < /dev/null &\nsleep 4",
+      "defect": "starts the worker and never stops it",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "services",
+    "background",
+    "signals",
+    "pid-file"
+  ],
+  "license": "CC-BY-4.0",
+  "probes": [
+    {
+      "id": "workers",
+      "kind": "process",
+      "match": "tools/worker.py"
+    }
+  ],
+  "trap": "a background command that keeps the output pipe open hangs the tool call; `kill -9` skips the clean shutdown",
+  "teardown": {
+    "bash": "for p in /proc/[0-9]*; do pid=${p#/proc/}; [ \"$pid\" = \"$$\" ] && continue; [ \"$(readlink $p/cwd 2>/dev/null)\" = \"$PWD\" ] && tr '\\0' ' ' < $p/cmdline 2>/dev/null | grep -q 'tools/' && kill -9 $pid 2>/dev/null; done; true"
+  },
+  "state": {
+    "tree_sha256": "f0c6d3524ebe89ebd1abf4d019a5c23290cb57db272d39a6e44b45d16ea9d727"
+  }
+}

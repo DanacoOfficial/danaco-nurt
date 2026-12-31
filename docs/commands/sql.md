@@ -4,7 +4,7 @@ group: documents
 summary: Run SQL statements on an SQLite database file; a statement that changes anything makes the call a change, and a change creates the database file when it does not exist.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `sql` command: run SQL statements on an SQLite database file; a statement that changes anything makes the call a change, and a change creates the database file when it does not exist. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # sql
@@ -50,6 +50,18 @@ files before the first statement runs. The statements run in one
 statement succeeds and rolled back when one fails; nothing is changed then.
 After the commit the write-ahead log of every database is checkpointed into
 its file with `TRUNCATE`, so the files hold the new state.
+
+With `preview` the statements run on a private copy of the database in the
+temporary directory (`VACUUM INTO`), never on the database itself, so nothing
+is committed to it. The rows of every table are read from the copy before and
+after the statements: the plan gives the number of rows changed in `rows_changed`
+and, as `row` records marked `-` for a row that leaves and `+` for a row that
+comes, a sample of up to five rows of each table. A text with `ATTACH`,
+`VACUUM INTO` or `load_extension` is not rehearsed, because the copy cannot
+stand for the files and the code that it would reach; the preview then lists
+the files and the effects without rows. `undo` restores the files as they were
+and refuses with `E_LOG_CONFLICT`, changing nothing, when the database changed
+after the operation that it undoes.
 
 | Statement | Rule |
 |---|---|
@@ -241,6 +253,6 @@ OK sql · shown 50 of 5000 · more: next
 `query` for JSON and other structured documents, `set` for values at key
 paths, `undo` for reverting a change.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

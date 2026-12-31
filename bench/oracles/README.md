@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents nurt-bench oracles. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-11-27 -->
+<!-- Version:          0.1.16, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt-bench oracles
@@ -19,6 +19,11 @@ described in `../tasks/README.md`.
 
 The package `nurt_bench_oracle` requires Python 3.11 or later and uses the
 standard library only.
+
+This oracle evaluates the short tasks of the syntax control set. The complex
+tasks, which are the main measure, are evaluated by the oracle in
+[`../complex/`](../complex/), which reuses the snapshots and the matchers of
+this package and adds a score by stages and a measure of damage.
 
 ## Interface
 
@@ -155,6 +160,6 @@ Windows.
 The oracle code is licensed under the license of the repository. The task
 data in `../tasks/` and `../fixtures/` is licensed under CC BY 4.0.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

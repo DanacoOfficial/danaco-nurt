@@ -2,7 +2,7 @@
 title: Batch files (cmd)
 order: 14
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 14
 <!-- Responsibility:   Documents the cmd interpreter of Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-23 -->
+<!-- Version:          0.1.16, 2026-12-23 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Batch files (cmd)
 
@@ -127,6 +127,6 @@ a started program makes are not recorded.
 | `DIRCMD`, `COPYCMD` | default switches of `dir`, and of `copy` and `move` |
 | `PROMPT`, `PATH`, `PATHEXT` | as in `cmd.exe` |
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

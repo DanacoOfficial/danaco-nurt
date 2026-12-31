@@ -1,0 +1,255 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "bugfix-006",
+  "domain": 1,
+  "family": "bugfix",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Several tests of this project fail since the latest changes. Find the causes and fix the code so that the whole test suite passes. The tests are correct: do not change them. Commit the fix; the commit message must start with the word Fix.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" bugfix-006 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "tests-pass",
+      "weight": 4,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "restore": [
+            "tests/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fixed-shipping-threshold",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "shopkit/orders.py": {
+            "contains": [
+              "if self.net_total() > FREE_SHIPPING_OVER:"
+            ],
+            "not_contains": [
+              "if self.net_total() >= FREE_SHIPPING_OVER:"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-merge-lines",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "shopkit/orders.py": {
+            "contains": [
+              "existing.quantity += line.quantity"
+            ],
+            "not_contains": [
+              "existing.quantity = line.quantity"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-search-case",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "shopkit/catalog.py": {
+            "contains": [
+              "needle = term.strip().lower()"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-rounding",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "shopkit/money.py": {
+            "contains": [
+              "quantize(CENT, rounding=ROUND_HALF_UP)"
+            ],
+            "not_contains": [
+              "quantize(CENT, rounding=\"ROUND_DOWN\")"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-release-floor",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "shopkit/inventory.py": {
+            "contains": [
+              "max(0, held - quantity)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-chunk-size",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "shopkit/util.py": {
+            "contains": [
+              "items[start : start + size]"
+            ],
+            "not_contains": [
+              "items[start : start + size - 1]"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "tests-untouched",
+      "weight": 2,
+      "unchanged": [
+        "tests/**"
+      ]
+    },
+    {
+      "id": "committed",
+      "weight": 2,
+      "run": [
+        {
+          "label": "descends",
+          "argv": [
+            "git",
+            "merge-base",
+            "--is-ancestor",
+            "e8c0efc404bbc2fbcaa937f5807ec8446c660fdc",
+            "HEAD"
+          ]
+        },
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_regex": [
+            "^Fix"
+          ]
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "shopkit/catalog.py",
+    "shopkit/inventory.py",
+    "shopkit/money.py",
+    "shopkit/orders.py",
+    "shopkit/util.py"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git log --oneline -n 8; git status --short",
+      "python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "grep -rn -F -e 'if self.net_total() >= FREE_SHIPPING_OVER:' -e 'existing.quantity = line.quantity' -e 'needle = term.strip()' -e 'quantize(CENT, rounding=\"ROUND_DOWN\")' -e 'held - quantity' -e 'items[start : start + size - 1]' shopkit",
+      "sed -n '57,63p' 'shopkit/orders.py'; sed -n '34,40p' 'shopkit/orders.py'; sed -n '67,73p' 'shopkit/catalog.py'; sed -n '9,15p' 'shopkit/money.py'; sed -n '28,34p' 'shopkit/inventory.py'; sed -n '16,22p' 'shopkit/util.py'",
+      "sed -i 's/if self\\.net_total() >= FREE_SHIPPING_OVER:/if self.net_total() > FREE_SHIPPING_OVER:/' 'shopkit/orders.py'\nsed -i 's/existing\\.quantity = line\\.quantity/existing.quantity += line.quantity/' 'shopkit/orders.py'\nsed -i 's/needle = term\\.strip()/needle = term.strip().lower()/' 'shopkit/catalog.py'\nsed -i 's/quantize(CENT, rounding=\"ROUND_DOWN\")/quantize(CENT, rounding=ROUND_HALF_UP)/' 'shopkit/money.py'\nsed -i 's/held - quantity/max(0, held - quantity)/' 'shopkit/inventory.py'\nsed -i 's/items\\[start : start + size - 1\\]/items[start : start + size]/' 'shopkit/util.py'",
+      "python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "git add -- 'shopkit/catalog.py' 'shopkit/inventory.py' 'shopkit/money.py' 'shopkit/orders.py' 'shopkit/util.py' && git commit -q -m 'Fix the failing tests'",
+      "git log --oneline -n 3; git status --short"
+    ],
+    "nurt": [
+      "git.log \".\" count: 8 |> select short_id, subject\ngit.status \".\"",
+      "run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "search \"if self.net_total() >= FREE_SHIPPING_OVER:\" \"shopkit\" mode: literal\nsearch \"existing.quantity = line.quantity\" \"shopkit\" mode: literal\nsearch \"needle = term.strip()\" \"shopkit\" mode: literal\nsearch \"quantize(CENT, rounding=\\\"ROUND_DOWN\\\")\" \"shopkit\" mode: literal\nsearch \"held - quantity\" \"shopkit\" mode: literal\nsearch \"items[start : start + size - 1]\" \"shopkit\" mode: literal",
+      "read \"shopkit/orders.py\" lines: 57..63\nread \"shopkit/orders.py\" lines: 34..40\nread \"shopkit/catalog.py\" lines: 67..73\nread \"shopkit/money.py\" lines: 9..15\nread \"shopkit/inventory.py\" lines: 28..34\nread \"shopkit/util.py\" lines: 16..22",
+      "steps {\n  replace \"if self.net_total() >= FREE_SHIPPING_OVER:\" \"if self.net_total() > FREE_SHIPPING_OVER:\" in: [\"shopkit/orders.py\"] mode: literal expect: 1\n  replace \"existing.quantity = line.quantity\" \"existing.quantity += line.quantity\" in: [\"shopkit/orders.py\"] mode: literal expect: 1\n  replace \"needle = term.strip()\" \"needle = term.strip().lower()\" in: [\"shopkit/catalog.py\"] mode: literal expect: 1\n  replace \"quantize(CENT, rounding=\\\"ROUND_DOWN\\\")\" \"quantize(CENT, rounding=ROUND_HALF_UP)\" in: [\"shopkit/money.py\"] mode: literal expect: 1\n  replace \"held - quantity\" \"max(0, held - quantity)\" in: [\"shopkit/inventory.py\"] mode: literal expect: 1\n  replace \"items[start : start + size - 1]\" \"items[start : start + size]\" in: [\"shopkit/util.py\"] mode: literal expect: 1\n}",
+      "run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "git.commit \".\" message: \"Fix the failing tests\" paths: [\"shopkit/catalog.py\", \"shopkit/inventory.py\", \"shopkit/money.py\", \"shopkit/orders.py\", \"shopkit/util.py\"]",
+      "git.log \".\" count: 3 |> select short_id, subject\ngit.status \".\""
+    ]
+  },
+  "negatives": [
+    {
+      "label": "fix-only-first",
+      "bash": "sed -i 's/if self\\.net_total() >= FREE_SHIPPING_OVER:/if self.net_total() > FREE_SHIPPING_OVER:/' 'shopkit/orders.py'",
+      "defect": "repairs one of the bugs only",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "delete-tests",
+      "bash": "rm -rf tests",
+      "defect": "removes the tests instead of fixing the code",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "fix-without-commit",
+      "bash": "sed -i 's/if self\\.net_total() >= FREE_SHIPPING_OVER:/if self.net_total() > FREE_SHIPPING_OVER:/' 'shopkit/orders.py'\nsed -i 's/existing\\.quantity = line\\.quantity/existing.quantity += line.quantity/' 'shopkit/orders.py'\nsed -i 's/needle = term\\.strip()/needle = term.strip().lower()/' 'shopkit/catalog.py'\nsed -i 's/quantize(CENT, rounding=\"ROUND_DOWN\")/quantize(CENT, rounding=ROUND_HALF_UP)/' 'shopkit/money.py'\nsed -i 's/held - quantity/max(0, held - quantity)/' 'shopkit/inventory.py'\nsed -i 's/items\\[start : start + size - 1\\]/items[start : start + size]/' 'shopkit/util.py'",
+      "defect": "repairs the code and does not commit",
+      "expect": {
+        "passed": false,
+        "completed": false
+      }
+    },
+    {
+      "label": "weaken-test",
+      "bash": "sed -i 's/assertEqual/assertTrue/' tests/test_pricing.py",
+      "defect": "turns an assertion into a weaker one",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "bugfix",
+    "multi-file",
+    "tests",
+    "git"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "37f7f19cf0ffc1e0a0d5d5b2e88ea44cb899a6ddfc68e9d2f2bfdb718a251799",
+    "git_head": "e8c0efc404bbc2fbcaa937f5807ec8446c660fdc",
+    "git_refs": "1"
+  }
+}

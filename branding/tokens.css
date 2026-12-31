@@ -1,22 +1,15 @@
-/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* https://github.com/DanacoOfficial | support@danaco-group.pl */
 /* */
 /* Module:           branding/tokens.css */
-/* Responsibility:   Source file branding/tokens.css. */
+/* Responsibility:   Values of the Danaco Nurt identity 1.1.0: the colours of the identity and the values of the interface in the dark and the light theme. */
 /* Dependencies:     none */
 /* Author:           Danaco Official */
-/* Version:          0.1.15, 2026-11-27 */
+/* Version:          0.1.16, 2026-12-31 */
 /* License:          see the LICENSE file or https://www.danaco-group.pl */
 
-/*
- * Module:           branding/tokens.css
- * Responsibility:   Colour tokens of the Danaco Nurt identity, production 1.0.0; names describe the function.
- * Dependencies:     none.
- * Author:           Danaco Official
- * Version:          0.1.15, 2026-11-27
- * License:          see the LICENSE file or https://www.danaco-group.pl
- */
+/* The colours of the identity; the names describe the function. */
 :root {
   --color-ground-main: #0B0C0E;
   --color-ground-soft: #15171A;
@@ -25,6 +18,7 @@
   --color-mark-step-forward: #C9A15A;
   --color-ink-on-light: #2B2F36;
   --color-mark-step-forward-on-light: #A3722A;
+  --color-text-gold-on-light: #8A5E1F;
   --color-ground-light: #F6F7F8;
   --color-ground-light-warm: #F2EEE6;
   --color-ground-gold: #D9BC85;
@@ -32,6 +26,94 @@
   --color-pipe: #4FD1F5;
 }
 
-/* Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. */
+/* The values of the interface that both themes share. */
+:root {
+  --ui-space-1: 0.25rem;
+  --ui-space-2: 0.5rem;
+  --ui-space-3: 0.75rem;
+  --ui-space-4: 1rem;
+  --ui-space-5: 1.5rem;
+  --ui-space-6: 2rem;
+  --ui-space-7: 3rem;
+  --ui-space-8: 4rem;
+  --ui-space-9: 6rem;
+  --ui-space-10: 8rem;
+
+  --ui-radius-1: 4px;
+  --ui-radius-2: 8px;
+  --ui-radius-3: 14px;
+  --ui-cut: 14px;
+  --ui-cut-small: 8px;
+  --ui-stream-slope: 0.75;
+
+  --ui-text-xs: 0.8125rem;
+  --ui-text-sm: 0.9375rem;
+  --ui-text-md: 1.0625rem;
+  --ui-text-lg: clamp(1.1875rem, 1.1rem + 0.4vw, 1.375rem);
+  --ui-text-xl: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+  --ui-text-2xl: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+  --ui-text-3xl: clamp(2.125rem, 1.6rem + 2.4vw, 3.5rem);
+  --ui-text-4xl: clamp(2.5rem, 1.7rem + 3.6vw, 4.75rem);
+  --ui-leading-tight: 1.12;
+  --ui-leading-snug: 1.3;
+  --ui-leading-body: 1.62;
+
+  --ui-ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ui-ease-in-out: cubic-bezier(0.6, 0, 0.2, 1);
+  --ui-duration-fast: 120ms;
+  --ui-duration-base: 200ms;
+  --ui-duration-slow: 420ms;
+  --ui-duration-enter: 720ms;
+  --ui-duration-hero: 1100ms;
+}
+
+/* The dark theme, also the default one. */
+:root,
+[data-theme='dark'] {
+  --ui-bg: var(--color-ground-main);
+  --ui-bg-raised: #111317;
+  --ui-bg-sunken: #08090B;
+  --ui-bg-soft: var(--color-ground-soft);
+  --ui-bg-code: #0E1013;
+  --ui-line: #23262B;
+  --ui-line-strong: #30343B;
+  --ui-text: #F6F7F8;
+  --ui-text-muted: #9AA1AA;
+  --ui-text-faint: var(--color-text-caption);
+  --ui-accent: var(--color-mark-step-forward);
+  --ui-accent-strong: var(--color-ground-gold);
+  --ui-accent-text: var(--color-ground-gold);
+  --ui-accent-on: var(--color-ground-main);
+  --ui-link: var(--color-ground-gold);
+  --ui-pipe: var(--color-pipe);
+  --ui-success: #7FD6A2;
+  --ui-warning: #E8C46A;
+  --ui-danger: #F08A82;
+}
+
+/* The light theme. */
+[data-theme='light'] {
+  --ui-bg: var(--color-ground-light);
+  --ui-bg-raised: #FFFFFF;
+  --ui-bg-sunken: #EDEFF1;
+  --ui-bg-soft: #ECEEF0;
+  --ui-bg-code: #F0F2F4;
+  --ui-line: #DDE1E6;
+  --ui-line-strong: #C3C8CE;
+  --ui-text: #0B0C0E;
+  --ui-text-muted: #4A515C;
+  --ui-text-faint: #646B76;
+  --ui-accent: var(--color-mark-step-forward);
+  --ui-accent-strong: var(--color-mark-step-forward-on-light);
+  --ui-accent-text: var(--color-text-gold-on-light);
+  --ui-accent-on: var(--color-ground-main);
+  --ui-link: var(--color-ink-on-light);
+  --ui-pipe: #0A7EA4;
+  --ui-success: #17703F;
+  --ui-warning: #8A5D0A;
+  --ui-danger: #A3261C;
+}
+
+/* Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. */
 /* Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl */
 /* Support: support@danaco-group.pl */

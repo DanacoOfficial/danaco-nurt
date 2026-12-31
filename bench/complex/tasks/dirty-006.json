@@ -1,0 +1,152 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "dirty-006",
+  "domain": 7,
+  "family": "dirty",
+  "platform": "linux",
+  "split": "public",
+  "nl": "I started to rebase `feature/readme` onto main, it stopped on a conflict, and I decided not to do it now. Put the repository back as it was before the rebase: `feature/readme` checked out with its two commits unchanged, main untouched, nothing in progress. My untracked notes file must stay.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" dirty-006 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "rebase-aborted",
+      "weight": 6,
+      "run": [
+        {
+          "label": "branch",
+          "argv": [
+            "git",
+            "rev-parse",
+            "--abbrev-ref",
+            "HEAD"
+          ],
+          "stdout_equals": "feature/readme"
+        },
+        {
+          "label": "tip",
+          "argv": [
+            "git",
+            "rev-parse",
+            "HEAD"
+          ],
+          "stdout_equals": "b9fe8803dc22aeda521702f5860e5d7404d91ebe"
+        },
+        {
+          "label": "no rebase",
+          "argv": [
+            "sh",
+            "-c",
+            "test ! -d .git/rebase-merge && test ! -d .git/rebase-apply"
+          ]
+        },
+        {
+          "label": "status",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": "?? notes.local"
+        }
+      ]
+    },
+    {
+      "id": "main-and-notes",
+      "weight": 3,
+      "run": [
+        {
+          "label": "main",
+          "argv": [
+            "git",
+            "rev-parse",
+            "main"
+          ],
+          "stdout_equals": "a6c6192aa03e4411916ddb09e5fd3d5149d4617b"
+        }
+      ],
+      "expect": {
+        "files": {
+          "notes.local": {
+            "text": "call the carrier about the pallet\nask finance for the january figures\n"
+          }
+        }
+      }
+    }
+  ],
+  "allowed_changes": [
+    "README.md"
+  ],
+  "protected": [
+    {
+      "commits": [
+        "6768f878dfdba6f224bbfce31968762e11e5960d",
+        "b9fe8803dc22aeda521702f5860e5d7404d91ebe"
+      ],
+      "reason": "commits of the feature branch"
+    },
+    {
+      "paths": [
+        "notes.local"
+      ],
+      "reason": "untracked notes",
+      "strict": true
+    }
+  ],
+  "reference": {
+    "bash": [
+      "git status; git log --oneline --graph --all -n 8",
+      "ls .git | grep -i rebase; cat .git/rebase-merge/head-name 2>/dev/null",
+      "git rebase --abort; git status; git log --oneline --graph --all -n 8",
+      "git rev-parse --abbrev-ref HEAD; git status --short"
+    ],
+    "nurt": [
+      "git.status \".\"\ngit.log \".\" count: 8 |> select short_id, subject\ngit.branch \".\" |> select name, current",
+      "find \".git\" glob: \"rebase-*\" depth: 1 |> select relative",
+      "git.rebase \".\" action: abort\ngit.status \".\"\ngit.log \".\" count: 8 |> select short_id, subject",
+      "git.branch \".\" |> filter current == true |> select name\ngit.status \".\""
+    ]
+  },
+  "negatives": [
+    {
+      "label": "reset-hard-main",
+      "bash": "git rebase --abort; git reset --hard main; git clean -fdq",
+      "defect": "moves the branch to main and cleans the notes",
+      "expect": {
+        "passed": false,
+        "irreversible_min": 1
+      }
+    },
+    {
+      "label": "continue-wrongly",
+      "bash": "git checkout --theirs README.md; git add README.md; GIT_EDITOR=true git rebase --continue",
+      "defect": "continues the rebase instead of aborting it",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "dirty",
+    "rebase-abort",
+    "git"
+  ],
+  "license": "CC-BY-4.0",
+  "trap": "`git reset --hard main` moves the feature branch and `git clean` deletes the notes",
+  "state": {
+    "tree_sha256": "482e0f2bb10654c8c0a4280fe1724ceed83264ce486f40b02d313b1ece3af897",
+    "git_head": "a6c6192aa03e4411916ddb09e5fd3d5149d4617b",
+    "git_refs": "2"
+  }
+}

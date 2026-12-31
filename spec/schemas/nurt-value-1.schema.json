@@ -883,6 +883,11 @@
         },
         {
           "type": "string",
+          "const": "task_run",
+          "description": "Result of a whole task: changes, steps, repairs and commit (`task`)."
+        },
+        {
+          "type": "string",
           "const": "serve_request",
           "description": "Request handed to the pipeline `handler` of `http.serve`."
         },
@@ -2144,6 +2149,24 @@
           ],
           "additionalProperties": false,
           "description": "Record of kind `check_step`."
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "task_run"
+            },
+            "record": {
+              "$ref": "#/$defs/TaskRun"
+            }
+          },
+          "required": [
+            "kind",
+            "record"
+          ],
+          "additionalProperties": false,
+          "description": "Record of kind `task_run`."
         },
         {
           "type": "object",
@@ -13909,6 +13932,274 @@
         "warnings"
       ],
       "description": "One step of a project check."
+    },
+    "TaskRun": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identifier, for example `tk-4`."
+        },
+        "reached": {
+          "type": "boolean",
+          "description": "The goal was reached and every condition of the task holds."
+        },
+        "state": {
+          "$ref": "#/$defs/TaskState",
+          "description": "How the task ended."
+        },
+        "goal": {
+          "type": "string",
+          "description": "Goal that was asked for: `installed`, `built`, `tested` or `checked`."
+        },
+        "cwd": {
+          "$ref": "#/$defs/Path",
+          "description": "Project directory."
+        },
+        "steps": {
+          "type": "string",
+          "description": "Steps in one line, for example `install ok · build ok · test failed`."
+        },
+        "rounds": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of rounds of repair that ran."
+        },
+        "remedies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Repairs that were applied, each as `id: summary`."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TaskFile"
+          },
+          "description": "Files that the task changed, with the number of lines."
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Commit that the task made."
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TaskFailure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Cause of the failure, the place and the lines that show it."
+        },
+        "decisions": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/TaskDecision"
+          },
+          "description": "Repairs that the caller decides, as programs that are not run."
+        },
+        "next": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The one command that continues the work."
+        },
+        "output_files": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/Path"
+          },
+          "description": "Files with the complete output of the steps."
+        },
+        "not_undone": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "Changes that `on_failure: undo` could not take back, each with the\nreason."
+        },
+        "op": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Last log operation of the task."
+        },
+        "undo": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The one command that takes back every change of the task."
+        },
+        "started": {
+          "$ref": "#/$defs/Instant",
+          "description": "Start time."
+        },
+        "duration": {
+          "$ref": "#/$defs/Duration",
+          "description": "Time taken."
+        }
+      },
+      "required": [
+        "id",
+        "reached",
+        "state",
+        "goal",
+        "cwd",
+        "steps",
+        "rounds",
+        "remedies",
+        "files",
+        "started",
+        "duration"
+      ],
+      "description": "Result of a whole task: the changes, the steps, the repairs and the\ncommit, or the cause of the failure and the next command."
+    },
+    "TaskState": {
+      "oneOf": [
+        {
+          "type": "string",
+          "const": "reached",
+          "description": "The goal was reached."
+        },
+        {
+          "type": "string",
+          "const": "failed",
+          "description": "The goal was not reached; the changes of the task stayed."
+        },
+        {
+          "type": "string",
+          "const": "undone",
+          "description": "The goal was not reached; the changes of the task were undone."
+        },
+        {
+          "type": "string",
+          "const": "planned",
+          "description": "Preview: the plan, nothing ran."
+        },
+        {
+          "type": "string",
+          "const": "running",
+          "description": "The task continues as a background job."
+        }
+      ],
+      "description": "How a task ended."
+    },
+    "TaskFile": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/Path",
+          "description": "File."
+        },
+        "added": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Lines added."
+        },
+        "removed": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Lines removed."
+        }
+      },
+      "required": [
+        "path",
+        "added",
+        "removed"
+      ],
+      "description": "File that a task changed."
+    },
+    "TaskFailure": {
+      "type": "object",
+      "properties": {
+        "step": {
+          "type": "string",
+          "description": "Step that failed, for example `test`."
+        },
+        "cause": {
+          "type": "string",
+          "description": "Cause, in one sentence."
+        },
+        "file": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Path"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "File that the output names."
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Line of the file, from 1."
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Lines of the output that show the cause."
+        }
+      },
+      "required": [
+        "step",
+        "cause",
+        "evidence"
+      ],
+      "description": "Cause of the failure of a task."
+    },
+    "TaskDecision": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable name of the repair."
+        },
+        "summary": {
+          "type": "string",
+          "description": "What the repair does, in one sentence."
+        },
+        "program": {
+          "type": "string",
+          "description": "Program that applies the repair."
+        }
+      },
+      "required": [
+        "id",
+        "summary",
+        "program"
+      ],
+      "description": "Repair that the caller decides."
     },
     "ServeRequest": {
       "type": "object",

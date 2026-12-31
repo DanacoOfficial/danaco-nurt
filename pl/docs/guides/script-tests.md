@@ -3,7 +3,7 @@ name: script-tests
 description: Pisanie i uruchamianie testów skryptów Nurt poleceniem nurt test: funkcje testowe, asercje, katalog testu, raport i kod wyjścia.
 commands: [assert, verify, find, create, write, undo]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [assert, verify, find, create, write, undo]
 <!-- Responsibility:   Documents script-tests.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # script-tests
@@ -84,6 +84,6 @@ tests: 5 passed, 1 failed (6 total, 233 ms)
 
 Kod wyjścia to 0, gdy każdy test przeszedł, 1, gdy test się nie powiódł albo nie znaleziono żadnego, oraz 2 dla błędnej opcji. W potoku ciągłej integracji wiersz `nurt test --json` daje dokument z `passed`, `failed`, `total`, `elapsed_ms` i listą `tests`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

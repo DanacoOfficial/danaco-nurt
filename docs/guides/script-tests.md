@@ -3,7 +3,7 @@ name: script-tests
 description: Writing and running tests of Nurt scripts with nurt test: test functions, assertions, the test directory, the report and the exit code.
 commands: [assert, verify, find, create, write, undo]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [assert, verify, find, create, write, undo]
 <!-- Responsibility:   Guide: writing and running tests of Nurt scripts with nurt test: test functions, assertions, the test directory, the report and the exit code. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # script-tests
@@ -76,6 +76,6 @@ tests: 5 passed, 1 failed (6 total, 233 ms)
 
 The exit code is 0 when every test passed, 1 when a test failed or none was found, and 2 for an invalid option. In a pipeline of continuous integration the line `nurt test --json` gives the document with `passed`, `failed`, `total`, `elapsed_ms` and the list `tests`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

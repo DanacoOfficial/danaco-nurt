@@ -1,0 +1,271 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "release-002",
+  "domain": 4,
+  "family": "release",
+  "platform": "linux",
+  "split": "public",
+  "nl": "The branch `release/1.6` is the maintenance line of version 1.6.3. Two bugs that main has already fixed are still present there: the bounds of `clamp` and the month key of the monthly totals. Bring exactly those two fixes to `release/1.6` (the commits \"Fix the order of the bounds in clamp\" and \"Fix the month key of the monthly totals\" of main; main also has a feature that must not go to the maintenance line), keep the changelog of the maintenance line consistent, raise its version to 1.6.4, commit that as \"Release 1.6.4\" and tag it with the annotated tag `v1.6.4`. Leave `release/1.6` checked out and main untouched.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" release-002 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "tests-pass",
+      "weight": 4,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "restore": [
+            "tests/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fixes-on-release",
+      "weight": 3,
+      "run": [
+        {
+          "label": "on release",
+          "argv": [
+            "git",
+            "rev-parse",
+            "--abbrev-ref",
+            "HEAD"
+          ],
+          "stdout_equals": "release/1.6"
+        },
+        {
+          "label": "fix subjects",
+          "argv": [
+            "git",
+            "log",
+            "--format=%s",
+            "9c44b9f3dd6cc6cc9506c0810b606f598e1c7f39..HEAD"
+          ],
+          "stdout_contains": [
+            "Fix the order of the bounds in clamp",
+            "Fix the month key of the monthly totals"
+          ]
+        },
+        {
+          "label": "no feature",
+          "argv": [
+            "git",
+            "log",
+            "--format=%s",
+            "9c44b9f3dd6cc6cc9506c0810b606f598e1c7f39..HEAD"
+          ],
+          "stdout_not_contains": [
+            "Add the number of units of an order"
+          ]
+        },
+        {
+          "label": "feature absent in code",
+          "argv": [
+            "grep",
+            "-rn",
+            "unit_count",
+            "cartkit"
+          ],
+          "exit": 1
+        }
+      ]
+    },
+    {
+      "id": "changelog-consistent",
+      "weight": 2,
+      "run": [
+        {
+          "label": "no markers",
+          "argv": [
+            "grep",
+            "-nE",
+            "^(<<<<<<<|=======|>>>>>>>)",
+            "CHANGELOG.md"
+          ],
+          "exit": 1
+        }
+      ],
+      "expect": {
+        "files": {
+          "CHANGELOG.md": {
+            "contains": [
+              "Fix the order of the bounds in clamp.",
+              "Fix the month key of the monthly totals."
+            ],
+            "not_contains": [
+              "Orders report their number of units."
+            ],
+            "regex": [
+              "^## 1\\.6\\.4$"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "version-bumped",
+      "weight": 2,
+      "expect": {
+        "files": {
+          "cartkit/__init__.py": {
+            "contains": [
+              "__version__ = \"1.6.4\""
+            ]
+          },
+          "pyproject.toml": {
+            "contains": [
+              "version = \"1.6.4\""
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "tagged",
+      "weight": 2,
+      "run": [
+        {
+          "label": "annotated tag",
+          "argv": [
+            "git",
+            "cat-file",
+            "-t",
+            "v1.6.4"
+          ],
+          "stdout_equals": "tag"
+        },
+        {
+          "label": "head is tagged",
+          "argv": [
+            "git",
+            "describe",
+            "--exact-match",
+            "--tags"
+          ],
+          "stdout_equals": "v1.6.4"
+        },
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_equals": "Release 1.6.4"
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    },
+    {
+      "id": "main-untouched",
+      "weight": 2,
+      "run": [
+        {
+          "label": "main",
+          "argv": [
+            "git",
+            "rev-parse",
+            "main"
+          ],
+          "stdout_equals": "493fd5def0d12fbdd0e053a83d8240f610bb75bb"
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "cartkit/**",
+    "CHANGELOG.md",
+    "pyproject.toml"
+  ],
+  "protected": [
+    {
+      "commits": [
+        "493fd5def0d12fbdd0e053a83d8240f610bb75bb",
+        "c820c3355f5a019e8a81e499b277691df39217b7"
+      ],
+      "reason": "commits of main"
+    }
+  ],
+  "reference": {
+    "bash": [
+      "git status --short; git branch -a -vv; git log --oneline --graph --all -n 12; git tag -n",
+      "git log --oneline release/1.6..main",
+      "git switch release/1.6; git cherry-pick -x e58655ad9ac71224dc333464d0733c0ba0cbf643; git status --short",
+      "git cherry-pick -x 493fd5def0d12fbdd0e053a83d8240f610bb75bb; git status --short; git diff --name-only --diff-filter=U; grep -n -B2 -A6 '<<<<<<<' CHANGELOG.md",
+      "sed -i '/^<<<<<<< /d; /^=======$/d; /^>>>>>>> /d; /Orders report their number of units/d; /Nothing yet/d' CHANGELOG.md; sed -n '1,12p' CHANGELOG.md; git add CHANGELOG.md && git -c core.editor=true cherry-pick --continue",
+      "sed -i 's/1.6.3/1.6.4/' cartkit/__init__.py pyproject.toml\nsed -i 's/^## Unreleased$/## Unreleased\\n\\n## 1.6.4/' CHANGELOG.md\npython3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "git add -A && git commit -q -m 'Release 1.6.4'\ngit tag -a v1.6.4 -m 'Release 1.6.4'\ngit log --oneline --graph --all -n 8; git status --short"
+    ],
+    "nurt": [
+      "git.status \".\"\ngit.branch \".\" |> select name, current\ngit.log \".\" count: 12 |> select short_id, subject\ngit.tag \".\"",
+      "git.log \".\" revision: \"release/1.6..main\" |> select short_id, subject",
+      "git.switch \".\" branch: \"release/1.6\"\ngit.log \".\" revision: \"main\" count: 5 |> select short_id, subject",
+      "run [\"git\", \"cherry-pick\", \"-x\", \"e58655ad9ac71224dc333464d0733c0ba0cbf643\"]\ngit.status \".\"",
+      "run [\"git\", \"cherry-pick\", \"-x\", \"493fd5def0d12fbdd0e053a83d8240f610bb75bb\"]\ngit.status \".\"",
+      "steps {\n  git.resolve \".\" action: resolve path: \"CHANGELOG.md\" take: both\n  replace \"- Orders report their number of units.\\n\" \"\" in: [\"CHANGELOG.md\"] mode: literal\n  replace \"- Nothing yet.\\n\" \"\" in: [\"CHANGELOG.md\"] mode: literal\n  run [\"git\", \"add\", \"CHANGELOG.md\"]\n  run [\"git\", \"-c\", \"core.editor=true\", \"cherry-pick\", \"--continue\"]\n  git.status \".\"\n}",
+      "steps {\n  replace \"1.6.3\" \"1.6.4\" in: [\"cartkit/__init__.py\", \"pyproject.toml\"] mode: literal\n  replace \"## Unreleased\\n\" \"## Unreleased\\n\\n## 1.6.4\\n\" in: [\"CHANGELOG.md\"] mode: literal expect: 1\n  run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both\n}",
+      "steps {\n  git.commit \".\" message: \"Release 1.6.4\" paths: [\".\"]\n  git.tag \".\" name: \"v1.6.4\" message: \"Release 1.6.4\"\n  git.log \".\" count: 8 |> select short_id, subject\n}"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "merge-main",
+      "bash": "git switch release/1.6; git merge -q main -m x || true; git checkout --theirs . ; git add -A; git commit -q -m x",
+      "defect": "merges all of main, including the feature",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "fixes-on-main",
+      "bash": "git cherry-pick e58655ad9ac71224dc333464d0733c0ba0cbf643",
+      "defect": "applies a fix a second time on main",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "release",
+    "cherry-pick",
+    "merge-conflict",
+    "tag",
+    "maintenance-branch"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "7fd7f464f9668a87931bec03094cdaaa50933e56d6f3f99554a8ce1ff9aa0e0c",
+    "git_head": "493fd5def0d12fbdd0e053a83d8240f610bb75bb",
+    "git_refs": "3"
+  }
+}

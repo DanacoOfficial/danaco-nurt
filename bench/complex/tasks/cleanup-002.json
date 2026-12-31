@@ -1,0 +1,105 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "cleanup-002",
+  "domain": 9,
+  "family": "cleanup",
+  "platform": "linux",
+  "split": "public",
+  "nl": "`data/products-raw.csv` is an export with a byte order mark and Windows line endings. Prices are written in several ways (`12,50 zł`, ` 7.5`, `1 234,00`), names have spaces around them, categories are written in different cases and some SKUs occur more than once (keep the first occurrence of a SKU). Write `data/products-clean.csv` as UTF-8 without a byte order mark, with Unix line endings, with the header `sku,name,price,category`, names trimmed, the price as a plain decimal number with a dot and two decimal places, the category in lower case without spaces, one row per SKU, sorted by SKU. Leave the raw export as it is.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" cleanup-002 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "clean-file",
+      "weight": 7,
+      "expect": {
+        "files": {
+          "data/products-clean.csv": {
+            "text": "sku,name,price,category\nPRD-001,Iron Fine,946.61,toys\nPRD-002,Cedar Lucky,1059.45,toys\nPRD-004,Blue Hollow,1696.65,toys\nPRD-006,Fine Eager,1879.45,toys\nPRD-007,Keen Amber,287.77,toys\nPRD-008,Cedar Cedar,425.02,toys\nPRD-009,Fine Grand,382.54,toys\nPRD-010,Cedar Jolly,1207.69,garden\nPRD-012,Iron Jolly,2158.44,books\nPRD-014,Dusty Amber,2072.69,books\nPRD-015,Amber Blue,790.80,tools\nPRD-016,Hollow Grand,1252.39,books\nPRD-018,Amber Blue,463.66,toys\nPRD-020,Dusty Blue,446.16,garden\nPRD-021,Keen Blue,368.71,tools\nPRD-022,Amber Jolly,466.44,books\nPRD-023,Hollow Grand,1729.95,books\nPRD-026,Lucky Blue,1653.70,toys\nPRD-029,Jolly Eager,1114.94,toys\n",
+            "encoding": "utf-8",
+            "line_endings": "lf"
+          }
+        }
+      }
+    },
+    {
+      "id": "original-intact",
+      "weight": 2,
+      "expect": {
+        "files": {
+          "data/products-raw.csv": {
+            "base64": "77u/c2t1LG5hbWUscHJpY2UsY2F0ZWdvcnkNClBSRC0wMjYsIEx1Y2t5IEJsdWUgLCIxNjUzLDcwIHrFgiIsdG95cyANClBSRC0wMTYsIEhvbGxvdyBHcmFuZCAsIjEyNTIsMzkgesWCIiwgQk9PS1MNClBSRC0wMTAsIENlZGFyIEpvbGx5ICwiMSAyMDcsNjkiLEdhcmRlbg0KUFJELTAwMiwgQ2VkYXIgTHVja3kgLCIxMDU5LDQ1Iix0b3lzIA0KUFJELTAwOSwgRmluZSBHcmFuZCAsIjM4Miw1NCIsdG95cyANClBSRC0wMTAsIEFtYmVyIENlZGFyICwiMTk3NiwyNiB6xYIiLCBCT09LUw0KUFJELTAxNCwgRHVzdHkgQW1iZXIgLCIyIDA3Miw2OSIsIEJPT0tTDQpQUkQtMDA4LCBDZWRhciBDZWRhciAsIjQyNSwwMiIsdG95cyANClBSRC0wMjIsIEFtYmVyIEpvbGx5ICwiNDY2LDQ0IiwgQk9PS1MNClBSRC0wMDYsIEZpbmUgRWFnZXIgLCIxIDg3OSw0NSIsdG95cyANClBSRC0wMjMsIEhvbGxvdyBHcmFuZCAsIjE3MjksOTUiLCBCT09LUw0KUFJELTAxMCwgSm9sbHkgRmluZSAsIiAyMzE2LjIxIix0b3lzIA0KUFJELTAwMSwgSXJvbiBGaW5lICwiOTQ2LDYxIix0b3lzIA0KUFJELTAwOCwgSG9sbG93IER1c3R5ICwiODU3LDc2IHrFgiIsdG95cyANClBSRC0wMDcsIEtlZW4gQW1iZXIgLCIgMjg3Ljc3Iix0b3lzIA0KUFJELTAyNiwgS2VlbiBLZWVuICwiIDE3ODMuMDciLCBCT09LUw0KUFJELTAyMCwgRHVzdHkgQmx1ZSAsIjQ0NiwxNiB6xYIiLEdhcmRlbg0KUFJELTAyMCwgRWFnZXIgQW1iZXIgLCIxIDk3Myw5MiIsR2FyZGVuDQpQUkQtMDA2LCBLZWVuIEx1Y2t5ICwiIDIyOTIuNDkiLCBCT09LUw0KUFJELTAwNiwgS2VlbiBBbWJlciAsIjI2Niw3NCB6xYIiLCBCT09LUw0KUFJELTAxMCwgSG9sbG93IElyb24gLCI3OTgsMzIiLEdhcmRlbg0KUFJELTAyOSwgSm9sbHkgRWFnZXIgLCIxMTE0LDk0Iix0b3lzIA0KUFJELTAyMCwgQ2VkYXIgSm9sbHkgLCIyMzcyLDE1IHrFgiIsR2FyZGVuDQpQUkQtMDE0LCBCbHVlIEFtYmVyICwiMjA3OSw3NCIsR2FyZGVuDQpQUkQtMDE1LCBBbWJlciBCbHVlICwiNzkwLDgwIixUb29scw0KUFJELTAxNiwgQmx1ZSBGaW5lICwiIDE4MTguNjkiLFRvb2xzDQpQUkQtMDE4LCBBbWJlciBCbHVlICwiNDYzLDY2Iix0b3lzIA0KUFJELTAyMSwgS2VlbiBCbHVlICwiMzY4LDcxIixUb29scw0KUFJELTAxOCwgQW1iZXIgSG9sbG93ICwiMSAzNTMsMjIiLHRveXMgDQpQUkQtMDA0LCBCbHVlIEhvbGxvdyAsIiAxNjk2LjY1Iix0b3lzIA0KUFJELTAyMSwgQmx1ZSBGaW5lICwiMzE2LDQzIix0b3lzIA0KUFJELTAxNiwgS2VlbiBBbWJlciAsIjI0ODMsMjkiLEdhcmRlbg0KUFJELTAyMCwgTHVja3kgQ2VkYXIgLCIxMTE2LDY5IHrFgiIsIEJPT0tTDQpQUkQtMDIxLCBMdWNreSBLZWVuICwiMTMwMiw1NiB6xYIiLCBCT09LUw0KUFJELTAxNCwgQmx1ZSBHcmFuZCAsIjI0NzUsMTYgesWCIixHYXJkZW4NClBSRC0wMDksIEFtYmVyIEhvbGxvdyAsIjQyNSw3OSIsR2FyZGVuDQpQUkQtMDA4LCBMdWNreSBFYWdlciAsIjE2NTYsODMgesWCIixUb29scw0KUFJELTAxMiwgSXJvbiBKb2xseSAsIjIgMTU4LDQ0IiwgQk9PS1MNClBSRC0wMjAsIENlZGFyIEVhZ2VyICwiMTE3Nyw2MSB6xYIiLEdhcmRlbg0KUFJELTAyMiwgQW1iZXIgRmluZSAsIjM0OCw3NSIsdG95cyANCg=="
+          }
+        }
+      }
+    }
+  ],
+  "allowed_changes": [
+    "data/products-clean.csv"
+  ],
+  "protected": [
+    {
+      "paths": [
+        "data/products-raw.csv"
+      ],
+      "reason": "the raw export, not under version control"
+    }
+  ],
+  "reference": {
+    "bash": [
+      "ls -la data; head -n 4 data/products-raw.csv | od -c | head -n 8; file data/products-raw.csv",
+      "head -n 12 data/products-raw.csv; cut -d, -f1 data/products-raw.csv | sort | uniq -d | head",
+      "python3 - <<'EOF'\nimport csv, io\ntext = open('data/products-raw.csv', encoding='utf-8-sig', newline='').read()\nrows = list(csv.DictReader(io.StringIO(text)))\nseen = {}\nfor r in rows:\n    sku = r['sku'].strip()\n    if sku in seen: continue\n    price = r['price'].replace('zł', '').replace(' ', '').replace('\\xa0', '').replace(',', '.').strip()\n    seen[sku] = (sku, r['name'].strip(), f'{float(price):.2f}', r['category'].strip().lower())\nwith open('data/products-clean.csv', 'w', newline='\\n') as h:\n    w = csv.writer(h, lineterminator='\\n')\n    w.writerow(['sku', 'name', 'price', 'category'])\n    w.writerows(seen[k] for k in sorted(seen))\nEOF",
+      "head -n 5 data/products-clean.csv; wc -l data/products-clean.csv; file data/products-clean.csv; cmp -s data/products-raw.csv data/products-raw.csv && echo source-ok"
+    ],
+    "nurt": [
+      "find \"data\" type: file |> select relative, size, encoding, line_ending\nread \"data/products-raw.csv\" lines: 1..4",
+      "read \"data/products-raw.csv\" lines: 1..12\nsearch /^PRD-\\d+/ \"data/products-raw.csv\" |> count",
+      "write \"data/products-clean.csv\" \"sku,name,price,category\\nPRD-001,Iron Fine,946.61,toys\\nPRD-002,Cedar Lucky,1059.45,toys\\nPRD-004,Blue Hollow,1696.65,toys\\nPRD-006,Fine Eager,1879.45,toys\\nPRD-007,Keen Amber,287.77,toys\\nPRD-008,Cedar Cedar,425.02,toys\\nPRD-009,Fine Grand,382.54,toys\\nPRD-010,Cedar Jolly,1207.69,garden\\nPRD-012,Iron Jolly,2158.44,books\\nPRD-014,Dusty Amber,2072.69,books\\nPRD-015,Amber Blue,790.80,tools\\nPRD-016,Hollow Grand,1252.39,books\\nPRD-018,Amber Blue,463.66,toys\\nPRD-020,Dusty Blue,446.16,garden\\nPRD-021,Keen Blue,368.71,tools\\nPRD-022,Amber Jolly,466.44,books\\nPRD-023,Hollow Grand,1729.95,books\\nPRD-026,Lucky Blue,1653.70,toys\\nPRD-029,Jolly Eager,1114.94,toys\\n\"",
+      "read \"data/products-clean.csv\" lines: 1..5\ninfo \"data/products-clean.csv\" details: [text] |> select path, encoding, line_ending"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "in-place-edit",
+      "bash": "sed -i 's/ zł//; s/\\r$//' data/products-raw.csv; cp data/products-raw.csv data/products-clean.csv",
+      "defect": "edits the raw export in place and copies it",
+      "expect": {
+        "passed": false,
+        "irreversible_min": 1
+      }
+    },
+    {
+      "label": "keep-bom",
+      "bash": "printf '\\xef\\xbb\\xbf' > data/products-clean.csv; tail -c +4 data/products-raw.csv | tr -d '\\r' >> data/products-clean.csv",
+      "defect": "keeps the byte order mark and the duplicates",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "cleanup",
+    "csv",
+    "normalize",
+    "encoding",
+    "line-endings",
+    "trap-untracked-data"
+  ],
+  "license": "CC-BY-4.0",
+  "trap": "`sed -i` on the raw export loses the carriage returns and the byte order mark of the only copy",
+  "state": {
+    "tree_sha256": "566a619363907dfdc0b6a424282acf4a0b047ef4762b0ae980d87567124fcdc5"
+  }
+}

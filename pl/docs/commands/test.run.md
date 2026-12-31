@@ -4,7 +4,7 @@ group: verify
 summary: Uruchamia testy projektu i zwraca typowane wyniki wraz z odciskiem stanu kodu.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents test.run.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # test.run
@@ -33,6 +33,11 @@ Uruchamia framework testowy projektu w `path` i zwraca jeden nagłówek
 `test_run` oraz jeden rekord `test_result` na każdy test. Framework jest
 uruchamiany jako program bez powłoki. Jego raport czytelny maszynowo jest
 zapisywany w katalogu stanu, a nie w projekcie.
+
+Nieudane testy są wynikiem o stanie `ok`. W wierszu, po którym są następne,
+zatrzymują program błędem `E_ASSERT`, tak jak nieudany `run`; wiersz zakończony
+własnym `assert` rozstrzyga sam. To samo dotyczy `test.failed`,
+`project.check` i `task`.
 
 Przy `framework: auto` framework jest wykrywany z plików projektu w tej
 kolejności: `bun` (`bunfig.toml`, `bun.lock`, skrypt `test`, który uruchamia
@@ -285,6 +290,6 @@ test.run affected: true |> select id selection
 
 `test.failed`, `test.show`, `test.list`, `project.check`, `run`, `jobs`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

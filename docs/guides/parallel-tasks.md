@@ -3,7 +3,7 @@ name: parallel-tasks
 description: Running several programs or tasks at the same time, collecting their results, limiting their number and their time, and cancelling them.
 commands: [run, jobs, stop]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [run, jobs, stop]
 <!-- Responsibility:   Guide: running several programs or tasks at the same time, collecting their results, limiting their number and their time, and cancelling them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # parallel-tasks
@@ -79,6 +79,6 @@ A wait that reaches its limit is not an error: the header has `timed_out_wait: t
 
 `each <records> as name parallel: <n> atomic: true { ... }` runs the iterations of a loop at most `n` at a time when their targets are disjoint, and in order otherwise; the report states which.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

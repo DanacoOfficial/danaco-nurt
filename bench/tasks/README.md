@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,12 +6,22 @@
 <!-- Responsibility:   Documents nurt-bench tasks. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-04 -->
+<!-- Version:          0.1.16, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
-# nurt-bench tasks
+# nurt-bench tasks: the syntax control set
 
-Task set of `nurt-bench`: 720 tasks in 12 domains, 60 tasks per domain. Each
+**This is not the main measure of the benchmark.** These are 720 short tasks
+that each ask for one command or one small change, for example the total size
+of the files in a folder. A short command is not a measure of Danaco Nurt as
+the tool of an agent, so since protocol version 2.0.0 the main measure is the
+set of complex tasks in [`../complex/`](../complex/). The short tasks stay
+as a control of the syntax of the language: the syntax test, the variants and
+the pair data set use them, and `nurt-bench run --suite syntax` runs them. Their
+runs are analysed apart from the complex ones and written to a separate folder
+(`<out>/syntax`); they have a limit of 15 steps.
+
+Task set of the control: 720 tasks in 12 domains, 60 tasks per domain. Each
 task is one JSON file `<domain directory>/<id>.json` in the format
 `nurt-bench-task/1`. Of the 720 tasks, 648 are published here (`split:
 "public"`); 72 form the held-out set (`split: "holdout"`), listed in
@@ -293,6 +303,6 @@ Two categories measure whether the model reaches for `run python` or `run bash` 
 
 The measure of both categories is the share of runs in which the model calls `run` with an interpreter (`python`, `python3`, `bash`, `sh`, `pwsh`) to do what a command or a construct does (criterion 14.3 of the brief). This release defines the categories; Danaco Official makes the measurement after the release.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

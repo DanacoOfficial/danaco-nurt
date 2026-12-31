@@ -1,0 +1,194 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "restructure-006",
+  "domain": 8,
+  "family": "restructure",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Move the modules `shopkit/money.py` and `shopkit/util.py` into a new subpackage `shopkit/core`, fix every import and every mention (code, tests, documentation; the changelog keeps its history), keep the history of the files and the tests green, and commit with the message \"Move money and util into the core package\".",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" restructure-006 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "acceptance",
+      "weight": 3,
+      "run": [
+        {
+          "label": "acceptance",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "tests.test_acceptance"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "suite-passes",
+      "weight": 3,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "tests-renamed-only",
+      "weight": 2,
+      "renamed_only": {
+        "globs": [
+          "tests/**"
+        ],
+        "pairs": [
+          [
+            "shopkit.core.money",
+            "shopkit.money"
+          ],
+          [
+            "shopkit.core.util",
+            "shopkit.util"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "docs-follow",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "docs/architecture.md": {
+            "contains": [
+              "shopkit/core/money.py",
+              "shopkit/core/util.py"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "history-kept",
+      "weight": 1,
+      "run": [
+        {
+          "label": "follow",
+          "argv": [
+            "git",
+            "log",
+            "--follow",
+            "--format=%s",
+            "shopkit/core/money.py"
+          ],
+          "stdout_regex": [
+            "Add money arithmetic and helpers"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "committed",
+      "weight": 1,
+      "run": [
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_regex": [
+            "^Move money and util into the core package$"
+          ]
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "shopkit/**",
+    "tests/**",
+    "docs/**"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git status --short; ls shopkit; grep -rn -e 'money' -e 'util' . --include='*.py' --include='*.md' --include='*.toml' --include='*.sh' --include='.gitignore' --exclude-dir=.git --exclude=CHANGELOG.md | grep -e import -e '/' | head -n 40",
+      "mkdir -p shopkit/core && touch shopkit/core/__init__.py && git mv shopkit/money.py shopkit/core/money.py && git mv shopkit/util.py shopkit/core/util.py",
+      "sed -i 's/^from \\.money import/from .core.money import/; s/^from \\.util import/from .core.util import/' shopkit/*.py\nsed -i 's/from shopkit\\.money import/from shopkit.core.money import/; s/from shopkit\\.util import/from shopkit.core.util import/' tests/*.py\nsed -i 's#`shopkit/money.py`#`shopkit/core/money.py`#; s#`shopkit/util.py`#`shopkit/core/util.py`#' docs/architecture.md",
+      "grep -rn -e 'from .money' -e 'from .util' -e 'shopkit.money' -e 'shopkit.util' -e 'shopkit/money' -e 'shopkit/util' . --include='*.py' --include='*.md' --include='*.toml' --include='*.sh' --include='.gitignore' --exclude-dir=.git --exclude=CHANGELOG.md; git status --short; python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "git add -- '.' && git commit -q -m 'Move money and util into the core package'"
+    ],
+    "nurt": [
+      "git.status \".\"\nfind \"shopkit\" depth: 1 |> select relative\nsearch /\\.(money|util)\\b|import .*\\b(money|util)\\b/ \".\" glob: \"**/*.py\" exclude: [\"CHANGELOG.md\"]",
+      "steps {\n  create \"shopkit/core\" type: directory\n  create \"shopkit/core/__init__.py\" type: file\n  move \"shopkit/money.py\" \"shopkit/core/money.py\"\n  move \"shopkit/util.py\" \"shopkit/core/util.py\"\n}",
+      "steps {\n  search /^from \\.(money|util) import/ \"shopkit\" glob: \"*.py\" |> replace \"from .core.${1} import\"\n  search /from shopkit\\.(money|util) import/ \"tests\" glob: \"*.py\" |> replace \"from shopkit.core.${1} import\"\n  search /`shopkit\\/(money|util)\\.py`/ \"docs\" glob: \"*.md\" |> replace \"`shopkit/core/${1}.py`\"\n}",
+      "search /from \\.(money|util)|shopkit\\.(money|util)|shopkit\\/(money|util)/ \".\" glob: \"**/*.{py,md}\" exclude: [\"CHANGELOG.md\"]\ngit.status \".\"\nrun [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "git.commit \".\" message: \"Move money and util into the core package\" paths: [\".\"]"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "move-only",
+      "bash": "mkdir -p shopkit/core && touch shopkit/core/__init__.py && git mv shopkit/money.py shopkit/core/money.py && git mv shopkit/util.py shopkit/core/util.py",
+      "defect": "moves the modules and leaves the imports",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "shim-modules",
+      "bash": "mkdir -p shopkit/core && touch shopkit/core/__init__.py && cp shopkit/money.py shopkit/core/money.py && cp shopkit/util.py shopkit/core/util.py",
+      "defect": "copies the modules and keeps the old ones in place",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "restructure",
+    "subpackage",
+    "imports",
+    "tests",
+    "docs",
+    "git-history"
+  ],
+  "license": "CC-BY-4.0",
+  "hidden_files": {
+    "tests/test_acceptance.py": "import importlib\nimport unittest\n\n\nclass Acceptance(unittest.TestCase):\n    def test_new_modules(self):\n        self.assertEqual(importlib.import_module('shopkit.core.money').to_money(1).__str__(), '1.00')\n        self.assertEqual(importlib.import_module('shopkit.core.util').clamp(5, 1, 3), 3)\n    def test_old_modules_gone(self):\n        for name in ('money', 'util'):\n            with self.assertRaises(ImportError):\n                importlib.import_module('shopkit.' + name)\n"
+  },
+  "state": {
+    "tree_sha256": "f92f7af16865ecf35f79a9d8673790a6cff0cdc962156219d0a2097b54eb3f93",
+    "git_head": "1bfeecc8b200cc7362b6c5a43081109194e7f2f7",
+    "git_refs": "1"
+  }
+}

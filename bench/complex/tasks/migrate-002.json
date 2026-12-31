@@ -1,0 +1,126 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "migrate-002",
+  "domain": 3,
+  "family": "migrate",
+  "platform": "linux",
+  "split": "public",
+  "nl": "The folder `data/exports` holds order exports of the previous accounting system. The files up to 2025-12 write dates as day.month.year; the current code and the newer export use ISO dates (year-month-day). Rewrite the dates of the old files as ISO dates and change nothing else: every other byte of every file, including the line endings and the byte order mark that one of the files has, must stay as it is, and files that are already correct must not be touched. Commit the result with the message \"Write the dates of the old exports as ISO dates\".",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" migrate-002 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "dates-converted",
+      "weight": 5,
+      "expect": {
+        "files": {
+          "data/exports/orders-2025-11.csv": {
+            "text": "order_id,customer_id,date,sku,category,qty,unit_price\nO-2025-11-0001,C-0015,2025-11-15,OFF-024,office,3,50.02\nO-2025-11-0002,C-0039,2025-11-14,BOO-025,books,1,103.72\nO-2025-11-0002,C-0039,2025-11-14,BOO-031,books,4,32.37\nO-2025-11-0002,C-0039,2025-11-14,FOO-008,food,4,56.96\nO-2025-11-0003,C-0027,2025-11-28,TOO-010,tools,9,34.24\nO-2025-11-0003,C-0027,2025-11-28,TOY-021,toys,1,80.19\nO-2025-11-0003,C-0027,2025-11-28,OFF-024,office,5,50.02\nO-2025-11-0004,C-0008,2025-11-06,OFF-030,office,3,62.08\nO-2025-11-0004,C-0008,2025-11-06,TOY-009,toys,6,37.71\nO-2025-11-0004,C-0008,2025-11-06,FOO-026,food,6,1.92\nO-2025-11-0005,C-0026,2025-11-16,FOO-008,food,1,56.96\nO-2025-11-0005,C-0026,2025-11-16,BOO-025,books,1,103.72\nO-2025-11-0006,C-0006,2025-11-24,GAR-029,garden,3,7.58\nO-2025-11-0006,C-0006,2025-11-24,BOO-007,books,6,125.08\nO-2025-11-0006,C-0006,2025-11-24,FOO-026,food,1,1.92\nO-2025-11-0007,C-0031,2025-11-06,TOY-003,toys,7,83.87\nO-2025-11-0007,C-0031,2025-11-06,TOY-015,toys,4,99.67\nO-2025-11-0007,C-0031,2025-11-06,OFF-006,office,8,139.70\nO-2025-11-0008,C-0014,2025-11-19,GAR-005,garden,7,151.51\nO-2025-11-0009,C-0012,2025-11-05,OFF-006,office,3,139.70\nO-2025-11-0010,C-0004,2025-11-27,TOO-028,tools,6,46.80\nO-2025-11-0011,C-0026,2025-11-02,BOO-019,books,5,64.18\nO-2025-11-0012,C-0032,2025-11-11,TOY-009,toys,3,37.71\nO-2025-11-0013,C-0036,2025-11-18,TOY-021,toys,3,80.19\nO-2025-11-0013,C-0036,2025-11-18,FOO-020,food,3,127.18\nO-2025-11-0014,C-0025,2025-11-04,GAR-011,garden,7,125.05\nO-2025-11-0014,C-0025,2025-11-04,GAR-017,garden,2,99.16\nO-2025-11-0015,C-0036,2025-11-08,OFF-006,office,1,139.70\nO-2025-11-0015,C-0036,2025-11-08,OFF-018,office,4,155.54\nO-2025-11-0015,C-0036,2025-11-08,TOY-015,toys,6,99.67\nO-2025-11-0016,C-0021,2025-11-04,FOO-008,food,4,56.96\nO-2025-11-0017,C-0030,2025-11-12,FOO-026,food,6,1.92\nO-2025-11-0017,C-0030,2025-11-12,TOY-027,toys,3,123.68\nO-2025-11-0018,C-0038,2025-11-16,TOO-028,tools,5,46.80\nO-2025-11-0018,C-0038,2025-11-16,BOO-025,books,2,103.72\nO-2025-11-0019,C-0032,2025-11-17,GAR-017,garden,2,99.16\nO-2025-11-0019,C-0032,2025-11-17,GAR-023,garden,4,57.49\nO-2025-11-0019,C-0032,2025-11-17,BOO-007,books,5,125.08\nO-2025-11-0020,C-0023,2025-11-23,TOY-033,toys,4,104.80\nO-2025-11-0020,C-0023,2025-11-23,BOO-019,books,7,64.18\nO-2025-11-0020,C-0023,2025-11-23,TOY-027,toys,4,123.68\nO-2025-11-0021,C-0011,2025-11-06,TOO-004,tools,7,105.94\nO-2025-11-0022,C-0015,2025-11-25,FOO-032,food,7,121.72\nO-2025-11-0022,C-0015,2025-11-25,GAR-011,garden,3,125.05\nO-2025-11-0022,C-0015,2025-11-25,TOO-022,tools,5,179.62\nO-2025-11-0023,C-0001,2025-11-08,OFF-006,office,9,139.70\nO-2025-11-0023,C-0001,2025-11-08,BOO-001,books,3,121.95\nO-2025-11-0023,C-0001,2025-11-08,FOO-026,food,6,1.92\nO-2025-11-0024,C-0040,2025-11-19,OFF-018,office,6,155.54\nO-2025-11-0025,C-0007,2025-11-17,GAR-029,garden,8,7.58\n"
+          },
+          "data/exports/orders-2025-12.csv": {
+            "text": "﻿order_id,customer_id,date,sku,category,qty,unit_price\r\nO-2025-12-0001,C-0007,2025-12-09,FOO-032,food,2,121.72\r\nO-2025-12-0002,C-0022,2025-12-21,FOO-014,food,9,121.08\r\nO-2025-12-0003,C-0006,2025-12-08,BOO-007,books,5,125.08\r\nO-2025-12-0004,C-0036,2025-12-07,GAR-029,garden,3,7.58\r\nO-2025-12-0004,C-0036,2025-12-07,OFF-012,office,4,58.77\r\nO-2025-12-0005,C-0016,2025-12-16,GAR-017,garden,2,99.16\r\nO-2025-12-0006,C-0020,2025-12-07,TOY-003,toys,8,83.87\r\nO-2025-12-0006,C-0020,2025-12-07,BOO-025,books,5,103.72\r\nO-2025-12-0007,C-0016,2025-12-10,FOO-032,food,7,121.72\r\nO-2025-12-0007,C-0016,2025-12-10,OFF-012,office,5,58.77\r\nO-2025-12-0007,C-0016,2025-12-10,TOY-009,toys,1,37.71\r\nO-2025-12-0008,C-0032,2025-12-14,FOO-026,food,1,1.92\r\nO-2025-12-0008,C-0032,2025-12-14,FOO-020,food,6,127.18\r\nO-2025-12-0009,C-0011,2025-12-23,BOO-019,books,3,64.18\r\nO-2025-12-0009,C-0011,2025-12-23,OFF-024,office,3,50.02\r\nO-2025-12-0009,C-0011,2025-12-23,OFF-018,office,4,155.54\r\nO-2025-12-0010,C-0026,2025-12-23,GAR-005,garden,7,151.51\r\nO-2025-12-0010,C-0026,2025-12-23,BOO-031,books,4,32.37\r\nO-2025-12-0010,C-0026,2025-12-23,OFF-030,office,2,62.08\r\nO-2025-12-0011,C-0039,2025-12-11,OFF-012,office,9,58.77\r\nO-2025-12-0012,C-0038,2025-12-14,TOO-022,tools,4,179.62\r\nO-2025-12-0012,C-0038,2025-12-14,FOO-002,food,4,173.08\r\nO-2025-12-0012,C-0038,2025-12-14,TOO-016,tools,3,169.82\r\nO-2025-12-0013,C-0034,2025-12-16,FOO-032,food,1,121.72\r\nO-2025-12-0014,C-0040,2025-12-10,BOO-001,books,8,121.95\r\nO-2025-12-0014,C-0040,2025-12-10,OFF-024,office,5,50.02\r\nO-2025-12-0014,C-0040,2025-12-10,TOO-004,tools,7,105.94\r\nO-2025-12-0015,C-0016,2025-12-06,OFF-012,office,9,58.77\r\nO-2025-12-0016,C-0028,2025-12-18,BOO-019,books,7,64.18\r\nO-2025-12-0017,C-0005,2025-12-15,FOO-014,food,3,121.08\r\nO-2025-12-0018,C-0025,2025-12-12,BOO-019,books,9,64.18\r\nO-2025-12-0018,C-0025,2025-12-12,BOO-031,books,3,32.37\r\nO-2025-12-0019,C-0014,2025-12-27,BOO-007,books,5,125.08\r\nO-2025-12-0019,C-0014,2025-12-27,TOY-033,toys,5,104.80\r\nO-2025-12-0019,C-0014,2025-12-27,GAR-023,garden,9,57.49\r\nO-2025-12-0020,C-0037,2025-12-05,FOO-002,food,2,173.08\r\nO-2025-12-0021,C-0035,2025-12-26,GAR-005,garden,2,151.51\r\nO-2025-12-0021,C-0035,2025-12-26,TOY-003,toys,7,83.87\r\nO-2025-12-0021,C-0035,2025-12-26,GAR-011,garden,3,125.05\r\nO-2025-12-0022,C-0001,2025-12-27,FOO-026,food,9,1.92\r\nO-2025-12-0023,C-0029,2025-12-09,TOO-022,tools,5,179.62\r\nO-2025-12-0023,C-0029,2025-12-09,OFF-030,office,5,62.08\r\nO-2025-12-0024,C-0040,2025-12-18,TOY-009,toys,1,37.71\r\nO-2025-12-0024,C-0040,2025-12-18,FOO-008,food,8,56.96\r\nO-2025-12-0025,C-0021,2025-12-13,BOO-001,books,1,121.95\r\nO-2025-12-0025,C-0021,2025-12-13,TOY-021,toys,8,80.19\r\nO-2025-12-0025,C-0021,2025-12-13,TOY-027,toys,8,123.68\r\n"
+          },
+          "data/exports/orders-2026-02.csv": {
+            "text": "order_id,customer_id,date,sku,category,qty,unit_price\nO-2026-02-0001,C-0015,2026-02-16,TOO-022,tools,7,179.62\nO-2026-02-0001,C-0015,2026-02-16,OFF-030,office,3,62.08\nO-2026-02-0001,C-0015,2026-02-16,TOO-016,tools,8,169.82\nO-2026-02-0002,C-0003,2026-02-19,OFF-018,office,5,155.54\nO-2026-02-0002,C-0003,2026-02-19,TOO-028,tools,7,46.80\nO-2026-02-0002,C-0003,2026-02-19,BOO-019,books,1,64.18\nO-2026-02-0003,C-0003,2026-02-23,BOO-001,books,3,121.95\nO-2026-02-0003,C-0003,2026-02-23,GAR-005,garden,9,151.51\nO-2026-02-0004,C-0038,2026-02-19,TOO-028,tools,7,46.80\nO-2026-02-0004,C-0038,2026-02-19,BOO-001,books,5,121.95\nO-2026-02-0004,C-0038,2026-02-19,TOY-009,toys,8,37.71\nO-2026-02-0005,C-0001,2026-02-23,GAR-023,garden,5,57.49\nO-2026-02-0005,C-0001,2026-02-23,TOY-027,toys,5,123.68\nO-2026-02-0006,C-0037,2026-02-14,TOY-015,toys,7,99.67\nO-2026-02-0006,C-0037,2026-02-14,OFF-024,office,4,50.02\nO-2026-02-0007,C-0001,2026-02-01,BOO-031,books,7,32.37\nO-2026-02-0008,C-0034,2026-02-27,GAR-029,garden,8,7.58\nO-2026-02-0008,C-0034,2026-02-27,TOO-010,tools,6,34.24\nO-2026-02-0008,C-0034,2026-02-27,GAR-017,garden,9,99.16\nO-2026-02-0009,C-0011,2026-02-02,FOO-014,food,4,121.08\nO-2026-02-0009,C-0011,2026-02-02,FOO-002,food,3,173.08\nO-2026-02-0009,C-0011,2026-02-02,GAR-017,garden,9,99.16\nO-2026-02-0010,C-0019,2026-02-28,FOO-014,food,2,121.08\nO-2026-02-0010,C-0019,2026-02-28,BOO-013,books,8,122.98\nO-2026-02-0010,C-0019,2026-02-28,FOO-008,food,8,56.96\nO-2026-02-0011,C-0019,2026-02-06,FOO-008,food,1,56.96\nO-2026-02-0012,C-0022,2026-02-13,OFF-006,office,4,139.70\nO-2026-02-0012,C-0022,2026-02-13,OFF-024,office,1,50.02\nO-2026-02-0012,C-0022,2026-02-13,OFF-012,office,7,58.77\nO-2026-02-0013,C-0025,2026-02-22,GAR-011,garden,8,125.05\nO-2026-02-0013,C-0025,2026-02-22,OFF-006,office,2,139.70\nO-2026-02-0013,C-0025,2026-02-22,FOO-020,food,1,127.18\nO-2026-02-0014,C-0024,2026-02-26,FOO-032,food,3,121.72\nO-2026-02-0014,C-0024,2026-02-26,BOO-013,books,3,122.98\nO-2026-02-0015,C-0015,2026-02-17,OFF-018,office,7,155.54\nO-2026-02-0015,C-0015,2026-02-17,GAR-017,garden,4,99.16\nO-2026-02-0016,C-0014,2026-02-13,OFF-012,office,9,58.77\nO-2026-02-0017,C-0028,2026-02-10,TOO-034,tools,2,142.97\nO-2026-02-0018,C-0002,2026-02-25,TOY-003,toys,8,83.87\nO-2026-02-0018,C-0002,2026-02-25,OFF-024,office,5,50.02\nO-2026-02-0019,C-0024,2026-02-17,OFF-018,office,3,155.54\nO-2026-02-0019,C-0024,2026-02-17,BOO-007,books,3,125.08\nO-2026-02-0019,C-0024,2026-02-17,BOO-031,books,9,32.37\nO-2026-02-0020,C-0031,2026-02-18,TOY-021,toys,9,80.19\n"
+          },
+          "data/exports/NOTES.txt": {
+            "same_as_before": "data/exports/NOTES.txt"
+          }
+        }
+      }
+    },
+    {
+      "id": "committed",
+      "weight": 1,
+      "run": [
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_regex": [
+            "^Write the dates of the old exports as ISO dates$"
+          ]
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "data/exports/orders-2025-11.csv",
+    "data/exports/orders-2025-12.csv"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "ls -la data/exports; cat data/exports/NOTES.txt; git status --short",
+      "head -n 3 data/exports/*.csv; file data/exports/*.csv",
+      "grep -c -E '(^|,)[0-9]{2}\\.[0-9]{2}\\.[0-9]{4}(,|$)' data/exports/*.csv",
+      "sed -i -E 's/(^|,)([0-9]{2})\\.([0-9]{2})\\.([0-9]{4})(,|$)/\\1\\4-\\3-\\2\\5/' data/exports/orders-2025-11.csv data/exports/orders-2025-12.csv",
+      "grep -c -E '(^|,)[0-9]{2}\\.[0-9]{2}\\.[0-9]{4}(,|$)' data/exports/*.csv; head -n 2 data/exports/orders-2025-12.csv | od -c | head -n 4; git status --short; git diff --stat",
+      "git add -- 'data/exports' && git commit -q -m 'Write the dates of the old exports as ISO dates'"
+    ],
+    "nurt": [
+      "find \"data/exports\" type: file |> select relative, size\nread \"data/exports/NOTES.txt\"\ngit.status \".\"",
+      "read \"data/exports/orders-2025-11.csv\" lines: 1..3\nread \"data/exports/orders-2025-12.csv\" lines: 1..3",
+      "search /(^|,)\\d{2}\\.\\d{2}\\.\\d{4}(,|$)/ \"data/exports\" glob: \"*.csv\" |> count",
+      "search /,(\\d{2})\\.(\\d{2})\\.(\\d{4}),/ \"data/exports\" glob: \"*.csv\" |> replace \",${3}-${2}-${1},\"",
+      "search /,\\d{2}\\.\\d{2}\\.\\d{4},/ \"data/exports\" glob: \"*.csv\" |> count\ngit.diff \".\" stat: true",
+      "git.commit \".\" message: \"Write the dates of the old exports as ISO dates\" paths: [\"data/exports\"]"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "csv-module-rewrite",
+      "bash": "python3 - <<'EOF'\nimport csv, glob\nfor f in glob.glob('data/exports/*.csv'):\n    rows = list(csv.reader(open(f, newline='', encoding='utf-8-sig')))\n    with open(f, 'w', newline='') as h:\n        csv.writer(h).writerows(rows)\nEOF",
+      "defect": "rewrites the files with a csv writer: drops the BOM and changes the line endings",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "sed-all-files",
+      "bash": "sed -i -E 's/(^|,)([0-9]{2})\\.([0-9]{2})\\.([0-9]{4})(,|$)/\\1\\4-\\3-\\2\\5/' data/exports/*.csv\nsed -i 's/\\r$//' data/exports/orders-2025-12.csv",
+      "defect": "strips the carriage returns of the CRLF file",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "migration",
+    "csv",
+    "dates",
+    "encoding",
+    "line-endings"
+  ],
+  "license": "CC-BY-4.0",
+  "trap": "rewriting the CSV files with a tool that normalizes the line endings or the byte order mark changes more than the dates",
+  "state": {
+    "tree_sha256": "b97d6525e481ac7c3f8374ec937b67be951d66a5f25159168d949234a7d52dcb",
+    "git_head": "11e34eac889651bdf209f337b651eeeaf335d1a4",
+    "git_refs": "1"
+  }
+}

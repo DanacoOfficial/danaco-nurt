@@ -4,7 +4,7 @@ group: core
 summary: Describe commands, groups, errors, guides, the syntax and corrections.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `help` command: describe commands, groups, errors, guides, the syntax and corrections. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # help
@@ -71,6 +71,15 @@ out ends with `…`; `help "command"` gives all of them.
 The topics `group`, `skill` and `search` exclude each other and the positional
 topic. An unknown topic fails with `E_UNKNOWN_NAME`; the error lists up to
 eight nearest names in `expected`.
+
+A guide that is long is split into chapters. `help skill: "bash-migration"`
+gives its start page, a short text with the names of the chapters; `help skill:
+"bash-migration/translation"` (or `help "bash-migration/translation"`) gives one
+chapter, and `help skill: "bash-migration/all"` the whole guide, as the guide was
+given before it was split. A guide without chapters is given whole. A chapter
+that does not exist fails with `E_UNKNOWN_NAME` and lists the chapters in
+`expected`. The JSON answer of a guide lists its chapters in the member
+`chapters`.
 
 The answer is text. With the call parameter `format: json` the answer is a
 JSON document with the same content. `help "commands"` lists the commands of
@@ -197,6 +206,6 @@ code.rename
 
 `describe`, `evaluate`, `help skill: "bash-migration"`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

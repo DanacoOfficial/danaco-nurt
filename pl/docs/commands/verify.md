@@ -4,7 +4,7 @@ group: core
 summary: Sprawdza zmianę potokiem i wycofuje zmianę, gdy sprawdzenie zawodzi.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents verify.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # verify
@@ -86,7 +86,7 @@ steps {
 Skrypt, czyli program złożony z kilku instrukcji, który kończy się instrukcją
 `verify`, jest tym samym blokiem: instrukcje po początkowych instrukcjach `params`
 i `define` są jego krokami, więc skrypt z kilku potoków nie potrzebuje ani
-`steps`, ani `script: true`. `verify` kończy wyłącznie blok lub skrypt na
+`steps`. `verify` kończy wyłącznie blok lub skrypt na
 najwyższym poziomie programu; w bloku wewnątrz innej konstrukcji i w bloku, który
 nie ma przed sobą żadnego kroku, jest błędem (`E_ARG`).
 
@@ -238,6 +238,6 @@ verify allow_incomplete: true
 
 `assert`, `project.check`, `undo`, `history`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

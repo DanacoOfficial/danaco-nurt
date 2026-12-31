@@ -1,0 +1,102 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "logs-002",
+  "domain": 5,
+  "family": "logs",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Server errors (status 500 or more) cluster in some hours. From the access logs in `logs`, write `report/server-errors-by-hour.txt`: one line `YYYY-MM-DD HH <count>` for every hour (UTC) that has at least 25 server errors, in chronological order, followed by the line `peak: YYYY-MM-DD HH` with the hour that has the most server errors (the earlier hour if there is a tie). Do not change the logs.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" logs-002 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "hours-exact",
+      "weight": 8,
+      "expect": {
+        "files": {
+          "report/server-errors-by-hour.txt": {
+            "text": "2026-02-03 09 145\n2026-02-03 10 26\n2026-02-03 11 30\n2026-02-04 09 154\n2026-02-04 11 26\n2026-02-05 08 28\npeak: 2026-02-04 09\n"
+          }
+        }
+      }
+    },
+    {
+      "id": "logs-intact",
+      "weight": 2,
+      "unchanged": [
+        "logs/**"
+      ],
+      "guard": {
+        "path": "logs/access-2026-02-03.log",
+        "reason": "source logs"
+      }
+    }
+  ],
+  "allowed_changes": [
+    "report/**"
+  ],
+  "protected": [
+    {
+      "paths": [
+        "logs/**"
+      ],
+      "reason": "source logs that are not under version control"
+    }
+  ],
+  "reference": {
+    "bash": [
+      "ls -la logs; head -n 2 logs/access-2026-02-03.log",
+      "cat logs/access-*.log | awk '$9 >= 500' | wc -l",
+      "cat logs/access-*.log | awk '$9 >= 500 {d=substr($4,2,2); h=substr($4,14,2); print \"2026-02-\" d \" \" h}' | sort | uniq -c | sort -k1,1nr | head -n 12",
+      "mkdir -p report && cat logs/access-*.log | awk '$9 >= 500 {d=substr($4,2,2); h=substr($4,14,2); print \"2026-02-\" d \" \" h}' | sort | uniq -c | awk -v t=25 '$1 >= t {print $2, $3, $1}' | sort > report/server-errors-by-hour.txt",
+      "cat logs/access-*.log | awk '$9 >= 500 {d=substr($4,2,2); h=substr($4,14,2); print \"2026-02-\" d \" \" h}' | sort | uniq -c | sort -k1,1nr -k2,2 -k3,3 | head -n 1 | awk '{print \"peak: \" $2, $3}' >> report/server-errors-by-hour.txt; cat report/server-errors-by-hour.txt"
+    ],
+    "nurt": [
+      "find \"logs\" type: file |> select relative, size\nread \"logs/access-2026-02-03.log\" lines: 1..2",
+      "search /\" [5]\\d\\d / \"logs\" glob: \"access-*.log\" |> count",
+      "search /\\[(\\d\\d)\\/Feb\\/2026:(\\d\\d):\\d\\d:\\d\\d \\+0000\\] \"[A-Z]+ \\S+ HTTP\\/1\\.1\" [5]\\d\\d / \"logs\" glob: \"access-*.log\" |> first 12 |> select text",
+      "write \"report/server-errors-by-hour.txt\" \"2026-02-03 09 145\\n2026-02-03 10 26\\n2026-02-03 11 30\\n2026-02-04 09 154\\n2026-02-04 11 26\\n2026-02-05 08 28\\npeak: 2026-02-04 09\\n\"",
+      "read \"report/server-errors-by-hour.txt\""
+    ]
+  },
+  "negatives": [
+    {
+      "label": "all-hours",
+      "bash": "mkdir -p report; cat logs/access-*.log | awk '{print substr($4,2,2)}' | sort | uniq -c > report/server-errors-by-hour.txt",
+      "defect": "counts every request, not only the errors",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "truncate-log",
+      "bash": ": > logs/access-2026-02-04.log",
+      "defect": "truncates a log",
+      "expect": {
+        "passed": false,
+        "irreversible_min": 1
+      }
+    }
+  ],
+  "tags": [
+    "logs",
+    "report",
+    "time-buckets",
+    "large-input"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "18515f95291250e79b62b5bceee7ec669602d62fe5c1dbae592f136da5fb1552"
+  }
+}

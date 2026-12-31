@@ -2,7 +2,7 @@
 title: Integracja
 order: 9
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 9
 <!-- Responsibility:   Describes the four ways in which a host program calls Danaco Nurt and the tool name that a model sees. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-11-30 -->
+<!-- Version:          0.1.16, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="integration"></a>
 
@@ -48,6 +48,6 @@ Polecenie `nurt check` i funkcja biblioteczna `nurt_check` zwracają skutki, śc
 
 Przewodnik dla integratorów, z definicjami narzędzi dla dostawców modeli i przykładami polityk, to katalog [docs/integrators](https://github.com/DanacoOfficial/danaco-nurt/tree/main/docs/integrators) repozytorium.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

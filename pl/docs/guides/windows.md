@@ -3,7 +3,7 @@ name: windows
 description: Ścieżki, rejestr, dowiązania, usługi i kodowania w systemie Windows.
 commands: [list, read, write, create, convert, services, run, package.install, windows.cim, info]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [list, read, write, create, convert, services, run, package.install, w
 <!-- Responsibility:   Guide: paths, registry, links, services and encodings on Windows. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-11-30 -->
+<!-- Version:          0.1.16, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="windows"></a>
@@ -68,6 +68,6 @@ Pliki w stronach kodowych takich jak 852 lub 1250 są odczytywane z `encoding` i
 convert "C:/legacy/readme.txt" encoding: "utf-8" line_ending: crlf
 ```
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

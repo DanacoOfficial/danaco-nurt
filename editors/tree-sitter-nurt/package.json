@@ -4,7 +4,7 @@
   "description": "Tree-sitter grammars for Nurt program text.",
   "private": true,
   "license": "Apache-2.0",
-  "author": "Danaco Holding Group Sp. z o.o. <support@danaco-group.pl>",
+  "author": "Dariusz Naharnowicz <support@danaco-group.pl>",
   "repository": {
     "type": "git",
     "url": "https://github.com/DanacoOfficial/danaco-nurt.git",

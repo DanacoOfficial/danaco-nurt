@@ -4,7 +4,7 @@ group: git
 summary: Record a commit and report its branch and files.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.commit. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.commit
@@ -28,7 +28,8 @@ git.commit <repo> message: <text> [name: value]...
 Records a commit on the branch `HEAD` points to, or on `HEAD` itself when it
 is detached, and reports the new commit with its files.
 
-Exactly one of `staged`, `all` and `paths` selects the content:
+One of `staged`, `all` and `paths` selects the content; without any of them the
+index is committed, as with `staged: true`:
 
 - `staged: true` commits the index as it is. While a merge is in progress
   (`MERGE_HEAD` exists), the commit concludes the merge: its parents are
@@ -47,7 +48,9 @@ Exactly one of `staged`, `all` and `paths` selects the content:
 
 `amend: true` without a selection replaces only the message of the last
 commit: the tree and the parents stay, and the author and author time are
-kept. With a selection, `amend` replaces the last commit by a commit of the
+kept. When the index holds staged changes, the result names them with the note
+`amend_left_staged`; `staged: true` puts them into the commit. With a
+selection, `amend` replaces the last commit by a commit of the
 selected content with the same parents. Amending is refused while a merge is
 in progress.
 
@@ -124,7 +127,7 @@ in a note.
 | `message` | `text` | required | Commit message. |
 | `paths` | `list<path>` | none | Files to stage before committing. |
 | `all` | `bool` | `false` | Stage all changes to tracked files before committing. |
-| `staged` | `bool` | `false` | Commit exactly the content of the index. |
+| `staged` | `bool` | `false` | Commit exactly the content of the index; the default without paths, all and amend. |
 | `amend` | `bool` | `false` | Replace the last commit. |
 | `trailers` | `list<text>` | `[]` | Trailers appended to the message, such as Co-Authored-By lines. |
 | `sign_off` | `bool` | `false` | Append a Signed-off-by trailer. |
@@ -187,10 +190,9 @@ git.commit "/home/user/repo" message: "fix: handle empty input files" amend: tru
 
 | Code | Meaning | Typical fix |
 |---|---|---|
-| `E_MISSING_PARAM` | None of `staged`, `all` and `paths` is given without `amend` (problem `missing_selection`). | Give one selection |
 | `E_PARAM_CONFLICT` | More than one of `staged`, `all`, `paths` (problem `selection_conflict`), `amend` or `paths` during a merge. | Give one selection; conclude the merge with `staged: true` |
 | `E_GIT_NOTHING_TO_COMMIT` | The commit would record no change (problem `nothing_to_commit`, `amend_empty`). | Stage changes, use `all: true`, or `allow_empty: true` |
-| `E_GIT_IN_PROGRESS` | The index has unresolved conflicts (problem `unmerged_paths`). | Resolve and stage the files with `git.stage` |
+| `E_GIT_IN_PROGRESS` | The index has unresolved conflicts, or with `all: true` a file still has the markers of a conflict (problem `unmerged_paths`). | Resolve and stage the files with `git.stage` |
 | `E_CONFIG` | No author or committer identity (problem `missing_identity`), or `commit.cleanup` has an invalid value. | Set `user.name` and `user.email`, or give `author` |
 | `E_INVALID_VALUE` | `author` is not `Name <email>`, a trailer is malformed, a date variable is invalid, or the message is empty after cleanup. | Correct the value |
 | `E_NOT_FOUND` | A path of `paths` matches no file (problem `path_not_found`). | Check the spelling with `git.status` |
@@ -206,6 +208,6 @@ git.commit "/home/user/repo" message: "fix: handle empty input files" amend: tru
 
 `git.status`, `git.stage`, `git.review`, `git.log`, `undo`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -4,7 +4,7 @@ group: core
 summary: Search file content for text, regular expressions or syntax patterns.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `search` command: search file content for text, regular expressions or syntax patterns. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # search
@@ -110,7 +110,20 @@ language without a grammar counts as code only. `enclosing` adds
 `container`, the qualified name, kind and lines of the innermost definition
 around each match; without the code group the field is left out. With
 `mode: syntax` the pattern is a code pattern of the language with
-metavariables such as `$X`; the captured metavariables are in `named`.
+metavariables; the captured metavariables are in `named`.
+
+| Metavariable | Matches |
+|---|---|
+| `$NAME` | exactly one node, captured as `NAME`; the same name twice matches equal code |
+| `$$NAME` | one node or operator, captured as `NAME` |
+| `$$$NAME` | any number of neighboring nodes, also none, captured as `NAME` |
+| `$_`, `$$$` | the same without a capture |
+
+Names are written in upper case. A pattern is a whole construct of the language,
+so a definition includes its body: `fn $NAME($$$ARGS) { $$$BODY }`. In Python a
+header that ends with a colon, `def $NAME($A, $B):`, stands for the statement
+with any body. A syntax search that finds nothing notes `nothing_matched` with
+these rules.
 
 Files are searched in parallel within the thread limit of the execution;
 the order of the result does not depend on the number of threads.
@@ -254,6 +267,6 @@ OK search · shown 50 of 212 · more: next
 
 `find`, `read`, `lines`, `replace`, `help skill: "text-editing"`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

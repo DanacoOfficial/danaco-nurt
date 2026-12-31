@@ -1,0 +1,207 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "migrate-005",
+  "domain": 3,
+  "family": "migrate",
+  "platform": "linux",
+  "split": "public",
+  "nl": "The column of the order exports that holds the quantity is called `qty`, and the rest of the system says `quantity`. Rename the column to `quantity` wherever it is used: in the export file `data/orders-2026-01.csv`, in the code that reads it, in the tests and in the documentation (the changelog keeps its history). The tests must still pass; commit the result with the message \"Rename the order column qty to quantity\".",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" migrate-005 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "acceptance",
+      "weight": 3,
+      "run": [
+        {
+          "label": "acceptance",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "tests.test_acceptance"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "tests-pass",
+      "weight": 3,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "header-renamed",
+      "weight": 2,
+      "run": [
+        {
+          "label": "header",
+          "argv": [
+            "head",
+            "-n",
+            "1",
+            "data/orders-2026-01.csv"
+          ],
+          "stdout_equals": "order_id,customer_id,date,sku,category,quantity,unit_price"
+        }
+      ]
+    },
+    {
+      "id": "old-column-gone",
+      "weight": 2,
+      "run": [
+        {
+          "label": "no qty",
+          "argv": [
+            "grep",
+            "-rnw",
+            "--exclude-dir=.git",
+            "--exclude=CHANGELOG.md",
+            "qty",
+            "."
+          ],
+          "exit": 1
+        }
+      ]
+    },
+    {
+      "id": "tests-renamed-only",
+      "weight": 2,
+      "renamed_only": {
+        "globs": [
+          "tests/**"
+        ],
+        "pairs": [
+          [
+            "\"quantity\"",
+            "\"qty\""
+          ]
+        ]
+      }
+    },
+    {
+      "id": "data-rows-intact",
+      "weight": 2,
+      "run": [
+        {
+          "label": "rows",
+          "argv": [
+            "bash",
+            "-c",
+            "tail -n +2 data/orders-2026-01.csv | md5sum | cut -d' ' -f1"
+          ],
+          "stdout_equals": "003b330551d7b7ff45ce4be325a3e1d1"
+        }
+      ]
+    },
+    {
+      "id": "committed",
+      "weight": 1,
+      "run": [
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_regex": [
+            "^Rename\\sthe\\sorder\\scolumn\\sqty\\sto\\squantity$"
+          ]
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "marketlib/**",
+    "tests/**",
+    "docs/**",
+    "data/orders-2026-01.csv"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git status --short; git log --oneline -n 4",
+      "grep -rnw qty . --include='*.py' --include='*.md' --include='*.csv' --exclude-dir=.git | head -n 40",
+      "grep -rlw qty . --include='*.py' --include='*.md' --exclude-dir=.git --exclude=CHANGELOG.md | xargs sed -i 's/\\bqty\\b/quantity/g'",
+      "sed -i '1s/\\bqty\\b/quantity/' data/orders-2026-01.csv",
+      "grep -rnw qty . --exclude-dir=.git --exclude=CHANGELOG.md; head -n 2 data/orders-2026-01.csv; git diff --stat; python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "git add -- '.' && git commit -q -m 'Rename the order column qty to quantity'"
+    ],
+    "nurt": [
+      "git.status \".\"\ngit.log \".\" count: 4 |> select short_id, subject",
+      "search /\\bqty\\b/ \".\" glob: \"**/*.{py,md,csv}\"",
+      "steps {\n  search /\\bqty\\b/ \".\" glob: \"**/*.py\" |> replace \"quantity\"\n  search /\\bqty\\b/ \"docs\" glob: \"**/*.md\" |> replace \"quantity\"\n  replace \"qty\" \"quantity\" in: [\"data/orders-2026-01.csv\"] mode: literal expect: 1\n}",
+      "search /\\bqty\\b/ \".\" exclude: [\".git/**\", \"CHANGELOG.md\"] |> count\nread \"data/orders-2026-01.csv\" lines: 1..2\ngit.diff \".\" stat: true\nrun [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "git.commit \".\" message: \"Rename the order column qty to quantity\" paths: [\".\"]"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "code-only",
+      "bash": "sed -i 's/\\bqty\\b/quantity/g' marketlib/orders.py marketlib/reports.py",
+      "defect": "renames in the code and leaves the data, the tests and the docs",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "sed-whole-csv",
+      "bash": "grep -rlw qty . --include='*.py' --include='*.md' --exclude-dir=.git | xargs sed -i 's/\\bqty\\b/quantity/g'\nsed -i 's/,/;/g' data/orders-2026-01.csv",
+      "defect": "changes the delimiter of the data file",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "migration",
+    "csv",
+    "rename",
+    "multi-file",
+    "tests"
+  ],
+  "license": "CC-BY-4.0",
+  "hidden_files": {
+    "tests/test_acceptance.py": "import unittest\nfrom decimal import Decimal\n\nfrom marketlib.orders import group_orders\nfrom marketlib.reports import monthly_totals\n\n\nclass Acceptance(unittest.TestCase):\n    def test_orders_read_the_new_column(self):\n        rows = [{'order_id': 'O', 'customer_id': 'C', 'sku': 'A', 'quantity': '3', 'unit_price': '2.00'}]\n        self.assertEqual(group_orders(rows)[0].lines[0].quantity, 3)\n\n    def test_monthly_totals(self):\n        rows = [{'date': '2026-01-02', 'unit_price': '2.50', 'quantity': '2'}]\n        self.assertEqual(monthly_totals(rows), {'2026-01': Decimal('5.00')})\n"
+  },
+  "state": {
+    "tree_sha256": "09d204b529ee38e1f88e4bbc6ac99012f2620e4220b81b93f3b56deb6c35c17f",
+    "git_head": "1e0f9da01f488783cf32e400bb6ac350d399a8da",
+    "git_refs": "1"
+  }
+}

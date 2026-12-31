@@ -3,7 +3,7 @@ name: login-shell
 description: Nurt as the login shell of an account and as the interpreter that other programs call with -c, from a script with #! or with the program on the standard input.
 commands: [run, write, accounts.modify]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [run, write, accounts.modify]
 <!-- Responsibility:   Guide: nurt as the login shell of an account and as the interpreter that other programs call with -c, from a script with #!. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # login-shell
@@ -117,6 +117,6 @@ The scenarios are run on a clean Debian 13 machine with a test account whose she
 | `vim`, `less` in the session | A program that needs a terminal works; this needs the terminal of `run`, which is a separate change of the same release. |
 | `bash -c 'exit 0'` with the shell back to `/bin/bash` | The account is back on bash. |
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

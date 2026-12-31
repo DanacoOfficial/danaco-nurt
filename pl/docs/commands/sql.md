@@ -4,7 +4,7 @@ group: documents
 summary: Wykonuje instrukcje SQL na pliku bazy danych SQLite; instrukcja, która cokolwiek zmienia, czyni z wywołania zmianę, a zmiana tworzy plik bazy danych, gdy nie istnieje.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents sql.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # sql
@@ -56,6 +56,18 @@ instrukcja się powiedzie, i wycofywana, gdy któraś zawiedzie; nic się wtedy
 nie zmienia. Po zatwierdzeniu kosz zapisu z wyprzedzeniem każdej bazy
 danych jest zapisywany do jej pliku punktem kontrolnym `TRUNCATE`, więc pliki
 zawierają nowy stan.
+
+Z `preview` instrukcje działają na prywatnej kopii bazy danych w katalogu
+tymczasowym (`VACUUM INTO`), nigdy na samej bazie, więc nic nie jest do niej
+zatwierdzane. Wiersze każdej tabeli są odczytywane z kopii przed instrukcjami i
+po nich: plan podaje liczbę zmienionych wierszy w `rows_changed` oraz, jako
+rekordy `row` oznaczone `-` dla wiersza, który znika, i `+` dla wiersza, który
+się pojawia, próbkę do pięciu wierszy każdej tabeli. Tekst z `ATTACH`,
+`VACUUM INTO` lub `load_extension` nie jest próbowany, bo kopia nie zastąpi
+plików i kodu, do których by sięgnął; podgląd wymienia wtedy pliki i skutki bez
+wierszy. `undo` przywraca pliki do stanu sprzed zmiany i odmawia z
+`E_LOG_CONFLICT`, niczego nie zmieniając, gdy baza zmieniła się po operacji,
+którą cofa.
 
 | Instrukcja | Reguła |
 |---|---|
@@ -261,6 +273,6 @@ OK sql · shown 50 of 5000 · more: next
 `query` dla JSON i innych dokumentów strukturalnych, `set` dla wartości pod
 ścieżkami kluczy, `undo` do cofnięcia zmiany.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

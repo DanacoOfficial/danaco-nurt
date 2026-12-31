@@ -2,7 +2,7 @@
 title: Instalacja
 order: 2
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Installation of Danaco Nurt: the executable for each operating system, the supported systems and the ways to install it. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-24 -->
+<!-- Version:          0.1.16, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="installation"></a>
 
@@ -252,6 +252,6 @@ Polecenie wypisuje wersję, wiersz z prawami autorskimi i licencję; format opis
 
 Program jest bezpłatny do użytku prywatnego i komercyjnego na licencji Danaco Nurt License 1.0. Dystrybucje zawierają pliki `LICENSE`, `NOTICE` i `THIRD-PARTY-NOTICES`. Zasady używania nazwy opisuje [Zgodność](compatibility.md).
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

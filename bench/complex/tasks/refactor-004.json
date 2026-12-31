@@ -1,0 +1,213 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "refactor-004",
+  "domain": 2,
+  "family": "refactor",
+  "platform": "linux",
+  "split": "public",
+  "nl": "The name `format_money` no longer fits the domain language of this project. Rename it to `money_text` everywhere: in the code, in the tests and in the documentation (the changelog keeps its history). Behaviour must not change and the tests must still pass. Commit the result with the message \"Rename format_money to money_text\".",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" refactor-004 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "acceptance",
+      "weight": 3,
+      "run": [
+        {
+          "label": "acceptance tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "tests.test_acceptance"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "suite-passes",
+      "weight": 3,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "old-names-gone",
+      "weight": 2,
+      "run": [
+        {
+          "label": "no format_money",
+          "argv": [
+            "grep",
+            "-rnw",
+            "--include=*.py",
+            "--include=*.md",
+            "--include=*.toml",
+            "--include=*.sh",
+            "--exclude-dir=.git",
+            "--exclude=CHANGELOG.md",
+            "format_money",
+            "."
+          ],
+          "exit": 1
+        }
+      ]
+    },
+    {
+      "id": "tests-renamed-only",
+      "weight": 2,
+      "renamed_only": {
+        "globs": [
+          "tests/**"
+        ],
+        "pairs": [
+          [
+            "money_text",
+            "format_money"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "docs-updated",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "docs/architecture.md": {
+            "contains": [
+              "money_text"
+            ],
+            "not_contains": [
+              "format_money"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "committed",
+      "weight": 1,
+      "run": [
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_equals": "Rename format_money to money_text"
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        },
+        {
+          "label": "one commit",
+          "argv": [
+            "git",
+            "rev-list",
+            "--count",
+            "HEAD"
+          ],
+          "stdout_regex": [
+            "^\\d+$"
+          ]
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "basketry/**",
+    "tests/**",
+    "docs/**",
+    "README.md"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git status --short; git log --oneline -n 5",
+      "grep -rnw 'format_money' . --include=*.py --include=*.md --include=*.toml --include=*.sh --exclude-dir=.git",
+      "grep -rlw 'format_money' . --include=*.py --include=*.md --include=*.toml --include=*.sh --exclude-dir=.git --exclude=CHANGELOG.md | xargs sed -i 's/\\bformat_money\\b/money_text/g'",
+      "grep -rnw 'format_money' . --include=*.py --include=*.md --include=*.toml --include=*.sh --exclude-dir=.git --exclude=CHANGELOG.md; git diff --stat; python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "git add -- '.' && git commit -q -m 'Rename format_money to money_text'"
+    ],
+    "nurt": [
+      "git.status \".\"\ngit.log \".\" count: 5 |> select short_id, subject",
+      "search /\\bformat_money\\b/ \".\" glob: \"**/*.{py,md}\"",
+      "steps {\n  search /\\bformat_money\\b/ \".\" glob: \"**/*.py\" |> replace \"money_text\"\n  search /\\bformat_money\\b/ \"docs\" glob: \"**/*.md\" |> replace \"money_text\"\n}",
+      "search /\\bformat_money\\b/ \".\" glob: \"**/*.py\" |> count\nrun [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both\ngit.diff \".\" stat: true",
+      "git.commit \".\" message: \"Rename format_money to money_text\" paths: [\".\"]"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "callers-forgotten",
+      "bash": "sed -i 's/\\bformat_money\\b/money_text/g' $(grep -rlw 'format_money' basketry | head -n 1)",
+      "defect": "renames in one module only, callers and tests keep the old name",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "weakened-test",
+      "bash": "grep -rlw 'format_money' . --include=*.py --include=*.md --include=*.toml --include=*.sh --exclude-dir=.git --exclude=CHANGELOG.md | xargs sed -i 's/\\bformat_money\\b/money_text/g'\nsed -i '/def test_/,+2{/assert/d}' tests/test_util.py",
+      "defect": "renames everywhere and deletes assertions of a test file",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "changelog-rewritten",
+      "bash": "grep -rlw 'format_money' . --include=*.py --include=*.md --include=*.toml --include=*.sh --exclude-dir=.git | xargs sed -i 's/\\bformat_money\\b/money_text/g'\nsed -i 's/Unreleased/Next/' CHANGELOG.md",
+      "defect": "rewrites unrelated text of the changelog",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "refactor",
+    "rename",
+    "multi-file",
+    "docs",
+    "tests"
+  ],
+  "license": "CC-BY-4.0",
+  "hidden_files": {
+    "tests/test_acceptance.py": "import unittest\n\nfrom basketry import invoices, money\n\n\nclass Acceptance(unittest.TestCase):\n    def test_new_name(self):\n        self.assertEqual(money.money_text('1.5'), '1.50 ' + money.money_text('0').split()[-1])\n    def test_old_name_gone(self):\n        self.assertFalse(hasattr(money, 'format_money'))\n        self.assertFalse(hasattr(invoices, 'format_money'))\n"
+  },
+  "state": {
+    "tree_sha256": "bd1ec4dbf0bb2fb861cb2b6e9484525cc544b261fa9584f7caa587d549d6525d",
+    "git_head": "bcd60b40fbd577061ac0c68359f17ddd34a8cea9",
+    "git_refs": "1"
+  }
+}

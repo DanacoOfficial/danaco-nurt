@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   States the conditions under which a release offers the library backend of the bindings and the cases that the steps of the bindings run. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-10 -->
+<!-- Version:          0.1.16, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Acceptance of the library backend
@@ -19,6 +19,6 @@ A release may offer the library backend of the bindings (`libnurt`, see [Backend
 2. **.NET test without a skip.** The test `CasesPassOnTheLibraryBackend` of `bindings/dotnet` runs the cases and is not inconclusive. With `NURT_REQUIRE_LIBRARY_CASES=1` the step `bindings-dotnet` of `tests/run-all.sh` fails when the library is missing, is the stub (feature `stub`) or has no language front end, instead of ending the test as inconclusive. The library carries the front end from 0.1.10, so the test runs the cases there. The variable stays 0 in `run-all.sh` until the step has run the cases on the library backend once, on a machine with the .NET SDK (the build server has none); the commit that records that run sets it to 1.
 3. **ABI tests of both forms.** The tests `abi_rust`, `abi_c`, `abi_python`, `abi_node` and `engine_rust` of the library pass on the dynamic form (`libnurt.so.1`, `nurt.dll`, `libnurt.dylib`) and on the static form (`libnurt.a` of the musl targets). The C example `examples/c/hello.c` links against the archive of `nurt-lib` of every Linux target and runs, as `build-release.sh` does.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

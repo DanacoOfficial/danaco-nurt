@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Node compatibility. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Node compatibility
@@ -593,6 +593,6 @@ are excluded).
 | C20 | TypeScript | `node hello.ts` with annotations prints the expected text; `.mts` and `.cts` files run as ES module and CommonJS; `node -e "const x: number = 1; console.log(x)"` prints `1`; `node --no-strip-types hello.ts` ends with `ERR_UNKNOWN_FILE_EXTENSION` and exit code 1; a file with `enum` ends with `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` and exit code 1; `node --experimental-transform-types x.ts` ends with `bad option` and exit code 9 | as described |
 | C21 | Windows aarch64 | scenarios C1 to C10 and C15 on Windows 11 aarch64 | the same results as on x86_64 |
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

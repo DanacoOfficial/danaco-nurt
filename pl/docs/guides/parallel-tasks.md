@@ -3,7 +3,7 @@ name: parallel-tasks
 description: Uruchamianie kilku programów lub zadań jednocześnie, zbieranie ich wyników, ograniczanie ich liczby i czasu oraz anulowanie.
 commands: [run, jobs, stop]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [run, jobs, stop]
 <!-- Responsibility:   Documents parallel-tasks.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # parallel-tasks
@@ -89,6 +89,6 @@ Oczekiwanie, które osiągnie limit, nie jest błędem: nagłówek zawiera `time
 
 `each <rekordy> as name parallel: <n> atomic: true { ... }` wykonuje iteracje pętli po najwyżej `n` naraz, gdy ich cele są rozłączne, a w przeciwnym razie po kolei; raport podaje, który przypadek zaszedł.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

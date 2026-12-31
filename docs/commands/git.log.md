@@ -4,7 +4,7 @@ group: git
 summary: List commits of a revision, optionally limited to files, authors, dates or content.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.log. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.log
@@ -70,7 +70,8 @@ or per author day, most frequent first.
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `repo` | `path` | required | Repository or path inside it. |
-| `count` | `int` | `20` | Maximum number of commits. |
+| `count` | `int` | `20` | Maximum number of commits; when it is not given and older commits remain, the result has the note `limit_reached`. |
+| `limit` | `int` | none | The same as count. |
 | `skip` | `int` | `0` | Number of commits to skip. |
 | `path` | `list<path>` | none | Only commits that change these files or directories; a relative path is relative to the root of the repository. |
 | `revision` | `text` | `"HEAD"` | Revision or range to list. |
@@ -170,6 +171,6 @@ OK git.log · shown 50 of 900 · more: next
 
 `git.show`, `git.blame`, `git.diff`, `git.branch`, `git.tag`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

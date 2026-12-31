@@ -1,0 +1,97 @@
+WEBVTT
+
+NOTE
+Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+https://github.com/DanacoOfficial | support@danaco-group.pl
+
+NOTE
+Module:           branding/video/film-sandbox.pl.vtt
+Responsibility:   Subtitles of film-sandbox in Polish, written by source/build/narration.py from the word timings of the narration.
+Dependencies:     source/data/narration-sandbox.json
+Author:           Danaco Official
+Version:          0.1.16, 2026-12-24
+License:          see the LICENSE file or https://www.danaco-group.pl
+
+00:00:00.850 --> 00:00:03.821
+Izoluj operacje. Kontroluj zmiany.
+
+00:00:03.821 --> 00:00:07.706
+Agent AI napisał skrypt, który
+aktualizuje konfigurację.
+
+00:00:07.706 --> 00:00:10.196
+W systemie Linux Nurt może
+uruchomić go w piaskownicy.
+
+00:00:10.196 --> 00:00:12.104
+Skrypt czyta prawdziwe pliki,
+
+00:00:12.104 --> 00:00:14.634
+ale jego zmiany trafiają
+do osobnej warstwy.
+
+00:00:14.634 --> 00:00:16.943
+Piaskownicę włącza jeden parametr.
+
+00:00:16.943 --> 00:00:18.863
+Raport wymienia dwie zmiany:
+
+00:00:18.863 --> 00:00:23.003
+plik app.conf jest zmieniony,
+a db.conf usunięty.
+
+00:00:23.003 --> 00:00:24.856
+Prawdziwe pliki się nie zmieniły.
+
+00:00:24.856 --> 00:00:26.531
+Oba nadal są na miejscu.
+
+00:00:26.559 --> 00:00:29.231
+Zmiany można przejrzeć,
+zanim się je zatwierdzi.
+
+00:00:29.231 --> 00:00:31.828
+Zmiana pliku app.conf była oczekiwana.
+
+00:00:31.828 --> 00:00:35.065
+O usunięcie db.conf nikt nie prosił.
+
+00:00:35.077 --> 00:00:37.136
+Zatwierdzasz więc tylko app.conf.
+
+00:00:37.136 --> 00:00:39.202
+Diff pokazuje zmieniony wiersz.
+
+00:00:39.204 --> 00:00:40.560
+Potem odrzucasz resztę,
+
+00:00:40.560 --> 00:00:42.961
+a db.conf zostaje tam, gdzie był.
+
+00:00:42.961 --> 00:00:45.005
+Potwierdza to lista plików.
+
+00:00:45.005 --> 00:00:47.624
+Zatwierdzenie to jedna
+operacja w dzienniku,
+
+00:00:47.624 --> 00:00:49.409
+więc cofa je jedno polecenie undo.
+
+00:00:49.409 --> 00:00:52.317
+Plik app.conf znowu zawiera production.
+
+00:00:52.488 --> 00:00:53.724
+Danaco Nurt.
+
+00:00:53.724 --> 00:00:55.172
+Więcej możliwości.
+
+00:00:55.172 --> 00:00:57.247
+Pełna kontrola nad zmianami.
+
+NOTE
+Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+Support: support@danaco-group.pl

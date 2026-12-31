@@ -3,7 +3,7 @@
   "displayName": "Danaco Nurt",
   "description": "Language support for Danaco Nurt programs: syntax highlighting, diagnostics and completion from nurt lsp, and the Run File and Format File commands.",
   "version": "0.1.0",
-  "publisher": "danaco",
+  "publisher": "DanacoOfficial",
   "license": "Apache-2.0",
   "homepage": "https://nurt.danaco-group.pl",
   "repository": {
@@ -138,9 +138,10 @@
     "test:unit": "mocha --ui tdd out/test/unit/*.test.js",
     "test": "npm run test:unit && node ./out/test/runTest.js",
     "vscode:prepublish": "npm run build:grammar && npm run compile",
-    "prepackage": "node -e \"require('fs').mkdirSync('dist', { recursive: true })\"",
-    "package": "vsce package --no-dependencies --out dist/",
-    "publish:marketplace": "vsce publish --packagePath dist/*.vsix",
+    "prepackage": "node -e \"const fs = require('fs'); fs.mkdirSync('dist', { recursive: true }); fs.copyFileSync('../LICENSE', 'LICENSE')\"",
+    "package": "vsce package --out dist/",
+    "postpackage": "unzip -l 'dist/*.vsix' | grep -q extension/node_modules/vscode-languageclient/node.js",
+    "publish:marketplace": "vsce publish --oidc --packagePath dist/*.vsix",
     "publish:openvsx": "ovsx publish dist/*.vsix"
   },
   "dependencies": {
@@ -151,9 +152,9 @@
     "@types/node": "^22.0.0",
     "@types/vscode": "^1.90.0",
     "@vscode/test-electron": "^3.1.0",
-    "@vscode/vsce": "^3.0.0",
+    "@vscode/vsce": "^4.0.0",
     "mocha": "^11.7.0",
-    "ovsx": "^0.10.0",
+    "ovsx": "^1.5.0",
     "typescript": "5.9.3"
   }
 }

@@ -1,0 +1,64 @@
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/publish-mcp.yml
+# Responsibility:   Publishes the entry of Danaco Nurt in the registry of MCP servers.
+# Dependencies:     integrations/mcp/server.json, the published npm package nurt
+# Author:           Danaco Official
+# Version:          0.1.16, 2026-12-31
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+name: mcp-registry
+
+# The release starts the workflow in the public repository after the npm package is
+# published, because the registry reads the name of the server from that package.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published version X.Y.Z
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-registry
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The registry accepts the identity of this workflow for io.github.DanacoOfficial,
+    # so no key is stored.
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PUBLISHER_VERSION: v1.8.63
+      PUBLISHER_SHA256: f941fe70294f400d98705b584c889d68172409eca22b392cc1e0a59eaf2ae043
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the publisher
+        run: |
+          curl -fsSL --retry 3 -o publisher.tar.gz \
+            "https://github.com/modelcontextprotocol/registry/releases/download/$PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$PUBLISHER_SHA256  publisher.tar.gz" | sha256sum --check --strict
+          tar -xzf publisher.tar.gz mcp-publisher
+      - name: Set the version
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          jq --arg version "$VERSION" '.version = $version | .packages[].version = $version' \
+            integrations/mcp/server.json > server.json
+      - run: ./mcp-publisher login github-oidc
+      - run: ./mcp-publisher publish
+
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

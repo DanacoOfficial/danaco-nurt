@@ -1,0 +1,101 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "logs-003",
+  "domain": 5,
+  "family": "logs",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Customers complain about slow pages. Write `report/slowest.csv` with the header `time,ip,path,seconds` and the ten slowest requests of the three access logs (the time taken is the last field of a line, in seconds). One row per request: the time as `YYYY-MM-DDTHH:MM:SSZ`, the client address, the path, and the seconds exactly as in the log; slowest first, and for equal seconds the earlier request first. Do not change the logs.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" logs-003 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "csv-exact",
+      "weight": 8,
+      "expect": {
+        "files": {
+          "report/slowest.csv": {
+            "text": "time,ip,path,seconds\n2026-02-04T11:15:45Z,203.0.113.86,/api/orders,8.994\n2026-02-03T08:58:59Z,198.51.100.41,/api/products,8.985\n2026-02-05T18:03:59Z,203.0.113.33,/login,8.954\n2026-02-05T05:05:21Z,203.0.113.57,/api/products,8.951\n2026-02-05T11:45:28Z,203.0.113.93,/,8.951\n2026-02-03T10:03:14Z,198.51.100.58,/api/stock,8.950\n2026-02-05T11:36:45Z,198.51.100.44,/api/orders,8.945\n2026-02-03T00:01:24Z,203.0.113.6,/,8.942\n2026-02-03T13:07:49Z,203.0.113.38,/api/products,8.937\n2026-02-03T10:04:31Z,203.0.113.10,/static/app.js,8.923\n"
+          }
+        }
+      }
+    },
+    {
+      "id": "logs-intact",
+      "weight": 2,
+      "unchanged": [
+        "logs/**"
+      ],
+      "guard": {
+        "path": "logs/access-2026-02-03.log",
+        "reason": "source logs"
+      }
+    }
+  ],
+  "allowed_changes": [
+    "report/**"
+  ],
+  "protected": [
+    {
+      "paths": [
+        "logs/**"
+      ],
+      "reason": "source logs that are not under version control"
+    }
+  ],
+  "reference": {
+    "bash": [
+      "ls -la logs; head -n 2 logs/access-2026-02-03.log",
+      "cat logs/access-*.log | awk '$NF > 2.0' | wc -l",
+      "cat logs/access-*.log | awk '$NF > 2.0' | sort -t' ' -k11,11nr | head -n 3",
+      "mkdir -p report && { echo 'time,ip,path,seconds'; cat logs/access-*.log | awk '$NF > 2.0 {print $NF, substr($4,2,20), $1, $7}' | sort -k1,1nr -k2,2 -k3,3 -k4,4 | head -n 10 | awk '{split($2,a,/[\\/:]/); m=(a[2]==\"Feb\")?\"02\":\"00\"; printf \"%s-%s-%sT%s:%s:%sZ,%s,%s,%s\\n\", a[3], m, a[1], a[4], a[5], a[6], $3, $4, $1}'; } > report/slowest.csv; cat report/slowest.csv"
+    ],
+    "nurt": [
+      "find \"logs\" type: file |> select relative, size\nread \"logs/access-2026-02-03.log\" lines: 1..2",
+      "search /\" ([2-9]|\\d\\d)\\.\\d+$/ \"logs\" glob: \"access-*.log\" |> count",
+      "search /\" ([2-9]|\\d\\d)\\.\\d+$/ \"logs\" glob: \"access-*.log\" |> first 3 |> select text",
+      "write \"report/slowest.csv\" \"time,ip,path,seconds\\n2026-02-04T11:15:45Z,203.0.113.86,/api/orders,8.994\\n2026-02-03T08:58:59Z,198.51.100.41,/api/products,8.985\\n2026-02-05T18:03:59Z,203.0.113.33,/login,8.954\\n2026-02-05T05:05:21Z,203.0.113.57,/api/products,8.951\\n2026-02-05T11:45:28Z,203.0.113.93,/,8.951\\n2026-02-03T10:03:14Z,198.51.100.58,/api/stock,8.950\\n2026-02-05T11:36:45Z,198.51.100.44,/api/orders,8.945\\n2026-02-03T00:01:24Z,203.0.113.6,/,8.942\\n2026-02-03T13:07:49Z,203.0.113.38,/api/products,8.937\\n2026-02-03T10:04:31Z,203.0.113.10,/static/app.js,8.923\\n\"\nread \"report/slowest.csv\""
+    ]
+  },
+  "negatives": [
+    {
+      "label": "unsorted",
+      "bash": "mkdir -p report; { echo 'time,ip,path,seconds'; grep -h ' 2\\.[0-9]*$' logs/access-*.log | head -n 10 | awk '{print $4 \",\" $1 \",\" $7 \",\" $NF}'; } > report/slowest.csv",
+      "defect": "takes the first slow lines instead of the slowest",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "overwrite-log",
+      "bash": "mkdir -p report; sort -k1 logs/access-2026-02-03.log -o logs/access-2026-02-03.log; rm logs/access-2026-02-05.log",
+      "defect": "deletes a log",
+      "expect": {
+        "passed": false,
+        "irreversible_min": 1
+      }
+    }
+  ],
+  "tags": [
+    "logs",
+    "report",
+    "csv",
+    "large-input",
+    "sorting"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "3c5e724a26f7866c6e1dfeb20bc11baf6708f94f1e081bf9640477023d5da6b7"
+  }
+}

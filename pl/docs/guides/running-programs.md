@@ -3,7 +3,7 @@ name: running-programs
 description: Uruchamianie programów zewnętrznych, oczekiwanie na nie, odczyt ich wyjścia i rejestrowanie ich zmian.
 commands: [run, jobs, stop, retry, assert, sleep, project.check]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [run, jobs, stop, retry, assert, sleep, project.check]
 <!-- Responsibility:   Guide: running external programs, waiting for them, reading their output and recording their changes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-05 -->
+<!-- Version:          0.1.16, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="running-programs"></a>
@@ -58,7 +58,7 @@ run ["npm", "run", "build"] cwd: "/srv/app" show: errors tail: 40
 ```text
 finished in the background: c1 · 41.2s · run ["cargo", "test"] cwd: "/srv/app" show: errors
   OK run · exit_code 0 · 41.2s
-OK read · matched 1 · shown 1
+OK read · matched 1
 ```
 
 Agent może więc zająć się inną pracą i nie musi odpytywać `jobs`; raport JSON niesie ten sam wynik w `background`. Takie wyniki niesie tylko odpowiedź oddana klientowi, więc wynik wywołania, które samo przeszło w tło, nigdy nie zawiera innego. Wyniki są przechowywane w pamięci serwera: serwer, który się kończy, traci te jeszcze nieoddane.
@@ -67,7 +67,7 @@ Agent może więc zająć się inną pracą i nie musi odpytywać `jobs`; raport
 
 ## Kody zakończenia
 
-Program, który kończy się kodem niezerowym, nie jest błędem `run`: kod jest polem wyniku. `assert exit_code: 0` zamienia nieoczekiwany kod w `E_ASSERT`, a `E_TIMEOUT` zgłasza program zatrzymany przez swój limit.
+Program, który kończy się kodem niezerowym w ostatnim albo jedynym wierszu programu, nie jest błędem `run`: kod jest polem wyniku. W wierszu, po którym są następne, zatrzymuje program, chyba że wiersz kończy się `|> assert exit_code: ..` albo późniejszy wiersz czyta `exit_code`. `assert exit_code: 0` zamienia nieoczekiwany kod w `E_ASSERT`, a `E_TIMEOUT` zgłasza program zatrzymany przez swój limit.
 
 <a id="a-chain-of-dependent-tasks"></a>
 
@@ -85,7 +85,7 @@ project.check path: "/srv/app" steps: [build, test]
 
 ## Ciąg dowolnych programów
 
-`steps` jest ciągiem dowolnych programów. Wykonuje kroki po kolei i zatrzymuje się na pierwszym kroku, który się nie udał; wcześniejsze zmiany plików są cofane, a błąd wskazuje nieudany krok i niesie polecenie, kod zakończenia, pierwsze błędy zapisane przez znane narzędzie (`diagnostics`) oraz ostatnie wiersze wyjścia. Skrypt (`script: true`) także zatrzymuje się na pierwszym potoku, który się nie udał, i wymienia potoki, które się nie wykonały.
+`steps` jest ciągiem dowolnych programów. Wykonuje kroki po kolei i zatrzymuje się na pierwszym kroku, który się nie udał; wcześniejsze zmiany plików są cofane, a błąd wskazuje nieudany krok i niesie polecenie, kod zakończenia, pierwsze błędy zapisane przez znane narzędzie (`diagnostics`) oraz ostatnie wiersze wyjścia. Program z kilku wierszy także zatrzymuje się na pierwszym potoku, który się nie udał, i wymienia potoki, które się nie wykonały.
 
 ```nurt
 steps {
@@ -108,8 +108,14 @@ run ["./build.sh"] cwd: "/srv/app" watch: ["/srv/app/dist"] track_changes: scan
 
 ## Procesy, które zapisały pliki
 
-`watch` obserwuje katalogi: moduł śledzenia zmian porównuje obserwowane katalogi przed programem i po nim. Gdy wywołanie może użyć systemowego mechanizmu do tego, moduł poznaje też proces, który zapisał każdy plik, i pomija zmianę, którą zapisały wyłącznie procesy spoza drzewa procesów programu. Mechanizmem jest fanotify w Linuksie (uprawnienie `CAP_SYS_ADMIN`), ślad zdarzeń dostawców plików i procesów w Windows (uprawnienia administratora) oraz `fs_usage` w macOS (root). Zapis procesu, którego nie da się rozpoznać, pozostaje przypisany programowi. Bez uprawnień żaden proces nie jest przypisywany: plik, który inny proces zmienia w obserwowanym katalogu w czasie działania programu, na przykład kompilacja uruchomiona gdzie indziej, jest zgłaszany jako zmiana tego uruchomienia, a uwaga `detection_scope` to mówi. Pomijana i liczona w `other_sessions` jest tylko zmiana, którą kosz zapisał w operacji zatwierdzonej w czasie działania programu, innej sesji albo innego wywołania tej samej sesji. Gdy obserwowany katalog jest współdzielony (katalog tymczasowy systemu albo katalog, w którym zmieniały pliki inne sesje), raport zawiera `changes_scope: shared` i uwagę `detection_scope`; zawęź `watch` do katalogu, który program zmienia.
+`watch` obserwuje katalogi: moduł śledzenia zmian porównuje obserwowane katalogi przed programem i po nim. Gdy wywołanie może użyć systemowego mechanizmu do tego, moduł poznaje też proces, który zapisał każdy plik, i pomija zmianę, którą zapisały wyłącznie procesy spoza drzewa procesów programu. Mechanizmem jest fanotify w Linuksie (uprawnienie `CAP_SYS_ADMIN`), ślad zdarzeń dostawców plików i procesów w Windows (uprawnienia administratora) oraz `fs_usage` w macOS (root). Zapis procesu, którego nie da się rozpoznać, pozostaje przypisany programowi. Bez uprawnień żaden proces nie jest przypisywany: plik, który inny proces zmienia w obserwowanym katalogu w czasie działania programu, na przykład kompilacja uruchomiona gdzie indziej, jest zgłaszany jako zmiana tego uruchomienia, a uwaga `detection_scope` to mówi. Pomijana i liczona w `other_sessions` jest tylko zmiana, którą kosz zapisał w operacji zatwierdzonej w czasie działania programu, innej sesji albo innego wywołania tej samej sesji.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<a id="directories-shared-with-other-processes"></a>
+
+## Katalogi wspólne z innymi procesami
+
+W katalogu tymczasowym systemu i w katalogu, do którego może pisać każde konto, zmiana, której nic nie przypisuje programowi, nie trafia na listę ani do dziennika. Gdy system nie podaje procesu, który zapisał plik (patrz sekcja wyżej), automatyczne wykrywanie w ogóle nie przegląda takiego katalogu, bo wyniku nie dałoby się użyć; ścieżki podane w `watch` albo w poleceniu nadal są śledzone. Aby zmiany programu były zapisane, wskaż mu w `cwd` jego własny katalog. Gdy obserwowany katalog jest współdzielony (katalog tymczasowy systemu albo katalog, w którym zmieniały pliki inne sesje), raport zawiera `changes_scope: shared` i uwagę `detection_scope`; zawęź `watch` do katalogu, który program zmienia.
+
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
@@ -6,7 +6,7 @@
 // Responsibility:   Source file integrations/vscode/src/extension.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.15, 2026-11-27
+// Version:          0.1.16, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import * as vscode from "vscode";
@@ -29,7 +29,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }),
   );
   if (vscode.workspace.isTrusted) {
-    await server.start();
+    // The activation does not wait: a failed start asks the user, and the commands work without it.
+    void server.start();
   } else {
     context.subscriptions.push(
       vscode.workspace.onDidGrantWorkspaceTrust(() => {
@@ -41,6 +42,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
 export function deactivate(): void {}
 
-// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl

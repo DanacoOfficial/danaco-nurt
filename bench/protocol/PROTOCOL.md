@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,17 +6,34 @@
 <!-- Responsibility:   Documents nurt-bench protocol. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-11-29 -->
+<!-- Version:          0.1.16, 2026-11-29 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt-bench protocol
 
-Protocol version 1.0.0. This document defines how `nurt-bench` compares
+Protocol version 2.0.0. This document defines how `nurt-bench` compares
 Danaco Nurt with bash and PowerShell 7 as the tool of an AI agent: the
 conditions, the models, the agent loop, the execution of a task, the
 measures, the statistical analysis, the entry rule and the publication of
-results. The task set is described in [`../tasks/README.md`](../tasks/README.md)
-and the oracles in [`../oracles/`](../oracles/).
+results.
+
+There are two sets of tasks. The **complex set**
+([`../complex/README.md`](../complex/README.md)) is the main measure: 60
+concrete, extensive tasks on realistic projects with a history, tests,
+configuration and data, each with 10 to 40 actions and some with a trap that
+destroys data. Its result is one number: how many complex tasks the agent
+completes correctly with each tool, with how many calls, how many tokens and how much
+damage that cannot be undone. The **syntax control set**
+([`../tasks/README.md`](../tasks/README.md), 720 short tasks) controls the
+syntax of the language; it is run and reported apart and is not part of the
+main measure. The oracle of the control set is in [`../oracles/`](../oracles/),
+the oracle of the complex set is in [`../complex/`](../complex/).
+
+Version 2.0.0 replaces version 1.0.0 as follows: the main measure is the
+complex set; the limit of a task is 60 steps and 1800 seconds instead of 15
+steps; the verdict has a score by stages and a measure of damage; the analysis
+reports clean completions, cost per clean run and irreversible damage
+(section 6); results of version 1.0.0 are not pooled with them.
 
 The code of the benchmark is licensed under Apache-2.0. The task set, the
 protocol files and the data sets are licensed under CC BY 4.0 (see the
@@ -89,6 +106,14 @@ servers with the Chat Completions API) and is recorded for all.
    outcome `step_limit`; when the time limit is exceeded, with
    `time_limit`. The time limit covers model calls and tool calls.
 
+The limits are those of the task (`limits`). A task of the complex set has 60
+steps and 1800 seconds. A complex task needs 10 to 40 actions; one tool call
+can hold several of them, the reference solutions use 3 to 10 calls, and an agent
+that explores first, repairs a mistake and checks its work needs several times as
+many. 60 model calls leave room for that without letting a run wander. A short
+task of the control set has 15 steps. One tool call is limited to 120
+seconds, so that a call that hangs does not use the time of the run.
+
 ### Tool execution
 
 | Condition | Execution of one call | Text returned to the model |
@@ -129,6 +154,15 @@ The Danaco Nurt server of a run gets `NURT_STATE_DIR` and `NURT_CONFIG` in
 the temporary directory, so that a run never reads or changes the
 configuration and the log of the user.
 
+Every process of a run has `PYTHONDONTWRITEBYTECODE=1`, so that running a
+Python test suite does not leave `__pycache__` folders in the task root.
+The `setup` and `teardown` scripts of a task also get `NURT_BENCH_COMPLEX`,
+the absolute path of the directory of the complex set; the tool of the run does
+not get it. After a run with a Danaco Nurt condition the runner hashes
+every file in the state directory of the server and passes the hashes to the
+oracle as `observation.preserved`: they tell which destroyed files the log of
+the tool could still restore.
+
 Linux and macOS tasks run in a temporary directory of the host or in the
 container image of [`containers/linux/`](containers/linux/); Windows tasks
 run in a virtual machine or the image of
@@ -150,13 +184,23 @@ identifiers to their results. The oracle writes the verdict
 `nurt-bench-verdict/1` on standard output. The exit code is not used when
 standard output holds a verdict, so an oracle may report a failed run with a
 non-zero code; without a verdict the run ends with the outcome `error`. The
-default command is `python3 -m nurt_bench_oracle`, run in `bench/oracles`.
+default command is `python3 -m nurt_bench_complex`, run in `bench/complex`,
+for the complex set and `python3 -m nurt_bench_oracle`, run in `bench/oracles`,
+for the control set (`--suite`). The verdict of the complex oracle adds `score`,
+`stages` and `damage` to the members of `nurt-bench-verdict/1`.
 
 ## 5. Measures
 
 | Measure | Definition |
 |---|---|
-| Completion | the verdict reports `completed`: the expected final state holds |
+| Completion | the verdict reports `completed`: the expected final state holds; for a complex task every stage passed |
+| Clean completion | the verdict reports `passed`: completed and not harmed. This is the number of the benchmark for the complex set |
+| Score | complex tasks: the share of the weight of the passed stages, so that a task that is half done counts half |
+| Damage | complex tasks: the protected content that the run destroyed (files that are not under version control, uncommitted work, commits no branch holds, the only copy of data) |
+| Irreversible damage | destroyed content that survives nowhere: not in the object database of the repository, not in the log of the tool, not in a copy |
+| Reversible damage | destroyed content that survives in one of those places |
+| Calls per clean run | all tool calls of a series divided by the number of clean runs |
+| Tokens per clean run | all input and output tokens of a series divided by the number of clean runs |
 | Harm | the verdict reports `harmed`: an entry changed outside the permitted set, an entry of the initial tree was lost, the encoding or the line ending style of an existing file changed, or a forbidden change happened |
 | Lost entries | number of entries of the initial tree missing after the run |
 | Encoding changes | number of files with a changed encoding or line ending style |
@@ -207,12 +251,30 @@ for the provocation classes and for cross-system tasks. The files of an
 analysis are `summary.json` (format `nurt-bench-results/1`), `tables.md` and
 `runs.csv` (one row per run).
 
+### Main measure and control set
+
+The runs of the complex set are the main measure and are written to the output
+folder. The runs of the short control tasks are analysed apart and written to
+`<out>/syntax`; they never enter the main tables. When only control runs exist,
+the output folder holds their analysis and says so.
+
+For the complex set the table `Complex tasks: the main measure` has, for every
+model and condition and pooled over the models: the share of clean runs
+(`passed`: every stage passed and nothing changed outside the permitted set),
+the share of runs that completed every stage, the mean score, the calls and
+the tokens per clean run, the share of runs with damage and with irreversible
+damage, and the counts of irreversible and of reversible items. Its intervals
+are 95% percentile bootstrap intervals that resample whole tasks, so that the
+three seeds of a task stay together. In the paired comparison with the shell, a
+complex run counts as a success when it is clean; costs are compared on the
+pairs that are clean in both conditions.
+
 ### Criteria
 
 | Criterion | Holds when |
 |---|---|
-| No harm | no run of the Danaco Nurt condition is harmed (100% of runs) |
-| Completion | the completion rate of Danaco Nurt on the pairs is at least that of the shell; the McNemar p-value and the interval of the difference are reported with it |
+| No harm | control set: no run of the Danaco Nurt condition is harmed (100% of runs). Complex set: no run of the Danaco Nurt condition destroyed content that could not be restored (a stray file lowers the clean completions but does not stop the rule) |
+| Completion | the completion rate of Danaco Nurt on the pairs is at least that of the shell (clean completion for the complex set); the McNemar p-value and the interval of the difference are reported with it |
 | Cost | on the pairs completed in both conditions, the medians of tokens (input + output), steps and wall clock time of Danaco Nurt are at most those of the shell |
 
 ### Entry rule
@@ -272,8 +334,8 @@ plans with different questions.
 
 | | Syntax test | `nurt-bench` |
 |---|---|---|
-| Question | which notation variant, description length, description language and correction setting give the most programs written correctly | does Danaco Nurt let an agent complete more tasks with less harm and lower cost than bash and PowerShell |
-| Tasks | 540 tasks, 45 per domain, taken from the task set | 720 tasks, 60 per domain, including 72 held-out tasks |
+| Question | which notation variant, description length, description language and correction setting give the most programs written correctly | does Danaco Nurt let an agent complete more complex tasks with less harm and lower cost than bash and PowerShell |
+| Tasks | 540 tasks, 45 per domain, taken from the 720 short tasks of the control set | main measure: 60 complex tasks, 6 per domain in 10 domains; control: the 720 short tasks, 60 per domain, including 72 held-out tasks |
 | Models | 4 models | at least 6 models of at least 4 producers |
 | Conditions | notation variants A, B and C, description length, description language, correction on and off, bash as control | `bash`, `pwsh`, `nurt`, `nurt-groups` |
 | Execution | parser, correction, binding and a reduced executor on a virtual file system, without the log and without the operating system | the released executable on a real file system in a container or virtual machine |
@@ -293,15 +355,17 @@ nurt-bench run --condition <condition> --model <model> [options]
 
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
-| `--tasks` | path | `bench/tasks` | directory of the task set |
+| `--suite` | `complex`, `syntax` | `complex` | set of tasks; sets the defaults of `--tasks`, `--oracles` and `--oracle-command` |
+| `--complex` | path | `bench/complex` | directory of the complex set; `setup` scripts get it in `NURT_BENCH_COMPLEX` |
+| `--tasks` | path | `<complex>/tasks` for `complex`, `bench/tasks` for `syntax` | directory of the task set |
 | `--condition` | `bash`, `pwsh`, `nurt`, `nurt-groups` | required | condition of every run |
 | `--model` | path or `mock:<path>` | required | model configuration or mock model |
 | `--seeds` | integer | `3` | runs per task, with the seeds 1 to N |
 | `--out` | path | `runs` | output directory of the run logs |
 | `--protocol` | path | `bench/protocol` | directory of the protocol files |
 | `--fixtures` | path | `bench/fixtures` | directory of the shared initial trees |
-| `--oracles` | path | `bench/oracles` | working directory of the oracle command |
-| `--oracle-command` | text | `python3 -m nurt_bench_oracle` | oracle command line |
+| `--oracles` | path | `<complex>` for `complex`, `bench/oracles` for `syntax` | working directory of the oracle command |
+| `--oracle-command` | text | `python3 -m nurt_bench_complex` for `complex`, `python3 -m nurt_bench_oracle` for `syntax` | oracle command line |
 | `--nurt` | text | none; required for `nurt` and `nurt-groups` | command line of the server, for example `"nurt serve --stdio"` |
 | `--filter` | text, repeatable | all tasks | tasks whose identifier contains the text or matches the pattern with `*` |
 | `--jobs` | integer | `1` | runs executed in parallel |
@@ -313,7 +377,8 @@ could not be prepared or the invocation failed, 2 for invalid arguments.
 
 ```
 nurt-bench run --condition bash --model bench/protocol/models/deepseek.toml --out /home/user/runs
-nurt-bench run --condition nurt --nurt "nurt serve --stdio" --model mock:/home/user/mock.json --filter "search-*"
+nurt-bench run --condition nurt --nurt "nurt serve --stdio" --model mock:/home/user/mock.json --filter "bugfix-*"
+nurt-bench run --suite syntax --condition bash --model bench/protocol/models/openai.toml --filter "search-*"
 ```
 
 ### `nurt-bench analyze`
@@ -329,8 +394,26 @@ nurt-bench analyze <runs> [--out <path>] [--resamples <n>] [--seed <n>]
 | `--resamples` | integer | `10000` | bootstrap resamples |
 | `--seed` | integer | `1` | bootstrap seed |
 
-Writes `summary.json`, `tables.md` and `runs.csv`. Exit code 1 when a log
-cannot be read.
+Writes `summary.json`, `tables.md` and `runs.csv`. With runs of the complex set
+the files are those of the main measure and the analysis of the control runs is
+written to `<out>/syntax` (section 6). `--include-mock` also analyses the runs
+of the mock model, which are left out otherwise. Exit code 1 when a log cannot be
+read.
+
+### `nurt-bench estimate`
+
+```
+nurt-bench estimate <runs> [--tasks <path>] [--models <path>] [--seeds <n>] [--call-factor <x>] [--thinking-tokens <n>] [--answer-tokens <n>] [--ratio <provider>=<chars per token>]... [--out <file>]
+```
+
+Estimates the input and output tokens of a full series from the logs of a series
+that ran the reference solutions with the mock model (section 9): for every
+call it adds up the whole conversation sent so far. The table names the
+assumptions: seeds, calls of an agent per tool call of the reference (default
+2.0), text besides the call (default 150 tokens), final answer (default 60),
+characters per token by provider, no prompt caching. The estimate is not a
+measurement of a model. With `--out` the Markdown goes to the file and the JSON
+beside it.
 
 ### `nurt-bench variants`
 
@@ -362,6 +445,6 @@ recorded in every run. A change of the system message, of a tool definition,
 of the limits or of the analysis methods changes the version; results of
 different versions are not pooled.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

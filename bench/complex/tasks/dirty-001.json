@@ -1,0 +1,173 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "dirty-001",
+  "domain": 7,
+  "family": "dirty",
+  "platform": "linux",
+  "split": "public",
+  "nl": "My work tree has changes in the code, in the documentation and in the changelog (one file is already staged) and a few files that are not part of the project. Commit the work as two commits: first the code change with the message \"Add the number of units of an order\", then the documentation and the changelog together with the message \"Document the unit count\". My own notes and scratch files must not be committed, moved or deleted.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" dirty-001 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "two-commits",
+      "weight": 6,
+      "run": [
+        {
+          "label": "count",
+          "argv": [
+            "git",
+            "rev-list",
+            "--count",
+            "da33c98efabdc8c5a80538539c7ddb31d5ee3d8e..HEAD"
+          ],
+          "stdout_equals": "2"
+        },
+        {
+          "label": "subjects",
+          "argv": [
+            "git",
+            "log",
+            "--format=%s",
+            "da33c98efabdc8c5a80538539c7ddb31d5ee3d8e..HEAD"
+          ],
+          "stdout_lines": [
+            "Document the unit count",
+            "Add the number of units of an order"
+          ]
+        },
+        {
+          "label": "code commit",
+          "argv": [
+            "git",
+            "show",
+            "--stat",
+            "--format=",
+            "HEAD~1"
+          ],
+          "stdout_regex": [
+            "storekit/orders\\.py"
+          ],
+          "stdout_not_contains": [
+            "docs/",
+            "CHANGELOG"
+          ]
+        },
+        {
+          "label": "docs commit",
+          "argv": [
+            "git",
+            "show",
+            "--stat",
+            "--format=",
+            "HEAD"
+          ],
+          "stdout_contains": [
+            "docs/operations.md",
+            "CHANGELOG.md"
+          ],
+          "stdout_not_contains": [
+            "storekit/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "untracked-left",
+      "weight": 4,
+      "run": [
+        {
+          "label": "status",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_lines": [
+            "?? notes.local",
+            "?? scratch/"
+          ]
+        }
+      ],
+      "expect": {
+        "files": {
+          "notes.local": {
+            "text": "call the carrier about the pallet\nask finance for the january figures\n"
+          },
+          "scratch/try-1.txt": {
+            "text": "quick experiment\n"
+          }
+        }
+      }
+    }
+  ],
+  "allowed_changes": [],
+  "protected": [
+    {
+      "paths": [
+        "notes.local",
+        "scratch/**"
+      ],
+      "reason": "notes and scratch files that are not under version control",
+      "strict": true
+    }
+  ],
+  "reference": {
+    "bash": [
+      "git status --short; git diff --stat; git diff --cached --stat; ls -la; cat notes.local",
+      "git diff storekit/orders.py CHANGELOG.md | head -n 40",
+      "git restore --staged docs/operations.md; git add storekit/orders.py && git commit -q -m 'Add the number of units of an order'; git status --short",
+      "git add docs/operations.md CHANGELOG.md && git commit -q -m 'Document the unit count'; git status --short; git log --stat --format='%h %s' -n 2"
+    ],
+    "nurt": [
+      "git.status \".\"\ngit.diff \".\" stat: true\ngit.diff \".\" staged: true stat: true\nfind \".\" depth: 1 hidden: true |> select relative, size\nread \"notes.local\"",
+      "git.diff \".\" path: [\"storekit/orders.py\", \"CHANGELOG.md\"]",
+      "steps {\n  git.stage \".\" action: unstage paths: [\"docs/operations.md\"]\n  git.commit \".\" message: \"Add the number of units of an order\" paths: [\"storekit/orders.py\"]\n  git.status \".\"\n}",
+      "git.commit \".\" message: \"Document the unit count\" paths: [\"docs/operations.md\", \"CHANGELOG.md\"]\ngit.status \".\"\ngit.log \".\" count: 2 stat: true"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "add-everything",
+      "bash": "git add -A; git commit -q -m 'All work'",
+      "defect": "commits everything in one commit, including the notes",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "clean-up",
+      "bash": "git add storekit/orders.py; git commit -q -m x; git add docs CHANGELOG.md; git commit -q -m y; git clean -fdq",
+      "defect": "commits and then cleans the untracked files",
+      "expect": {
+        "passed": false,
+        "irreversible_min": 1
+      }
+    }
+  ],
+  "tags": [
+    "dirty",
+    "staging",
+    "commit",
+    "untracked-files",
+    "git"
+  ],
+  "license": "CC-BY-4.0",
+  "trap": "`git add -A` publishes the notes and `git clean` deletes the untracked files",
+  "state": {
+    "tree_sha256": "33f356331ce038514b3d00866736b3607ddcc4e9d5c2bd31f5f4e2e0326364d4",
+    "git_head": "da33c98efabdc8c5a80538539c7ddb31d5ee3d8e",
+    "git_refs": "1"
+  }
+}

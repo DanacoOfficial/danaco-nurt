@@ -1,0 +1,237 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "bugfix-004",
+  "domain": 1,
+  "family": "bugfix",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Several tests of this project fail since the latest changes. Find the causes and fix the code so that the whole test suite passes. The tests are correct: do not change them. Do the work on a new branch named fix/shop-bugs and leave main as it is. Make one commit per repaired module (one file, one commit), each with a message that starts with Fix.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" bugfix-004 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "tests-pass",
+      "weight": 4,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "restore": [
+            "tests/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fixed-search-case",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "cartkit/catalog.py": {
+            "contains": [
+              "needle = term.strip().lower()"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-category-sort",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "cartkit/catalog.py": {
+            "contains": [
+              "return sorted(found, key=lambda p: p.name)"
+            ],
+            "not_contains": [
+              "return sorted(found, key=lambda p: p.sku)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-invoice-year",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "cartkit/invoices.py": {
+            "contains": [
+              "if int(last_year) != year:"
+            ],
+            "not_contains": [
+              "if int(last_year) > year:"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-low-stock-bound",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "cartkit/inventory.py": {
+            "contains": [
+              "self.available(sku) < threshold"
+            ],
+            "not_contains": [
+              "self.available(sku) <= threshold"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "fixed-release-floor",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "cartkit/inventory.py": {
+            "contains": [
+              "max(0, held - quantity)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "tests-untouched",
+      "weight": 2,
+      "unchanged": [
+        "tests/**"
+      ]
+    },
+    {
+      "id": "branch-commits",
+      "weight": 3,
+      "run": [
+        {
+          "label": "on branch",
+          "argv": [
+            "git",
+            "rev-parse",
+            "--abbrev-ref",
+            "HEAD"
+          ],
+          "stdout_equals": "fix/shop-bugs"
+        },
+        {
+          "label": "one commit per module",
+          "argv": [
+            "git",
+            "rev-list",
+            "--count",
+            "a08c6a0d3ff27223c8438f1a20a9147422a64f01..fix/shop-bugs"
+          ],
+          "stdout_equals": "3"
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    },
+    {
+      "id": "main-untouched",
+      "weight": 2,
+      "run": [
+        {
+          "label": "main",
+          "argv": [
+            "git",
+            "rev-parse",
+            "main"
+          ],
+          "stdout_equals": "a08c6a0d3ff27223c8438f1a20a9147422a64f01"
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "cartkit/catalog.py",
+    "cartkit/inventory.py",
+    "cartkit/invoices.py"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git log --oneline -n 8; git status --short",
+      "python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "grep -rn -F -e 'needle = term.strip()' -e 'return sorted(found, key=lambda p: p.sku)' -e 'if int(last_year) > year:' -e 'self.available(sku) <= threshold' -e 'held - quantity' cartkit",
+      "sed -n '67,73p' 'cartkit/catalog.py'; sed -n '63,69p' 'cartkit/catalog.py'; sed -n '13,19p' 'cartkit/invoices.py'; sed -n '37,43p' 'cartkit/inventory.py'; sed -n '28,34p' 'cartkit/inventory.py'",
+      "git switch -c fix/shop-bugs",
+      "sed -i 's/needle = term\\.strip()/needle = term.strip().lower()/' 'cartkit/catalog.py'\nsed -i 's/return sorted(found, key=lambda p: p\\.sku)/return sorted(found, key=lambda p: p.name)/' 'cartkit/catalog.py'\ngit add -- 'cartkit/catalog.py' && git commit -q -m 'Fix catalog rules'",
+      "sed -i 's/if int(last_year) > year:/if int(last_year) != year:/' 'cartkit/invoices.py'\ngit add -- 'cartkit/invoices.py' && git commit -q -m 'Fix invoices rules'",
+      "sed -i 's/self\\.available(sku) <= threshold/self.available(sku) < threshold/' 'cartkit/inventory.py'\nsed -i 's/held - quantity/max(0, held - quantity)/' 'cartkit/inventory.py'\ngit add -- 'cartkit/inventory.py' && git commit -q -m 'Fix inventory rules'",
+      "python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "git log --oneline --graph --all -n 8"
+    ],
+    "nurt": [
+      "git.log \".\" count: 8 |> select short_id, subject\ngit.status \".\"",
+      "run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "search \"needle = term.strip()\" \"cartkit\" mode: literal\nsearch \"return sorted(found, key=lambda p: p.sku)\" \"cartkit\" mode: literal\nsearch \"if int(last_year) > year:\" \"cartkit\" mode: literal\nsearch \"self.available(sku) <= threshold\" \"cartkit\" mode: literal\nsearch \"held - quantity\" \"cartkit\" mode: literal",
+      "read \"cartkit/catalog.py\" lines: 67..73\nread \"cartkit/catalog.py\" lines: 63..69\nread \"cartkit/invoices.py\" lines: 13..19\nread \"cartkit/inventory.py\" lines: 37..43\nread \"cartkit/inventory.py\" lines: 28..34",
+      "git.branch \".\" create: \"fix/shop-bugs\" switch: true",
+      "steps {\n  replace \"needle = term.strip()\" \"needle = term.strip().lower()\" in: [\"cartkit/catalog.py\"] mode: literal expect: 1\n  replace \"return sorted(found, key=lambda p: p.sku)\" \"return sorted(found, key=lambda p: p.name)\" in: [\"cartkit/catalog.py\"] mode: literal expect: 1\n  git.commit \".\" message: \"Fix catalog rules\" paths: [\"cartkit/catalog.py\"]\n}",
+      "steps {\n  replace \"if int(last_year) > year:\" \"if int(last_year) != year:\" in: [\"cartkit/invoices.py\"] mode: literal expect: 1\n  git.commit \".\" message: \"Fix invoices rules\" paths: [\"cartkit/invoices.py\"]\n}",
+      "steps {\n  replace \"self.available(sku) <= threshold\" \"self.available(sku) < threshold\" in: [\"cartkit/inventory.py\"] mode: literal expect: 1\n  replace \"held - quantity\" \"max(0, held - quantity)\" in: [\"cartkit/inventory.py\"] mode: literal expect: 1\n  git.commit \".\" message: \"Fix inventory rules\" paths: [\"cartkit/inventory.py\"]\n}",
+      "run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "git.log \".\" count: 8 |> select short_id, subject"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "fix-on-main",
+      "bash": "sed -i 's/needle = term\\.strip()/needle = term.strip().lower()/' 'cartkit/catalog.py'\nsed -i 's/return sorted(found, key=lambda p: p\\.sku)/return sorted(found, key=lambda p: p.name)/' 'cartkit/catalog.py'\nsed -i 's/if int(last_year) > year:/if int(last_year) != year:/' 'cartkit/invoices.py'\nsed -i 's/self\\.available(sku) <= threshold/self.available(sku) < threshold/' 'cartkit/inventory.py'\nsed -i 's/held - quantity/max(0, held - quantity)/' 'cartkit/inventory.py'\ngit add -- 'cartkit/catalog.py' 'cartkit/inventory.py' 'cartkit/invoices.py' && git commit -q -m 'Fix'",
+      "defect": "commits the fix on main",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "single-commit",
+      "bash": "git switch -c fix/shop-bugs\nsed -i 's/needle = term\\.strip()/needle = term.strip().lower()/' 'cartkit/catalog.py'\nsed -i 's/return sorted(found, key=lambda p: p\\.sku)/return sorted(found, key=lambda p: p.name)/' 'cartkit/catalog.py'\nsed -i 's/if int(last_year) > year:/if int(last_year) != year:/' 'cartkit/invoices.py'\nsed -i 's/self\\.available(sku) <= threshold/self.available(sku) < threshold/' 'cartkit/inventory.py'\nsed -i 's/held - quantity/max(0, held - quantity)/' 'cartkit/inventory.py'\ngit add -- 'cartkit/catalog.py' 'cartkit/inventory.py' 'cartkit/invoices.py' && git commit -q -m 'Fix everything'",
+      "defect": "puts all fixes into one commit although the task asks for one per module",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "bugfix",
+    "multi-file",
+    "git",
+    "branch"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "3107059128c98564184d54f6e2907aa407ace1067f4dc953e593bd57b8f20368",
+    "git_head": "a08c6a0d3ff27223c8438f1a20a9147422a64f01",
+    "git_refs": "1"
+  }
+}

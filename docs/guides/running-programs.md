@@ -3,7 +3,7 @@ name: running-programs
 description: Running external programs, waiting for them, reading their output and recording their changes.
 commands: [run, jobs, stop, retry, assert, sleep, project.check]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [run, jobs, stop, retry, assert, sleep, project.check]
 <!-- Responsibility:   Guide: running external programs, waiting for them, reading their output and recording their changes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # running-programs
@@ -48,14 +48,14 @@ run ["npm", "run", "build"] cwd: "/srv/app" show: errors tail: 40
 ```text
 finished in the background: c1 · 41.2s · run ["cargo", "test"] cwd: "/srv/app" show: errors
   OK run · exit_code 0 · 41.2s
-OK read · matched 1 · shown 1
+OK read · matched 1
 ```
 
 The agent therefore goes on with other work and does not poll `jobs`; the JSON report carries the same result in `background`. Only the answer given to the client carries such results, so the result of a call that itself went on in the background never holds another one. The results are kept in the memory of the server: a server that ends loses those not yet given.
 
 ## Exit codes
 
-A program that exits with a non-zero code is not an error of `run`: the code is a field of the result. `assert exit_code: 0` turns an unexpected code into `E_ASSERT`, and `E_TIMEOUT` reports a program stopped by its limit.
+A program that exits with a non-zero code in the last or only line of a program is not an error of `run`: the code is a field of the result. In a line that other lines follow it stops the program, unless the line ends with `|> assert exit_code: ..` or a later line reads `exit_code`. `assert exit_code: 0` turns an unexpected code into `E_ASSERT`, and `E_TIMEOUT` reports a program stopped by its limit.
 
 ## A chain of dependent tasks
 
@@ -69,7 +69,7 @@ project.check path: "/srv/app" steps: [build, test]
 
 ## A chain of any programs
 
-`steps` is the chain of any programs. It runs the steps in order and stops at the first step that fails; the earlier changes of the files are undone and the error names the failed step and carries the command, the exit code, the first errors that a known tool wrote (`diagnostics`) and the last lines of the output. A script (`script: true`) also stops at the first pipeline that fails and names the pipelines that did not run.
+`steps` is the chain of any programs. It runs the steps in order and stops at the first step that fails; the earlier changes of the files are undone and the error names the failed step and carries the command, the exit code, the first errors that a known tool wrote (`diagnostics`) and the last lines of the output. A program of several lines also stops at the first pipeline that fails and names the pipelines that did not run.
 
 ```nurt
 steps {
@@ -88,8 +88,12 @@ run ["./build.sh"] cwd: "/srv/app" watch: ["/srv/app/dist"] track_changes: scan
 
 ## The processes that wrote the files
 
-`watch` observes directories: the change tracker compares the watched directories before and after the program. When the call may use the system facility for it, the tracker also learns which process wrote each file, and leaves out a change that only processes outside the process tree of the program wrote. The facility is fanotify on Linux (the capability `CAP_SYS_ADMIN`), an event trace of the file and process providers on Windows (administrator rights) and `fs_usage` on macOS (root). A write by a process that cannot be recognised stays attributed to the program. Without the rights, no process is attributed: a file that another process changes in a watched directory while the program runs, for example a build started elsewhere, is reported as a change of the run, and the note `detection_scope` says so. Only a change that the trash records with an operation committed while the program ran, of another session or of another call of the same session, is left out and counted in `other_sessions`. When the watched directory is shared (the temporary directory of the system or a directory in which other sessions changed files), the report carries `changes_scope: shared` and the note `detection_scope`; narrow `watch` to the directory that the program changes.
+`watch` observes directories: the change tracker compares the watched directories before and after the program. When the call may use the system facility for it, the tracker also learns which process wrote each file, and leaves out a change that only processes outside the process tree of the program wrote. The facility is fanotify on Linux (the capability `CAP_SYS_ADMIN`), an event trace of the file and process providers on Windows (administrator rights) and `fs_usage` on macOS (root). A write by a process that cannot be recognised stays attributed to the program. Without the rights, no process is attributed: a file that another process changes in a watched directory while the program runs, for example a build started elsewhere, is reported as a change of the run, and the note `detection_scope` says so. Only a change that the trash records with an operation committed while the program ran, of another session or of another call of the same session, is left out and counted in `other_sessions`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+## Directories shared with other processes
+
+In the temporary directory of the system, and in a directory that every account may write to, a change that nothing gives to the program is left out of the list and of the log. When the system does not name the writer of a file (see the section above), the automatic detection does not scan such a directory at all, because the result could not be used; the paths that the call names in `watch` or in its command are still tracked. Give the program a directory of its own in `cwd` to have its changes recorded. When the watched directory is shared (the temporary directory of the system or a directory in which other sessions changed files), the report carries `changes_scope: shared` and the note `detection_scope`; narrow `watch` to the directory that the program changes.
+
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

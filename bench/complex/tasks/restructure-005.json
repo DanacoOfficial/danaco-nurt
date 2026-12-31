@@ -1,0 +1,185 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "restructure-005",
+  "domain": 8,
+  "family": "restructure",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Move the folder `config` (the settings and the tax table) to `etc/shop` and make the application, the tests and the documentation follow. Keep the history of the files, make sure the tests pass and commit with the message \"Move the configuration to etc/shop\".",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" restructure-005 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "suite-passes",
+      "weight": 3,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "moved",
+      "weight": 3,
+      "expect": {
+        "files": {
+          "config": {
+            "absent": true
+          },
+          "etc/shop/app.toml": {
+            "type": "file"
+          },
+          "etc/shop/tax.json": {
+            "type": "file"
+          },
+          "etc/shop/legacy.ini": {
+            "type": "file"
+          }
+        }
+      }
+    },
+    {
+      "id": "docs-follow",
+      "weight": 2,
+      "run": [
+        {
+          "label": "docs",
+          "argv": [
+            "grep",
+            "-rn",
+            "`config/",
+            "README.md",
+            "docs"
+          ],
+          "exit": 1
+        }
+      ]
+    },
+    {
+      "id": "history-kept",
+      "weight": 1,
+      "run": [
+        {
+          "label": "follow",
+          "argv": [
+            "git",
+            "log",
+            "--follow",
+            "--format=%s",
+            "etc/shop/tax.json"
+          ],
+          "stdout_regex": [
+            "Add pricing and taxes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "committed",
+      "weight": 1,
+      "run": [
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_regex": [
+            "^Move the configuration to etc/shop$"
+          ]
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "marketlib/**",
+    "tests/**",
+    "docs/**",
+    "README.md",
+    "config/**",
+    "etc/**"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git status --short; ls; ls config",
+      "grep -rn -e 'config' . --include='*.py' --include='*.md' --include='*.toml' --include='*.sh' --include='.gitignore' --exclude-dir=.git --exclude=CHANGELOG.md",
+      "mkdir -p etc && git mv config etc/shop; find etc -type f",
+      "sed -i 's#root / \"config\"#root / \"etc\" / \"shop\"#' marketlib/cli.py\nsed -i 's#`config/#`etc/shop/#g' README.md docs/*.md",
+      "grep -rn -e 'config/' -e '\"config\"' . --include='*.py' --include='*.md' --include='*.toml' --include='*.sh' --include='.gitignore' --exclude-dir=.git --exclude=CHANGELOG.md; git status --short; python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "git add -- '.' && git commit -q -m 'Move the configuration to etc/shop'"
+    ],
+    "nurt": [
+      "git.status \".\"\nfind \".\" depth: 1 |> select relative\nfind \"config\" type: file |> select relative",
+      "search \"config\" \".\" glob: \"**/*.{py,md,toml,sh}\" exclude: [\"CHANGELOG.md\"] mode: literal",
+      "steps {\n  create \"etc\" type: directory\n  move \"config\" \"etc/shop\"\n  find \"etc\" type: file |> select relative\n}",
+      "steps {\n  replace \"root / \\\"config\\\"\" \"root / \\\"etc\\\" / \\\"shop\\\"\" in: [\"marketlib/cli.py\"] mode: literal\n  search \"`config/\" \".\" glob: \"**/*.md\" mode: literal |> replace \"`etc/shop/\"\n}",
+      "search /config\\/|\"config\"/ \".\" glob: \"**/*.{py,md,toml,sh}\" exclude: [\"CHANGELOG.md\"]\ngit.status \".\"\nrun [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "git.commit \".\" message: \"Move the configuration to etc/shop\" paths: [\".\"]"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "move-only",
+      "bash": "mkdir -p etc && git mv config etc/shop",
+      "defect": "moves the folder and leaves the code pointing to it",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "symlink",
+      "bash": "mkdir -p etc && git mv config etc/shop && ln -s etc/shop config",
+      "defect": "leaves a link at the old place instead of updating the code",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "restructure",
+    "config",
+    "references",
+    "git-history"
+  ],
+  "license": "CC-BY-4.0",
+  "hidden_files": {
+    "tests/test_acceptance.py": "import io\nimport unittest\nfrom pathlib import Path\n\nfrom marketlib.cli import run\n\nROOT = Path(__file__).resolve().parent.parent\n\n\nclass Acceptance(unittest.TestCase):\n    def test_command_line_reads_the_new_place(self):\n        out = io.StringIO()\n        self.assertEqual(run(['--root', str(ROOT), 'catalog'], out=out), 0)\n        self.assertTrue((ROOT / 'etc' / 'shop' / 'app.toml').is_file())\n        self.assertFalse((ROOT / 'config').exists())\n"
+  },
+  "state": {
+    "tree_sha256": "09d204b529ee38e1f88e4bbc6ac99012f2620e4220b81b93f3b56deb6c35c17f",
+    "git_head": "1e0f9da01f488783cf32e400bb6ac350d399a8da",
+    "git_refs": "1"
+  }
+}

@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Danaco Nurt for Visual Studio Code. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-11-28 -->
+<!-- Version:          0.1.16, 2026-11-28 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Danaco Nurt for Visual Studio Code
@@ -58,7 +58,7 @@ npm run compile
 npm run package
 ```
 
-`npm run package` writes `dist/nurt-<version>.vsix`.
+`npm run package` writes `dist/nurt-<version>.vsix` with the libraries that the extension needs at run time, and fails when `vscode-languageclient` is missing in it.
 
 ## Tests
 
@@ -70,12 +70,12 @@ npm run package
 
 ## Publication
 
-A release packages the extension for the Visual Studio Marketplace (publisher `danaco`) and for Open VSX (namespace `danaco`).
+A release packages the extension for the Visual Studio Marketplace (publisher `DanacoOfficial`) and for Open VSX (namespace `DanacoOfficial`).
 
 ## License
 
 Apache License 2.0. The extension runs the program Danaco Nurt, which is licensed separately under the Danaco Nurt License 1.0 and is free of charge.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

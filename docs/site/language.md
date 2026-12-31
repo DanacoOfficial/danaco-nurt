@@ -2,7 +2,7 @@
 title: Language
 order: 4
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Summary of the rules of the Nurt language that the documentation uses: programs, pipelines and values. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Language
 
@@ -399,7 +399,7 @@ A number written without a unit where a `size` or a `duration` belongs is `E_TYP
 
 An error has a stable code such as `E_UNKNOWN_PARAM`, a message and, where known, the stage, the position and a replacement program. [Error codes](../../spec/errors.md) lists the codes.
 
-Every refusal carries a `fix`, a complete program to send again, or an `expected` list of the accepted values, so that no second call is needed to learn how to continue. A target that exists gets the program with `mode: overwrite`, and `expected` lists the other accepted value (`append`); a missing parent directory gets `parents: true`; a missing name gets the nearest name of its directory, with the replacement named in `found` (`B.txt, nearest b.txt`), and a missing name that has no near entry gets `expected` with the entries of its directory; a missing enumeration gets the safest value; an option of the call written inside a program (`limit:`, `save_to:`) gets the program without it; and a field that only another shape of the records has (`subject` of `git.show`) gets the program with the parameter that selects that shape (`hunks: false`). Paths that the program wrote relative to the base stay relative in the `fix`, and the `fix` of one pipeline is one line.
+Every refusal carries a `fix`, a complete program to send again, or an `expected` list of the accepted values, so that no second call is needed to learn how to continue. A target that exists gets the program with `mode: overwrite`, and `expected` lists the other accepted value (`append`); a missing parent directory gets `parents: true`; a missing name gets the nearest name of its directory, with the replacement named in `found` (`B.txt, nearest b.txt`), and a missing name that has no near entry gets `expected` with the entries of its directory; a missing enumeration gets the safest value; an option of the call written inside a program (`limit:`, `save_to:`) gets the program without it; and a field that only another shape of the records has (`subject` of `git.show`) gets the program with the parameter that selects that shape (`hunks: false`). Paths that the program wrote relative to the base stay relative in the `fix`, and the `fix` of one pipeline is one line. The text of the result shows a `fix` longer than 300 characters as `accept: c1` with the text that it changes, and the call parameter `accept` with that reference runs it, so that a long program is not sent twice; the JSON form keeps the whole program.
 
 The other refusals follow the same rule: a stale file gets the program with the `if_match` that the file has now; a `replace` whose `expect` was wrong gets the program with the number found; an operation that needs more rights gets `privilege: elevated`; a directory that is not a repository gets `run ["git", "init"] cwd: …` or the repository above or below it; a program that is not in the path gets the nearest program; a program with two changing stages gets its first call, and `next_steps` has the calls that follow; an unknown job gets `jobs`; an operation that is not in the trash gets `history`; a signature that cannot be made gets the program with `sign: false`; a range written backwards gets the range in the right order; and a directory given for a file gets `list` of it. An enumeration value is a bare word: a text such as `"ours"` in its place is `E_TYPE` whose `fix` writes it as `ours`, also inside a map such as `hunks: {"1": ours}`. Where no program is certain, the refusal lists `expected` and leaves the choice to the caller.
 
@@ -410,6 +410,7 @@ A changing program that leaves to its default a parameter that decides the effec
 | The task | Write | Trash and failure |
 |---|---|---|
 | one change | a pipeline with one changing stage at its end | one entry |
+| a whole task: read, write, edit, run the tests | one pipeline in each line of one program | one entry for each line; a line that ends with an error, also a `run` with an exit code other than 0 or a `test.run`, `project.check` or `task` that does not pass, stops the lines after it; `\|> assert exit_code: ..` at its end lets the program go on |
 | several changes that stand or fall together | `steps { … }` | one entry, all or nothing |
 | several changes, checked as a whole | `steps { … verify … }`, or a script that ends with `verify` | one entry; a failed check or step rolls all of it back |
 | a change that depends on the state found | `when … otherwise …` | one entry with the chosen branch |
@@ -418,7 +419,7 @@ A changing program that leaves to its default a parameter that decides the effec
 | a change used several times in a file | `define name(…) { … }` | part of the entry of the caller |
 | a file that takes values | `params { … }`, then `nurt run file.nurt name: value` | checked before any effect |
 
-A single pipeline that has more than one changing stage is `E_ONE_EFFECT`; the correction proposes the same pipelines inside `steps` as the first candidate. The mode `script: true` stays for scripts that want a separate trash entry for every pipeline.
+A single pipeline that has more than one changing stage is `E_ONE_EFFECT`; the correction proposes the same pipelines inside `steps` as the first candidate. A program of several lines needs no block: every line is an operation with a trash entry of its own. The call parameter `script: false` accepts one changing pipeline only.
 
 ## Where the other features are described
 
@@ -427,6 +428,6 @@ A single pipeline that has more than one changing stage is `E_ONE_EFFECT`; the c
 - Accounts, groups, mounts, kernel parameters, firewall, network, clock, power and disks, and elevated work with `privilege` and `as_user`: see the [administration guide](../guides/administration.md).
 - The habits of bash and PowerShell and their form in Nurt: see the guides for [bash](../guides/bash-migration.md) and [PowerShell](../guides/powershell-migration.md).
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

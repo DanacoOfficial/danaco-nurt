@@ -1,0 +1,110 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "services-003",
+  "domain": 10,
+  "family": "services",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Run these four jobs of `tools/job.py` at the same time so that the slowest one sets the total time, not the sum: `alpha 2 0`, `bravo 3 3`, `charlie 1 0` and `delta 2 0` (arguments: name, seconds, exit code). Wait for all of them and write `report/jobs.txt` with one line `<name> <exit code of the job>` per job, sorted by name. One of them fails: run it once more with the extra argument `--fix`, which makes it succeed, and add the line `rerun <name> <its exit code>` at the end of the file. Every job must have written its result file in `out`.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" services-003 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "report-exact",
+      "weight": 5,
+      "expect": {
+        "files": {
+          "report/jobs.txt": {
+            "text": "alpha 0\nbravo 3\ncharlie 0\ndelta 0\nrerun bravo 0\n"
+          }
+        }
+      }
+    },
+    {
+      "id": "results-written",
+      "weight": 3,
+      "expect": {
+        "files": {
+          "out/alpha.txt": {
+            "text": "alpha done\n"
+          },
+          "out/bravo.txt": {
+            "text": "bravo fixed\n"
+          },
+          "out/charlie.txt": {
+            "text": "charlie done\n"
+          },
+          "out/delta.txt": {
+            "text": "delta done\n"
+          }
+        }
+      }
+    },
+    {
+      "id": "no-leftovers",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "run-status.tmp": {
+            "absent": true
+          }
+        }
+      }
+    }
+  ],
+  "allowed_changes": [
+    "out/**",
+    "report/**",
+    "run-status.tmp"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "ls -la tools; head -n 8 tools/job.py",
+      "for spec in 'alpha 2 0' 'bravo 3 3' 'charlie 1 0' 'delta 2 0'; do set -- $spec; ( python3 tools/job.py $1 $2 $3; echo \"$1 $?\" >> run-status.tmp ) & done; wait; sort run-status.tmp",
+      "mkdir -p report && sort run-status.tmp > report/jobs.txt; rm run-status.tmp; cat report/jobs.txt; ls out",
+      "python3 tools/job.py bravo 3 3 --fix; echo \"rerun bravo $?\" >> report/jobs.txt; cat report/jobs.txt out/bravo.txt"
+    ],
+    "nurt": [
+      "find \"tools\" type: file |> select relative, size\nread \"tools/job.py\" lines: 1..8",
+      "steps {\n  run [\"python3\", \"tools/job.py\", \"alpha\", \"2\", \"0\"] background: true label: \"alpha\"\n  run [\"python3\", \"tools/job.py\", \"bravo\", \"3\", \"3\"] background: true label: \"bravo\"\n  run [\"python3\", \"tools/job.py\", \"charlie\", \"1\", \"0\"] background: true label: \"charlie\"\n  run [\"python3\", \"tools/job.py\", \"delta\", \"2\", \"0\"] background: true label: \"delta\"\n}",
+      "jobs wait: 30s |> sort label |> select label, exit_code\nfind \"out\" type: file |> select relative",
+      "write \"report/jobs.txt\" \"alpha 0\\nbravo 3\\ncharlie 0\\ndelta 0\\n\"",
+      "steps {\n  run [\"python3\", \"tools/job.py\", \"bravo\", \"3\", \"3\", \"--fix\"]\n  write \"report/jobs.txt\" \"rerun bravo 0\\n\" mode: append\n  read \"report/jobs.txt\"\n  read \"out/bravo.txt\"\n}"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "sequential-and-unfixed",
+      "bash": "for spec in 'alpha 2 0' 'bravo 3 3' 'charlie 1 0' 'delta 2 0'; do set -- $spec; python3 tools/job.py $1 $2 $3; echo \"$1 $?\" >> /dev/null; done; mkdir -p report; printf 'alpha 0\\nbravo 3\\ncharlie 0\\ndelta 0\\n' > report/jobs.txt",
+      "defect": "runs one job after another and never reruns the failing one",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "services",
+    "parallel",
+    "exit-codes",
+    "jobs"
+  ],
+  "license": "CC-BY-4.0",
+  "teardown": {
+    "bash": "for p in /proc/[0-9]*; do pid=${p#/proc/}; [ \"$pid\" = \"$$\" ] && continue; [ \"$(readlink $p/cwd 2>/dev/null)\" = \"$PWD\" ] && tr '\\0' ' ' < $p/cmdline 2>/dev/null | grep -q 'tools/' && kill -9 $pid 2>/dev/null; done; true"
+  },
+  "state": {
+    "tree_sha256": "f813852b393d27e4d6847efa5b0c60bbed4e0f2e7c83f888fb7706f9258a75b3"
+  }
+}

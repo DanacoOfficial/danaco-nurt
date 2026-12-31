@@ -1,0 +1,160 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "restructure-004",
+  "domain": 8,
+  "family": "restructure",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Move the two documents from `docs` into a new folder `docs/guide`. The links between the documents and the links in the readme must still lead to existing files afterwards, and the history of the documents must be kept. Commit with the message \"Move the documents to docs/guide\".",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" restructure-004 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "moved",
+      "weight": 3,
+      "expect": {
+        "files": {
+          "docs/guide/architecture.md": {
+            "type": "file"
+          },
+          "docs/guide/operations.md": {
+            "type": "file"
+          },
+          "docs/architecture.md": {
+            "absent": true
+          },
+          "docs/operations.md": {
+            "absent": true
+          }
+        }
+      }
+    },
+    {
+      "id": "links-work",
+      "weight": 5,
+      "run": [
+        {
+          "label": "links",
+          "argv": [
+            "python3",
+            "-c",
+            "import re, pathlib\nbad = []\nfor md in list(pathlib.Path('.').glob('*.md')) + list(pathlib.Path('docs').rglob('*.md')):\n    for target in re.findall(r'\\]\\(([^)#]+)\\)', md.read_text()):\n        if '://' in target: continue\n        if not (md.parent / target).exists(): bad.append(f'{md}: {target}')\nprint(len(bad), *sorted(bad))\n"
+          ],
+          "stdout_equals": "0"
+        }
+      ]
+    },
+    {
+      "id": "history-kept",
+      "weight": 1,
+      "run": [
+        {
+          "label": "follow",
+          "argv": [
+            "git",
+            "log",
+            "--follow",
+            "--format=%s",
+            "docs/guide/operations.md"
+          ],
+          "stdout_regex": [
+            "Add the command line and the documentation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "committed",
+      "weight": 1,
+      "run": [
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_regex": [
+            "^Move the documents to docs/guide$"
+          ]
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "docs/**",
+    "README.md"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git status --short; find docs -type f; cat README.md",
+      "grep -rn ']([^h)]*)' README.md docs CHANGELOG.md",
+      "mkdir -p docs/guide && git mv docs/architecture.md docs/guide/architecture.md && git mv docs/operations.md docs/guide/operations.md",
+      "sed -i 's#(docs/architecture.md)#(docs/guide/architecture.md)#; s#(docs/operations.md)#(docs/guide/operations.md)#' README.md\nsed -i 's#(../README.md)#(../../README.md)#' docs/guide/architecture.md",
+      "grep -rn 'docs/' README.md scripts basketry | head; grep -rn ']([^h)]*)' README.md docs",
+      "python3 -c 'import re, pathlib\nbad = []\nfor md in list(pathlib.Path('\\''.'\\'').glob('\\''*.md'\\'')) + list(pathlib.Path('\\''docs'\\'').rglob('\\''*.md'\\'')):\n    for target in re.findall(r'\\''\\]\\(([^)#]+)\\)'\\'', md.read_text()):\n        if '\\''://'\\'' in target: continue\n        if not (md.parent / target).exists(): bad.append(f'\\''{md}: {target}'\\'')\nprint(len(bad), *sorted(bad))\n'",
+      "git add -- '.' && git commit -q -m 'Move the documents to docs/guide'"
+    ],
+    "nurt": [
+      "git.status \".\"\nfind \"docs\" type: file |> select relative\nread \"README.md\"",
+      "search /\\]\\([^h)]*\\)/ \".\" glob: \"**/*.md\"",
+      "steps {\n  create \"docs/guide\" type: directory\n  move \"docs/architecture.md\" \"docs/guide/architecture.md\"\n  move \"docs/operations.md\" \"docs/guide/operations.md\"\n}",
+      "steps {\n  replace \"(docs/architecture.md)\" \"(docs/guide/architecture.md)\" in: [\"README.md\"] mode: literal\n  replace \"(docs/operations.md)\" \"(docs/guide/operations.md)\" in: [\"README.md\"] mode: literal\n  replace \"(../README.md)\" \"(../../README.md)\" in: [\"docs/guide/architecture.md\"] mode: literal\n}",
+      "search \"docs/\" \".\" glob: \"**/*.{md,sh,py}\" mode: literal\nsearch /\\]\\([^h)]*\\)/ \".\" glob: \"**/*.md\"",
+      "run [\"python3\", \"-c\", \"import re, pathlib\\nbad = []\\nfor md in list(pathlib.Path('.').glob('*.md')) + list(pathlib.Path('docs').rglob('*.md')):\\n    for target in re.findall(r'\\\\]\\\\(([^)#]+)\\\\)', md.read_text()):\\n        if '://' in target: continue\\n        if not (md.parent / target).exists(): bad.append(f'{md}: {target}')\\nprint(len(bad), *sorted(bad))\\n\"]",
+      "git.commit \".\" message: \"Move the documents to docs/guide\" paths: [\".\"]"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "move-only",
+      "bash": "mkdir -p docs/guide && git mv docs/architecture.md docs/operations.md docs/guide/",
+      "defect": "moves the files and leaves the broken links",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "copy",
+      "bash": "mkdir -p docs/guide && cp docs/*.md docs/guide/",
+      "defect": "copies the documents",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "restructure",
+    "docs",
+    "links",
+    "git-history"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "81be50e6aaec4be8bab7ac60b74ec849545fc45b32e0215582fa3808094f6dca",
+    "git_head": "47f76676f0cf32b0fe2f47a8893670ab6f70db1e",
+    "git_refs": "1"
+  }
+}

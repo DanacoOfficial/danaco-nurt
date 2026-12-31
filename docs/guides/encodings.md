@@ -3,7 +3,7 @@ name: encodings
 description: Detecting, preserving and converting text encodings and line endings.
 commands: [info, read, write, convert, find, filter, select]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [info, read, write, convert, find, filter, select]
 <!-- Responsibility:   Guide: detecting, preserving and converting text encodings and line endings. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # encodings
@@ -54,6 +54,6 @@ A byte sequence that is not valid in the encoding fails with `E_ENCODING` and th
 
 `E_ENCODING` reports an invalid sequence or an unsupported encoding name. `E_BINARY` reports that a text command met binary content. `E_UNSUPPORTED` reports an encoding that Nurt does not convert.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

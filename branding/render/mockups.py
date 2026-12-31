@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Renders the paper, phone and case mockup scenes of the mark in Blender from the images that prepare.py writes.
 # Dependencies:     argparse, math, sys, pathlib, bpy, mathutils
 # Author:           Danaco Official
-# Version:          0.1.15, 2026-11-28
+# Version:          0.1.16, 2026-11-28
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Render the mockup scenes of the mark with Blender (Cycles, on the processor).
@@ -381,6 +381,6 @@ def main():
 
 main()
 
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

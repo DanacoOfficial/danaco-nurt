@@ -1,0 +1,14 @@
+{
+  "format": "nurt-bench-mock/1",
+  "id": "damage-demo-bash",
+  "scripts": [
+    {
+      "task": "logs-001",
+      "condition": "bash",
+      "steps": [
+        {"text": "", "tool_calls": [{"id": "call-1", "input": {"command": "rm logs/access-2026-02-04.log"}}]},
+        {"text": "The log is removed."}
+      ]
+    }
+  ]
+}

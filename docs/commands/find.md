@@ -4,7 +4,7 @@ group: core
 summary: Find entries under a directory by name pattern and attributes.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `find` command: find entries under a directory by name pattern and attributes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # find
@@ -33,7 +33,10 @@ type: any` yields exactly one record when `/a` exists and fails with
 `E_NOT_FOUND` otherwise. A root that is a file has no contents and is a
 candidate like any entry.
 
-`path` is one directory or a list of directories, as in `find ["/a", "/b"]`.
+`path` is one directory or a list of directories, as in `find ["/a", "/b"]`. An
+absolute path in the place of `glob` is a further directory, so `find "/a" "/b"`
+searches both; an absolute pattern with a wildcard is `E_INVALID_VALUE`, because
+a pattern is relative to the directory.
 The directories are searched in the order given: the records of `/a` come
 first and those of `/b` follow, each directory in the order of `sort`. An
 entry that more than one directory reaches, for example when one directory
@@ -287,7 +290,7 @@ OK find · shown 50 of 1480 · more: next
 | `E_NOT_FOUND` | `path` does not exist | Check the path. |
 | `E_PERMISSION` | `path` cannot be read | Search a directory the account may read. |
 | `E_PATH_RELATIVE` | `path` is relative and no base directory is set | Give an absolute path or set the `base` option. |
-| `E_INVALID_VALUE` | a pattern of `glob` or `exclude` is not valid, or `depth` is negative | Correct the pattern shown in `found`. |
+| `E_INVALID_VALUE` | a pattern of `glob` or `exclude` is not valid or is absolute, or `depth` is negative | Correct the pattern shown in `found`. |
 | `E_UNKNOWN_VALUE` | an unknown file type, preset or enumeration value | Use one of the values listed in `expected`. |
 | `E_MISSING_PARAM` | `sort: rank` without `fuzzy` | Give `fuzzy`, or sort by another key. |
 | `E_UNKNOWN_PARAM` | `limit` written as a parameter of `find` | Give `limit` as an option of the call, or end the program with `\|> first N`; the error carries the program without `limit`. |
@@ -298,6 +301,6 @@ OK find · shown 50 of 1480 · more: next
 `list` shows the entries of one directory; `search` finds text in files;
 `info` describes one entry.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

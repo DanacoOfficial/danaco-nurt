@@ -3,7 +3,7 @@ name: login-shell
 description: Nurt jako powłoka logowania konta oraz jako interpreter wywoływany przez inne programy z opcją -c, ze skryptu z linią #! albo z programem na standardowym wejściu.
 commands: [run, write, accounts.modify]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [run, write, accounts.modify]
 <!-- Responsibility:   Guide: nurt as the login shell of an account and as the interpreter that other programs call with -c, from a script with #!. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-04 -->
+<!-- Version:          0.1.16, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="login-shell"></a>
@@ -139,6 +139,6 @@ Scenariusze są wykonywane na czystej maszynie Debian 13 z kontem testowym, któ
 | `vim`, `less` w sesji | Program wymagający terminala działa; wymaga to terminala `run`, który jest osobną zmianą tego samego wydania. |
 | `bash -c 'exit 0'` po powrocie powłoki do `/bin/bash` | Konto wróciło do bash. |
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

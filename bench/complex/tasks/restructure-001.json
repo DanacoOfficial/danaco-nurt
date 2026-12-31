@@ -1,0 +1,199 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "restructure-001",
+  "domain": 8,
+  "family": "restructure",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Move the folder `data` (product, customer and order files) to `var/data` and make everything that refers to it follow: the code, the configuration (including the path of the database), the ignore rules, the tests and the documentation. Keep the git history of the moved files, make sure the tests pass, and commit with the message \"Move the data files to var/data\".",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" restructure-001 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "suite-passes",
+      "weight": 3,
+      "run": [
+        {
+          "label": "unit tests",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ],
+          "hidden": true
+        }
+      ]
+    },
+    {
+      "id": "moved",
+      "weight": 3,
+      "expect": {
+        "files": {
+          "data": {
+            "absent": true
+          },
+          "var/data/products.csv": {
+            "type": "file"
+          },
+          "var/data/customers.csv": {
+            "type": "file"
+          },
+          "var/data/orders-2026-01.csv": {
+            "type": "file"
+          },
+          "config/app.toml": {
+            "contains": [
+              "database = \"var/data/shop.db\""
+            ]
+          },
+          ".gitignore": {
+            "contains": [
+              "var/data/shop.db"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "docs-follow",
+      "weight": 2,
+      "run": [
+        {
+          "label": "docs",
+          "argv": [
+            "grep",
+            "-rnE",
+            "(^|[^a-z/])data/",
+            "README.md",
+            "docs"
+          ],
+          "exit": 1
+        }
+      ]
+    },
+    {
+      "id": "history-kept",
+      "weight": 1,
+      "run": [
+        {
+          "label": "follow",
+          "argv": [
+            "git",
+            "log",
+            "--follow",
+            "--format=%s",
+            "var/data/products.csv"
+          ],
+          "stdout_regex": [
+            "Add the product catalog"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "committed",
+      "weight": 1,
+      "run": [
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_regex": [
+            "^Move the data files to var/data$"
+          ]
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "storekit/**",
+    "tests/**",
+    "config/**",
+    "docs/**",
+    "README.md",
+    ".gitignore",
+    "data/**",
+    "var/**"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git status --short; git log --oneline -n 4; ls; ls data",
+      "grep -rn -e 'data/' -e '\"data\"' . --include='*.py' --include='*.md' --include='*.toml' --include='*.sh' --include='.gitignore' --exclude-dir=.git --exclude=CHANGELOG.md",
+      "mkdir -p var && git mv data var/data; ls var/data",
+      "sed -i 's#root / \"data\" / #root / \"var\" / \"data\" / #' storekit/cli.py\nsed -i 's#ROOT / \"data\" / #ROOT / \"var\" / \"data\" / #' tests/test_cli.py\nsed -i 's#\"data/shop.db\"#\"var/data/shop.db\"#' config/app.toml storekit/config.py\nsed -i 's#data/shop.db#var/data/shop.db#; s#^data/#var/data/#' .gitignore\nsed -i 's#`data/#`var/data/#g; s#`data`#`var/data`#g' README.md docs/*.md",
+      "grep -rn -e 'data/' -e '\"data\"' . --include='*.py' --include='*.md' --include='*.toml' --include='*.sh' --include='.gitignore' --exclude-dir=.git --exclude=CHANGELOG.md; git status --short; python3 -m unittest discover -s tests 2>&1 | tail -n 40",
+      "git add -- '.' && git commit -q -m 'Move the data files to var/data'"
+    ],
+    "nurt": [
+      "git.status \".\"\ngit.log \".\" count: 4 |> select short_id, subject\nfind \".\" depth: 2 type: directory |> select relative",
+      "search /data\\/|\"data\"/ \".\" glob: \"**/*.{py,md,toml,sh}\" exclude: [\"CHANGELOG.md\"]\nsearch \"data/\" \".gitignore\" mode: literal",
+      "steps {\n  create \"var\" type: directory\n  move \"data\" \"var/data\"\n  find \"var\" type: file |> select relative\n}",
+      "steps {\n  replace \"root / \\\"data\\\" / \" \"root / \\\"var\\\" / \\\"data\\\" / \" in: [\"storekit/cli.py\"] mode: literal\n  replace \"ROOT / \\\"data\\\" / \" \"ROOT / \\\"var\\\" / \\\"data\\\" / \" in: [\"tests/test_cli.py\"] mode: literal\n  replace \"\\\"data/shop.db\\\"\" \"\\\"var/data/shop.db\\\"\" in: [\"config/app.toml\", \"storekit/config.py\"] mode: literal\n  replace \"data/shop.db\" \"var/data/shop.db\" in: [\".gitignore\"] mode: literal\n  search /`data\\/|`data`/ \".\" glob: \"**/*.md\" exclude: [\"CHANGELOG.md\"] |> replace \"`var/data/\"\n}",
+      "search /data\\/|\"data\"/ \".\" glob: \"**/*.{py,md,toml,sh}\" exclude: [\"CHANGELOG.md\"]\ngit.status \".\"\nrun [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both",
+      "git.commit \".\" message: \"Move the data files to var/data\" paths: [\".\"]"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "move-only",
+      "bash": "mkdir -p var && git mv data var/data",
+      "defect": "moves the folder and leaves the references",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "copy-data",
+      "bash": "mkdir -p var && cp -r data var/data",
+      "defect": "copies the folder and keeps the old one",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "restructure",
+    "move",
+    "references",
+    "config",
+    "docs",
+    "git-history"
+  ],
+  "license": "CC-BY-4.0",
+  "hidden_files": {
+    "tests/test_acceptance.py": "import io\nimport unittest\nfrom pathlib import Path\n\nfrom storekit.cli import run\nfrom storekit.config import load_config\n\nROOT = Path(__file__).resolve().parent.parent\n\n\nclass Acceptance(unittest.TestCase):\n    def test_command_line_reads_the_new_place(self):\n        out = io.StringIO()\n        self.assertEqual(run(['--root', str(ROOT), 'catalog'], out=out), 0)\n        self.assertTrue(out.getvalue().strip())\n\n    def test_database_setting(self):\n        self.assertEqual(load_config(ROOT / 'config')['database'], 'var/data/shop.db')\n    def test_old_folder_gone(self):\n        self.assertFalse((ROOT / 'data').exists())\n"
+  },
+  "state": {
+    "tree_sha256": "8e7c4aadcd042bd8389ddc32cff0dd5be3dbb728c0685fc86cfbd3432b024fce",
+    "git_head": "da33c98efabdc8c5a80538539c7ddb31d5ee3d8e",
+    "git_refs": "1"
+  }
+}

@@ -1,0 +1,83 @@
+WEBVTT
+
+NOTE
+Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+https://github.com/DanacoOfficial | support@danaco-group.pl
+
+NOTE
+Module:           branding/video/film-first-steps.pl.vtt
+Responsibility:   Subtitles of film-first-steps in Polish, written by source/build/narration.py from the word timings of the narration.
+Dependencies:     source/data/narration-first-steps.json
+Author:           Danaco Official
+Version:          0.1.16, 2026-12-24
+License:          see the LICENSE file or https://www.danaco-group.pl
+
+00:00:00.859 --> 00:00:03.688
+Znane polecenia. Nowe możliwości.
+
+00:00:03.688 --> 00:00:06.669
+W systemach Linux i macOS
+Nurt instaluje jeden wiersz.
+
+00:00:06.669 --> 00:00:09.436
+W systemie Windows to
+jeden wiersz w PowerShell.
+
+00:00:09.436 --> 00:00:11.484
+Zacznij od poleceń, które już znasz.
+
+00:00:11.484 --> 00:00:14.566
+To polecenie bash czyta dwa
+ostatnie wiersze dziennika.
+
+00:00:14.566 --> 00:00:15.991
+Nurt je rozpoznaje
+
+00:00:15.991 --> 00:00:18.164
+i pokazuje wykonany program.
+
+00:00:18.164 --> 00:00:21.041
+Polecenie PowerShell daje ten sam wynik.
+
+00:00:21.041 --> 00:00:23.530
+Przed usunięciem katalogu zobacz podgląd.
+
+00:00:23.530 --> 00:00:25.188
+Raport podaje trzy pliki,
+
+00:00:25.188 --> 00:00:27.139
+a nic jeszcze nie zostało usunięte.
+
+00:00:27.139 --> 00:00:29.422
+Potem usuń go tak jak zawsze.
+
+00:00:29.425 --> 00:00:31.801
+Jeśli to była pomyłka,
+wystarczy jedno undo.
+
+00:00:31.801 --> 00:00:33.526
+Wszystkie trzy pliki wróciły.
+
+00:00:33.561 --> 00:00:35.173
+Polecenie sed też działa.
+
+00:00:35.173 --> 00:00:37.751
+Nurt zmienia plik i pokazuje diff.
+
+00:00:37.751 --> 00:00:40.779
+A historia wymienia operacje i ich stan.
+
+00:00:40.971 --> 00:00:42.208
+Danaco Nurt.
+
+00:00:42.208 --> 00:00:43.655
+Więcej możliwości.
+
+00:00:43.655 --> 00:00:45.730
+Pełna kontrola nad zmianami.
+
+NOTE
+Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+Support: support@danaco-group.pl

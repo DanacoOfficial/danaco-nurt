@@ -2,7 +2,7 @@
 title: Język
 order: 4
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Summary of the rules of the Nurt language that the documentation uses: programs, pipelines and values. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-05 -->
+<!-- Version:          0.1.16, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="language"></a>
 
@@ -461,7 +461,7 @@ Liczba zapisana bez jednostki tam, gdzie powinien stać `size` lub `duration`, j
 
 Błąd ma stały kod, taki jak `E_UNKNOWN_PARAM`, komunikat oraz, gdy są znane, etap, pozycję i program zastępczy. [Kody błędów](../../spec/errors.md) wymieniają kody.
 
-Każda odmowa zawiera `fix`, czyli kompletny program do ponownego wysłania, albo listę `expected` przyjmowanych wartości, aby nie było potrzebne drugie wywołanie, by dowiedzieć się, jak kontynuować. Cel, który istnieje, otrzymuje program z `mode: overwrite`, a `expected` wymienia drugą przyjmowaną wartość (`append`); brakujący katalog nadrzędny otrzymuje `parents: true`; brakująca nazwa otrzymuje najbliższą nazwę z jej katalogu, z zamiennikiem nazwanym w `found` (`B.txt, nearest b.txt`), a brakująca nazwa bez bliskiego wpisu otrzymuje `expected` z wpisami jej katalogu; brakująca wartość wyliczenia otrzymuje wartość najbezpieczniejszą; opcja wywołania zapisana wewnątrz programu (`limit:`, `save_to:`) otrzymuje program bez niej; a pole, które ma tylko inna postać rekordów (`subject` w `git.show`), otrzymuje program z parametrem wybierającym tę postać (`hunks: false`). Ścieżki, które program zapisał względem bazy, pozostają w `fix` względne, a `fix` jednego potoku jest jednym wierszem.
+Każda odmowa zawiera `fix`, czyli kompletny program do ponownego wysłania, albo listę `expected` przyjmowanych wartości, aby nie było potrzebne drugie wywołanie, by dowiedzieć się, jak kontynuować. Cel, który istnieje, otrzymuje program z `mode: overwrite`, a `expected` wymienia drugą przyjmowaną wartość (`append`); brakujący katalog nadrzędny otrzymuje `parents: true`; brakująca nazwa otrzymuje najbliższą nazwę z jej katalogu, z zamiennikiem nazwanym w `found` (`B.txt, nearest b.txt`), a brakująca nazwa bez bliskiego wpisu otrzymuje `expected` z wpisami jej katalogu; brakująca wartość wyliczenia otrzymuje wartość najbezpieczniejszą; opcja wywołania zapisana wewnątrz programu (`limit:`, `save_to:`) otrzymuje program bez niej; a pole, które ma tylko inna postać rekordów (`subject` w `git.show`), otrzymuje program z parametrem wybierającym tę postać (`hunks: false`). Ścieżki, które program zapisał względem bazy, pozostają w `fix` względne, a `fix` jednego potoku jest jednym wierszem. Tekst wyniku pokazuje `fix` dłuższy niż 300 znaków jako `accept: c1` z tekstem, który ten program zmienia, a parametr wywołania `accept` z tym odwołaniem go uruchamia, więc długiego programu nie wysyła się dwa razy; postać JSON zachowuje cały program.
 
 Pozostałe odmowy stosują tę samą regułę: nieaktualny plik otrzymuje program z `if_match`, który plik ma teraz; `replace`, którego `expect` był błędny, otrzymuje program z znalezioną liczbą; operacja, która potrzebuje więcej uprawnień, otrzymuje `privilege: elevated`; katalog, który nie jest repozytorium, otrzymuje `run ["git", "init"] cwd: …` albo repozytorium nad nim lub pod nim; program, którego nie ma w ścieżce, otrzymuje najbliższy program; program z dwoma etapami zmieniającymi otrzymuje swoje pierwsze wywołanie, a `next_steps` zawiera wywołania, które po nim następują; nieznane zadanie otrzymuje `jobs`; operacja, której nie ma w koszu, otrzymuje `history`; podpis, którego nie można wykonać, otrzymuje program z `sign: false`; zakres zapisany w odwrotnej kolejności otrzymuje zakres we właściwej kolejności; a katalog podany zamiast pliku otrzymuje `list` tego katalogu. Wartość wyliczenia jest gołym słowem: tekst taki jak `"ours"` na jej miejscu to `E_TYPE`, którego `fix` zapisuje go jako `ours`, także wewnątrz mapy takiej jak `hunks: {"1": ours}`. Gdy żaden program nie jest pewny, odmowa wymienia `expected` i pozostawia wybór wywołującemu.
 
@@ -474,6 +474,7 @@ Program zmieniający, który pozostawia wartości domyślnej parametr decydując
 | Zadanie | Zapis | Kosz i niepowodzenie |
 |---|---|---|
 | jedna zmiana | potok z jednym etapem zmieniającym na końcu | jeden wpis |
+| całe zadanie: odczyt, zapis, zmiana, uruchomienie testów | po jednym potoku w każdym wierszu programu | jeden wpis na wiersz; wiersz zakończony błędem, także `run` z kodem wyjścia innym niż 0 albo `test.run`, `project.check` lub `task` bez powodzenia, zatrzymuje następne; `\|> assert exit_code: ..` na jego końcu pozwala im się wykonać |
 | kilka zmian, które stoją lub upadają razem | `steps { … }` | jeden wpis, wszystko albo nic |
 | kilka zmian sprawdzanych jako całość | `steps { … verify … }` albo skrypt kończący się `verify` | jeden wpis; nieudane sprawdzenie lub nieudany krok wycofuje wszystko |
 | zmiana zależna od znalezionego stanu | `when … otherwise …` | jeden wpis z wybraną gałęzią |
@@ -482,7 +483,7 @@ Program zmieniający, który pozostawia wartości domyślnej parametr decydując
 | zmiana używana kilka razy w pliku | `define name(…) { … }` | część wpisu wywołującego |
 | plik przyjmujący wartości | `params { … }`, następnie `nurt run file.nurt name: value` | sprawdzane przed jakimkolwiek skutkiem |
 
-Pojedynczy potok z więcej niż jednym etapem zmieniającym daje `E_ONE_EFFECT`; korekta jako pierwszego kandydata proponuje te same potoki wewnątrz `steps`. Tryb `script: true` pozostaje dla skryptów, które chcą osobnego wpisu kosza dla każdego potoku.
+Pojedynczy potok z więcej niż jednym etapem zmieniającym daje `E_ONE_EFFECT`; korekta jako pierwszego kandydata proponuje te same potoki wewnątrz `steps`. Program z kilku wierszy nie potrzebuje bloku: każdy wiersz jest operacją z własnym wpisem kosza. Parametr wywołania `script: false` dopuszcza tylko jeden potok zmieniający.
 
 <a id="where-the-other-features-are-described"></a>
 
@@ -493,6 +494,6 @@ Pojedynczy potok z więcej niż jednym etapem zmieniającym daje `E_ONE_EFFECT`;
 - Konta, grupy, zamontowania, parametry jądra, zapora sieciowa, sieć, zegar, zasilanie i dyski oraz praca z podwyższonymi uprawnieniami przez `privilege` i `as_user`: zobacz [przewodnik administracji](../guides/administration.md).
 - Nawyki bash i PowerShell oraz ich postać w Nurt: zobacz przewodniki dla [bash](../guides/bash-migration.md) i [PowerShell](../guides/powershell-migration.md).
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

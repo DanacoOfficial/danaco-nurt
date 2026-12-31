@@ -4,7 +4,7 @@ group: core
 summary: Wyszukuje wpisy w katalogu według wzorca nazwy i atrybutów.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents find.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # find
@@ -38,6 +38,9 @@ przeciwnym razie kończy się błędem `E_NOT_FOUND`. Katalog główny będący 
 ma zawartości i jest kandydatem jak każdy wpis.
 
 `path` jest jednym katalogiem albo listą katalogów, jak w `find ["/a", "/b"]`.
+Ścieżka bezwzględna w miejscu `glob` jest kolejnym katalogiem, więc
+`find "/a" "/b"` przeszukuje oba; bezwzględny wzorzec ze znakiem wieloznacznym
+to `E_INVALID_VALUE`, bo wzorzec jest względny wobec katalogu.
 Katalogi są przeszukiwane w podanej kolejności: najpierw rekordy `/a`, potem
 rekordy `/b`, a w każdym katalogu w kolejności `sort`. Wpis, do którego prowadzi
 więcej niż jeden katalog, na przykład gdy jeden katalog leży wewnątrz drugiego
@@ -297,7 +300,7 @@ OK find · shown 50 of 1480 · more: next
 | `E_NOT_FOUND` | `path` nie istnieje | Sprawdź ścieżkę. |
 | `E_PERMISSION` | `path` nie można odczytać | Przeszukaj katalog, który konto może odczytać. |
 | `E_PATH_RELATIVE` | `path` jest względna i nie ustawiono katalogu bazowego | Podaj ścieżkę bezwzględną albo ustaw opcję `base`. |
-| `E_INVALID_VALUE` | wzorzec `glob` lub `exclude` jest nieprawidłowy albo `depth` jest ujemne | Popraw wzorzec pokazany w `found`. |
+| `E_INVALID_VALUE` | wzorzec `glob` lub `exclude` jest nieprawidłowy lub bezwzględny albo `depth` jest ujemne | Popraw wzorzec pokazany w `found`. |
 | `E_UNKNOWN_VALUE` | nieznany typ pliku, zestaw wykluczeń lub wartość wyliczenia | Użyj jednej z wartości wymienionych w `expected`. |
 | `E_MISSING_PARAM` | `sort: rank` bez `fuzzy` | Podaj `fuzzy` albo posortuj według innego klucza. |
 | `E_UNKNOWN_PARAM` | `limit` zapisane jako parametr `find` | Podaj `limit` jako opcję wywołania albo zakończ program przez `\|> first N`; błąd zawiera program bez `limit`. |
@@ -310,6 +313,6 @@ OK find · shown 50 of 1480 · more: next
 `list` pokazuje wpisy jednego katalogu; `search` wyszukuje tekst w plikach;
 `info` opisuje jeden wpis.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

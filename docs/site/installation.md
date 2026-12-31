@@ -2,7 +2,7 @@
 title: Installation
 order: 2
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Installation of Danaco Nurt: the executable for each operating system, the supported systems and the ways to install it. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-18 -->
+<!-- Version:          0.1.16, 2026-12-18 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Installation
 
@@ -18,7 +18,7 @@ Danaco Nurt is one executable for each operating system: `nurt` on Linux and mac
 
 ## Systems and archives
 
-The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.15.
+The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.16.
 
 | System | Architectures of the code | Release archive | Tests |
 |---|---|---|---|
@@ -94,10 +94,10 @@ The installation folder holds `bin\nurt.exe` with the interpreter names, the tex
 The silent mode installs without a window:
 
 ```text
-nurt-0.1.15-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.15-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.15-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
-nurt-0.1.15-x86_64-pc-windows-msvc-setup.exe /S --undo
+nurt-0.1.16-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.16-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.16-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
+nurt-0.1.16-x86_64-pc-windows-msvc-setup.exe /S --undo
 ```
 
 | Switch | Effect |
@@ -222,6 +222,6 @@ The command prints the version, the copyright line and the license; the format i
 
 The program is free of charge for private and commercial use under the Danaco Nurt License 1.0. Distributions include the files `LICENSE`, `NOTICE` and `THIRD-PARTY-NOTICES`. See [Compatibility](compatibility.md) for the use of the name.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -1,0 +1,222 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "restructure-002",
+  "domain": 8,
+  "family": "restructure",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Split the tests into two folders: `tests/integration` for the tests that read the project files, the database or the configuration (`test_cli.py`, `test_config.py` and `test_storage.py`) and `tests/unit` for all the others. The usual way of running the tests, as the readme describes it, must still find and run every test, the architecture document must name the new folders, and the history of the files must be kept. Commit with the message \"Split the tests into unit and integration tests\".",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" restructure-002 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "layout",
+      "weight": 3,
+      "expect": {
+        "files": {
+          "tests/integration/test_cli.py": {
+            "type": "file"
+          },
+          "tests/integration/test_config.py": {
+            "type": "file"
+          },
+          "tests/integration/test_storage.py": {
+            "type": "file"
+          },
+          "tests/unit/test_catalog.py": {
+            "type": "file"
+          },
+          "tests/unit/test_inventory.py": {
+            "type": "file"
+          },
+          "tests/unit/test_invoices.py": {
+            "type": "file"
+          },
+          "tests/unit/test_money.py": {
+            "type": "file"
+          },
+          "tests/unit/test_orders.py": {
+            "type": "file"
+          },
+          "tests/unit/test_pricing.py": {
+            "type": "file"
+          },
+          "tests/unit/test_reports.py": {
+            "type": "file"
+          },
+          "tests/unit/test_util.py": {
+            "type": "file"
+          }
+        }
+      }
+    },
+    {
+      "id": "all-tests-found",
+      "weight": 4,
+      "run": [
+        {
+          "label": "count",
+          "argv": [
+            "python3",
+            "-c",
+            "import unittest; print(unittest.defaultTestLoader.discover('tests').countTestCases())"
+          ],
+          "stdout_equals": "71"
+        },
+        {
+          "label": "suite",
+          "argv": [
+            "python3",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "old-files-gone",
+      "weight": 1,
+      "run": [
+        {
+          "label": "none left",
+          "argv": [
+            "sh",
+            "-c",
+            "ls tests/test_*.py 2>/dev/null"
+          ],
+          "exit": 2
+        }
+      ]
+    },
+    {
+      "id": "docs-follow",
+      "weight": 1,
+      "expect": {
+        "files": {
+          "docs/architecture.md": {
+            "contains": [
+              "tests/unit",
+              "tests/integration"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "history-kept",
+      "weight": 1,
+      "run": [
+        {
+          "label": "follow",
+          "argv": [
+            "git",
+            "log",
+            "--follow",
+            "--format=%s",
+            "tests/unit/test_money.py"
+          ],
+          "stdout_regex": [
+            "Add money arithmetic and helpers"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "committed",
+      "weight": 1,
+      "run": [
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_regex": [
+            "^Split the tests into unit and integration tests$"
+          ]
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "tests/**",
+    "docs/**"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "git status --short; ls tests; cat scripts/check.sh; grep -rn 'tests' README.md docs scripts",
+      "grep -n -e 'parent' tests/*.py",
+      "mkdir -p tests/unit tests/integration && touch tests/unit/__init__.py tests/integration/__init__.py\nfor f in test_cli.py test_config.py test_storage.py; do git mv tests/$f tests/integration/$f; done\nfor f in tests/test_*.py; do git mv $f tests/unit/$(basename $f); done",
+      "sed -i 's/Path(__file__).resolve().parent.parent/Path(__file__).resolve().parents[2]/' tests/integration/test_cli.py\ngrep -n 'ROOT =' tests/integration/test_cli.py",
+      "python3 -m unittest discover -s tests 2>&1 | tail -n 40; python3 -c 'import unittest; print(unittest.defaultTestLoader.discover('\\''tests'\\'').countTestCases())'",
+      "git status --short; sed -i 's#`tests/`#`tests/unit` and `tests/integration`#' docs/architecture.md; grep -n 'tests/' docs/architecture.md",
+      "git add -- '.' && git commit -q -m 'Split the tests into unit and integration tests'"
+    ],
+    "nurt": [
+      "git.status \".\"\nfind \"tests\" type: file |> select relative\nread \"scripts/check.sh\"\nsearch \"tests\" \".\" glob: \"**/*.{md,sh}\" mode: literal",
+      "search \"parent\" \"tests\" glob: \"*.py\" mode: literal",
+      "steps {\n  create \"tests/unit\" type: directory\n  create \"tests/integration\" type: directory\n  create \"tests/unit/__init__.py\" type: file\n  create \"tests/integration/__init__.py\" type: file\n  move \"tests/test_cli.py\" \"tests/integration/test_cli.py\"\n  move \"tests/test_config.py\" \"tests/integration/test_config.py\"\n  move \"tests/test_storage.py\" \"tests/integration/test_storage.py\"\n  find \"tests\" glob: \"test_*.py\" depth: 1 |> move into: \"tests/unit\"\n}",
+      "replace \"Path(__file__).resolve().parent.parent\" \"Path(__file__).resolve().parents[2]\" in: [\"tests/integration/test_cli.py\"] mode: literal expect: 1",
+      "steps {\n  run [\"python3\", \"-m\", \"unittest\", \"discover\", \"-s\", \"tests\"] show: both\n  run [\"python3\", \"-c\", \"import unittest; print(unittest.defaultTestLoader.discover('tests').countTestCases())\"]\n}",
+      "git.status \".\"\nreplace \"`tests/`\" \"`tests/unit` and `tests/integration`\" in: [\"docs/architecture.md\"] mode: literal expect: 1",
+      "git.commit \".\" message: \"Split the tests into unit and integration tests\" paths: [\".\"]"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "no-init-files",
+      "bash": "mkdir -p tests/unit tests/integration; git mv tests/test_money.py tests/unit/",
+      "defect": "moves a file and does not make the folders packages",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "copy-tests",
+      "bash": "mkdir -p tests/unit; cp tests/test_*.py tests/unit/",
+      "defect": "copies the tests and leaves the old ones, so every test runs twice",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "restructure",
+    "tests",
+    "packages",
+    "docs",
+    "git-history"
+  ],
+  "license": "CC-BY-4.0",
+  "state": {
+    "tree_sha256": "169c8493cb90456ee1bc8a889dc04af8449638d23ce44e5ad600c577cf702774",
+    "git_head": "54c77592ac998d9379659a5cd5bd744e8e7e88cf",
+    "git_refs": "1"
+  }
+}

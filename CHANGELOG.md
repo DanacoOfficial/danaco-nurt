@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Release notes of Danaco Nurt: the notable changes of every version in the Keep a Changelog format. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -19,6 +19,284 @@ The language, the syntax tree, the command catalog and the C interface carry
 their own version numbers, described in the specification.
 
 ## [Unreleased]
+
+## [0.1.16] - 2026-12-31
+
+### Added
+
+- The command `task` carries out a whole task in one call: it makes the changes,
+  installs, builds and tests the project, finds the cause of a failure, applies
+  the repairs that are safe and commits only its own files. The answer says how it
+  ended, with the cause and one next command after a failure and one command that
+  takes everything back. Nurt knows Node.js, Python, Go, Rust, PHP, Java, .NET,
+  Ruby, make and CMake projects and 148 causes of failures.
+- Packages for apt, dnf, Homebrew, Scoop, npm, PyPI, NuGet, Maven Central, Go,
+  Chocolatey, the Visual Studio Marketplace, Open VSX and the registry of MCP
+  servers. Every release builds and publishes them; Chocolatey and winget accept a
+  package after a review. The public key of the release is at
+  `https://nurt.danaco-group.pl/danaco-nurt.asc`.
+- Two films: a script of an AI agent in a sandbox, and the installation with the
+  first commands in the notation of bash and PowerShell.
+- `find ... |> replace` and `find ... |> info`.
+- `git.log limit:` is the same as `count:`.
+- `git.blame "/repo" "src/main.rs"` names the repository first, as the other
+  commands of the group do; a path of the file alone works as before.
+- The first line of a result says `verified` when a `verify` ran and passed; the
+  JSON report has the field `verified`.
+- `undo` and `redo` take back the changes of PostgreSQL, MariaDB and MySQL
+  databases (`db.sql`, `db.restore`, `db.query`), of containers of Docker and
+  Podman (`container`) and pushes over HTTP and SSH. They run the program that a
+  call of `run` or `http.request` names with `inverse`. The result says before the
+  call what can be undone.
+- The removal of a volume of Docker is undone also for an account that cannot read
+  the directory of the volume: the runtime gives and takes the content. The undo
+  of databases and containers is checked on running services: Docker 26, MySQL
+  8.4 and 9.1, MariaDB 11.4 and PostgreSQL 17.
+- `preview` of `sql` on a SQLite file shows the rows that would change.
+- New commands `container` (start, stop, run and remove containers, volumes and
+  images of Docker or Podman, and give removed ones back), `db.sql`, `db.query`
+  and `db.restore` (PostgreSQL, MariaDB and MySQL). The catalog has 242 commands.
+- The note `inverse_kept` of the report says that the engine kept an operation
+  that undoes an effect outside the file system.
+- A session that wrote absolute paths under one directory in three calls in a row
+  is offered `session base` once.
+- The interactive session suggests lines from the history, completes commands,
+  parameters, paths and the arguments of git, cargo, npm, docker, ssh and other
+  programs with their meaning, names the word that was meant after a misspelled
+  one and shows the exit code of a failed line. New are `cd -`, `~`, `pwd` and
+  `Ctrl-_`.
+- `nurt npm` supports workspaces, the field `libc`, `--prefer-online` and
+  `--prefer-offline`.
+- `nurt bash` and `nurt sh` record a script, or a line of `-c`, as one entry of the
+  log by default, and one `nurt undo` takes back the files that it changed.
+  `NURT_SHELL_TRASH=off` or `run.shell_undo = false` turns this off;
+  `NURT_SHELL_WATCH` names more directories to watch, and
+  `NURT_SHELL_SETTLE_MS` is the longest wait for background programs at the end
+  of a script.
+- `nurt node` loads native modules that call libuv directly: `sqlite3` and
+  `sodium-native` give the results of Node.js on Linux x64. `re2`, which calls V8,
+  does as well.
+- `nurt bash` and `nurt sh` run 102 of the 103 real scripts of the compatibility
+  set unchanged (`tests/compat/shell`).
+- The benchmark of whole projects (`bench/projects`): an agent gets goals in the
+  words of a client, builds a website or a program from nothing, changes it, takes
+  parts back and restores lost files; only the state of the project is judged.
+- Benchmark protocol 2.0.0: the main measure is the set of 60 complex tasks;
+  results of 1.0.0 are not pooled with it.
+- Measurements that anyone can repeat: 60 whole tasks and 16 mistakes with the
+  way back (`bench/complex`), 361 npm packages and 26 projects
+  (`tests/compat/npm`), the scripts of bash and sh, the translation of
+  `nurt migrate` and the interactive session against fish and nushell.
+- The edition 0.1.16 of the identity book, in English and Polish, with the
+  interface, motion and the films.
+- `nurt migrate` translates whole bash scripts that depend on values known only
+  when they run: variables, functions, `cd`, `$(...)`, `$?`, `set -e`, arrays,
+  loops and arguments. It translates all 273 scripts of the test corpus (93
+  before), 246 of them without the built-in interpreter; in the other 27 the
+  report names each statement that the interpreter runs. 116 scripts that are run
+  by bash and by the translation end in the same state, except one documented
+  difference.
+- `nurt npm` places packages in `node_modules` as npm does, and Next.js, pnpm and
+  tsx run in `nurt node`. Of 350 compared packages 341 (97.4 %) give the same exit
+  codes, output, tree and lockfile as Node.js with npm (288 before), and 23 of 24
+  projects (11 before).
+- The website has instructions for editors and agents.
+- The website has a page for producers who want Nurt in their product, a contact
+  form, and a subscription to messages about new releases.
+
+### Changed
+
+- One call takes a whole task: a program may have several lines that change files
+  or run programs, and every line has its own trash entry. Before, such a program
+  was refused without `script: true`; `script: false` keeps that behaviour. The
+  description of the tool advises it.
+- The text of a result shows less of a difference: one line of context, at most 40
+  lines, and only the list of files for `undo` and `redo`. `diff: unified`,
+  `diff_context` and the verbosity `detailed` show the whole; JSON is unchanged.
+- `exit exit_code` after `A ||` ends a program with the exit code of `A`.
+- `nurt migrate` refuses a statement that reads what a refused statement would
+  have set: a variable, the directory, an argument or a function. `set -e` ends
+  the program with the exit code of the command.
+- A shell ended by a signal returns 128 and the number of the signal; the messages
+  of `nurt sh` follow dash, and the line numbers of redirections and of commands
+  of many lines follow bash.
+- `nurt node` refuses a signal that it cannot watch with an error instead of a
+  panic.
+- The git commands leave the files of `.git` out of the text of a result.
+- Every start of the program reads only the beginning of the kept results of
+  earlier programs; before, it read them whole, so a start became slower with the
+  number and the size of the results of the last hour.
+- `git.commit` without `staged`, `all` and `paths` commits the index, as
+  `git commit` does.
+- `git.init` creates the missing parent directories.
+- `run` does not scan the temporary directory, or another directory that every
+  account may write to, when the system does not name the writer of a file: the
+  two scans took seconds and their result was not used. The paths that the call
+  names are still tracked, and so are the directories below `/tmp`. A run whose
+  working directory is `/tmp` itself therefore records less than in 0.1.15; the
+  report says so.
+- A recorded script says on the standard error when its changes, or a part of them,
+  are not recorded.
+- `edit` takes `old` and `new`, `old_string` and `new_string`, `old_str` and
+  `new_str`, `search` and `replacement` for `replace` and
+  `with`, `find` with `replace`, and its changes without the name `changes:`.
+- `inverse` of `run` and `http.request` inside a block or given as a computed value
+  is an error; it was left out without a word. The report calls a program
+  reversible only when every call with an effect outside the file system has its
+  `inverse`.
+- Columns of long paths of similar length are aligned in the tables.
+- Commas between arguments, as in `select path, size`, are not reported as a
+  correction in the text of a result.
+- `run` adds about 10 ms instead of about 250 ms in a small repository. In a
+  directory of 1000 files it adds about 0.25 s
+  instead of about 1.2 s.
+- Answers are shorter: corrections of form are not listed, a complete page
+  gives its count once, and tables leave out the fields that only a program needs.
+- `help skill: "bash-migration"` is divided into chapters.
+- `git.commit amend: true` names the staged files that an amend of the message
+  leaves out.
+- `nurt npm` puts the optional packages of other platforms in the lockfile, renames
+  `.gitignore` of packages as npm does and prints the banner of a script of the
+  project (`> name@version event`).
+- `nurt npm` writes no package outside the project when a lockfile names such a
+  place, refuses a package that unpacks to more than 2 GiB, and asks the registry
+  again for a damaged document of the cache.
+- `nurt npm` keeps the package documents in the cache and reads them in parallel;
+  an installation is faster than with npm in every measured case.
+- `nurt migrate` follows assignments, `cd` and functions of a bash script and
+  refuses what it cannot translate faithfully.
+
+### Fixed
+
+- The URL of a database may ask for an encrypted connection (`sslmode`, `ssl-mode`,
+  the files of the certificates), and the client gets it; a parameter about the
+  encryption that is not known is an error.
+- The copy that `preview` of `sql` makes is readable only by its owner.
+- Copyright notices and the licence name Dariusz Naharnowicz as the holder of
+  the rights in Danaco Nurt and as the licensor; the company remains the
+  publisher of the releases.
+- The license, the notice and the public descriptions name 0.1.14 as the last
+  version under the Apache License 2.0; the files of 0.1.15 named 0.1.15.
+- A program that `fg` continues right after `Ctrl-Z` on Linux and macOS keeps
+  the terminal; a stop seen before the continue could take it away.
+- The last output of a program on a terminal is shown also when the program ends
+  right after it writes; Linux could report the end of the terminal first.
+- `run` in `/tmp`, or in another directory that every account may write to, no
+  longer records the files of other processes as changes of the program, so
+  `undo` never touches them. The report says how many changes it left out.
+- A call that names neither `diff` nor `diff_context` gets the short differences
+  (one line of context, at most 40 lines, none for `undo` and `redo`), so a long
+  change no longer pushes the results of the later statements of a program out
+  of the response.
+- The same mistake repeated in a program counts once against the budget of
+  corrections; `output: count` in five searches after a change stopped it with
+  `E_AMBIGUOUS`.
+- `size < 1000` in a condition compares bytes and the result names the
+  correction; it ended with `E_TYPE`. The error of `info` with `glob:` names
+  the program that works, `find ... glob: ... |> info`.
+- `find ... |> read` leaves binary files out and says how many it left out.
+- `undo` makes a named pipe again that a program removed.
+- `find "/a" "/b"` searches both directories; the second one was read as a
+  pattern and nothing was found. An absolute pattern is an error.
+- Calls that append to the same file at the same time all succeed; most of
+  them ended with `E_STALE`.
+- A switch such as `/c` in the command of `run` is not taken for a directory on
+  Linux and macOS.
+- `http.serve` gives source code and configuration files as text.
+- The result of a job in the background is not written a second time when
+  `jobs` has already given it.
+- `Add-Type` of `nurt pwsh` finds a .NET SDK that `dotnet` on the `PATH` starts
+  through a script.
+- The help of `next` names the unit of the count.
+- `search ... |> assert count: 4 |> replace` stops before the change when the
+  four lines hold more than four matches; it made all the replacements.
+- `next` after a page read with a cursor gives what follows the page; it gave
+  the same records again, and the page stated an old position.
+- `"{label(@i)}"` with a function of the program or of expressions is an error
+  that says how to insert the result; the text was written as it stands.
+- `session.changes` does not count programs that changed no file as expired
+  operations, and says that the changes of the expired ones are not listed.
+- `nurt migrate` writes the path of the file in the tests of a loop
+  (`[ -s "$f" ]`) and compares the size with `0b`; the translated program ended
+  with `E_INTERNAL` or `E_TYPE`. `exists`
+  takes the record of a file as well as its path.
+- The `fix` of `E_GIT_DIRTY` names the root of the repository in `git.switch`,
+  `git.merge`, `git.rebase` and `git.pull`; it named `"."` or a path that ended
+  with `/.`.
+- The `fix` of `E_GIT_NOTHING_TO_COMMIT` keeps `sign_off`, `trailers`,
+  `author`, `hooks`, `sign` and `exclude` of the call.
+- The first line of `project.check` gives the number for `undo` when the format
+  step rewrote files.
+- `search mode: syntax` reads the header of a Python statement,
+  `def $NAME($A, $B):`, as the statement with any body, and a syntax search
+  without a match says how a pattern is written.
+- A sentence with several meanings is `E_AMBIGUOUS` with its programs; it was
+  reported as an unknown command.
+- Two commands joined with `|>`, such as `write` and `git.commit`, offer one
+  `steps` block as the `fix`.
+- A server returns the memory that a large call freed to the system on Linux.
+- `sandbox.commit` resolves the relative paths of `paths` and `exclude` against
+  the base directory; `paths: ["app.conf"]` chose nothing and gave no error.
+- `Tab` and the colours of the interactive session work; in 0.1.15 the session
+  knew the names of the groups instead of the commands.
+- A full-screen program such as `less` or `vim` draws its screen again after
+  `Ctrl-Z` and `fg`.
+- The copies that `run` makes before a program starts leave the log when the
+  program did not change the files. They stayed there, and the first `undo` after
+  a start could take several seconds.
+- `run` keeps the previous content of more files of a large directory for `undo`:
+  it ended its time with flushes of single files to the disk.
+- A `run` that ends with an exit code other than 0 stops the lines after it, as
+  the description of the tool says; they ran. The program goes on when the line
+  ends with `|> assert exit_code: ..` or a later line reads `exit_code`.
+  Scripts of `nurt migrate` without `set -e` go on as in the shell.
+- `undo` without a number after a change that changed nothing is `E_LOG_NOOP`
+  whose `fix` undoes the earlier change by its number; it undid that change.
+- `each` with many iterations takes a time in proportion to their number: the
+  entry of the trash was written again as a whole in every iteration. The same
+  holds for `steps` with many lines.
+- The format `json` gives the records of every line of a program to a host that
+  shows only the text or the report, such as a server of the Model Context
+  Protocol; they were in `reports` alone.
+- `${f.path}` in a path is an error that names `{@f.path}`; a file with that
+  literal name was made.
+- `stop "build"` names the running job with that label in its `fix`, not a
+  service, and the program fails when there is none.
+- `archive.create` makes the missing directories of the archive; a file or a
+  dangling link in their place is named in the error.
+- `replace ... |> count` and the count after any other change give the number of
+  changed targets, as `assert count:` does; it was 1.
+- The records of `git.log` have `message` also when it is only the title, and
+  `refs` names `origin/HEAD` and not its target twice.
+- A conflict of `undo` on a file of an SQLite database offers no ready program
+  and says that the later rows would be lost.
+- `max_results` and `head_limit` of other tools give the program with `first` as
+  the `fix`, `dst` is `to` of `copy` and `move`, and `title` and `sha` of a
+  commit are its `subject` and `id`.
+- `git.log` without `count` has the note `limit_reached` when older commits
+  remain; the list ended after 20 commits without a word.
+- An argument without a place whose parameter is required is named in the `fix`:
+  `replace "a" "b" "/f"` gives `replace "a" "b" in: "/f"`.
+- `test.run`, `project.check` and `task` stop the lines after them when the
+  tests fail or the goal is not reached, as a failed `run` does.
+- `git.diff` shows a commit that is checked out in a submodule.
+- `git.stash action: show` gives the hunks of the entry; it gave the entry alone.
+- `git.commit all: true` refuses a file that still has the markers of a
+  conflict; it committed them and ended the merge.
+- `write "/f"` without a text refuses a file that has content; it emptied it.
+  `write "/f" ""` empties the file.
+- `write "/d/new/" "x"` and `copy "/f" "/d/new/"` name a directory that does not
+  exist and are refused; a file `new` was made.
+- `timeout: "5s"` is read as `timeout: 5s`; it was an internal error.
+- A server returns its free memory shortly after each call and each background
+  job; a large result stayed in memory until the next call.
+- The kept full text of a script has every line of every pipeline; each one was
+  cut to `budget_chars` before.
+- The `fix` of `create "/d" "directory"` creates a directory and not a file, the
+  one of `insert "/f" "text"` keeps the file and the text apart, and a flag of
+  `search` that decides what matches, such as `-i`, is no longer dropped.
+- With `language: pl` an error keeps the path it speaks of and mixes no English
+  sentence into the Polish one; the answer to a sentence follows `language: pl`.
 
 ## [0.1.15] - 2026-12-28
 
@@ -6860,7 +7138,8 @@ First release.
   the publisher as unverified until a certificate of a public authority replaces
   it.
 
-[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.15...HEAD
+[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.16...HEAD
+[0.1.16]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.13...v0.1.14
 [0.1.13]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.12...v0.1.13
@@ -6876,6 +7155,6 @@ First release.
 [0.1.1]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/DanacoOfficial/danaco-nurt/releases/tag/v0.1.0
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

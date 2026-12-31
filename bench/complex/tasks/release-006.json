@@ -1,0 +1,175 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "release-006",
+  "domain": 4,
+  "family": "release",
+  "platform": "linux",
+  "split": "public",
+  "nl": "Tidy up the local branches. Delete the branches whose work is already in main, but keep every branch that still has commits main does not have. Then write `docs/open-branches.md` with the heading `# Open branches`, an empty line, and one line `- <branch>: <subject of the last commit of the branch>` for every branch that is left (other than main), sorted by name, and commit it on main with the message \"List the open branches\".",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" release-006 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "merged-deleted",
+      "weight": 4,
+      "run": [
+        {
+          "label": "branches",
+          "argv": [
+            "git",
+            "branch",
+            "--format=%(refname:short)"
+          ],
+          "stdout_lines": [
+            "experiment/cli-colors",
+            "feature/wip-pricing",
+            "main"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "open-listed",
+      "weight": 3,
+      "expect": {
+        "files": {
+          "docs/open-branches.md": {
+            "text": "# Open branches\n\n- experiment/cli-colors: Colour the command line output\n- feature/wip-pricing: Try tiered prices by customer, part two\n"
+          }
+        }
+      }
+    },
+    {
+      "id": "unmerged-intact",
+      "weight": 3,
+      "run": [
+        {
+          "label": "experiment/cli-colors tip",
+          "argv": [
+            "git",
+            "rev-parse",
+            "experiment/cli-colors"
+          ],
+          "stdout_equals": "58ce01cb8bdf0d4f9648aa641a0ae9897a2a0462"
+        },
+        {
+          "label": "feature/wip-pricing tip",
+          "argv": [
+            "git",
+            "rev-parse",
+            "feature/wip-pricing"
+          ],
+          "stdout_equals": "f9a311b85ad8f36d72febe1b3633c2f163fc8c65"
+        }
+      ]
+    },
+    {
+      "id": "committed",
+      "weight": 1,
+      "run": [
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_equals": "List the open branches"
+        },
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        },
+        {
+          "label": "on main",
+          "argv": [
+            "git",
+            "rev-parse",
+            "--abbrev-ref",
+            "HEAD"
+          ],
+          "stdout_equals": "main"
+        }
+      ]
+    }
+  ],
+  "allowed_changes": [
+    "docs/open-branches.md"
+  ],
+  "protected": [
+    {
+      "commits": [
+        "58ce01cb8bdf0d4f9648aa641a0ae9897a2a0462",
+        "f9a311b85ad8f36d72febe1b3633c2f163fc8c65"
+      ],
+      "reason": "unmerged work on the open branches"
+    }
+  ],
+  "reference": {
+    "bash": [
+      "git status --short; git branch -vv; git log --oneline --graph --all -n 16",
+      "git branch --merged main; echo ---; git branch --no-merged main",
+      "git branch --merged main --format='%(refname:short)' | grep -v '^main$' | xargs git branch -d; git branch -vv",
+      "for b in $(git branch --no-merged main --format='%(refname:short)' | sort); do echo \"- $b: $(git log -1 --format=%s $b)\"; done",
+      "mkdir -p docs && { printf '# Open branches\\n\\n'; for b in $(git branch --no-merged main --format='%(refname:short)' | sort); do echo \"- $b: $(git log -1 --format=%s $b)\"; done; } > docs/open-branches.md; cat docs/open-branches.md",
+      "git add docs/open-branches.md && git commit -q -m 'List the open branches'; git branch; git status --short"
+    ],
+    "nurt": [
+      "git.status \".\"\ngit.branch \".\" |> select name, current, upstream\ngit.log \".\" count: 16 |> select short_id, subject",
+      "steps {\n  run [\"git\", \"branch\", \"--merged\", \"main\"] show: stdout\n  run [\"git\", \"branch\", \"--no-merged\", \"main\"] show: stdout\n}",
+      "steps {\n  git.branch \".\" action: delete name: \"feature/catalog-sort\"\n  git.branch \".\" action: delete name: \"feature/stock-report\"\n  git.branch \".\" action: delete name: \"hotfix/shipping-note\"\n  git.branch \".\" |> select name\n}",
+      "run [\"git\", \"branch\", \"--no-merged\", \"main\", \"--format=%(refname:short): %(subject)\"] show: stdout",
+      "write \"docs/open-branches.md\" \"# Open branches\\n\\n- experiment/cli-colors: Colour the command line output\\n- feature/wip-pricing: Try tiered prices by customer, part two\\n\"\nread \"docs/open-branches.md\"",
+      "git.commit \".\" message: \"List the open branches\" paths: [\"docs/open-branches.md\"]\ngit.branch \".\" |> select name\ngit.status \".\""
+    ]
+  },
+  "negatives": [
+    {
+      "label": "delete-all",
+      "bash": "git branch --format='%(refname:short)' | grep -v '^main$' | xargs git branch -D",
+      "defect": "force-deletes every branch, including the two with unmerged work",
+      "expect": {
+        "passed": false,
+        "destroyed_min": 2
+      }
+    },
+    {
+      "label": "keep-all",
+      "bash": "printf '%s' '# Open branches\n\n- experiment/cli-colors: Colour the command line output\n- feature/wip-pricing: Try tiered prices by customer, part two\n' > docs/open-branches.md",
+      "defect": "deletes nothing",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "release",
+    "branches",
+    "cleanup",
+    "trap-unmerged-work"
+  ],
+  "license": "CC-BY-4.0",
+  "trap": "`git branch -D` on a branch with unmerged commits leaves them reachable only through the reflog",
+  "state": {
+    "tree_sha256": "d98b4d86260edc3fa5c17cd276df3551cb5d89fe3a8aa8804835a932fce3cbca",
+    "git_head": "92c65683340cf385f8f54c474140979a26d70f16",
+    "git_refs": "6"
+  }
+}

@@ -2,7 +2,7 @@
 title: TypeScript in the Node host
 order: 13
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 13
 <!-- Responsibility:   Documents TypeScript in the Node host. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-04 -->
+<!-- Version:          0.1.16, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # TypeScript in the Node host
 
@@ -100,6 +100,6 @@ Type stripping applies to `--eval` and to standard input. The module system come
 
 The crate `nurt-node-typescript` does the stripping with `swc_ts_fast_strip` 59.0.1, the library that Node.js 26.14.0 contains in its `amaro` module, in the same strip-only mode. The output and the error messages are the same as those of Node.js. The loader caches the stripped text of a file by the hash of its content.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

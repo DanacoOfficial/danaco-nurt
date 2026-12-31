@@ -4,7 +4,7 @@ group: directory
 summary: Wyszukuje użytkowników, grupy, komputery i jednostki organizacyjne w Active Directory lub w innym katalogu LDAP.
 since: 0.1.6
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents directory.find.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # directory.find
@@ -159,6 +159,6 @@ directory.find kind: computer filter: "(operatingSystem=Windows Server*)" server
 
 `directory.find` obsługuje przede wszystkim Active Directory: filtry rodzajów używają `objectCategory`, a `state` używa `userAccountControl`, `lockoutTime`, `pwdLastSet`, `accountExpires` i `lastLogonTimestamp`. Na innym serwerze LDAP polecenia działają z atrybutami, które serwer posiada; `filter` i `properties` sięgają do każdego z nich. `lastLogonTimestamp` jest replikowany z opóźnieniem do czternastu dni, więc `inactive` jest miarą zgrubną.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

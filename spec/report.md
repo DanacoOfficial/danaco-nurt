@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Effect report and request envelope. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Effect report and request envelope
@@ -57,6 +57,7 @@ name never appears in the output of a program.
 | `backend` | `self`, `broker`, `sudo`, `doas`, `run0` | elevation backend that ran the operation; present only with `elevated` |
 | `as_user` | text | account the operation ran as, when the call gave `as_user` |
 | `elevation_reason` | `permission_denied`, `elevated_entry`, `elevated_layer` | why the operation was elevated without being asked to: `privilege: auto` repeated the stage after a denial, `undo` or `redo` of an elevated entry was sent to a backend, or a call on a layer of an elevated run (`sandbox.show`, `sandbox.changes`, `sandbox.commit`, `sandbox.discard`, `run … sandbox: "sb<N>"`) was sent to the backend of the layer |
+| `verified` | `true` | present only when a `verify` ran after the effect and passed; the first line of the result says `verified` |
 | `ast_hash` | `sha256:<64 hex>` | hash of the syntax tree, see `syntax-tree.md` |
 | `result_file` | path | file holding the full result (UTF-8) when the result was written to a file (`save_to` or `output.results_dir`) |
 | `corrections` | list | corrections applied to the program text: `id`, `rule` (`L`, `T`, `V`, `B` or `P` and two digits), `class` (`C`, `S`, `F`, `P`), `at` (`line`, `column`, `length`), `from`, `to`, `kind`, `alternatives` |
@@ -492,7 +493,7 @@ command that observed the condition.
 | `semantic_fallback` | notice | command | a code operation fell back to syntax analysis |
 | `references_left` | notice | command | textual references to the old name remain |
 | `rename_incomplete` | warning | command | a rename did not reach every reference |
-| `detection_scope` | info | command | after `run`: changes outside `watch` are not detected; with `track_changes: auto` the note also names the directories of other file systems that were not entered, or, when detection was skipped (file system root, more than 200 000 entries, a scan longer than 3 s), the reason and what to do; on Linux, with the capability `CAP_SYS_ADMIN`, a change that only processes outside the process tree of Nurt wrote is left out; otherwise the note does not attribute a change to a process: the tracker compares the watched directories, so the changes of other processes in them stay in the list (with `changes_scope: shared` the note says so), and only the changes that the trash records in an operation of another session are left out and counted in `other_sessions` |
+| `detection_scope` | info | command | after `run`: changes outside `watch` are not detected; with `track_changes: auto` the note also names the directories of other file systems that were not entered, or, when detection was skipped (file system root, more than 200 000 entries, a scan longer than 3 s), the reason and what to do; on Linux, with the capability `CAP_SYS_ADMIN`, a change that only processes outside the process tree of Nurt wrote is left out; otherwise the note does not attribute a change to a process: the tracker compares the watched directories, so the changes of other processes in them stay in the list (with `changes_scope: shared` the note says so); in the temporary directory of the system and in a directory of the mode `1777` only a change stays that the system assigns to a process of the run or whose path the command line or `watch` names, and only the changes that the trash records in an operation of another session are left out and counted in `other_sessions` |
 | `exit_nonzero` | notice | command | a program exited with a code other than zero; `count` holds the code; for a run with `retry` that was not repeated because the attempt changed files or its changes are not detected, `detail` also gives the reason and the number of repeated attempts that were not made |
 | `post_stages_deferred` | info | command | stages after the effect were skipped because the program moved to the background |
 | `rollback_partial` | warning | command | a rollback restored only part of the changes |
@@ -527,6 +528,7 @@ command that observed the condition.
 | `stash_kept` | notice | command | a stash entry was kept after a conflict |
 | `signed` | info | command | a commit or tag was signed |
 | `amend_published` | alert | command | the amended commit is reachable from a remote-tracking branch |
+| `amend_left_staged` | warning | command | an amend of the message left out staged changes (`count`, `detail` names the first files) |
 | `commit_detached_head` | warning | command | a commit was created on a detached `HEAD` |
 | `operation_in_progress` | warning | command | a commit was created while a rebase, cherry-pick, revert or bisection is in progress |
 | `excluded` | info | command | files matched by `exclude` were skipped (`count`) |
@@ -545,7 +547,7 @@ command that observed the condition.
 | `low_space` | warning | command | a write leaves less free space on its volume than `space.warn_below` (`path` names the first target on the volume); the write is applied, and the note stays at the verbosity `quiet` |
 | `native_fallback` | notice | command | an administration command ran the program of the system because the native interface (system call, netlink or D-Bus) is not available on this system (`path` names the target, `detail` is `fallback: program` with the reason) |
 | `approval_needed` | info | command | a preview of a change that the call applies only with the call option `approve: true`: a critical command or a run with elevated rights; `detail` is the reason, and the first line of the text ends with `next: preview: false approve: true` |
-| `session_conclusion` | info | command | a conclusion that joins the result with the facts of its session (`detail` is one sentence and, after `; next: `, the program of the next step): a run, a test run or a check that took at least 50% longer than the earlier one of the same kind in the session (and at least 2 s), with the program `session.changes diff: true` when files changed between the two |
+| `session_conclusion` | info | command | a conclusion that joins the result with the facts of its session (`detail` is one sentence and, after `; next: `, the program of the next step): a run, a test run or a check that took at least 50% longer than the earlier one of the same kind in the session (and at least 2 s), with the program `session.changes diff: true` when files changed between the two; once in a session, after three calls in a row that wrote absolute paths under one directory, the offer of `session base` with that directory |
 | `lock_skipped` | warning | command | a lock that excludes concurrent changes of the host was not taken, as the account may not create its file: `firewall.allow`, `firewall.deny` and `firewall.remove` without the right to write in `/run` (on Windows: an account that is not an administrator, which cannot enter the private namespace of the mutex `NurtFirewall\Changes`) run without the host lock; `path` names the lock file or the mutex and `detail` the reason |
 | `log_state_not_recorded` | warning | command | the log did not record the state that the operation gave an entry: an `undo` by inverse programs that could not mark the entry `undone`, or an entry with nothing to restore that could not be expired as irreversible; `detail` names the entry and the error, and `history` keeps the entry `available` until the next undo or expiry pass |
 | `sandbox_pending` | info | command | a run in a copy-on-write layer left changes that are not in the system; `count` is their number and `detail` gives the next steps (`sandbox.changes <id> diff: true`, `sandbox.discard <id>`) |
@@ -554,6 +556,7 @@ command that observed the condition.
 | `special_permission` | warning | command | an entry of a layer has the bit setuid or setgid, or is a special file; `count` is their number and `detail` names the first paths |
 | `sandbox_conflict` | warning | command | `sandbox.commit … on_conflict: skip` left out entries of the layer that conflict with the system (`conflict:exists`, `conflict:missing`, `conflict:type_changed`, `conflict:changed_in_system`, `conflict:symlink_in_path`, `conflict:content_not_kept`); `count` is their number and `detail` names the first paths with their reasons; the entries stay pending in the layer |
 | `network_attempt` | warning | command | programs of a layer tried to connect to addresses outside its loopback interface (`connect`, `sendto`): with `sandbox_net: block` the attempts failed (`blocked`), with `sandbox_net: log` they reached the network (`observed`); `count` is the number of attempts and `detail` names the first addresses with their verdicts; `sandbox.show <id> part: network` lists them all |
+| `inverse_kept` | info | command | the engine kept an operation that undoes an effect outside the file system, so the entry is not irreversible: the inverse of a database change (`db.sql`, `db.restore`), a container change (`container`), a push to a remote repository, or the program that the caller gave in `inverse` of `run` or `http.request`; `detail` says what `undo` does and what it needs (`approve: true` for a push), and the first line of the text ends with `undo <entry>` |
 | `deprecated_shell` | warning | command | a run used a shell: the parameter `shell`, or a call of `bash -c`, `sh -c`, `pwsh -Command` or `cmd /C`; the form stays for compatibility, and `detail` holds `deprecated: shell` and the replacement: when the line has a translation, the program of Nurt that replaces it when it fits in one line of at most 120 characters (a pointer to `help skill: "bash-migration"` otherwise), and when it has none, the general replacement `use: run ["program", "argument"] or a command of Nurt`; the note is given once for a session, in one line |
 
 ## 7. Irreversible effects (`irreversible`)
@@ -666,7 +669,7 @@ below. Options of the call override the configuration.
 | `timeout` | duration, `120s` | time limit of the whole program, for example `250ms`, `30s`, `5m`, `1h30m` or `7d`; it is longer than 0, and `0s` is rejected with `E_ARG` (`zero_timeout`), because a call always has a limit |
 | `session` | text | session identifier recorded in the trash |
 | `language` | `en` or `pl`, `en` | language of messages and help; codes, fields and keywords are always English |
-| `script` | bool, `false` | several pipelines, each its own operation |
+| `script` | bool, `true` | several pipelines in one program, one per line, each its own operation with its own `undo`; `false` accepts one change |
 | `trace` | bool, `false` | write the trace of the execution into the report member `trace` (the option `--trace` of the command line) |
 | `answer` | bool, absent | open the text of the result with a short answer in sentences, in the language of the call, at most 300 characters; absent means `true` for a command written as a sentence in natural language and `false` for any other program |
 
@@ -691,7 +694,7 @@ at once, is answered with a report of status `failed` and the error `E_ARG`.
 
 The report is always present. `rendered` holds the text in the requested
 format for `text`, `markdown` and `compact`; it is absent for `json`, where
-the report is the result. A further page exists when `report.next_cursor` is
+the report is the result, except for a script (10.1). A further page exists when `report.next_cursor` is
 present. `nurt_run_json`, the `run` and `page` methods of `nurt serve` and the
 `nurt` tool of the integrations return this document.
 
@@ -733,9 +736,12 @@ with one report per executed pipeline, in program order:
   new line, followed by the lines of `report` that concern the program as a
   whole (its corrections, the program that ran, the defaulted parameters and
   the timing); the verdict line and the notable and irreversible effects of
-  `report` are not repeated, since every pipeline gives its own.
+  `report` are not repeated, since every pipeline gives its own. For the
+  format `json` its text is the document with `nurt`, `report` and `reports`,
+  so that a host that shows the text, or else `report`, loses no result.
 - The reports of `reports` are not paged and carry no `next_cursor`; the
-  paging and the result file (`save_to`) apply to `report`.
+  paging applies to `report`. The result file (`save_to`) holds the document
+  with `nurt`, `report` and `reports`.
 - A program with a single operation has no `reports`; its `report` carries the
   records as before.
 
@@ -750,6 +756,6 @@ types, and survives JSON and CBOR round trips unchanged. The generated schemas
 are kept as approved snapshots in `golden/report/schema/` and
 `golden/request/schema/`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

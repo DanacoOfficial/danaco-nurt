@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the architecture of the copy-on-write layers: processes, plan of the mounts, store, filter of the system calls and commit. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="copy-on-write-layers"></a>
@@ -82,6 +82,6 @@ Powiadomienie jest zapisem, nie zabezpieczeniem: inny wątek programu może zmie
 
 `sandbox.commit` wybiera oczekujące wpisy, porównuje każdy z nich z bieżącym stanem systemu i buduje jedną operację na plikach na każdy cel: utworzone katalogi, najpierw nadrzędne; utworzone pliki; zmienione pliki i dowiązania; utworzone dowiązania; zmiany uprawnień; usunięcia, po jednym na usunięte drzewo. Operacje wykonuje jedna transakcja kosza, która zachowuje poprzednią treść każdego celu, więc zatwierdzenie jest jednym wpisem dziennika rodzaju `sandbox.commit`, który odwraca `undo`. Warstwa zapisuje w `commit.json` zamiar zatwierdzenia z numerem jego wpisu dziennika, a każde późniejsze polecenie dotyczące warstwy uzgadnia ten zamiar z dziennikiem: cofnięty wpis dziennika przywraca jego wpisom stan oczekujących.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

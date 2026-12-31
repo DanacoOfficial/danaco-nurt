@@ -2,7 +2,7 @@
 title: Pakiety (npm i npx)
 order: 15
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 15
 <!-- Responsibility:   Documents the npm and npx personalities of Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-05 -->
+<!-- Version:          0.1.16, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Pakiety (npm i npx)
 
@@ -59,6 +59,8 @@ poleceniu należy do polecenia.
 | `--omit=optional` | pomija zależności opcjonalne |
 | `--ignore-scripts` | nie wykonuje skryptów cyklu życia |
 | `--offline` | korzysta wyłącznie z pamięci podręcznej i plików lokalnych |
+| `--prefer-offline` | bierze opis pakietu z pamięci podręcznej bez względu na wiek i pyta rejestr tylko o brakujący |
+| `--prefer-online` | pyta rejestr, czy każdy opis pakietu w pamięci podręcznej jest aktualny |
 
 Specyfikator to `nazwa`, `nazwa@<zakres>`, `nazwa@<etykieta>`,
 `@zakres/nazwa@<zakres>`, `alias@npm:nazwa@<zakres>`, katalog (`./lib`,
@@ -76,12 +78,32 @@ pakietów z rejestru.
 Każde archiwum jest sprawdzane z polem `integrity` (SHA-512, SHA-384, SHA-256
 albo SHA-1) przed rozpakowaniem; niezgodność przerywa instalację błędem
 `EINTEGRITY`. Archiwa są przechowywane w pamięci podręcznej pod swoim skrótem
-SHA-512. Pakiety, których pola `os` albo `cpu` wykluczają komputer, są pomijane,
-gdy są opcjonalne, a w pozostałych przypadkach odrzucane błędem `EBADPLATFORM`.
+SHA-512. Są tam też opisy pakietów: opis jest używany bez zapytania tak długo,
+jak pozwala rejestr (`max-age`), a potem Nurt pyta rejestr, czy opis się zmienił
+(`ETag`). Wersja, której brakuje w zachowanym opisie, jest szukana w nowym, a
+`view` zawsze pyta rejestr. Pakiety, których pola `os`, `cpu` albo `libc` (`glibc` lub `musl`,
+rozpoznawane w Linuksie po dynamicznej ładowarce systemu) wykluczają komputer,
+są pomijane, gdy są opcjonalne, a w pozostałych przypadkach odrzucane błędem
+`EBADPLATFORM`.
 
 Plik blokady to `package-lock.json` w wersji 3 (`npm-shrinkwrap.json` jest
 czytany, gdy istnieje); rozmieszczone drzewo zapisuje także plik
 `node_modules/.package-lock.json`.
+
+## Przestrzenie robocze
+
+Pole `workspaces` głównego `package.json` (lista wzorców albo obiekt, którego
+`packages` jest taką listą) wskazuje katalogi przestrzeni roboczych: ścieżkę
+dosłowną, ścieżkę z `*` lub `?` wewnątrz segmentu, `**` dla dowolnej głębokości
+oraz `!` przed wzorcem, który usuwa katalogi. Katalog z `package.json` jest
+przestrzenią roboczą. `install` i `ci` dowiązują każdą przestrzeń do głównego
+`node_modules` pod jej nazwą, umieszczają zależności wszystkich przestrzeni w
+głównym `node_modules` (wersja w konflikcie trafia do `node_modules`
+przestrzeni, która jej potrzebuje) i zapisują przestrzenie w `package-lock.json`
+jako wpisy `packages/<katalog>` oraz wpisy `link`. Katalog, który opuścił listę,
+nigdy nie jest usuwany. `--workspace=<nazwa lub katalog>` (`-w`, powtarzalne) i
+`--workspaces` uruchamiają `run-script` i `test` w wybranych przestrzeniach, w
+kolejności ich katalogów; kod wyjścia to pierwszy kod różny od zera.
 
 ## Kosz i cofanie
 
@@ -139,6 +161,11 @@ argumentów i `npm ci` wykonują skrypty `preinstall`, `install`, `postinstall` 
 dostaje ostrzeżenie: natywne dodatki buduje `node-gyp`, który nie jest częścią
 Nurt.
 
+Skrypt projektu wypisuje przed uruchomieniem baner na standardowe wyjście: pusty
+wiersz, `> nazwa@wersja zdarzenie`, polecenie (każdy wiersz po `> `) i koniec
+wiersza. `npx`, `npm exec` i skrypty zależności nie wypisują banera, a
+ustawienie `loglevel=silent` go wyłącza.
+
 Skrypt jest wykonywany w katalogu swojego pakietu przez `/bin/sh -c` w systemach
 Unix i `%ComSpec% /d /s /c` w Windows; ustawienie `script-shell` wskazuje inną
 powłokę, a gdy żadna nie istnieje, używana jest powłoka Nurt. `PATH` zaczyna się
@@ -172,7 +199,7 @@ komentarz; `${NAZWA}` jest zastępowane zmienną środowiska.
 | `registry` | `https://registry.npmjs.org/` | rejestr |
 | `@<zakres>:registry` | `registry` | rejestr zakresu |
 | `//<host>/<ścieżka>/:_authToken` | brak | token wysyłany jako `Authorization: Bearer` do tego rejestru |
-| `cache` | `$HOME/.npm/_nurt` | pamięć podręczna archiwów, pakietów npx i dowiązań |
+| `cache` | `$HOME/.npm/_nurt` | pamięć podręczna archiwów, opisów pakietów, pakietów npx i dowiązań |
 | `prefix` | `$HOME/.npm-global` | cel `--global` |
 | `save-exact` | `false` | zapisuje dokładne wersje |
 | `save-prefix` | `^` | przedrostek zapisywanej wersji |
@@ -191,6 +218,6 @@ komentarz; `${NAZWA}` jest zastępowane zmienną środowiska.
 | 1 | błąd z komunikatem `npm error ...` na strumieniu błędów; `ls` z brakującymi albo niezgodnymi zależnościami; `outdated` z nieaktualnymi pakietami; `audit` z ostrzeżeniami na poziomie `audit-level` lub wyższym |
 | inny | kod wyjścia skryptu albo polecenia uruchomionego przez `run`, `test`, `exec`, `npx` |
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

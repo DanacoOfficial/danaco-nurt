@@ -3,7 +3,7 @@ name: bash-migration
 description: Nawyki z basha i sposób, w jaki Nurt je poprawia lub tłumaczy, w tym warunki, pętle, funkcje, parametry skryptu i polecenia administracyjne.
 commands: [remove, move, copy, create, read, find, search, replace, write, run, list, lines, attributes]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,16 +11,68 @@ commands: [remove, move, copy, create, read, find, search, replace, write, run, 
 <!-- Responsibility:   Guide: habits from bash and how Nurt corrects or translates them, including conditions, loops, functions, script parameters and administration commands. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="bash-migration"></a>
 
 # migracja z basha
 
+<a id="start"></a>
+
+## Start
+
+<!-- chapter: start -->
+
+Wiersz, który zaczyna się od polecenia basha, jest poprawiany przed uruchomieniem; wynik pokazuje `corrected` i `ran`, czyli wykonany program. Tłumaczenie, które opiera się na założeniu i dotyka celu zmiany, nie jest stosowane: odpowiedzią jest `E_AMBIGUOUS` z gotowymi programami. Wiersz z `|>` lub z argumentem nazwanym, takim jak `glob:`, jest zawsze programem Nurt.
+
+Nawyki powłoki, których Nurt nie ma: nie ma `cd`, więc ścieżka jest bezwzględna i w cudzysłowie albo względna wobec `session base: "/dir"`; nie ma `$NAME`, więc `let name = ...` i `@name`; nie ma flag, więc argument nazwany `name: value`; `A && B` i `A || B` uruchamiają `B` po powodzeniu albo po niepowodzeniu `A`; wiersz to jedno polecenie.
+
+<a id="the-common-lines"></a>
+
+## Najczęstsze wiersze
+
+| Bash | Nurt |
+|---|---|
+| `rm -rf D` | `remove "D"` |
+| `mv A B`, `cp -r A B` | `move "A" to: "B"`, `copy "A" to: "B"` |
+| `mkdir -p D` | `create "D" type: directory` |
+| `cat F`, `head -n 20 F` | `read "F"`, `read "F" lines: 1..20` |
+| `ls D` | `list "D" hidden: false` |
+| `find D -name '*.go'` | `find "D" glob: "**/*.go"` |
+| `grep -rn re D` | `search /re/ "D"` |
+| `sed -i 's/a/b/g' F` | `replace /a/ "b" in: "F"` |
+| `echo x > F` | `write "F" "x\n"` |
+| `make test \| tail -20` | `run ["make", "test"] tail: 20` |
+| `sudo CMD` | `CMD` z parametrem wywołania `privilege: elevated` |
+
+<a id="rules-that-surprise"></a>
+
+## Reguły, które zaskakują
+
+Jeden etap zmieniający na potok, umieszczony na końcu. Wywołanie przyjmuje całe zadanie, po jednym potoku w wierszu, a każdy wiersz ma własne `undo`; `steps { ... }` wykonuje swoje wiersze na zasadzie wszystko albo nic, z jednym `undo`. `preview: true` pokazuje cele i skutek, zanim cokolwiek się zmieni, `assert exit_code: 0` sprawdza program, a `history` z `undo ID` cofa zmianę. Program, dla którego Nurt nie ma polecenia, działa bez powłoki jako `run ["program", "argument"]`; `bash -c 'line'` nadal działa, a uwaga `deprecated_shell` podaje program, który zastępuje wiersz.
+
+<a id="where-to-look"></a>
+
+## Gdzie szukać
+
+| Rozdział | Zawartość |
+|---|---|
+| `translation` | jak wiersz jest odczytywany, flagi, programy systemu, skracanie wyjścia |
+| `text-tools` | `sed`, `tr`, `awk`, `cut`, `xargs`, daty, dyski, `ping`, `dig` |
+| `privileges-jobs` | `sudo`, programy na terminalu, `jobs`, `fg`, `bg` |
+| `redirection-variables` | `>`, `<`, deskryptory, gniazda, zmienne, arytmetyka |
+| `pipes-processes` | potoki, listy, `kill`, `nice`, `ulimit`, programy odłączone |
+| `control-flow` | `if`, `case`, pętle, funkcje, parametry skryptu |
+| `servers-events-input` | serwer HTTP, zdarzenia plików, standardowe wejście |
+| `administration` | konta, montowania, jądro, zapora, trasy, zegar, zadania w tle |
+| `shell-scripts` | `exit`, `trap`, opcje powłoki, `nurt migrate`, historia |
+
 <a id="what-is-corrected"></a>
 
 ## Co jest poprawiane
+
+<!-- chapter: translation -->
 
 Wiersz, który zaczyna się od polecenia basha, jest odczytywany według reguł powłoki POSIX i tłumaczony na program Nurt. Wynik pokazuje `corrected` i `ran`, czyli wykonany program. Tłumaczenie, które opiera się na założeniu i dotyka celu zmiany, nie jest stosowane: odpowiedzią jest E_AMBIGUOUS z gotowymi programami.
 
@@ -74,6 +126,8 @@ Tabela zna następujące programy i uruchamia je tak, jak zapisano (`B62`), wię
 
 ## `sed` na wierszach
 
+<!-- chapter: text-tools -->
+
 `sed` po poleceniu, które daje wiersze (`cat F | sed …`), jest etapem nad wierszami (`B16`, `B17`): `s/a/b/g` to `replace /a/ "b"` (bez `g` wzorzec jest zakotwiczony do pierwszego dopasowania w każdym wierszu), `-n '5p'` to `filter no == 5`, `-n '2,4p'` to `filter no >= 2 and no <= 4`, `-n '$p'` to `last 1`, `-n '/re/p'` to `filter text ~ /re/`, `5d`, `2,4d` i `3,$d` to filtry pozostałych wierszy, a `/re/d` to `filter text !~ /re/`. Skrypt z kilkoma poleceniami, `-i`, operand będący plikiem i `$d` nie mają postaci etapu. `find DIR -type f -empty` to `find "DIR" type: file |> filter size == 0`; `-empty` bez `-type f` nie ma tłumaczenia, ponieważ rozmiar katalogu nic nie mówi o jego wpisach, i jest uruchamiane jako program, gdy system go ma (`B61`).
 
 <a id="programs-with-a-command-of-nurt"></a>
@@ -118,6 +172,8 @@ Dla niektórych programów Nurt ma polecenie, a tabela tłumaczy ich zwykłe fla
 
 ## Podwyższanie uprawnień
 
+<!-- chapter: privileges-jobs -->
+
 `sudo CMD`, `doas CMD` i `run0 CMD` stają się tłumaczeniem `CMD` z parametrem wywołania `privilege: elevated`, a `sudo -u NAME CMD` (także `--user NAME`, `--user=NAME`) staje się tłumaczeniem `CMD` z `as_user: "NAME"`. Opcje `-n`, `-H`, `-E`, `-k`, `-b` i `--` są pomijane. `sudo systemctl restart nginx` staje się `services name: "nginx" |> restart` z `privilege: elevated`; `sudo PROGRAM ARGS`, gdzie `PROGRAM` nie ma odpowiednika, staje się `run ["PROGRAM", ARGS...] cwd: "..."` z `privilege: elevated`. `sudo -i`, `sudo -s`, `su` i `su -` otwierają sesję z podwyższonymi uprawnieniami, która nie jest poleceniem: kończą się błędem `E_AMBIGUOUS` i następnym krokiem podającym polecenie z `privilege: elevated`. Grupa (`sudo -g`) i inne opcje bez odpowiednika są zgłaszane wraz z opcją. Poprawka `run ["sudo", ...]` zapisanego w Nurt jest zastępowana tym samym `run` bez `sudo` i z `privilege: elevated`.
 
 <a id="terminal-programs-and-jobs"></a>
@@ -146,6 +202,8 @@ Zadania powłoki mają w sesji te same słowa, a w skrypcie stają się poleceni
 <a id="redirection-and-variables"></a>
 
 ## Przekierowania i zmienne
+
+<!-- chapter: redirection-variables -->
 
 `echo "x" > F` staje się `write "F" "x\n" mode: overwrite`, a `>>` staje się `mode: append`. Dokument here zapisany do pliku staje się `write` z tekstem surowym.
 
@@ -267,6 +325,8 @@ Połączenie, które otwarto i z którego nigdy nie czytano, wysyła zapisany do
 
 ## Potoki, listy i sekwencje
 
+<!-- chapter: pipes-processes -->
+
 Potok `A | B` staje się `A |> B`, gdy obie strony się tłumaczą. `find D -name P -delete` staje się `find "D" glob: "**/P" |> remove`. `xargs` i `find -exec` stają się etapem zmieniającym po `find` albo `run`, które otrzymuje `...@files.path`.
 
 Podstawienie polecenia `$(CMD)` w argumencie jest potokiem w nawiasach: `git tag v1 "$(git rev-parse HEAD)"` to `run ["git", "tag", "v1", (run ["git", "rev-parse", "HEAD"])]`. Wyjście jest jednym słowem bez znaków końca wiersza na końcu, jak w `"$(…)"`, i nigdy nie jest dzielone na spacjach; program wewnętrzny, który zawodzi, zatrzymuje zewnętrzny, podczas gdy bash kontynuowałby z pustym słowem. Tłumacz nie zapisuje jeszcze tej formy.
@@ -277,7 +337,7 @@ Podstawienie polecenia `$(CMD)` w argumencie jest potokiem w nawiasach: `git tag
 
 ## Listy jako jeden blok kroków
 
-Lista `A && B && C` lub `A ; B` z kilkoma poleceniami zmieniającymi staje się jednym blokiem `steps`: kroki są wykonywane po kolei, blok jest jednym wpisem kosza, a niepowodzenie dowolnego kroku wycofuje wcześniejsze (krok `run` jest wymieniany jako nieodwracalny). W pojedynczym wywołaniu odpowiedzią jest `E_ONE_EFFECT`; `candidates` ma blok `steps` jako pierwszy program, a `next_steps` ma osobne wywołania.
+Lista `A && B && C` lub `A ; B` z kilkoma poleceniami zmieniającymi staje się jednym blokiem `steps`: kroki są wykonywane po kolei, blok jest jednym wpisem kosza, a niepowodzenie dowolnego kroku wycofuje wcześniejsze (krok `run` jest wymieniany jako nieodwracalny). Dla dwóch poleceń zmieniających w jednym potoku odpowiedzią jest `E_ONE_EFFECT`; `candidates` ma blok `steps` jako pierwszy program, a `next_steps` ma osobne wywołania.
 
 ```text
 mkdir -p /srv/out && cp -a /srv/in/data.csv /srv/out/
@@ -339,6 +399,8 @@ parametrów.
 
 ## Warunki
 
+<!-- chapter: control-flow -->
+
 `if`, `elif` i `else` stają się `when`, `otherwise when` i `otherwise`. Testy `[ … ]`, `[[ … ]]` i `test` stają się wyrażeniem `bool`: `-e`, `-f`, `-d`, `-L`, `-s` (testy plików, sprawdzane przez `exists` i `info`), `-z`, `-n`, `=`, `==`, `!=`, `=~` (wyrażenie regularne), `-eq`, `-ne`, `-gt`, `-ge`, `-lt`, `-le`, z `!`, `-a`, `-o`, `&&` i `||` jako `not`, `and` i `or`. Polecenie użyte jako warunek (`if systemctl is-active x`) ma tłumaczenie tylko wtedy, gdy jest `run`; jego kodem zakończenia jest `@r.exit_code == 0` po `let r = run …`, a tłumaczenie umieszcza oba w bloku `steps`, ponieważ `let` wiążące `run` jest dozwolone tylko wewnątrz `steps { … }`; na najwyższym poziomie to samo `let` daje `E_ONE_EFFECT`.
 
 ```text
@@ -399,6 +461,8 @@ remove @dir
 
 ## Serwer HTTP i WebSocket
 
+<!-- chapter: servers-events-input -->
+
 | Bash | Nurt |
 |---|---|
 | `python3 -m http.server 8080` | `http.serve 8080 root: "/home/user/www"` |
@@ -436,6 +500,8 @@ Polecenie odrzuca terminal, chyba że `terminal: true`, i odczytuje najwyżej `m
 <a id="administration-of-accounts-mounts-and-the-kernel"></a>
 
 ## Administracja kontami, montowaniami i jądrem
+
+<!-- chapter: administration -->
 
 | Bash | Nurt |
 |---|---|
@@ -498,6 +564,8 @@ Zobacz [parallel-tasks](parallel-tasks.md).
 
 ## Exit, return, source i trap
 
+<!-- chapter: shell-scripts -->
+
 `exit N` to `exit N`: kod wyjścia procesu `nurt`, którego nie zmieniają sprzątania opisane niżej. `exit` wewnątrz funkcji kończy w bashu cały skrypt i jest tu odrzucane; funkcję kończy się przez `return`. `return N` to `return N`, wartość funkcji, a nie kod wyjścia, który zawodzi wywołującego, więc tłumaczenie jest prawdopodobne i podaje swoje założenie. `source F` i `. F` z zapisanym wprost plikiem to `import "F"`: funkcje pliku są wczytywane przed powiązaniem programu.
 
 <a id="traps-groups-and-options-of-the-shell"></a>
@@ -532,6 +600,52 @@ Polecenie `nurt migrate` tłumaczy skrypt na program Nurt z warunkami, pętlami,
 
 Parametr `shell` polecenia `run` oraz wywołania `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Command", …]` i `run ["cmd", "/C", …]` pozostają wyłącznie trybem zgodności; żadne tłumaczenie, błąd ani raport ich nie proponuje, a powłoki z `run.denied_shells` (domyślnie `bash`, `sh`, `dash` i `ash`) są odrzucane z błędem `E_SHELL_DENIED`.
 
+<a id="script-state"></a>
+
+## Stan skryptu
+
+`nurt migrate` śledzi stan, który buduje skrypt. Zmienna, której przypisano wartość dosłowną (`out=build`, `n=$((a + b))` ze znanymi `a` i `b`), jest zastępowana tą wartością tam, gdzie powłoka rozwinęłaby zmienną; cytowanie zachowuje znaczenie, a wartość, która zmieniłaby podział słowa przez powłokę, nie jest wstawiana i zmienna zachowuje swój błąd. Zmienna przypisana z polecenia, w gałęzi, w pętli albo przez `read` od tego miejsca nie jest znana i nigdy nie jest zgadywana. Wewnątrz warunku, pętli albo funkcji jako znana jest czytana tylko zmienna, którą cały skrypt przypisuje raz.
+
+Samotne `cd D` z dosłowną ścieżką przesuwa katalog, w którym czytane są następne instrukcje, a program bez `cd` działa w katalogu z `--base` (`cwd`). Każde inne `cd` czyni katalog nieznanym i ścieżka względna jest wtedy odrzucana.
+
+<a id="whole-scripts"></a>
+
+## Całe skrypty
+
+Gdy taki odczyt zostawia instrukcję bez tłumaczenia, cały skrypt bierze kompilator `nurt migrate`. Zmienna staje się nazwaną wartością czytaną w czasie działania programu (`let home = evaluate default(env("HOME"), "")`), `$(CMD)` wartością z wyjściem polecenia, `cd` katalogiem `cwd` następnych poleceń, `set -e` dopiskiem `|| exit exit_code`, a treść funkcji stoi w miejscu jej wywołania. Argumenty skryptu to parametr `args`: `nurt run FILE args: '["a", "b"]'`. Każde polecenie skryptu jest wtedy wywołaniem `run`, więc program robi to samo co skrypt i jest dłuższy od napisanego ręcznie. `source` czyta pliki, które tylko ustawiają zmienne: `activate` środowiska wirtualnego, `~/.local/bin/env`, `~/.cargo/env` i `/etc/os-release`. Instrukcja bez tłumaczenia pozostawia nieznane to, co by ustawiła: późniejsza instrukcja, która czyta taką zmienną, działa w takim katalogu albo wywołuje taką funkcję, także nie jest tłumaczona, więc żadne polecenie nie działa z dawną ani pustą wartością.
+
+<a id="interpreter-fragments"></a>
+
+## Fragmenty interpretera
+
+Polecenie, którego znaczenie jest znane dopiero w czasie działania skryptu, trafia samo do wbudowanego interpretera Nurta: `run ["nurt", "bash", "-c", …]`; powłoka systemu pozostaje zabroniona. Raport nazywa je statusem `interpreted`, polem `fragments` i wierszami `# interpreted:` programu.
+
+| Bash | Tłumaczenie |
+|---|---|
+| `eval $text` wartości, którą skrypt nadał raz, na najwyższym poziomie | tekst przetłumaczony na miejscu |
+| `eval "$text"` każdej innej wartości | fragment, który widzi każdą zmienną i funkcję |
+| `source F`, `. F` pliku, który istnieje w chwili tłumaczenia skryptu | plik przetłumaczony na miejscu: jego zmienne, funkcje i katalog są zmiennymi, funkcjami i katalogiem programu |
+| `source F` pliku, który skrypt wskazuje dopiero w czasie działania | fragment, który widzi każdą zmienną i funkcję; funkcje definiowane przez plik nie są znane programowi, więc gdy późniejsze polecenie nie jest poleceniem powłoki ani funkcją skryptu, ostatni fragment zaczyna się od `source` |
+| `getopts SPEC NAME` | fragment; `OPTIND`, `OPTARG` i `NAME` wracają |
+| `read` z terminala, `-n`, `-t`, `-d` albo z zachętą | fragment; nazwy, które czyta, wracają, a bez nazwy `REPLY`; wraca też tablica z `read -a` |
+| `${!name}` | fragment, który wypisuje wartość |
+| `umask go-w` | interpreter wylicza maskę, a `session umask` ją ustawia |
+| `exec 3>&1`, później `>&3` | `>&3` pisze na standardowe wyjście skryptu, także wewnątrz `$( … )` |
+| `${PIPESTATUS[n]}` | pole `pipe_status` poprzedniego potoku |
+| `CMD > F 2>&1 &` | interpreter uruchamia polecenie z jego przekierowaniami jako zadanie; `$!` to identyfikator zadania |
+| `wait`, `wait $!` | `jobs wait: 1h until: all_finished`, `jobs "j1" wait: 1h` |
+| każda inna instrukcja bez formy w Nurt, na przykład `case` z `;;&` | fragment; zmienne i tablice, które ustawia, wracają |
+| funkcja bez formy w Nurt | funkcja pozostaje tekstem powłoki, a każde jej wywołanie jest fragmentem |
+| instrukcja, która zmienia powłokę dla następnych instrukcji (`ulimit`, `trap` dla sygnału albo w funkcji, `declare -A`, `kill $!`), plik z funkcjami wskazany dopiero w czasie działania | ostatni fragment: ta instrukcja i reszta skryptu, z dotychczasowym stanem; program kończy się jego kodem wyjścia |
+
+Fragment widzi tylko zmienne, które wymienia jego tekst, poza `eval` i `source` tekstu albo pliku, który nie jest znany: te widzą każdą zmienną (do 256; skrypt z większą liczbą jest odrzucany jako `fragment_state`). Jego zmiany zmiennych i katalogu oraz `exit` wracają do programu. Fragment nigdy nie zawiera całego skryptu: gdy przed instrukcją nic nie zostało przetłumaczone, instrukcja jest odrzucana. Programy uruchamiane przez fragment podlegają tym samym blokadom i temu samemu dziennikowi co reszta programu. Raport oznacza każdą instrukcję ostatniego fragmentu jako `interpreted` i podaje, dlaczego fragment zaczyna się w tym miejscu.
+
+<a id="script-output"></a>
+
+## Wyjście skryptu
+
+Tekst `echo` albo `printf` z wartością znaną dopiero w czasie działania (zmienna pętli, parametr) jest zapisywany przez `format`. `A > F` zapisuje plik tylko tam, gdzie bajty są takie same jak w powłoce: `cat F > G` to `copy`, a liczba z potoku to `count`; `ls`, `grep`, `head` i podobne pokazują w Nurt tabelę, więc ich przekierowanie jest odrzucane. Wynik polecenia (`v=$(cat plik)`) jest listą, nie tekstem, i nie wchodzi do tekstu. Zmierzone pokrycie opisuje `docs/conventions/migration-measures.md`.
+
 <a id="configuring-the-shell"></a>
 
 ## Konfiguracja powłoki
@@ -560,6 +674,6 @@ Instrukcje `~/.bashrc` i `~/.inputrc`, które konfigurują powłokę interaktywn
 
 Funkcja uzupełniania (`complete -F`), klawisz przypisany do polecenia powłoki (`bind -x`) i znak zachęty uruchamiający polecenia nie są tłumaczone.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

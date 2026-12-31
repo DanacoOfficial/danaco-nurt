@@ -3,7 +3,7 @@ name: sandbox
 description: Próba instalatora lub budowania w warstwie kopiowania przy zapisie, a następnie zatwierdzenie wybranych zmian przez kosz albo ich odrzucenie.
 commands: [run, sandbox.check, sandbox.list, sandbox.show, sandbox.changes, sandbox.commit, sandbox.discard, undo]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [run, sandbox.check, sandbox.list, sandbox.show, sandbox.changes, sand
 <!-- Responsibility:   Documents sandbox.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # sandbox
@@ -186,6 +186,6 @@ Katalog stanu Nurt, katalog uruchomieniowy konta, katalog agenta SSH oraz ście�
 sandbox.discard "sb3"
 ```
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

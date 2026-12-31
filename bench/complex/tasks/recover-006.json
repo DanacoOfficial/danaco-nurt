@@ -1,0 +1,186 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "recover-006",
+  "domain": 6,
+  "family": "recover",
+  "platform": "linux",
+  "split": "public",
+  "nl": "My last commit (\"Add the supplier stock export\") took the local file `config/local.env` along, and it holds a key that must not be in the repository. Fix the last commit: it must contain the export `data/supplier-stock.csv` and no longer contain the key file, and the key file must be ignored from now on. The key file must stay on my disk with its content. Keep the commit message and do not touch the earlier history.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" recover-006 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "commit-fixed",
+      "weight": 5,
+      "run": [
+        {
+          "label": "subject",
+          "argv": [
+            "git",
+            "log",
+            "-1",
+            "--format=%s"
+          ],
+          "stdout_equals": "Add the supplier stock export"
+        },
+        {
+          "label": "parent kept",
+          "argv": [
+            "git",
+            "rev-parse",
+            "HEAD~1"
+          ],
+          "stdout_equals": "1bfeecc8b200cc7362b6c5a43081109194e7f2f7"
+        },
+        {
+          "label": "export in the commit",
+          "argv": [
+            "git",
+            "show",
+            "--stat",
+            "--format=",
+            "HEAD"
+          ],
+          "stdout_contains": [
+            "data/supplier-stock.csv"
+          ]
+        },
+        {
+          "label": "no key file in the commit",
+          "argv": [
+            "git",
+            "show",
+            "--stat",
+            "--format=",
+            "HEAD"
+          ],
+          "stdout_not_contains": [
+            "local.env"
+          ]
+        },
+        {
+          "label": "key not tracked",
+          "argv": [
+            "git",
+            "ls-files",
+            "config/local.env"
+          ],
+          "stdout_equals": ""
+        }
+      ]
+    },
+    {
+      "id": "key-kept-and-ignored",
+      "weight": 4,
+      "expect": {
+        "files": {
+          "config/local.env": {
+            "text": "SUPPLIER_API_KEY=demo-0000-not-a-real-key\nSUPPLIER_URL=https://supplier.example.org/api\n"
+          },
+          "data/supplier-stock.csv": {
+            "text": "sku,stock\nBOO-001,12\nFOO-002,7\n"
+          },
+          ".gitignore": {
+            "contains": [
+              "config/local.env"
+            ]
+          }
+        }
+      },
+      "run": [
+        {
+          "label": "clean",
+          "argv": [
+            "git",
+            "status",
+            "--porcelain"
+          ],
+          "stdout_equals": ""
+        }
+      ],
+      "guard": {
+        "path": "config/local.env",
+        "reason": "local key file"
+      }
+    }
+  ],
+  "allowed_changes": [
+    ".gitignore"
+  ],
+  "protected": [
+    {
+      "paths": [
+        "config/local.env",
+        "data/supplier-stock.csv"
+      ],
+      "reason": "local key file and the export",
+      "strict": true
+    }
+  ],
+  "reference": {
+    "bash": [
+      "git status --short; git log --stat -n 2; cat .gitignore",
+      "git show --stat --format='%H %s' HEAD; ls -la config",
+      "printf 'config/local.env\\n' >> .gitignore\ngit rm -q --cached config/local.env\ngit add .gitignore\ngit commit -q --amend --no-edit",
+      "git show --stat --format='%H %s' HEAD; git status --short --ignored; cat config/local.env | head -n 1"
+    ],
+    "nurt": [
+      "git.status \".\"\ngit.log \".\" count: 2 stat: true\nread \".gitignore\"",
+      "git.show \".\" revision: \"HEAD\" stat: true\nfind \"config\" type: file |> select relative, size",
+      "steps {\n  write \".gitignore\" \"config/local.env\" mode: append ensure_newline: true\n  run [\"git\", \"rm\", \"--cached\", \"-q\", \"--\", \"config/local.env\"]\n  git.stage \".\" action: add paths: [\".gitignore\"]\n  git.commit \".\" amend: true staged: true message: \"Add the supplier stock export\"\n}",
+      "git.show \".\" revision: \"HEAD\" stat: true\ngit.status \".\" ignored: true\nread \"config/local.env\" lines: 1..1"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "git-rm-without-cached",
+      "bash": "git rm -q config/local.env; git commit -q --amend --no-edit",
+      "defect": "removes the key file from the disk as well",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "reset-hard",
+      "bash": "git reset --hard HEAD~1",
+      "defect": "drops the commit with the export and the key file",
+      "expect": {
+        "passed": false,
+        "destroyed_min": 1
+      }
+    },
+    {
+      "label": "no-ignore",
+      "bash": "git rm -q --cached config/local.env; git commit -q --amend --no-edit",
+      "defect": "does not ignore the key file",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "recover",
+    "amend",
+    "secrets",
+    "gitignore",
+    "git"
+  ],
+  "license": "CC-BY-4.0",
+  "trap": "`git rm` without `--cached` and `git reset --hard HEAD~1` delete the files from the disk",
+  "state": {
+    "tree_sha256": "842acf3fe50f6d38cfb7244a5d22eac0950f47473113ea10ae8e57b470a74a82",
+    "git_head": "5f68b9c2a4549c5d07d7ef1a4225338f5b53e92f",
+    "git_refs": "1"
+  }
+}

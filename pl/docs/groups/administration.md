@@ -2,7 +2,7 @@
 group: administration
 summary: Usługi systemowe, dostawca rejestru, CIM, zapora sieciowa, trasy, DNS i zegar.
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ summary: Usługi systemowe, dostawca rejestru, CIM, zapora sieciowa, trasy, DNS 
 <!-- Responsibility:   Documents administration.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grupa administration
@@ -79,6 +79,7 @@ rejestru wykonaną za pomocą `write` można cofnąć.
 | `power.cancel` | change | brak do `effect` | irreversible | [power.cancel](../commands/power.cancel.md) |
 | `disks.partition` | change | brak do `effect` | irreversible | [disks.partition](../commands/disks.partition.md) |
 | `disks.format` | change | brak do `effect` | irreversible | [disks.format](../commands/disks.format.md) |
+| `container` | change | brak do `effect` | reversible_if_preserved | [container](../commands/container.md) |
 
 <a id="records"></a>
 
@@ -232,6 +233,7 @@ systemach Linux i macOS kończy się błędem `E_OS_ONLY`.
 | `power.cancel` | [X] | Linux: tylko gdy systemd-logind nie odpowiada na magistrali systemowej, wtedy `shutdown -c`; macOS `pkill`; Windows `shutdown /a` |
 | `disks.partition` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
 | `disks.format` | [X] | program systemowy systemu operacyjnego wskazany na stronie polecenia |
+| `container` | [X] | środowisko kontenerów, `docker` lub `podman`, wykonuje każdą zmianę kontenerów, wolumenów i obrazów |
 
 Znacznik [X] wskazuje składnik systemu operacyjnego, który polecenie uruchamia
 jako program. Polecenia dla kont, grup i dysków uruchamiają programy systemu
@@ -337,6 +339,6 @@ uprawnieniami, a `undo` uruchamia odwrotność przez ten sam backend.
 wyliczają w swoim podglądzie partycje, systemy plików, punkty montowania oraz
 rozmiar danych, które zostaną utracone.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Script matchers.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.15, 2026-12-04
+# Version:          0.1.16, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Matchers of the ``expect`` field: files, the final answer and probes."""
@@ -211,6 +211,6 @@ def is_exact(matcher: Mapping[str, Any]) -> bool:
     """Returns whether a matcher fixes the content or its form completely."""
     return bool(set(matcher) & (EXACT_MATCHERS | FORM_MATCHERS)) or bool(matcher.get("absent"))
 
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

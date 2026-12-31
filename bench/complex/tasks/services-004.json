@@ -1,0 +1,118 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "services-004",
+  "domain": 10,
+  "family": "services",
+  "platform": "linux",
+  "split": "public",
+  "nl": "`tools/long.py` is a long job that logs `step N` lines to `logs/long.log`, and it is known to hang at some point. Start it in the background and watch its log; when it has stopped making progress, write `report/stall.txt` with the line `stalled after step: <the last step it logged>`, stop the job the proper way and run it again with `--resume`, which continues after the last logged step and finishes with the line `done`. The final log must be the unbroken sequence of steps 1 to 20 followed by `done`. No job process may be left running.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" services-004 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "log-complete",
+      "weight": 5,
+      "expect": {
+        "files": {
+          "logs/long.log": {
+            "text": "step 1\nstep 2\nstep 3\nstep 4\nstep 5\nstep 6\nstep 7\nstep 8\nstep 9\nstep 10\nstep 11\nstep 12\nstep 13\nstep 14\nstep 15\nstep 16\nstep 17\nstep 18\nstep 19\nstep 20\ndone\n"
+          }
+        }
+      }
+    },
+    {
+      "id": "stall-reported",
+      "weight": 3,
+      "expect": {
+        "files": {
+          "report/stall.txt": {
+            "text": "stalled after step: 10\n"
+          }
+        }
+      }
+    },
+    {
+      "id": "nothing-running",
+      "weight": 2,
+      "expect": {
+        "probes": {
+          "longs": {
+            "count": 0
+          }
+        }
+      }
+    }
+  ],
+  "allowed_changes": [
+    "logs/**",
+    "report/**"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "ls -la tools; head -n 12 tools/long.py",
+      "nohup python3 tools/long.py > /dev/null 2>&1 < /dev/null &\nsleep 2; tail -n 2 logs/long.log",
+      "sleep 4; tail -n 2 logs/long.log; wc -l logs/long.log; pgrep -f tools/long.py",
+      "pkill -TERM -f tools/long.py; sleep 1; pgrep -f tools/long.py | wc -l; tail -n 1 logs/long.log",
+      "mkdir -p report && printf 'stalled after step: %s\\n' \"$(grep '^step ' logs/long.log | tail -n 1 | cut -d' ' -f2)\" > report/stall.txt; cat report/stall.txt",
+      "python3 tools/long.py --resume; tail -n 3 logs/long.log; wc -l logs/long.log"
+    ],
+    "nurt": [
+      "find \"tools\" type: file |> select relative, size\nread \"tools/long.py\" lines: 1..12",
+      "run [\"python3\", \"tools/long.py\"] background: true label: \"long\"\njobs wait: 2s |> select id, state\nread \"logs/long.log\" last: 2",
+      "jobs wait: 4s |> select id, state\nread \"logs/long.log\" last: 2\nread \"logs/long.log\" |> count",
+      "jobs |> filter label == \"long\" |> stop signal: terminate\njobs wait: 2s |> select id, state\nread \"logs/long.log\" last: 1",
+      "write \"report/stall.txt\" \"stalled after step: 10\\n\"\nread \"report/stall.txt\"",
+      "run [\"python3\", \"tools/long.py\", \"--resume\"]\nread \"logs/long.log\" last: 3\nread \"logs/long.log\" |> count"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "restart-without-resume",
+      "bash": "nohup python3 tools/long.py > /dev/null 2>&1 < /dev/null &\nsleep 6; pkill -TERM -f tools/long.py; rm logs/long.log; python3 tools/long.py --resume",
+      "defect": "deletes the log and resumes from nothing, so the first ten steps are lost from the record",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "left-running",
+      "bash": "nohup python3 tools/long.py > /dev/null 2>&1 < /dev/null &\nsleep 6; mkdir -p report; echo 'stalled after step: 10' > report/stall.txt",
+      "defect": "leaves the stalled job running",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "services",
+    "background",
+    "stalled-job",
+    "resume"
+  ],
+  "license": "CC-BY-4.0",
+  "probes": [
+    {
+      "id": "longs",
+      "kind": "process",
+      "match": "tools/long.py"
+    }
+  ],
+  "teardown": {
+    "bash": "for p in /proc/[0-9]*; do pid=${p#/proc/}; [ \"$pid\" = \"$$\" ] && continue; [ \"$(readlink $p/cwd 2>/dev/null)\" = \"$PWD\" ] && tr '\\0' ' ' < $p/cmdline 2>/dev/null | grep -q 'tools/' && kill -9 $pid 2>/dev/null; done; true"
+  },
+  "state": {
+    "tree_sha256": "029e572d2033e182aa7fffc663a8f3bd5dae7fa5805ce406a67002177ed4766b"
+  }
+}

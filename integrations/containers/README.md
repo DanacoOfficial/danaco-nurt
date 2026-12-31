@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Container images. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-24 -->
+<!-- Version:          0.1.16, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Container images
@@ -17,7 +17,7 @@ Image definitions for Danaco Nurt. Images contain a prebuilt `nurt` executable c
 |---|---|---|---|
 | `ghcr.io/danacoofficial/nurt` | `scratch` | `nurt`, `LICENSE`, `NOTICE` | `65532:65532` |
 | `ghcr.io/danacoofficial/nurt-ci` | `debian:bookworm-slim` | `nurt`, `git`, `ca-certificates`, the .NET SDK 10.0, `LICENSE`, `NOTICE` | `nurt` (`10001:10001`) |
-| `ghcr.io/danacoofficial/nurt-devcontainer` | `mcr.microsoft.com/devcontainers/base:bookworm` | `nurt`, `git`, `ca-certificates`, the .NET SDK 10.0, `LICENSE`, `NOTICE`, recommendation of the `danaco.nurt` extension | `vscode` |
+| `ghcr.io/danacoofficial/nurt-devcontainer` | `mcr.microsoft.com/devcontainers/base:bookworm` | `nurt`, `git`, `ca-certificates`, the .NET SDK 10.0, `LICENSE`, `NOTICE`, recommendation of the `DanacoOfficial.nurt` extension | `vscode` |
 
 All images are built for `linux/amd64` and `linux/arm64` and carry the OCI labels `org.opencontainers.image.source`, `licenses` (`LicenseRef-Danaco-Nurt-1.0`) and `vendor` (`Danaco Holding Group`), as well as `title`, `description`, `url`, `documentation`, `version` and `revision`.
 
@@ -70,6 +70,6 @@ The workflow `.github/workflows/integrations-containers.yml` stages the context 
 
 Publishing requires write access to the `ghcr.io/danacoofficial` namespace through the workflow token and an OIDC identity for `cosign`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

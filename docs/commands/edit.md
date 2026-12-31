@@ -4,7 +4,7 @@ group: core
 summary: Apply a list of changes to one file, all or none.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `edit` command: apply a list of changes to one file, all or none. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # edit
@@ -20,7 +20,7 @@ since: 0.1.0
 ## Synopsis
 
 ```text
-edit <path> changes: <list<map<any>>> [name: value]...
+edit <path> <changes> [name: value]...
 ```
 
 ## Description
@@ -34,6 +34,13 @@ of three kinds:
 | replacement | `replace` (text or regular expression), `with`, and optionally `occurrence`, `whole_word`, `whitespace`, `on_missing`, `expect` | replaces the matches of the pattern, as `replace` does |
 | insertion | `insert` (text), and optionally `line` and `position` | inserts lines before or after `line`, or at the `start` or `end` of the file, as `insert` does |
 | deletion | `delete_lines` (range or line number) | deletes the lines of the range |
+
+The names of other tools for the two texts of a replacement are accepted:
+`old`, `old_string`, `old_str`, `old_text`, `search` and `find` for `replace`,
+and `new`, `new_string`, `new_str`, `new_text` and `replacement` for `with`,
+also in a map of their own under `replace`. Beside a name for the text to find,
+`replace` is the new text: `{find: "a", replace: "b"}`. The list may be written
+without its name, as the second argument.
 
 Every change is located in the file as it was before the edit: line numbers
 and matches of a change refer to the original text, never to the text left
@@ -70,7 +77,7 @@ replaced lines take the line endings of the file.
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `path` | `path` | required | File to change. |
-| `changes` | `list<map<any>>` | required | Changes: replace and with, insert with line and position, or delete_lines. |
+| `changes` | `list<map<any>>` | required | Changes: replace and with (old and new are accepted too), insert with line and position, or delete_lines. |
 | `expect` | `range` | none | Expected number of replacements of each change; a change without expect or occurrence needs exactly one match. |
 | `if_match` | `text` | none | Expected etag of the file. |
 | `whitespace` | `enum(exact\|trailing\|indent\|normalize)` | `normalize` | Tolerance of whitespace differences. |
@@ -149,6 +156,6 @@ edit "/home/user/app/Cargo.toml" changes: [{replace: /version = "(\d+)\.(\d+)\.\
 
 `replace`, `insert`, `write`, `patch`, `read`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

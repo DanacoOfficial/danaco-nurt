@@ -4,7 +4,7 @@ group: core
 summary: Save a program under a name, and list, show, run or remove saved programs.
 since: 0.1.5
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.5
 <!-- Responsibility:   Reference of the `recipe` command: save a program under a name, and list, show, run or remove saved programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # recipe
@@ -68,8 +68,7 @@ has at most 64 characters, so it never holds a path separator.
 planned. The program is then corrected, bound, planned, approved, limited,
 recorded and reported exactly as if the caller had sent it, with the same
 call parameters (`base`, `preview`, `script`, `timeout`, `format` and the
-others); a recipe has no rights or limits of its own, and a program that
-changes the world needs `script: true` when it has several pipelines that do.
+others); a recipe has no rights or limits of its own.
 The result is the result of the program, with one line below its first line
 (the verdict) that names the recipe, for example `recipe build (project)`; with the format `json` the
 report is the report of the program and has no such line. A recipe that no
@@ -204,6 +203,6 @@ recipe remove "disk-use" scope: account
 pipeline at set times, and `next` reads the rest of a shortened result. The
 language page of the documentation describes `params`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

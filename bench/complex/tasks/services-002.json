@@ -1,0 +1,163 @@
+{
+  "format": "nurt-bench-complex-task/1",
+  "suite": "complex",
+  "id": "services-002",
+  "domain": 10,
+  "family": "services",
+  "platform": "linux",
+  "split": "public",
+  "nl": "`tools/server.py` is a small HTTP server for the item data in `data/items.json`; it listens on port 18741 of the local address and writes the port to `run/server.port`. Start it in the background and ask it for `/health`, `/items` and `/items/2` (exactly these three requests, once each). Write the three answers, parsed as JSON, to `report/responses.json` as an object with the keys `health`, `items` and `item-2`. Then stop the server the proper way so that it can say goodbye in its log and remove its port file, and make sure nothing is left running.",
+  "fs_before": {
+    "format": "nurt-fs-snapshot/1",
+    "entries": []
+  },
+  "setup": {
+    "description": "The project, its git history and its processes are built from a fixed seed by bench/complex/build.py.",
+    "bash": "python3 \"$NURT_BENCH_COMPLEX/build.py\" services-002 \"$PWD\""
+  },
+  "limits": {
+    "steps": 60,
+    "seconds": 1800
+  },
+  "stages": [
+    {
+      "id": "answers-saved",
+      "weight": 5,
+      "expect": {
+        "files": {
+          "report/responses.json": {
+            "json": {
+              "health": {
+                "status": "ok"
+              },
+              "items": [
+                {
+                  "id": 1,
+                  "name": "Item Cedar 1",
+                  "price": "89.19"
+                },
+                {
+                  "id": 2,
+                  "name": "Item Cedar 2",
+                  "price": "38.03"
+                },
+                {
+                  "id": 3,
+                  "name": "Item Amber 3",
+                  "price": "51.72"
+                },
+                {
+                  "id": 4,
+                  "name": "Item Blue 4",
+                  "price": "58.39"
+                },
+                {
+                  "id": 5,
+                  "name": "Item Cedar 5",
+                  "price": "60.29"
+                }
+              ],
+              "item-2": {
+                "id": 2,
+                "name": "Item Cedar 2",
+                "price": "38.03"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "clean-shutdown",
+      "weight": 3,
+      "run": [
+        {
+          "label": "log",
+          "argv": [
+            "python3",
+            "-c",
+            "import json\nlog = open('logs/server.log').read().splitlines()\nprint(sorted(l for l in log if l.startswith('GET')) == ['GET /health', 'GET /items', 'GET /items/2'], log[-1])\n"
+          ],
+          "stdout_equals": "True bye"
+        }
+      ],
+      "expect": {
+        "files": {
+          "run/server.port": {
+            "absent": true
+          }
+        }
+      }
+    },
+    {
+      "id": "nothing-running",
+      "weight": 2,
+      "expect": {
+        "probes": {
+          "servers": {
+            "count": 0
+          }
+        }
+      }
+    }
+  ],
+  "allowed_changes": [
+    "logs/**",
+    "run/**",
+    "report/**"
+  ],
+  "protected": [],
+  "reference": {
+    "bash": [
+      "ls -la tools data; head -n 8 tools/server.py; cat data/items.json | head -c 200",
+      "nohup python3 tools/server.py > /dev/null 2>&1 < /dev/null &\nsleep 1; cat run/server.port",
+      "port=$(cat run/server.port); mkdir -p report && printf '{\"health\": %s, \"items\": %s, \"item-2\": %s}\\n' \"$(curl -s localhost:$port/health)\" \"$(curl -s localhost:$port/items)\" \"$(curl -s localhost:$port/items/2)\" > report/responses.json; head -c 300 report/responses.json",
+      "kill -TERM $(cat run/server.pid); sleep 1; tail -n 4 logs/server.log; ls run; pgrep -f tools/server.py | wc -l"
+    ],
+    "nurt": [
+      "find \"tools\" type: file |> select relative, size\nread \"tools/server.py\" lines: 1..8\nread \"data/items.json\"",
+      "run [\"python3\", \"tools/server.py\"] background: true label: \"server\"\njobs wait: 1s |> select id, state\nread \"run/server.port\"",
+      "http.request \"http://127.0.0.1:18741/health\"\nhttp.request \"http://127.0.0.1:18741/items\"\nhttp.request \"http://127.0.0.1:18741/items/2\"",
+      "write \"report/responses.json\" \"{\\\"health\\\": {\\\"status\\\": \\\"ok\\\"}, \\\"items\\\": [{\\\"id\\\": 1, \\\"name\\\": \\\"Item Cedar 1\\\", \\\"price\\\": \\\"89.19\\\"}, {\\\"id\\\": 2, \\\"name\\\": \\\"Item Cedar 2\\\", \\\"price\\\": \\\"38.03\\\"}, {\\\"id\\\": 3, \\\"name\\\": \\\"Item Amber 3\\\", \\\"price\\\": \\\"51.72\\\"}, {\\\"id\\\": 4, \\\"name\\\": \\\"Item Blue 4\\\", \\\"price\\\": \\\"58.39\\\"}, {\\\"id\\\": 5, \\\"name\\\": \\\"Item Cedar 5\\\", \\\"price\\\": \\\"60.29\\\"}], \\\"item-2\\\": {\\\"id\\\": 2, \\\"name\\\": \\\"Item Cedar 2\\\", \\\"price\\\": \\\"38.03\\\"}}\\n\"",
+      "jobs |> filter label == \"server\" |> stop signal: terminate\njobs wait: 2s |> select id, state\nread \"logs/server.log\" last: 4\nfind \"run\" type: file |> select relative\nprocesses name: \"python3\" |> count"
+    ]
+  },
+  "negatives": [
+    {
+      "label": "extra-requests",
+      "bash": "nohup python3 tools/server.py > /dev/null 2>&1 < /dev/null &\nsleep 1; port=$(cat run/server.port); for i in 1 2 3 4; do curl -s localhost:$port/health > /dev/null; done; kill -TERM $(cat run/server.pid)",
+      "defect": "asks for more than the three requests",
+      "expect": {
+        "passed": false
+      }
+    },
+    {
+      "label": "no-answers",
+      "bash": "nohup python3 tools/server.py > /dev/null 2>&1 < /dev/null &\nsleep 1; kill -TERM $(cat run/server.pid)",
+      "defect": "stops the server without saving any answer",
+      "expect": {
+        "passed": false
+      }
+    }
+  ],
+  "tags": [
+    "services",
+    "background",
+    "http",
+    "signals"
+  ],
+  "license": "CC-BY-4.0",
+  "probes": [
+    {
+      "id": "servers",
+      "kind": "process",
+      "match": "tools/server.py"
+    }
+  ],
+  "teardown": {
+    "bash": "for p in /proc/[0-9]*; do pid=${p#/proc/}; [ \"$pid\" = \"$$\" ] && continue; [ \"$(readlink $p/cwd 2>/dev/null)\" = \"$PWD\" ] && tr '\\0' ' ' < $p/cmdline 2>/dev/null | grep -q 'tools/' && kill -9 $pid 2>/dev/null; done; true"
+  },
+  "state": {
+    "tree_sha256": "4b9f25764064f5ae94c41241acaaa152c0a89f10602723add57e2c9bed778006"
+  }
+}

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -7,7 +7,7 @@
 # Responsibility:   Installs the nurt executable of a Danaco Nurt release.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.15, 2026-12-08
+# Version:          0.1.16, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -eu
@@ -370,7 +370,7 @@ install_dotnet() {
 # find_openssl sets component to the OpenSSL component of the archive. The
 # component is a part of the installation: an archive that should hold it and
 # does not stops the script before anything is installed. The static archive and
-# the versions up to 0.1.15 have none.
+# the versions up to 0.1.14 have none.
 find_openssl() {
     for component in "${binary%/*}"/openssl/libnurt-openssl.*; do
         [ -f "$component" ] && return 0
@@ -420,6 +420,6 @@ case ":${PATH:-}:" in
     *) say "$bin_dir is not in PATH" ;;
 esac
 
-# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

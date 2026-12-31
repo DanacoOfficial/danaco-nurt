@@ -3,7 +3,7 @@ name: directory
 description: Administering Active Directory and other LDAP directories without PowerShell: users, groups, computers, memberships and accounts.
 commands: [directory.find, directory.create, directory.modify, directory.remove, directory.member, directory.password, directory.account]
 ---
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [directory.find, directory.create, directory.modify, directory.remove,
 <!-- Responsibility:   Guide: administering Active Directory and other LDAP directories without PowerShell: users, groups, computers, memberships and accounts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-08 -->
+<!-- Version:          0.1.16, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # directory
@@ -98,6 +98,6 @@ Every change reads the directory first and checks what can be checked: the conta
 
 The commands manage objects of the directory. The attributes of Group Policy, replication and the schema can be read with `directory.find properties: ["*"]`. A search of the global catalog uses `server: "ldaps://dc1.corp.example:3269"`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   States the Danaco Nurt License 1.0 in Polish. -->
 <!-- Dependencies:     LICENSE -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-24 -->
+<!-- Version:          0.1.16, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Licencja Danaco Nurt, wersja 1.0
@@ -14,7 +14,7 @@
 
 Identyfikator: LicenseRef-Danaco-Nurt-1.0
 
-Copyright (c) 2026 Danaco Holding Group Sp. z o.o. (Polska), „Danaco” (łącznie z każdym następcą jego praw do Programu). Wszelkie prawa, których wyraźnie nie udzielono, są zastrzeżone. Licencja dotyczy Danaco Nurt w wersji 0.1.15 i nowszych.
+Copyright (c) 2026 Dariusz Naharnowicz (Polska), działający pod marką Danaco, „Danaco” (łącznie z każdym następcą jego praw do Programu). Wszelkie prawa, których wyraźnie nie udzielono, są zastrzeżone. Licencja dotyczy Danaco Nurt w wersji 0.1.15 i nowszych.
 
 ## Streszczenie (nie zastępuje postanowień poniżej)
 
@@ -92,7 +92,7 @@ Integracje, biblioteki dla innych języków i przykłady są udostępniane na li
 
 ## 9. Wersje
 
-Wersje do 0.1.15 włącznie wydano na licencji Apache License, Version 2.0 i pozostają na niej. Późniejsze wersje mogą być opublikowane na innych warunkach; nie zmienia to ani nie odwołuje licencji na żadną wersję już wydaną.
+Wersje do 0.1.14 włącznie wydano na licencji Apache License, Version 2.0 i pozostają na niej. Późniejsze wersje mogą być opublikowane na innych warunkach; nie zmienia to ani nie odwołuje licencji na żadną wersję już wydaną.
 
 ## 10. Wygaśnięcie
 
@@ -104,8 +104,8 @@ W zakresie dozwolonym przez prawo Program jest udostępniany w stanie, w jakim s
 
 ## 12. Prawo właściwe, język i kontakt
 
-Licencja podlega prawu polskiemu; spory rozstrzyga sąd właściwy dla siedziby Danaco. Konsument zachowuje sądy i prawo, które przyznaje mu bezwzględnie obowiązująca ochrona konsumentów. W razie rozbieżności między wersją angielską (LICENSE) i polską rozstrzyga wersja angielska, z wyjątkiem konsumenta w Polsce, wobec którego rozstrzyga wersja polska. Używanie lub rozpowszechnianie Programu oznacza przyjęcie tej licencji.
+Licencja podlega prawu polskiemu; spory rozstrzyga sąd właściwy dla miejsca zamieszkania Danaco. Konsument zachowuje sądy i prawo, które przyznaje mu bezwzględnie obowiązująca ochrona konsumentów. W razie rozbieżności między wersją angielską (LICENSE) i polską rozstrzyga wersja angielska, z wyjątkiem konsumenta w Polsce, wobec którego rozstrzyga wersja polska. Używanie lub rozpowszechnianie Programu oznacza przyjęcie tej licencji.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Report output. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.15, 2026-12-21 -->
+<!-- Version:          0.1.16, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Report output
@@ -49,19 +49,24 @@ shortened to a terminal width.
 The number of changes left out is written as a line `… N more changes`; the
 header of the differences gives the total number of hunks. A diff mode other
 than `unified` removes the differences; the numbers of added and removed lines
-stay in the changes.
+stay in the changes. When the call names neither `diff` nor `diff_context`, the
+text at the level `normal` shortens the differences: one line of context, at
+most 40 lines in all, and none for `undo` and `redo`; `diff: unified` gives them
+in full.
 
 In the format `text` at the levels `quiet` and `normal`, a table of records shows the short view of its record type (for
 example `pid name user cpu memory` of `process`). A line under the table names
-the fields it left out and the two ways to show them:
+the fields it left out and the way to show them:
 
 ```text
-+2 fields hidden: threads, command (select or verbosity: verbose)
++2 fields hidden: threads, command (select)
 ```
 
 `select threads command` or the call option `fields` shows the named fields,
 and `verbosity: verbose` (the same as `detailed`) shows every field. The
-format `json` always has every field.
+format `json` always has every field. The fields `etag`, `start`, `end`,
+`encoding`, `line_ending`, `file_id`, `regex_engine`, `groups` and `others`
+serve later calls and programs; the line does not name them.
 
 ## Limits
 
@@ -247,13 +252,11 @@ and the default severity of the code (for example `help "sandbox_conflict"`).
 The block of corrections is the line `corrected: N`, one line per correction
 (`C1 L01  1:1  remvoe → remove`) and the line `ran: <program>` with the
 program that ran. Below verbosity `detailed` the corrections that changed only
-the form of the program (quotes `L07` `L08` `L09` `L21` `L25`, separators
+the form of the program (quotes `L07` `L21` `L25`, separators
 `L13` `L15` `L16`, letter case and naming style `L03` `L04`, white space
-`L17`) are one line of counts by rule: alone they give
-`corrected: 2×L07 quotes, 1×L03 case` and no `ran`, because the program that
-ran means what was written. A correction of a path, of the name of a command or
-of a parameter keeps its own line, the counts of form follow `corrected: N` on
-one line, and `ran` is written. A correction that resolves a relative path against the call
+`L17`) are left out, and so is `ran` when there is no other correction, because
+the program that ran means what was written. A correction of a path, of the name
+of a command or of a parameter keeps its own line, and `ran` is written. A correction that resolves a relative path against the call
 parameter `base` (rule `L23`) is what the caller asked for: at verbosity
 `normal` its line is not written, and `ran` is not written when the program
 has no other correction. The records and the targets of a change name
@@ -309,8 +312,11 @@ formats `text` and `compact`; the tab stays as it is.
 ### json
 
 The reduced report as one line of JSON that validates against
-`nurt-report/1`. The order of fields is fixed. The response has no `rendered`
-member for this format, because the report is the result.
+`nurt-report/1`. The order of fields is fixed. The response of a program of one
+pipeline has no `rendered` member for this format, because the report is the
+result. For a program of several pipelines, whose records are in `reports`,
+`rendered.text` is the JSON document with `nurt`, `report` and `reports`; the
+command line prints the document once.
 
 ### markdown
 
@@ -407,7 +413,7 @@ raw field as the number of its bytes, `<N bytes>`.
 |---|---|---|
 | `nurt` | string | `nurt-response/1` |
 | `report` | object | the report after reduction |
-| `rendered` | object | `format` and `text` of the rendered report; absent for the format `json` |
+| `rendered` | object | `format` and `text` of the rendered report; for the format `json` present only for a program of several pipelines, with the document `{nurt, report, reports}` as its text |
 
 `report.next_cursor` is the cursor of the next page.
 
@@ -418,6 +424,6 @@ The error of a report is written with the fields `code`, `at`, `fix`, `help`,
 code of the error enumeration produces a report that validates against
 `nurt-report/1` and renders in all four formats.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
