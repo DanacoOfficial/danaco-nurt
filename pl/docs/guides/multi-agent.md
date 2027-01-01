@@ -11,7 +11,7 @@ commands: [read, info, write, replace, edit, set, history, undo]
 <!-- Responsibility:   Guide: several agents or sessions changing the same files without overwriting each other. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="multi-agent"></a>

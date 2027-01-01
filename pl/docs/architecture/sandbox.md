@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the architecture of the copy-on-write layers: processes, plan of the mounts, store, filter of the system calls and commit. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="copy-on-write-layers"></a>

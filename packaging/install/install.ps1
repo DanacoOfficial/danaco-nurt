@@ -6,7 +6,7 @@
 # Responsibility:   Script install.ps1.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-04
+# Version:          0.1.17, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 <#
@@ -40,7 +40,7 @@ Environment variables:
                         directory next to it
     NURT_NO_PATH_UPDATE set to 1 to leave PATH unchanged
     NURT_NO_COMPAT      set to 1 to skip the names cmd, pwsh, powershell, node,
-                        npm, npx, sh and bash (folder compat, at the end of
+                        npm and npx (folder compat, at the end of
                         PATH); nurt-compat.ps1 unregister removes them
     NURT_DOTNET         set to 0 to skip the check for a C# compiler. Add-Type
                         with C# and the .NET objects of PowerShell use the .NET
@@ -269,7 +269,7 @@ function Install-Nurt {
     }
     $compatInstalled = Join-Path $installDir 'nurt-compat.ps1'
     if ($env:NURT_NO_COMPAT -ne '1' -and (Test-Path -LiteralPath $compatInstalled)) {
-        # The names cmd, pwsh, powershell, node, npm, npx, sh and bash go to the
+        # The names cmd, pwsh, powershell, node, npm and npx go to the
         # folder compat below the installation directory, at the end of PATH.
         $env:NURT_COMPAT_PATH_SCOPE = if ($scope -eq 'machine') { 'Machine' } else { 'User' }
         try { & $compatInstalled register }

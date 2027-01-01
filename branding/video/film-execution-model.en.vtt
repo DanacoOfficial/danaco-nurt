@@ -10,7 +10,7 @@ Module:           branding/video/film-execution-model.en.vtt
 Responsibility:   Subtitles of film-execution-model in English, written by source/build/narration.py from the word timings of the narration.
 Dependencies:     source/data/narration-execution-model.json
 Author:           Danaco Official
-Version:          0.1.16, 2026-12-24
+Version:          0.1.17, 2026-12-24
 License:          see the LICENSE file or https://www.danaco-group.pl
 
 00:00:00.871 --> 00:00:02.087

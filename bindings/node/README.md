@@ -6,7 +6,7 @@
 <!-- Responsibility:   Package page of the Node.js client of Danaco Nurt: installation, use of the client and the supported platforms. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-08 -->
+<!-- Version:          0.1.17, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt
@@ -28,7 +28,7 @@ optional dependency.
 ## Installation
 
 ```sh
-npm install nurt
+npm install @danaco-nurt/nurt
 ```
 
 Supported platforms: Linux x64 and arm64 (glibc and musl), macOS x64 and
@@ -38,7 +38,7 @@ path of a `nurt` executable, or `NURT_LIBRARY` to the path of an addon.
 ## Usage
 
 ```js
-import { Nurt } from "nurt";
+import { Nurt } from "@danaco-nurt/nurt";
 
 const nurt = new Nurt();
 const response = await nurt.run('ports state: listen |> filter port == 8080');
@@ -50,8 +50,8 @@ if (response.ok) {
 await nurt.close();
 ```
 
-The same API is available through `require("nurt")`. `npx nurt` runs the
-executable with the given arguments.
+The same API is available through `require("@danaco-nurt/nurt")`.
+`npx @danaco-nurt/nurt` runs the executable with the given arguments.
 
 | Member | Result |
 |---|---|

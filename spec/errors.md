@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Error codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-05 -->
+<!-- Version:          0.1.17, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Error codes
@@ -137,7 +137,7 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_CANCELLED` | 2, 5 | `NURT_E_CANCELLED` | The execution was cancelled. |
 | `E_LIMIT` | 2, 5 | `NURT_OK` | A resource limit was reached. |
 | `E_CONFIRM` | 4 | `NURT_OK` | A permanent removal with `confirm` whose token does not match the targets any more, because the set of entries changed or the token belongs to other targets; nothing was removed. `fix` holds the call with the current token. |
-| `E_APPROVAL_REQUIRED` | 4 | `NURT_OK` | The rule of the zones of risk (`scope.zones`) holds the effect back (a critical command, elevated rights) and the call does not approve it: the status is `planned`, the plan is listed and nothing was changed by that effect. The thresholds `scope.approve_targets` and `scope.approve_bytes` do not give this error. `fix` holds the same program, which is repeated with the call option `approve: true` (command line `--approve`); `details.approve` names the option, the flag and the host variable. The command `erase` does not use this error. |
+| `E_APPROVAL_REQUIRED` | 4 | `NURT_OK` | The rule of the zones of risk (`scope.zones`) holds the effect back (a critical command, elevated rights, content that the trash would not keep, a change of a database that no copy covers) and the call does not approve it: the status is `planned`, the plan is listed and nothing was changed by that effect. The thresholds `scope.approve_targets` and `scope.approve_bytes` do not give this error. `fix` holds the same program, which is repeated with the call option `approve: true` (command line `--approve`); `details.approve` names the option, the flag and the host variable. The command `erase` does not use this error. |
 | `E_SHELL_DENIED` | 4 | `NURT_OK` | A `run` starts a shell that `run.denied_shells` denies (by default `bash`, `sh`, `dash` and `ash`, which Nurt replaces): the command list names it first, also after `env`, `sudo`, `doas`, `nice`, `nohup`, `timeout`, `stdbuf`, `setsid` or `time`, or the parameter `shell` names it. Nothing ran. `found` names the shell; `fix` holds the program of Nurt that replaces a line of `-c` when the correction has one. `run ["program", "argument"]` with `|> lines`, `filter` and `first` replaces a pipe of a shell. |
 | `E_STAGE_FAILED` | 2, 5, 6 | `NURT_OK` | A stage failed; `partial_read` in `details` may carry what was read. |
 | `E_ROLLED_BACK` | 2, 5, 6 | `NURT_OK` | A verification or a part of a construct (`steps`, `atomic`) failed and the effect was rolled back; the cause names the failure. |

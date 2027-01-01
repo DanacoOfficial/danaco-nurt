@@ -6,7 +6,7 @@
 // Responsibility:   Source file integrations/examples/vercel-ai/agent.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.16, 2026-11-27
+// Version:          0.1.17, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Vercel AI SDK agent with the nurt tool.
@@ -60,7 +60,7 @@ export async function runAgent(model: LanguageModel, nurt: Console, definition: 
 // Runs the example from the command line.
 async function main(): Promise<void> {
   const { anthropic } = await import("@ai-sdk/anthropic");
-  const { Nurt } = await import("nurt");
+  const { Nurt } = await import("@danaco-nurt/nurt");
   const nurt = new Nurt();
   try {
     const model = anthropic(process.env["ANTHROPIC_MODEL"] ?? "claude-sonnet-4-5");

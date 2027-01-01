@@ -6,7 +6,7 @@
 <!-- Responsibility:   Describes the example Nurt programs of the directory and how to run them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-10 -->
+<!-- Version:          0.1.17, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Example programs

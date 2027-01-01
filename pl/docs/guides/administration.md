@@ -11,7 +11,7 @@ commands: [services, logs, processes, ports, disks, host, environment, accounts,
 <!-- Responsibility:   Guide: inspecting and administering a system: services, logs, processes, packages, accounts and disks. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-05 -->
+<!-- Version:          0.1.17, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="administration"></a>
@@ -66,9 +66,13 @@ Nieodwracalne są `restart`, `stop` procesu oraz `run` i żądanie HTTP zmieniaj
 
 `db.sql` zmienia bazę PostgreSQL, MariaDB lub MySQL w jednej transakcji; `url_env` wskazuje zmienną środowiskową z adresem URL, więc żaden adres ani hasło nie trafia do programu, wpisu dziennika ani wyniku. Adres URL może wymagać połączenia szyfrowanego: `?sslmode=verify-full&sslrootcert=/etc/ssl/db-ca.pem` dla PostgreSQL, `?ssl-mode=REQUIRED&ssl-ca=/etc/ssl/db-ca.pem` dla MySQL i MariaDB. Klient otrzymuje te parametry, a nieznany parametr dotyczący szyfrowania daje `E_INVALID_VALUE`. Zanim instrukcje się wykonają, silnik kopiuje wszystkie wiersze każdej tabeli, którą zmienia `INSERT`, `UPDATE`, `DELETE`, `REPLACE` albo `TRUNCATE` w PostgreSQL, i zapisuje SHA-256 wierszy przed zmianą i po niej. `undo` uruchamia `db.restore` kopii, tylko dopóki każda tabela ma wiersze pozostawione przez zmianę; w przeciwnym razie kończy się błędem `E_LOG_CONFLICT`, wskazuje tabelę i liczby wierszy i niczego nie nadpisuje. `preview` uruchamia instrukcje w transakcji, która jest wycofywana, i podaje liczbę oraz próbkę wierszy.
 
-Nieodwracalne, i nazwane przed wykonaniem: tabele z wyzwalaczami, tabele, do których inne odwołują się z `ON DELETE CASCADE`, `SET NULL` lub `SET DEFAULT`, widoki, tabele MySQL inne niż InnoDB, tabela powyżej 256 MiB oraz każda inna instrukcja (definicje, `COPY`, `WITH` zmieniające dane, `TRUNCATE` w MySQL). Sekwencje nie są przywracane.
-
 `sql` na pliku SQLite zachowuje w dzienniku plik bazy i jego pliki dziennika, które dziennik przywraca i odmawia z `E_LOG_CONFLICT`, gdy plik zmienił się od tamtej pory. `preview` uruchamia instrukcje na prywatnej kopii i podaje liczbę oraz próbkę wierszy; `ATTACH`, `VACUUM INTO` i `load_extension` nie są próbowane.
+
+<a id="database-changes-that-need-an-approval"></a>
+
+## Zmiany baz danych wymagające zatwierdzenia
+
+Zmiana, której nie obejmuje żadna kopia, na przykład `DROP TABLE`, wykonuje się tylko z `approve: true`; bez tej opcji wywołanie kończy się błędem `E_APPROVAL_REQUIRED` i niczego nie zmienia. Kopia nie obejmuje następujących przypadków: tabele z wyzwalaczami, tabele, do których inne odwołują się z `ON DELETE CASCADE`, `SET NULL` lub `SET DEFAULT`, widoki, tabele MySQL inne niż InnoDB oraz każda inna instrukcja (definicje, `COPY`, `WITH` zmieniające dane, `TRUNCATE` w MySQL). Zmiana tabeli powyżej 256 MiB kończy się błędem `E_LIMIT` i niczego nie zmienia. Sekwencje nie są przywracane.
 
 <a id="containers"></a>
 

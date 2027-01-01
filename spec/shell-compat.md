@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the POSIX sh and bash compatibility interpreter. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-23 -->
+<!-- Version:          0.1.17, 2026-12-23 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="shell-compatibility-interpreter"></a>
@@ -460,14 +460,25 @@ recorder to close the entry.
 The record is off when the variable `NURT_SHELL_TRASH` is `off` or the key
 `run.shell_undo` is `false`. The shell runs without a record when it is
 interactive (`-i`, `-s`, or no script and no `-c`), prints its version or help,
-when the executable was started as `sh`, `bash`, `dash` or `ash` (it stands in
-for the shell of the system; the name is the first argument of the process, not
-the file it links to), when a run of Nurt already watches the working directory
-(`NURT_RUN_WATCH`) and when an argument is not Unicode. A recorder that cannot
+when a run of Nurt or a recorded script already watches the working directory
+(`NURT_RUN_WATCH`) and when an argument is not Unicode. A link `sh`, `bash`,
+`dash` or `ash` to the executable is recorded as `nurt bash` is. The shell of the
+system is the exception: when `/bin/sh` or `/bin/bash` itself is the executable,
+every command line of every program goes through it, so a shell that was not
+started as `nurt` is then recorded only with `NURT_SHELL_TRASH=on`. The programs
+that a recorded script starts receive `NURT_RUN_WATCH` with the scanned
+directories, so that an interpreter of Nurt among them adds no entry of its own. A recorder that cannot
 start, or ends, never stops the script: the script runs on, and one line on the
 standard error says that `nurt undo` does not restore all of its changes. A
 script that the shell ended with a signal, or that `exec` replaced, is closed
 when its process is gone.
+
+Every interpreter that is started through `nurt` (`nurt bash`, `nurt sh`,
+`nurt cmd`, `nurt pwsh`, `nurt node`, `nurt npm`, `nurt npx`) notes its command
+line and its start in the facts of the session. When the script leaves no entry
+in the log, because it changed nothing or because its changes were not recorded,
+`nurt undo` without a number fails with `E_LOG_NOOP` and names the earlier
+operation by its number instead of undoing it.
 
 <!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

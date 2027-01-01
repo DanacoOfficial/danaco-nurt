@@ -10,7 +10,7 @@ title: Administracja, pakiety i harmonogramy
 <!-- Responsibility:   Documents Administration, packages and schedules. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-11-30 -->
+<!-- Version:          0.1.17, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="administration-packages-and-schedules"></a>
 

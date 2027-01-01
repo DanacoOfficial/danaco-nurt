@@ -10,7 +10,7 @@ summary: Processes, ports, disks, host, environment, system logs, signals, prior
 <!-- Responsibility:   Documents Group system. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-05 -->
+<!-- Version:          0.1.17, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Group system

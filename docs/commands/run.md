@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `run` command: run a program without a shell; after wait it continues as a background job. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # run
@@ -580,7 +580,9 @@ code, the end of its output (`details.exec`) and the lines that did not run
 (`details.skipped_lines`). The program goes on when the line states the codes it
 accepts, `|> assert exit_code: 0..1` or `..` for any code and an end by a signal, and when a later line
 reads `exit_code` before another program runs, as `when exit_code != 0 { … }`
-does; `A || B` runs `B` after a failure of `A`. Use `|> assert exit_code: 0` to
+does; `A || B` runs `B` after a failure of `A`. A search that found nothing did not
+fail: exit code 1 of `rg`, `grep`, `egrep`, `fgrep`, `zgrep`, `ag`, `ack`, `findstr` and
+`git grep` does not stop the program. Use `|> assert exit_code: 0` to
 fail on the code in the last line too; inside `steps`, `each` and the other
 constructs the same assertion fails the step and rolls the earlier steps back,
 and without it the block and the lines after the block go on.

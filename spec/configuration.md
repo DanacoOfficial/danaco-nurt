@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Configuration `nurt-config/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Configuration `nurt-config/1`
@@ -207,10 +207,12 @@ The thresholds `scope.approve_targets` and `scope.approve_bytes` do not stop a c
 
 #### Zones of risk
 
-With `scope.zones = true` (the default) the approval does not depend on the size alone. The rule is deterministic and reads its facts from the list of the critical commands and from the call options. Whatever its size, a program needs an approval when it
+With `scope.zones = true` (the default) the approval does not depend on the size alone. The rule is deterministic and reads its facts from the list of the critical commands, from the plan of the effect and from the call options. Whatever its size, a program needs an approval when it
 
 - runs a critical command: a change outside the host that cannot be undone or a destruction of data that `undo` does not restore. The list is `git.push` with `force` set to `true`, `yes` or `lease`, with `force_with_lease` or with `delete: true`, and `disks.format`, `disks.partition`, `directory.remove`, `power.shutdown` and `erase` in every call, so a call of `erase` without `preview` needs the approval, and `confirm` of `erase` only binds the call to a known set of targets. Any other command, also one whose `effect` in the catalog is `external` or whose `reversibility` is `irreversible` (a plain `git.push`, `package.install`, `mount`, `trash.purge`), needs no approval for its class; its report marks what cannot be undone;
-- runs with elevated rights: `privilege: elevated` or `as_user` in the call or on the stage, and the elevated run of `privilege: auto`.
+- runs with elevated rights: `privilege: elevated` or `as_user` in the call or on the stage, and the elevated run of `privilege: auto`;
+- replaces or removes content that the trash would not keep: the plan marks the target with `too_large_for_trash`, `trash_inactive`, `no_space_for_copy`, `network_volume` or `removable_volume`;
+- changes a database without a copy that `undo` could put back: the plan of `db.sql` has the mark `database`, for example for `DROP TABLE` or for a table with triggers. A change that the copy covers needs no approval.
 
 Where a change writes does not matter: a write, a removal or a move outside the project, in the home directory or in a system directory runs without an approval below the thresholds, is recorded in the log and is reversed by `undo`; the report marks a target in a system directory (`system_path`) or outside the project (`outside_project`). The command `erase` is on the list of the critical commands: it removes its targets permanently in one approved call and reports the absolute paths of what it removed.
 
@@ -288,7 +290,7 @@ Without the approval the answer is the same as for a threshold: the status `plan
 | `run.waits_threshold` | duration | `3s` | waiting time above which a program is listed among the waits of a checked program |
 | `run.max_wait` | duration | `10m` | longest time one call of `jobs` waits for jobs (`wait` with `until`); a longer `wait` is shortened to it and the result carries a note |
 | `run.denied_shells` | list of names | `["bash", "sh", "dash", "ash"]` | shells that `run` does not start, by the name of the program without its directory and `.exe`; a run of one of them (`run ["bash", "-c", "…"]`, a script `run ["sh", "build.sh"]`, `shell: bash`, also after `env`, `sudo`, `doas`, `nice`, `nohup`, `timeout`, `stdbuf`, `setsid`, `time`) is refused with `E_SHELL_DENIED` before anything runs, and `fix` holds the program of Nurt that replaces the line when the correction has one; Nurt replaces these shells; `[]` allows every shell |
-| `run.shell_undo` | `true`, `false` | `true` | `nurt sh` and `nurt bash` record a script or a command line (`-c`) as one entry of the log, so that one `undo` restores the files it changed; an interactive shell, the executable that stands in for the system `sh` and `bash`, and a run inside a program `run` of Nurt are never recorded; the environment variable `NURT_SHELL_TRASH=off` turns the record off for one run |
+| `run.shell_undo` | `true`, `false` | `true` | `nurt sh` and `nurt bash` record a script or a command line (`-c`) as one entry of the log, so that one `undo` restores the files it changed, and `nurt node` records a JavaScript program; the links `sh`, `bash` and `node` to the executable do the same; an interactive shell, the shell of the system (`/bin/sh` or `/bin/bash` is the executable) and a run inside a program `run` of Nurt are not recorded; the environment variables `NURT_SHELL_TRASH=off` and `NURT_NODE_UNDO=off` turn the record off for one run |
 
 ### 7.7 `[output]`
 

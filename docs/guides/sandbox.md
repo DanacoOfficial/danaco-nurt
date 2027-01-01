@@ -11,7 +11,7 @@ commands: [run, sandbox.check, sandbox.list, sandbox.show, sandbox.changes, sand
 <!-- Responsibility:   Guide: trying an installer or a build in a copy-on-write layer, then committing the chosen changes through the trash or discarding them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # sandbox

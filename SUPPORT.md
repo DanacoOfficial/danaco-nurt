@@ -6,7 +6,7 @@
 <!-- Responsibility:   Names the channel of support for every matter. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-24 -->
+<!-- Version:          0.1.17, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Support

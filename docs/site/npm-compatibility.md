@@ -10,7 +10,7 @@ order: 17
 <!-- Responsibility:   Documents the measured compatibility of Nurt with npm packages and projects. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-30 -->
+<!-- Version:          0.1.17, 2026-12-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Compatibility with npm packages
 
@@ -29,7 +29,7 @@ Measured on 30 December 2026 with 361 packages and 26 projects. After the exclus
 | Installed tree equal | 345/350 (98.6%) | 24/24 (100%) |
 | Lockfile equal | 347/350 (99.1%) | 24/24 (100%) |
 
-The first row is the strict measure. `node-gyp` and `lerna` miss it because `encoding` 0.1.16 appeared in the registry between the run of npm and the run of Nurt, so the two installed different versions. Repeated right after npm, `node-gyp` is equal; the table keeps the result of the full run.
+The first row is the strict measure. `node-gyp` and `lerna` miss it because `encoding` 0.1.17 appeared in the registry between the run of npm and the run of Nurt, so the two installed different versions. Repeated right after npm, `node-gyp` is equal; the table keeps the result of the full run.
 
 <a id="method"></a>
 

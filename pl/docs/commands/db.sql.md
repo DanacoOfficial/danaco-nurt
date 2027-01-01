@@ -12,7 +12,7 @@ since: 0.1.16
 <!-- Responsibility:   Documents db.sql. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-30 -->
+<!-- Version:          0.1.17, 2026-12-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # db.sql
@@ -37,7 +37,7 @@ Zanim instrukcje się wykonają, silnik odczytuje pod blokadą wszystkie wiersze
 
 Z `preview` instrukcje działają w transakcji, która jest wycofywana: wynik podaje liczbę wierszy i próbkę wierszy, które by się zmieniły, i nic nie jest zatwierdzane.
 
-To, czego kopia nie przywróci, jest nazywane przed wykonaniem i zapisywane jako nieodwracalne: tabele z wyzwalaczami, tabele, do których inne odwołują się z `ON DELETE CASCADE`, `SET NULL` lub `SET DEFAULT`, widoki, tabele MySQL inne niż InnoDB, tabela powyżej rozmiaru kopii i każda instrukcja spoza wymienionych (definicje obiektów, `COPY`, `WITH` zmieniające dane, `TRUNCATE` w MySQL, który zatwierdza od razu). Polecenie mimo to się wykonuje, bo o nie poproszono. Sekwencje i liczniki auto-increment nie są przywracane.
+Zmiana, której nie przywróci żadna kopia, wymaga zatwierdzenia wywołania. Dotyczy to następujących przypadków: tabele z wyzwalaczami, tabele, do których inne odwołują się z `ON DELETE CASCADE`, `SET NULL` lub `SET DEFAULT`, widoki, tabele MySQL inne niż InnoDB i każda instrukcja spoza wymienionych (definicje obiektów, `COPY`, `WITH` zmieniające dane, `TRUNCATE` w MySQL, który zatwierdza od razu). Bez opcji `approve: true` (wiersz poleceń `--approve`) takie wywołanie kończy się błędem `E_APPROVAL_REQUIRED`, podaje każdą przyczynę i nie wykonuje żadnej instrukcji; z nią instrukcje się wykonują, a wpis dziennika jest oznaczony jako nieodwracalny. `scope.zones = false` wyłącza zatwierdzanie. Sekwencje i liczniki auto-increment nie są przywracane.
 
 <a id="parameters"></a>
 
@@ -67,7 +67,7 @@ To, czego kopia nie przywróci, jest nazywane przed wykonaniem i zapisywane jako
 | Skutek | `external` |
 | Odwracalność | `reversible_if_preserved` |
 | Implementacja | `system_program` |
-| Warunki odwracalności | Zanim instrukcje się wykonają, silnik kopiuje wszystkie wiersze każdej tabeli, którą zmienia INSERT, UPDATE, DELETE, REPLACE albo (PostgreSQL) TRUNCATE, i zapisuje sumy kontrolne przed zmianą i po niej. undo uruchamia db.restore kopii i odmawia, nic nie zmieniając, gdy tabela zmieniła się od tamtej pory. Z preview instrukcje działają w transakcji, która jest wycofywana, a wynik podaje liczbę wierszy i próbkę. Tabele z wyzwalaczami, tabele, do których inne odwołują się z ON DELETE CASCADE, SET NULL lub SET DEFAULT, widoki, tabele MySQL inne niż InnoDB i każda instrukcja spoza tych czterech są nieodwracalne, a podgląd mówi o tym przed wykonaniem. Sekwencje i liczniki auto-increment nie są przywracane. |
+| Warunki odwracalności | Zanim instrukcje się wykonają, silnik kopiuje wszystkie wiersze każdej tabeli, którą zmienia INSERT, UPDATE, DELETE, REPLACE albo (PostgreSQL) TRUNCATE, i zapisuje sumy kontrolne przed zmianą i po niej. undo uruchamia db.restore kopii i odmawia, nic nie zmieniając, gdy tabela zmieniła się od tamtej pory. Z preview instrukcje działają w transakcji, która jest wycofywana, a wynik podaje liczbę wierszy i próbkę. Tabele z wyzwalaczami, tabele, do których inne odwołują się z ON DELETE CASCADE, SET NULL lub SET DEFAULT, widoki, tabele MySQL inne niż InnoDB i każda instrukcja spoza tych czterech nie dają się cofnąć, więc wywołanie wymaga approve: true. Sekwencje i liczniki auto-increment nie są przywracane. |
 | External use | `system_program`: `psql`, `mysql`, `mariadb`; Program kliencki serwera wykonuje instrukcje; sekret połączenia trafia do niego w środowisku, nigdy w argumentach. |
 
 <a id="examples"></a>
@@ -102,7 +102,8 @@ db.sql mysql "INSERT INTO log (msg) VALUES ('a'); INSERT INTO log (msg) VALUES (
 | `E_NOT_FOUND` | Zmienna środowiskowa `url_env` nie jest ustawiona. | Ustaw zmienną na adres URL bazy. |
 | `E_INVALID_VALUE` | Zmienna nie zawiera adresu URL tego silnika. | Zapisz adres jako `postgresql://user:password@host/database` albo `mysql://user:password@host/database`. |
 | `E_EXTERNAL_MISSING` | Program kliencki (`psql`, `mysql` lub `mariadb`) nie jest zainstalowany. | Zainstaluj klienta tego silnika. |
-| `E_LIMIT` | Tabela przekracza rozmiar kopii. | Zmieniaj tabelę częściami albo zaakceptuj, że polecenie będzie nieodwracalne, dzieląc je. |
+| `E_APPROVAL_REQUIRED` | Żadna kopia nie obejmuje zmiany, na przykład `DROP TABLE` albo zmiany tabeli z wyzwalaczami; nic się nie wykonało. | Jeśli dane są potrzebne, wykonaj własną kopię, a potem powtórz wywołanie z `approve: true`. |
+| `E_LIMIT` | Zmieniana tabela ma ponad 256 MiB wierszy, czyli więcej niż mieści kopia; nic się nie zmieniło. | Zmień taką tabelę programem klienckim serwera, po wykonaniu własnej kopii. |
 
 <a id="related"></a>
 

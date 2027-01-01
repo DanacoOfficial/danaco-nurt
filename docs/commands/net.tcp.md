@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents net.tcp. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-04 -->
+<!-- Version:          0.1.17, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # net.tcp

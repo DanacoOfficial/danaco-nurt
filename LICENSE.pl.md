@@ -6,7 +6,7 @@
 <!-- Responsibility:   States the Danaco Nurt License 1.0 in Polish. -->
 <!-- Dependencies:     LICENSE -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-24 -->
+<!-- Version:          0.1.17, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Licencja Danaco Nurt, wersja 1.0

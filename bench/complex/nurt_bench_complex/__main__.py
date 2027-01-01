@@ -6,7 +6,7 @@
 # Responsibility:   Command line of the complex task set: oracle, task files, verification, mock scripts.
 # Dependencies:     nurt_bench_complex
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-30
+# Version:          0.1.17, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Command line of the complex task set.
@@ -306,7 +306,7 @@ def main(argv: list[str]) -> int:
     mishaps_parser.add_argument("--out", required=True, help="directory of mishaps.json and mishaps.md")
     mishaps_parser.set_defaults(handler=run_mishaps)
     fetch = commands.add_parser("fetch-release", help="download a public release of Danaco Nurt for Linux and check its SHA-256")
-    fetch.add_argument("version", help="for example 0.1.16")
+    fetch.add_argument("version", help="for example 0.1.17")
     fetch.add_argument("--out", required=True)
     fetch.set_defaults(handler=run_fetch)
     mock = commands.add_parser("mock")

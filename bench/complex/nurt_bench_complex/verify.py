@@ -6,7 +6,7 @@
 # Responsibility:   Runs the bash reference and the defective solutions of the tasks against the oracle.
 # Dependencies:     nurt_bench_complex.oracle, nurt_bench_oracle.snapshot
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-30
+# Version:          0.1.17, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Runs the bash reference and the defective solutions of the tasks.

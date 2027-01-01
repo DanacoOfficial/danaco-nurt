@@ -10,7 +10,7 @@ order: 13
 <!-- Responsibility:   Documents Node.js programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-24 -->
+<!-- Version:          0.1.17, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="nodejs-programs"></a>
 
@@ -146,6 +146,25 @@ a w `none` odrzucenie jest pomijane.
 `SIGHUP` i pozostałych sygnałów systemu instaluje procedurę wykonywaną w pętli.
 Zainstalowana procedura nie utrzymuje programu przy życiu. W systemie Windows
 można obserwować tylko `SIGINT`.
+
+<a id="undo"></a>
+
+## Cofanie
+
+Program uruchomiony przez `nurt node` albo przez dowiązanie `node` tworzone przy
+instalacji jest w systemach Linux i macOS domyślnie jedną operacją dziennika,
+a jedno `nurt undo` przywraca pliki, które zmienił. W systemie Windows program nie
+jest zapisywany.
+
+| Zmiana | Cofnięcie |
+|---|---|
+| Sam program, przez `fs`, `node:sqlite` albo WASI, także z wątku roboczego | Przywracana dokładnie: poprzedni stan jest zachowywany przed każdą zmianą |
+| Program, na którego koniec skrypt czeka (`execSync`, `execFileSync`, `spawnSync`) | Przywracana w jego katalogu roboczym, porównywanym przed tym programem i po nim, w granicach `nurt bash`; porównania jednego skryptu trwają łącznie najwyżej 10 s |
+| Program działający obok skryptu (`spawn`, `exec`, `execFile`, `fork`) | Przywracana tylko dla plików podanych poleceniom `rm`, `mv`, `cp`, `sed -i`, `touch`, `mkdir`, `chmod` i podobnym; wpis mówi, że inne zmiany nie zostały zapisane |
+| Inny program w tym samym katalogu | Pozostaje bez zmian, także gdy skrypt działa wiele dni |
+
+`NURT_NODE_UNDO=off` albo klucz `run.shell_undo = false` uruchamia program bez
+dziennika.
 
 <a id="modules-of-the-library"></a>
 

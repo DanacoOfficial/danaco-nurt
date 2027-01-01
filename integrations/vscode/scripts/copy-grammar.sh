@@ -7,7 +7,7 @@
 # Responsibility:   Copies the TextMate grammar of Danaco Nurt into the extension.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-07
+# Version:          0.1.17, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Copies the TextMate grammar of Danaco Nurt into the extension.

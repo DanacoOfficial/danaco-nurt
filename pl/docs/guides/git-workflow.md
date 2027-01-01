@@ -11,7 +11,7 @@ commands: [git.status, git.diff, git.log, git.stage, git.commit, git.review, git
 <!-- Responsibility:   Guide: working with git repositories through the built-in git.* commands. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-05 -->
+<!-- Version:          0.1.17, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="git-workflow"></a>

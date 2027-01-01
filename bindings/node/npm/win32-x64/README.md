@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents nurt-win32-x64. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-11-27 -->
+<!-- Version:          0.1.17, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt-win32-x64
@@ -14,7 +14,7 @@
 [Danaco Nurt](https://nurt.danaco-group.pl) is a command shell and language where every change can be undone. This package contains the `nurt` executable for
 Windows x64.
 
-The package is an optional dependency of the [`nurt`](https://www.npmjs.com/package/nurt)
+The package is an optional dependency of the [`@danaco-nurt/nurt`](https://www.npmjs.com/package/@danaco-nurt/nurt)
 package, which selects it on matching systems. It is not used directly.
 
 ## License

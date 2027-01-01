@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the complex task set of nurt-bench, the main measure of the benchmark. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-30 -->
+<!-- Version:          0.1.17, 2026-12-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # The complex task set
@@ -179,9 +179,9 @@ writes `compare.json` and `compare.md`:
 
 ```sh
 cd bench/complex
-python3 -m nurt_bench_complex fetch-release 0.1.16 --out /var/tmp/nurt-releases    # public release, SHA-256 checked
+python3 -m nurt_bench_complex fetch-release 0.1.17 --out /var/tmp/nurt-releases    # public release, SHA-256 checked
 python3 -m nurt_bench_complex compare \
-  --nurt v0.1.15=/var/tmp/nurt-releases/nurt-0.1.16/nurt \
+  --nurt v0.1.15=/var/tmp/nurt-releases/nurt-0.1.17/nurt \
   --nurt candidate=/path/to/target/release/nurt \
   --repeats 5 --out /var/tmp/compare
 ```

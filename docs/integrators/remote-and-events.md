@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Remote instances and events. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-11-30 -->
+<!-- Version:          0.1.17, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Remote instances and events

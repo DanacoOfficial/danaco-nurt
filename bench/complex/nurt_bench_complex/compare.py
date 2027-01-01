@@ -6,7 +6,7 @@
 # Responsibility:   Comparison of Danaco Nurt binaries and bash on the prepared reference solutions.
 # Dependencies:     nurt_bench_complex.verify, nurt_bench_complex.oracle
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-30
+# Version:          0.1.17, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Comparison of Danaco Nurt binaries and bash on the prepared reference solutions.

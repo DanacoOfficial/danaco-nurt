@@ -10,7 +10,7 @@ title: Files and directories
 <!-- Responsibility:   Documents Files and directories. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-11-28 -->
+<!-- Version:          0.1.17, 2026-11-28 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Files and directories
 

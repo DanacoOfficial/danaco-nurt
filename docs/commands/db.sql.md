@@ -12,7 +12,7 @@ since: 0.1.16
 <!-- Responsibility:   Documents db.sql. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-30 -->
+<!-- Version:          0.1.17, 2026-12-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # db.sql
@@ -33,7 +33,7 @@ Before the statements run, the engine reads all rows of every table that an `INS
 
 With `preview` the statements run in a transaction that is rolled back: the result gives the number of rows and a sample of the rows that would change, and nothing is committed.
 
-What a copy cannot give back is named before the call runs and recorded as irreversible: tables with triggers, tables that other tables reference with `ON DELETE CASCADE`, `SET NULL` or `SET DEFAULT`, views, MySQL tables that are not InnoDB, a table above the size of a copy, and every statement that is not one of those listed (definitions of objects, `COPY`, a `WITH` that changes data, a `TRUNCATE` of MySQL, which commits at once). The call still runs, because it was asked for. Sequences and auto-increment counters are not restored.
+A change that no copy can give back needs the approval of the call. This holds for tables with triggers, tables that other tables reference with `ON DELETE CASCADE`, `SET NULL` or `SET DEFAULT`, views, MySQL tables that are not InnoDB, and every statement that is not one of those listed (definitions of objects, `COPY`, a `WITH` that changes data, a `TRUNCATE` of MySQL, which commits at once). Without the option `approve: true` (command line `--approve`) such a call ends with `E_APPROVAL_REQUIRED`, names every reason and runs no statement; with it the statements run and the entry of the log is marked irreversible. `scope.zones = false` turns the approval off. Sequences and auto-increment counters are not restored.
 
 ## Parameters
 
@@ -57,7 +57,7 @@ What a copy cannot give back is named before the call runs and recorded as irrev
 | Effect | `external` |
 | Reversibility | `reversible_if_preserved` |
 | Implementation | `system_program` |
-| Reversibility conditions | Before the statements run, the engine copies all rows of every table that an INSERT, UPDATE, DELETE, REPLACE or (PostgreSQL) TRUNCATE changes and records the fingerprints before and after. undo runs db.restore of the copy, and refuses, changing nothing, when a table changed since. With preview the statements run in a transaction that is rolled back, and the result gives the number of rows and a sample. Tables with triggers, tables that others reference with ON DELETE CASCADE, SET NULL or SET DEFAULT, views, MySQL tables that are not InnoDB and every statement that is not one of those four are irreversible, and the preview says so before the call runs. Sequences and auto-increment counters are not restored. |
+| Reversibility conditions | Before the statements run, the engine copies all rows of every table that an INSERT, UPDATE, DELETE, REPLACE or (PostgreSQL) TRUNCATE changes and records the fingerprints before and after. undo runs db.restore of the copy, and refuses, changing nothing, when a table changed since. With preview the statements run in a transaction that is rolled back, and the result gives the number of rows and a sample. Tables with triggers, tables that others reference with ON DELETE CASCADE, SET NULL or SET DEFAULT, views, MySQL tables that are not InnoDB and every statement that is not one of those four cannot be undone, so the call needs approve: true. Sequences and auto-increment counters are not restored. |
 | External use | `system_program`: `psql`, `mysql`, `mariadb`; The client program of the server runs the statements; the secret of the connection reaches it in its environment, never in its arguments. |
 
 ## Examples
@@ -88,7 +88,8 @@ db.sql mysql "INSERT INTO log (msg) VALUES ('a'); INSERT INTO log (msg) VALUES (
 | `E_NOT_FOUND` | The environment variable `url_env` is not set. | Set the variable to the URL of the database. |
 | `E_INVALID_VALUE` | The variable does not hold a URL of the engine. | Write the URL as `postgresql://user:password@host/database` or `mysql://user:password@host/database`. |
 | `E_EXTERNAL_MISSING` | The client program (`psql`, `mysql` or `mariadb`) is not installed. | Install the client of the engine. |
-| `E_LIMIT` | A table is above the size of a copy. | Change the table in parts, or accept that the call is irreversible by splitting it. |
+| `E_APPROVAL_REQUIRED` | No copy covers the change, for example `DROP TABLE` or a table with triggers; nothing was run. | Make a backup of your own if you need the data, then repeat the call with `approve: true`. |
+| `E_LIMIT` | A changed table holds more than 256 MiB of rows, the limit of a copy; nothing was changed. | Change such a table with the client program of the server, after a backup of your own. |
 
 ## Related
 

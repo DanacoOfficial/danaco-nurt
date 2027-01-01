@@ -6,7 +6,7 @@
 # Responsibility:   Mistakes made during work and the way back to the correct state.
 # Dependencies:     nurt_bench_complex.compare, nurt_bench_complex.families.common
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-30
+# Version:          0.1.17, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Mistakes made during work and the way back to the correct state.

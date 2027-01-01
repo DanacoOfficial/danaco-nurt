@@ -6,7 +6,7 @@
 <!-- Responsibility:   Reference of the `nurt` executable: invocation, interactive session and the protocol servers that it hosts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt
@@ -49,7 +49,7 @@ The result is written to the standard output in the requested format. Errors of 
 
 ## Compatibility interpreters
 
-After the installation of Nurt the programs `bash`, `sh`, `pwsh`, `cmd` and `node` can be removed from the machine: Nurt runs the scripts and the commands written for them. One executable holds every interpreter; the interpreter is the personality of the process. The personality is chosen in this order:
+After the installation of Nurt the programs `pwsh`, `cmd` and `node`, and on Linux and macOS also `bash` and `sh`, can be removed from the machine: Nurt runs the scripts and the commands written for them. The Windows build has no interpreter of `sh` and `bash`. One executable holds every interpreter; the interpreter is the personality of the process. The personality is chosen in this order:
 
 1. The first argument, when the process starts as `nurt` and the argument equals `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` or `npx` exactly: `nurt bash -c "echo hi"` equals `bash -c "echo hi"`.
 2. The variable `NURT_PERSONALITY`, when its value equals one of `nurt`, `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` or `npx`. An empty or unknown value is ignored. The variable wins over the name of the file; Nurt removes it from its own environment, so the programs that an interpreter starts do not inherit it.
@@ -57,7 +57,7 @@ After the installation of Nurt the programs `bash`, `sh`, `pwsh`, `cmd` and `nod
 
 The exit code of the process is the exit code of the interpreter (`ERRORLEVEL`, `$LASTEXITCODE`, `process.exitCode`, `$?`), without a mapping to the codes of Nurt. On Windows the interpreter also receives the raw command line of the process (`GetCommandLineW` without the program name), so `cmd` and `pwsh` see the quotes as the caller wrote them.
 
-The installers register the names. The Linux and macOS archives hold the links `sh`, `bash`, `pwsh`, `node`, `npm` and `npx` to `nurt`; the Windows installer, with its option "Use nurt in place of cmd, PowerShell, bash and Node.js" (off by default), creates the files `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe` in the directory of Nurt (hard links, or copies when the directory is on another volume), puts the directory at the start of the `PATH` of the machine and sets `ComSpec`. See [Installation](../site/installation.md).
+The installers register the names. The Linux and macOS archives hold the links `sh`, `bash`, `pwsh`, `node`, `npm` and `npx` to `nurt`; the Windows installer, with its option "Use nurt in place of cmd, PowerShell and Node.js" (off by default), creates the files `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe` and `npx.exe` in the directory of Nurt (hard links, or copies when the directory is on another volume), puts the directory at the start of the `PATH` of the machine and sets `ComSpec`. See [Installation](../site/installation.md).
 
 `run` falls back to the same interpreters (for `bash`, `sh`, `dash` and `ash` only when `run.denied_shells` does not name them; by default it does): `run ["bash", "-c", "echo hi"]` starts the program `bash` of `PATH`, and when `PATH` has none, the Nurt executable with `NURT_PERSONALITY=bash`. The same holds for `sh`, `cmd`, `pwsh`, `powershell` (the interpreter `pwsh`), `node`, `npm` and `npx`. With `NURT_PREFER_INTERNAL=1` in the environment of the program the order is reversed: the interpreter of Nurt is started even when `PATH` has the program. A name with a directory (`./sh`, `/usr/bin/bash`) always starts that file. The reference of `run` has the details.
 
@@ -467,7 +467,7 @@ nurt serve --stdio | --socket <path> [--framing ndjson|content-length] [--stub <
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `--stdio` | flag | none | Serves one client on the standard input and output. |
-| `--socket <path>` | path | none | Reserved for a local socket transport. The option is recognised and ends with exit code 3 in release 0.1.16; connect with `--stdio`. |
+| `--socket <path>` | path | none | Reserved for a local socket transport. The option is recognised and ends with exit code 3 in release 0.1.17; connect with `--stdio`. |
 | `--framing` | `ndjson` or `content-length` | `ndjson` | Framing of the messages. |
 | `--stub <directory>` | path | none | Answers requests from recorded cases instead of the engine. Needs the `stub` feature; without it the command ends with exit code 3. |
 
@@ -695,7 +695,7 @@ nurt pwsh -NoProfile -Command "Get-ChildItem | Measure-Object"
 
 ## `node`
 
-Runs the JavaScript interpreter of Nurt with the modules of Node.js. Every argument after the name belongs to the interpreter.
+Runs the JavaScript interpreter of Nurt with the modules of Node.js. Every argument after the name belongs to the interpreter. On Linux and macOS a program is by default one operation of the log: `nurt undo` restores the files that it changed itself and those that a program changed for which it waited. `NURT_NODE_UNDO=off` or the key `run.shell_undo = false` runs it without the log.
 
 Syntax:
 

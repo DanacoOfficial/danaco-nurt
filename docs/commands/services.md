@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `services` command: list system or user services with their state and start type. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # services

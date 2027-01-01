@@ -11,7 +11,7 @@ commands: [list, find, read, write, search, copy, move, remove, create, rename, 
 <!-- Responsibility:   Guide: habits from PowerShell and how Nurt corrects, translates or rejects them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-05 -->
+<!-- Version:          0.1.17, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="powershell-migration"></a>
@@ -363,6 +363,14 @@ Kod wyjścia wynosi 0 po powodzeniu, 1 po błędzie kończącym albo gdy ostatni
 | typy .NET | emulacja często używanych typów z przestrzeni `System`, `System.IO`, `System.Text`, `System.Collections`, `System.Net`, `System.Security.Cryptography`, `System.Xml`, `System.Diagnostics` i `System.Threading`, na przykład `[System.IO.File]::ReadAllText()`, `[Math]::Round()`, `[DateTime]::UtcNow`, `[Convert]::ToBase64String()` |
 | .NET systemu | `Add-Type` z kodem C# albo zestawem, Windows Forms i WPF, w procesie pomocniczym na zainstalowanym .NET SDK albo, w systemie Windows, na .NET Framework 4 |
 | COM w systemie Windows | `New-Object -ComObject` i `[Activator]::CreateInstance([type]::GetTypeFromProgID(…))`; `WScript.Shell`, `Scripting.FileSystemObject` i `Shell.Application` działają na poleceniach Nurt, więc ich zmiany można cofnąć; każda inna zarejestrowana klasa działa przez .NET systemu |
+
+<a id="numbers-dates-and-the-language-of-the-system"></a>
+
+## Liczby, daty i język systemu
+
+Interpreter zapisuje liczby i daty tak jak PowerShell: w bieżącej kulturze na ekranie, w tabelach, przez `-f`, `ToString()` i `-join` tablicy oraz w plikach `Export-Csv`, `Set-Content` i `Out-File`; w kulturze niezmiennej w `"$x"`, `[string]$x`, porównaniach i JSON. W polskim systemie `3.14` wypisuje `3,14`, a `"$(3.14)"` daje `3.14`.
+
+Kultura pochodzi w systemie Windows z ustawień regionalnych konta wraz ze zmianami użytkownika, a w systemach Linux i macOS z `LC_ALL`, `LC_MESSAGES` i `LANG`. Skrypt zmienia ją przez `[cultureinfo]::CurrentCulture = "de-DE"`. Zmienna `NURT_PWSH_CULTURE` (na przykład `en-US`) ustawia ją dla jednego uruchomienia w każdym systemie, dzięki czemu skrypt daje ten sam wynik na każdym komputerze. Interpreter zna 235 kultur. `ar-SA`, `fa-IR`, `ps-AF` i `th-TH` mają kalendarz inny niż gregoriański; interpreter zapisuje ich daty w kulturze niezmiennej.
 
 <a id="modules-jobs-and-remote-execution"></a>
 

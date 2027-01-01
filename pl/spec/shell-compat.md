@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the POSIX sh and bash compatibility interpreter. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-24 -->
+<!-- Version:          0.1.17, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="shell-compatibility-interpreter"></a>
@@ -463,15 +463,27 @@ zamknięcie wpisu.
 Zapis jest wyłączony, gdy zmienna `NURT_SHELL_TRASH` ma wartość `off` albo klucz
 `run.shell_undo` ma wartość `false`. Powłoka działa bez zapisu, gdy jest
 interaktywna (`-i`, `-s` albo brak skryptu i `-c`), wypisuje wersję albo pomoc,
-gdy plik wykonywalny uruchomiono jako `sh`, `bash`, `dash` albo `ash`
-(zastępuje powłokę systemu; nazwa to pierwszy argument procesu, a nie plik, do
-którego prowadzi dowiązanie), gdy przebieg programu Nurt już obserwuje katalog
-roboczy (`NURT_RUN_WATCH`) i gdy argument nie jest tekstem Unicode. Proces
+gdy przebieg programu Nurt albo zapisywany skrypt już obserwuje katalog roboczy
+(`NURT_RUN_WATCH`) i gdy argument nie jest tekstem Unicode. Dowiązanie `sh`,
+`bash`, `dash` albo `ash` do pliku wykonywalnego jest zapisywane tak jak
+`nurt bash`. Wyjątkiem jest powłoka systemu: gdy samo `/bin/sh` albo `/bin/bash`
+jest tym plikiem, przechodzi przez nie każdy wiersz poleceń każdego programu,
+więc powłoka uruchomiona inaczej niż jako `nurt` jest wtedy zapisywana tylko przy
+`NURT_SHELL_TRASH=on`. Programy uruchamiane przez zapisywany skrypt dostają
+`NURT_RUN_WATCH` ze skanowanymi katalogami, dzięki czemu interpreter Nurta wśród
+nich nie dodaje własnego wpisu. Proces
 rejestrujący, który nie wystartuje albo się zakończy, nigdy nie zatrzymuje
 skryptu: skrypt działa dalej, a jeden wiersz na standardowym wyjściu błędów
 mówi, że `nurt undo` nie przywraca wszystkich jego zmian. Skrypt, który
 powłoka zakończyła sygnałem albo który zastąpił `exec`, jest zamykany, gdy jego
 proces zniknie.
+
+Każdy interpreter uruchomiony przez `nurt` (`nurt bash`, `nurt sh`, `nurt cmd`,
+`nurt pwsh`, `nurt node`, `nurt npm`, `nurt npx`) zapisuje w faktach sesji swój
+wiersz polecenia i chwilę startu. Gdy skrypt nie zostawia wpisu w dzienniku, bo
+niczego nie zmienił albo jego zmiany nie zostały zapisane, `nurt undo` bez
+numeru kończy się `E_LOG_NOOP` i podaje numer wcześniejszej operacji, zamiast ją
+cofnąć.
 
 <!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

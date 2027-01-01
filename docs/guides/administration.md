@@ -11,7 +11,7 @@ commands: [services, logs, processes, ports, disks, host, environment, accounts,
 <!-- Responsibility:   Guide: inspecting and administering a system: services, logs, processes, packages, accounts and disks. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-08 -->
+<!-- Version:          0.1.17, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # administration
@@ -52,9 +52,11 @@ Irreversible are `restart`, `stop` of a process, and `run` and an HTTP request t
 
 `db.sql` changes a PostgreSQL, MariaDB or MySQL database in one transaction; `url_env` names an environment variable that holds the URL, so no address or password enters a program, a log entry or a result. The URL may ask for an encrypted connection: `?sslmode=verify-full&sslrootcert=/etc/ssl/db-ca.pem` for PostgreSQL, `?ssl-mode=REQUIRED&ssl-ca=/etc/ssl/db-ca.pem` for MySQL and MariaDB. An unknown parameter of the encryption is `E_INVALID_VALUE`. Before the statements run, the engine copies all rows of every table that an `INSERT`, `UPDATE`, `DELETE`, `REPLACE` or PostgreSQL `TRUNCATE` changes and records the SHA-256 of the rows before and after. `undo` runs `db.restore` of the copy, only while each table still holds the rows that the change left; otherwise it fails with `E_LOG_CONFLICT`, names the table and the row counts, and overwrites nothing. `preview` runs the statements in a transaction that is rolled back and gives the number and a sample of the rows.
 
-Irreversible, and named before the call runs: tables with triggers, tables that others reference with `ON DELETE CASCADE`, `SET NULL` or `SET DEFAULT`, views, MySQL tables that are not InnoDB, a table above 256 MiB, and every other statement (definitions, `COPY`, a `WITH` that changes data, MySQL `TRUNCATE`). Sequences are not restored.
-
 `sql` on a SQLite file keeps the database file and its journal files in the log, which restores them and refuses with `E_LOG_CONFLICT` when the file changed since. `preview` runs the statements on a private copy and gives the number and a sample of the rows; `ATTACH`, `VACUUM INTO` and `load_extension` are not rehearsed.
+
+## Database changes that need an approval
+
+A change that no copy covers, such as `DROP TABLE`, runs only with `approve: true`; without it the call ends with `E_APPROVAL_REQUIRED` and changes nothing. No copy covers tables with triggers, tables that others reference with `ON DELETE CASCADE`, `SET NULL` or `SET DEFAULT`, views, MySQL tables that are not InnoDB, and every other statement (definitions, `COPY`, a `WITH` that changes data, MySQL `TRUNCATE`). A change of a table above 256 MiB ends with `E_LIMIT` and changes nothing. Sequences are not restored.
 
 ## Containers
 

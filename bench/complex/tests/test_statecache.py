@@ -6,7 +6,7 @@
 # Responsibility:   Tests of the file of commit identifiers and of the count of actions of a solution.
 # Dependencies:     nurt_bench_complex
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-30
+# Version:          0.1.17, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the file of commit identifiers and of the count of actions of a solution."""

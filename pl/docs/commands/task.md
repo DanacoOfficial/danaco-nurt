@@ -12,7 +12,7 @@ since: 0.1.16
 <!-- Responsibility:   Documents the command task: its parameters, the flow of a whole task and the record task_run that it returns. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-31 -->
+<!-- Version:          0.1.17, 2026-12-31 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # task

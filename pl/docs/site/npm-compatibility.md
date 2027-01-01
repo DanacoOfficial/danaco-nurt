@@ -10,7 +10,7 @@ order: 17
 <!-- Responsibility:   Documents the measured compatibility of Nurt with npm packages and projects. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-30 -->
+<!-- Version:          0.1.17, 2026-12-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Zgodność z pakietami npm
 

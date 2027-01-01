@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Reference of the `renice` command: change the scheduling priority of running jobs or processes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-08 -->
+<!-- Version:          0.1.17, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # renice
