@@ -7,7 +7,7 @@
 # Responsibility:   Counts what agents do in the transcripts of sessions: the tool calls, the programs of the shell commands and the commands of Nurt, with the characters of their results.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-21
+# Version:          0.1.17, 2026-12-21
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Count the actions of agents in the transcripts of sessions.

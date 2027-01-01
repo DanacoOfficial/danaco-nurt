@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `diff` command: compare two files, or the input with a file or named result, and return the differences as hunks. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # diff

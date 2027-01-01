@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Error codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-05 -->
+<!-- Version:          0.1.17, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="error-codes"></a>
@@ -147,7 +147,7 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_CANCELLED` | 2, 5 | `NURT_E_CANCELLED` | Wykonanie zostało anulowane. |
 | `E_LIMIT` | 2, 5 | `NURT_OK` | Osiągnięto limit zasobów. |
 | `E_CONFIRM` | 4 | `NURT_OK` | Trwałe usunięcie z `confirm`, którego token nie pasuje już do celów, bo zbiór wpisów się zmienił albo token należy do innych celów; nic nie zostało usunięte. `fix` zawiera wywołanie z bieżącym żetonem. |
-| `E_APPROVAL_REQUIRED` | 4 | `NURT_OK` | Skutek zatrzymuje reguła stref ryzyka (`scope.zones`: polecenie krytyczne, podwyższone uprawnienia), a wywołanie go nie zatwierdza: status to `planned`, plan jest wypisany, a ten skutek niczego nie zmienił. Progi `scope.approve_targets` i `scope.approve_bytes` nie dają tego błędu. `fix` zawiera ten sam program, który powtarza się z opcją wywołania `approve: true` (wiersz poleceń `--approve`); `details.approve` wskazuje opcję, flagę i zmienną hosta. Polecenie `erase` nie używa tego błędu. |
+| `E_APPROVAL_REQUIRED` | 4 | `NURT_OK` | Skutek zatrzymuje reguła stref ryzyka (`scope.zones`: polecenie krytyczne, podwyższone uprawnienia, zawartość, której kosz by nie zachował, zmiana bazy danych nieobjęta kopią), a wywołanie go nie zatwierdza: status to `planned`, plan jest wypisany, a ten skutek niczego nie zmienił. Progi `scope.approve_targets` i `scope.approve_bytes` nie dają tego błędu. `fix` zawiera ten sam program, który powtarza się z opcją wywołania `approve: true` (wiersz poleceń `--approve`); `details.approve` wskazuje opcję, flagę i zmienną hosta. Polecenie `erase` nie używa tego błędu. |
 | `E_SHELL_DENIED` | 4 | `NURT_OK` | `run` uruchamia powłokę, której zabrania `run.denied_shells` (domyślnie `bash`, `sh`, `dash` i `ash`, które zastępuje Nurt): lista polecenia wymienia ją jako pierwszą, także po `env`, `sudo`, `doas`, `nice`, `nohup`, `timeout`, `stdbuf`, `setsid` albo `time`, albo wskazuje ją parametr `shell`. Nic nie zostało uruchomione. `found` wskazuje powłokę; `fix` zawiera program Nurt zastępujący wiersz `-c`, gdy korekta go zna. Potok powłoki zastępuje `run ["program", "argument"]` z `|> lines`, `filter` i `first`. |
 | `E_STAGE_FAILED` | 2, 5, 6 | `NURT_OK` | Etap zakończył się niepowodzeniem; `partial_read` w `details` może zawierać to, co odczytano. |
 | `E_ROLLED_BACK` | 2, 5, 6 | `NURT_OK` | Weryfikacja albo część konstrukcji (`steps`, `atomic`) nie powiodła się, a skutek został wycofany; przyczyna wskazuje, co zawiodło. |

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents notebook.cells. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-11-27 -->
+<!-- Version:          0.1.17, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # notebook.cells

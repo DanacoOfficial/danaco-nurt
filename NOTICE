@@ -37,7 +37,8 @@ the Apache License, Version 2.0 (the text is in LICENSE.txt of that folder).
 
 The product contains locale data (names, symbols and patterns of dates, numbers
 and units) derived from the Unicode Common Locale Data Repository, version 48,
-through the ICU 78.3 of Node.js. The data is licensed as follows:
+through the ICU 78.3 of Node.js and, for the cultures of PowerShell, the ICU of
+Windows 11. The data is licensed as follows:
 
   UNICODE LICENSE V3
 

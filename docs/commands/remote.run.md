@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents remote.run. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remote.run
@@ -136,7 +136,7 @@ remote.run "web01" "undo"
 Run a program on a host without `nurt` with a temporary engine from a release archive.
 
 ```nurt example
-remote.run "edge01" "disks" engine: upload engine_file: "/srv/releases/nurt-0.1.16-aarch64-unknown-linux-musl.tar.gz"
+remote.run "edge01" "disks" engine: upload engine_file: "/srv/releases/nurt-0.1.17-aarch64-unknown-linux-musl.tar.gz"
 ```
 
 Keep the temporary engine on the host, so that the next calls upload nothing.
@@ -148,7 +148,7 @@ remote.run "edge01" "disks" engine: upload engine_cache: user
 Run a program over ssh on a Windows host without `nurt`, with the engine from a release archive.
 
 ```nurt example
-remote.run "win01" "services" engine: upload engine_file: "/srv/releases/nurt-0.1.16-x86_64-pc-windows-msvc.zip"
+remote.run "win01" "services" engine: upload engine_file: "/srv/releases/nurt-0.1.17-x86_64-pc-windows-msvc.zip"
 ```
 
 Download the signed release archive for a host without `nurt` and upload it.
@@ -160,7 +160,7 @@ remote.run "edge02" "disks" engine: upload engine_download: true
 Run a program over WinRM on a Windows host without `nurt` with a temporary engine.
 
 ```nurt example
-remote.run "win02" "services" via: winrm user: "admin" engine: upload engine_file: "/srv/releases/nurt-0.1.16-x86_64-pc-windows-msvc.zip"
+remote.run "win02" "services" via: winrm user: "admin" engine: upload engine_file: "/srv/releases/nurt-0.1.17-x86_64-pc-windows-msvc.zip"
 ```
 
 ## Errors

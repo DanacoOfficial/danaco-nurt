@@ -6,7 +6,7 @@
 <!-- Responsibility:   Presents Danaco Nurt in Polish on the first page of the public repository. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-24 -->
+<!-- Version:          0.1.17, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <p align="right"><a href="README.md">English</a> · <b>Polski</b></p>
@@ -28,7 +28,7 @@
 <p align="center">
   <a href="https://nurt.danaco-group.pl/pl/"><b>Strona</b></a> ·
   <a href="https://nurt.danaco-group.pl/pl/docs/"><b>Dokumentacja</b></a> ·
-  <a href="https://github.com/DanacoOfficial/danaco-nurt/releases/latest"><b>Pobierz 0.1.16</b></a> ·
+  <a href="https://github.com/DanacoOfficial/danaco-nurt/releases/latest"><b>Pobierz 0.1.17</b></a> ·
   <a href="CHANGELOG.md"><b>Rejestr zmian</b></a>
 </p>
 
@@ -77,7 +77,7 @@ Zwykła powłoka wykonuje polecenie od razu, a skutki widać dopiero potem. Nurt
 | **Raport z każdej zmiany** | pliki, rozmiary i różnice w formacie tekstowym, JSON lub Markdown |
 | **Przeznaczony dla agentów AI** | Model Context Protocol, JSON-RPC, serwer języka i biblioteka C na jednym silniku |
 | **Jeden plik wykonywalny, bez zależności** | wbudowana obsługa Git, archiwów, HTTP, dokumentów i administracji systemem |
-| **Zgodność z istniejącymi skryptami** | wykonuje skrypty bash, PowerShell, cmd i Node.js bez instalacji tych programów |
+| **Zgodność z istniejącymi skryptami** | wykonuje skrypty PowerShell, cmd i Node.js, a w systemach Linux i macOS także bash, bez instalacji tych programów |
 
 ```text
 find "/home/user/project" glob: "**/*.go"

@@ -6,7 +6,7 @@
 # Responsibility:   Builders of the generated projects of the complex tasks.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-30
+# Version:          0.1.17, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Builders of the generated projects of the complex tasks."""

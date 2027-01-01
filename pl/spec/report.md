@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Effect report and request envelope. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="effect-report-and-request-envelope"></a>
@@ -277,7 +277,7 @@ same słowo w polu `verdict`.
 
 | Werdykt | Kiedy |
 |---|---|
-| `ERROR` | raport zawiera błąd, który nie prosi o decyzję; uruchomienie, które nie zakończyło się kodem 0 (albo zakończyło się sygnałem, limitem czasu lub zablokowaniem), przebieg testów, który zawiódł albo się nie odbył, analiza, która nie przeszła, i kontrola projektu, która zawiodła, chociaż sam program się zakończył (odczyt zadania przez `jobs` albo zapisanego przebiegu testów przez `test.show` nie jest takim uruchomieniem: werdykt to `OK`, a pierwszy wiersz podaje stan i kod zakończenia zadania); lista ustaleń (`git.review`), która zawiera ustalenie o wadze `error` |
+| `ERROR` | raport zawiera błąd, który nie prosi o decyzję; uruchomienie, które nie zakończyło się kodem 0 (albo zakończyło się sygnałem, limitem czasu lub zablokowaniem), z wyjątkiem wyszukiwania, które nic nie znalazło (kod 1 programów `rg`, `grep`, `git grep` i podobnych), przebieg testów, który zawiódł albo się nie odbył, analiza, która nie przeszła, i kontrola projektu, która zawiodła, chociaż sam program się zakończył (odczyt zadania przez `jobs` albo zapisanego przebiegu testów przez `test.show` nie jest takim uruchomieniem: werdykt to `OK`, a pierwszy wiersz podaje stan i kod zakończenia zadania); lista ustaleń (`git.review`), która zawiera ustalenie o wadze `error` |
 | `DECISION` | wynik czeka na zatwierdzenie lub wybór: status `planned`; błąd `E_CONFIRM`, `E_APPROVAL_REQUIRED` lub `E_AMBIGUOUS`; `E_LIMIT` z problemem `approval_required`; operacja repozytorium (`git.merge`, `git.rebase`, `git.pull`), która zatrzymała się z konfliktami do rozstrzygnięcia, błąd `E_GIT_CONFLICT` z zastosowanym skutkiem |
 | `OK` | każdy inny wynik |
 

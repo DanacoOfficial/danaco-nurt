@@ -6,7 +6,7 @@
 # Responsibility:   Builders of initial states and stages shared by the task families.
 # Dependencies:     nurt_bench_complex.projects.shopkit
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-30
+# Version:          0.1.17, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Builders of initial states and stages shared by the task families."""

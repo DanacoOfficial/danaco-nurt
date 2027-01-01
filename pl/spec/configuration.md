@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Configuration `nurt-config/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="configuration-nurt-config1"></a>
@@ -236,10 +236,12 @@ Progi `scope.approve_targets` i `scope.approve_bytes` nie zatrzymują zmiany: wy
 
 #### Strefy ryzyka
 
-Z `scope.zones = true` (wartość domyślna) zatwierdzenie nie zależy wyłącznie od rozmiaru. Reguła jest deterministyczna i czyta swoje fakty z listy poleceń krytycznych oraz z opcji wywołania. Niezależnie od rozmiaru program wymaga zatwierdzenia, gdy
+Z `scope.zones = true` (wartość domyślna) zatwierdzenie nie zależy wyłącznie od rozmiaru. Reguła jest deterministyczna i czyta swoje fakty z listy poleceń krytycznych, z planu skutku oraz z opcji wywołania. Niezależnie od rozmiaru program wymaga zatwierdzenia, gdy
 
 - uruchamia polecenie krytyczne: zmianę poza hostem, której nie można cofnąć, albo zniszczenie danych, których `undo` nie przywróci. Lista to `git.push` z `force` ustawionym na `true`, `yes` lub `lease`, z `force_with_lease` albo z `delete: true` oraz `disks.format`, `disks.partition`, `directory.remove`, `power.shutdown` i `erase` w każdym wywołaniu, więc wywołanie `erase` bez `preview` wymaga zatwierdzenia, a `confirm` w `erase` jedynie wiąże wywołanie ze znanym zbiorem celów. Każde inne polecenie, także to, którego `effect` w katalogu to `external` albo którego `reversibility` to `irreversible` (zwykły `git.push`, `package.install`, `mount`, `trash.purge`), nie wymaga zatwierdzenia ze względu na klasę; jego raport oznacza to, czego nie można cofnąć;
-- działa z podwyższonymi uprawnieniami: `privilege: elevated` lub `as_user` w wywołaniu albo na etapie oraz podwyższone uruchomienie `privilege: auto`.
+- działa z podwyższonymi uprawnieniami: `privilege: elevated` lub `as_user` w wywołaniu albo na etapie oraz podwyższone uruchomienie `privilege: auto`;
+- zastępuje lub usuwa zawartość, której kosz by nie zachował: plan oznacza cel powodem `too_large_for_trash`, `trash_inactive`, `no_space_for_copy`, `network_volume` albo `removable_volume`;
+- zmienia bazę danych bez kopii, którą `undo` mogłoby przywrócić: plan `db.sql` ma oznaczenie `database`, na przykład dla `DROP TABLE` albo tabeli z wyzwalaczami. Zmiana objęta kopią nie wymaga zatwierdzenia.
 
 Miejsce zmiany nie ma znaczenia: zapis, usunięcie lub przeniesienie poza projektem, w katalogu domowym albo w katalogu systemowym działa bez zatwierdzenia poniżej progów, jest zapisane w logu i cofane przez `undo`; raport oznacza cel w katalogu systemowym (`system_path`) albo poza projektem (`outside_project`). Polecenie `erase` należy do listy poleceń krytycznych: usuwa cele trwale w jednym zatwierdzonym wywołaniu i podaje ścieżki bezwzględne tego, co usunęło.
 
@@ -323,7 +325,7 @@ Bez zatwierdzenia odpowiedź jest taka sama jak dla progu: status `planned`, pla
 | `run.waits_threshold` | czas trwania | `3s` | czas oczekiwania, powyżej którego program jest wymieniany wśród oczekiwań sprawdzanego programu |
 | `run.max_wait` | czas trwania | `10m` | najdłuższy czas, przez który jedno wywołanie `jobs` czeka na zadania (`wait` z `until`); dłuższy `wait` jest skracany do tej wartości, a wynik zawiera notatkę |
 | `run.denied_shells` | lista nazw | `["bash", "sh", "dash", "ash"]` | powłoki, których `run` nie uruchamia, według nazwy programu bez katalogu i `.exe`; uruchomienie jednej z nich (`run ["bash", "-c", "…"]`, skrypt `run ["sh", "build.sh"]`, `shell: bash`, także po `env`, `sudo`, `doas`, `nice`, `nohup`, `timeout`, `stdbuf`, `setsid`, `time`) jest odrzucane błędem `E_SHELL_DENIED`, zanim cokolwiek się uruchomi, a `fix` zawiera program Nurt zastępujący wiersz, gdy korekta go zna; Nurt zastępuje te powłoki; `[]` dopuszcza każdą powłokę |
-| `run.shell_undo` | `true`, `false` | `true` | `nurt sh` i `nurt bash` zapisują skrypt albo wiersz poleceń (`-c`) jako jeden wpis dziennika, więc jedno `undo` przywraca pliki, które zmienił; powłoka interaktywna, plik wykonywalny zastępujący systemowe `sh` i `bash` oraz przebieg wewnątrz programu `run` Nurt nigdy nie są zapisywane; zmienna środowiskowa `NURT_SHELL_TRASH=off` wyłącza zapis dla jednego przebiegu |
+| `run.shell_undo` | `true`, `false` | `true` | `nurt sh` i `nurt bash` zapisują skrypt albo wiersz poleceń (`-c`) jako jeden wpis dziennika, więc jedno `undo` przywraca pliki, które zmienił, a `nurt node` zapisuje program JavaScript; dowiązania `sh`, `bash` i `node` do pliku wykonywalnego działają tak samo; powłoka interaktywna, powłoka systemu (gdy `/bin/sh` albo `/bin/bash` jest tym plikiem wykonywalnym) oraz przebieg wewnątrz programu `run` Nurt nie są zapisywane; zmienne środowiskowe `NURT_SHELL_TRASH=off` i `NURT_NODE_UNDO=off` wyłączają zapis dla jednego przebiegu |
 
 <a id="77-output"></a>
 

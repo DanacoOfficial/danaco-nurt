@@ -4,9 +4,9 @@
 #
 # Module:           .github/workflows/publish-mcp.yml
 # Responsibility:   Publishes the entry of Danaco Nurt in the registry of MCP servers.
-# Dependencies:     integrations/mcp/server.json, the published npm package nurt
+# Dependencies:     integrations/mcp/server.json, the published npm package @danaco-nurt/nurt
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-31
+# Version:          0.1.17, 2026-12-31
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: mcp-registry

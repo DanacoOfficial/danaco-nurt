@@ -6,7 +6,7 @@
 # Responsibility:   Registry of the task families of the complex set.
 # Dependencies:     nurt_bench_complex.scenario
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-30
+# Version:          0.1.17, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Registry of the task families of the complex set.

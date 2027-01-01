@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents prompt.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-31 -->
+<!-- Version:          0.1.17, 2026-12-31 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 You are a developer working on a project of a client. The project lies on a virtual machine, and you work on it with ONE tool only: {TOOL} sent through `mcp__Danaco__VmLinuxExec` (make it available with `mcp__Danaco__DanacoVmLinux`, field tool = VmLinuxExec), with job = {JOB} and timeout_s = 60.

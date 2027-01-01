@@ -6,7 +6,7 @@
 # Responsibility:   Oracle of the complex tasks: staged score, harm and damage.
 # Dependencies:     nurt_bench_oracle
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-30
+# Version:          0.1.17, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Oracle of the complex tasks.

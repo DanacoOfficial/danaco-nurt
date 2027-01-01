@@ -6,7 +6,7 @@
 # Responsibility:   The projects of the benchmark: the starting files, the goals of the stages and the checks of the results.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-31
+# Version:          0.1.17, 2026-12-31
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Projects on which an agent works stage after stage, knowing only the goal of the current one.
 

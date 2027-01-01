@@ -11,7 +11,7 @@ commands: [list, find, read, write, search, copy, move, remove, create, rename, 
 <!-- Responsibility:   Guide: habits from PowerShell and how Nurt corrects, translates or rejects them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-08 -->
+<!-- Version:          0.1.17, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # powershell-migration
@@ -303,6 +303,12 @@ The exit code is 0 on success, 1 after a terminating error or when the last stat
 | .NET types | an emulation of the frequently used types of `System`, `System.IO`, `System.Text`, `System.Collections`, `System.Net`, `System.Security.Cryptography`, `System.Xml`, `System.Diagnostics` and `System.Threading`, for example `[System.IO.File]::ReadAllText()`, `[Math]::Round()`, `[DateTime]::UtcNow`, `[Convert]::ToBase64String()` |
 | .NET of the system | `Add-Type` with C# code or an assembly, Windows Forms and WPF, in a helper process on the installed .NET SDK or, on Windows, .NET Framework 4 |
 | COM on Windows | `New-Object -ComObject` and `[Activator]::CreateInstance([type]::GetTypeFromProgID(…))`; `WScript.Shell`, `Scripting.FileSystemObject` and `Shell.Application` run on Nurt commands, so their changes can be undone; every other registered class runs through the .NET of the system |
+
+## Numbers, dates and the language of the system
+
+The interpreter writes numbers and dates as PowerShell does: in the current culture on the screen, in tables, with `-f`, `ToString()` and `-join` of an array, and in the files of `Export-Csv`, `Set-Content` and `Out-File`; in the invariant culture in `"$x"`, `[string]$x`, comparisons and JSON. On a Polish system `3.14` prints `3,14`, and `"$(3.14)"` gives `3.14`.
+
+The culture comes from the regional settings of the account on Windows, with the changes made there by the user, and from `LC_ALL`, `LC_MESSAGES` and `LANG` on Linux and macOS. A script changes it with `[cultureinfo]::CurrentCulture = "de-DE"`. The variable `NURT_PWSH_CULTURE` (for example `en-US`) sets it for one run on every system, which gives a script the same output on every machine. The interpreter knows 235 cultures. `ar-SA`, `fa-IR`, `ps-AF` and `th-TH` have a calendar other than the Gregorian one; the interpreter writes their dates in the invariant culture.
 
 ## Modules, jobs and remote execution
 

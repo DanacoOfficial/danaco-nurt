@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Key paths. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-11-30 -->
+<!-- Version:          0.1.17, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="key-paths"></a>

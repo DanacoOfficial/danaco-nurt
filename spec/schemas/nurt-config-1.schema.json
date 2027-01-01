@@ -770,7 +770,7 @@
           ]
         },
         "shell_undo": {
-          "description": "Key `run.shell_undo`: `nurt sh` and `nurt bash` record a script or a\ncommand line (`-c`) as one entry of the log, so that one `undo` restores\nthe files it changed. An interactive shell, the executable that stands in\nfor the system `sh` and `bash`, and a run inside a program `run` of Nurt\nare never recorded. The environment variable `NURT_SHELL_TRASH=off`\nturns the record off for one run. Default `true`.",
+          "description": "Key `run.shell_undo`: `nurt sh` and `nurt bash` record a script or a\ncommand line (`-c`) as one entry of the log, so that one `undo` restores\nthe files it changed, and `nurt node` records a JavaScript program. The\nlinks `sh`, `bash` and `node` to the executable do the same. An\ninteractive shell, the shell of the system (`/bin/sh` or `/bin/bash` is\nthe executable) and a run inside a program `run` of Nurt are not recorded.\nThe environment variables `NURT_SHELL_TRASH=off` and `NURT_NODE_UNDO=off`\nturn the record off for one run. Default `true`.",
           "type": "boolean",
           "default": true
         }

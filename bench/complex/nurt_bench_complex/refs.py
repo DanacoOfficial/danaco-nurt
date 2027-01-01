@@ -6,7 +6,7 @@
 # Responsibility:   Text helpers for the reference solutions in bash and Danaco Nurt.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-30
+# Version:          0.1.17, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Text helpers for the reference solutions in bash and Danaco Nurt.

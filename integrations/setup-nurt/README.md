@@ -6,7 +6,7 @@
 <!-- Responsibility:   Describes the GitHub Action that installs Danaco Nurt and adds `nurt` to the PATH of a workflow. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-08 -->
+<!-- Version:          0.1.17, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # setup-nurt

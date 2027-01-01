@@ -6,7 +6,7 @@
 <!-- Responsibility:   Reference of the `nurt` executable: invocation, interactive session and the protocol servers that it hosts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="nurt"></a>
@@ -57,7 +57,7 @@ Wynik jest zapisywany na standardowe wyjście w żądanym formacie. Błędy wier
 
 ## Interpretery zgodności
 
-Po zainstalowaniu Nurt programy `bash`, `sh`, `pwsh`, `cmd` i `node` można usunąć z maszyny: Nurt wykonuje skrypty i polecenia napisane dla nich. Jeden plik wykonywalny zawiera wszystkie interpretery; interpreter jest osobowością procesu. Osobowość jest wybierana w tej kolejności:
+Po zainstalowaniu Nurt programy `pwsh`, `cmd` i `node`, a w systemach Linux i macOS także `bash` i `sh`, można usunąć z maszyny: Nurt wykonuje skrypty i polecenia napisane dla nich. Kompilacja dla systemu Windows nie ma interpretera `sh` i `bash`. Jeden plik wykonywalny zawiera wszystkie interpretery; interpreter jest osobowością procesu. Osobowość jest wybierana w tej kolejności:
 
 1. Pierwszy argument, gdy proces startuje jako `nurt`, a argument jest dokładnie równy `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` lub `npx`: `nurt bash -c "echo hi"` jest równoznaczne z `bash -c "echo hi"`.
 2. Zmienna `NURT_PERSONALITY`, gdy jej wartość jest równa jednej z nazw `nurt`, `sh`, `bash`, `cmd`, `pwsh`, `node`, `npm` lub `npx`. Wartość pusta lub nieznana jest pomijana. Zmienna ma pierwszeństwo przed nazwą pliku; Nurt usuwa ją z własnego środowiska, więc programy uruchamiane przez interpreter jej nie dziedziczą.
@@ -65,7 +65,7 @@ Po zainstalowaniu Nurt programy `bash`, `sh`, `pwsh`, `cmd` i `node` można usun
 
 Kod wyjścia procesu jest kodem wyjścia interpretera (`ERRORLEVEL`, `$LASTEXITCODE`, `process.exitCode`, `$?`), bez odwzorowania na kody Nurt. W systemie Windows interpreter otrzymuje także surowy wiersz polecenia procesu (`GetCommandLineW` bez nazwy programu), więc `cmd` i `pwsh` widzą cudzysłowy tak, jak zapisał je wywołujący.
 
-Instalatory rejestrują te nazwy. Archiwa Linux i macOS zawierają dowiązania `sh`, `bash`, `pwsh`, `node`, `npm` i `npx` do `nurt`; instalator Windows, z opcją „Use nurt in place of cmd, PowerShell, bash and Node.js” (domyślnie wyłączoną), tworzy w katalogu Nurt pliki `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` i `bash.exe` (dowiązania twarde albo kopie, gdy katalog leży na innym woluminie), dopisuje katalog na początek `PATH` maszyny i ustawia `ComSpec`. Zob. [Instalacja](../site/installation.md).
+Instalatory rejestrują te nazwy. Archiwa Linux i macOS zawierają dowiązania `sh`, `bash`, `pwsh`, `node`, `npm` i `npx` do `nurt`; instalator Windows, z opcją „Use nurt in place of cmd, PowerShell and Node.js” (domyślnie wyłączoną), tworzy w katalogu Nurt pliki `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe` i `npx.exe` (dowiązania twarde albo kopie, gdy katalog leży na innym woluminie), dopisuje katalog na początek `PATH` maszyny i ustawia `ComSpec`. Zob. [Instalacja](../site/installation.md).
 
 `run` korzysta z tych samych interpreterów jako rozwiązania zastępczego (dla `bash`, `sh`, `dash` i `ash` tylko wtedy, gdy `run.denied_shells` ich nie wymienia; domyślnie wymienia): `run ["bash", "-c", "echo hi"]` uruchamia program `bash` z `PATH`, a gdy `PATH` go nie ma, plik wykonywalny Nurt z `NURT_PERSONALITY=bash`. To samo dotyczy `sh`, `cmd`, `pwsh`, `powershell` (interpreter `pwsh`), `node`, `npm` i `npx`. Przy `NURT_PREFER_INTERNAL=1` w środowisku programu kolejność jest odwrócona: interpreter Nurt jest uruchamiany nawet wtedy, gdy `PATH` ma ten program. Nazwa z katalogiem (`./sh`, `/usr/bin/bash`) zawsze uruchamia wskazany plik. Szczegóły opisuje dokumentacja polecenia `run`.
 
@@ -759,7 +759,7 @@ nurt pwsh -NoProfile -Command "Get-ChildItem | Measure-Object"
 
 ## `node`
 
-Uruchamia interpreter JavaScript Nurt z modułami Node.js. Każdy argument po nazwie należy do interpretera.
+Uruchamia interpreter JavaScript Nurt z modułami Node.js. Każdy argument po nazwie należy do interpretera. W systemach Linux i macOS program jest domyślnie jedną operacją dziennika: `nurt undo` przywraca pliki, które zmienił sam, i te, które zmienił program, na którego koniec czekał. `NURT_NODE_UNDO=off` albo klucz `run.shell_undo = false` uruchamia go bez dziennika.
 
 Składnia:
 

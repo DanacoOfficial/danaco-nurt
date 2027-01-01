@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents nurt-bench tasks. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-04 -->
+<!-- Version:          0.1.17, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt-bench tasks: the syntax control set

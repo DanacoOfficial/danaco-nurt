@@ -11,7 +11,7 @@ commands: [assert, verify, find, create, write, undo]
 <!-- Responsibility:   Documents script-tests.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # script-tests

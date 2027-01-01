@@ -10,6 +10,6 @@
   "dependencies": {
     "ai": "^5.0.0",
     "@ai-sdk/anthropic": "^2.0.0",
-    "nurt": "^0.1.0"
+    "@danaco-nurt/nurt": "^0.1.0"
   }
 }

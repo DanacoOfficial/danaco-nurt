@@ -11,7 +11,7 @@ commands: [read, set, query, sql, db.query, db.sql, db.restore, write, diff, fin
 <!-- Responsibility:   Guide: reading and changing JSON, YAML, TOML, XML, INI, CSV and other structured files by key. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-05 -->
+<!-- Version:          0.1.17, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="documents"></a>

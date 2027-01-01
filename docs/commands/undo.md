@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `undo` command: undo operations from the log. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-08 -->
+<!-- Version:          0.1.17, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # undo
@@ -40,7 +40,7 @@ Exactly one form selects the operations:
 
 | Form | Operations undone | Scope recorded |
 |---|---|---|
-| no selection | the latest available operation of the session that is not itself an undo; after a change of the session that changed nothing, and so has no entry, the call is `E_LOG_NOOP` and its `fix` names the earlier operation by its number; a call without a session takes the latest operation made without one and never an operation of a session | `op` |
+| no selection | the latest available operation of the session that is not itself an undo; after a change of the session that changed nothing, or a program or script (`run`, `nurt bash`, `nurt node`) that has no entry in the log, the call is `E_LOG_NOOP` and its `fix` names the earlier operation by its number; a call without a session takes the latest operation made without one and never an operation of a session | `op` |
 | `id` | operation `id`, all its items; a bulk operation is undone as a whole | `op` |
 | `to` | every available operation newer than `to` in the session, latest first, as one transaction | `to` |
 | `session` | every available operation of the current session, latest first, as one transaction | `to` |

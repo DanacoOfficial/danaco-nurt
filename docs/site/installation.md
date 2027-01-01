@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Installation of Danaco Nurt: the executable for each operating system, the supported systems and the ways to install it. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-18 -->
+<!-- Version:          0.1.17, 2026-12-18 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Installation
 
@@ -18,7 +18,7 @@ Danaco Nurt is one executable for each operating system: `nurt` on Linux and mac
 
 ## Systems and archives
 
-The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.16.
+The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.17.
 
 | System | Architectures of the code | Release archive | Tests |
 |---|---|---|---|
@@ -81,7 +81,7 @@ Every release carries a setup wizard for each Windows architecture, `nurt-<versi
 3. Welcome: the wizard checks the Windows version, the architecture and the free space.
 4. Licence: the text of `LICENSE` and `NOTICE`; the licence needs no acceptance, and Next is always enabled.
 5. Location: choose "Only for me" (`%LOCALAPPDATA%\Programs\Nurt`, no administrator rights) or "For all users of this PC" (`%ProgramFiles%\Nurt`; Windows asks for administrator approval when the installation starts), and the folder of `nurt.exe`.
-6. Options: add the folder to `PATH`, install the documentation, create Start menu, desktop and Quick Launch shortcuts, add a Windows Terminal profile (optionally as the default profile), add tab completion to PowerShell, write a first `nurt.toml`, and "Use nurt in place of cmd, PowerShell, bash and Node.js" (off by default; `cmd`, `powershell`, `bash`, `node` and `.bat` and `.ps1` files start Nurt instead of those programs, meant for a computer without them) with its sub-option "Replace cmd.exe everywhere" (off by default, for all users only).
+6. Options: add the folder to `PATH`, install the documentation, create Start menu, desktop and Quick Launch shortcuts, add a Windows Terminal profile (optionally as the default profile), add tab completion to PowerShell, write a first `nurt.toml`, and "Use nurt in place of cmd, PowerShell and Node.js" (off by default; `cmd`, `powershell`, `node` and `.bat` and `.ps1` files start Nurt instead of those programs, meant for a computer without them) with its sub-option "Replace cmd.exe everywhere" (off by default, for all users only).
 7. Review, then Install: the wizard verifies the SHA-256 sum of the embedded archive, copies the files and makes the changes. An error or Cancel undoes every change made so far.
 8. Finish: choose whether to open a terminal and start `nurt` and whether to show the documentation, then close the wizard.
 
@@ -94,10 +94,10 @@ The installation folder holds `bin\nurt.exe` with the interpreter names, the tex
 The silent mode installs without a window:
 
 ```text
-nurt-0.1.16-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.16-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.16-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
-nurt-0.1.16-x86_64-pc-windows-msvc-setup.exe /S --undo
+nurt-0.1.17-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.17-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.17-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
+nurt-0.1.17-x86_64-pc-windows-msvc-setup.exe /S --undo
 ```
 
 | Switch | Effect |
@@ -107,7 +107,7 @@ nurt-0.1.16-x86_64-pc-windows-msvc-setup.exe /S --undo
 | `--dir <path>`, `/D=<path>` | Folder of `nurt.exe`. |
 | `--no-path`, `--no-docs`, `--no-start-menu`, `--no-config` | Leave out `PATH`, the documentation, the Start menu shortcuts or `nurt.toml`. |
 | `--desktop`, `--quick-launch` | Create the desktop or the Quick Launch shortcut. |
-| `--interpreters`, `--no-interpreters`, `--replace-cmd` | Use Nurt in place of cmd, PowerShell, bash and Node.js (the interpreter names, `ComSpec` and the file types; off by default); leave them out; replace `cmd.exe` everywhere through Image File Execution Options (all users only; implies `--interpreters`). |
+| `--interpreters`, `--no-interpreters`, `--replace-cmd` | Use Nurt in place of cmd, PowerShell and Node.js (the interpreter names, `ComSpec` and the file types; off by default); leave them out; replace `cmd.exe` everywhere through Image File Execution Options (all users only; implies `--interpreters`). |
 | `--terminal-profile`, `--terminal-default`, `--completions` | Add the Windows Terminal profile, make it the default profile, add tab completion to PowerShell. |
 | `--version <X.Y.Z>` | Fail unless the setup carries this version. |
 | `--repair`, `--restore-previous`, `--undo`, `--remove-config` | Install again over an installation, put back the previous version kept in `backup\`, reverse the log, also remove `nurt.toml`. |
@@ -151,14 +151,14 @@ The container image `nurt` holds only the static executable and has no .NET.
 
 ## Interpreter names in the packages
 
-The executable `nurt` runs as `sh`, `bash`, `pwsh` (`powershell`), `node`, `npm` and `npx`, and on Windows as `cmd`, when it is started under that name. The packages register the names in a way that never takes the place of a real program, so that they do not conflict with the packages `bash`, `nodejs` and `powershell`, and after those are removed the names reach Nurt.
+The executable `nurt` runs as `pwsh` (`powershell`), `node`, `npm` and `npx`, on Linux and macOS also as `sh` and `bash`, and on Windows also as `cmd`, when it is started under that name. The packages register the names in a way that never takes the place of a real program, so that they do not conflict with the packages `bash`, `nodejs` and `powershell`, and after those are removed the names reach Nurt.
 
 | Package | Where the names are | How they are registered |
 |---|---|---|
 | `.deb` | links to `/usr/bin/nurt` in `/usr/lib/nurt/compat/bin` | `postinst` runs `/usr/lib/nurt/nurt-compat register`: a name that the system manages with `update-alternatives` becomes an alternative with priority 10, a name that is absent becomes a link in `/usr/bin`, a real program is left as it is. `prerm` removes what was registered. |
 | `.rpm` | the same directory | `%post` and `%preun` run the same script, with `alternatives`. |
 | Homebrew | `$(brew --prefix)/opt/nurt/libexec/compat` | the formula installs the links; the caveats name the directory to add at the end of `PATH`. Removing the formula removes them. |
-| Scoop, Chocolatey | folder `compat` next to `nurt.exe` | `nurt-compat.ps1 register` makes `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe` as hard links (copies where the volume cannot link) and appends the folder to the end of `PATH` (Chocolatey: of the machine; Scoop: of the user). Removing the package runs `nurt-compat.ps1 unregister`. |
+| Scoop, Chocolatey | folder `compat` next to `nurt.exe` | `nurt-compat.ps1 register` makes `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe` and `npx.exe` as hard links (copies where the volume cannot link) and appends the folder to the end of `PATH` (Chocolatey: of the machine; Scoop: of the user). Removing the package runs `nurt-compat.ps1 unregister`. |
 | `install.ps1` | the same folder | the same script; `NURT_NO_COMPAT=1` skips it. |
 | winget | none | the portable package installs `nurt.exe` only; run `nurt-compat.ps1 register` from the installation folder to make the names. |
 
@@ -181,20 +181,22 @@ The directory `doc/` holds this documentation as a site that works offline; open
 
 ## Run without bash, PowerShell, cmd and Node.js
 
-The executable `nurt` is also the interpreter of `sh`, `bash`, `cmd`, `pwsh` (`powershell`), `node`, `npm` and `npx`: it runs the scripts and the commands written for them, and the programs of the machine that call those names find Nurt. After the installation the programs can be removed; the installation does not depend on them.
+The executable `nurt` is also the interpreter of `cmd`, `pwsh` (`powershell`), `node`, `npm` and `npx`, and on Linux and macOS of `sh` and `bash`: it runs the scripts and the commands written for them, and the programs of the machine that call those names find Nurt. After the installation the programs can be removed; the installation does not depend on them.
+
+The interpreter of `sh` and `bash` is a part of the Linux and macOS builds only. On Windows `nurt sh` and `nurt bash` end with a message that says so, no package makes `sh.exe` or `bash.exe`, and a bash that is installed there (Git for Windows, WSL) stays as it is; `nurt migrate` translates bash scripts on every system.
 
 | System | What the installation registers |
 |---|---|
 | Linux and macOS | The links `sh`, `bash`, `pwsh`, `powershell`, `node`, `npm` and `npx` to `nurt` in the installation folder (`$HOME/.local/bin`, or the `--bin-dir` folder). A program that starts `/bin/sh` or `/bin/bash` by its full path reaches the program of the system until `/bin/sh` or `/bin/bash` itself names `nurt`. |
-| Windows | With the option "Use nurt in place of cmd, PowerShell, bash and Node.js" of the setup (off by default; `--interpreters`), in the folder of `nurt.exe`: `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe`, `npx.exe`, `sh.exe` and `bash.exe`, made as hard links to `nurt.exe` (copies when the folder is on a volume that cannot link). The folder goes to the start of `PATH`, `ComSpec` names its `cmd.exe`, and the commands that open `.bat`, `.cmd` and `.ps1` files start Nurt (`cmd /S /C`, and `pwsh -File` for the verb "Run with PowerShell"). The option "Replace cmd.exe everywhere" also sets the `Debugger` value of Image File Execution Options for `cmd.exe`, so that Windows starts Nurt in place of every `cmd.exe`, also when a program names `C:\Windows\System32\cmd.exe`. |
+| Windows | With the option "Use nurt in place of cmd, PowerShell and Node.js" of the setup (off by default; `--interpreters`), in the folder of `nurt.exe`: `cmd.exe`, `pwsh.exe`, `powershell.exe`, `node.exe`, `npm.exe` and `npx.exe`, made as hard links to `nurt.exe` (copies when the folder is on a volume that cannot link). The folder goes to the start of `PATH`, `ComSpec` names its `cmd.exe`, and the commands that open `.bat`, `.cmd` and `.ps1` files start Nurt (`cmd /S /C`, and `pwsh -File` for the verb "Run with PowerShell"). The option "Replace cmd.exe everywhere" also sets the `Debugger` value of Image File Execution Options for `cmd.exe`, so that Windows starts Nurt in place of every `cmd.exe`, also when a program names `C:\Windows\System32\cmd.exe`. |
 
 For all users the folder goes to the `PATH` of the machine, which Windows reads before the `PATH` of the user; with the installation for the current user the names of `System32` stay first in the search, and `ComSpec` of the user is the part that takes effect. Every change is recorded in the log of the setup and reversed by the undo; a value that somebody changed after the setup wrote it is left as it is.
 
 To run a machine without the programs:
 
-1. Install Nurt (on Windows with the option "Use nurt in place of cmd, PowerShell, bash and Node.js") and check that the names answer: `node --version`, `pwsh -Command 1+1`, `bash -c "echo ok"`, `cmd /C ver` print the answers of Nurt. `nurt doctor` lists a subcommand that the build does not contain.
+1. Install Nurt (on Windows with the option "Use nurt in place of cmd, PowerShell and Node.js") and check that the names answer: `node --version`, `pwsh -Command 1+1`, on Linux and macOS `bash -c "echo ok"` and on Windows `cmd /C ver` print the answers of Nurt. `nurt doctor` lists a subcommand that the build does not contain.
 2. Remove the programs with the tool that installed them: `apt remove nodejs npm`, `brew uninstall node`, `winget uninstall OpenJS.NodeJS` for Node.js; `winget uninstall Microsoft.PowerShell` or `apt remove powershell` for PowerShell 7. Windows PowerShell 5.1 and `cmd.exe` are parts of Windows: their files stay on the disk, and with the installation for all users and the option "Replace cmd.exe everywhere" no start of them takes place. `bash` and `sh` of a Linux distribution are required by its own packages; remove them only on a system whose packages do not need them.
-3. Programs that run a batch file or a shell line through `run` need no program of the system either: `run ["bash", "-c", "..."]` and `run ["cmd", "/C", "..."]` start the interpreter of Nurt when `PATH` has no such program; `bash`, `sh`, `dash` and `ash` run only when `run.denied_shells` does not name them (by default it names them).
+3. Programs that run a batch file or a shell line through `run` need no program of the system either: `run ["cmd", "/C", "..."]` and, on Linux and macOS, `run ["bash", "-c", "..."]` start the interpreter of Nurt when `PATH` has no such program; `bash`, `sh`, `dash` and `ash` run only when `run.denied_shells` does not name them (by default it names them).
 
 `install.ps1`, winget, Scoop and Chocolatey install `nurt.exe` only; the names, `ComSpec` and the file types are made by the setup wizard (or its silent mode).
 

@@ -10,7 +10,7 @@ order: 13
 <!-- Responsibility:   Documents Node.js programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-24 -->
+<!-- Version:          0.1.17, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Node.js programs
 
@@ -129,6 +129,22 @@ rejection is ignored.
 the other signals of the system install a handler that runs on the loop. A
 handler that is installed does not keep the program running. On Windows only
 `SIGINT` can be watched.
+
+## Undo
+
+A program run by `nurt node`, or by the link `node` that the installation
+creates, is by default one operation of the log on Linux and macOS, and one
+`nurt undo` restores the files it changed. On Windows a program is not recorded.
+
+| Change | Undo |
+|---|---|
+| The program itself, through `fs`, `node:sqlite` or WASI, also from a worker | Restored exactly: the previous state is kept before every change |
+| A program that the script waits for (`execSync`, `execFileSync`, `spawnSync`) | Restored in its working directory, which is compared before and after that program, with the bounds of `nurt bash`; the comparisons of one script take 10 s at most in all |
+| A program that runs beside the script (`spawn`, `exec`, `execFile`, `fork`) | Restored only for files given to `rm`, `mv`, `cp`, `sed -i`, `touch`, `mkdir`, `chmod` and the like; the entry says that other changes are not recorded |
+| Another program in the same directory | Left alone, also when the script runs for days |
+
+`NURT_NODE_UNDO=off` or the key `run.shell_undo = false` runs the program without
+the log.
 
 ## Modules of the library
 

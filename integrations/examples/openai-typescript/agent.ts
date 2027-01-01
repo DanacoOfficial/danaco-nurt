@@ -6,7 +6,7 @@
 // Responsibility:   Source file integrations/examples/openai-typescript/agent.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.16, 2026-11-27
+// Version:          0.1.17, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Agent loop with the OpenAI Responses API, the strict nurt tool and function calling.
@@ -69,7 +69,7 @@ export async function runAgent(client: { responses: Responses }, nurt: Console, 
 // Runs the example from the command line.
 async function main(): Promise<void> {
   const { default: OpenAI } = await import("openai");
-  const { Nurt } = await import("nurt");
+  const { Nurt } = await import("@danaco-nurt/nurt");
   const nurt = new Nurt();
   try {
     const tool = toolDefinition("openai-responses-strict");

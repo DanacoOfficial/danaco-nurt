@@ -6,7 +6,7 @@
 # Responsibility:   Entry point that builds the initial state of one complex task.
 # Dependencies:     nurt_bench_complex
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-30
+# Version:          0.1.17, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Builds the initial state of one complex task in a directory.

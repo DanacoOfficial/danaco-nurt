@@ -1,22 +1,22 @@
 {
-    "version": "0.1.16",
+    "version": "0.1.17",
     "description": "Command shell and language where every change can be undone",
     "homepage": "https://nurt.danaco-group.pl",
     "license": { "identifier": "Freeware", "url": "https://github.com/DanacoOfficial/danaco-nurt/blob/main/LICENSE" },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.16/nurt-0.1.16-x86_64-pc-windows-msvc.zip",
-            "hash": "9c0262f4f64b2a1409b615d390c6752201aaf7a83f0132158c3e9496f134ce07"
+            "url": "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.17/nurt-0.1.17-x86_64-pc-windows-msvc.zip",
+            "hash": "a2cdff6957928776e00da965aa6222d08002979bca604df855c35049f88ea65a"
         },
         "arm64": {
-            "url": "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.16/nurt-0.1.16-aarch64-pc-windows-msvc.zip",
-            "hash": "0a9bda298db74320ebe4f1c3f16b1b4a3efcc70a96065e8bc804a92f0e0d3262"
+            "url": "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.17/nurt-0.1.17-aarch64-pc-windows-msvc.zip",
+            "hash": "f424090ef0fbae8de91f555b98a808195a06192930d7202e35fb79f5c6f6c24e"
         }
     },
     "bin": "nurt.exe",
     "post_install": "& \"$dir\\nurt-compat.ps1\" register",
     "pre_uninstall": "& \"$dir\\nurt-compat.ps1\" unregister",
-    "notes": "The names cmd, pwsh, powershell, node, npm, npx, sh and bash run nurt from the folder $dir\\compat, which is at the end of PATH: a real program of the same name found earlier keeps precedence.",
+    "notes": "The names cmd, pwsh, powershell, node, npm and npx run nurt from the folder $dir\\compat, which is at the end of PATH: a real program of the same name found earlier keeps precedence.",
     "checkver": {
         "github": "https://github.com/DanacoOfficial/danaco-nurt"
     },

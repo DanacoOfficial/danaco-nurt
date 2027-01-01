@@ -11,7 +11,7 @@ commands: [task, project.check, git.commit, undo]
 <!-- Responsibility:   Guide: carrying a whole task of a project in one call with task and reading its short result. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-31 -->
+<!-- Version:          0.1.17, 2026-12-31 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="whole-tasks"></a>

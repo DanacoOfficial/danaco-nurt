@@ -6,7 +6,7 @@
 # Responsibility:   Runs an agent through the stages of a project with one tool, records the calls and judges every stage.
 # Dependencies:     bench/complex (the server of Danaco Nurt)
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-31
+# Version:          0.1.17, 2026-12-31
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Commands of the benchmark of projects.
 

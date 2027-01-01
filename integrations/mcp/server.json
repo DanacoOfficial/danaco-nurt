@@ -8,12 +8,12 @@
     "url": "https://github.com/DanacoOfficial/danaco-nurt",
     "source": "github"
   },
-  "version": "0.1.16",
+  "version": "0.1.17",
   "packages": [
     {
       "registryType": "npm",
-      "identifier": "nurt",
-      "version": "0.1.16",
+      "identifier": "@danaco-nurt/nurt",
+      "version": "0.1.17",
       "transport": {
         "type": "stdio"
       },

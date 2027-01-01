@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Effect report and request envelope. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Effect report and request envelope
@@ -248,7 +248,7 @@ JSON form carries the same word in the field `verdict`.
 
 | Verdict | When |
 |---|---|
-| `ERROR` | the report carries an error that asks for no decision; a run that did not end with the exit code 0 (or ended by a signal, a time limit or a stall), a test run that failed or did not run, an analysis that did not pass and a project check that failed, although the program itself finished (reading a job with `jobs` or a stored test run with `test.show` is not such a run: the verdict is `OK` and the first line states the state and the exit code of the job); a list of findings (`git.review`) that holds a finding of the severity `error` |
+| `ERROR` | the report carries an error that asks for no decision; a run that did not end with the exit code 0 (or ended by a signal, a time limit or a stall), except a search that found nothing (exit code 1 of `rg`, `grep`, `git grep` and the like), a test run that failed or did not run, an analysis that did not pass and a project check that failed, although the program itself finished (reading a job with `jobs` or a stored test run with `test.show` is not such a run: the verdict is `OK` and the first line states the state and the exit code of the job); a list of findings (`git.review`) that holds a finding of the severity `error` |
 | `DECISION` | the result waits for an approval or a choice: the status `planned`; an error `E_CONFIRM`, `E_APPROVAL_REQUIRED` or `E_AMBIGUOUS`; `E_LIMIT` with the problem `approval_required`; a repository operation (`git.merge`, `git.rebase`, `git.pull`) that stopped with conflicts to resolve, error `E_GIT_CONFLICT` with the effect applied |
 | `OK` | every other result |
 

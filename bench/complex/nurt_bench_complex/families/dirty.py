@@ -6,7 +6,7 @@
 # Responsibility:   Domain 7: work on a dirty or damaged repository.
 # Dependencies:     nurt_bench_complex.projects.shopkit
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-30
+# Version:          0.1.17, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Domain 7: work on a dirty or damaged repository.

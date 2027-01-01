@@ -6,7 +6,7 @@
 <!-- Responsibility:   Release notes of Danaco Nurt: the notable changes of every version in the Keep a Changelog format. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -19,6 +19,76 @@ The language, the syntax tree, the command catalog and the C interface carry
 their own version numbers, described in the specification.
 
 ## [Unreleased]
+
+## [0.1.17] - 2027-01-01
+
+### Added
+
+- `nurt undo` takes back a JavaScript program that ran with `nurt node`, on Linux
+  and macOS: the files that it changed itself, and those changed by a program for
+  which it waited. The work of other programs in the directory stays.
+  `NURT_NODE_UNDO=off` turns the record off.
+
+### Changed
+
+- `db.sql` asks before it does what `undo` cannot take back: a statement that no copy
+  covers, such as `DROP TABLE`, ends with `E_APPROVAL_REQUIRED` and runs only with
+  `approve: true` (`--approve`). Until now it ran, and the result said afterwards
+  that it was irreversible.
+- The links `bash`, `sh` and `node` to `nurt`, which the installation creates, are
+  recorded as `nurt bash`, `nurt sh` and `nurt node` are. When `/bin/sh` or
+  `/bin/bash` itself is `nurt`, its scripts are recorded only with
+  `NURT_SHELL_TRASH=on`.
+- The programs that a recorded script starts receive the variable
+  `NURT_RUN_WATCH`, so that a script in a script is one entry of the log.
+- `nurt pwsh` writes numbers and dates in the language of the system, as
+  PowerShell does: `3,14` and `czwartek, 5 marca 2026` on a Polish system. Until
+  now most of them were in the form of the United States. `NURT_PWSH_CULTURE=en-US`
+  gives that form on every system. The interpreter knows 235 cultures; until now
+  it knew five.
+- The installation on Windows no longer makes `sh.exe` and `bash.exe`, and an
+  update removes them. The Windows build has no interpreter of bash, so the names
+  only hid the bash of Git for Windows and WSL. The documentation says that
+  `nurt bash` and `nurt sh` run on Linux and macOS.
+- `help`, `--help` and `--version` of `nurt bash` print texts written for Nurt. The
+  first line of `--version` still holds `GNU bash, version 5.3.9(1)-release`, as the
+  version that the interpreter is compatible with, because scripts look for it.
+
+### Fixed
+
+- An update with the Windows setup keeps the earlier version in `backup` again, so
+  that it can be restored, and leaves no stale files of it. The setup of 0.1.16 took
+  the folder `openssl` beside `nurt.exe` for a file of another program.
+- `nurt pwsh` no longer hangs on `2>&1`, `*>&1` and the like after a function or a
+  script block, and `*>$null` after them no longer fails. With `> file 2>&1` the
+  errors go to the file.
+- `nurt pwsh` shows a number with 15 digits, as PowerShell does: `0.1 + 0.2` is
+  `0.3`. In tables a number with a fraction has the number of digits of the
+  culture, a list shows its first four items, and a time span has its view.
+- Formats of numbers in `nurt pwsh` round as .NET does (`(2.5).ToString("F0")` is
+  `2`), and `Trim("a", "b")` takes every given character.
+- `Get-Date` in `nurt pwsh` has the formats `FileDate` and `FileDateTime`, the
+  specifiers `%V` and `%G` of `-UFormat`, and `-DisplayHint`; `-UseCulture` of the
+  CSV cmdlets takes the list separator of the culture.
+- `Get-ChildItem` in `nurt pwsh` shows the table of a directory instead of a list
+  of thirty properties for every file. Processes, services, commands, variables,
+  drives, groups, file hashes and found lines have the tables of PowerShell too. A
+  file in a text is its path, and `-is [IO.FileInfo]` is true.
+- `nurt pwsh` has `Clear-Host`, on Windows `mkdir`, and the aliases `gi`, `cls`,
+  `ipcsv`, `epcsv`, `gcb`, `scb`, `gerr`, `nmo` and `oh`.
+- `nurt pwsh` reads, writes and shows registry keys and values whose names hold
+  `%`; until now the name was taken for an escaped one and shown as `%25`.
+- `undo` of a script that ran with `nurt bash` or `nurt sh` takes back `git reset`,
+  `git commit`, `git checkout` and the like with the branch and the index. Until now
+  only the files came back, and the branch stayed where the script had moved it.
+- `http.request` reads a script that a server sends as `application/x-shellscript`
+  or `application/octet-stream`; until now it failed with `E_BINARY`.
+- `rg`, `grep` and `git grep` that find nothing no longer stop the lines after them:
+  their exit code 1 is an answer. An error of the search still stops the program.
+- `undo` without a number no longer takes back an earlier change after a program
+  or a script (`run`, `nurt bash`, `nurt node` and the other interpreters) that has
+  no entry in the log. It fails with `E_LOG_NOOP`, names the program and gives the
+  earlier change by its number.
 
 ## [0.1.16] - 2026-12-31
 
@@ -7138,7 +7208,8 @@ First release.
   the publisher as unverified until a certificate of a public authority replaces
   it.
 
-[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.16...HEAD
+[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.17...HEAD
+[0.1.17]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.13...v0.1.14

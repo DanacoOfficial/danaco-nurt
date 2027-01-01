@@ -6,36 +6,36 @@
 # Responsibility:   Template of the Homebrew formula of Danaco Nurt in the tap.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-04
+# Version:          0.1.17, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 class Nurt < Formula
   desc "Command shell and language where every change can be undone"
   homepage "https://nurt.danaco-group.pl"
-  version "0.1.16"
+  version "0.1.17"
   license :cannot_represent
 
   depends_on "dotnet"
 
   on_macos do
     on_arm do
-      url "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.16/nurt-0.1.16-aarch64-apple-darwin.tar.gz"
-      sha256 "33a428be9222bced25d782bca67d92375523dcf48cc7d40e30a14e3c955faf11"
+      url "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.17/nurt-0.1.17-aarch64-apple-darwin.tar.gz"
+      sha256 "cd1e8ebb216877c4d57c453294a41f6384ec5224c3fd70b68741a65e16f84a37"
     end
     on_intel do
-      url "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.16/nurt-0.1.16-x86_64-apple-darwin.tar.gz"
-      sha256 "7c27694e171ef3aea852543bbb6b7199808ad0d4f4fc94dff0dd07445c283b57"
+      url "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.17/nurt-0.1.17-x86_64-apple-darwin.tar.gz"
+      sha256 "c96d662993a040f36ba4f2cd6b879431901a3a269b068054e358a522b40d8223"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.16/nurt-0.1.16-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "ae73bf1e28e60b8086a10ac2e7d9b39bcd565a2c58e8e665ffccf35ee2e9eaa7"
+      url "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.17/nurt-0.1.17-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "e6ce330df273965e72e7d0f402ae59f1768d7d38dc92e622f5abca0ec57f94b9"
     end
     on_intel do
-      url "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.16/nurt-0.1.16-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "92217b30641ad172672f529e2f24b9889e6534950d2db819e3228ddf8467071a"
+      url "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.17/nurt-0.1.17-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "2c1ed78bea4d5c5a952f54669147bc1364f91877687a69ecbdc3486abfcf701c"
     end
   end
 

@@ -6,7 +6,7 @@
 // Responsibility:   Source file integrations/examples/anthropic-typescript/agent.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.16, 2026-11-27
+// Version:          0.1.17, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Agent loop with the Anthropic Messages API and the nurt tool.
@@ -65,7 +65,7 @@ export async function runAgent(client: { messages: Messages }, nurt: Console, to
 // Runs the example from the command line.
 async function main(): Promise<void> {
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
-  const { Nurt } = await import("nurt");
+  const { Nurt } = await import("@danaco-nurt/nurt");
   const nurt = new Nurt();
   try {
     const answer = await runAgent(new Anthropic() as never, nurt as never, toolDefinition("anthropic"), process.argv.slice(2).join(" "));

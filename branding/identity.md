@@ -6,7 +6,7 @@
 <!-- Responsibility:   Specification of the production identity of Danaco Nurt: decisions, values, rules of use, inventory of the branding folder. -->
 <!-- Dependencies:     the files of the branding folder. -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-04 -->
+<!-- Version:          0.1.17, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Danaco Nurt: identity 1.1.0

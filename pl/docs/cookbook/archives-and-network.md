@@ -10,7 +10,7 @@ title: Archiwa i sieć
 <!-- Responsibility:   Documents Archives and network. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-21 -->
+<!-- Version:          0.1.17, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="archives-and-network"></a>
 

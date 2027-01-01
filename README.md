@@ -6,7 +6,7 @@
 <!-- Responsibility:   Presents Danaco Nurt on the first page of the public repository. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-12-24 -->
+<!-- Version:          0.1.17, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <p align="right"><b>English</b> · <a href="README.pl.md">Polski</a></p>
@@ -28,7 +28,7 @@
 <p align="center">
   <a href="https://nurt.danaco-group.pl/"><b>Website</b></a> ·
   <a href="https://nurt.danaco-group.pl/docs/"><b>Documentation</b></a> ·
-  <a href="https://github.com/DanacoOfficial/danaco-nurt/releases/latest"><b>Download 0.1.16</b></a> ·
+  <a href="https://github.com/DanacoOfficial/danaco-nurt/releases/latest"><b>Download 0.1.17</b></a> ·
   <a href="CHANGELOG.md"><b>Changelog</b></a>
 </p>
 
@@ -77,7 +77,7 @@ A usual shell runs a command at once, and its effects are seen only afterwards. 
 | **A report of every change** | files, sizes and differences as text, JSON or Markdown |
 | **Built for AI agents** | Model Context Protocol, JSON-RPC, a language server and a C library on one engine |
 | **One executable, no dependencies** | Git, archives, HTTP, documents and system administration are built in |
-| **Compatible with existing scripts** | runs bash, PowerShell, cmd and Node.js scripts without those programs installed |
+| **Compatible with existing scripts** | runs PowerShell, cmd and Node.js scripts, and on Linux and macOS bash scripts, without those programs installed |
 
 ```text
 find "/home/user/project" glob: "**/*.go"

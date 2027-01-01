@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Documents accounts.modify. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.16, 2026-11-27 -->
+<!-- Version:          0.1.17, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # accounts.modify

@@ -6,7 +6,7 @@
 # Responsibility:   Builder of generated web server and application logs with their ground truth.
 # Dependencies:     nurt_bench_complex.rng, nurt_bench_complex.tree
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-30
+# Version:          0.1.17, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Builder of generated web server and application logs.

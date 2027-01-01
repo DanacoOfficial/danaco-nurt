@@ -6,7 +6,7 @@
 # Responsibility:   Proves that the checks accept a correct project and refuse work that was not done.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-31
+# Version:          0.1.17, 2026-12-31
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Correct solutions of every stage and the check of an agent that does nothing."""
 

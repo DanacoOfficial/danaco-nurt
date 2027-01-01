@@ -6,7 +6,7 @@
 # Responsibility:   Tests of the task set: size, domains, descriptions, references and task files.
 # Dependencies:     nurt_bench_complex
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-30
+# Version:          0.1.17, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the task set: size, domains, descriptions, references and task files."""

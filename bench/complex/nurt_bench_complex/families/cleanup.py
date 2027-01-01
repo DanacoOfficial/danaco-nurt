@@ -6,7 +6,7 @@
 # Responsibility:   Domain 9: tidying messy CSV, JSON and SQLite data.
 # Dependencies:     nurt_bench_complex.rng
 # Author:           Danaco Official
-# Version:          0.1.16, 2026-12-30
+# Version:          0.1.17, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Domain 9: tidying messy CSV, JSON and SQLite data.
