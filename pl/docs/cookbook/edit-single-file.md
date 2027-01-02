@@ -2,7 +2,7 @@
 category: edit-single-file
 title: Edycja pojedynczego pliku
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ title: Edycja pojedynczego pliku
 <!-- Responsibility:   Documents Editing a single file. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-11-30 -->
+<!-- Version:          0.1.18, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="editing-a-single-file"></a>
 
@@ -549,6 +549,6 @@ sql "/home/user/app/app.db" "insert into users (name, active) values (?, ?)" par
 /home/user/app/app.db
 ```
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

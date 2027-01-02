@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Tool calls. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Tool calls
@@ -79,6 +79,6 @@ Reading a page never runs a changing program again. A host that collects all pag
 
 A host gets the text of a response whole, in one call, while it fits in the budget `output.budget_chars` (4000 characters by default; the call parameter `budget_chars` overrides it). The engine cuts every longer text, the output of a `run` and the report of a change included, unless the call gave `max_chars` or `save_to`; a cut text ends with `[shown N of M lines, n of m chars · full: <file> · next]` (one file with the full text and one call `next`; a host does not cut the text again) and the report carries `continuation`. The host sends the program `next` only when `continuation` is present and `remaining` is not `0`; a response without it is complete, and a host that calls `next` after it gets `E_CONTINUATION_EXPIRED`. A call without `limit` gets up to 75 records or changes whole, instead of a page of 50 and a second call for the rest; a call with `limit` gets exactly that many. The servers `nurt serve` and `nurt mcp` pass the rendered text on without dividing it, so a host that wants larger parts sets `output.budget_chars` in `[output]` of the configuration file or gives `budget_chars` in the call.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

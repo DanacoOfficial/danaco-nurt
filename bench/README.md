@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Overview of the nurt-bench benchmark: what it measures for an agent that uses Nurt instead of bash, how to run it and how to read the results. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt-bench
@@ -71,6 +71,6 @@ analyze`, the model configurations and the image digests of the
 containers. Results are submitted as a pull request to
 `github.com/DanacoOfficial/danaco-nurt` or to support@danaco-group.pl.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

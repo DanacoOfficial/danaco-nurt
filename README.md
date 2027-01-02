@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Presents Danaco Nurt on the first page of the public repository. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-24 -->
+<!-- Version:          0.1.18, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <p align="right"><b>English</b> · <a href="README.pl.md">Polski</a></p>
@@ -28,7 +28,7 @@
 <p align="center">
   <a href="https://nurt.danaco-group.pl/"><b>Website</b></a> ·
   <a href="https://nurt.danaco-group.pl/docs/"><b>Documentation</b></a> ·
-  <a href="https://github.com/DanacoOfficial/danaco-nurt/releases/latest"><b>Download 0.1.17</b></a> ·
+  <a href="https://github.com/DanacoOfficial/danaco-nurt/releases/latest"><b>Download 0.1.18</b></a> ·
   <a href="CHANGELOG.md"><b>Changelog</b></a>
 </p>
 
@@ -119,8 +119,8 @@ Start with the [integration guide](docs/integrators/README.md), the [examples fo
 
 The releases up to 0.1.14 were published under the Apache License 2.0 and stay under it.
 
-Copyright © 2026 Dariusz Naharnowicz. All rights reserved.
+Copyright © 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

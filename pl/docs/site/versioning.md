@@ -2,7 +2,7 @@
 title: Wersjonowanie i wsparcie
 order: 11
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 11
 <!-- Responsibility:   Documents Versioning and support. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-11-30 -->
+<!-- Version:          0.1.18, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="versioning-and-support"></a>
 
@@ -37,6 +37,6 @@ Linux (x86_64, aarch64), macOS (x86_64, aarch64) i Windows (x86_64, aarch64).
 
 Pytania i defekty zgłasza się na adres `support@danaco-group.pl`. Podatności podlegają zasadom z [Bezpieczeństwo](security.md).
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

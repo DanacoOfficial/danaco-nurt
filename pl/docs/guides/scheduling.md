@@ -3,7 +3,7 @@ name: scheduling
 description: Uruchamianie potoków według harmonogramu z wyrażeniami cron, interwałami i godzinami.
 commands: [schedule.create, schedule.list, schedule.run, schedule.pause, schedule.resume, schedule.remove, schedule.history, run]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [schedule.create, schedule.list, schedule.run, schedule.pause, schedul
 <!-- Responsibility:   Guide: running pipelines on a schedule with cron expressions, intervals and times. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="scheduling"></a>
@@ -70,6 +70,6 @@ schedule.run "backup"
 schedule.history "backup" limit: 10
 ```
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

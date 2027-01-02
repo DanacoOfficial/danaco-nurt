@@ -2,7 +2,7 @@
 title: Integracja
 order: 9
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 9
 <!-- Responsibility:   Describes the four ways in which a host program calls Danaco Nurt and the tool name that a model sees. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-11-30 -->
+<!-- Version:          0.1.18, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="integration"></a>
 
@@ -21,7 +21,7 @@ Program hosta może wywoływać Danaco Nurt na cztery sposoby. Narzędzie widzia
 | Interfejs | Zastosowanie |
 |---|---|
 | Serwer MCP | `nurt mcp --stdio` lub `nurt mcp --http <address>` udostępnia narzędzie `nurt` |
-| JSON-RPC | `nurt serve --stdio` obsługuje `nurt-rpc/1`; opcja `--socket <path>` jest zarezerwowana i kończy się kodem wyjścia 3 |
+| JSON-RPC | `nurt serve --stdio` obsługuje `nurt-rpc/1`; `nurt serve --socket <path>` udostępnia ten sam protokół wielu klientom konta przez gniazdo Uniksa albo potok nazwany |
 | Biblioteka C | `libnurt` i `nurt.h`; korzystają z nich powiązania dla innych języków |
 | Biblioteka Rust | pakiet `nurt-core` |
 
@@ -48,6 +48,6 @@ Polecenie `nurt check` i funkcja biblioteczna `nurt_check` zwracają skutki, śc
 
 Przewodnik dla integratorów, z definicjami narzędzi dla dostawców modeli i przykładami polityk, to katalog [docs/integrators](https://github.com/DanacoOfficial/danaco-nurt/tree/main/docs/integrators) repozytorium.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -2,7 +2,7 @@
 title: Język
 order: 4
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 4
 <!-- Responsibility:   Summary of the rules of the Nurt language that the documentation uses: programs, pipelines and values. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="language"></a>
 
@@ -494,6 +494,6 @@ Pojedynczy potok z więcej niż jednym etapem zmieniającym daje `E_ONE_EFFECT`;
 - Konta, grupy, zamontowania, parametry jądra, zapora sieciowa, sieć, zegar, zasilanie i dyski oraz praca z podwyższonymi uprawnieniami przez `privilege` i `as_user`: zobacz [przewodnik administracji](../guides/administration.md).
 - Nawyki bash i PowerShell oraz ich postać w Nurt: zobacz przewodniki dla [bash](../guides/bash-migration.md) i [PowerShell](../guides/powershell-migration.md).
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

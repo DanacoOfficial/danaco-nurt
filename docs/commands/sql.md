@@ -4,7 +4,7 @@ group: documents
 summary: Run SQL statements on an SQLite database file; a statement that changes anything makes the call a change, and a change creates the database file when it does not exist.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `sql` command: run SQL statements on an SQLite database file; a statement that changes anything makes the call a change, and a change creates the database file when it does not exist. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # sql
@@ -253,6 +253,6 @@ OK sql · shown 50 of 5000 · more: next
 `query` for JSON and other structured documents, `set` for values at key
 paths, `undo` for reverting a change.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

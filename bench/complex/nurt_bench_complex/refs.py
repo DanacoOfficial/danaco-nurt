@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Text helpers for the reference solutions in bash and Danaco Nurt.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-30
+# Version:          0.1.18, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Text helpers for the reference solutions in bash and Danaco Nurt.
@@ -141,6 +141,6 @@ def commit_nurt(message: str, paths: list[str]) -> str:
     """Renders a Danaco Nurt command that commits paths."""
     return f'git.commit "." message: {nq(message)} paths: {nlist(paths)}'
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

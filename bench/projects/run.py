@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Runs an agent through the stages of a project with one tool, records the calls and judges every stage.
 # Dependencies:     bench/complex (the server of Danaco Nurt)
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-31
+# Version:          0.1.18, 2026-12-31
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Commands of the benchmark of projects.
 
@@ -280,6 +280,6 @@ def main(arguments):
 if __name__ == "__main__":
     main(sys.argv[1:])
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

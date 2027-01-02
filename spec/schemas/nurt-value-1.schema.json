@@ -14035,6 +14035,17 @@
           },
           "description": "Changes that `on_failure: undo` could not take back, each with the\nreason."
         },
+        "unread": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Path"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "First directory that the survey did not read, because the project has\nmore directories than the survey visits; what follows it is missing\nfrom the steps."
+        },
         "op": {
           "type": [
             "integer",

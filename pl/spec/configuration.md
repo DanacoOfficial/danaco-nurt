@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Configuration `nurt-config/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="configuration-nurt-config1"></a>
@@ -422,6 +422,8 @@ koszem, i są usuwane na końcu sesji konsoli lub przez te limity.
 | `documents.yaml_version` | `1.1`, `1.2` | `1.2` | wersja YAML dokumentów bez dyrektywy |
 | `documents.xml_external_entities` | wartość logiczna | `false` | rozwiązywanie encji zewnętrznych dokumentów XML |
 | `sql.busy_timeout` | czas trwania | `5s` | oczekiwanie na zablokowaną bazę SQLite |
+| `sql.lock_timeout` | czas trwania | `15s` | oczekiwanie `db.sql` i `db.restore` na zablokowaną tabelę PostgreSQL lub MySQL; MySQL liczy pełne sekundy |
+| `sql.copy_max` | rozmiar | `256mib` | największa tabela, w bajtach wierszy, której wiersze zmiana przez `db.sql` kopiuje na potrzeby `undo`; większa jest odrzucana błędem `E_LIMIT`, zanim zostanie zmieniona; kopia przechodzi przez pamięć |
 
 <a id="712-programs-http"></a>
 
@@ -479,8 +481,8 @@ klucze obejmują tylko to, czego Git nie definiuje.
 |---|---|---|---|
 | `privilege.default` | `account`, `elevated`, `auto` | `account` | wartość parametru wywołania `privilege`, gdy wywołanie go nie podaje; może ją ustawić silnik osadzający |
 | `privilege.allowed` | wartość logiczna | `true` | gdy `false`, `elevated` i `auto` kończą się błędem `E_PRIVILEGE` i przyczyną `disabled_by_configuration`; przełącznik, którym silnik osadzający stosuje swoją politykę |
-| `privilege.backends` | lista wartości `self`, `broker`, `sudo`, `doas`, `run0` | brak: lista systemowa | dozwolone backendy w kolejności prób; lista systemowa to `["self", "broker", "sudo", "doas", "run0"]` w systemie Linux, `["self", "broker", "sudo"]` w systemie macOS i `["self", "broker"]` w systemie Windows; `broker` jest raportowany jako `not_installed`, dopóki usługa `nurt-elevation` nie istnieje |
-| `privilege.group` | tekst | brak: `sudo` lub `wheel` (Linux), `admin` (macOS) | grupa uprawniona do łączenia się z usługą `nurt-elevation` |
+| `privilege.backends` | lista wartości `self`, `broker`, `sudo`, `doas`, `run0` | brak: lista systemowa | dozwolone backendy w kolejności prób; lista systemowa to `["self", "broker", "sudo", "doas", "run0"]` w systemie Linux, `["self", "broker", "sudo"]` w systemie macOS i `["self", "broker"]` w systemie Windows; `broker` to usługa podnoszenia uprawnień systemu Windows (`nurt service install --elevation`), raportowana jako `not_installed`, gdy jej nie ma, oraz w innych systemach |
+| `privilege.group` | tekst | brak: `sudo` lub `wheel` (Linux), `admin` (macOS) | grupa uprawniona do korzystania z usługi podnoszenia uprawnień w systemach Linux i macOS; systemy te nie mają takiej usługi, więc żaden backend nie czyta klucza. W systemie Windows konta wskazuje się podczas instalacji usługi |
 
 Plik projektu nie może ustawiać `privilege.*`.
 
@@ -539,6 +541,18 @@ Plik projektu nie może ustawiać `sandbox.*`.
 
 Plik projektu nie może ustawiać `remote.*`: projekt nie wybiera programu wysyłanego na inne hosty.
 
+<a id="719-container"></a>
+
+### 7.19 `[container]`
+
+| Klucz | Typ | Wartość domyślna | Znaczenie |
+|---|---|---|---|
+| `container.image_copy_max` | rozmiar | `2gib` | największy obraz, który `container` zapisuje przed jego usunięciem |
+| `container.volume_copy_max` | rozmiar | `1gib` | największy wolumen, który `container` kopiuje przed jego usunięciem |
+| `container.volume_stream_max` | rozmiar | `256mib` | największy wolumen kopiowany przez środowisko kontenerów, gdy konto nie może odczytać jego katalogu; kopia przechodzi przez pamięć |
+
+Zasób powyżej swojego limitu jest usuwany bez kopii, a usunięcie jest zgłaszane jako nieodwracalne, zanim się wykona. Plik projektu nie może ustawiać `container.*`.
+
 <a id="8-interface-for-implementations"></a>
 
 ## 8. Interfejs dla implementacji
@@ -562,6 +576,6 @@ względem zatwierdzonego pliku, każdy plik wzorcowy względem schematu,
 pierwszeństwo siedmiu poziomów dla trzech limitów retencji, reguły zaufania
 oraz poziom środowiska.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

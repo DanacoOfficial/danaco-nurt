@@ -4,7 +4,7 @@ group: documents
 summary: Change a PostgreSQL, MariaDB or MySQL database with SQL statements in one transaction, keeping a copy of the rows of the tables that they change.
 since: 0.1.16
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.16
 <!-- Responsibility:   Documents db.sql. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-30 -->
+<!-- Version:          0.1.18, 2026-12-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # db.sql
@@ -29,7 +29,7 @@ db.sql <engine> <query> url_env: <text>
 
 The statements run in one transaction, which the call begins and ends itself; `BEGIN`, `COMMIT`, `ROLLBACK`, a backslash outside a literal and the commands of the client program are refused before anything runs.
 
-Before the statements run, the engine reads all rows of every table that an `INSERT`, `UPDATE`, `DELETE`, `REPLACE` or, on PostgreSQL, `TRUNCATE` of one table changes, under a lock on the table, and writes them to a copy in its state directory. A copy of the whole table is exact for every type of column and needs no key; the cost is its size, limited to 256 MiB for a table. After the statements it reads the rows again, which gives the number of rows changed and a sample, and records the SHA-256 of the rows before and after. `undo` runs `db.restore` of the copy.
+Before the statements run, the engine reads all rows of every table that an `INSERT`, `UPDATE`, `DELETE`, `REPLACE` or, on PostgreSQL, `TRUNCATE` of one table changes, under a lock on the table, for which it waits at most `sql.lock_timeout` (15 seconds), and writes them to a copy in its state directory. A copy of the whole table is exact for every type of column and needs no key; the cost is its size, limited to `sql.copy_max` (256 MiB) for a table. After the statements it reads the rows again, which gives the number of rows changed and a sample, and records the SHA-256 of the rows before and after. `undo` runs `db.restore` of the copy.
 
 With `preview` the statements run in a transaction that is rolled back: the result gives the number of rows and a sample of the rows that would change, and nothing is committed.
 
@@ -89,12 +89,12 @@ db.sql mysql "INSERT INTO log (msg) VALUES ('a'); INSERT INTO log (msg) VALUES (
 | `E_INVALID_VALUE` | The variable does not hold a URL of the engine. | Write the URL as `postgresql://user:password@host/database` or `mysql://user:password@host/database`. |
 | `E_EXTERNAL_MISSING` | The client program (`psql`, `mysql` or `mariadb`) is not installed. | Install the client of the engine. |
 | `E_APPROVAL_REQUIRED` | No copy covers the change, for example `DROP TABLE` or a table with triggers; nothing was run. | Make a backup of your own if you need the data, then repeat the call with `approve: true`. |
-| `E_LIMIT` | A changed table holds more than 256 MiB of rows, the limit of a copy; nothing was changed. | Change such a table with the client program of the server, after a backup of your own. |
+| `E_LIMIT` | A changed table holds more rows than `sql.copy_max` (256 MiB), the limit of a copy; nothing was changed. | Raise `sql.copy_max` when the computer has the memory for the copy, or change such a table with the client program of the server, after a backup of your own. |
 
 ## Related
 
 `db.query` reads, `db.restore` puts the rows of a copy back, `sql` works on SQLite files, `undo` reverses a change.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

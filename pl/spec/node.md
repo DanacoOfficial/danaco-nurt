@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Node compatibility. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-07 -->
+<!-- Version:          0.1.18, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="node-compatibility"></a>
@@ -413,7 +413,7 @@ Kryterium wymagania D8 brzmi: istniejące skrypty i programy działają dalej. N
 
 | Element | Zachowanie |
 |---|---|
-| rejestr | domyślnie `https://registry.npmjs.org/`; `.npmrc` (projektu, użytkownika `~/.npmrc`, globalny `$PREFIX/etc/npmrc`, `NPM_CONFIG_*`, `npm_config_*`): `registry`, `@zakres:registry`, `//host/:_authToken`, `_auth`, `always-auth`, `proxy`, `https-proxy`, `noproxy`, `strict-ssl`, `cafile`, `ca`, `cache`, `prefix`, `save-exact`, `save-prefix`, `legacy-peer-deps`, `engine-strict`, `ignore-scripts`, `script-shell`, `fund`, `audit`, `omit`, `include`, `production`, `loglevel`, `progress`, `maxsockets`, `fetch-retries`, `fetch-retry-mintimeout`, `fetch-retry-maxtimeout`, `fetch-timeout`, `before` |
+| rejestr | domyślnie `https://registry.npmjs.org/`; `.npmrc` (projektu, użytkownika `~/.npmrc`, globalny `$PREFIX/etc/npmrc`, `NPM_CONFIG_*`, `npm_config_*`): `registry`, `@zakres:registry`, `//host/:_authToken`, `//host/:_auth`, `//host/:username` z `//host/:_password`, `_auth` (tylko dla rejestru domyślnego), `proxy`, `https-proxy`, `noproxy`, `strict-ssl`, `cafile`, `ca`, `cache`, `prefix`, `save-exact`, `save-prefix`, `legacy-peer-deps`, `engine-strict`, `ignore-scripts`, `script-shell`, `omit`, `include`, `production`, `loglevel` (`silent` nie wypisuje podsumowania ani nagłówka skryptu), `maxsockets`, `fetch-retries`, `fetch-retry-mintimeout`, `fetch-retry-maxtimeout`, `fetch-timeout`, `before`; `fund`, `audit`, `progress` i `always-auth` są przyjmowane i nie mają skutku |
 | metadane | żądania `GET <rejestr>/<pakiet>` z nagłówkiem `Accept: application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8`; buforowanie warunkowe (`ETag`, `If-None-Match`); pamięć podręczna w `~/.npm/_cacache` w formacie `cacache` (układ npm, aby pamięć była wspólna) |
 | tarball | pobranie, weryfikacja `integrity` (sha512 lub sha1), rozpakowanie do `node_modules/<nazwa>` z zachowaniem uprawnienia wykonywalnego, odrzucanie ścieżek wychodzących poza katalog (`..`, ścieżki bezwzględne, dowiązania poza katalogiem); katalog tymczasowy i przeniesienie atomowe |
 | rozwiązywanie zależności | algorytm zgodny z `arborist`: najwyższa pasująca wersja, własny parser zakresów npm (`^`, `~`, `>=`, `x`, `\|\|`, `-`, tagi `latest`, `next`, `beta`), automatyczne zależności peer (npm 7 i nowsze), `overrides`, aliasy `npm:`, `file:`, `link:`, `git+https:` i `github:` (przez `nurt-git`), adresy tarballi, `workspaces` z podzbiorem poleceń `-w` i `--workspaces`; `resolutions` i `workspace:*` (nie należą do npm) są ignorowane |
@@ -494,6 +494,6 @@ Maszyny: (1) Debian 13 (instalacja minimalna), (2) Windows 11 na x86_64, (3) Win
 | C20 | TypeScript | `node hello.ts` z adnotacjami wypisuje oczekiwany tekst; pliki `.mts` i `.cts` działają jako moduł ES i CommonJS; `node -e "const x: number = 1; console.log(x)"` wypisuje `1`; `node --no-strip-types hello.ts` kończy się błędem `ERR_UNKNOWN_FILE_EXTENSION` i kodem wyjścia 1; plik z `enum` kończy się błędem `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` i kodem wyjścia 1; `node --experimental-transform-types x.ts` kończy się komunikatem `bad option` i kodem wyjścia 9 | jak opisano |
 | C21 | Windows aarch64 | scenariusze C1–C10 i C15 w systemie Windows 11 aarch64 | te same wyniki co na x86_64 |
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

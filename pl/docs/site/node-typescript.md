@@ -2,7 +2,7 @@
 title: TypeScript w hoście Node
 order: 13
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 13
 <!-- Responsibility:   Documents TypeScript in the Node host. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-04 -->
+<!-- Version:          0.1.18, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # TypeScript w hoście Node
 
@@ -100,6 +100,6 @@ Usuwanie typów dotyczy `--eval` i standardowego wejścia. System modułów wyni
 
 Crate `nurt-node-typescript` usuwa typy za pomocą `swc_ts_fast_strip` 59.0.1, czyli biblioteki, którą Node.js 26.14.0 zawiera w module `amaro`, w tym samym trybie usuwania bez generowania kodu. Wynik i komunikaty błędów są takie same jak w Node.js. Ładowarka zapamiętuje przetworzony tekst pliku według skrótu jego zawartości.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

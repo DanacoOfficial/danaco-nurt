@@ -1,6 +1,6 @@
 # escape=`
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -8,7 +8,7 @@
 # Responsibility:   Container image of the Windows tasks of nurt-bench.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-04
+# Version:          0.1.18, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Image of the Windows tasks of nurt-bench: PowerShell 7, Python for the
@@ -56,6 +56,6 @@ RUN [Environment]::SetEnvironmentVariable('Path', $env:Path + ';C:\Program Files
 WORKDIR C:/nurt-bench
 ENTRYPOINT ["C:/Program Files/Danaco Nurt/nurt-bench.exe"]
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

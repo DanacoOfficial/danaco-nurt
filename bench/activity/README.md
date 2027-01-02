@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the measurement of the actions of agents in the transcripts of sessions. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Actions of agents in the transcripts of sessions
@@ -35,11 +35,11 @@ A call that holds several programs counts once for each distinct program, so the
 The host holds no key of a provider of a model, so the tasks of [`../tasks/`](../tasks/) run with a background agent of Danaco and the model of the session, in two tool profiles: `bash` and `nurt-<version>`. `agent_runs.py` prepares the runs and collects their measures from the transcripts:
 
 ```sh
-python3 -I bench/activity/agent_runs.py prepare --out runs --profiles bash,nurt-0.1.5,nurt-0.1.6,nurt-0.1.7,nurt-0.1.17 --per-domain 3
+python3 -I bench/activity/agent_runs.py prepare --out runs --profiles bash,nurt-0.1.5,nurt-0.1.6,nurt-0.1.7,nurt-0.1.18 --per-domain 3
 python3 -I bench/activity/agent_runs.py collect --out runs
 ```
 
-`prepare` takes the first tasks of every domain (public, platform linux; the held-out tasks of `holdout.json` list only identifiers and hashes, so they cannot be read) and writes, for every profile and task, `runs/<profile>/<task>/spec.json` (the prompt with the system message of the protocol, the tool of the profile, the limits and the expected result) and `runs/<profile>/<task>/root/` (the initial file tree). Whoever starts the agents gives each its prompt and its tool, writes the identifier of the session in `session.txt` and the verdict of the oracle of [`../oracles/`](../oracles/) in `verdict.txt` (`pass` or `fail`). `collect` reads the transcripts of those sessions and prints, for every profile, the number of runs, the completed ones and the mean calls, characters of the results, errors and shell calls. The tests are in `bench/activity/test_agent_runs.py`. The release 0.1.17 holds no results of these runs.
+`prepare` takes the first tasks of every domain (public, platform linux; the held-out tasks of `holdout.json` list only identifiers and hashes, so they cannot be read) and writes, for every profile and task, `runs/<profile>/<task>/spec.json` (the prompt with the system message of the protocol, the tool of the profile, the limits and the expected result) and `runs/<profile>/<task>/root/` (the initial file tree). Whoever starts the agents gives each its prompt and its tool, writes the identifier of the session in `session.txt` and the verdict of the oracle of [`../oracles/`](../oracles/) in `verdict.txt` (`pass` or `fail`). `collect` reads the transcripts of those sessions and prints, for every profile, the number of runs, the completed ones and the mean calls, characters of the results, errors and shell calls. The tests are in `bench/activity/test_agent_runs.py`. The release 0.1.18 holds no results of these runs.
 
 ## Activities of agents
 
@@ -60,6 +60,6 @@ python3 -I bench/activity/activity_gaps.py --document --date YYYY-MM-DD --root '
 
 The tests of the map are in `bench/activity/test_activity_map.py`: `cd bench/activity && python3 -B -m unittest test_activity_map test_agent_runs`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

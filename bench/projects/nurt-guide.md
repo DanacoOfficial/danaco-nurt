@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Teaches an agent that knows a shell but not Danaco Nurt the language, before the project starts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-31 -->
+<!-- Version:          0.1.18, 2026-12-31 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 LEARN DANACO NURT FIRST. You know a shell, but you do not know this tool. `./next {RUN}` gives the first goal only when you have gone through all the lessons and all the exercises; until then it lists what is missing. Take no shortcuts: what you do not learn here costs you calls in the project. Everything here happens in {RUN}-practice, a small project to play with (a library in Python with tests in a git repository, and a folder of data), with calls of the form `./step {RUN}-practice`. These calls do not count, so make as many as you need.
@@ -40,6 +40,6 @@ The description of the tool, as every agent gets it:
 
 {DESCRIPTION}
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

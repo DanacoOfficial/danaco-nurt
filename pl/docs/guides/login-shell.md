@@ -3,7 +3,7 @@ name: login-shell
 description: Nurt jako powłoka logowania konta oraz jako interpreter wywoływany przez inne programy z opcją -c, ze skryptu z linią #! albo z programem na standardowym wejściu.
 commands: [run, write, accounts.modify]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [run, write, accounts.modify]
 <!-- Responsibility:   Guide: nurt as the login shell of an account and as the interpreter that other programs call with -c, from a script with #!. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-04 -->
+<!-- Version:          0.1.18, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="login-shell"></a>
@@ -42,7 +42,7 @@ Opcje można zapisać w grupie, `nurt -lc "<program>"`. Pierwszy argument będą
 1. *Polecenie protokołu* (`git-upload-pack`, `git-receive-pack`, `git-upload-archive`, `scp -t`, `scp -f`, `rsync --server`, `sftp-server`) uruchamia swój program ze standardowymi strumieniami powłoki, bajt po bajcie. `scp`, `rsync` i `git clone` przez `ssh` działają z kontem, którego powłoką jest `nurt`.
 2. Silnik sprawdza wiersz. Program języka oraz tekst w notacji bash, który korekta tłumaczy na program (`cd /srv/app && make test`, `rm -rf build`, `ls -la`), jest wykonywany, a jego raport jest wyjściem.
 3. *Proste polecenie*, którego silnik nie zna, czyli słowa z cytowaniem `'…'`, `"…"` lub ukośnikiem odwrotnym i nic więcej z powłoki, uruchamia swój program bez powłoki, ze standardowymi strumieniami powłoki: `git-lfs-authenticate '/srv/a.git' download`.
-4. Każdy inny tekst powłoki (listy, potoki, przekierowania, zmienne, pętle), który nie ma tłumaczenia, kończy się błędem `E_SHCOMPAT_PENDING` z nazwą wiersza, dopóki interpreter zgodności `nurt` nie zostanie podłączony do pliku wykonywalnego. `nurt migrate script.sh` tłumaczy plik skryptu i wskazuje wiersze, których nie potrafi przetłumaczyć.
+4. Każdy inny tekst powłoki (listy, potoki, przekierowania, zmienne, pętle), który nie ma tłumaczenia, jest wykonywany jak `nurt bash -c`, a `nurt undo` cofa zmienione przez niego pliki. Program języka z pomyłką zachowuje własny błąd.
 
 Ścieżki względne w wierszu są rozwiązywane względem katalogu procesu: `-c` ustawia na niego parametr wywołania `base`.
 
@@ -139,6 +139,6 @@ Scenariusze są wykonywane na czystej maszynie Debian 13 z kontem testowym, któ
 | `vim`, `less` w sesji | Program wymagający terminala działa; wymaga to terminala `run`, który jest osobną zmianą tego samego wydania. |
 | `bash -c 'exit 0'` po powrocie powłoki do `/bin/bash` | Konto wróciło do bash. |
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

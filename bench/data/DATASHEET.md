@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents DATASHEET.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Datasheet: nurt-bench pairs
 
@@ -36,7 +36,7 @@ The data set is licensed under the Creative Commons Attribution 4.0
 International license (CC BY 4.0), see [`LICENSE`](LICENSE). Use of the data
 set for training and for evaluating machine learning models, including
 language models, is expressly permitted under this license. Attribution:
-"nurt-bench pairs, Dariusz Naharnowicz | Danaco, CC BY 4.0".
+"nurt-bench pairs, Dariusz Naharnowicz @Danaco Group, CC BY 4.0".
 
 ## Content
 
@@ -93,6 +93,6 @@ services; example hosts use `example.com`.
 - The programs follow version 1 of the language; later versions may accept
   other forms.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

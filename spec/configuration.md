@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Configuration `nurt-config/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Configuration `nurt-config/1`
@@ -374,6 +374,8 @@ limits.
 | `documents.yaml_version` | `1.1`, `1.2` | `1.2` | YAML version of documents without a directive |
 | `documents.xml_external_entities` | boolean | `false` | resolve external entities of XML documents |
 | `sql.busy_timeout` | duration | `5s` | wait for a locked SQLite database |
+| `sql.lock_timeout` | duration | `15s` | wait of `db.sql` and `db.restore` for a locked table of PostgreSQL or MySQL; MySQL counts whole seconds |
+| `sql.copy_max` | size | `256mib` | largest table, in bytes of rows, whose rows a change with `db.sql` copies for `undo`; a larger one is refused with `E_LIMIT` before it is changed; the copy passes through memory |
 
 ### 7.12 `[programs]`, `[http]`
 
@@ -423,8 +425,8 @@ cover only what Git does not define.
 |---|---|---|---|
 | `privilege.default` | `account`, `elevated`, `auto` | `account` | value of the call parameter `privilege` when a call does not give it; the embedding engine may set it |
 | `privilege.allowed` | boolean | `true` | when `false`, `elevated` and `auto` end with `E_PRIVILEGE` and the reason `disabled_by_configuration`; the switch with which the embedding engine applies its policy |
-| `privilege.backends` | list of `self`, `broker`, `sudo`, `doas`, `run0` | none: the list of the system | allowed backends in order of trial; the list of the system is `["self", "broker", "sudo", "doas", "run0"]` on Linux, `["self", "broker", "sudo"]` on macOS and `["self", "broker"]` on Windows; `broker` is reported as `not_installed` until the service `nurt-elevation` exists |
-| `privilege.group` | text | none: `sudo` or `wheel` (Linux), `admin` (macOS) | group allowed to connect to the service `nurt-elevation` |
+| `privilege.backends` | list of `self`, `broker`, `sudo`, `doas`, `run0` | none: the list of the system | allowed backends in order of trial; the list of the system is `["self", "broker", "sudo", "doas", "run0"]` on Linux, `["self", "broker", "sudo"]` on macOS and `["self", "broker"]` on Windows; `broker` is the elevation service of Windows (`nurt service install --elevation`), reported as `not_installed` where the service is missing and on other systems |
+| `privilege.group` | text | none: `sudo` or `wheel` (Linux), `admin` (macOS) | group allowed to use an elevation service on Linux and macOS; these systems have none, so no backend reads the key. On Windows the accounts are named at the installation of the service |
 
 A project file cannot set `privilege.*`.
 
@@ -477,6 +479,16 @@ A project file cannot set `sandbox.*`.
 
 A project file cannot set `remote.*`: a project does not choose the program that is sent to other hosts.
 
+### 7.19 `[container]`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `container.image_copy_max` | size | `2gib` | largest image that `container` saves before it removes the image |
+| `container.volume_copy_max` | size | `1gib` | largest volume that `container` copies before it removes the volume |
+| `container.volume_stream_max` | size | `256mib` | largest volume that is copied through the runtime when the account cannot read its directory; the copy passes through memory |
+
+A resource above its limit is removed without a copy, and the removal is reported as irreversible before it runs. A project file cannot set `container.*`.
+
 ## 8. Interface for implementations
 
 The module `nurt_contracts::config` provides:
@@ -498,6 +510,6 @@ against the approved file, every golden file against the schema, the
 precedence of the seven levels for the three retention limits, the trust
 rules and the environment level.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

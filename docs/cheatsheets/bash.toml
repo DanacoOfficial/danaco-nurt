@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of docs/cheatsheets/bash.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-06
+# Version:          0.1.18, 2026-12-06
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-correction-table/1"
@@ -620,6 +620,6 @@ canonical = 'session env: {"CI": "1"}'
 outcome = "corrected"
 note = "without a program after it `export` sets the variable for the later runs of the session, and `unset NAME` gives `null`; before a program the variable stays in the run (`env:`)"
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

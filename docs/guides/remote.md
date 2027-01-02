@@ -3,7 +3,7 @@ name: remote
 description: Running programs on other hosts through ssh or WinRM, without PowerShell remoting: records as results.
 commands: [remote.run, remote.exec]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,23 +11,25 @@ commands: [remote.run, remote.exec]
 <!-- Responsibility:   Guide: running programs on other hosts through ssh or WinRM, without PowerShell remoting: records as results. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remote
 
 ## Boundaries
 
-The group `remote` has two commands. `remote.run` runs a program of the language on another host and returns its records; the other host needs either an SSH server or, on Windows, the service WinRM with an HTTPS listener, and gets a temporary engine for the call when it has no `nurt`. `remote.exec` runs a command line of the host and returns its output and exit code; it needs no engine there. Neither needs PowerShell on any side.
+The group `remote` has two commands. `remote.run` runs a program of the language on another host and returns its records; the other host needs either an SSH server or, on Windows, the service WinRM, and gets a temporary engine for the call when it has no `nurt`. `remote.exec` runs a command line of the host and returns its output and exit code; it needs no engine there. Neither needs PowerShell on any side.
 
 ## Transports
 
 | `via` | What runs | Authentication | Needs on the host |
 |---|---|---|---|
 | `ssh` | the `ssh` program of the local system | a key: the agent, or `identity`; `BatchMode` forbids a question | an SSH server; for `remote.run` the program `nurt` in the path of the login, or a temporary engine that the call uploads (`engine`) to Linux, macOS or Windows |
-| `winrm` | WS-Management over HTTPS to the port 5986 | `user` and `password` with NTLM (`auth: ntlm`) or Basic (`auth: basic`) | the service WinRM with an HTTPS listener and a certificate; Basic needs `AllowBasic`; for `remote.run` the program `nurt` in the path, or a temporary engine that the call uploads (`engine`) in messages of 192 KiB |
+| `winrm` | WS-Management over HTTPS to the port 5986, or with `tls: false` over HTTP to the port 5985 with encrypted messages | `user` and `password` with NTLM (`auth: ntlm`) or Basic (`auth: basic`, HTTPS only), or the Kerberos ticket of the signed-in user (`auth: kerberos`) | the service WinRM; for HTTPS a listener with a certificate; Basic needs `AllowBasic`; Kerberos needs a host of the domain, named as the domain does; for `remote.run` the program `nurt` in the path, or a temporary engine that the call uploads (`engine`) in messages of 192 KiB |
 
-The key of an unknown ssh host is refused. A first connection can take it with `accept_new_host: true`; after that the key is in `known_hosts` and is checked. WinRM verifies the certificate of the service against the roots of the system unless `verify_tls` is false. The messages of WinRM never go over plain HTTP, because the encryption of messages that HTTP needs is not implemented; the single sign-on of Kerberos is not implemented either, so an account and a password are given. The password comes from `password` or from `NURT_REMOTE_PASSWORD`, the user from `user` or from `NURT_REMOTE_USER`; both are masked in the log and the report.
+## Keys, encryption and passwords
+
+The key of an unknown ssh host is refused. A first connection can take it with `accept_new_host: true`; after that the key is in `known_hosts` and is checked. WinRM verifies the certificate of the service against the roots of the system unless `verify_tls` is false. Over HTTP every message of WinRM is encrypted with the keys of NTLM or Kerberos, as the service requires by default; Basic has no such keys and is refused without TLS. Kerberos takes the ticket of the logon on Windows and of `kinit` on Linux and macOS, proves the identity of the host as well, and does not pass the ticket on. On Linux it needs the library `libgssapi_krb5.so.2` (package `libgssapi-krb5-2` or `krb5-libs`); the static build for musl cannot open it and logs in through the program `curl`, over HTTPS only. For NTLM and Basic the password comes from `password` or from `NURT_REMOTE_PASSWORD`, the user from `user` or from `NURT_REMOTE_USER`; both are masked in the log and the report.
 
 ## How `remote.run` works
 
@@ -50,6 +52,7 @@ What a remote program changes is recorded by the remote engine, and the local tr
 |---|---|
 | `ssh web01 uname -r` | `remote.exec "web01" "uname -r"` |
 | `Invoke-Command -ComputerName win01 -ScriptBlock { hostname }` | `remote.exec "win01" "hostname" via: winrm user: "admin"` |
+| `Invoke-Command -ComputerName win01.corp.example -ScriptBlock { hostname }` with the account of the logon | `remote.exec "win01.corp.example" "hostname" via: winrm auth: kerberos tls: false` |
 | `Invoke-Command -ComputerName win01 -ScriptBlock { Get-Service }` | `remote.run "win01" "services" via: winrm user: "admin"` |
 | `Invoke-Command -ComputerName win01 -ScriptBlock { Get-VM }` | `remote.run "win01" "vm.list" via: winrm user: "admin"` |
 | `Copy-Item -ToSession` of a tool, then `Invoke-Command` | `remote.run "win01" "disks" via: winrm user: "admin" engine: upload engine_download: true` |
@@ -68,6 +71,6 @@ What a remote program changes is recorded by the remote engine, and the local tr
 
 The unit tests run on every system: the messages of `nurt serve`, the command line of `ssh`, the SOAP messages and the steps of WinRM with a scripted connection, the upload of a temporary engine over a scripted WinRM service of a Windows host (the portions, the pipe, the sum, the cleanup and a transfer that breaks), the download of a release signed with a key of the test through `curl` and `gpg` (a valid, a broken and a foreign signature, a changed archive), the NTLM messages, and the reading of HTTP. The phases of a temporary engine run for real in the tests: on Linux through the local `sh`, on Windows through the local `cmd.exe /c`, as the login shell of OpenSSH for Windows runs them, with the PowerShell scripts of the probe, the upload, the cache and the cleanup. The scenario `tools/windows/remote-check.nurt` runs both commands against a Windows host over ssh and over WinRM and against a Linux host over ssh, and a temporary engine against Windows, Linux and macOS; the names of the hosts and of the release archives are written into it, the credentials come from the variables of the environment.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

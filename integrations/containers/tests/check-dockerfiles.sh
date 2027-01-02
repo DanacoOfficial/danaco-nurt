@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -7,7 +7,7 @@
 # Responsibility:   Static checks of the image definitions: labels, license files, build arguments, absence of compilation steps and the non-root user.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-11-27
+# Version:          0.1.18, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Static checks of the image definitions: labels, license files, build
@@ -57,10 +57,10 @@ require "$root/nurt/Dockerfile" '^ENTRYPOINT \["/usr/local/bin/nurt"\]$' 'entry 
 require "$root/ci/Dockerfile" '^USER [0-9]+:[0-9]+$' 'numeric non-root user'
 require "$root/ci/Dockerfile" 'install -y --no-install-recommends ca-certificates git' 'git and CA certificates'
 require "$root/devcontainer/Dockerfile" 'devcontainer\.metadata=' 'devcontainer metadata'
-require "$root/devcontainer/Dockerfile" '"danaco\.nurt"' 'extension recommendation'
+require "$root/devcontainer/Dockerfile" '"DanacoOfficial\.nurt"' 'extension recommendation'
 
 ((failures == 0))
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

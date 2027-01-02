@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   The projects of the benchmark: the starting files, the goals of the stages and the checks of the results.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-31
+# Version:          0.1.18, 2026-12-31
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Projects on which an agent works stage after stage, knowing only the goal of the current one.
 
@@ -890,6 +890,6 @@ def build_practice(root):
 PRACTICE = Project("practice", build_practice)
 PROJECTS = {project.name: project for project in (SITE, BUDGET, APPLICATION, ARCHIVE)}
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

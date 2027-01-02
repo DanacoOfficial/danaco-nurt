@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Specifies the compatibility of the PowerShell interpreter with PowerShell 7.5. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-24 -->
+<!-- Version:          0.1.18, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="powershell-compatibility"></a>
@@ -204,7 +204,7 @@ przyczynę.
 | `Add-Type` z C# w Linuksie i macOS bez .NET SDK | wymaga kompilatora z SDK (`E_ADD_TYPE_UNSUPPORTED`) |
 | Windows Forms, WPF i obiekty COM poza Windows | części systemu Windows |
 | Przepływy pracy z punktami kontrolnymi, wstrzymywaniem lub nazwą komputera; konfiguracje z zasobami innymi niż `File`, `Script`, `Log` i `Environment` | odrzucane z nazwą nieobsługiwanego elementu |
-| Kerberos i Basic przez WSMan po zwykłym HTTP | oba używają HTTPS (port 5986), ponieważ nie szyfrują komunikatów; NTLM i CredSSP je szyfrują i używają HTTP (port 5985), chyba że podano `-UseSSL`; `-HostName` używa SSH |
+| Basic przez WSMan po zwykłym HTTP | Basic używa HTTPS (port 5986), ponieważ nie szyfruje komunikatów; NTLM, CredSSP i Kerberos je szyfrują i używają HTTP (port 5985), chyba że podano `-UseSSL` (statyczna kompilacja musl korzysta z Kerberos przez `curl` i HTTPS); `-HostName` używa SSH |
 | PowerShell Editor Services | program .NET |
 | `System.Reflection` poza `GetType()`, `Name`, `FullName` i `GetMembers` dla typów emulowanych, `System.Data`, `System.DirectoryServices`, `System.Management` | zastąpione poleceniami cmdlet o tym samym zadaniu |
 
@@ -254,6 +254,6 @@ tym samym pull requeście.
 `tools/ps-oracle/README.md` narzędzie
 nagrywające.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

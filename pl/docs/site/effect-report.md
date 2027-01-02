@@ -2,7 +2,7 @@
 title: Raport skutków
 order: 6
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 6
 <!-- Responsibility:   Documents Effect report. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="effect-report"></a>
 
@@ -67,7 +67,7 @@ Błąd mówi, jak powtórzyć program z zatwierdzeniem: ustaw dla wywołania zmi
 
 Liczba obejmuje pliki i katalogi pod usuwanym katalogiem, gdy zmiana je zgłasza, a rozmiar celu jest większą z wartości jego rozmiaru przed zmianą i po niej. Kontrola obejmuje zmiany, które zapisuje kosz; nie obejmuje działań, których `undo` nie może odwrócić.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <a id="protected-paths"></a>
@@ -108,6 +108,6 @@ Miejsce, którego [kosz](trash.md) potrzebuje na zachowanie poprzedniej zawarto�
 
 Błąd ma stały kod. [Kody błędów](../../spec/errors.md) wymieniają kody, etap zgłaszający każdy z nich oraz status interfejsu C.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

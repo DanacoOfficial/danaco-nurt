@@ -4,7 +4,7 @@ group: remote
 summary: Uruchamia program języka na innym hoście i zwraca jego rekordy.
 since: 0.1.6
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents remote.run.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remote.run
@@ -31,7 +31,7 @@ remote.run <host> <program> [name: value]...
 
 `remote.run` uruchamia program języka na innym hoście i zwraca rekordy jego wyniku, tak że potok odczytuje odpowiedź innego komputera tak samo jak lokalną. Polecenie zastępuje `Invoke-Command` i `Enter-PSSession` dla programów Nurt i nie wymaga PowerShell po żadnej ze stron.
 
-Zdalny host uruchamia `nurt serve`, serwer JSON-RPC silnika. Program trafia do niego jako ciąg znaków komunikatu JSON, więc nie dotyka go cytowanie powłoki, a odpowiedź jest odczytywana ze standardowego wyjścia serwera. `via: ssh` (domyślnie) uruchamia program `ssh` systemu z `BatchMode`: nie zadaje pytań, więc loguje klucz z agenta albo z `identity`, a klucz nieznanego hosta jest odrzucany, chyba że `accept_new_host` ma wartość true. `via: winrm` wysyła komunikaty WS-Management przez HTTPS na port 5986 hosta z systemem Windows i loguje się przez `user` i `password` za pomocą NTLM (`auth: ntlm`) albo Basic (`auth: basic`); komunikaty nigdy nie są wysyłane przez zwykłe HTTP.
+Zdalny host uruchamia `nurt serve`, serwer JSON-RPC silnika. Program trafia do niego jako ciąg znaków komunikatu JSON, więc nie dotyka go cytowanie powłoki, a odpowiedź jest odczytywana ze standardowego wyjścia serwera. `via: ssh` (domyślnie) uruchamia program `ssh` systemu z `BatchMode`: nie zadaje pytań, więc loguje klucz z agenta albo z `identity`, a klucz nieznanego hosta jest odrzucany, chyba że `accept_new_host` ma wartość true. `via: winrm` wysyła komunikaty WS-Management przez HTTPS na port 5986 hosta z systemem Windows i loguje się przez `user` i `password` za pomocą NTLM (`auth: ntlm`) albo Basic (`auth: basic`), albo biletem Kerberos zalogowanego użytkownika (`auth: kerberos`, bez `user` i `password`). Z `tls: false` komunikaty idą przez HTTP na port 5985, zaszyfrowane kluczami NTLM albo Kerberos; komunikat nigdy nie jest wysyłany bez szyfrowania.
 
 Wynikiem są rekordy zdalnego raportu. Program, który nie daje rekordów, na przykład zmiana, daje jeden rekord z hostem, statusem, rodzajem operacji, liczbą zmian i numerem wpisu zdalnego kosza.
 
@@ -77,13 +77,14 @@ Dziennik i kosz tymczasowego silnika leżą w katalogu stanu konta na hoście (`
 | `program` | `text` | wymagany | Program języka, który zdalny silnik uruchamia, jako tekst. |
 | `dry` | `bool` | `false` | Zdalny silnik wykonuje podgląd programu zamiast jego uruchomienia. |
 | `sandbox` | `bool` | `false` | Uruchamia program w warstwie kopiowania przy zapisie sb<N> hosta Linux przez ssh: jego zapisy czekają w warstwie do sandbox.commit na tamtym hoście. |
-| `via` | `enum(ssh\|winrm)` | `ssh` | Transport: program ssh systemu albo WinRM przez HTTPS. |
+| `via` | `enum(ssh\|winrm)` | `ssh` | Transport: program ssh systemu albo WinRM. |
 | `user` | `text` | brak | Konto na hoście; NURT_REMOTE_USER, gdy pominięte; dla ssh konto logowania, gdy pominięto oba. |
 | `password` | `text` | brak | Hasło dla WinRM; maskowane w koszu i raporcie; NURT_REMOTE_PASSWORD, gdy pominięte. ssh nie pyta o hasło: użyj klucza. |
 | `domain` | `text` | brak | Domena konta dla WinRM; pusta dla konta lokalnego. |
-| `auth` | `enum(ntlm\|basic)` | `ntlm` | Uwierzytelnienie WinRM: NTLM albo Basic, gdy usługa na to pozwala. |
-| `port` | `int` | brak | Port; 22 dla ssh i 5986 dla WinRM, gdy pominięty. |
+| `auth` | `enum(ntlm\|kerberos\|basic)` | `ntlm` | Uwierzytelnienie WinRM: NTLM, bilet Kerberos zalogowanego użytkownika bez nazwy i hasła albo Basic, gdy usługa na to pozwala. |
+| `port` | `int` | brak | Port; gdy pominięty: 22 dla ssh, 5986 dla WinRM i 5985 dla WinRM z tls: false. |
 | `identity` | `text` | brak | Plik klucza prywatnego dla ssh; klucze agenta i użytkownika, gdy pominięty. |
+| `tls` | `bool` | `true` | Łączy z WinRM przez HTTPS; false używa HTTP z komunikatami szyfrowanymi kluczami NTLM albo Kerberos i jest odrzucane dla Basic. |
 | `verify_tls` | `bool` | `true` | Weryfikuje certyfikat usługi WinRM. |
 | `accept_new_host` | `bool` | `false` | Przy pierwszym połączeniu wpisuje klucz nieznanego hosta ssh do known_hosts. |
 | `nurt` | `text` | `"nurt"` | Program silnika na zdalnym hoście. |
@@ -115,7 +116,7 @@ Dziennik i kosz tymczasowego silnika leżą w katalogu stanu konta na hoście (`
 | Odwracalność | `irreversible` |
 | Implementacja | `builtin` |
 | Warunki odwracalności | Zdalny silnik zapisuje własne zmiany w koszu: cofnij je na tamtym hoście przez remote.run i undo. Z dry zdalny silnik tylko robi podgląd programu i niczego nie zmienia. |
-| External use | `system_program`: `ssh`; Przez ssh albo WinRM przez HTTPS program uruchamia `nurt serve` na zdalnym hoście, zainstalowany albo tymczasowy silnik przesłany na czas wywołania; engine_download wymaga programów curl i gpg. |
+| External use | `system_program`: `ssh`; Przez ssh albo WinRM program uruchamia `nurt serve` na zdalnym hoście, zainstalowany albo tymczasowy silnik przesłany na czas wywołania; engine_download wymaga programów curl i gpg. |
 
 <a id="examples"></a>
 
@@ -197,6 +198,6 @@ remote.run "win02" "services" via: winrm user: "admin" engine: upload engine_fil
 
 `remote.exec` uruchamia wiersz poleceń hosta i działa tam, gdzie nie zainstalowano silnika; polecenia grup `hyperv` i `iis` uruchamia się na hoście z systemem Windows przez `remote.run`, na przykład `remote.run "win01" "vm.list" via: winrm user: "admin"`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

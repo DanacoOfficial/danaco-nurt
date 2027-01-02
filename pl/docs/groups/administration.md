@@ -2,7 +2,7 @@
 group: administration
 summary: Usługi systemowe, dostawca rejestru, CIM, zapora sieciowa, trasy, DNS i zegar.
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ summary: Usługi systemowe, dostawca rejestru, CIM, zapora sieciowa, trasy, DNS 
 <!-- Responsibility:   Documents administration.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Grupa administration
@@ -339,6 +339,6 @@ uprawnieniami, a `undo` uruchamia odwrotność przez ten sam backend.
 wyliczają w swoim podglądzie partycje, systemy plików, punkty montowania oraz
 rozmiar danych, które zostaną utracone.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

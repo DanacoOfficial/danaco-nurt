@@ -4,7 +4,7 @@ group: schedule
 summary: Run, install, remove and inspect the background service.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `nurt service` command line: synopsis, options and exit codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # service
@@ -24,11 +24,11 @@ nurt service run
 nurt service install [--mode user|system]
 nurt service uninstall [--mode user|system]
 nurt service status
+nurt service install --elevation [--account <name>]...
+nurt service uninstall --elevation
 ```
 
 ## Description
-
-The privileged elevation service (`nurt service install --elevation`, `uninstall --elevation`, and its line in `nurt service status`) is not part of release 0.1.17; until it is released the elevation backend `broker` is reported as `not_installed` and elevated calls use `sudo`, `doas` or `run0`.
 
 `service` is a subcommand of the `nurt` program, not a command of the
 pipeline language. The background service hosts the free space module of the
@@ -101,6 +101,12 @@ rule. The service runs when `service.hb` exists, its `beat` is at most
 the heartbeat exists, and `ping` on the control channel answers within
 50 ms.
 
+### Elevation service
+
+On Windows `install --elevation` installs a second service, `NurtElevation`, which is the elevation backend `broker`: a call with `privilege: elevated` in a console that is not elevated then runs through it with the full rights of the same account, without the question of User Account Control. Run the command in an elevated console. The service serves the accounts of `--account` (`<account>`, `<computer>\<account>` or `<domain>\<account>`), by default the account that runs the command; another installation replaces the list and the program. It starts with the computer, runs as `LocalSystem` and uses its own copy of the program in `%ProgramFiles%\Nurt Elevation Service`, so an update of Nurt needs the command again. `uninstall --elevation` stops the service and removes it and the copy. The service reads no configuration and keeps no state. Every program of a named account can use it; the page on security describes what it grants and what bounds it. On other systems the forms end with `E_UNSUPPORTED`; `sudo`, `doas` and `run0` are the backends there.
+
+The service control manager starts the service with `nurt service run --elevation --allow <SID>...`; the form does nothing in a console.
+
 ### Control channel
 
 The control channel is the Unix socket `service.sock` in the state
@@ -134,6 +140,8 @@ or registered a remote action kind.
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `--mode` | `user` \| `system` | `install`: chosen from the host; `uninstall`: the installed mode | Installation mode. Mode `system` requires administrator rights. |
+| `--elevation` | flag | none | The elevation service of Windows instead of the background service. Requires administrator rights. |
+| `--account` | text, may be repeated | the account of the process | An account that the elevation service serves. Only with `install --elevation`. |
 
 Configuration keys read by `run`: `service.mode`, `space.heartbeat_ms`
 (default `500`), `space.heartbeat_max_age_ms` (default `2000`), `state.dir`.
@@ -148,7 +156,9 @@ runs. The other forms print one object.
 |---|---|
 | `install` | `{mode, mode_reason, backend, files, started, linger, notes}` |
 | `uninstall` | `{mode, backend, removed, notes}` |
-| `status` | `{installed, mode, running, reason, pid, started, version, linger, heartbeat_age_ms, modules}` |
+| `status` | `{installed, mode, running, reason, pid, started, version, linger, heartbeat_age_ms, modules, elevation}`; `elevation` is the state of the elevation service on Windows: `not_installed`, `running` or `stopped` |
+| `install --elevation` | `{service, accounts, program, started}`; `accounts` holds the identifiers (SID) |
+| `uninstall --elevation` | `{service, removed}` |
 
 `mode_reason` is `requested`, `no_privilege`, `server` or `desktop`.
 `backend` is `systemd_user`, `systemd_system`, `launch_agent`,
@@ -212,16 +222,23 @@ nurt service status
 installed: true  mode: user  running: true  linger: true  modules: {schedule: running, space: running}
 ```
 
+Let the account `ann` run elevated calls on Windows without an elevated console:
+
+```sh
+nurt service install --elevation --account ann
+```
+
 ## Errors
 
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `E_EXISTS` | `run`: the service already runs for this state directory; `details.pid` names it | stop the running service first |
-| `E_PRIVILEGE` | mode `system` without administrator rights; `details.required` is `administrator` | run the command as an administrator or use mode `user` |
+| `E_PRIVILEGE` | mode `system` or the elevation service without administrator rights; `details.required` is `administrator` | run the command as an administrator or use mode `user` |
 | `E_SERVICE` | the service manager refused the request or is not reachable | follow the step named in the message, for example log in with a session or use mode `system` |
 | `E_EXTERNAL_MISSING` | macOS: `launchctl` is not available; `details.program` is `launchctl` | restore the system program |
-| `E_NOT_FOUND` | `uninstall`: there is no installation manifest | the service is not installed |
-| `E_INVALID_VALUE` | `uninstall --mode` names another mode than the installed one, or two modules have the same name | use the installed mode |
+| `E_NOT_FOUND` | `uninstall`: there is no installation manifest, or no elevation service | the service is not installed |
+| `E_INVALID_VALUE` | `uninstall --mode` names another mode than the installed one, or two modules have the same name; `--account` names no account | use the installed mode; check the name of the account |
+| `E_UNSUPPORTED` | `--elevation` on another system than Windows | use `sudo`, `doas` or `run0` |
 | `E_IO` | a file of the state directory or of the service manager cannot be written | check the permissions of the directory in `details.path` |
 
 ## Related
@@ -230,6 +247,6 @@ Configuration keys `service.mode`, `space.heartbeat_ms`,
 `space.heartbeat_max_age_ms` and `state.dir`; the commands of the `schedule`
 group; `services`, `logs`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

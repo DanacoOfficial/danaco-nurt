@@ -3,7 +3,7 @@ name: whole-tasks
 description: Wykonywanie całego zadania w projekcie jednym wywołaniem task: zmiany, kroki, naprawy, sprawdzenie końcowe i commit.
 commands: [task, project.check, git.commit, undo]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [task, project.check, git.commit, undo]
 <!-- Responsibility:   Guide: carrying a whole task of a project in one call with task and reading its short result. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-31 -->
+<!-- Version:          0.1.18, 2026-12-31 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="whole-tasks"></a>
@@ -77,6 +77,6 @@ Gdy zadanie nie kończy się w czasie `wait`, odpowiedź mówi, że zadanie bieg
 
 Każda zmiana zadania jest operacją dziennika: program zmian, formatery i naprawy oraz commit. Każdą cofa `undo` z jej własnym numerem.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

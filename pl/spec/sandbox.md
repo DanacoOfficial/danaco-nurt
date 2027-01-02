@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents sandbox.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Warstwy kopiowania przy zapisie polecenia `run`
@@ -156,6 +156,8 @@ W trybie `rootless` katalog szkieletu i katalog górny nakładki należą do kon
 
 Widok otrzymuje nowe `/proc` przestrzeni procesów warstwy (`proc_fallback` i `/proc` hosta, gdy jądro go odmówi), `/sys` tylko do odczytu razem z montowaniami pod nim oraz nowe `/dev` z urządzeniami `null`, `zero`, `full`, `random`, `urandom` i `tty` hosta, własną instancją `devpts`, `shm` i dowiązaniami `fd`, `stdin`, `stdout`, `stderr` i `ptmx`. Przy `sandbox_net: block` warstwa ma własną przestrzeń sieciową z włączonym interfejsem `lo`; przy `log` i `allow` program korzysta z sieci hosta, warstwa otrzymuje notatkę `net:log` albo `net:allow`, a raport oznacza uruchomienie jako nieodwracalne z przyczyną `network`.
 
+Programy potoku bajtów są procesami potomnymi jednego procesu, który ma już tożsamość, filtr wywołań systemowych i katalog roboczy warstwy; bajty między nimi przechodzą przez potoki systemu. Ten proces otwiera pliki `stdout`, `stderr` i `tee` w widoku, więc przekierowanie jest zmianą warstwy, przekazuje programom sygnały zatrzymania i kończy się tak jak ostatni program, a z `pipefail` tak jak ostatni program, który się nie powiódł. Zapis uruchomienia przechowuje statusy w `pipe_status`, a liczbę bajtów zapisanych do plików `stdout` i `stderr` w `redirected_bytes`.
+
 <a id="5-2-export"></a>
 
 ### 5.2 Eksport
@@ -175,7 +177,7 @@ Każdy wiersz `entries.jsonl` jest jednym rekordem `change` ze `store: layer`, b
 | `delete` | `delete` | `whiteout`; `directory` dla katalogu |
 | `attributes` | `attributes` | `mode_only` |
 
-Bity `04000` i `02000` trybu pliku dają flagi `setuid` i `setgid`. Plik ma `size_before` i `hash_before` (`sha256:`) obecnej ścieżki hosta oraz `size_after` i `hash_after` kopii w `files/`. Gdy wywołanie prosi o różnicę, plik o rozmiarze najwyżej `sandbox.diff_max_bytes` bajtów, którego obie wersje są tekstem w rozpoznanym kodowaniu (UTF-8, UTF-16, windows-1250 i pozostałe), bez znaku zerowego, otrzymuje fragmenty różnicy (3 wiersze kontekstu) oraz `added` i `removed`; ścieżka pasująca do wzorca z `sandbox.diff_exclude` (`**` dowolny ciąg, `*` dowolny ciąg bez `/`, `?` jeden znak) otrzymuje `diff_omitted_secret`, większy plik `too_large_to_compare`, a inna treść `binary`. Każdy wpis jest porównywany z obecną ścieżką hosta: `conflict:exists` dla tworzonej ścieżki, która już istnieje, `conflict:missing` dla zmienianej albo usuwanej ścieżki, której już nie ma, `conflict:type_changed` dla ścieżki innego rodzaju niż podczas eksportu, a `conflict:content_not_kept` dla pliku, którego zawartości nie udało się skopiować do warstwy.
+Bity `04000` i `02000` trybu pliku dają flagi `setuid` i `setgid`. Plik ma `size_before` i `hash_before` (`sha256:`) obecnej ścieżki hosta oraz `size_after` i `hash_after` kopii w `files/`. Gdy wywołanie prosi o różnicę, plik o rozmiarze najwyżej `sandbox.diff_max_bytes` bajtów, którego obie wersje są tekstem w rozpoznanym kodowaniu (UTF-8, UTF-16, windows-1250 i pozostałe), bez znaku zerowego, otrzymuje fragmenty różnicy (3 wiersze kontekstu, najwyżej `report.diff_max_hunks`) oraz `added` i `removed`; ścieżka pasująca do wzorca z `sandbox.diff_exclude` (`**` dowolny ciąg, `*` dowolny ciąg bez `/`, `?` jeden znak) otrzymuje `diff_omitted_secret`, większy plik `too_large_to_compare`, a inna treść `binary`. Każdy wpis jest porównywany z obecną ścieżką hosta: `conflict:exists` dla tworzonej ścieżki, która już istnieje, `conflict:missing` dla zmienianej albo usuwanej ścieżki, której już nie ma, `conflict:type_changed` dla ścieżki innego rodzaju niż podczas eksportu, a `conflict:content_not_kept` dla pliku, którego zawartości nie udało się skopiować do warstwy.
 
 Raport `run … sandbox: true` ma pole `sandbox`: rekord `sandbox` warstwy z pierwszymi 20 zmianami w polu `changes`, po którym tekst raportu podaje wiersz `next` z krokami warstwy. Raport dodaje notatki `sandbox_pending` (oczekująca warstwa ze zmianami), `sandbox_limit` (notatka `sandbox_limit` magazynu albo notatka `events_limit` zdarzeń), `network_attempt` (próby połączenia z adresem spoza `127.0.0.0/8`, `::1`, `0.0.0.0` i `::`, z ich liczbą oraz pierwszymi pięcioma adresami i werdyktami), `partial_isolation` (notatki `mount_unreachable`, `alias_skipped:`, `readonly_skipped:`, `passthrough_skipped:`, `fs_readonly:`, `fs_passthrough:`, `proc_fallback`, `foreign_owner:`, `net:log` i `net:allow`) oraz `special_permission` (wpisy z `setuid`, `setgid` albo `special`).
 
@@ -378,6 +380,6 @@ Wywołanie dotyczące warstwy, której rekord ma `elevated: true`, działa z pra
 | `E_PARAM_CONFLICT` | `sandbox.discard` podaje zarówno warstwę, jak i `older_than`; `run … sandbox: "sb<N>"` podaje `sandbox_identity` inne niż tożsamość warstwy |
 | `E_PRIVILEGE` | wywołanie dotyczące warstwy wywołania podwyższonego przy `privilege.allowed = false` albo gdy jej backend nie jest dopuszczony (punkt 7.2) |
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

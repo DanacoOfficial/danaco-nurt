@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Domain 5: analysis of large logs and written reports.
 # Dependencies:     nurt_bench_complex.projects.weblogs
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-30
+# Version:          0.1.18, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Domain 5: analysis of large logs and written reports.
@@ -336,6 +336,6 @@ def scenarios() -> list[Scenario]:
         events_task("logs-004", 4), rotate_task("logs-005", 5), blocklist_task("logs-006", 6),
     ]
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

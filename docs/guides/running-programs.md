@@ -3,7 +3,7 @@ name: running-programs
 description: Running external programs, waiting for them, reading their output and recording their changes.
 commands: [run, jobs, stop, retry, assert, sleep, project.check]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [run, jobs, stop, retry, assert, sleep, project.check]
 <!-- Responsibility:   Guide: running external programs, waiting for them, reading their output and recording their changes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # running-programs
@@ -94,6 +94,6 @@ run ["./build.sh"] cwd: "/srv/app" watch: ["/srv/app/dist"] track_changes: scan
 
 In the temporary directory of the system, and in a directory that every account may write to, a change that nothing gives to the program is left out of the list and of the log. When the system does not name the writer of a file (see the section above), the automatic detection does not scan such a directory at all, because the result could not be used; the paths that the call names in `watch` or in its command are still tracked. Give the program a directory of its own in `cwd` to have its changes recorded. When the watched directory is shared (the temporary directory of the system or a directory in which other sessions changed files), the report carries `changes_scope: shared` and the note `detection_scope`; narrow `watch` to the directory that the program changes.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

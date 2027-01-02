@@ -3,7 +3,7 @@ name: administration
 description: Sprawdzanie i administrowanie systemem: usługi, dzienniki systemowe, procesy, pakiety, konta i dyski.
 commands: [services, logs, processes, ports, disks, host, environment, accounts, package.list, package.install, windows.cim, stop, container, db.sql, db.restore]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [services, logs, processes, ports, disks, host, environment, accounts,
 <!-- Responsibility:   Guide: inspecting and administering a system: services, logs, processes, packages, accounts and disks. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="administration"></a>
@@ -72,7 +72,7 @@ Nieodwracalne są `restart`, `stop` procesu oraz `run` i żądanie HTTP zmieniaj
 
 ## Zmiany baz danych wymagające zatwierdzenia
 
-Zmiana, której nie obejmuje żadna kopia, na przykład `DROP TABLE`, wykonuje się tylko z `approve: true`; bez tej opcji wywołanie kończy się błędem `E_APPROVAL_REQUIRED` i niczego nie zmienia. Kopia nie obejmuje następujących przypadków: tabele z wyzwalaczami, tabele, do których inne odwołują się z `ON DELETE CASCADE`, `SET NULL` lub `SET DEFAULT`, widoki, tabele MySQL inne niż InnoDB oraz każda inna instrukcja (definicje, `COPY`, `WITH` zmieniające dane, `TRUNCATE` w MySQL). Zmiana tabeli powyżej 256 MiB kończy się błędem `E_LIMIT` i niczego nie zmienia. Sekwencje nie są przywracane.
+Zmiana, której nie obejmuje żadna kopia, na przykład `DROP TABLE`, wykonuje się tylko z `approve: true`; bez tej opcji wywołanie kończy się błędem `E_APPROVAL_REQUIRED` i niczego nie zmienia. Kopia nie obejmuje następujących przypadków: tabele z wyzwalaczami, tabele, do których inne odwołują się z `ON DELETE CASCADE`, `SET NULL` lub `SET DEFAULT`, widoki, tabele MySQL inne niż InnoDB oraz każda inna instrukcja (definicje, `COPY`, `WITH` zmieniające dane, `TRUNCATE` w MySQL). Zmiana tabeli powyżej `sql.copy_max` (256 MiB) kończy się błędem `E_LIMIT` i niczego nie zmienia. Sekwencje nie są przywracane.
 
 <a id="containers"></a>
 
@@ -80,7 +80,7 @@ Zmiana, której nie obejmuje żadna kopia, na przykład `DROP TABLE`, wykonuje s
 
 `container` steruje Dockerem i Podmanem. `start` i `stop` cofa akcja przeciwna, `run` usunięcie kontenera. Usunięcie zachowuje kopię, zanim cokolwiek usunie: wynik `inspect` kontenera, który `create` potrafi powtórzyć, i jego warstwę zapisu zachowaną przez `commit`; archiwum tar wolumenu; `save` obrazu. `undo` uruchamia `container action: restore` kopii, uruchamia kontener, który działał, i odmawia, gdy obiekt o tej nazwie znów istnieje.
 
-Nieodwracalne, i nazwane przed wykonaniem: urządzenia, sprawdzenia kondycji i kilka sieci kontenera, sterownik wolumenu inny niż `local`, wolumen większy niż 1 GiB, wolumen nieczytelny dla konta, gdy przekracza 256 MiB albo środowisko nie ma żadnego obrazu, oraz obraz powyżej 2 GiB. Odtworzony kontener jest nowy: jego procesy i połączenia nie wracają.
+Nieodwracalne, i nazwane przed wykonaniem: urządzenia, sprawdzenia kondycji i kilka sieci kontenera, sterownik wolumenu inny niż `local`, wolumen większy niż `container.volume_copy_max` (1 GiB), wolumen nieczytelny dla konta, gdy przekracza `container.volume_stream_max` (256 MiB) albo środowisko nie ma żadnego obrazu, oraz obraz powyżej `container.image_copy_max` (2 GiB). Odtworzony kontener jest nowy: jego procesy i połączenia nie wracają.
 
 <a id="pushes-and-inverses-of-the-caller"></a>
 
@@ -235,6 +235,6 @@ steps {
 
 `when` wybiera gałąź według stanu systemu, a `each` powtarza zmianę dla listy; `preview` pokazuje wybraną gałąź i każdą iterację bez wprowadzania zmiany. Składnię opisuje [język](../site/language.md).
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

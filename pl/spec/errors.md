@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Error codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="error-codes"></a>
@@ -234,6 +234,6 @@ Klucz `correction.auto_accept` (`none` lub `case_only`, domyślnie `none`) pozwa
 
 Tekst z sekwencją ucieczki, której język nie ma (`"\d+"`, `"C:\proj\data"`), jest odczytywany według swojego miejsca. W miejscu wyrażenia regularnego jest tym wyrażeniem (`search "\d+" "/srv"` działa jako `search /\d+/ "/srv"`), a tekst zapisany jako ścieżka systemu Windows (`"C:\temp\new"`) w miejscu ścieżki jest tą ścieżką z odwrotnymi ukośnikami jako separatorami. Tekst jest zapisany jako ścieżka systemu Windows, gdy zaczyna się od litery dysku i `:\`, od `\\`, od `.\` albo od `..\`; w hoście z systemem Windows każdy tekst w miejscu ścieżki, który zawiera odwrotny ukośnik, jest odczytywany w ten sposób, więc `read "src\a.txt"` nie wymaga podwojonych odwrotnych ukośników. Tekst, w którym wszystkie odwrotne ukośniki są poprawnymi sekwencjami ucieczki (`"C:\\proj\\a.txt"`), jest odczytywany jak dotąd, a `\u` niepołączone z `{` (`"C:\users"`) jest sekwencją ucieczki, której język nie ma, a nie błędną sekwencją Unicode; `\u{…}` z nieprawidłową wartością pozostaje wszędzie `E_ESCAPE`. Te odczytania są prawdopodobne: w programie, który czyta, są stosowane i pokazywane, a w programie, który coś zmienia, odpowiedzią jest `E_AMBIGUOUS` z poprawionym programem. W każdym innym miejscu nieznana sekwencja ucieczki to `E_ESCAPE` w etapie 0, a `fix` wymienia cały program z tekstem zapisanym jako tekst surowy (`r"\d"`) oraz, dla ścieżki systemu Windows, z `/`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

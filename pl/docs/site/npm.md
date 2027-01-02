@@ -2,7 +2,7 @@
 title: Pakiety (npm i npx)
 order: 15
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 15
 <!-- Responsibility:   Documents the npm and npx personalities of Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Pakiety (npm i npx)
 
@@ -188,27 +188,52 @@ Zmienne odpowiadają zmiennym npm:
 
 ## Konfiguracja
 
-Ustawienia pochodzą, od najsłabszego do najsilniejszego, z pliku użytkownika
+Ustawienia pochodzą, od najsłabszego do najsilniejszego, z pliku globalnego
+(`<prefiks>/etc/npmrc` albo `--globalconfig`), z pliku użytkownika
 (`$HOME/.npmrc` albo `--userconfig`, albo `NPM_CONFIG_USERCONFIG`), z pliku
 `.npmrc` projektu, ze zmiennych `npm_config_<klucz>` i z opcji
 `--<klucz>=<wartość>`. Wiersz ma postać `klucz=wartość`; `;` i `#` rozpoczynają
-komentarz; `${NAZWA}` jest zastępowane zmienną środowiska.
+komentarz; `${NAZWA}` jest zastępowane zmienną środowiska. Klucze `ca`, `omit`
+i `include` mogą wystąpić w jednym pliku kilka razy, także jako `ca[]`; ich
+wartości obowiązują łącznie.
 
 | Klucz | Domyślnie | Działanie |
 |---|---|---|
 | `registry` | `https://registry.npmjs.org/` | rejestr |
 | `@<zakres>:registry` | `registry` | rejestr zakresu |
 | `//<host>/<ścieżka>/:_authToken` | brak | token wysyłany jako `Authorization: Bearer` do tego rejestru |
+| `//<host>/<ścieżka>/:_auth` | brak | dane logowania `użytkownik:hasło` w Base64, wysyłane jako `Authorization: Basic` do tego rejestru |
+| `//<host>/<ścieżka>/:username`, `//<host>/<ścieżka>/:_password` | brak | te same dane w dwóch kluczach; hasło jest w Base64 |
+| `_auth` | brak | dane logowania w Base64 dla rejestru z klucza `registry`; żaden inny rejestr ich nie dostaje |
+| `https-proxy`, `proxy` | `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` | serwer pośredniczący HTTP każdego żądania, używany przez `CONNECT`; obowiązuje pierwszy ustawiony klucz, a potem pierwsza zmienna środowiska |
+| `noproxy` | `NO_PROXY` | hosty, z którymi połączenie jest bezpośrednie, oddzielone przecinkami; nazwa obejmuje poddomeny, a `*` każdy host |
+| `strict-ssl` | `true` | `false` przyjmuje dowolny certyfikat rejestru |
+| `cafile`, `ca` | wbudowane urzędy | urzędy certyfikacji zaufane zamiast wbudowanych: plik PEM albo tekst PEM z `\n` w miejscu końców wierszy |
+| `maxsockets` | `15` | liczba jednoczesnych żądań do rejestru |
+| `fetch-timeout` | `300000` | najdłuższe żądanie w milisekundach; `0` oznacza brak limitu |
+| `fetch-retries` | `2` | liczba powtórzeń nieudanego żądania |
+| `fetch-retry-mintimeout`, `fetch-retry-maxtimeout` | `500`, `60000` | przerwa przed pierwszym powtórzeniem i najdłuższa przerwa w milisekundach |
+| `before` | brak | data, na przykład `2026-12-31`: późniejsze wersje nie są brane, a znacznik późniejszej wersji oznacza najwyższą wersję nie nowszą od niej |
 | `cache` | `$HOME/.npm/_nurt` | pamięć podręczna archiwów, opisów pakietów, pakietów npx i dowiązań |
 | `prefix` | `$HOME/.npm-global` | cel `--global` |
 | `save-exact` | `false` | zapisuje dokładne wersje |
 | `save-prefix` | `^` | przedrostek zapisywanej wersji |
 | `ignore-scripts` | `false` | nie wykonuje skryptów cyklu życia |
 | `omit` | brak | `dev`, `optional` |
+| `include` | brak | `dev`, `optional`: zachowuje to, co pomija `omit`, `--production` albo `NODE_ENV=production` |
+| `engine-strict` | `false` | kończy instalację, gdy projekt albo pakiet, który nie jest opcjonalny, wymaga w polu `engines` innego Node.js lub npm; bez tego klucza npm wypisuje ostrzeżenie, a `--force` pomija sprawdzenie |
+| `legacy-peer-deps` | `false` | nie instaluje zależności równorzędnych |
 | `script-shell` | powłoka systemu | powłoka skryptów |
 | `audit-level` | `info` | najniższy poziom ważności, przy którym `audit` kończy się błędem |
 
-`config list` ukrywa wartości kluczy zawierających `_auth`.
+`config list` ukrywa wartości kluczy zawierających `_auth` i `_password` oraz
+hasło w adresie serwera pośredniczącego.
+
+Klucze `fund`, `audit` i `progress` są przyjmowane i nie mają skutku: `install`
+nie wypisuje próśb o finansowanie, nie wykonuje audytu i nie pokazuje paska
+postępu. Klucz `always-auth` także nie ma skutku, tak jak w npm od wersji 7:
+dane logowania zawsze trafiają do swojego rejestru. Adres serwera
+pośredniczącego zaczynający się od `socks` nie jest obsługiwany.
 
 ## Kody wyjścia
 
@@ -218,6 +243,6 @@ komentarz; `${NAZWA}` jest zastępowane zmienną środowiska.
 | 1 | błąd z komunikatem `npm error ...` na strumieniu błędów; `ls` z brakującymi albo niezgodnymi zależnościami; `outdated` z nieaktualnymi pakietami; `audit` z ostrzeżeniami na poziomie `audit-level` lub wyższym |
 | inny | kod wyjścia skryptu albo polecenia uruchomionego przez `run`, `test`, `exec`, `npx` |
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -2,7 +2,7 @@
 title: Pliki wsadowe (cmd)
 order: 14
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 14
 <!-- Responsibility:   Documents the cmd interpreter of Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-24 -->
+<!-- Version:          0.1.18, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Pliki wsadowe (cmd)
 
@@ -126,6 +126,6 @@ programy nie są zapisywane.
 | `DIRCMD`, `COPYCMD` | domyślne przełączniki `dir` oraz `copy` i `move` |
 | `PROMPT`, `PATH`, `PATHEXT` | jak w `cmd.exe` |
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -7,7 +7,7 @@
 # Responsibility:   Prepares the images that the mockup scenes of mockups.py need from the sources of the identity.
 # Dependencies:     argparse, importlib.util, subprocess, sys, tempfile, pathlib, PIL
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-04
+# Version:          0.1.18, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Prepare the images that the mockup scenes of mockups.py need.
@@ -126,6 +126,6 @@ def main(argv):
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

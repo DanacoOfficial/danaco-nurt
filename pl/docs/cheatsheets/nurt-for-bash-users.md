@@ -1,7 +1,7 @@
 ---
 title: Nurt dla użytkowników basha
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -9,7 +9,7 @@ title: Nurt dla użytkowników basha
 <!-- Responsibility:   Documents Nurt for bash users. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-06 -->
+<!-- Version:          0.1.18, 2026-12-06 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="nurt-for-bash-users"></a>
 
@@ -176,6 +176,6 @@ Każdy wiersz zestawia polecenie Bash z jego postacią w Nurt. Ostatnia kolumna 
 | B63c | `xz -d /home/user/app/a.log.xz` | `decompress "/home/user/app/a.log.xz" keep: false` | poprawiane automatycznie: xz usuwa plik źródłowy, jeśli nie podano -k |
 | B63d | `cut -d, -f1,3 /home/user/app/a.csv` | `lines "/home/user/app/a.csv" \|> select text: choose(contains(text, ","), choose(len(split(text, ",")) >= 3, join([at(split(text, ","), 0), at(split(text, ","), 2)], ","), choose(len(split(text, ",")) >= 1, at(split(text, ","), 0), "")), text)` | poprawiane automatycznie: cut z ogranicznikiem jednego znaku i listą kolumn to split i select; znaki, bajty i zakresy otwarte są uruchamiane jako program |
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

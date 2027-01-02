@@ -3,7 +3,7 @@ name: interactive-shell
 description: Sesja interaktywna jako codzienna powłoka: plik startowy, aliasy, funkcje, znak zachęty, tryby edycji i przypisania klawiszy, odwołania do historii, fc oraz uzupełnianie argumentów innych programów.
 commands: [run, write, read]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [run, write, read]
 <!-- Responsibility:   Guide: the interactive session as the daily shell: the startup file, aliases, functions, the prompt, edit modes and key bindings, history references, fc, and the completion of the arguments of other programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-04 -->
+<!-- Version:          0.1.18, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="interactive-shell"></a>
@@ -196,6 +196,6 @@ Przypadki obejmują podpowiedzi z historii, `Tab`, kolory, przeszukiwanie histor
 | Znane i nieznane polecenie mają podczas pisania różne kolory | tak | tak | nie |
 | Odpowiedź na literówkę w poleceniu podaje właściwą nazwę | tak | nie | nie |
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

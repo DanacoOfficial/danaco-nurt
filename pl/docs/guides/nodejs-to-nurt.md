@@ -3,7 +3,7 @@ name: nodejs-to-nurt
 description: Formy Nurt dla tego, co skrypt Node.js robi z plikami, danymi, programami, czasem, siecią, zdarzeniami i standardowym wejściem, oraz to, co nie ma odpowiednika.
 commands: [read, write, list, find, info, create, remove, copy, move, hash, set, query, run, jobs, stop, sleep, environment, host, processes, schedule.create, http.request, http.download, http.serve, ws.connect, network.resolve, watch, stdin, assert]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [read, write, list, find, info, create, remove, copy, move, hash, set,
 <!-- Responsibility:   Documents nodejs-to-nurt.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nodejs-to-nurt
@@ -157,6 +157,6 @@ Nurt nie jest językiem ogólnego przeznaczenia dla programów dowolnej wielkoś
 
 Każdy przykład powyżej jest formą katalogu, a `nurt migrate` i korekta wiersza poleceń tłumaczą formy bash i PowerShell, a nie JavaScript.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

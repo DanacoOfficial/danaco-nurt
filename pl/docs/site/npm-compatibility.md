@@ -2,7 +2,7 @@
 title: Zgodność z pakietami npm
 order: 17
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 17
 <!-- Responsibility:   Documents the measured compatibility of Nurt with npm packages and projects. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-30 -->
+<!-- Version:          0.1.18, 2026-12-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Zgodność z pakietami npm
 
@@ -85,6 +85,6 @@ Start programu nie zawsze jest szybszy: pusty program uruchamia się w Nurcie w 
 - **`lerna`**: w powtórce npm zainstalował obok pakietu `nx` dla glibc także pakiet dla musl; Nurt instaluje tylko ten, który pasuje do maszyny.
 - **`serialport`** jest w obu przypadkach budowany ze źródeł, ale katalog budowy zawiera więcej plików pośrednich.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

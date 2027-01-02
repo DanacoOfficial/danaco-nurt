@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Container images. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-24 -->
+<!-- Version:          0.1.18, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Container images
@@ -56,7 +56,7 @@ docker buildx build \
   <context>
 ```
 
-The workflow `.github/workflows/integrations-containers.yml` stages the context from the Linux archives of a release after verifying `checksums.txt`, builds the three images, publishes them with an SBOM and provenance attestation, signs them with `cosign` (keyless) and runs `tests/smoke.sh`.
+The command of the release builds the images on a virtual machine: `tools/release/build-packages.sh <version> <directory> containers` stages the context from the static Linux archives of the release after it verified the signature and the sums of `checksums.txt`, builds the three images for both platforms with `podman`, runs `tests/smoke.sh` on each and writes them as archives in the layout of OCI.
 
 ## Tests
 
@@ -64,12 +64,12 @@ The workflow `.github/workflows/integrations-containers.yml` stages the context 
 |---|---|---|
 | `bash tests/check-dockerfiles.sh` | `bash`, `grep` | Labels, license files, numeric non-root users, no compilation steps, no floating tags. |
 | `hadolint --config .hadolint.yaml */Dockerfile` | `hadolint` | Dockerfile rules. |
-| `bash tests/smoke.sh IMAGE [nurt\|ci\|devcontainer]` | `docker` | Version output, state directory, user, labels, license files. |
+| `bash tests/smoke.sh IMAGE [nurt\|ci\|devcontainer]` | `docker`, or `podman` with `CONTAINER_ENGINE=podman` | Version output, state directory, user, labels, license files. |
 
 ## Publication
 
-Publishing requires write access to the `ghcr.io/danacoofficial` namespace through the workflow token and an OIDC identity for `cosign`.
+The channel `containers` of `tools/release/publish-channels.py` writes the archives to `ghcr.io/danacoofficial` with the login of `gh`, whose token needs the scope `write:packages`. Each image gets the tags `X.Y.Z`, `X.Y`, `X` and `latest`. A version whose tag `X.Y.Z` exists is left as it is. `publish-channels.py --check --only containers` says whether the packages are writable and publishes nothing.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Remote instances and events. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="remote-instances-and-events"></a>
@@ -114,6 +114,6 @@ To samo zdarzenie jako parametr `nurt_event_cb`:
 
 Program uruchomiony przez `run ... background: true` od razu zwraca rekord `job`. Host śledzi zadanie przez zdarzenia lub odczytuje jego wyjście przyrostowo przez `jobs <id> since: <cursor>`; `stop`, `retry` i `remove` działają na zadaniu. Subskrypcje, filtrowanie wierszy wyjścia i dostarczanie zdarzeń do kontekstu modelu należą do hosta.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

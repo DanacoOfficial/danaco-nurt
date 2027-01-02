@@ -4,7 +4,7 @@ group: documents
 summary: Zmienia bazę PostgreSQL, MariaDB lub MySQL instrukcjami SQL w jednej transakcji, zachowując kopię wierszy tabel, które zmieniają.
 since: 0.1.16
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.16
 <!-- Responsibility:   Documents db.sql. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-30 -->
+<!-- Version:          0.1.18, 2026-12-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # db.sql
@@ -33,7 +33,7 @@ db.sql <engine> <query> url_env: <text>
 
 Instrukcje działają w jednej transakcji, którą polecenie samo rozpoczyna i kończy; `BEGIN`, `COMMIT`, `ROLLBACK`, ukośnik wsteczny poza literałem i polecenia programu klienckiego są odrzucane, zanim cokolwiek się wykona.
 
-Zanim instrukcje się wykonają, silnik odczytuje pod blokadą wszystkie wiersze każdej tabeli, którą zmienia `INSERT`, `UPDATE`, `DELETE`, `REPLACE` albo, w PostgreSQL, `TRUNCATE` jednej tabeli, i zapisuje je w kopii w swoim katalogu stanu. Kopia całej tabeli jest dokładna dla każdego typu kolumny i nie wymaga klucza; kosztem jest jej rozmiar, ograniczony do 256 MiB na tabelę. Po wykonaniu instrukcji odczytuje wiersze ponownie, co daje liczbę zmienionych wierszy i próbkę, i zapisuje SHA-256 wierszy przed zmianą i po niej. `undo` uruchamia `db.restore` kopii.
+Zanim instrukcje się wykonają, silnik odczytuje pod blokadą, na którą czeka najwyżej `sql.lock_timeout` (15 sekund), wszystkie wiersze każdej tabeli, którą zmienia `INSERT`, `UPDATE`, `DELETE`, `REPLACE` albo, w PostgreSQL, `TRUNCATE` jednej tabeli, i zapisuje je w kopii w swoim katalogu stanu. Kopia całej tabeli jest dokładna dla każdego typu kolumny i nie wymaga klucza; kosztem jest jej rozmiar, ograniczony do `sql.copy_max` (256 MiB) na tabelę. Po wykonaniu instrukcji odczytuje wiersze ponownie, co daje liczbę zmienionych wierszy i próbkę, i zapisuje SHA-256 wierszy przed zmianą i po niej. `undo` uruchamia `db.restore` kopii.
 
 Z `preview` instrukcje działają w transakcji, która jest wycofywana: wynik podaje liczbę wierszy i próbkę wierszy, które by się zmieniły, i nic nie jest zatwierdzane.
 
@@ -103,7 +103,7 @@ db.sql mysql "INSERT INTO log (msg) VALUES ('a'); INSERT INTO log (msg) VALUES (
 | `E_INVALID_VALUE` | Zmienna nie zawiera adresu URL tego silnika. | Zapisz adres jako `postgresql://user:password@host/database` albo `mysql://user:password@host/database`. |
 | `E_EXTERNAL_MISSING` | Program kliencki (`psql`, `mysql` lub `mariadb`) nie jest zainstalowany. | Zainstaluj klienta tego silnika. |
 | `E_APPROVAL_REQUIRED` | Żadna kopia nie obejmuje zmiany, na przykład `DROP TABLE` albo zmiany tabeli z wyzwalaczami; nic się nie wykonało. | Jeśli dane są potrzebne, wykonaj własną kopię, a potem powtórz wywołanie z `approve: true`. |
-| `E_LIMIT` | Zmieniana tabela ma ponad 256 MiB wierszy, czyli więcej niż mieści kopia; nic się nie zmieniło. | Zmień taką tabelę programem klienckim serwera, po wykonaniu własnej kopii. |
+| `E_LIMIT` | Zmieniana tabela ma więcej wierszy niż `sql.copy_max` (256 MiB), czyli więcej niż mieści kopia; nic się nie zmieniło. | Zwiększ `sql.copy_max`, gdy komputer ma pamięć na kopię, albo zmień taką tabelę programem klienckim serwera, po wykonaniu własnej kopii. |
 
 <a id="related"></a>
 
@@ -111,6 +111,6 @@ db.sql mysql "INSERT INTO log (msg) VALUES ('a'); INSERT INTO log (msg) VALUES (
 
 `db.query` czyta, `db.restore` wstawia wiersze kopii z powrotem, `sql` działa na plikach SQLite, `undo` cofa zmianę.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

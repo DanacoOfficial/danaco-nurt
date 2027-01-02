@@ -3,7 +3,7 @@ name: login-shell
 description: Nurt as the login shell of an account and as the interpreter that other programs call with -c, from a script with #! or with the program on the standard input.
 commands: [run, write, accounts.modify]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [run, write, accounts.modify]
 <!-- Responsibility:   Guide: nurt as the login shell of an account and as the interpreter that other programs call with -c, from a script with #!. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # login-shell
@@ -36,7 +36,7 @@ The options can be written in a group, `nurt -lc "<program>"`. A first argument 
 1. A *protocol command* (`git-upload-pack`, `git-receive-pack`, `git-upload-archive`, `scp -t`, `scp -f`, `rsync --server`, `sftp-server`) starts its program with the standard streams of the shell, byte for byte. `scp`, `rsync` and `git clone` over `ssh` work with an account whose shell is `nurt`.
 2. The engine checks the line. A program of the language, and text in bash notation that the correction translates into a program (`cd /srv/app && make test`, `rm -rf build`, `ls -la`), is run, and its report is the output.
 3. A *simple command* that the engine does not know, words with `'…'`, `"…"` or backslash quoting and nothing else of the shell, starts its program without a shell, with the standard streams of the shell: `git-lfs-authenticate '/srv/a.git' download`.
-4. Any other shell text (lists, pipes, redirections, variables, loops) that has no translation ends with the error `E_SHCOMPAT_PENDING` and names the line, until the compatibility interpreter of `nurt` is connected to the executable. `nurt migrate script.sh` translates a script file and names the lines it cannot translate.
+4. Any other shell text (lists, pipes, redirections, variables, loops) without a translation runs as `nurt bash -c`, and `nurt undo` takes back its files. A program of the language with a mistake keeps its own error.
 
 The relative paths of a line are resolved against the directory of the process: `-c` sets the call parameter `base` to it.
 
@@ -117,6 +117,6 @@ The scenarios are run on a clean Debian 13 machine with a test account whose she
 | `vim`, `less` in the session | A program that needs a terminal works; this needs the terminal of `run`, which is a separate change of the same release. |
 | `bash -c 'exit 0'` with the shell back to `/bin/bash` | The account is back on bash. |
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

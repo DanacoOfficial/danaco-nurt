@@ -4,7 +4,7 @@ group: sandbox
 summary: Wymienia zmiany warstwy jako rekordy change z store layer, czyli to, co jej program utworzył, zmienił i usunął, w porównaniu z obecnym stanem systemu; system pozostaje nietknięty.
 since: 0.1.14
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.14
 <!-- Responsibility:   Documents sandbox.changes.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 
@@ -43,7 +43,7 @@ Wpis z bitem setuid albo setgid ma flagę `setuid` albo `setgid`; plik specjalny
 
 Katalog, który program usunął i utworzył ponownie, jest porównywany z katalogiem systemu nazwa po nazwie: plik zapisany ponownie z tą samą treścią i trybem nie jest zmianą, a plik, który nie został zapisany ponownie, jest usuniętą ścieżką.
 
-Z `diff: true` plik tekstowy o rozmiarze najwyżej `sandbox.diff_max_bytes` bajtów otrzymuje fragmenty różnicy w `diff` oraz liczby wierszy w `added` i `removed`. Plik pasujący do wzorca z `sandbox.diff_exclude` ma flagę `diff_omitted_secret` i nie ma różnicy, większy plik ma `too_large_to_compare`, a treść, która nie jest tekstem w żadnym znanym kodowaniu, ma `binary`.
+Z `diff: true` plik tekstowy o rozmiarze najwyżej `sandbox.diff_max_bytes` bajtów otrzymuje fragmenty różnicy w `diff`, najwyżej `report.diff_max_hunks`, oraz liczby wierszy w `added` i `removed`. Plik pasujący do wzorca z `sandbox.diff_exclude` ma flagę `diff_omitted_secret` i nie ma różnicy, większy plik ma `too_large_to_compare`, a treść, która nie jest tekstem w żadnym znanym kodowaniu, ma `binary`.
 
 Każdy wpis jest porównywany z obecnym stanem systemu. `conflict:exists` oznacza ścieżkę, którą warstwa tworzy, a system już ma, `conflict:missing` ścieżkę, którą warstwa zmienia albo usuwa, a której system już nie ma, `conflict:type_changed` ścieżkę, która nie jest już tego rodzaju co wtedy, gdy program ją zmieniał, `conflict:changed_in_system` plik lub katalog, który system zmienił po rozpoczęciu uruchomienia, `conflict:symlink_in_path` ścieżkę pod dowiązaniem symbolicznym, a `conflict:content_not_kept` plik, którego treści nie udało się skopiować do warstwy. Porównanie jest tym, które wykonuje `sandbox.commit`, więc wpisy wymieniane przez `conflicts: true` to wpisy, dla których zatwierdzenie jest odmawiane, a liczba `conflicts` w `sandbox.list` i `sandbox.show` je zlicza.
 
@@ -127,6 +127,6 @@ sandbox.changes "sb3" |> filter action == "delete" |> count
 
 `run` z `sandbox: true`, `sandbox.show`, `sandbox.list`, `sandbox.discard`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

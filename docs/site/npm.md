@@ -2,7 +2,7 @@
 title: Packages (npm and npx)
 order: 15
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 15
 <!-- Responsibility:   Documents the npm and npx personalities of Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Packages (npm and npx)
 
@@ -188,27 +188,51 @@ variables are those of npm:
 
 ## Configuration
 
-The settings come, from the weakest to the strongest, from the user file
+The settings come, from the weakest to the strongest, from the global file
+(`<prefix>/etc/npmrc`, or `--globalconfig`), the user file
 (`$HOME/.npmrc`, or `--userconfig`, or `NPM_CONFIG_USERCONFIG`), the file
 `.npmrc` of the project, the variables `npm_config_<key>` and the options
 `--<key>=<value>`. A line is `key=value`; `;` and `#` start a comment;
-`${NAME}` is replaced by the environment variable.
+`${NAME}` is replaced by the environment variable. The keys `ca`, `omit` and
+`include` may stand several times in one file, also as `ca[]`; their values count
+together.
 
 | Key | Default | Effect |
 |---|---|---|
 | `registry` | `https://registry.npmjs.org/` | the registry |
 | `@<scope>:registry` | `registry` | the registry of a scope |
 | `//<host>/<path>/:_authToken` | none | the token sent as `Authorization: Bearer` to that registry |
+| `//<host>/<path>/:_auth` | none | the login `user:password` in Base64, sent as `Authorization: Basic` to that registry |
+| `//<host>/<path>/:username`, `//<host>/<path>/:_password` | none | the same login in two keys; the password is in Base64 |
+| `_auth` | none | the login in Base64 for the registry of the key `registry`; no other registry gets it |
+| `https-proxy`, `proxy` | `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` | the HTTP proxy of every request, reached with `CONNECT`; the first key that is set counts, then the first variable of the environment |
+| `noproxy` | `NO_PROXY` | the hosts that are reached without the proxy, separated by commas; a name covers its subdomains, `*` covers every host |
+| `strict-ssl` | `true` | `false` accepts any certificate of the registry |
+| `cafile`, `ca` | the built-in authorities | the authorities that are trusted instead: a PEM file, or PEM text with `\n` for the line breaks |
+| `maxsockets` | `15` | the requests to the registry at the same time |
+| `fetch-timeout` | `300000` | the longest request in milliseconds; `0` sets no limit |
+| `fetch-retries` | `2` | how often a failed request is repeated |
+| `fetch-retry-mintimeout`, `fetch-retry-maxtimeout` | `500`, `60000` | the pause before the first repetition and the longest pause in milliseconds |
+| `before` | none | a date such as `2026-12-31`: later versions are not taken, and a tag on a later version stands for the highest version up to it |
 | `cache` | `$HOME/.npm/_nurt` | the cache of tarballs, of package documents, of npx packages and of the links |
 | `prefix` | `$HOME/.npm-global` | the target of `--global` |
 | `save-exact` | `false` | records exact versions |
 | `save-prefix` | `^` | the prefix of a recorded version |
 | `ignore-scripts` | `false` | runs no lifecycle scripts |
 | `omit` | none | `dev`, `optional` |
+| `include` | none | `dev`, `optional`: keeps what `omit`, `--production` or `NODE_ENV=production` leaves out |
+| `engine-strict` | `false` | ends the installation when the project or a package that is not optional needs another Node.js or npm by its field `engines`; without the key npm prints a warning, and `--force` skips the check |
+| `legacy-peer-deps` | `false` | does not install peer dependencies |
 | `script-shell` | the system shell | the shell of the scripts |
 | `audit-level` | `info` | the lowest severity that makes `audit` fail |
 
-`config list` hides the values of keys with `_auth`.
+`config list` hides the values of keys with `_auth` and `_password`, and the
+password in the address of a proxy.
+
+`fund`, `audit` and `progress` are accepted and have no effect: `install` prints
+no requests for funding, runs no audit and shows no progress bar. `always-auth`
+has no effect either, as in npm since version 7: a login always goes to its own
+registry. An address that begins with `socks` is not supported as a proxy.
 
 ## Exit codes
 
@@ -218,6 +242,6 @@ The settings come, from the weakest to the strongest, from the user file
 | 1 | a failure, with a message `npm error ...` on the error stream; `ls` with missing or invalid dependencies; `outdated` with outdated packages; `audit` with advisories at or above `audit-level` |
 | other | the exit code of the script or command run by `run`, `test`, `exec`, `npx` |
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

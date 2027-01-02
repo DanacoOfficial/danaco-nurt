@@ -3,7 +3,7 @@ name: powershell-migration
 description: Nawyki z PowerShell i sposób, w jaki Nurt je poprawia, tłumaczy lub odrzuca.
 commands: [list, find, read, write, search, copy, move, remove, create, rename, info, filter, select, sort, first, group, summarize, run, services, evaluate, describe, windows.cim]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [list, find, read, write, search, copy, move, remove, create, rename, 
 <!-- Responsibility:   Guide: habits from PowerShell and how Nurt corrects, translates or rejects them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="powershell-migration"></a>
@@ -119,7 +119,7 @@ Zadanie harmonogramu jest harmonogramem Nurt (polecenia `schedule`). `Start-Sche
 
 ## Podwyższanie uprawnień
 
-`Start-Process -Verb RunAs`, opakowania podobne do `sudo` oraz uruchamianie konsoli jako administrator nie mają tłumaczenia tekstowego. Należy podać parametr wywołania `privilege: elevated` (lub `as_user` w systemach Linux i macOS) na etapie, który wymaga uprawnień; w systemie Windows backend `self` działa w tym samym procesie, gdy konsola ma podwyższone uprawnienia. Usługa podwyższania uprawnień (backend `broker`) nie jest zaimplementowana w tym wydaniu: kod zgłasza ten backend jako `not_installed` (tak jak `nurt service status`), więc konsola bez podwyższonych uprawnień nie może uruchomić w systemie Windows etapu z `privilege: elevated`, a wywołanie kończy się błędem `E_PRIVILEGE`.
+`Start-Process -Verb RunAs`, opakowania podobne do `sudo` oraz uruchamianie konsoli jako administrator nie mają tłumaczenia tekstowego. Należy podać parametr wywołania `privilege: elevated` (lub `as_user` w systemach Linux i macOS) na etapie, który wymaga uprawnień; w systemie Windows backend `self` działa w tym samym procesie, gdy konsola ma podwyższone uprawnienia. W konsoli bez podwyższonych uprawnień etap działa przez usługę podnoszenia uprawnień (backend `broker`), którą administrator instaluje raz dla wskazanych kont poleceniem `nurt service install --elevation`; bez tej usługi wywołanie kończy się błędem `E_PRIVILEGE`, który wskazuje to polecenie.
 
 <a id="common-parameters"></a>
 
@@ -380,7 +380,7 @@ Kultura pochodzi w systemie Windows z ustawień regionalnych konta wraz ze zmian
 |---|---|
 | moduły | `Import-Module`, manifesty `.psd1`, skrypty `.psm1`, `Export-ModuleMember`, `$env:PSModulePath`, `Install-Module` z PowerShell Gallery |
 | zadania | `Start-Job`, `Start-ThreadJob`, `ForEach-Object -Parallel`, `Receive-Job`, `Wait-Job` |
-| zdalne wykonanie | `Invoke-Command`, `New-PSSession` i `Enter-PSSession`: `-ComputerName` z protokołem zdalnym przez WS-Management (NTLM lub CredSSP po HTTP i HTTPS, Basic albo bilet Kerberos po HTTPS), `-HostName` i `-SSHTransport` przez natywne polecenia zdalne Nurt po SSH |
+| zdalne wykonanie | `Invoke-Command`, `New-PSSession` i `Enter-PSSession`: `-ComputerName` z protokołem zdalnym przez WS-Management (NTLM, CredSSP albo bilet Kerberos po HTTP i HTTPS, Basic po HTTPS), `-HostName` i `-SSHTransport` przez natywne polecenia zdalne Nurt po SSH |
 | przepływy pracy | `workflow` z `parallel`, `sequence`, `InlineScript` i `foreach -Parallel` |
 | konfiguracja żądanego stanu | `configuration` z `Node`, `Import-DscResource` i zasobami `File`, `Script`, `Log` i `Environment`; `Start-DscConfiguration`, `Test-DscConfiguration`, `Get-DscConfiguration`, `Get-DscResource` i `Invoke-DscResource` na tym komputerze |
 
@@ -411,6 +411,6 @@ Cmdlety plików, procesów i usług działają przez silnik Nurt. Każda zmiana 
 
 Interpreter sprawia, że migracja jest opcjonalna. `nurt migrate script.ps1` nadal tłumaczy skrypt na program Nurt, co daje krótsze wyjście Nurt i transakcje `steps`, jak opisują wcześniejsze sekcje.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

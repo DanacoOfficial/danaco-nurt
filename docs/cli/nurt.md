@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Reference of the `nurt` executable: invocation, interactive session and the protocol servers that it hosts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt
@@ -96,7 +96,7 @@ Other programs (`login`, `su -`, `sshd`, `make`, `npm`, the hooks of `git`, edit
 
 The options can be grouped (`-lc`). The name under which the executable is started also selects the mode: a name that starts with `-` (`-nurt`, the name that `login`, `su -` and `sshd` give to the shell of an account) adds `--login`, and the name `sh`, `bash`, `dash` or `ash` adds `--posix`. This is an exception to the rule that the language has no options with a dash: the shell options are accepted only as the first arguments.
 
-`-c` runs the line in this order. A protocol command (`git-upload-pack`, `git-receive-pack`, `git-upload-archive`, `scp -t`, `scp -f`, `rsync --server`, `sftp-server`) starts its program with the standard streams of the shell. A line that the engine accepts, a program of the language or text in bash notation that the correction translates, is run and reported. A simple command that the engine does not know starts its program without a shell with the standard streams. Other shell text ends with the error `E_SHCOMPAT_PENDING` until the compatibility interpreter is connected; no step starts `/bin/sh`. The guide `login-shell` describes the setup of an account, the files of the profile, the packages that list `nurt` in `/etc/shells`, the return to bash and the scenarios of the acceptance check.
+`-c` runs the line in this order. A protocol command (`git-upload-pack`, `git-receive-pack`, `git-upload-archive`, `scp -t`, `scp -f`, `rsync --server`, `sftp-server`) starts its program with the standard streams of the shell. A line that the engine accepts, a program of the language or text in bash notation that the correction translates, is run and reported. A simple command that the engine does not know starts its program without a shell with the standard streams. Other shell text, which has no translation, runs with the interpreter of bash in the same program, as `nurt bash -c`, and its exit status is the one of the line; the words after the line are `$0`, `$1` and so on. A program of the language with a mistake keeps its own error and never goes to that interpreter. No step starts `/bin/sh`. The guide `login-shell` describes the setup of an account, the files of the profile, the packages that list `nurt` in `/etc/shells`, the return to bash and the scenarios of the acceptance check.
 
 Exit code: the code of the program that ran; for a program of the language see `exit-codes.md`.
 
@@ -467,16 +467,20 @@ nurt serve --stdio | --socket <path> [--framing ndjson|content-length] [--stub <
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `--stdio` | flag | none | Serves one client on the standard input and output. |
-| `--socket <path>` | path | none | Reserved for a local socket transport. The option is recognised and ends with exit code 3 in release 0.1.17; connect with `--stdio`. |
+| `--socket <path>` | path | none | Serves any number of clients of the account on a Unix domain socket at `<path>`, on Windows on the named pipe `\\.\pipe\<name>`. |
 | `--framing` | `ndjson` or `content-length` | `ndjson` | Framing of the messages. |
 | `--stub <directory>` | path | none | Answers requests from recorded cases instead of the engine. Needs the `stub` feature; without it the command ends with exit code 3. |
 
 Exactly one attachment is required. Nothing is written to the standard output except protocol messages, and no banner is printed. The exit code is 0 after `shutdown` or at the end of the input and 1 when the input cannot be read or the output cannot be written. Invalid arguments end with exit code 2.
 
-Example:
+With `--socket` every connection has its own session, as a process started with `--stdio` has, and the end of one connection does not end the others. Only the account that started the server can connect: the socket has mode 0600, and the pipe admits the account and `SYSTEM` and refuses clients of other computers. A socket file that no process serves is replaced; a path that another process serves, or that is another file, ends the command with exit code 1. The server runs until `SIGTERM`, `SIGINT` or `SIGHUP`, then closes the connections, removes the socket and ends with exit code 0; on Windows the pipe ends with the process.
+
+Examples:
 
 ```
 nurt serve --stdio
+nurt serve --socket /run/user/1000/nurt.sock
+nurt serve --socket \\.\pipe\nurt-editor
 ```
 
 ## `mcp`
@@ -568,6 +572,7 @@ Syntax:
 
 ```
 nurt service install | uninstall | status | run
+nurt service install --elevation [--account <name>]... | uninstall --elevation
 ```
 
 Without the component in the build the command ends with exit code 3.
@@ -822,6 +827,6 @@ before any other argument and only as the single argument, because the
 helper must start with one thread. On a system other than Linux and in a
 build without the group `sandbox` it ends with code 125.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

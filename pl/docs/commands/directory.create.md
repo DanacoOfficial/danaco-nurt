@@ -4,7 +4,7 @@ group: directory
 summary: Tworzy użytkownika, grupę, komputer lub jednostkę organizacyjną w katalogu.
 since: 0.1.6
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents directory.create.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # directory.create
@@ -165,6 +165,6 @@ directory.create kind: user name: "carol" preview: true
 
 Gdy operacja hasła nowego użytkownika zawiedzie po utworzeniu obiektu, polecenie kończy się błędem serwera i podaje, że część zmiany została zastosowana; konto istnieje jako wyłączone, a `directory.password` powtarza drugi krok.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

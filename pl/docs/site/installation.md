@@ -2,7 +2,7 @@
 title: Instalacja
 order: 2
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Installation of Danaco Nurt: the executable for each operating system, the supported systems and the ways to install it. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-24 -->
+<!-- Version:          0.1.18, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="installation"></a>
 
@@ -46,10 +46,15 @@ Program instalacyjny dla Windows wymaga Windows 10 w wersji 1809 (kompilacja 177
 | Kanał | Identyfikator | Stan |
 |---|---|---|
 | Wydanie GitHub | `github.com/DanacoOfficial/danaco-nurt` | archiwa i `checksums.txt` |
-| Obraz kontenera | `ghcr.io/danacoofficial/nurt` | publikowany przez przepływ pracy `integrations-containers.yml` |
-| winget | `Danaco.Nurt` | zgłaszany przez przepływ pracy `packaging-winget.yml` po publikacji wydania |
-| NuGet (powiązanie biblioteki) | `Danaco.Nurt` | niepublikowane; repozytorium nie ma etapu publikacji |
-| Maven (powiązanie biblioteki) | `pl.danaco-group:nurt` | niepublikowane; repozytorium nie ma etapu publikacji |
+| Obraz kontenera | `ghcr.io/danacoofficial/nurt` | publikowany z każdym wydaniem |
+| winget | `Danaco.Nurt` | zgłaszany po publikacji wydania; dostępny po przyjęciu pakietu przez Microsoft |
+| apt, dnf | `nurt` | publikowane z każdym wydaniem |
+| Homebrew, Scoop | `danacoofficial/nurt/nurt`, `danaco/nurt` | publikowane z każdym wydaniem |
+| Chocolatey | `nurt` | zgłaszany z każdym wydaniem; wersja jest dostępna po przeglądzie |
+| npm | `@danaco-nurt/nurt` | publikowany z każdym wydaniem |
+| PyPI | `nurt` | publikowany z każdym wydaniem |
+| NuGet (powiązanie biblioteki) | `Danaco.Nurt` | publikowane z każdym wydaniem |
+| Maven (powiązanie biblioteki) | `pl.danaco-group:nurt` | publikowane z każdym wydaniem |
 
 Każde wydanie publikuje sumy SHA-256 swoich artefaktów w pliku `checksums.txt` oraz odłączony podpis OpenPGP tego pliku w `checksums.txt.asc`. Wydania od 0.1.8 są podpisane kluczem o odcisku `F6F1 FF0D A87F DE26 E453  7B50 C54E D0C4 ED9C 0643`, a wydania od 0.1.0 do 0.1.7 kluczem o odcisku `5BEC C5F4 067A 8392 8961  8DB7 65E3 E606 1204 E0FC`. Instalatory `install.sh` i `install.ps1` weryfikują sumę, zanim umieszczą plik wykonywalny.
 
@@ -254,6 +259,6 @@ Polecenie wypisuje wersję, wiersz z prawami autorskimi i licencję; format opis
 
 Program jest bezpłatny do użytku prywatnego i komercyjnego na licencji Danaco Nurt License 1.0. Dystrybucje zawierają pliki `LICENSE`, `NOTICE` i `THIRD-PARTY-NOTICES`. Zasady używania nazwy opisuje [Zgodność](compatibility.md).
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

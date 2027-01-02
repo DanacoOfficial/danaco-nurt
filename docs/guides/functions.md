@@ -3,7 +3,7 @@ name: functions
 description: Define and call functions of a program with define, results, return, recursion, calls in expressions and in arguments of stages, closures and the call of a function by name.
 commands: [evaluate, eval]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [evaluate, eval]
 <!-- Responsibility:   Guide: define and call functions of a program with define, results, return, recursion, calls in expressions and in arguments of stages, closures and the call of a function by name. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # functions
@@ -64,6 +64,6 @@ when apply("double", 21) == 42 {
 
 `import "/srv/lib/deploy.nurt"` loads the functions of a file before the program is bound. The file holds only `define` and `import` statements.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

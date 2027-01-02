@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Danaco Nurt devcontainer Feature. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-11-28 -->
+<!-- Version:          0.1.18, 2026-11-28 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Danaco Nurt devcontainer Feature
@@ -51,8 +51,8 @@ Environment variables for testing against a different release location:
 | `bash test/install-offline.sh` | `bash`, `curl`, `tar`, `sha256sum` | Version selection, checksum verification and installation against a release tree in a temporary directory. |
 | `devcontainer features test --project-folder . --features nurt` | `@devcontainers/cli`, Docker, network | Scenarios in `test/nurt`: default options, major prefix, Alpine image. |
 
-The workflow `.github/workflows/integrations-devcontainer.yml` runs both and publishes the Feature to `ghcr.io/danacoofficial/features/nurt` when a release is published.
+The workflow `.github/workflows/integrations-devcontainer.yml` runs both on request. The command of the release packs the Feature (`tools/release/build-packages.sh`) and publishes it to `ghcr.io/danacoofficial/features/nurt` (the channel `containers` of `tools/release/publish-channels.py`) when `version` in `src/nurt/devcontainer-feature.json` is not published yet. A change of `install.sh` or of the metadata therefore needs a new version.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

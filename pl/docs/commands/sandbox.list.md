@@ -4,7 +4,7 @@ group: sandbox
 summary: Wyświetla warstwy sesji w kolejności numerów wraz ze stanem, rozmiarami i kolejnymi krokami; najpierw usuwa warstwy, których retencja już nie przechowuje.
 since: 0.1.14
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.14
 <!-- Responsibility:   Documents sandbox.list.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-19 -->
+<!-- Version:          0.1.18, 2026-12-19 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 
@@ -123,6 +123,6 @@ sandbox.list all_sessions: true limit: 3 |> select id state session used
 
 `sandbox.show`, `sandbox.discard`, `sandbox.check`, `run`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

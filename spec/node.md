@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Node compatibility. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Node compatibility
@@ -508,7 +508,7 @@ them. Variant B starts in milliseconds and its installations are undoable.
 
 | Element | Behavior |
 |---|---|
-| registry | by default `https://registry.npmjs.org/`; `.npmrc` (project, user `~/.npmrc`, global `$PREFIX/etc/npmrc`, `NPM_CONFIG_*`, `npm_config_*`): `registry`, `@scope:registry`, `//host/:_authToken`, `_auth`, `always-auth`, `proxy`, `https-proxy`, `noproxy`, `strict-ssl`, `cafile`, `ca`, `cache`, `prefix`, `save-exact`, `save-prefix`, `legacy-peer-deps`, `engine-strict`, `ignore-scripts`, `script-shell`, `fund`, `audit`, `omit`, `include`, `production`, `loglevel`, `progress`, `maxsockets`, `fetch-retries`, `fetch-retry-mintimeout`, `fetch-retry-maxtimeout`, `fetch-timeout`, `before` |
+| registry | by default `https://registry.npmjs.org/`; `.npmrc` (project, user `~/.npmrc`, global `$PREFIX/etc/npmrc`, `NPM_CONFIG_*`, `npm_config_*`): `registry`, `@scope:registry`, `//host/:_authToken`, `//host/:_auth`, `//host/:username` with `//host/:_password`, `_auth` (for the default registry only), `proxy`, `https-proxy`, `noproxy`, `strict-ssl`, `cafile`, `ca`, `cache`, `prefix`, `save-exact`, `save-prefix`, `legacy-peer-deps`, `engine-strict`, `ignore-scripts`, `script-shell`, `omit`, `include`, `production`, `loglevel` (`silent` prints no summary and no banner of a script), `maxsockets`, `fetch-retries`, `fetch-retry-mintimeout`, `fetch-retry-maxtimeout`, `fetch-timeout`, `before`; `fund`, `audit`, `progress` and `always-auth` are accepted and have no effect |
 | metadata | requests `GET <registry>/<package>` with the header `Accept: application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8`; conditional caching (`ETag`, `If-None-Match`); the cache in `~/.npm/_cacache` in the `cacache` format (the layout of npm, so that the cache is shared) |
 | tarball | download, verification of `integrity` (sha512 or sha1), extraction to `node_modules/<name>` keeping the executable permission, rejection of paths that leave the directory (`..`, absolute paths, links outside the directory); a temporary directory and an atomic move |
 | dependency resolution | an algorithm compatible with `arborist`: the highest matching version, an own parser of npm ranges (`^`, `~`, `>=`, `x`, `\|\|`, `-`, tags `latest`, `next`, `beta`), automatic peer dependencies (npm 7 and later), `overrides`, aliases `npm:`, `file:`, `link:`, `git+https:` and `github:` (through `nurt-git`), tarball URLs, `workspaces` with the subset of commands `-w` and `--workspaces`; `resolutions` and `workspace:*` (not part of npm) are ignored |
@@ -593,6 +593,6 @@ are excluded).
 | C20 | TypeScript | `node hello.ts` with annotations prints the expected text; `.mts` and `.cts` files run as ES module and CommonJS; `node -e "const x: number = 1; console.log(x)"` prints `1`; `node --no-strip-types hello.ts` ends with `ERR_UNKNOWN_FILE_EXTENSION` and exit code 1; a file with `enum` ends with `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX` and exit code 1; `node --experimental-transform-types x.ts` ends with `bad option` and exit code 9 | as described |
 | C21 | Windows aarch64 | scenarios C1 to C10 and C15 on Windows 11 aarch64 | the same results as on x86_64 |
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

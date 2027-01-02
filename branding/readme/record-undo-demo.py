@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -7,7 +7,7 @@
 # Responsibility:   Records the undo animation of README.md from a real nurt executable.
 # Dependencies:     Python 3 (standard library), rsvg-convert, gifski
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-07
+# Version:          0.1.18, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Records branding/readme/undo.gif.
@@ -248,6 +248,6 @@ def main():
 if __name__ == "__main__":
     main()
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

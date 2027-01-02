@@ -3,7 +3,7 @@ name: remote
 description: Uruchamianie programów na innych hostach przez ssh lub WinRM, bez zdalnego PowerShell: rekordy jako wyniki.
 commands: [remote.run, remote.exec]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [remote.run, remote.exec]
 <!-- Responsibility:   Documents remote.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remote
@@ -20,7 +20,7 @@ commands: [remote.run, remote.exec]
 
 ## Granice
 
-Grupa `remote` ma dwa polecenia. `remote.run` uruchamia program języka na innym hoście i zwraca jego rekordy; drugi host potrzebuje serwera SSH albo, w systemie Windows, usługi WinRM z nasłuchiwaczem HTTPS, a gdy nie ma `nurt`, otrzymuje tymczasowy silnik na czas wywołania. `remote.exec` uruchamia wiersz poleceń hosta i zwraca jego wyjście oraz kod zakończenia; nie potrzebuje tam silnika. Żadne z nich nie wymaga PowerShell po żadnej ze stron.
+Grupa `remote` ma dwa polecenia. `remote.run` uruchamia program języka na innym hoście i zwraca jego rekordy; drugi host potrzebuje serwera SSH albo, w systemie Windows, usługi WinRM, a gdy nie ma `nurt`, otrzymuje tymczasowy silnik na czas wywołania. `remote.exec` uruchamia wiersz poleceń hosta i zwraca jego wyjście oraz kod zakończenia; nie potrzebuje tam silnika. Żadne z nich nie wymaga PowerShell po żadnej ze stron.
 
 <a id="transports"></a>
 
@@ -29,9 +29,13 @@ Grupa `remote` ma dwa polecenia. `remote.run` uruchamia program języka na innym
 | `via` | Co działa | Uwierzytelnienie | Czego wymaga host |
 |---|---|---|---|
 | `ssh` | program `ssh` systemu lokalnego | klucz: agent albo `identity`; `BatchMode` zabrania pytania | serwera SSH; dla `remote.run` programu `nurt` w ścieżce logowania albo tymczasowego silnika, który wywołanie przesyła (`engine`) do systemu Linux, macOS lub Windows |
-| `winrm` | WS-Management przez HTTPS na port 5986 | `user` i `password` z NTLM (`auth: ntlm`) albo Basic (`auth: basic`) | usługi WinRM z nasłuchiwaczem HTTPS i certyfikatem; Basic wymaga `AllowBasic`; dla `remote.run` programu `nurt` w ścieżce albo tymczasowego silnika, który wywołanie przesyła (`engine`) w komunikatach po 192 KiB |
+| `winrm` | WS-Management przez HTTPS na port 5986 albo, z `tls: false`, przez HTTP na port 5985 z szyfrowanymi komunikatami | `user` i `password` z NTLM (`auth: ntlm`) albo Basic (`auth: basic`, tylko HTTPS), albo bilet Kerberos zalogowanego użytkownika (`auth: kerberos`) | usługi WinRM; dla HTTPS nasłuchiwacza z certyfikatem; Basic wymaga `AllowBasic`; Kerberos wymaga hosta domeny, nazwanego tak, jak nazywa go domena; dla `remote.run` programu `nurt` w ścieżce albo tymczasowego silnika, który wywołanie przesyła (`engine`) w komunikatach po 192 KiB |
 
-Klucz nieznanego hosta ssh jest odrzucany. Pierwsze połączenie może go przyjąć z `accept_new_host: true`; potem klucz jest w `known_hosts` i jest sprawdzany. WinRM weryfikuje certyfikat usługi względem głównych certyfikatów systemu, chyba że `verify_tls` ma wartość false. Komunikaty WinRM nigdy nie idą przez zwykłe HTTP, ponieważ szyfrowanie komunikatów, którego HTTP wymaga, nie jest zaimplementowane; jednokrotne logowanie Kerberos także nie jest zaimplementowane, więc podaje się konto i hasło. Hasło pochodzi z `password` albo z `NURT_REMOTE_PASSWORD`, użytkownik z `user` albo z `NURT_REMOTE_USER`; oba są maskowane w koszu i raporcie.
+<a id="keys-encryption-and-passwords"></a>
+
+## Klucze, szyfrowanie i hasła
+
+Klucz nieznanego hosta ssh jest odrzucany. Pierwsze połączenie może go przyjąć z `accept_new_host: true`; potem klucz jest w `known_hosts` i jest sprawdzany. WinRM weryfikuje certyfikat usługi względem głównych certyfikatów systemu, chyba że `verify_tls` ma wartość false. Przez HTTP każdy komunikat WinRM jest szyfrowany kluczami NTLM albo Kerberos, czego usługa domyślnie wymaga; Basic nie ma takich kluczy i bez TLS jest odrzucany. Kerberos korzysta z biletu logowania w systemie Windows, a w systemach Linux i macOS z biletu polecenia `kinit`, potwierdza także tożsamość hosta i nie przekazuje biletu dalej. W systemie Linux wymaga biblioteki `libgssapi_krb5.so.2` (pakiet `libgssapi-krb5-2` albo `krb5-libs`); statyczna kompilacja musl nie może jej otworzyć i loguje się programem `curl`, wyłącznie przez HTTPS. Dla NTLM i Basic hasło pochodzi z `password` albo z `NURT_REMOTE_PASSWORD`, użytkownik z `user` albo z `NURT_REMOTE_USER`; oba są maskowane w koszu i raporcie.
 
 <a id="how-remote-run-works"></a>
 
@@ -60,6 +64,7 @@ To, co zmienia zdalny program, zapisuje zdalny silnik, a lokalny kosz wie tylko,
 |---|---|
 | `ssh web01 uname -r` | `remote.exec "web01" "uname -r"` |
 | `Invoke-Command -ComputerName win01 -ScriptBlock { hostname }` | `remote.exec "win01" "hostname" via: winrm user: "admin"` |
+| `Invoke-Command -ComputerName win01.corp.example -ScriptBlock { hostname }` z kontem logowania | `remote.exec "win01.corp.example" "hostname" via: winrm auth: kerberos tls: false` |
 | `Invoke-Command -ComputerName win01 -ScriptBlock { Get-Service }` | `remote.run "win01" "services" via: winrm user: "admin"` |
 | `Invoke-Command -ComputerName win01 -ScriptBlock { Get-VM }` | `remote.run "win01" "vm.list" via: winrm user: "admin"` |
 | `Copy-Item -ToSession` narzędzia, a potem `Invoke-Command` | `remote.run "win01" "disks" via: winrm user: "admin" engine: upload engine_download: true` |
@@ -82,6 +87,6 @@ To, co zmienia zdalny program, zapisuje zdalny silnik, a lokalny kosz wie tylko,
 
 Testy jednostkowe działają w każdym systemie: komunikaty `nurt serve`, wiersz poleceń `ssh`, komunikaty SOAP i kroki WinRM ze scenariuszowym połączeniem, przesłanie tymczasowego silnika przez scenariuszową usługę WinRM hosta Windows (porcje, potok, suma, sprzątanie i przerwane przesyłanie), pobranie wydania podpisanego kluczem testowym przez `curl` i `gpg` (podpis prawidłowy, uszkodzony i obcy, zmienione archiwum), komunikaty NTLM i odczyt HTTP. Fazy tymczasowego silnika są w testach wykonywane naprawdę: w systemie Linux przez lokalny `sh`, w systemie Windows przez lokalny `cmd.exe /c`, tak jak uruchamia je powłoka logowania serwera OpenSSH dla Windows, wraz ze skryptami PowerShell sondy, przesłania, pamięci podręcznej i sprzątania. Scenariusz `tools/windows/remote-check.nurt` uruchamia oba polecenia na hoście z systemem Windows przez ssh i przez WinRM oraz na hoście z systemem Linux przez ssh, a tymczasowy silnik na hostach z systemami Windows, Linux i macOS; nazwy hostów i archiwów wydania wpisuje się w scenariusz, a poświadczenia pochodzą ze zmiennych środowiska.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

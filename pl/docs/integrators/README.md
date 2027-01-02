@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Integrator guide. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="integrator-guide"></a>
@@ -33,7 +33,7 @@ Przykłady dla SDK modeli i frameworków agentów: `integrations/examples/`.
 | Interfejs | Transport | Zastosowanie | Zdarzenia | Izolacja |
 |---|---|---|---|---|
 | `nurt serve --stdio` | JSON-RPC 2.0 (`nurt-rpc/1`) przez standardowe wejście i wyjście procesu potomnego | środowiska uruchomieniowe agentów i usługi; jeden proces na sesję lub przestrzeń roboczą | powiadomienia `nurt/event` w tym samym strumieniu | osobny proces; awaria konsoli nie zatrzymuje hosta |
-| `nurt serve --socket <path>` | zarezerwowane dla transportu przez gniazdo domeny Unix lub nazwany potok; opcja jest rozpoznawana i kończy się kodem wyjścia 3 w każdej kompilacji wydania 0.1.14 | brak; połącz się przez `nurt serve --stdio` | brak | brak |
+| `nurt serve --socket <path>` | JSON-RPC 2.0 (`nurt-rpc/1`) przez gniazdo domeny Unix albo, w systemie Windows, potok nazwany | wielu klientów jednego konta, którzy współdzielą działający proces; jedna sesja na połączenie | powiadomienia `nurt/event` w połączeniu sesji | osobny proces; połączyć może się tylko konto |
 | `libnurt` (`nurt.h`) | ABI C w procesie hosta | krótkie wywołania bez skutków: `nurt_check`, `nurt_describe`, `nurt_correct`; hosty bez procesów potomnych | funkcja zwrotna `nurt_event_cb` | brak; błąd w bibliotece zatrzymuje hosta |
 | `nurt mcp --stdio` | Model Context Protocol przez standardowe wejście i wyjście | klienci MCP: asystenci desktopowi i edytorowi, frameworki z obsługą MCP | powiadomienia MCP | osobny proces |
 | `nurt mcp --http <address>` | Model Context Protocol, strumieniowy HTTP | serwer współdzielony przez sieć | powiadomienia MCP | osobny proces |
@@ -93,6 +93,6 @@ Błąd wywołania zastępuje wynik obiektem `error`; kody i ich odwzorowanie na 
 {"jsonrpc": "2.0", "id": 2, "error": {"code": -32002, "message": "the call was cancelled", "data": {"status": "NURT_E_CANCELLED"}}}
 ```
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

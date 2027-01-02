@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -7,15 +7,17 @@
 # Responsibility:   Runs a built image and checks the executable, the license files, the user and the state directory.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-05
+# Version:          0.1.18, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Runs a built image and checks the executable, the license files, the user
 # and the state directory. Usage: smoke.sh IMAGE [ci|devcontainer|nurt].
+# CONTAINER_ENGINE names the program that runs the image: docker (default) or podman.
 
 set -euo pipefail
 image=${1:?usage: smoke.sh IMAGE [nurt|ci|devcontainer]}
 kind=${2:-nurt}
+engine=${CONTAINER_ENGINE:-docker}
 failures=0
 
 check() {
@@ -30,13 +32,13 @@ check() {
 }
 
 run_nurt() {
-  docker run --rm --entrypoint /usr/local/bin/nurt "$image" "$@"
+  "$engine" run --rm --entrypoint /usr/local/bin/nurt "$image" "$@"
 }
 
-# An image that is not present yet is pulled first: `docker run` reports a
+# An image that is not present yet is pulled first: `run` reports a
 # pull on its standard error, which the check of the version output reads.
-if ! docker image inspect "$image" >/dev/null 2>&1; then
-  if ! docker pull --quiet "$image" >/dev/null; then
+if ! "$engine" image inspect "$image" >/dev/null 2>&1; then
+  if ! "$engine" pull --quiet "$image" >/dev/null; then
     printf 'FAIL the image cannot be pulled: %s\n' "$image"
     exit 1
   fi
@@ -51,33 +53,33 @@ case $version_output in
     ;;
 esac
 
-substitution_1=$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$image" | grep -c '^NURT_STATE_DIR=/var/lib/nurt$')
+substitution_1=$("$engine" inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$image" | grep -c '^NURT_STATE_DIR=/var/lib/nurt$')
 check 'state directory is set' \
   test "${substitution_1}" -eq 1
-substitution_2=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.licenses"}}' "$image")
+substitution_2=$("$engine" inspect --format '{{index .Config.Labels "org.opencontainers.image.licenses"}}' "$image")
 check 'license label' \
   test "${substitution_2}" = LicenseRef-Danaco-Nurt-1.0
 
 case $kind in
   nurt)
-    substitution_3=$(docker inspect --format '{{.Config.User}}' "$image")
+    substitution_3=$("$engine" inspect --format '{{.Config.User}}' "$image")
     check 'runs as an unprivileged user' \
       test "${substitution_3}" = 65532:65532
     ;;
   ci)
-    substitution_4=$(docker inspect --format '{{.Config.User}}' "$image")
+    substitution_4=$("$engine" inspect --format '{{.Config.User}}' "$image")
     check 'runs as an unprivileged user' \
       test "${substitution_4}" = 10001:10001
-    check 'git is installed' docker run --rm --entrypoint git "$image" --version
+    check 'git is installed' "$engine" run --rm --entrypoint git "$image" --version
     check 'license files are present' \
-      docker run --rm --entrypoint test "$image" -f /usr/share/doc/nurt/LICENSE -a -f /usr/share/doc/nurt/NOTICE
+      "$engine" run --rm --entrypoint test "$image" -f /usr/share/doc/nurt/LICENSE -a -f /usr/share/doc/nurt/NOTICE
     check 'state directory is writable' \
-      docker run --rm --entrypoint touch "$image" /var/lib/nurt/probe
+      "$engine" run --rm --entrypoint touch "$image" /var/lib/nurt/probe
     ;;
   devcontainer)
-    check 'git is installed' docker run --rm --entrypoint git "$image" --version
+    check 'git is installed' "$engine" run --rm --entrypoint git "$image" --version
     check 'license files are present' \
-      docker run --rm --entrypoint test "$image" -f /usr/share/doc/nurt/LICENSE -a -f /usr/share/doc/nurt/NOTICE
+      "$engine" run --rm --entrypoint test "$image" -f /usr/share/doc/nurt/LICENSE -a -f /usr/share/doc/nurt/NOTICE
     ;;
   *)
     printf 'unknown image kind: %s\n' "$kind" >&2
@@ -87,6 +89,6 @@ esac
 
 ((failures == 0))
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

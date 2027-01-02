@@ -3,7 +3,7 @@ name: multi-agent
 description: Kilku agentów lub kilka sesji zmieniających te same pliki bez wzajemnego nadpisywania.
 commands: [read, info, write, replace, edit, set, history, undo]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [read, info, write, replace, edit, set, history, undo]
 <!-- Responsibility:   Guide: several agents or sessions changing the same files without overwriting each other. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="multi-agent"></a>
@@ -80,6 +80,6 @@ W systemie Linux agent może uruchomić nieznany instalator lub budowanie w wars
 
 Zatwierdzenie porównuje każdy wpis z bieżącym stanem plików, więc plik, który inna sesja zmieniła po uruchomieniu, jest konfliktem (`changed_in_system`) i nie zostaje nadpisany bez `on_conflict: overwrite`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

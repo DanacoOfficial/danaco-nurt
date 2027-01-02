@@ -3,7 +3,7 @@ name: administration
 description: Inspecting and administering a system: services, logs, processes, packages, accounts and disks.
 commands: [services, logs, processes, ports, disks, host, environment, accounts, package.list, package.install, windows.cim, stop, container, db.sql, db.restore]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [services, logs, processes, ports, disks, host, environment, accounts,
 <!-- Responsibility:   Guide: inspecting and administering a system: services, logs, processes, packages, accounts and disks. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # administration
@@ -56,13 +56,13 @@ Irreversible are `restart`, `stop` of a process, and `run` and an HTTP request t
 
 ## Database changes that need an approval
 
-A change that no copy covers, such as `DROP TABLE`, runs only with `approve: true`; without it the call ends with `E_APPROVAL_REQUIRED` and changes nothing. No copy covers tables with triggers, tables that others reference with `ON DELETE CASCADE`, `SET NULL` or `SET DEFAULT`, views, MySQL tables that are not InnoDB, and every other statement (definitions, `COPY`, a `WITH` that changes data, MySQL `TRUNCATE`). A change of a table above 256 MiB ends with `E_LIMIT` and changes nothing. Sequences are not restored.
+A change that no copy covers, such as `DROP TABLE`, runs only with `approve: true`; without it the call ends with `E_APPROVAL_REQUIRED` and changes nothing. No copy covers tables with triggers, tables that others reference with `ON DELETE CASCADE`, `SET NULL` or `SET DEFAULT`, views, MySQL tables that are not InnoDB, and every other statement (definitions, `COPY`, a `WITH` that changes data, MySQL `TRUNCATE`). A change of a table above `sql.copy_max` (256 MiB) ends with `E_LIMIT` and changes nothing. Sequences are not restored.
 
 ## Containers
 
 `container` drives Docker and Podman. `start` and `stop` are undone by the opposite action, `run` by removing the container. A removal keeps a copy before it removes anything: the `inspect` of the container, which `create` can repeat, and its writable layer kept with `commit`; a tar archive of a volume; a `save` of an image. `undo` runs `container action: restore` of the copy, starts the container when it was running, and refuses when an object of that name exists again.
 
-Irreversible, and named before the call runs: devices, healthchecks and several networks of a container, a volume driver other than `local`, a volume that holds more than 1 GiB, a volume that the account cannot read when it holds more than 256 MiB or the runtime has no image, and an image above 2 GiB. A restored container is a new one: its processes and connections are not given back.
+Irreversible, and named before the call runs: devices, healthchecks and several networks of a container, a volume driver other than `local`, a volume that holds more than `container.volume_copy_max` (1 GiB), a volume that the account cannot read when it holds more than `container.volume_stream_max` (256 MiB) or the runtime has no image, and an image above `container.image_copy_max` (2 GiB). A restored container is a new one: its processes and connections are not given back.
 
 ## Pushes and inverses of the caller
 
@@ -189,6 +189,6 @@ steps {
 
 `when` chooses a branch by the state of the system, and `each` repeats a change over a list; `preview` shows the chosen branch and every iteration without a change. The syntax is described in [language](../site/language.md).
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

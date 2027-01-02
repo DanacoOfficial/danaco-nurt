@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Specification of the production identity of Danaco Nurt: decisions, values, rules of use, inventory of the branding folder. -->
 <!-- Dependencies:     the files of the branding folder. -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-04 -->
+<!-- Version:          0.1.18, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Danaco Nurt: identity 1.1.0
@@ -139,7 +139,7 @@ N, r and t receive a cut at the slope of the arms of the mark (3 : 4): N on its 
 
 ### 4.4 Relation of the weights and alignment
 
-Danaco regular (stem 11.8 cap units), Nurt bold (stem 21.1): ratio 1 : 1.79. The company name steps back, the product name steps forward. In the horizontal lockup the mark is 2.2 cap heights tall, the gap between the mark and the name 0.75 cap, the centre of the turn 3 cap units below the middle of the cap height. Compact lockup: mark 2.0, gap 0.68, the name Nurt alone. Vertical lockup: mark 3.8, gap 0.95, wordmark centred under the mark.
+Danaco regular (stem 11.8 cap units), Nurt bold (stem 21.1): ratio 1 : 1.79. The word Danaco steps back, the word Nurt steps forward. In the horizontal lockup the mark is 2.2 cap heights tall, the gap between the mark and the name 0.75 cap, the centre of the turn 3 cap units below the middle of the cap height. Compact lockup: mark 2.0, gap 0.68, the name Nurt alone. Vertical lockup: mark 3.8, gap 0.95, wordmark centred under the mark.
 
 ## 5. Layouts and variants (board `boards/board-variants.png`)
 
@@ -322,6 +322,6 @@ The values are in `tokens.css` as `--ui-*` and in `identity.json` under `interfa
 | Stream | a bundle of thin waving lines from the silver to the gold chevron; the sign of the product in films, animations and on the home page |
 | Films | four films with one opening and one closing board, English narration, English and Polish subtitles; two silent animations of 15 seconds |
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

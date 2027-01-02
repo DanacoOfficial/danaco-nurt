@@ -4,7 +4,7 @@ group: core
 summary: Run a program without a shell; after wait it continues as a background job.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `run` command: run a program without a shell; after wait it continues as a background job. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # run
@@ -646,7 +646,8 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 
 | Refusal | Code | Reason |
 |---|---|---|
-| `watch`, `track_changes`, `batch`, `input`, `pipe`, `pipefail`, `as_file`, `as_sink`, `retry` or `coproc` with `sandbox` | `E_PARAM_CONFLICT` | the layer keeps the changes itself and runs one program |
+| `watch`, `track_changes`, `batch`, `input`, `as_file`, `as_sink`, `retry` or `coproc` with `sandbox` | `E_PARAM_CONFLICT` | the layer keeps the changes itself and runs its programs once |
+| `env`, `inherit_env`, `timeout`, `idle_timeout`, `max_cpu`, `max_memory`, `priority` or `fds` on a later `run` of a chain in a layer | `E_PARAM_CONFLICT` | every program of the pipe has the environment and the limits of the first one |
 | `sandbox_net`, `sandbox_exit`, `sandbox_limit` or `sandbox_identity` without `sandbox` | `E_PARAM_CONFLICT` | the parameter applies only to a layer |
 | layers turned off, another system, a call inside a layer, user name spaces turned off | `E_UNSUPPORTED` | `details.reason`: `disabled`, `os`, `nested`, `userns_disabled` and the other reasons of `sandbox.check` |
 | a store on the disk that the overlays cannot keep out of their lower layers, or a `sandbox.store_dir` with `,`, `:` or `\` | `E_UNSUPPORTED` | `details.reason`: `store_dir` |
@@ -657,6 +658,12 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 
 ```nurt
 run ["make", "install"] cwd: "/srv/app" sandbox: true
+```
+
+A pipe of programs runs in one layer: the writes of every program and the files of `stdout`, `stderr`, `tee` and of the redirections of `line` land in it. The `exec` record has the status of every program in `pipe_status` and no list `stages`. A file of a redirection that cannot be opened ends the run with 127 before a program starts.
+
+```nurt
+run line: "cat config.toml | tee /etc/app/config.toml" cwd: "/srv/app" sandbox: true
 ```
 
 ```nurt
@@ -1130,6 +1137,6 @@ ERROR run · exit_code 1 · 41.2s · more: next
 `jobs`, `stop`, `retry`, `suspend`, `resume`, `assert`, `verify`, `undo`,
 `test.run`, `analyze.check`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

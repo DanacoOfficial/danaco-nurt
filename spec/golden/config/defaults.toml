@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 # Reference configuration: every key of nurt-config/1 with its built-in
@@ -192,6 +192,13 @@ xml_external_entities = false
 
 [sql]
 busy_timeout = "5s"
+lock_timeout = "15s"
+copy_max = "256mib"
+
+[container]
+image_copy_max = "2gib"
+volume_copy_max = "1gib"
+volume_stream_max = "256mib"
 
 [programs]
 catalogs = []

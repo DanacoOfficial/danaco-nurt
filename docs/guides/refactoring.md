@@ -3,7 +3,7 @@ name: refactoring
 description: Renaming and changing code by syntax and symbols instead of by text.
 commands: [code.symbols, code.references, code.rename, code.diagnostics, code.outline, search, replace, verify, run, assert]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [code.symbols, code.references, code.rename, code.diagnostics, code.ou
 <!-- Responsibility:   Guide: renaming and changing code by syntax and symbols instead of by text. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # refactoring
@@ -49,6 +49,6 @@ code.rename "newName" path: "/srv/app/src/a.go" line: 12 column: 6 |> verify (ru
 
 A text replacement of a name changes every occurrence, including unrelated ones. When a text replacement is the only option, `check_references` reports references that would remain unchanged, and `assert paths: N` stops the program when the number of affected files differs from the expected one. Dynamic uses of a name, such as names built from strings, are not references and are not renamed.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

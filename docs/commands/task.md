@@ -4,7 +4,7 @@ group: verify
 summary: Carry a whole task of a project in one call: the changes, the plan, the steps, the repairs, the final check and the commit, and return one short result.
 since: 0.1.16
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.16
 <!-- Responsibility:   Documents the command task: its parameters, the flow of a whole task and the record task_run that it returns. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-31 -->
+<!-- Version:          0.1.18, 2026-12-31 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # task
@@ -30,6 +30,11 @@ no longer installs the dependencies, builds, tests, reads the error, repairs,
 repeats, looks at `git status` and `git diff`, adds the files and commits as
 separate calls: it starts the task and reads one short result.
 
+The survey visits at most 50000 directories, without those of installed
+dependencies and of build output. In a larger project the result names in
+`unread` the first directory that was not read: the parts from there on are
+missing from the steps, and every test of the parts that were read runs.
+
 The task runs in this order.
 
 1. **Survey.** The command reads the project from its files and remembers the
@@ -42,7 +47,8 @@ The task runs in this order.
 3. **Plan.** The steps that bring the project to the `goal` are chosen from what
    Nurt knows about the project. For the goal `tested` the tests are those that
    the files changed by the task can affect; when the effect is not limited, all
-   the tests run, and the result says why.
+   the tests run, and the result says why. That is also the case for a part with
+   more than 20000 source files.
 4. **Steps.** The steps run in order. A failed step is diagnosed. A repair that
    is known to be safe (a repair that stays inside the project, can be taken back
    and does not change what the code means or weaken a check) is applied, and the
@@ -113,7 +119,8 @@ goal it holds `failure` (the step, the cause in one sentence, the file and the
 line, and the lines of the output that show the cause), `decisions` (the
 repairs that the caller decides, each with its program), `next` (one ready
 command) and `not_undone` (what `on_failure: undo` could not take back, with the
-reason). The complete output of the steps is never in the record: `output_files`
+reason). `unread` names the first directory that the survey did not read. The
+complete output of the steps is never in the record: `output_files`
 names the files that hold it, and `undo` is the one command that takes back
 every change of the task. The text form of a task that reached its goal is
 under 1500 characters.
@@ -180,6 +187,6 @@ task "/home/user/app" goal: built preview: true
 
 `project.check`, `test.run`, `git.commit`, `undo`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

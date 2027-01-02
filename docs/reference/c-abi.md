@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents C interface (libnurt). -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # C interface (libnurt)
@@ -79,7 +79,7 @@ option (`base`, `save_to`) gives `E_PATH_RELATIVE`.
 | Response (`nurt_run_json`, `nurt_exec_wait`, `nurt_page`) | `report.error` of the response. |
 | One JSON document (`nurt_correct`, `nurt_catalog`, `nurt_history`, `nurt_space`) | The document is `{"error": {...}}`. |
 | Two JSON documents (`nurt_parse`, `nurt_check`) | The first document is `null`; the diagnostics are `{"diagnostics": [], "error": {...}}`. |
-| Text (`nurt_print`, `nurt_describe`, `nurt_help`) and no result (`nurt_session_end`, `nurt_ext_load`) | The call fails with the status of the error code when the function may return it (`E_ARG`, `E_UNSUPPORTED`, `E_UNKNOWN_NAME`: `NURT_E_ARG`; `E_IO`: `NURT_E_IO` for `nurt_session_end` and `nurt_ext_load`), otherwise with `NURT_E_INTERNAL`. `nurt_last_error` holds the error object under `detail.error`. |
+| Text (`nurt_print`, `nurt_describe`, `nurt_help`) and no result (`nurt_session_end`, `nurt_ext_load`) | The call fails with the status of the error code when the function may return it (`E_ARG`, `E_UNSUPPORTED`, `E_UNKNOWN_NAME`: `NURT_E_ARG`; `E_IO`: `NURT_E_IO` for `nurt_session_end`; the statuses of `nurt_ext_load` are given below), otherwise with `NURT_E_INTERNAL`. `nurt_last_error` holds the error object under `detail.error`. |
 
 The error object has the members of the error of the effect report
 (`spec/schemas/nurt-report-1.schema.json`): `code`, `message`, `at` (the position, with
@@ -182,8 +182,8 @@ level of the `NURT_CONFIG` file, after that file. The state directory is
 | `nurt_history` | `{"operations": [...]}`; `query_json` holds the parameters of the command `history` (`id`, `limit`, `state`, `before`, `since`, `path`, `deleted_only`); an unknown member is `NURT_E_ARG`. |
 | `nurt_space` | `{"volumes": [...]}`; a relative `volume` is the language error `E_PATH_RELATIVE`. |
 | `nurt_session_end` | Removes the run-time settings of the session. An identifier that is empty, longer than the limit or with control characters is `NURT_E_ARG`. |
-| `nurt_ext_list` | `{"extensions": [...]}`. |
-| `nurt_ext_load` | `E_UNSUPPORTED` (`NURT_E_ARG`) when the library has no extension host. |
+| `nurt_ext_list` | `{"extensions": [...]}`: the extensions installed for the account and those loaded with `nurt_ext_load`, each with `name`, `dir`, `version`, `api`, `kind` and `commands`. |
+| `nurt_ext_load` | The commands of the extension are available to the later calls of the engine; a call that runs already does not see them. The extension is not installed. `NURT_E_ARG`: a path that does not name a file `nurt-ext.toml`, an invalid manifest, a name that is taken, a native library without `ext.native = true`, or a library built without extensions. `NURT_E_ABI`: another major version of the extension interface. `NURT_E_IO`: the manifest or the module cannot be read. |
 | `nurt_catalog` | The command catalog, or `{"error": ...}` with `E_UNSUPPORTED` while the engine has no catalog. `what_json` is `null`, `{"group": name}` for the commands of a group or `{"command": name}` for the specification of a command; another member is `NURT_E_ARG`, an unknown name is `{"error": ...}`. |
 
 ## Information
@@ -324,6 +324,6 @@ nurt_buf_free(&response);
 nurt_exec_free(exec);
 ```
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

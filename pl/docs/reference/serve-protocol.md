@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents `nurt serve` protocol reference (`nurt-rpc/1`). -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="nurt-serve-protocol-reference-nurt-rpc1"></a>
@@ -23,14 +23,16 @@ same dokumenty JSON i odwzorowują niepowodzenia na te same kody statusu.
 ## Składnia
 
 ```
-nurt serve [--framing ndjson|content-length]
+nurt serve --stdio | --socket <path> [--framing ndjson|content-length]
 ```
 
 | Opcja | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
+| `--stdio` | flaga | brak | Jeden klient na standardowym wejściu i wyjściu. |
+| `--socket` | ścieżka | brak | Dowolna liczba klientów konta przez gniazdo domeny Unix, a w systemie Windows przez potok nazwany `\\.\pipe\<name>`; każde połączenie jest osobnym serwerem, od `initialize` do `shutdown`. |
 | `--framing` | `ndjson` \| `content-length` | `ndjson` | Rozgraniczanie komunikatów w obu strumieniach. |
 
-Standardowe wyjście przenosi wyłącznie komunikaty protokołu. Diagnostyka procesu
+Z `--stdio` standardowe wyjście przenosi wyłącznie komunikaty protokołu. Diagnostyka procesu
 trafia na standardowe wyjście błędów albo, po `initialize` z włączonymi
 zdarzeniami, do zdarzeń `log`.
 
@@ -312,6 +314,6 @@ Content-Length: 44\r\n
 {"jsonrpc":"2.0","id":3,"method":"shutdown"}
 ```
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
