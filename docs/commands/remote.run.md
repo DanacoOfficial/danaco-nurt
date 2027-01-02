@@ -4,7 +4,7 @@ group: remote
 summary: Run a program of the language on another host and return its records.
 since: 0.1.6
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Documents remote.run. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # remote.run
@@ -27,7 +27,7 @@ remote.run <host> <program> [name: value]...
 
 `remote.run` runs a program of the language on another host and returns the records of its result, so that a pipeline reads the answer of another computer as it reads a local one. It replaces `Invoke-Command` and `Enter-PSSession` for the programs of Nurt, and it needs no PowerShell on either side.
 
-The remote host runs `nurt serve`, the JSON-RPC server of the engine. The program travels to it as a string of a JSON message, so no quoting of a shell reaches it, and the answer is read from the standard output of the server. `via: ssh` (the default) runs the `ssh` program of the system, with `BatchMode`: it asks no question, so a key from the agent or from `identity` logs in, and the key of an unknown host is refused unless `accept_new_host` is true. `via: winrm` posts WS-Management messages over HTTPS to the port 5986 of a Windows host and logs in with `user` and `password` through NTLM (`auth: ntlm`) or Basic (`auth: basic`); the messages are never sent over plain HTTP.
+The remote host runs `nurt serve`, the JSON-RPC server of the engine. The program travels to it as a string of a JSON message, so no quoting of a shell reaches it, and the answer is read from the standard output of the server. `via: ssh` (the default) runs the `ssh` program of the system, with `BatchMode`: it asks no question, so a key from the agent or from `identity` logs in, and the key of an unknown host is refused unless `accept_new_host` is true. `via: winrm` posts WS-Management messages over HTTPS to the port 5986 of a Windows host and logs in with `user` and `password` through NTLM (`auth: ntlm`) or Basic (`auth: basic`), or with the Kerberos ticket of the signed-in user (`auth: kerberos`, without `user` and `password`). With `tls: false` the messages go over HTTP to the port 5985, encrypted with the keys of NTLM or Kerberos; a message is never sent unencrypted.
 
 The result is the records of the remote report. A program that gives no records, such as a change, gives one record with the host, the status, the kind of the operation, the number of changes and the number of the entry of the remote trash.
 
@@ -71,13 +71,14 @@ The log and the trash of a temporary engine lie in the state directory of the ac
 | `program` | `text` | required | Program of the language that the remote engine runs, as text. |
 | `dry` | `bool` | `false` | Let the remote engine preview the program instead of running it. |
 | `sandbox` | `bool` | `false` | Run the program in a copy-on-write layer sb<N> of a Linux host over ssh: its writes wait in the layer until sandbox.commit on that host. |
-| `via` | `enum(ssh\|winrm)` | `ssh` | Transport: the ssh program of the system, or WinRM over HTTPS. |
+| `via` | `enum(ssh\|winrm)` | `ssh` | Transport: the ssh program of the system, or WinRM. |
 | `user` | `text` | none | Account on the host; NURT_REMOTE_USER when omitted; for ssh the account of the login when both are omitted. |
 | `password` | `text` | none | Password for WinRM; masked in the log and the report; NURT_REMOTE_PASSWORD when omitted. ssh asks for no password: use a key. |
 | `domain` | `text` | none | Domain of the account for WinRM; empty for a local account. |
-| `auth` | `enum(ntlm\|basic)` | `ntlm` | Authentication of WinRM: NTLM, or Basic when the service allows it. |
-| `port` | `int` | none | Port; 22 for ssh and 5986 for WinRM when omitted. |
+| `auth` | `enum(ntlm\|kerberos\|basic)` | `ntlm` | Authentication of WinRM: NTLM, the Kerberos ticket of the signed-in user without user and password, or Basic when the service allows it. |
+| `port` | `int` | none | Port; when omitted 22 for ssh, 5986 for WinRM and 5985 for WinRM with tls: false. |
 | `identity` | `text` | none | File of the private key for ssh; the keys of the agent and of the user when omitted. |
+| `tls` | `bool` | `true` | Connect to WinRM over HTTPS; false uses HTTP with messages that the keys of NTLM or Kerberos encrypt, and is refused for Basic. |
 | `verify_tls` | `bool` | `true` | Verify the certificate of the WinRM service. |
 | `accept_new_host` | `bool` | `false` | Take the key of an unknown ssh host into known_hosts at the first connection. |
 | `nurt` | `text` | `"nurt"` | Program of the engine on the remote host. |
@@ -105,7 +106,7 @@ The log and the trash of a temporary engine lie in the state directory of the ac
 | Reversibility | `irreversible` |
 | Implementation | `builtin` |
 | Reversibility conditions | The remote engine keeps its own changes in its own trash: undo them on that host with remote.run and undo. With dry the remote engine only previews the program and changes nothing. |
-| External use | `system_program`: `ssh`; Through ssh or WinRM over HTTPS the program runs `nurt serve` on the remote host, the installed one or a temporary engine uploaded for the call; engine_download needs the programs curl and gpg. |
+| External use | `system_program`: `ssh`; Through ssh or WinRM the program runs `nurt serve` on the remote host, the installed one or a temporary engine uploaded for the call; engine_download needs the programs curl and gpg. |
 
 ## Examples
 
@@ -136,7 +137,7 @@ remote.run "web01" "undo"
 Run a program on a host without `nurt` with a temporary engine from a release archive.
 
 ```nurt example
-remote.run "edge01" "disks" engine: upload engine_file: "/srv/releases/nurt-0.1.17-aarch64-unknown-linux-musl.tar.gz"
+remote.run "edge01" "disks" engine: upload engine_file: "/srv/releases/nurt-0.1.18-aarch64-unknown-linux-musl.tar.gz"
 ```
 
 Keep the temporary engine on the host, so that the next calls upload nothing.
@@ -148,7 +149,7 @@ remote.run "edge01" "disks" engine: upload engine_cache: user
 Run a program over ssh on a Windows host without `nurt`, with the engine from a release archive.
 
 ```nurt example
-remote.run "win01" "services" engine: upload engine_file: "/srv/releases/nurt-0.1.17-x86_64-pc-windows-msvc.zip"
+remote.run "win01" "services" engine: upload engine_file: "/srv/releases/nurt-0.1.18-x86_64-pc-windows-msvc.zip"
 ```
 
 Download the signed release archive for a host without `nurt` and upload it.
@@ -160,7 +161,7 @@ remote.run "edge02" "disks" engine: upload engine_download: true
 Run a program over WinRM on a Windows host without `nurt` with a temporary engine.
 
 ```nurt example
-remote.run "win02" "services" via: winrm user: "admin" engine: upload engine_file: "/srv/releases/nurt-0.1.17-x86_64-pc-windows-msvc.zip"
+remote.run "win02" "services" via: winrm user: "admin" engine: upload engine_file: "/srv/releases/nurt-0.1.18-x86_64-pc-windows-msvc.zip"
 ```
 
 ## Errors
@@ -181,6 +182,6 @@ remote.run "win02" "services" via: winrm user: "admin" engine: upload engine_fil
 
 `remote.exec` runs a command line of the host and works where no engine is installed; the commands of the groups `hyperv` and `iis` run on a Windows host through `remote.run`, for example `remote.run "win01" "vm.list" via: winrm user: "admin"`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

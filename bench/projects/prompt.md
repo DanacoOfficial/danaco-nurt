@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents prompt.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-31 -->
+<!-- Version:          0.1.18, 2026-12-31 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 You are a developer working on a project of a client. The project lies on a virtual machine, and you work on it with ONE tool only: {TOOL} sent through `mcp__Danaco__VmLinuxExec` (make it available with `mcp__Danaco__DanacoVmLinux`, field tool = VmLinuxExec), with job = {JOB} and timeout_s = 60.
@@ -29,6 +29,6 @@ Rules: use no other tool, no files of this server and no other program on the ma
 
 {INTRODUCTION}
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -1353,6 +1353,37 @@
           "description": "Key `sql.busy_timeout`: wait for a locked SQLite database. Default\n`5s`.",
           "$ref": "#/$defs/DurationSetting",
           "default": "5s"
+        },
+        "lock_timeout": {
+          "description": "Key `sql.lock_timeout`: wait of `db.sql` and `db.restore` for a locked\ntable of PostgreSQL or MySQL; MySQL counts whole seconds. Default\n`15s`.",
+          "$ref": "#/$defs/DurationSetting",
+          "default": "15s"
+        },
+        "copy_max": {
+          "description": "Key `sql.copy_max`: largest table, in bytes of rows, whose rows a change\nwith `db.sql` copies for `undo`; a larger one is refused before it is\nchanged. The copy passes through memory. Default `256mib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "256mib"
+        }
+      }
+    },
+    "ContainerConfig": {
+      "description": "Section `[container]`: the largest copies that a removal keeps for `undo`. A\nresource above its limit is removed without a copy and the removal is\nreported as irreversible before it runs.",
+      "type": "object",
+      "properties": {
+        "image_copy_max": {
+          "description": "Key `container.image_copy_max`: largest image that `container` saves\nbefore it removes the image. Default `2gib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "2gib"
+        },
+        "volume_copy_max": {
+          "description": "Key `container.volume_copy_max`: largest volume that `container` copies\nbefore it removes the volume. Default `1gib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "1gib"
+        },
+        "volume_stream_max": {
+          "description": "Key `container.volume_stream_max`: largest volume that is copied through\nthe runtime when the account cannot read its directory; the copy passes\nthrough memory. Default `256mib`.",
+          "$ref": "#/$defs/SizeSetting",
+          "default": "256mib"
         }
       }
     },
@@ -1816,7 +1847,7 @@
           "default": null
         },
         "group": {
-          "description": "Key `privilege.group`: group allowed to connect to the service\n`nurt-elevation`. Default none: `sudo` or `wheel` on Linux, `admin` on\nmacOS.",
+          "description": "Key `privilege.group`: group allowed to use an elevation service on\nLinux and macOS; no backend of these systems reads it. Default none:\n`sudo` or `wheel` on Linux, `admin` on macOS.",
           "type": [
             "string",
             "null"
@@ -2508,10 +2539,21 @@
       }
     },
     "sql": {
-      "description": "SQLite databases.",
+      "description": "SQLite databases and changes of PostgreSQL and MySQL databases.",
       "$ref": "#/$defs/SqlConfig",
       "default": {
-        "busy_timeout": "5s"
+        "busy_timeout": "5s",
+        "lock_timeout": "15s",
+        "copy_max": "256mib"
+      }
+    },
+    "container": {
+      "description": "Copies that a removal of a container resource keeps.",
+      "$ref": "#/$defs/ContainerConfig",
+      "default": {
+        "image_copy_max": "2gib",
+        "volume_copy_max": "1gib",
+        "volume_stream_max": "256mib"
       }
     },
     "programs": {

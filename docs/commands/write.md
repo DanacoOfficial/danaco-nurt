@@ -4,7 +4,7 @@ group: core
 summary: Write text, bytes or records to a file.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `write` command: write text, bytes or records to a file. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # write
@@ -226,6 +226,6 @@ write files: [{path: "/home/user/app/a.txt", text: "a\n"}, {path: "/home/user/ap
 
 `create`, `replace`, `insert`, `edit`, `convert`, `read`, `undo`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

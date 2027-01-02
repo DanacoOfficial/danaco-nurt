@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Builder of generated web server and application logs with their ground truth.
 # Dependencies:     nurt_bench_complex.rng, nurt_bench_complex.tree
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-30
+# Version:          0.1.18, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Builder of generated web server and application logs.
@@ -150,6 +150,6 @@ def build(seed: int) -> tuple[Tree, list[Hit], list[Event]]:
     tree.put("logs/README.txt", "Logs of the shop front end. Times are UTC. The last field of an access log line is the time taken in seconds.\n")
     return tree, hits, events
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

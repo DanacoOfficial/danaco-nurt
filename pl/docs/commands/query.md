@@ -4,7 +4,7 @@ group: documents
 summary: Wybiera i przekształca wartości dokumentów za pomocą filtra jq.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents query.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # query
@@ -175,6 +175,6 @@ OK query · shown 50 of 700 · more: next
 
 `read` z `key:` dla wartości pod ścieżkami kluczy, `set` do zmiany wartości znalezionych przez `query`, `sql` dla baz danych SQLite.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

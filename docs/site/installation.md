@@ -2,7 +2,7 @@
 title: Installation
 order: 2
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 2
 <!-- Responsibility:   Installation of Danaco Nurt: the executable for each operating system, the supported systems and the ways to install it. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-18 -->
+<!-- Version:          0.1.18, 2026-12-18 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Installation
 
@@ -18,7 +18,7 @@ Danaco Nurt is one executable for each operating system: `nurt` on Linux and mac
 
 ## Systems and archives
 
-The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.17.
+The code is built and tested on the systems of the first table. The second table lists the release archives of release 0.1.18.
 
 | System | Architectures of the code | Release archive | Tests |
 |---|---|---|---|
@@ -40,10 +40,15 @@ The setup program for Windows requires Windows 10 version 1809 (build 17763) or 
 | Channel | Identifier | State |
 |---|---|---|
 | GitHub release | `github.com/DanacoOfficial/danaco-nurt` | archives and `checksums.txt` |
-| Container image | `ghcr.io/danacoofficial/nurt` | published by the workflow `integrations-containers.yml` |
-| winget | `Danaco.Nurt` | submitted by the workflow `packaging-winget.yml` when a release is published |
-| NuGet (library binding) | `Danaco.Nurt` | not published; the repository has no publishing step |
-| Maven (library binding) | `pl.danaco-group:nurt` | not published; the repository has no publishing step |
+| Container image | `ghcr.io/danacoofficial/nurt` | published with every release |
+| winget | `Danaco.Nurt` | submitted when a release is published; available once Microsoft accepts the package |
+| apt, dnf | `nurt` | published with every release |
+| Homebrew, Scoop | `danacoofficial/nurt/nurt`, `danaco/nurt` | published with every release |
+| Chocolatey | `nurt` | submitted with every release; a version is available after its review |
+| npm | `@danaco-nurt/nurt` | published with every release |
+| PyPI | `nurt` | published with every release |
+| NuGet (library binding) | `Danaco.Nurt` | published with every release |
+| Maven (library binding) | `pl.danaco-group:nurt` | published with every release |
 
 Every release publishes the SHA-256 sums of its artifacts in `checksums.txt` and the detached OpenPGP signature of that file in `checksums.txt.asc`. The releases from 0.1.8 are signed with the key of the fingerprint `F6F1 FF0D A87F DE26 E453  7B50 C54E D0C4 ED9C 0643`, and the releases 0.1.0 to 0.1.7 with the key of the fingerprint `5BEC C5F4 067A 8392 8961  8DB7 65E3 E606 1204 E0FC`. The installers `install.sh` and `install.ps1` verify the sum before they place the executable.
 
@@ -94,10 +99,10 @@ The installation folder holds `bin\nurt.exe` with the interpreter names, the tex
 The silent mode installs without a window:
 
 ```text
-nurt-0.1.17-x86_64-pc-windows-msvc-setup.exe /S
-nurt-0.1.17-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
-nurt-0.1.17-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
-nurt-0.1.17-x86_64-pc-windows-msvc-setup.exe /S --undo
+nurt-0.1.18-x86_64-pc-windows-msvc-setup.exe /S
+nurt-0.1.18-x86_64-pc-windows-msvc-setup.exe /S --scope machine --terminal-profile --completions
+nurt-0.1.18-x86_64-pc-windows-msvc-setup.exe /S --dir=D:\Tools\Nurt\bin --no-path
+nurt-0.1.18-x86_64-pc-windows-msvc-setup.exe /S --undo
 ```
 
 | Switch | Effect |
@@ -224,6 +229,6 @@ The command prints the version, the copyright line and the license; the format i
 
 The program is free of charge for private and commercial use under the Danaco Nurt License 1.0. Distributions include the files `LICENSE`, `NOTICE` and `THIRD-PARTY-NOTICES`. See [Compatibility](compatibility.md) for the use of the name.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -3,7 +3,7 @@ name: natural-language
 description: Commands written as a sentence in Polish or in English, the program each becomes, and the choices Nurt offers when a sentence has several meanings.
 commands: [find, search, summarize, project.check, context]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [find, search, summarize, project.check, context]
 <!-- Responsibility:   Guide: sentences in Polish and in English that Nurt turns into programs with rules and a dictionary of intents, with no language model. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-10 -->
+<!-- Version:          0.1.18, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # natural-language
@@ -78,6 +78,6 @@ call parameter `accept` with the identifier of a candidate, for example
 The error of the parsing of the text stays as it is, and the sentence is never
 changed into a program that it does not say.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

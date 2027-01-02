@@ -2,7 +2,7 @@
 title: Node.js programs
 order: 13
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 13
 <!-- Responsibility:   Documents Node.js programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-24 -->
+<!-- Version:          0.1.18, 2026-12-24 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Node.js programs
 
@@ -180,6 +180,6 @@ the file `tests/js/test262-baseline.toml` records the count of passed tests.
 The script `tools/node-tests/run_node_tests.py` runs the selected tests of
 Node.js with `nurt node` and writes `tests/node/status.toml`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

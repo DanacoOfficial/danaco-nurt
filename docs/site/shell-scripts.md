@@ -2,7 +2,7 @@
 title: Shell scripts
 order: 16
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 16
 <!-- Responsibility:   Documents the measure of shell scripts that run unchanged through nurt bash and nurt sh, its method, its result and the known differences. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-31 -->
+<!-- Version:          0.1.18, 2026-12-31 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Shell scripts
 
@@ -65,6 +65,6 @@ The start of a script takes 9 ms with Nurt and 5 ms with bash (4 ms with dash). 
 | Network | The measure runs the scripts without a network. A script that downloads, resolves names or waits for a server is measured by its failure, which must be identical. |
 | Time | A script that writes the time, a process number or a random name differs between two runs of the real shell and is excluded from the denominator. |
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

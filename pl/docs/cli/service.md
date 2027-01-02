@@ -4,7 +4,7 @@ group: schedule
 summary: Uruchamia, instaluje, usuwa i sprawdza usługę działającą w tle.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `nurt service` command line: synopsis, options and exit codes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="service"></a>
@@ -28,13 +28,13 @@ nurt service run
 nurt service install [--mode user|system]
 nurt service uninstall [--mode user|system]
 nurt service status
+nurt service install --elevation [--account <name>]...
+nurt service uninstall --elevation
 ```
 
 <a id="description"></a>
 
 ## Opis
-
-Uprzywilejowana usługa podniesienia uprawnień (`nurt service install --elevation`, `uninstall --elevation` oraz jej wiersz w `nurt service status`) nie wchodzi w skład wydania 0.1.14; do czasu jej wydania backend podniesienia uprawnień `broker` jest zgłaszany jako `not_installed`, a wywołania z podniesionymi uprawnieniami używają `sudo`, `doas` lub `run0`.
 
 `service` jest podpoleceniem programu `nurt`, a nie poleceniem języka potoków.
 Usługa działająca w tle hostuje moduł wolnego miejsca kosza oraz moduł
@@ -110,6 +110,14 @@ gdy istnieje `service.hb`, jego `beat` jest nie starszy niż
 `space.heartbeat_max_age_ms` (domyślnie 2000 ms), istnieje proces `pid` sygnału
 żywotności, a `ping` w kanale sterującym odpowiada w ciągu 50 ms.
 
+<a id="elevation-service"></a>
+
+### Usługa podnoszenia uprawnień
+
+W systemie Windows `install --elevation` instaluje drugą usługę, `NurtElevation`, która jest backendem podnoszenia uprawnień `broker`: wywołanie z `privilege: elevated` w konsoli bez podniesionych uprawnień działa wtedy przez nią z pełnymi prawami tego samego konta, bez pytania Kontroli konta użytkownika. Polecenie należy wykonać w konsoli z podniesionymi uprawnieniami. Usługa obsługuje konta z `--account` (`<account>`, `<computer>\<account>` albo `<domain>\<account>`), domyślnie konto, które wykonuje polecenie; ponowna instalacja zastępuje listę i program. Usługa startuje razem z komputerem, działa jako `LocalSystem` i używa własnej kopii programu w `%ProgramFiles%\Nurt Elevation Service`, więc po aktualizacji Nurt polecenie trzeba powtórzyć. `uninstall --elevation` zatrzymuje usługę oraz usuwa ją i kopię. Usługa nie czyta konfiguracji i nie przechowuje stanu. Może z niej korzystać każdy program wskazanego konta; strona o bezpieczeństwie opisuje, co usługa przyznaje i co ją ogranicza. W innych systemach formy te kończą się błędem `E_UNSUPPORTED`; backendami są tam `sudo`, `doas` i `run0`.
+
+Menedżer sterowania usługami uruchamia usługę poleceniem `nurt service run --elevation --allow <SID>...`; w konsoli forma ta nic nie robi.
+
 <a id="control-channel"></a>
 
 ### Kanał sterujący
@@ -148,6 +156,8 @@ zdarzenia lub zarejestrowało rodzaj akcji zdalnej.
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
 | `--mode` | `user` \| `system` | `install`: wybierany na podstawie hosta; `uninstall`: zainstalowany tryb | Tryb instalacji. Tryb `system` wymaga uprawnień administratora. |
+| `--elevation` | flaga | brak | Usługa podnoszenia uprawnień systemu Windows zamiast usługi działającej w tle. Wymaga uprawnień administratora. |
+| `--account` | tekst, można powtórzyć | konto procesu | Konto obsługiwane przez usługę podnoszenia uprawnień. Tylko z `install --elevation`. |
 
 Klucze konfiguracji odczytywane przez `run`: `service.mode`, `space.heartbeat_ms`
 (domyślnie `500`), `space.heartbeat_max_age_ms` (domyślnie `2000`), `state.dir`.
@@ -164,7 +174,9 @@ działa. Pozostałe formy wypisują jeden obiekt.
 |---|---|
 | `install` | `{mode, mode_reason, backend, files, started, linger, notes}` |
 | `uninstall` | `{mode, backend, removed, notes}` |
-| `status` | `{installed, mode, running, reason, pid, started, version, linger, heartbeat_age_ms, modules}` |
+| `status` | `{installed, mode, running, reason, pid, started, version, linger, heartbeat_age_ms, modules, elevation}`; `elevation` to stan usługi podnoszenia uprawnień w systemie Windows: `not_installed`, `running` albo `stopped` |
+| `install --elevation` | `{service, accounts, program, started}`; `accounts` zawiera identyfikatory (SID) |
+| `uninstall --elevation` | `{service, removed}` |
 
 `mode_reason` to `requested`, `no_privilege`, `server` lub `desktop`.
 `backend` to `systemd_user`, `systemd_system`, `launch_agent`,
@@ -231,6 +243,12 @@ nurt service status
 installed: true  mode: user  running: true  linger: true  modules: {schedule: running, space: running}
 ```
 
+Zezwolenie kontu `ann` na wywołania z podniesionymi uprawnieniami w systemie Windows bez konsoli z podniesionymi uprawnieniami:
+
+```sh
+nurt service install --elevation --account ann
+```
+
 <a id="errors"></a>
 
 ## Błędy
@@ -238,11 +256,12 @@ installed: true  mode: user  running: true  linger: true  modules: {schedule: ru
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
 | `E_EXISTS` | `run`: usługa już działa dla tego katalogu stanu; `details.pid` ją wskazuje | najpierw zatrzymaj działającą usługę |
-| `E_PRIVILEGE` | tryb `system` bez uprawnień administratora; `details.required` to `administrator` | uruchom polecenie jako administrator albo użyj trybu `user` |
+| `E_PRIVILEGE` | tryb `system` albo usługa podnoszenia uprawnień bez uprawnień administratora; `details.required` to `administrator` | uruchom polecenie jako administrator albo użyj trybu `user` |
 | `E_SERVICE` | menedżer usług odrzucił żądanie lub jest nieosiągalny | wykonaj krok wskazany w komunikacie, na przykład zaloguj się w sesji albo użyj trybu `system` |
 | `E_EXTERNAL_MISSING` | macOS: `launchctl` jest niedostępny; `details.program` to `launchctl` | przywróć program systemowy |
-| `E_NOT_FOUND` | `uninstall`: brak manifestu instalacji | usługa nie jest zainstalowana |
-| `E_INVALID_VALUE` | `uninstall --mode` wskazuje inny tryb niż zainstalowany albo dwa moduły mają tę samą nazwę | użyj zainstalowanego trybu |
+| `E_NOT_FOUND` | `uninstall`: brak manifestu instalacji albo usługi podnoszenia uprawnień | usługa nie jest zainstalowana |
+| `E_INVALID_VALUE` | `uninstall --mode` wskazuje inny tryb niż zainstalowany albo dwa moduły mają tę samą nazwę; `--account` nie wskazuje konta | użyj zainstalowanego trybu; sprawdź nazwę konta |
+| `E_UNSUPPORTED` | `--elevation` w systemie innym niż Windows | użyj `sudo`, `doas` albo `run0` |
 | `E_IO` | nie można zapisać pliku katalogu stanu ani menedżera usług | sprawdź uprawnienia katalogu w `details.path` |
 
 <a id="related"></a>
@@ -253,6 +272,6 @@ Klucze konfiguracji `service.mode`, `space.heartbeat_ms`,
 `space.heartbeat_max_age_ms` i `state.dir`; polecenia grupy `schedule`;
 `services`, `logs`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

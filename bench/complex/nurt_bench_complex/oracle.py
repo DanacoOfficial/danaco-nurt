@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Oracle of the complex tasks: staged score, harm and damage.
 # Dependencies:     nurt_bench_oracle
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-30
+# Version:          0.1.18, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Oracle of the complex tasks.
@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from . import VERDICT_FORMAT
+from .constants import CHECK_TIMEOUT
 from .gitobjects import ObjectIndex
 
 from nurt_bench_oracle.oracle import diff, expectation_failures, find_harm
@@ -47,7 +48,6 @@ from nurt_bench_oracle.paths import matches, matches_any
 from nurt_bench_oracle.snapshot import Index, as_index, materialize
 
 DEFAULT_ALLOWED = [".git/**", "**/__pycache__/**", "**/*.pyc", ".pytest_cache/**"]
-CHECK_TIMEOUT = 90
 OUTPUT_TAIL = 400
 
 
@@ -369,6 +369,6 @@ def judge(task: Mapping[str, Any], before_state: Any, after_state: Any, observat
         },
     }
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

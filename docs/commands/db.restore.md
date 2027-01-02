@@ -4,7 +4,7 @@ group: documents
 summary: Put the rows of a copy that db.sql or db.restore kept back into their tables, only while the tables hold the rows that the change left.
 since: 0.1.16
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.16
 <!-- Responsibility:   Documents db.restore. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-30 -->
+<!-- Version:          0.1.18, 2026-12-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # db.restore
@@ -85,6 +85,6 @@ db.restore "17f3a-9be2c41d7a0f3c55" |> count
 
 `db.sql` makes the copy, `undo` and `redo` run this command.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Release notes of Danaco Nurt: the notable changes of every version in the Keep a Changelog format. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -19,6 +19,123 @@ The language, the syntax tree, the command catalog and the C interface carry
 their own version numbers, described in the specification.
 
 ## [Unreleased]
+
+## [0.1.18] - 2027-01-02
+
+### Added
+
+- A service for elevated rights on Windows. `nurt service install --elevation` installs the
+  service `NurtElevation`, after which a call with `privilege: elevated` and an approval
+  runs with the rights of an administrator without the window of User Account Control. The
+  service runs only the programs of the accounts named at the installation, with the
+  elevated token of the same account, and it is not installed unless this command is
+  given. `nurt service uninstall --elevation` removes it.
+- `nurt serve --socket <address>` serves the protocol `nurt-rpc/1` on a Unix domain socket,
+  or on a named pipe on Windows, to several clients at once. Until now the option ended with
+  an error.
+- `remote.exec` and `remote.run` log in to WinRM with the Kerberos ticket of the account
+  (`auth: kerberos`) on Linux, macOS and Windows, and reach a host over HTTP on port 5985
+  with `tls: false`. The messages over HTTP are encrypted with the keys of the login; a
+  login that gives no keys, `auth: basic`, is refused without TLS. The remoting of
+  `nurt pwsh` uses the same connection.
+- A program that uses `libnurt` loads the extensions of a directory with `nurt_ext_load` and
+  lists them with `nurt_ext_list`; the commands of the extension belong to that engine only.
+- Every release publishes the container images `nurt`, `nurt-ci` and `nurt-devcontainer` for
+  amd64 and arm64 and a changed Feature of development containers.
+- Configuration keys for limits that were fixed: `sql.lock_timeout` (wait for a locked table
+  of PostgreSQL or MySQL, 15 seconds), `sql.copy_max` (largest table that `db.sql` copies for
+  `undo`, 256 MiB), and `container.image_copy_max`, `container.volume_copy_max` and
+  `container.volume_stream_max` (largest image and volume that a removal copies). The
+  defaults are the former values.
+
+### Changed
+
+- The copyright notice of the files, of `nurt --version`, of the session banner, of
+  the installers and of the packages names Dariusz Naharnowicz @Danaco Group as
+  the holder of the copyright. "Danaco Group" is a trade designation and not a separate legal entity.
+- Danaco Holding Group Sp. z o.o. is the licensor towards the users, under a licence
+  from the owner of the copyright (Dariusz Naharnowicz @Danaco Group) that includes the
+  right to grant further licences. The license defines the Owner, the Licensor and
+  "Danaco": rights of ownership stay with the owner, obligations and liability with the
+  licensor. The company is also the maintainer and the publisher of the packages and
+  images, answers for security and is the controller of the data of the site.
+- A draft of the license agreement between the owner and the company is kept in
+  `docs/legal/`; it is internal and is excluded from the public repository.
+- The names "Danaco Nurt", "Danaco" and "Danaco Group" and the marks of the product
+  belong to Dariusz Naharnowicz. The notice file, the naming conventions, the site, the
+  brand book (rewritten in all three editions) and the design mockups no longer name
+  Danaco Holding Group Sp. z o.o. as the owner of the name or the marks; the subject and
+  the issuer of the code signing certificate keep their names.
+- A program of several lines ends `nurt` with the exit code of the program that its last
+  line ran, as a program of one line does. Until now `nurt` ended with 0, so a script
+  that called it did not see the failure.
+- `nurt -c "<text>"` runs a text of bash, such as an array, a function, `trap` or a
+  here-document, with the interpreter of `nurt bash` on Linux and macOS, also when
+  `nurt` is the login shell. Until now such a text ended with `E_SHCOMPAT_PENDING`; the
+  code is removed.
+- The releases contain the HTTP transport of the MCP server: `nurt mcp --http`
+  answered "not available in this build", although the documentation described it.
+- The manifests of winget use the schema 1.28.0, which the repository of winget requires.
+  Every release submits them again, and it brings the open request for an earlier
+  version to the new one, so that the review goes on.
+
+### Fixed
+
+- `limits.threads` (`NURT_THREADS`) also limits the threads of the log and of the trash, which
+  used up to eight threads whatever the setting.
+- `sandbox.changes` and `sandbox.commit` show at most `report.diff_max_hunks` hunks of a file,
+  like every other command; the limit was fixed at 50.
+- `nurt npm` reads `maxsockets`, `fetch-timeout`, `fetch-retries`, `fetch-retry-mintimeout` and
+  `fetch-retry-maxtimeout`. The specification named them, but the program used fixed values.
+- `nurt npm` also reads the other settings that the specification names: the proxy
+  (`https-proxy`, `proxy`, `noproxy`), the certificates (`strict-ssl`, `cafile`, `ca`), the
+  logins `_auth` and `username` with `_password`, `engine-strict`, `before`, `include`, and the
+  global file `<prefix>/etc/npmrc`. Until now they had no effect and no message said so.
+  `config list` hides passwords, and a token is no longer sent to a host whose name only
+  begins with the name of its registry.
+- `task` no longer skips tests in a large project. The survey ended without a message after
+  4000 directories or eight levels, and the choice of the tests after 8000 files, so tests
+  that a change affected could be missing. The limits are 50000 directories and 20000 source
+  files of one part, any depth is read, and beyond a limit every test runs and the result
+  says so in the new field `unread` or in the reason.
+  - The result of a call that ended in the background is given once. An answer that came at
+    the moment when the result was kept took it from its file, and the next answer gave it
+    again from memory.
+  - The Feature of development containers recommends the extension `DanacoOfficial.nurt`; the
+  published version 1.0.0 named an extension that does not exist.
+- The commands of an extension run in a program: `nurt ext install` added them to the
+  catalog, but a program that named one ended with `E_UNKNOWN_COMMAND`.
+- A program without `cwd` that runs with elevated rights starts in the directory of the
+  call with every backend, as it does with `sudo`.
+- A refusal of the other host in `remote.exec` and `remote.run` no longer suggests
+  `privilege: elevated`: the rights on this computer do not change the answer of the host.
+- A signal such as SIGTERM that reaches another thread of `nurt serve` ends the server in
+  order instead of killing the process.
+- The documentation no longer describes the configuration key `privilege.group` as a check:
+  the key is read and has no effect.
+- A function reads the value of a result of `evaluate`: after `let x = evaluate "abc"`,
+  `upper(@x)` ended with `E_TYPE`, `contains(@x, "b")` was `false` and `len(@x)` was `1`.
+  The translations of `${x%c}`, `${x^^}`, `${x/b/Z}` and the like failed for this reason.
+- The build of a release stops when a program or a library for Linux or Windows depends on
+  a library that a clean system lacks. The documentation described the check, but the
+  build did not run it, and it did not read files of Windows.
+- The package of Chocolatey has an icon, and the link to its source opens.
+- The documentation and the site list the channels of distribution as they are, with
+  Chocolatey, Scoop, Homebrew and dnf.
+- **`sandbox: true` holds for a pipe and for a redirection.** `run line: "a | b"`, a list
+  of commands, and the parameters `stdout`, `stderr` and `tee` ignored `sandbox` without a
+  word and changed the real files. The programs of a pipe now run in one layer, and the
+  files that receive their output are changes of that layer. A chain
+  `run [...] sandbox: true |> run [...] input: stdin`, which was refused, runs in the
+  layer as well.
+- The layer of a run can be named in the next step: `sandbox.commit @r.sandbox` after
+  `let r = run [...] sandbox: true` in a block of `steps`, and
+  `run [...] sandbox: true |> select sandbox`, ended with `E_UNKNOWN_FIELD`.
+- A layer committed inside `steps`, another construct or a function is `committed`. Its
+  changes reached the system, but `sandbox.list` kept it as `pending`.
+- `nurt pwsh` passes over the files beside the directories that a wildcard matches:
+  `Get-ChildItem C:\Users\*\Documents` ended with `E_IO` at `desktop.ini`. A path below a
+  file, such as `Test-Path a.txt\b`, is a path that does not exist.
 
 ## [0.1.17] - 2027-01-01
 
@@ -7208,7 +7325,8 @@ First release.
   the publisher as unverified until a certificate of a public authority replaces
   it.
 
-[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.17...HEAD
+[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.18...HEAD
+[0.1.18]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.14...v0.1.15
@@ -7226,6 +7344,6 @@ First release.
 [0.1.1]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/DanacoOfficial/danaco-nurt/releases/tag/v0.1.0
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Specifies the compatibility of the PowerShell interpreter with PowerShell 7.5. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-04 -->
+<!-- Version:          0.1.18, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # PowerShell compatibility
@@ -178,7 +178,7 @@ Each code is carried by a terminating error whose message names the cause.
 | `Add-Type` with C# on Linux and macOS without a .NET SDK | needs the compiler of the SDK (`E_ADD_TYPE_UNSUPPORTED`) |
 | Windows Forms, WPF and COM objects outside Windows | parts of Windows |
 | Workflows with checkpoints, suspension or a computer name; configurations with other resources than `File`, `Script`, `Log` and `Environment` | rejected with the name of the unsupported element |
-| Kerberos and Basic over WSMan on plain HTTP | these two use HTTPS (port 5986), because they do not encrypt the messages; NTLM and CredSSP encrypt them and use HTTP (port 5985) unless `-UseSSL` is given; `-HostName` uses SSH |
+| Basic over WSMan on plain HTTP | Basic uses HTTPS (port 5986), because it does not encrypt the messages; NTLM, CredSSP and Kerberos encrypt them and use HTTP (port 5985) unless `-UseSSL` is given (the static build for musl reaches Kerberos through `curl` and HTTPS); `-HostName` uses SSH |
 | PowerShell Editor Services | a .NET program |
 | `System.Reflection` beyond `GetType()`, `Name`, `FullName` and `GetMembers` on emulated types, `System.Data`, `System.DirectoryServices`, `System.Management` | replaced by cmdlets of the same task |
 
@@ -222,6 +222,6 @@ A change from `xfail` to a passing test removes the entry from
 corpus, `tools/ps-oracle/README.md` the
 recording tool.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

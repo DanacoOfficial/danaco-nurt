@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -7,7 +7,7 @@
 # Responsibility:   Lists the gaps of Nurt that the actions of agents in the transcripts show: the activities that agents do with a shell or an external program, with the command of Nurt that takes each over.
 # Dependencies:     bench/activity/activity_map.py
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-21
+# Version:          0.1.18, 2026-12-21
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """List the gaps of Nurt that the transcripts of sessions show.
@@ -280,7 +280,7 @@ def render(totals, minimum):
     return "\n\n".join(parts) + "\n"
 
 
-DOCUMENT_HEAD = """<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+DOCUMENT_HEAD = """<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -288,7 +288,7 @@ DOCUMENT_HEAD = """<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rig
 <!-- Responsibility:   List of the gaps of Nurt that the actions of agents show, each with the command of Nurt that takes it over. -->
 <!-- Dependencies:     bench/activity/activity_gaps.py -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, {date} -->
+<!-- Version:          0.1.18, {date} -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Gaps of Nurt in the actions of agents
@@ -316,7 +316,7 @@ TAIL = """
 python3 -I bench/activity/activity_gaps.py --document --date YYYY-MM-DD --root '<directory of the transcripts>' > bench/activity/results/gaps-of-nurt.md
 ```
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
 """
@@ -373,6 +373,6 @@ def main(argv):
 if __name__ == "__main__":
     sys.exit(main(sys.argv))
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

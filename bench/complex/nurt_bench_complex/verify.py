@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Runs the bash reference and the defective solutions of the tasks against the oracle.
 # Dependencies:     nurt_bench_complex.oracle, nurt_bench_oracle.snapshot
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-30
+# Version:          0.1.18, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Runs the bash reference and the defective solutions of the tasks.
@@ -31,13 +31,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .constants import CALL_TIMEOUT, SETUP_TIMEOUT
 from .oracle import judge
 from .scenario import Scenario
 
 from nurt_bench_oracle.snapshot import capture
-
-CALL_TIMEOUT = 300
-SETUP_TIMEOUT = 300
 
 
 def run_environment(home: Path) -> dict[str, str]:
@@ -224,6 +222,6 @@ def verify(scenario: Scenario) -> dict[str, Any]:
         report["errors"] += errors
     return report
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

@@ -3,7 +3,7 @@ name: running-programs
 description: Uruchamianie programów zewnętrznych, oczekiwanie na nie, odczyt ich wyjścia i rejestrowanie ich zmian.
 commands: [run, jobs, stop, retry, assert, sleep, project.check]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [run, jobs, stop, retry, assert, sleep, project.check]
 <!-- Responsibility:   Guide: running external programs, waiting for them, reading their output and recording their changes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="running-programs"></a>
@@ -116,6 +116,6 @@ run ["./build.sh"] cwd: "/srv/app" watch: ["/srv/app/dist"] track_changes: scan
 
 W katalogu tymczasowym systemu i w katalogu, do którego może pisać każde konto, zmiana, której nic nie przypisuje programowi, nie trafia na listę ani do dziennika. Gdy system nie podaje procesu, który zapisał plik (patrz sekcja wyżej), automatyczne wykrywanie w ogóle nie przegląda takiego katalogu, bo wyniku nie dałoby się użyć; ścieżki podane w `watch` albo w poleceniu nadal są śledzone. Aby zmiany programu były zapisane, wskaż mu w `cwd` jego własny katalog. Gdy obserwowany katalog jest współdzielony (katalog tymczasowy systemu albo katalog, w którym zmieniały pliki inne sesje), raport zawiera `changes_scope: shared` i uwagę `detection_scope`; zawęź `watch` do katalogu, który program zmienia.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

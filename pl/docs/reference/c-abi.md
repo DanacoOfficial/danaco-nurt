@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents C interface (libnurt). -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="c-interface-libnurt"></a>
@@ -95,7 +95,7 @@ błędem języka `E_ARG`; względna opcja ścieżki (`base`, `save_to`) daje
 | Odpowiedź (`nurt_run_json`, `nurt_exec_wait`, `nurt_page`) | `report.error` odpowiedzi. |
 | Jeden dokument JSON (`nurt_correct`, `nurt_catalog`, `nurt_history`, `nurt_space`) | Dokument to `{"error": {...}}`. |
 | Dwa dokumenty JSON (`nurt_parse`, `nurt_check`) | Pierwszy dokument to `null`; diagnostyka to `{"diagnostics": [], "error": {...}}`. |
-| Tekst (`nurt_print`, `nurt_describe`, `nurt_help`) i brak wyniku (`nurt_session_end`, `nurt_ext_load`) | Wywołanie kończy się statusem kodu błędu, gdy funkcja może go zwrócić (`E_ARG`, `E_UNSUPPORTED`, `E_UNKNOWN_NAME`: `NURT_E_ARG`; `E_IO`: `NURT_E_IO` dla `nurt_session_end` i `nurt_ext_load`), w przeciwnym razie `NURT_E_INTERNAL`. `nurt_last_error` zawiera obiekt błędu pod `detail.error`. |
+| Tekst (`nurt_print`, `nurt_describe`, `nurt_help`) i brak wyniku (`nurt_session_end`, `nurt_ext_load`) | Wywołanie kończy się statusem kodu błędu, gdy funkcja może go zwrócić (`E_ARG`, `E_UNSUPPORTED`, `E_UNKNOWN_NAME`: `NURT_E_ARG`; `E_IO`: `NURT_E_IO` dla `nurt_session_end`; statusy `nurt_ext_load` podano niżej), w przeciwnym razie `NURT_E_INTERNAL`. `nurt_last_error` zawiera obiekt błędu pod `detail.error`. |
 
 Obiekt błędu ma składniki błędu raportu skutku
 (`spec/schemas/nurt-report-1.schema.json`): `code`, `message`, `at` (pozycja, z
@@ -207,8 +207,8 @@ platformy.
 | `nurt_history` | `{"operations": [...]}`; `query_json` zawiera parametry polecenia `history` (`id`, `limit`, `state`, `before`, `since`, `path`, `deleted_only`); nieznany składnik to `NURT_E_ARG`. |
 | `nurt_space` | `{"volumes": [...]}`; względny `volume` to błąd języka `E_PATH_RELATIVE`. |
 | `nurt_session_end` | Usuwa ustawienia czasu wykonania sesji. Identyfikator pusty, dłuższy niż limit lub ze znakami sterującymi to `NURT_E_ARG`. |
-| `nurt_ext_list` | `{"extensions": [...]}`. |
-| `nurt_ext_load` | `E_UNSUPPORTED` (`NURT_E_ARG`), gdy biblioteka nie ma hosta rozszerzeń. |
+| `nurt_ext_list` | `{"extensions": [...]}`: rozszerzenia zainstalowane dla konta i załadowane przez `nurt_ext_load`, każde z `name`, `dir`, `version`, `api`, `kind` i `commands`. |
+| `nurt_ext_load` | Polecenia rozszerzenia są dostępne dla późniejszych wywołań silnika; wywołanie już trwające ich nie widzi. Rozszerzenie nie jest instalowane. `NURT_E_ARG`: ścieżka, która nie wskazuje pliku `nurt-ext.toml`, nieprawidłowy manifest, zajęta nazwa, biblioteka natywna bez `ext.native = true` albo biblioteka zbudowana bez rozszerzeń. `NURT_E_ABI`: inna główna wersja interfejsu rozszerzeń. `NURT_E_IO`: nie można odczytać manifestu albo modułu. |
 | `nurt_catalog` | Katalog poleceń albo `{"error": ...}` z `E_UNSUPPORTED`, dopóki silnik nie ma katalogu. `what_json` to `null`, `{"group": name}` dla poleceń grupy albo `{"command": name}` dla specyfikacji polecenia; inny składnik to `NURT_E_ARG`, nieznana nazwa to `{"error": ...}`. |
 
 <a id="information"></a>
@@ -365,6 +365,6 @@ nurt_buf_free(&response);
 nurt_exec_free(exec);
 ```
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

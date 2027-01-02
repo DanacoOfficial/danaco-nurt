@@ -3,7 +3,7 @@ name: large-results
 description: Keeping large results small with paging, field selection, counting, summaries and saved output.
 commands: [find, filter, select, count, summarize, group, first, sort, run, search, next]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [find, filter, select, count, summarize, group, first, sort, run, sear
 <!-- Responsibility:   Guide: keeping large results small with paging, field selection, counting, summaries and saved output. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # large-results
@@ -82,6 +82,6 @@ The call parameter `save_to` writes the full result to a file and returns a summ
 run ["make", "all"] cwd: "/srv/app" show: errors tail: 40
 ```
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

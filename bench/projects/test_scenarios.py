@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Proves that the checks accept a correct project and refuse work that was not done.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-31
+# Version:          0.1.18, 2026-12-31
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Correct solutions of every stage and the check of an agent that does nothing."""
 
@@ -352,6 +352,6 @@ class ScenarioTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

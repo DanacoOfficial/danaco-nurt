@@ -4,7 +4,7 @@ group: core
 summary: Uruchamia program bez powłoki; po upływie wait jest kontynuowany jako zadanie w tle.
 since: 0.1.0
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents run.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # run
@@ -130,7 +130,8 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 
 | Odmowa | Kod | Przyczyna |
 |---|---|---|
-| `watch`, `track_changes`, `batch`, `input`, `pipe`, `pipefail`, `as_file`, `as_sink`, `retry` lub `coproc` z `sandbox` | `E_PARAM_CONFLICT` | warstwa sama przechowuje zmiany i uruchamia jeden program |
+| `watch`, `track_changes`, `batch`, `input`, `as_file`, `as_sink`, `retry` lub `coproc` z `sandbox` | `E_PARAM_CONFLICT` | warstwa sama przechowuje zmiany i uruchamia swoje programy jeden raz |
+| `env`, `inherit_env`, `timeout`, `idle_timeout`, `max_cpu`, `max_memory`, `priority` lub `fds` w dalszym `run` łańcucha w warstwie | `E_PARAM_CONFLICT` | każdy program potoku ma środowisko i limity pierwszego programu |
 | `sandbox_net`, `sandbox_exit`, `sandbox_limit` lub `sandbox_identity` bez `sandbox` | `E_PARAM_CONFLICT` | parametr dotyczy tylko warstwy |
 | warstwy wyłączone, inny system, wywołanie wewnątrz warstwy, wyłączone przestrzenie użytkowników | `E_UNSUPPORTED` | `details.reason`: `disabled`, `os`, `nested`, `userns_disabled` i pozostałe przyczyny `sandbox.check` |
 | magazyn na dysku, którego nakładki nie mogą wyłączyć ze swoich warstw dolnych, albo `sandbox.store_dir` zawierające `,`, `:` lub `\` | `E_UNSUPPORTED` | `details.reason`: `store_dir` |
@@ -141,6 +142,12 @@ run ["systemctl", "daemon-reload"] cwd: "/" privilege: elevated
 
 ```nurt
 run ["make", "install"] cwd: "/srv/app" sandbox: true
+```
+
+Potok programów działa w jednej warstwie: trafiają do niej zapisy każdego programu oraz pliki `stdout`, `stderr`, `tee` i przekierowań `line`. Rekord `exec` podaje status każdego programu w `pipe_status` i nie ma listy `stages`. Plik przekierowania, którego nie można otworzyć, kończy uruchomienie kodem 127, zanim wystartuje program.
+
+```nurt
+run line: "cat config.toml | tee /etc/app/config.toml" cwd: "/srv/app" sandbox: true
 ```
 
 ```nurt
@@ -517,6 +524,6 @@ ERROR run · exit_code 1 · 41.2s · more: next
 
 `jobs`, `stop`, `retry`, `suspend`, `resume`, `assert`, `verify`, `undo`, `test.run`, `analyze.check`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

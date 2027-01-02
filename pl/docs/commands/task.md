@@ -4,7 +4,7 @@ group: verify
 summary: Wykonuje całe zadanie w projekcie jednym wywołaniem: zmiany, plan, kroki, naprawy, sprawdzenie końcowe i commit, i zwraca jeden krótki wynik.
 since: 0.1.16
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.16
 <!-- Responsibility:   Documents the command task: its parameters, the flow of a whole task and the record task_run that it returns. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-31 -->
+<!-- Version:          0.1.18, 2026-12-31 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # task
@@ -35,6 +35,11 @@ nie naprawia, nie powtarza, nie ogląda `git status` i `git diff`, nie dodaje
 plików i nie tworzy commita w osobnych wywołaniach: rozpoczyna zadanie i czyta
 jeden krótki wynik.
 
+Rozpoznanie obejmuje najwyżej 50000 katalogów, bez katalogów zainstalowanych
+zależności i wyników budowy. W większym projekcie wynik podaje w polu `unread`
+pierwszy nieprzeczytany katalog: części od tego miejsca nie ma w krokach, a dla
+przeczytanych części działają wszystkie testy.
+
 Zadanie przebiega w tej kolejności.
 
 1. **Rozpoznanie.** Polecenie czyta projekt z jego plików i zapamiętuje stan
@@ -46,7 +51,8 @@ Zadanie przebiega w tej kolejności.
 3. **Plan.** Kroki, które prowadzą projekt do `goal`, są dobierane z wiedzy Nurta
    o projekcie. Dla celu `tested` testy to te, na które mogą wpłynąć pliki
    zmienione przez zadanie; gdy skutek nie jest ograniczony, działają wszystkie
-   testy, a wynik podaje dlaczego.
+   testy, a wynik podaje dlaczego. Tak jest również dla części, która ma ponad
+   20000 plików źródłowych.
 4. **Kroki.** Kroki działają po kolei. Nieudany krok jest diagnozowany. Naprawa,
    o której wiadomo, że jest bezpieczna (zostaje w projekcie, można ją cofnąć i
    nie zmienia znaczenia kodu ani nie osłabia sprawdzenia), jest stosowana, a
@@ -118,7 +124,8 @@ wierszy, oraz `commit`. Dla zadania, które nie osiągnęło celu, zawiera `fail
 (krok, przyczynę w jednym zdaniu, plik i wiersz oraz wiersze wyjścia, które ją
 pokazują), `decisions` (naprawy, o których decyduje wywołujący, każda ze swoim
 programem), `next` (jedno gotowe polecenie) i `not_undone` (to, czego
-`on_failure: undo` nie zdołało cofnąć, z przyczyną). Pełne wyjście kroków nigdy
+`on_failure: undo` nie zdołało cofnąć, z przyczyną). `unread` wskazuje pierwszy
+katalog, którego rozpoznanie nie przeczytało. Pełne wyjście kroków nigdy
 nie jest w rekordzie: `output_files` wskazuje pliki, które je zawierają, a `undo` to
 jedno polecenie, które cofa każdą zmianę zadania. Postać tekstowa zadania, które osiągnęło cel, ma mniej niż 1500 znaków.
 
@@ -192,6 +199,6 @@ task "/home/user/app" goal: built preview: true
 
 `project.check`, `test.run`, `git.commit`, `undo`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

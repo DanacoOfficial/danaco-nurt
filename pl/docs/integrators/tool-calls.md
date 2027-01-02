@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Tool calls. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="tool-calls"></a>
@@ -91,6 +91,6 @@ Odczyt strony nigdy nie uruchamia ponownie programu zmieniającego. Host zbieraj
 
 Host otrzymuje tekst odpowiedzi w całości, w jednym wywołaniu, dopóki mieści się w budżecie `output.budget_chars` (domyślnie 4000 znaków; parametr wywołania `budget_chars` go nadpisuje). Silnik tnie każdy dłuższy tekst, także wyjście `run` i raport zmiany, chyba że wywołanie podało `max_chars` albo `save_to`; cięty tekst kończy się wierszem `[shown N of M lines, n of m chars · full: <plik> · next]` (jeden plik z pełnym tekstem i jedno wywołanie `next`; host nie tnie tekstu ponownie), a raport zawiera `continuation`. Host wysyła program `next` tylko wtedy, gdy `continuation` występuje, a `remaining` nie jest równe `0`; odpowiedź bez niego jest kompletna, a host, który wywoła `next` po niej, otrzyma `E_CONTINUATION_EXPIRED`. Wywołanie bez `limit` otrzymuje w całości do 75 rekordów lub zmian, zamiast strony po 50 i drugiego wywołania po resztę; wywołanie z `limit` otrzymuje dokładnie tyle. Serwery `nurt serve` i `nurt mcp` przekazują wyrenderowany tekst bez dzielenia, więc host, który chce większych części, ustawia `output.budget_chars` w sekcji `[output]` pliku konfiguracji albo podaje `budget_chars` w wywołaniu.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

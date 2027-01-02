@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the complex task set of nurt-bench, the main measure of the benchmark. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-30 -->
+<!-- Version:          0.1.18, 2026-12-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # The complex task set
@@ -179,9 +179,9 @@ writes `compare.json` and `compare.md`:
 
 ```sh
 cd bench/complex
-python3 -m nurt_bench_complex fetch-release 0.1.17 --out /var/tmp/nurt-releases    # public release, SHA-256 checked
+python3 -m nurt_bench_complex fetch-release 0.1.18 --out /var/tmp/nurt-releases    # public release, SHA-256 checked
 python3 -m nurt_bench_complex compare \
-  --nurt v0.1.15=/var/tmp/nurt-releases/nurt-0.1.17/nurt \
+  --nurt v0.1.15=/var/tmp/nurt-releases/nurt-0.1.18/nurt \
   --nurt candidate=/path/to/target/release/nurt \
   --repeats 5 --out /var/tmp/compare
 ```
@@ -228,6 +228,6 @@ of one release branch print the same version: the report names them by SHA-256.
   run in parallel with themselves; give each run of the series its own `--jobs`
   slot or run the series of the `services` domain with `--jobs 1`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

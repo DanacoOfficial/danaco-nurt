@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Script _cli.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-11-27
+# Version:          0.1.18, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Console script ``nurt``: runs the located ``nurt`` executable."""
@@ -40,6 +40,6 @@ def main(argv: Optional[List[str]] = None) -> NoReturn:
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     sys.exit(subprocess.call(command))
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

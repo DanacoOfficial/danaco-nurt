@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Reference of the `nurt` executable: invocation, interactive session and the protocol servers that it hosts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="nurt"></a>
@@ -108,7 +108,7 @@ Inne programy (`login`, `su -`, `sshd`, `make`, `npm`, haki `git`, edytory) wywo
 
 Opcje można grupować (`-lc`). Nazwa, pod którą uruchomiono plik wykonywalny, również wybiera tryb: nazwa zaczynająca się od `-` (`-nurt`, czyli nazwa, jaką `login`, `su -` i `sshd` nadają powłoce konta) dodaje `--login`, a nazwa `sh`, `bash`, `dash` lub `ash` dodaje `--posix`. Jest to wyjątek od reguły, że język nie ma opcji z myślnikiem: opcje powłoki są przyjmowane wyłącznie jako pierwsze argumenty.
 
-`-c` wykonuje wiersz w tej kolejności. Polecenie protokołu (`git-upload-pack`, `git-receive-pack`, `git-upload-archive`, `scp -t`, `scp -f`, `rsync --server`, `sftp-server`) uruchamia swój program ze standardowymi strumieniami powłoki. Wiersz, który silnik przyjmuje, czyli program języka albo tekst w notacji bash tłumaczony przez korektę, jest wykonywany i raportowany. Proste polecenie, którego silnik nie zna, uruchamia swój program bez powłoki ze standardowymi strumieniami. Pozostały tekst powłoki kończy się błędem `E_SHCOMPAT_PENDING`, dopóki interpreter zgodności nie zostanie podłączony; żaden krok nie uruchamia `/bin/sh`. Przewodnik `login-shell` opisuje ustawienie konta, pliki profilu, pakiety wpisujące `nurt` do `/etc/shells`, powrót do bash i scenariusze kontroli odbiorczej.
+`-c` wykonuje wiersz w tej kolejności. Polecenie protokołu (`git-upload-pack`, `git-receive-pack`, `git-upload-archive`, `scp -t`, `scp -f`, `rsync --server`, `sftp-server`) uruchamia swój program ze standardowymi strumieniami powłoki. Wiersz, który silnik przyjmuje, czyli program języka albo tekst w notacji bash tłumaczony przez korektę, jest wykonywany i raportowany. Proste polecenie, którego silnik nie zna, uruchamia swój program bez powłoki ze standardowymi strumieniami. Pozostały tekst powłoki, który nie ma tłumaczenia, wykonuje interpreter basha w tym samym programie, tak jak `nurt bash -c`, a kodem wyjścia jest kod tego wiersza; słowa po wierszu to `$0`, `$1` i kolejne. Program języka z pomyłką zachowuje własny błąd i nigdy nie trafia do tego interpretera. Żaden krok nie uruchamia `/bin/sh`. Przewodnik `login-shell` opisuje ustawienie konta, pliki profilu, pakiety wpisujące `nurt` do `/etc/shells`, powrót do bash i scenariusze kontroli odbiorczej.
 
 Kod wyjścia: kod programu, który się wykonał; dla programu języka zob. `exit-codes.md`.
 
@@ -509,16 +509,20 @@ nurt serve --stdio | --socket <path> [--framing ndjson|content-length] [--stub <
 | Parametr | Typ | Wartość domyślna | Znaczenie |
 |---|---|---|---|
 | `--stdio` | flaga | brak | Obsługuje jednego klienta na standardowym wejściu i wyjściu. |
-| `--socket <path>` | ścieżka | brak | Zarezerwowane dla transportu przez gniazdo lokalne. Opcja jest rozpoznawana i w wydaniu 0.1.14 kończy działanie z kodem wyjścia 3; należy łączyć się przez `--stdio`. |
+| `--socket <path>` | ścieżka | brak | Obsługuje dowolną liczbę klientów konta przez gniazdo domeny Unix pod `<path>`, a w systemie Windows przez potok nazwany `\\.\pipe\<name>`. |
 | `--framing` | `ndjson` lub `content-length` | `ndjson` | Ramkowanie komunikatów. |
 | `--stub <directory>` | ścieżka | brak | Odpowiada na żądania z zarejestrowanych przypadków zamiast z silnika. Wymaga funkcji `stub`; bez niej polecenie kończy działanie z kodem wyjścia 3. |
 
 Wymagane jest dokładnie jedno przyłączenie. Na standardowe wyjście nie jest zapisywane nic poza komunikatami protokołu i nie jest wypisywany żaden baner. Kod wyjścia to 0 po `shutdown` lub na końcu wejścia oraz 1, gdy nie można odczytać wejścia lub zapisać wyjścia. Nieprawidłowe argumenty kończą się kodem wyjścia 2.
 
-Przykład:
+Z `--socket` każde połączenie ma własną sesję, tak jak proces uruchomiony z `--stdio`, a koniec jednego połączenia nie kończy pozostałych. Połączyć może się tylko konto, które uruchomiło serwer: gniazdo ma tryb 0600, a potok dopuszcza konto i `SYSTEM` oraz odrzuca klientów z innych komputerów. Plik gniazda, którego nie obsługuje żaden proces, jest zastępowany; ścieżka obsługiwana przez inny proces albo będąca innym plikiem kończy polecenie kodem wyjścia 1. Serwer działa do sygnału `SIGTERM`, `SIGINT` albo `SIGHUP`, po czym zamyka połączenia, usuwa gniazdo i kończy się kodem wyjścia 0; w systemie Windows potok kończy się razem z procesem.
+
+Przykłady:
 
 ```
 nurt serve --stdio
+nurt serve --socket /run/user/1000/nurt.sock
+nurt serve --socket \\.\pipe\nurt-editor
 ```
 
 <a id="mcp"></a>
@@ -618,6 +622,7 @@ Składnia:
 
 ```
 nurt service install | uninstall | status | run
+nurt service install --elevation [--account <name>]... | uninstall --elevation
 ```
 
 Bez komponentu w kompilacji polecenie kończy działanie z kodem wyjścia 3.
@@ -877,6 +882,6 @@ nurt version
 
 `nurt sandbox-init` nie jest wymienione w `--help` i nie jest przeznaczone do wpisywania. Silnik uruchamia je zamiast programu `run` z `sandbox: true`, ze zmienną `NURT_SANDBOX_SPEC` wskazującą opis uruchomienia, plik `spec.json` z prawami 0600 w katalogu warstwy `<state>/sandbox/sb<N>/`. Pomocnik odczytuje opis i usuwa go, uruchamia program w warstwie kopiowanej przy zapisie nad systemami plików hosta i zapisuje zmiany warstwy do `entries.jsonl` i `files/` tego samego katalogu. Kończy się kodem wyjścia programu albo sygnałem, który program zakończył; nieudany krok pomocnika kończy go kodem 125, a warstwa przechodzi w stan `failed`. Podpolecenie jest rozpoznawane przed każdym innym argumentem i tylko jako jedyny argument, ponieważ pomocnik musi startować z jednym wątkiem. W systemie innym niż Linux i w kompilacji bez grupy `sandbox` kończy się kodem 125.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

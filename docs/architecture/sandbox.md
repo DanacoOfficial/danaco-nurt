@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the architecture of the copy-on-write layers: processes, plan of the mounts, store, filter of the system calls and commit. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Copy-on-write layers
@@ -68,6 +68,6 @@ A notification is a record, not a guard: another thread of the program can chang
 
 `sandbox.commit` chooses the pending entries, compares each of them with the system as it is now and builds one file operation per target: the created directories, parents first; the created files; the changed files and links; the created links; the changes of the mode; the removals, one per removed tree. The operations run as one transaction of the trash, which keeps the previous content of every target, so the commit is one log entry of the kind `sandbox.commit` that `undo` reverses. The layer records in `commit.json` the intent of the commit with the number of its log entry, and every later command on the layer agrees the intent with the log: a log entry that was undone leaves its entries pending again.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -3,7 +3,7 @@ name: sandbox
 description: Trying an installer or a build in a copy-on-write layer, then committing the chosen changes through the trash or discarding them.
 commands: [run, sandbox.check, sandbox.list, sandbox.show, sandbox.changes, sandbox.commit, sandbox.discard, undo]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [run, sandbox.check, sandbox.list, sandbox.show, sandbox.changes, sand
 <!-- Responsibility:   Guide: trying an installer or a build in a copy-on-write layer, then committing the chosen changes through the trash or discarding them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # sandbox
@@ -23,6 +23,8 @@ commands: [run, sandbox.check, sandbox.list, sandbox.show, sandbox.changes, sand
 A layer is not a security boundary. It keeps a program from changing files by accident; it does not contain a hostile program. The program runs with the rights of the account, it can read every file that the account reads, and a bug of the kernel or an open interface of a system service can still be reached from the layer. Untrusted code runs in a virtual machine.
 
 Layers exist on Linux only. On another system every command of the group `sandbox` ends with `E_OS_ONLY`, and `run` with `sandbox` ends with `E_UNSUPPORTED` and the reason `os`.
+
+The programs of a pipe (`run line: "a | b"`) run in the same layer, and a file that receives their output (`>`, `stdout`, `stderr`, `tee`) is a change of the layer as well. In a block of `steps` the field `sandbox` of the run names the layer for the next step: `let built = run ["make"] sandbox: true`, then `sandbox.commit @built.sandbox`.
 
 ## Checking the host
 
@@ -162,6 +164,6 @@ The state directory of Nurt, the runtime directory of the account, the directory
 sandbox.discard "sb3"
 ```
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

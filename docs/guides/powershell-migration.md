@@ -3,7 +3,7 @@ name: powershell-migration
 description: Habits from PowerShell and how Nurt corrects, translates or rejects them.
 commands: [list, find, read, write, search, copy, move, remove, create, rename, info, filter, select, sort, first, group, summarize, run, services, evaluate, describe, windows.cim]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [list, find, read, write, search, copy, move, remove, create, rename, 
 <!-- Responsibility:   Guide: habits from PowerShell and how Nurt corrects, translates or rejects them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # powershell-migration
@@ -95,7 +95,7 @@ A scheduled task is a schedule of Nurt (the commands of `schedule`). `Start-Sche
 
 ## Elevation
 
-`Start-Process -Verb RunAs`, `sudo`-like wrappers and running the console as the administrator have no text translation. Give the call parameter `privilege: elevated` (or `as_user` on Linux and macOS) on the stage that needs the rights; on Windows the backend `self` runs in the same process when the console is elevated. The elevation service (backend `broker`) is not implemented in this release: the code reports the backend as `not_installed` (as `nurt service status` does), so a console that is not elevated cannot run a stage with `privilege: elevated` on Windows and the call ends with `E_PRIVILEGE`.
+`Start-Process -Verb RunAs`, `sudo`-like wrappers and running the console as the administrator have no text translation. Give the call parameter `privilege: elevated` (or `as_user` on Linux and macOS) on the stage that needs the rights; on Windows the backend `self` runs in the same process when the console is elevated. In a console that is not elevated the stage runs through the elevation service (backend `broker`), which an administrator installs once for named accounts with `nurt service install --elevation`; without the service the call ends with `E_PRIVILEGE` and names that command.
 
 ## Common parameters
 
@@ -316,7 +316,7 @@ The culture comes from the regional settings of the account on Windows, with the
 |---|---|
 | modules | `Import-Module`, `.psd1` manifests, `.psm1` scripts, `Export-ModuleMember`, `$env:PSModulePath`, `Install-Module` from the PowerShell Gallery |
 | jobs | `Start-Job`, `Start-ThreadJob`, `ForEach-Object -Parallel`, `Receive-Job`, `Wait-Job` |
-| remote execution | `Invoke-Command`, `New-PSSession` and `Enter-PSSession`: `-ComputerName` with the remoting protocol over WS-Management (NTLM or CredSSP over HTTP and HTTPS, Basic or the Kerberos ticket over HTTPS), `-HostName` and `-SSHTransport` through the native remote commands of Nurt over SSH |
+| remote execution | `Invoke-Command`, `New-PSSession` and `Enter-PSSession`: `-ComputerName` with the remoting protocol over WS-Management (NTLM, CredSSP or the Kerberos ticket over HTTP and HTTPS, Basic over HTTPS), `-HostName` and `-SSHTransport` through the native remote commands of Nurt over SSH |
 | workflows | `workflow` with `parallel`, `sequence`, `InlineScript` and `foreach -Parallel` |
 | desired state configuration | `configuration` with `Node`, `Import-DscResource` and the resources `File`, `Script`, `Log` and `Environment`; `Start-DscConfiguration`, `Test-DscConfiguration`, `Get-DscConfiguration`, `Get-DscResource` and `Invoke-DscResource` on this computer |
 
@@ -341,6 +341,6 @@ File, process and service cmdlets run through the Nurt engine. Every change of a
 
 The interpreter makes migration optional. `nurt migrate script.ps1` still translates a script to a Nurt program, which gives the shorter Nurt output and the transactions of `steps`, as described in the sections above.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

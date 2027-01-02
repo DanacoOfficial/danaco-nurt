@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -7,7 +7,7 @@
 # Responsibility:   Scenario "major": the version option is a major prefix.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-11-28
+# Version:          0.1.18, 2026-11-28
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Scenario "major": the version option is a major prefix.
@@ -24,6 +24,6 @@ check "installed version has the requested major" bash -c "nurt version | grep -
 
 reportResults
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

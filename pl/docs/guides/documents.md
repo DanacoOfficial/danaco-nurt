@@ -3,7 +3,7 @@ name: documents
 description: Odczyt i zmiana plików ustrukturyzowanych JSON, YAML, TOML, XML, INI, CSV i innych według klucza.
 commands: [read, set, query, sql, db.query, db.sql, db.restore, write, diff, find]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [read, set, query, sql, db.query, db.sql, db.restore, write, diff, fin
 <!-- Responsibility:   Guide: reading and changing JSON, YAML, TOML, XML, INI, CSV and other structured files by key. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="documents"></a>
@@ -67,6 +67,6 @@ sql "/srv/app/app.db" "select id, name from users where active = 1 limit 5"
 
 `E_KEY_NOT_FOUND` wskazuje klucz, który nie istnieje, i wymienia klucze na najbliższym poziomie. `E_KEY_SYNTAX` oznacza nieprawidłową ścieżkę klucza. `E_DOC_PARSE` oznacza, że plik jest niepoprawny w swoim formacie, a `E_FORMAT` oznacza, że nie udało się ustalić formatu.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

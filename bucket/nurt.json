@@ -1,16 +1,16 @@
 {
-    "version": "0.1.17",
+    "version": "0.1.18",
     "description": "Command shell and language where every change can be undone",
     "homepage": "https://nurt.danaco-group.pl",
     "license": { "identifier": "Freeware", "url": "https://github.com/DanacoOfficial/danaco-nurt/blob/main/LICENSE" },
     "architecture": {
         "64bit": {
-            "url": "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.17/nurt-0.1.17-x86_64-pc-windows-msvc.zip",
-            "hash": "a2cdff6957928776e00da965aa6222d08002979bca604df855c35049f88ea65a"
+            "url": "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.18/nurt-0.1.18-x86_64-pc-windows-msvc.zip",
+            "hash": "75cef9458128649f11e8f0a1634242380a1cacb863960233a500c0f4ef187910"
         },
         "arm64": {
-            "url": "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.17/nurt-0.1.17-aarch64-pc-windows-msvc.zip",
-            "hash": "f424090ef0fbae8de91f555b98a808195a06192930d7202e35fb79f5c6f6c24e"
+            "url": "https://github.com/DanacoOfficial/danaco-nurt/releases/download/v0.1.18/nurt-0.1.18-aarch64-pc-windows-msvc.zip",
+            "hash": "cfe21a6c6ae7fef278ee1aeb5b1e4142d5043333b40d213e241514102af15295"
         }
     },
     "bin": "nurt.exe",

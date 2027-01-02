@@ -3,7 +3,7 @@ name: trash-undo
 description: Naprawianie pomyłki za pomocą kosza: historia, cofnięcie, ponowienie, limity i miejsce.
 commands: [history, undo, redo, log.status, trash.space, trash.limits, trash.pin, trash.purge]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [history, undo, redo, log.status, trash.space, trash.limits, trash.pin
 <!-- Responsibility:   Guide: repairing a mistake with the trash: history, undo, redo, limits and space. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-05 -->
+<!-- Version:          0.1.18, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 <a id="trash-undo"></a>
@@ -86,6 +86,6 @@ trash.limits scope: user
 trash.space
 ```
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

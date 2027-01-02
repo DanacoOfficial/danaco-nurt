@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the benchmark of long working sessions: the scenarios, the measures and the way to run and compare them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-10 -->
+<!-- Version:          0.1.18, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Benchmark of long working sessions
@@ -46,10 +46,10 @@ The goal of the release is measured on the runs of one scenario: `session_bench.
 
 `validate` checks the form of the scenarios, the syntax of every bash command (`bash -n`) and, with `--nurt`, runs every program of Nurt on a fresh project with `--preview`, so nothing changes. A run takes seconds, because the calls are those of the scenario and no model takes part; the choice of the commands by a model is measured from its transcript with [`../activity/`](../activity/).
 
-The benchmark is not part of the check of the repository and the release 0.1.17 holds no results of it.
+The benchmark is not part of the check of the repository and the release 0.1.18 holds no results of it.
 
 The tests are in `bench/sessions/test_session_bench.py`: `cd bench/sessions && python3 -B -m unittest test_session_bench`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

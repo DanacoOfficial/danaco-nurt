@@ -4,7 +4,7 @@ group: sandbox
 summary: List the changes of a layer as change records with store layer: what its program created, changed and deleted, compared with the system as it is now; the system is not touched.
 since: 0.1.14
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.14
 <!-- Responsibility:   Documents sandbox.changes.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 
@@ -39,7 +39,7 @@ A directory that the program removed and created again is compared with the dire
 
 An entry with the bit setuid or setgid has the flag `setuid` or `setgid`; a special file has `special` and `not_committable`. A file has `size_before` and `hash_before` of the system and `size_after` and `hash_after` of the layer.
 
-With `diff: true` a text file of at most `sandbox.diff_max_bytes` bytes gets its hunks in `diff` and the numbers of lines in `added` and `removed`. A file that matches a pattern of `sandbox.diff_exclude` has the flag `diff_omitted_secret` and no difference, a larger file has `too_large_to_compare`, and content that is not text in any known encoding has `binary`.
+With `diff: true` a text file of at most `sandbox.diff_max_bytes` bytes gets its hunks in `diff`, at most `report.diff_max_hunks`, and the numbers of lines in `added` and `removed`. A file that matches a pattern of `sandbox.diff_exclude` has the flag `diff_omitted_secret` and no difference, a larger file has `too_large_to_compare`, and content that is not text in any known encoding has `binary`.
 
 Every entry is compared with the system as it is now. `conflict:exists` marks a path the layer creates that the system now has, `conflict:missing` a path the layer changes or deletes that the system no longer has, `conflict:type_changed` a path that is no longer of the kind it had when the program changed it, and `conflict:changed_in_system` a file or a directory that the system changed after the start of the run, `conflict:symlink_in_path` a path below a symbolic link and `conflict:content_not_kept` a file whose content could not be copied into the layer. The comparison is the one that `sandbox.commit` makes, so the entries that `conflicts: true` lists are the entries for which a commit is refused, and the number `conflicts` of `sandbox.list` and `sandbox.show` counts them.
 
@@ -111,6 +111,6 @@ sandbox.changes "sb3" |> filter action == "delete" |> count
 
 `run` with `sandbox: true`, `sandbox.show`, `sandbox.list`, `sandbox.discard`.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

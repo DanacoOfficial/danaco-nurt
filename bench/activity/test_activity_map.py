@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Tests of bench/activity/activity_map.py: the programs of shell commands, the shapes of the calls of Nurt and the report.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-10
+# Version:          0.1.18, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of bench/activity/activity_map.py on transcripts that the tests write."""
@@ -116,6 +116,6 @@ class ReportTest(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

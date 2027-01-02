@@ -2,7 +2,7 @@
 title: Integration
 order: 9
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 9
 <!-- Responsibility:   Describes the four ways in which a host program calls Danaco Nurt and the tool name that a model sees. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Integration
 
@@ -19,7 +19,7 @@ A host program can call Danaco Nurt in four ways. The tool seen by a model is na
 | Interface | Use |
 |---|---|
 | MCP server | `nurt mcp --stdio` or `nurt mcp --http <address>` provides the tool `nurt` |
-| JSON-RPC | `nurt serve --stdio` speaks `nurt-rpc/1`; the option `--socket <path>` is reserved and ends with exit code 3 |
+| JSON-RPC | `nurt serve --stdio` speaks `nurt-rpc/1`; `nurt serve --socket <path>` serves the same protocol to several clients of the account on a Unix socket or a named pipe |
 | C library | `libnurt` and `nurt.h`; the bindings for other languages use it |
 | Rust library | the crate `nurt-core` |
 
@@ -40,6 +40,6 @@ The command `nurt check` and the library function `nurt_check` return the effect
 
 The guide for integrators, with tool definitions for the model providers and examples of policies, is the directory [docs/integrators](https://github.com/DanacoOfficial/danaco-nurt/tree/main/docs/integrators) of the repository.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

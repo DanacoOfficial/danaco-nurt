@@ -3,7 +3,7 @@ name: iis
 description: Administering IIS without the PowerShell modules: sites, application pools, bindings, applications, virtual directories and their state.
 commands: [iis.list, iis.site, iis.pool, iis.binding, iis.app, iis.state]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [iis.list, iis.site, iis.pool, iis.binding, iis.app, iis.state]
 <!-- Responsibility:   Guide: administering IIS without the PowerShell modules: sites, application pools, bindings, applications, virtual directories and their state. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-08 -->
+<!-- Version:          0.1.18, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # iis
@@ -75,6 +75,6 @@ The preview (`preview: true`) shows the change of the target and the directories
 
 The unit tests run on every system: the scanner and the editor of the XML on samples of the file, the commands on a fake system. The scenario for a Windows host with the role Web-Server is `tools/windows/iis-check.nurt`, run with `nurt script` in an elevated session: it creates a pool, a site, a binding, an application and a directory, stops and starts the site, recycles the pool, undoes each change and removes what it created.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Inventory of the branding folder and the rules of use of the Danaco Nurt identity. -->
 <!-- Dependencies:     identity.md and the files of this folder. -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-11-30 -->
+<!-- Version:          0.1.18, 2026-11-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Danaco Nurt identity
 
@@ -57,10 +57,10 @@ Two identical chevrons on a grid of 96 x 96 units. The left chevron is silver an
 
 ## Use of the name and the mark
 
-The name Danaco Nurt and the marks in this folder are trademarks of Dariusz Naharnowicz; the name Danaco belongs to Danaco Holding Group Sp. z o.o. The Danaco Nurt License permits the use of the names only to state truthfully that the program is used or distributed; see `docs/site/compatibility.md` for the use of the name.
+The name Danaco Nurt, the name Danaco and the marks in this folder are trademarks of Dariusz Naharnowicz. The Danaco Nurt License permits the use of the names only to state truthfully that the program is used or distributed; see `docs/site/compatibility.md` for the use of the name.
 
 Binary files (PNG, ICO, ICNS, PDF) carry no header. The JSON, the web manifest and the reference drawings in `terminal/` are data files that must stay byte exact and carry no header.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -3,7 +3,7 @@ name: whole-tasks
 description: Carrying a whole task of a project in one call with task: the changes, the steps, the repairs, the final check and the commit.
 commands: [task, project.check, git.commit, undo]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [task, project.check, git.commit, undo]
 <!-- Responsibility:   Guide: carrying a whole task of a project in one call with task and reading its short result. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-31 -->
+<!-- Version:          0.1.18, 2026-12-31 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # whole-tasks
@@ -64,6 +64,6 @@ When the task does not end within `wait`, the answer says that it runs and the t
 
 Every change of the task is an operation of the log: the program of the changes, the formatters and the repairs, and the commit. The line `undo` of the result is the one command that takes all of them back, for example `undo 57 && undo 55`; `undo` of one number takes back one of them.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

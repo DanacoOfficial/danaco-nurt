@@ -4,7 +4,7 @@ group: administration
 summary: Uruchamia, zatrzymuje, tworzy i usuwa kontenery, wolumeny i obrazy Dockera lub Podmana oraz oddaje usunięte.
 since: 0.1.16
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -12,7 +12,7 @@ since: 0.1.16
 <!-- Responsibility:   Documents container. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-30 -->
+<!-- Version:          0.1.18, 2026-12-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # container
@@ -33,7 +33,7 @@ container action: <enum(start|stop|run|remove|volume_remove|image_remove|restore
 
 Usunięcie zachowuje kopię w `container-undo/<id>` katalogu stanu, czytelną tylko dla konta, zanim cokolwiek usunie. Dla kontenera jest to wynik `inspect`, który `restore` zamienia z powrotem na opcje `create`, oraz prywatny obraz zrobiony przez `commit`, który zawiera jego warstwę zapisu. Dla wolumenu jest to archiwum tar zawartości z właścicielami i trybami; gdy konto nie może odczytać katalogu wolumenu, jak przy Dockerze bez uprawnień administratora, archiwum daje sam Docker przez kontener, który jest tworzony i nigdy nie uruchamiany; dla obrazu wynik `save` ze znacznikami. `undo` uruchamia `restore` kopii, który tworzy obiekt na nowo i uruchamia kontener, który działał; odmawia, gdy obiekt o tej nazwie znów istnieje. `redo` usuwa go ponownie z nową kopią. `undo` polecenia `start` to `stop` i odwrotnie, a `undo` polecenia `run` usuwa kontener.
 
-To, czego kopia nie przywróci, jest nazywane przed wykonaniem, w podglądzie, i zapisywane jako nieodwracalne. Dla kontenera są to urządzenia, limity, ulimity, sysctl, sprawdzenia kondycji, linki, opcje bezpieczeństwa i kilka sieci; dla wolumenu sterownik inny niż `local`, zawartość powyżej 1 GiB i zawartość nieczytelna dla konta, gdy przekracza 256 MiB albo nie ma żadnego lokalnego obrazu (spróbuj `privilege: elevated`); dla obrazu rozmiar powyżej 2 GiB; a dla wszystkich przypadek, w którym silnik nie ma katalogu stanu. Usunięcie mimo to się wykonuje, bo o nie poproszono. Odtworzony kontener jest nowy: jego procesy, pamięć i otwarte połączenia nie wracają, a startuje z prywatnego obrazu, który zawiera warstwę zapisu.
+To, czego kopia nie przywróci, jest nazywane przed wykonaniem, w podglądzie, i zapisywane jako nieodwracalne. Dla kontenera są to urządzenia, limity, ulimity, sysctl, sprawdzenia kondycji, linki, opcje bezpieczeństwa i kilka sieci; dla wolumenu sterownik inny niż `local`, zawartość powyżej `container.volume_copy_max` (1 GiB) i zawartość nieczytelna dla konta, gdy przekracza `container.volume_stream_max` (256 MiB) albo nie ma żadnego lokalnego obrazu (spróbuj `privilege: elevated`); dla obrazu rozmiar powyżej `container.image_copy_max` (2 GiB); a dla wszystkich przypadek, w którym silnik nie ma katalogu stanu. Usunięcie mimo to się wykonuje, bo o nie poproszono. Odtworzony kontener jest nowy: jego procesy, pamięć i otwarte połączenia nie wracają, a startuje z prywatnego obrazu, który zawiera warstwę zapisu.
 
 Wynik `inspect` kontenera może zawierać hasła w jego środowisku. Pozostaje w katalogu stanu z trybem 0600 i nigdy nie jest pokazywany, zapisywany w dzienniku ani zwracany.
 
@@ -114,6 +114,6 @@ container action: remove name: "web" force: true
 
 `start`, `stop` i `restart` obsługują usługi systemu, `undo` i `redo` cofają zmianę.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

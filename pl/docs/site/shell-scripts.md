@@ -2,7 +2,7 @@
 title: Skrypty powłoki
 order: 16
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 16
 <!-- Responsibility:   Documents the measure of shell scripts that run unchanged through nurt bash and nurt sh, its method, its result and the known differences. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-31 -->
+<!-- Version:          0.1.18, 2026-12-31 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Skrypty powłoki
 
@@ -65,6 +65,6 @@ Start skryptu trwa 9 ms w Nurcie i 5 ms w bash (4 ms w dash). Dla 102 skryptów 
 | Sieć | Pomiar uruchamia skrypty bez sieci. Skrypt, który pobiera pliki, rozwiązuje nazwy albo czeka na serwer, jest mierzony przez swoją porażkę, która musi być taka sama. |
 | Czas | Skrypt, który zapisuje czas, numer procesu albo losową nazwę, różni się między dwoma przebiegami prawdziwej powłoki i jest wyłączony z mianownika. |
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

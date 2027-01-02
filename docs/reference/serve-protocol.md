@@ -1,4 +1,4 @@
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents `nurt serve` protocol reference (`nurt-rpc/1`). -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # `nurt serve` protocol reference (`nurt-rpc/1`)
@@ -19,14 +19,16 @@ JSON documents and map failures to the same status codes.
 ## Synopsis
 
 ```
-nurt serve [--framing ndjson|content-length]
+nurt serve --stdio | --socket <path> [--framing ndjson|content-length]
 ```
 
 | Option | Type | Default | Description |
 |---|---|---|---|
+| `--stdio` | flag | none | One client on the standard input and output. |
+| `--socket` | path | none | Any number of clients of the account on a Unix domain socket, on Windows on a named pipe `\\.\pipe\<name>`; every connection is a server of its own, from `initialize` to `shutdown`. |
 | `--framing` | `ndjson` \| `content-length` | `ndjson` | Delimiting of messages on both streams. |
 
-Standard output carries protocol messages only. Diagnostics of the process
+With `--stdio` the standard output carries protocol messages only. Diagnostics of the process
 go to standard error or, after `initialize` with events enabled, to `log`
 events.
 
@@ -266,7 +268,7 @@ Newline-delimited session (`>` sent by the client, `<` sent by the server):
 
 ```
 > {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocol":"nurt-rpc/1","capabilities":{"events":true}}}
-< {"jsonrpc":"2.0","id":1,"result":{"protocol":"nurt-rpc/1","version":"0.1.17","abi":null,"language":null,"ast":"1.2","report":"1.0","catalog_rev":null,"features":["log"],"groups":["doc","code","process_host","file_list","git_query","text_codec","file_holders"],"limits":{"max_inflight":16,"max_message_bytes":16777216}}}
+< {"jsonrpc":"2.0","id":1,"result":{"protocol":"nurt-rpc/1","version":"0.1.18","abi":null,"language":null,"ast":"1.2","report":"1.0","catalog_rev":null,"features":["log"],"groups":["doc","code","process_host","file_list","git_query","text_codec","file_holders"],"limits":{"max_inflight":16,"max_message_bytes":16777216}}}
 > {"jsonrpc":"2.0","id":2,"method":"run","params":{"nurt":"1.0","program":"find \"/srv/app\" glob: \"*.go\""}}
 < {"jsonrpc":"2.0","method":"nurt/event","params":{"seq":1,"time":"2026-11-21T09:12:00Z","request":"2","t":"exec.started"}}
 < {"jsonrpc":"2.0","method":"nurt/event","params":{"seq":2,"time":"2026-11-21T09:12:00Z","request":"2","t":"exec.finished","status":"ok","error":null}}
@@ -292,6 +294,6 @@ Content-Length: 44\r\n
 {"jsonrpc":"2.0","id":3,"method":"shutdown"}
 ```
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

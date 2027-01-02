@@ -3,7 +3,7 @@ name: sandbox
 description: Próba instalatora lub budowania w warstwie kopiowania przy zapisie, a następnie zatwierdzenie wybranych zmian przez kosz albo ich odrzucenie.
 commands: [run, sandbox.check, sandbox.list, sandbox.show, sandbox.changes, sandbox.commit, sandbox.discard, undo]
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -11,7 +11,7 @@ commands: [run, sandbox.check, sandbox.list, sandbox.show, sandbox.changes, sand
 <!-- Responsibility:   Documents sandbox.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # sandbox
@@ -25,6 +25,8 @@ commands: [run, sandbox.check, sandbox.list, sandbox.show, sandbox.changes, sand
 Warstwa nie jest granicą bezpieczeństwa. Chroni przed przypadkową zmianą plików przez program; nie zamyka wrogiego programu. Program działa z uprawnieniami konta, może czytać każdy plik, który czyta konto, a błąd jądra albo otwarty interfejs usługi systemowej pozostaje osiągalny z warstwy. Niezaufany kod uruchamia się w maszynie wirtualnej.
 
 Warstwy istnieją wyłącznie w systemie Linux. W innym systemie każde polecenie grupy `sandbox` kończy się błędem `E_OS_ONLY`, a `run` z `sandbox` błędem `E_UNSUPPORTED` z przyczyną `os`.
+
+Programy potoku (`run line: "a | b"`) działają w tej samej warstwie, a plik, który odbiera ich wyjście (`>`, `stdout`, `stderr`, `tee`), również jest zmianą warstwy. W bloku `steps` pole `sandbox` uruchomienia podaje warstwę następnemu krokowi: `let built = run ["make"] sandbox: true`, potem `sandbox.commit @built.sandbox`.
 
 <a id="checking-the-host"></a>
 
@@ -186,6 +188,6 @@ Katalog stanu Nurt, katalog uruchomieniowy konta, katalog agenta SSH oraz ście�
 sandbox.discard "sb3"
 ```
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

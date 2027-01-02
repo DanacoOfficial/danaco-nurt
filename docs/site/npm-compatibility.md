@@ -2,7 +2,7 @@
 title: Compatibility with npm packages
 order: 17
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 17
 <!-- Responsibility:   Documents the measured compatibility of Nurt with npm packages and projects. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-30 -->
+<!-- Version:          0.1.18, 2026-12-30 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Compatibility with npm packages
 
@@ -29,7 +29,7 @@ Measured on 30 December 2026 with 361 packages and 26 projects. After the exclus
 | Installed tree equal | 345/350 (98.6%) | 24/24 (100%) |
 | Lockfile equal | 347/350 (99.1%) | 24/24 (100%) |
 
-The first row is the strict measure. `node-gyp` and `lerna` miss it because `encoding` 0.1.17 appeared in the registry between the run of npm and the run of Nurt, so the two installed different versions. Repeated right after npm, `node-gyp` is equal; the table keeps the result of the full run.
+The first row is the strict measure. `node-gyp` and `lerna` miss it because `encoding` 0.1.18 appeared in the registry between the run of npm and the run of Nurt, so the two installed different versions. Repeated right after npm, `node-gyp` is equal; the table keeps the result of the full run.
 
 <a id="method"></a>
 
@@ -85,6 +85,6 @@ Starting a program is not faster in every case: an empty program takes 8 ms in N
 - **`lerna`**: in the repetition npm installed the package of `nx` for musl beside the one for glibc; Nurt installs only the one that fits the machine.
 - **`serialport`** is built from source in both cases, but the folder of the build holds more intermediate files.
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

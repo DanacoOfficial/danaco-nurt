@@ -2,7 +2,7 @@
 title: Bezpieczeństwo
 order: 12
 ---
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
@@ -10,7 +10,7 @@ order: 12
 <!-- Responsibility:   Security of Danaco Nurt: how to report a vulnerability and the guarantees of the console. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.17, 2026-12-21 -->
+<!-- Version:          0.1.18, 2026-12-21 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <a id="security"></a>
 
@@ -46,9 +46,25 @@ Wywołanie może zażądać uprawnień administratora parametrem wywołania `pri
 |---|---|
 | `self` | proces już jest administratorem; operacja działa w tym samym procesie |
 | `sudo`, `doas`, `run0` | `nurt elevated-exec` jest uruchamiany z uprawnieniami administratora i odczytuje jedno żądanie w formacie żądania protokołu ze standardowego wejścia; nie jest budowany żaden tekst powłoki i nie jest pytane o hasło (`-n`, `nopass`, `--no-ask-password`) |
-| `broker` | uprzywilejowana usługa `nurt-elevation`; do czasu wydania zgłaszana jako `not_installed` |
+| `broker` | usługa podnoszenia uprawnień systemu Windows, `NurtElevation`, którą administrator instaluje dla wskazanych kont; uruchamia `nurt elevated-exec` z podniesionym tokenem konta, które o to poprosiło, bez pytania Kontroli konta użytkownika; w innych systemach jest zgłaszana jako `not_installed` |
 
 Kolejność i zestaw backendów pochodzą z `privilege.backends`. Kontrola dostępu jest tą z systemu operacyjnego: konto, które może uruchamiać `nurt` przez `sudo`, `doas` lub `run0`, jest równoważne administratorowi, tak jak w przypadku tych programów. Podniesiony proces odmawia działania, jeśli jego tożsamość nie jest administratorem (lub kontem wskazanym przez `as_user`), zapisuje swój wpis kosza w koszu konta, które o to poprosiło, z uprawnieniami tego konta (w Linuksie przez tożsamość systemu plików wątku, w macOS przez deskryptory, które są sprawdzane i przekazywane kontu przez `fchown` przed zapisem czegokolwiek; w Windows jest to to samo konto), i zwraca raport, który zawiera `elevated: true` oraz `backend`.
+
+<a id="the-elevation-service-of-windows"></a>
+
+### Usługa podnoszenia uprawnień systemu Windows
+
+Konsola administratora bez podniesionych uprawnień działa z tokenem ograniczonym. Polecenie `nurt service install --elevation`, wykonane raz w konsoli z podniesionymi uprawnieniami, instaluje usługę, która wykonuje pojedyncze żądania Nurt z pełnym tokenem tego samego konta. Instalacja jest taką samą decyzją jak reguła `NOPASSWD` programu `sudo`: każdy program działający jako wskazane konto może potem zlecić wykonanie żądania Nurt z prawami administratora. Dlatego instalatory Nurt nigdy nie instalują tej usługi, a konto, które ma być pytane za każdym razem, używa konsoli z podniesionymi uprawnieniami.
+
+| Ograniczenie | Sposób zachowania |
+|---|---|
+| Kto może prosić | tylko konta wskazane podczas instalacji i tylko z tego komputera: stanowią listę dostępu potoku `\\.\pipe\nurt-elevation` i część konfiguracji usługi, którą zmienia wyłącznie administrator |
+| Co otrzymuje konto | podniesiony token własnego logowania; konto, które nie jest administratorem komputera, jest odrzucane, a żadne żądanie nie działa jako `SYSTEM` |
+| Które procesy mogą prosić | żaden proces o niskim poziomie integralności, z tokenem zastrzeżonym ani w kontenerze aplikacji |
+| Co uruchamia usługa | własną kopię programu w katalogu programów, gdzie zapisuje wyłącznie administrator, z jednym argumentem `elevated-exec` |
+| Komu ufa wywołujący | potokowi, którego właścicielem jest `SYSTEM`; potok innego programu pod tą samą nazwą jest odrzucany |
+
+Żądanie nadal wymaga zgody w wywołaniu (`approve`), jest zapisywane w dzienniku konta z `elevated: true` i `backend: broker` oraz cofane poleceniem `undo` przez tę samą usługę.
 
 Właściwości istotne dla polityki uprawnień programu hosta zwraca `nurt check`; zobacz [Integracja](integration.md).
 
@@ -92,6 +108,6 @@ Najbliższe formy zachowujące te właściwości, od najbezpieczniejszej:
 
 Wiązanie deklaruje konto, które instaluje rozszerzenie, w manifeście `nurt-ext.toml`, i obejmuje stały zestaw typów: liczby całkowite, `bool`, `f64`, tekst przekazywany jako `const char *` albo jako wskaźnik i długość oraz wynik będący jednym z nich albo tekstem należącym do biblioteki. Nie ma struktur, funkcji zwrotnych, funkcji o zmiennej liczbie argumentów ani buforów wyjściowych. Sygnatura jest deklaracją konta: funkcja, która jej nie ma, jest wadą rozszerzenia, jak w każdym rozszerzeniu natywnym, dlatego forma jest domyślnie wyłączona, a każde wywołanie jest zgłaszane jako skutek nieodwracalny. Reguły wiązania opisuje [Rozszerzenia](../reference/extensions.md).
 
-<!-- Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved. -->
+<!-- Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
@@ -6,7 +6,7 @@
 # Responsibility:   Comparison of Danaco Nurt binaries and bash on the prepared reference solutions.
 # Dependencies:     nurt_bench_complex.verify, nurt_bench_complex.oracle
 # Author:           Danaco Official
-# Version:          0.1.17, 2026-12-30
+# Version:          0.1.18, 2026-12-30
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Comparison of Danaco Nurt binaries and bash on the prepared reference solutions.
@@ -47,19 +47,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .constants import CALL_TIMEOUT_SECONDS, PRESERVED_FILE_LIMIT, SETUP_TIMEOUT, START_TIMEOUT_SECONDS
 from .families import all_scenarios
 from .oracle import judge
 from .scenario import Scenario
-from .verify import SETUP_TIMEOUT, collect_probes, run_call, run_environment
+from .verify import collect_probes, run_call, run_environment
 
 from nurt_bench_oracle.snapshot import capture
 
 REQUEST_VERSION = "1.0"
 PROTOCOL = "nurt-rpc/1"
-CALL_TIMEOUT_SECONDS = 120
-START_TIMEOUT_SECONDS = 30
 BACKGROUND_POLL_SECONDS = 0.05
-PRESERVED_FILE_LIMIT = 64 * 1024 * 1024
 BASH = "bash"
 # A result counts as worse when it passes this relative and absolute margin; the margins keep
 # the noise of the clock and the rounding of small outputs out of the list.
@@ -629,6 +627,6 @@ def fetch_release(version: str, out: Path) -> Path:
     executable.chmod(0o755)
     return executable
 
-# Copyright (c) 2026 Dariusz Naharnowicz | Danaco. All rights reserved.
+# Copyright (c) 2026 Dariusz Naharnowicz @Danaco Group. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl
